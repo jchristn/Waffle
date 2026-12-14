@@ -89,8 +89,9 @@ namespace Waffle.Cli.Commands
                 await env.Stderr.WriteLineAsync("Wrote " + mdPath).ConfigureAwait(false);
                 await env.Stderr.WriteLineAsync("Wrote " + jsonPath).ConfigureAwait(false);
             }
-            string format = a.GetString("--format") ?? "md";
-            await OutputFiles.WriteAsync(env, null, format == "json" ? json : md, token).ConfigureAwait(false);
+            string format = TerminalTables.Format(env, a, null);
+            string printed = format == "json" ? json : format == "table" ? TerminalTables.Comparison(env, a, comparison) : md;
+            await OutputFiles.WriteAsync(env, null, printed, token).ConfigureAwait(false);
             return comparison.Regression ? ExitCodes.Failure : ExitCodes.Success;
         }
     }

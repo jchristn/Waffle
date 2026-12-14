@@ -94,7 +94,7 @@ namespace Waffle.Cli.Tui.Screens
                 if (i >= 0 && i < report.Dimensions.Count) _Tabs.Activate(i + 1);
             };
 
-            _Root = new FramedStack(SplitOrientation.Vertical).Add(_Tabs, StackSize.Weighted(1, 5), TuiText.Plain(Title));
+            _Root = new FramedStack(SplitOrientation.Vertical).Add(Pad.Of(_Tabs), StackSize.Weighted(1, 5), TuiText.Plain(Title));
         }
 
         /// <summary>
@@ -123,12 +123,12 @@ namespace Waffle.Cli.Tui.Screens
             FramedStack stack = new FramedStack(SplitOrientation.Vertical);
             if (!_Report.Complete)
             {
-                stack.Add(new Label(Text.From("INCOMPLETE RUN: " + TuiText.Plain(_Report.IncompleteReason ?? "unknown reason")).Bold().Red()), StackSize.Fixed(1), null);
+                stack.Add(Pad.Of(new Label(Text.From("INCOMPLETE RUN: " + TuiText.Plain(_Report.IncompleteReason ?? "unknown reason")).Bold().Red())), StackSize.Fixed(1), null);
             }
             Label overall = new Label(ComplianceBar.ToStyledText(_Report.Overall.Score, _Report.Overall.Low, _Report.Overall.High, 20, 0.9, 0.6));
-            stack.Add(overall, StackSize.Fixed(1), "Overall");
-            stack.Add(_Dimensions, StackSize.Weighted(2, 4), "Dimensions (Enter opens one)");
-            stack.Add(new MarkdownView(StrengthsMarkdown()), StackSize.Weighted(1, 3), "Strengths and weaknesses");
+            stack.Add(Pad.Of(overall), StackSize.Fixed(1), "Overall");
+            stack.Add(Pad.Of(_Dimensions), StackSize.Weighted(2, 4), "Dimensions (Enter opens one)");
+            stack.Add(Pad.Of(new MarkdownView(StrengthsMarkdown())), StackSize.Weighted(1, 3), "Strengths and weaknesses");
             return stack;
         }
 

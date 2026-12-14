@@ -12,7 +12,7 @@
     <Description>The waffle command line tool and terminal UI: evaluate where a language model holds up and where it gives way.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageIcon>logo.png</PackageIcon>
+    <PackageIcon>logo-nuget.png</PackageIcon>
     <PackageTags>llm evaluation eval benchmark compliance agents cli</PackageTags>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
@@ -28,7 +28,7 @@
 
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
-    <None Include="..\..\assets\logo.png" Pack="true" PackagePath="\" />
+    <None Include="..\..\assets\logo-nuget.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>

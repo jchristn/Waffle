@@ -139,6 +139,12 @@ namespace Waffle.Subjects.Api
         }
 
         /// <inheritdoc />
+        protected override Dictionary<string, string>? ProviderHeaders
+        {
+            get { return new Dictionary<string, string> { { "anthropic-version", Options.AnthropicVersion ?? "2023-06-01" } }; }
+        }
+
+        /// <inheritdoc />
         public override async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
         {
             ValidateRequest(request);

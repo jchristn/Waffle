@@ -94,8 +94,8 @@ namespace Waffle.Cli.Tui.Screens
             _Tabs.Add("Diff", BuildDiff());
 
             _Root = new FramedStack(SplitOrientation.Vertical)
-                .Add(new LinesView(HeaderLines()), StackSize.Fixed(3), TuiText.Plain(caseResult.CaseId))
-                .Add(_Tabs, StackSize.Weighted(1, 5), "Details");
+                .Add(Pad.Of(new LinesView(HeaderLines())), StackSize.Fixed(3), TuiText.Plain(caseResult.CaseId))
+                .Add(Pad.Of(_Tabs), StackSize.Weighted(1, 5), "Details");
         }
 
         /// <summary>

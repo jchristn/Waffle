@@ -10,6 +10,42 @@ namespace Waffle.Cli.Tui
     public static class TuiText
     {
         /// <summary>
+        /// Waffle's version, for example "v0.1.0".
+        /// </summary>
+        public static string Version
+        {
+            get
+            {
+                string v = WaffleCli.VersionText();
+                if (v.StartsWith("waffle ", StringComparison.Ordinal)) v = v.Substring(7);
+                int plus = v.IndexOf('+');
+                if (plus > 0) v = v.Substring(0, plus);
+                return "v" + v;
+            }
+        }
+
+        /// <summary>
+        /// A path relative to a base folder when it is inside it, otherwise the path itself.
+        /// </summary>
+        /// <param name="path">Path.</param>
+        /// <param name="baseDirectory">Base folder.</param>
+        /// <returns>For example "./results".</returns>
+        public static string ShortPath(string path, string baseDirectory)
+        {
+            if (String.IsNullOrEmpty(path)) return "";
+            try
+            {
+                string rel = System.IO.Path.GetRelativePath(baseDirectory, path);
+                if (!rel.StartsWith("..", StringComparison.Ordinal) && !System.IO.Path.IsPathRooted(rel)) return rel == "." ? "." : "." + System.IO.Path.DirectorySeparatorChar + rel;
+            }
+            catch (ArgumentException)
+            {
+                return path;
+            }
+            return path;
+        }
+
+        /// <summary>
         /// Text shown for a missing value.
         /// </summary>
         public static string Missing

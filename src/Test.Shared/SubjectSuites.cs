@@ -22,7 +22,8 @@ namespace Test.Shared
                 ApiSubjectTests.Gemini(),
                 CommandSubjectTests.Suite(),
                 HarnessSubjectTests.Suite(),
-                SubjectFactoryTests.Suite()
+                SubjectFactoryTests.Suite(),
+                ModelDiscoveryTests.Suite()
             };
         }
     }

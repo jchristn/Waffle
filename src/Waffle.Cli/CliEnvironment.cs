@@ -58,6 +58,11 @@ namespace Waffle.Cli
         public bool NoColor { get; set; } = false;
 
         /// <summary>
+        /// Width of the terminal in cells, or null when unknown (redirected output).
+        /// </summary>
+        public int? TerminalWidth { get; set; } = null;
+
+        /// <summary>
         /// Folder for profiles.json and settings.json; null uses WAFFLE_CONFIG_DIR or the user's config folder.
         /// </summary>
         public string? ConfigDirectory { get; set; } = null;
@@ -94,6 +99,18 @@ namespace Waffle.Cli
             env.StderrRedirected = global::System.Console.IsErrorRedirected;
             env.StdinRedirected = global::System.Console.IsInputRedirected;
             env.NoColor = !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"));
+            try
+            {
+                if (!env.StderrRedirected || !env.StdoutRedirected)
+                {
+                    int width = global::System.Console.WindowWidth;
+                    if (width > 0) env.TerminalWidth = width;
+                }
+            }
+            catch (IOException)
+            {
+                env.TerminalWidth = null;
+            }
             return env;
         }
 

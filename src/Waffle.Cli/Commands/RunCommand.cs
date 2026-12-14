@@ -138,7 +138,7 @@ namespace Waffle.Cli.Commands
                     if (printer != null) printer.Finish();
 
                     await WriteReportsAsync(env, a, report, quiet, token).ConfigureAwait(false);
-                    if (!quiet) await env.Stderr.WriteAsync(SummaryTable.Render(report, style)).ConfigureAwait(false);
+                    if (!quiet) await env.Stderr.WriteAsync(SummaryTable.Render(report, style, TableRenderOptions.For(env, env.Stderr, style))).ConfigureAwait(false);
                     log.Debug("Finished run " + report.RunId + " complete=" + report.Complete);
 
                     if (token.IsCancellationRequested) return ExitCodes.Canceled;

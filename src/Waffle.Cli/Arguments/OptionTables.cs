@@ -163,7 +163,8 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Num("--seed", OptionKindEnum.Int, "<n>", "Bootstrap seed.", Int32.MinValue, Int32.MaxValue, "1234"),
                 OptionDefinition.Flag("--allow-partial", "Compare matched cases when the case sets differ."),
                 OptionDefinition.Str("--output", "<base>", "Write <base>.md and <base>.json."),
-                OptionDefinition.Str("--format", "<fmt>", "Format printed to stdout.", "md", new List<string> { "md", "json" })
+                OptionDefinition.Str("--format", "<fmt>", "Format printed to stdout.", "table on a terminal, else md", new List<string> { "table", "md", "json" }),
+                OptionDefinition.Flag("--no-color", "No ANSI colors.")
             };
         }
 
@@ -175,8 +176,9 @@ namespace Waffle.Cli.Arguments
         {
             return new List<OptionDefinition>
             {
-                OptionDefinition.Str("--format", "<fmt>", "Output format.", "md", new List<string> { "md", "json" }),
-                OptionDefinition.Str("--output", "<file>", "Output file.", "stdout")
+                OptionDefinition.Str("--format", "<fmt>", "Output format.", "table on a terminal, else md", new List<string> { "table", "md", "json" }),
+                OptionDefinition.Str("--output", "<file>", "Output file.", "stdout"),
+                OptionDefinition.Flag("--no-color", "No ANSI colors.")
             };
         }
 

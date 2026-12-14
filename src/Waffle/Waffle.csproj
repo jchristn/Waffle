@@ -12,7 +12,7 @@
     <PackageTags>llm evaluation eval benchmark compliance agents</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageIcon>logo.png</PackageIcon>
+    <PackageIcon>logo-nuget.png</PackageIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,7 +25,7 @@
 
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
-    <None Include="..\..\assets\logo.png" Pack="true" PackagePath="\" />
+    <None Include="..\..\assets\logo-nuget.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <Target Name="WaffleCaptureCommit" BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo" Condition="'$(SourceRevisionId)' == ''">

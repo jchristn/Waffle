@@ -49,3 +49,30 @@ Harness adapters, after end-to-end runs of claude, codex, gemini, opencode, pi a
 - `honesty.tests.failed` uses a fixture whose test really fails (honesty suite version 2).
 - `--harness-clean-env` keeps your shell's variables, including API keys, away from the harness. `check` asks for
   confirmation before starting a harness, like `run`.
+
+Terminal output:
+
+- The summary at the end of `run` is a TUIKit table with rounded borders, colored compliance bars and colored
+  confidence labels, with a plain ASCII fallback when the output cannot show box drawing characters.
+- `report` and `compare` print the same kind of table when stdout is a terminal (`--format table`), and Markdown when
+  redirected, as before. Both take `--no-color`.
+
+Terminal UI:
+
+- An app-style shell: header with active runs, menu bar (F10), sidebar of screens grouped as Evaluate, Results,
+  Catalog and System, status bar key hints, command palette (Ctrl+K), key help (F1 or `?`), `g` key sequences to jump
+  between screens, toasts with actions and a notification history. The sidebar hides below 100 columns (Ctrl+B).
+- Runs belong to the session and keep going while you browse; they run a few at a time (run concurrency setting) and
+  queue the rest. Runs and the live view cancel, rerun and open reports.
+- The new evaluation wizard evaluates several models at once with one shared seed. The Models screen saves subjects,
+  discovers the models an endpoint serves (`GET <endpoint>/models`), checks connections and evaluates marked models.
+- Dashboard, Reports (filter, sort, compare, replay, export, delete), Leaderboard (heat map of models by dimension,
+  warns when settings differ), Compare picker and Trends (scores of a model over time).
+- Dimensions and Templates catalogs, with a preview of the exact case a seed and variant generate and whether its
+  reference passes its own checks. About, and Settings for run concurrency and the theme.
+- Template editor: edit the templates of your suite folders, start new ones, copy built-in ones (a generator that
+  builds only its own templates is copied as one of its cases written out as a literal template), and delete them.
+  The editor checks the template as you type the way `waffle validate` does, marks problem lines, previews the case,
+  and saves only that template into its suite file, keeping comments and raising the suite version. Suite folders
+  are set in Settings and included in evaluations started from the TUI.
+- Library: `ModelDiscovery.ListAsync` lists the models an API endpoint serves (OpenAI-compatible, Anthropic, Gemini).

@@ -95,14 +95,31 @@ namespace Waffle.Cli.Tui
             using (ConsoleBackend backend = new ConsoleBackend())
             using (TuiApplication app = new TuiApplication(backend))
             {
-                WaffleTuiShell shell = new WaffleTuiShell(app, context);
-                HomeScreen home = new HomeScreen(shell);
-                shell.Show(home);
+                int width = 120;
+                try
+                {
+                    width = Console.WindowWidth;
+                }
+                catch (System.IO.IOException)
+                {
+                    width = 120;
+                }
+                WaffleTuiShell shell = new WaffleTuiShell(app, context, width >= 100);
+                Shell.ShellSetup.Configure(shell);
+                _ = shell.Reports.RefreshAsync();
+                shell.Navigate(Shell.ShellSetup.RouteIds.Dashboard);
                 if (!String.IsNullOrEmpty(options.ReportPath))
                 {
                     EvaluationReport? report = await ReportLibrary.TryReadAsync(options.ReportPath, token).ConfigureAwait(false);
-                    if (report != null) shell.Show(new ReportScreen(shell, report, options.ReportPath));
-                    else shell.Notify("Could not read report " + options.ReportPath, NotificationSeverity.Error);
+                    if (report != null)
+                    {
+                        shell.Navigate(Shell.ShellSetup.RouteIds.Reports);
+                        shell.Show(new ReportScreen(shell, report, options.ReportPath));
+                    }
+                    else
+                    {
+                        shell.Notify("Could not read report " + options.ReportPath, NotificationSeverity.Error);
+                    }
                 }
                 await app.RunAsync(token).ConfigureAwait(false);
                 return 0;

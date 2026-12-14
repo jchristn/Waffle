@@ -67,7 +67,7 @@ namespace Waffle.Cli.Tui.Screens
                 .ToList();
 
             _Root = new FramedStack(SplitOrientation.Vertical);
-            _Root.Add(new LinesView(HeaderLines()), StackSize.Fixed(2), TuiText.Plain(dimension.Name.Length > 0 ? dimension.Name : dimension.Id));
+            _Root.Add(Pad.Of(new LinesView(HeaderLines())), StackSize.Fixed(2), TuiText.Plain(dimension.Name.Length > 0 ? dimension.Name : dimension.Id));
 
             DataTable<SubDimensionResult> subs = new DataTable<SubDimensionResult>()
                 .Column(TuiColumns.Of<SubDimensionResult>("Sub-dimension", s => s.Id, true, 3, 16))
@@ -77,18 +77,18 @@ namespace Waffle.Cli.Tui.Screens
                 .Column(TuiColumns.Fixed<SubDimensionResult>("Confidence", s => "[" + ConfidenceBadge.TextFor(s.Confidence.Label) + "]", true, 14))
                 .Column(TuiColumns.Fixed<SubDimensionResult>("Trap / control", s => s.TrapScore == null && s.ControlScore == null ? "" : TuiText.Score(s.TrapScore) + " / " + TuiText.Score(s.ControlScore), false, 15));
             subs.Bind(dimension.SubDimensions);
-            _Root.Add(subs, StackSize.Weighted(1, 4), "Sub-dimensions");
+            _Root.Add(Pad.Of(subs), StackSize.Weighted(1, 4), "Sub-dimensions");
 
             SubDimensionResult? curveSub = dimension.SubDimensions.FirstOrDefault(s => s.Curve != null && s.Curve.Points.Count > 0);
             if (curveSub != null && curveSub.Curve != null)
-                _Root.Add(new CapacityCurve(curveSub.Curve), StackSize.Fixed(8), "Capacity curve: " + curveSub.Id);
+                _Root.Add(Pad.Of(new CapacityCurve(curveSub.Curve)), StackSize.Fixed(8), "Capacity curve: " + curveSub.Id);
 
             SubDimensionResult? gridSub = dimension.SubDimensions.FirstOrDefault(s => s.Grid != null && s.Grid.Cells.Count > 0);
             if (gridSub != null && gridSub.Grid != null)
             {
                 HeatMap map = BuildGrid(gridSub.Grid);
                 int rows = gridSub.Grid.Cells.Select(c => c.Row).Distinct().Count();
-                _Root.Add(map, StackSize.Fixed(Math.Min(12, rows + 4)), "Grid: " + gridSub.Grid.RowParameter + " by " + gridSub.Grid.ColumnParameter + " (" + gridSub.Id + ")");
+                _Root.Add(Pad.Of(map), StackSize.Fixed(Math.Min(12, rows + 4)), "Grid: " + gridSub.Grid.RowParameter + " by " + gridSub.Grid.ColumnParameter + " (" + gridSub.Id + ")");
             }
 
             DataTable<CaseResult> cases = new DataTable<CaseResult>()
@@ -103,7 +103,7 @@ namespace Waffle.Cli.Tui.Screens
             {
                 if (i >= 0 && i < _Cases.Count) _Shell.Show(new CaseDetailScreen(_Shell, _Report, _Cases[i]));
             };
-            _Root.Add(cases, StackSize.Weighted(2, 4), "Cases, worst first (Enter opens one)");
+            _Root.Add(Pad.Of(cases), StackSize.Weighted(2, 4), "Cases, worst first (Enter opens one)");
         }
 
         /// <summary>

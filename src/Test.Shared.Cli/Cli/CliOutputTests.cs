@@ -28,6 +28,46 @@ namespace Test.Shared.Cli
         {
             return new TestSuiteDescriptor(_Suite, "Cli.Output", new List<TestCaseDescriptor>
             {
+                Case("ReportTableOnTerminal", "report prints a bordered table on a terminal and Markdown when redirected", async ct =>
+                {
+                    string dir = CliHarness.TempDir();
+                    string path = Path.Combine(dir, "r.json");
+                    await JsonReportWriter.WriteFileAsync(ReportSamples.Make("table-model", new List<double> { 1, 0.5 }), path, ct).ConfigureAwait(false);
+                    CliRunResult tty = await CliHarness.RunAsync(new[] { "report", path }, env => { env.StdoutRedirected = false; env.NoColor = true; }, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(tty, 0);
+                    CliHarness.Assert(tty.Stdout.Contains("\u256d") && tty.Stdout.Contains("\u2502 Dimension"), "Expected a rounded table on a terminal: " + tty.Stdout);
+                    CliHarness.Assert(tty.Stdout.Contains("overall") && tty.Stdout.Contains("table-model"), "Expected the overall row and the model.");
+                    CliHarness.Assert(!tty.Stdout.Contains("\u001b["), "NO_COLOR means no escapes.");
+                    CliHarness.Assert(tty.Stdout.Split('\n').All(l => l.Length <= 120), "Lines fit the default width.");
+                    CliRunResult piped = await CliHarness.RunAsync(new[] { "report", path }, null, ct).ConfigureAwait(false);
+                    CliHarness.Assert(piped.Stdout.StartsWith("#", StringComparison.Ordinal) && !piped.Stdout.Contains("\u256d"), "Expected Markdown when redirected.");
+                    CliRunResult forced = await CliHarness.RunAsync(new[] { "report", path, "--format", "table" }, null, ct).ConfigureAwait(false);
+                    CliHarness.Assert(forced.Stdout.Contains("\u256d") && !forced.Stdout.Contains("\u001b["), "--format table works when redirected, without colors.");
+                }, null),
+                Case("CompareTable", "compare --format table prints the dimension deltas and ends with the RESULT line", async ct =>
+                {
+                    string dir = CliHarness.TempDir();
+                    string a = Path.Combine(dir, "a.json");
+                    string b = Path.Combine(dir, "b.json");
+                    List<double> good = Enumerable.Repeat(1.0, 8).ToList();
+                    List<double> bad = Enumerable.Repeat(0.0, 8).ToList();
+                    await JsonReportWriter.WriteFileAsync(ReportSamples.Make("base", good), a, ct).ConfigureAwait(false);
+                    await JsonReportWriter.WriteFileAsync(ReportSamples.Make("cand", bad), b, ct).ConfigureAwait(false);
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "compare", "--baseline", a, "--candidate", b, "--format", "table" }, null, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(r, 1);
+                    CliHarness.Assert(r.Stdout.Contains("\u2502 Dimension") && r.Stdout.Contains("regression"), "Expected the table with a regression row: " + r.Stdout);
+                    CliHarness.Assert(r.Stdout.TrimEnd().EndsWith("RESULT: REGRESSION", StringComparison.Ordinal), "Expected a final RESULT line.");
+                }, null),
+                Case("SummaryTableAscii", "The summary table falls back to ASCII when the output cannot show box drawing", ct =>
+                {
+                    EvaluationReport report = ReportSamples.Make("m", new List<double> { 1, 0.5 });
+                    string ascii = SummaryTable.Render(report, new ConsoleStyle(false), new TableRenderOptions { Unicode = false });
+                    CliHarness.Assert(ascii.All(ch => ch < 128), "Expected ASCII only: " + ascii);
+                    CliHarness.Assert(ascii.Contains("Dimension") && ascii.Contains("overall") && ascii.Contains("#"), "Expected the columns and a # bar.");
+                    string color = SummaryTable.Render(report, new ConsoleStyle(true), new TableRenderOptions { Color = true });
+                    CliHarness.Assert(color.Contains("\u001b[") && color.Contains("\u2588"), "Expected colors and block bars.");
+                    return Task.CompletedTask;
+                }, null),
                 Case("NoArgsRedirected", "No arguments when redirected prints usage to stderr and exits 2", async ct =>
                 {
                     CliRunResult r = await CliHarness.RunAsync(new string[0], null, ct).ConfigureAwait(false);

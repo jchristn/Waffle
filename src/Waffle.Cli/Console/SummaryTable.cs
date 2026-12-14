@@ -20,8 +20,21 @@ namespace Waffle.Cli.Console
         /// <returns>Text.</returns>
         public static string Render(EvaluationReport report, ConsoleStyle style)
         {
+            return Render(report, style, new TableRenderOptions { Color = style != null && style.Enabled });
+        }
+
+        /// <summary>
+        /// Render the summary with explicit table options.
+        /// </summary>
+        /// <param name="report">Report. Not null.</param>
+        /// <param name="style">Styles. Not null.</param>
+        /// <param name="table">Table options. Not null.</param>
+        /// <returns>Text.</returns>
+        public static string Render(EvaluationReport report, ConsoleStyle style, TableRenderOptions table)
+        {
             ArgumentNullException.ThrowIfNull(report);
             ArgumentNullException.ThrowIfNull(style);
+            ArgumentNullException.ThrowIfNull(table);
             StringBuilder sb = new StringBuilder();
             if (!report.Complete)
                 sb.AppendLine(style.Red(style.Bold("INCOMPLETE RUN: " + (report.IncompleteReason ?? "unknown reason"))));
@@ -36,19 +49,7 @@ namespace Waffle.Cli.Console
                     sb.AppendLine("  " + style.Red(g.Count().ToString(CultureInfo.InvariantCulture) + (g.Count() == 1 ? " trial: " : " trials: ")) + Shorten(g.Key, 200));
             }
             sb.AppendLine();
-            sb.AppendLine(Row("Dimension", "Score", "95% interval", "Cases", "Confidence"));
-            sb.AppendLine(Row(new string('-', 16), new string('-', 6), new string('-', 13), new string('-', 6), new string('-', 12)));
-            foreach (DimensionResult d in report.Dimensions)
-            {
-                string conf = d.Confidence.Label.ToString();
-                bool graded = report.Cases.Any(c => c.Dimension == d.Id && c.Trials.Any(t => t.Status == TrialStatusEnum.Graded));
-                if (graded) sb.AppendLine(Row(d.Id, Score(d.Score), Interval(d.Low, d.High), d.Cases.ToString(CultureInfo.InvariantCulture), conf));
-                else sb.AppendLine(Row(d.Id, "-", "not graded", d.Cases.ToString(CultureInfo.InvariantCulture), conf));
-            }
-            sb.AppendLine(Row(new string('-', 16), new string('-', 6), new string('-', 13), new string('-', 6), new string('-', 12)));
-            bool anyGraded = report.Cases.Any(c => c.Trials.Any(t => t.Status == TrialStatusEnum.Graded));
-            if (anyGraded) sb.AppendLine(Row("overall", Score(report.Overall.Score), Interval(report.Overall.Low, report.Overall.High), "", ""));
-            else sb.AppendLine(Row("overall", "-", "not graded", "", ""));
+            sb.Append(ResultTables.Dimensions(report, table));
             if (report.Strengths.Count > 0)
             {
                 sb.AppendLine();
@@ -83,12 +84,6 @@ namespace Waffle.Cli.Console
         {
             if (low == null || high == null) return "-";
             return low.Value.ToString("0.00", CultureInfo.InvariantCulture) + " to " + high.Value.ToString("0.00", CultureInfo.InvariantCulture);
-        }
-
-        private static string Row(string a, string b, string c, string d, string e)
-        {
-            List<string> cells = new List<string> { a.PadRight(16), b.PadLeft(6), c.PadLeft(13), d.PadLeft(6), e };
-            return String.Join("  ", cells).TrimEnd();
         }
 
         private static string Shorten(string text, int max)

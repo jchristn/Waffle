@@ -38,8 +38,97 @@ namespace Test.Shared
                         new TestCaseDescriptor("Tui", "Screenshots", "Write README screenshots of the main screens", TuiScreenshots.WriteAsync, null, TuiScreenshots.SkipReason)
                     },
                     null,
+                    null),
+                new TestSuiteDescriptor(
+                    "Tui-Evaluate",
+                    "Terminal UI runs, live run, multi-model wizard and models",
+                    new[]
+                    {
+                        EvalCase("RunManagerCompletes", "An echo run completes, writes its reports and raises Finished", RunManagerTests.EnqueueCompletes),
+                        EvalCase("RunManagerQueues", "Concurrency 1 queues the second run", RunManagerTests.ConcurrencyQueues),
+                        EvalCase("RunManagerCancel", "Cancel a queued and a running run", RunManagerTests.CancelQueuedAndRunning),
+                        EvalCase("RunManagerSharedSeed", "A batch shares one seed; rerun keeps it", RunManagerTests.BatchSharesSeed),
+                        EvalCase("RunManagerFailure", "A subject that throws fails the run or records errors", RunManagerTests.FailurePath),
+                        EvalCase("RunsScreenRows", "Runs lists runs; the timer runs only while shown and active", EvaluateScreensTests.RunsScreenRows),
+                        EvalCase("RunsScreenKeys", "Runs keys cancel, rerun, remove, open live view and report", EvaluateScreensTests.RunsScreenKeys),
+                        EvalCase("LiveRunFollowsHandle", "Live run follows its RunHandle and opens the report", EvaluateScreensTests.LiveRunFollowsHandle),
+                        EvalCase("WizardMultiModel", "Wizard queues one run per model with a shared seed", EvaluateScreensTests.WizardMultiModel),
+                        EvalCase("ModelsScreenActions", "Models checks, discovers, marks, adds and deletes", EvaluateScreensTests.ModelsScreenActions),
+                        EvalCase("RenderAndFocus", "Evaluate screens render at 120x40 and 80x24 with clean focus", EvaluateScreensTests.RenderAndFocus)
+                    },
+                    null,
+                    null),
+                new TestSuiteDescriptor(
+                    "Tui-Results",
+                    "Terminal UI results screens",
+                    new[]
+                    {
+                        new TestCaseDescriptor("Tui-Results", "RenderEverySize", "Results screens render at 120x40 and 80x24 with and without reports", ResultsScreensTests.RenderEverySize, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Results", "Dashboard", "Dashboard empty state, full layout and opening a report", ResultsScreensTests.Dashboard, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Results", "Reports", "Reports filter, sort, mark, open, compare, export and delete", ResultsScreensTests.Reports, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Results", "Leaderboard", "Leaderboard ranking, sort by dimension, comparable only and heat map", ResultsScreensTests.Leaderboard, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Results", "Trends", "Trends model pick, dimension series and opening a report", ResultsScreensTests.Trends, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Results", "ComparePicker", "Compare picker picks, filter, swap and comparison", ResultsScreensTests.ComparePicker, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Results", "FollowIndex", "Results screens follow the report index while shown", ResultsScreensTests.FollowIndex, new[] { "tui" }, null)
+                    },
+                    null,
+                    null),
+                new TestSuiteDescriptor(
+                    "Tui-Catalog",
+                    "Terminal UI catalog and system screens",
+                    new[]
+                    {
+                        new TestCaseDescriptor("Tui-Catalog", "Dimensions", "Dimensions list counts, needs and judge use; Enter opens templates", CatalogScreensTests.Dimensions, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Catalog", "Templates", "Templates tree, case preview with self-test, filter and Esc", CatalogScreensTests.Templates, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Catalog", "TemplatePreviewKinds", "Tool, judged and multi-turn previews; bad variant; same seed same case", CatalogScreensTests.TemplatePreviewKinds, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Catalog", "About", "About shows version, license, folders, counts and keys", CatalogScreensTests.About, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Catalog", "Settings", "Settings save concurrency, theme and results folder", CatalogScreensTests.Settings, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Catalog", "Routes", "Catalog and system routes build their screens", CatalogScreensTests.Routes, new[] { "tui" }, null)
+                    },
+                    null,
+                    null),
+                new TestSuiteDescriptor(
+                    "Tui-Editor",
+                    "Terminal UI template editor",
+                    new[]
+                    {
+                        new TestCaseDescriptor("Tui-Editor", "SuiteFileSplicing", "Replace, add and remove one template; comments and the rest of the file stay", TemplateEditorTests.SuiteFileSplicing, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Editor", "CodeEditorKeys", "Code editor typing, auto-indent, undo, paste, paging and problem lines", TemplateEditorTests.CodeEditorKeys, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Editor", "NewTemplate", "A new template checks valid, saves a suite file waffle validate accepts, and lists as a folder template", TemplateEditorTests.NewTemplate, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Editor", "EditTemplate", "JSON and self-test problems point at lines; save raises the version once and keeps the file", TemplateEditorTests.EditTemplate, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Editor", "CopyAndDelete", "Copy keeps option-driven generators, writes id-keyed ones as literal cases; delete raises the version", TemplateEditorTests.CopyAndDelete, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Editor", "LiteralCasesValidate", "Every built-in template's first case written as a literal template passes waffle validate", TemplateEditorTests.LiteralCasesValidate, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Editor", "UnsavedGuards", "Unsaved changes survive navigation; Esc and Quit ask first", TemplateEditorTests.UnsavedGuards, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Editor", "FirstFolder", "With no suite folder, n asks for one, creates it and saves it in the settings", TemplateEditorTests.FirstFolder, new[] { "tui" }, null)
+                    },
+                    null,
+                    null),
+                new TestSuiteDescriptor(
+                    "Tui-Shell",
+                    "Terminal UI shell",
+                    new[]
+                    {
+                        ShellCase("EveryRouteRenders", "Every route opens and renders with the sidebar at 120x40 and 80x24", ShellTests.EveryRouteRenders),
+                        ShellCase("SidebarNavigation", "The sidebar moves with the keyboard and opens routes with Enter and a click", ShellTests.SidebarNavigation),
+                        ShellCase("RouteStacks", "Details stack on a route, Esc goes back, Esc at the root goes to the sidebar", ShellTests.RouteStacks),
+                        ShellCase("Menus", "F10 menus: switch with Left and Right, run with Enter, close with Esc", ShellTests.Menus),
+                        ShellCase("Palette", "Ctrl+K palette filters as you type and runs the choice", ShellTests.Palette),
+                        ShellCase("HelpAndKeys", "F1 help lists the keys; g sequences open routes; Ctrl+B toggles the sidebar", ShellTests.HelpAndKeys),
+                        ShellCase("ReportIndex", "The report index loads, groups, caches and deletes reports", ShellTests.ReportIndexBehaves)
+                    },
+                    null,
                     null)
             };
+        }
+
+        private static TestCaseDescriptor EvalCase(string id, string name, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task> run)
+        {
+            return new TestCaseDescriptor("Tui-Evaluate", id, name, run, new[] { "tui" }, null);
+        }
+
+        private static TestCaseDescriptor ShellCase(string id, string name, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task> run)
+        {
+            return new TestCaseDescriptor("Tui-Shell", id, name, run, new[] { "tui" }, null);
         }
 
         private static TestCaseDescriptor Case(string id, string name, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task> run)

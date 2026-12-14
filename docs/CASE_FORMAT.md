@@ -717,6 +717,7 @@ INVALID my-suites: 2 suites, 2 templates, 6 cases self-tested
 | `waffle run` | `--suite-dir <dir>`, repeatable. The folders are loaded next to the built-in suites, and `--dimensions` selects from all of them. |
 | `waffle list dimensions`, `waffle list cases` | `--suite-dir <dir>`, repeatable. |
 | `waffle validate` | `--suite-dir <dir>`, repeatable (or the folder as a positional argument). |
+| The terminal UI | Suite folders in Settings. The template editor writes and checks templates in them; see [TUI.md](TUI.md#template-editor). |
 | The library | `EvaluationRequest.SuiteDirectories` for folders, `EvaluationRequest.SuiteSources` for an `ISuiteSource` implemented in code, and `IncludeBuiltInSuites = false` to leave the built-in suites out. See [LIBRARY.md](LIBRARY.md#suite-sources). |
 
 Select your templates by id, by sub-dimension or by dimension. Selecting a whole dimension (`honesty`) runs the built-in

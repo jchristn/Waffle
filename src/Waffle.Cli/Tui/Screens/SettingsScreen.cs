@@ -9,6 +9,7 @@ namespace Waffle.Cli.Tui.Screens
     using TUIKit.Widgets;
     using Waffle.Cli.Profiles;
     using Waffle.Subjects;
+    using Waffle.Cli.Tui.Widgets;
 
     /// <summary>
     /// Settings: results folder, default depth and theme (saved with Ctrl+S or the Save button), and the saved subjects
@@ -17,14 +18,17 @@ namespace Waffle.Cli.Tui.Screens
     public class SettingsScreen : ITuiScreen
     {
         private static readonly string[] _Depths = new[] { "quick", "standard", "thorough" };
-        private static readonly string[] _Themes = new[] { "default", "dark", "light", "high-contrast" };
+        private static readonly string[] _Themes = new[] { "dark", "light", "high-contrast" };
+        private static readonly string[] _ConcurrencyValues = new[] { "1", "2", "3", "4", "5", "6", "7", "8" };
 
         private readonly WaffleTuiShell _Shell;
         private readonly FramedStack _Root;
         private readonly Form _Form;
         private readonly TextField _Results;
+        private readonly TextField _SuiteFolders;
         private readonly RadioGroup _Depth;
         private readonly RadioGroup _Theme;
+        private readonly RadioGroup _Concurrency;
         private readonly ListView<string> _Subjects;
 
         /// <inheritdoc />
@@ -59,14 +63,20 @@ namespace Waffle.Cli.Tui.Screens
             CliSettings settings = shell.Context.Settings;
 
             _Results = new TextField { Value = settings.ResultsDirectory, UseLineEditingKeys = true };
+            _SuiteFolders = new TextField { Value = String.Join("; ", settings.SuiteDirectories ?? new List<string>()), UseLineEditingKeys = true, Placeholder = "none: built-in suites only (separate folders with ;)" };
             _Depth = new RadioGroup(_Depths) { Orientation = RadioGroupOrientation.Horizontal };
             _Depth.SelectedIndex = Math.Max(0, Array.IndexOf(_Depths, settings.DefaultDepth));
             _Theme = new RadioGroup(_Themes) { Orientation = RadioGroupOrientation.Horizontal };
-            _Theme.SelectedIndex = Math.Max(0, Array.IndexOf(_Themes, settings.Theme));
+            _Theme.SelectedIndex = ThemeIndex(settings.Theme);
+            _Theme.SelectionChanged += (s, e) => _Shell.ApplyTheme(SelectedTheme);
+            _Concurrency = new RadioGroup(_ConcurrencyValues) { Orientation = RadioGroupOrientation.Horizontal, Separator = " " };
+            _Concurrency.SelectedIndex = Math.Clamp(settings.RunConcurrency, 1, _ConcurrencyValues.Length) - 1;
 
             _Form = new Form { LabelPlacement = FormLabelPlacement.Left, ShowFieldErrors = true, ShowButtons = true, SubmitLabel = "Save" };
             _Form.Add("Default results folder", _Results, () => String.IsNullOrWhiteSpace(_Results.Value) ? "Enter a folder" : null);
+            _Form.Add("Suite folders", _SuiteFolders, null);
             _Form.Add("Default depth", _Depth, null);
+            _Form.Add("Run concurrency", _Concurrency, null);
             _Form.Add("Theme", _Theme, null);
             _Form.SubmitKey = KeyChord.Parse("ctrl+s");
             _Form.SubmitRequested += (s, e) => Save();
@@ -76,9 +86,9 @@ namespace Waffle.Cli.Tui.Screens
             buttons.Add("Delete selected subject", DeleteSelected);
 
             _Root = new FramedStack(SplitOrientation.Vertical)
-                .Add(_Form, StackSize.Weighted(1, 6), SessionNote(shell.Context, settings))
-                .Add(_Subjects, StackSize.Weighted(1, 3), "Saved subjects (environment variable names only)")
-                .Add(buttons, StackSize.Fixed(1), null);
+                .Add(Pad.Of(_Form), StackSize.Fixed(Math.Max(3, _Form.ContentHeight)), SessionNote(shell.Context, settings))
+                .Add(Pad.Of(_Subjects), StackSize.Weighted(1, 3), "Saved subjects (environment variable names only)")
+                .Add(Pad.Of(buttons), StackSize.Fixed(1), null);
         }
 
         /// <summary>
@@ -122,16 +132,101 @@ namespace Waffle.Cli.Tui.Screens
         public void Save()
         {
             CliSettings settings = _Shell.Context.Settings;
-            settings.ResultsDirectory = _Results.Value.Trim();
+            string results = _Results.Value.Trim();
+            if (results.Length == 0)
+            {
+                _Shell.Notify("Enter a results folder.", NotificationSeverity.Warning);
+                return;
+            }
+            List<string> folders = new List<string>();
+            foreach (string part in _SuiteFolders.Value.Split(';'))
+            {
+                if (String.IsNullOrWhiteSpace(part)) continue;
+                string full = _Shell.Context.Options.Env.ResolvePath(part.Trim());
+                if (folders.Contains(full)) continue;
+                try
+                {
+                    System.IO.Directory.CreateDirectory(full);
+                }
+                catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
+                {
+                    _Shell.Notify("The suite folder " + full + " could not be created: " + e.Message, NotificationSeverity.Error);
+                    return;
+                }
+                folders.Add(full);
+            }
+            bool foldersChanged = !folders.SequenceEqual(settings.SuiteDirectories ?? new List<string>());
+            bool resultsChanged = !String.Equals(results, settings.ResultsDirectory, StringComparison.Ordinal);
+            settings.ResultsDirectory = results;
             settings.DefaultDepth = _Depths[Math.Max(0, _Depth.SelectedIndex)];
-            settings.Theme = _Themes[Math.Max(0, _Theme.SelectedIndex)];
+            settings.Theme = SelectedTheme;
+            settings.RunConcurrency = SelectedConcurrency;
+            settings.SuiteDirectories = folders;
+            _SuiteFolders.Value = String.Join("; ", folders);
             _Shell.Context.SaveSettings();
             _Shell.ApplyTheme(settings.Theme);
+            _Shell.Runs.Concurrency = settings.RunConcurrency;
+            if (resultsChanged)
+            {
+                _Shell.Context.Options.ResultsDirectory = results;
+                _ = _Shell.Reports.RefreshAsync();
+            }
+            if (foldersChanged) Catalog.CatalogData.Invalidate(_Shell.Context);
+            _Shell.UpdateHeader();
             _Form.MarkClean();
             _Shell.Notify("Settings saved.", NotificationSeverity.Success);
         }
 
-        /// <inheritdoc />
+        /// <summary>
+        /// The theme chosen in the form: dark, light or high-contrast.
+        /// </summary>
+        public string SelectedTheme
+        {
+            get { return _Themes[Math.Clamp(_Theme.SelectedIndex, 0, _Themes.Length - 1)]; }
+        }
+
+        /// <summary>
+        /// The run concurrency chosen in the form, 1 to 8.
+        /// </summary>
+        public int SelectedConcurrency
+        {
+            get { return Math.Clamp(_Concurrency.SelectedIndex, 0, _ConcurrencyValues.Length - 1) + 1; }
+        }
+
+        /// <summary>
+        /// The index of a saved theme name; "default" and unknown names map to dark.
+        /// </summary>
+        /// <param name="theme">Theme name.</param>
+        /// <returns>Index.</returns>
+        public static int ThemeIndex(string? theme)
+        {
+            string name = (theme ?? "").ToLowerInvariant();
+            if (name == "highcontrast") name = "high-contrast";
+            return Math.Max(0, Array.IndexOf(_Themes, name));
+        }
+
+        /// <summary>
+        /// Select a run concurrency in the form (1 to 8), for tests and scripts.
+        /// </summary>
+        /// <param name="value">Concurrency.</param>
+        public void SetConcurrency(int value)
+        {
+            _Concurrency.SelectedIndex = Math.Clamp(value, 1, _ConcurrencyValues.Length) - 1;
+        }
+
+        /// <summary>
+        /// Select a theme in the form, which previews it at once.
+        /// </summary>
+        /// <param name="theme">Theme name.</param>
+        public void SetTheme(string theme)
+        {
+            _Theme.SelectedIndex = ThemeIndex(theme);
+            _Shell.ApplyTheme(SelectedTheme);
+        }
+
+        /// <summary>
+        /// Show the saved subjects.
+        /// </summary>
         public void OnShown()
         {
             _Subjects.SetItems(DescribeSubjects(_Shell.Context.Profiles));
@@ -140,6 +235,8 @@ namespace Waffle.Cli.Tui.Screens
         /// <inheritdoc />
         public bool OnBack()
         {
+            if (!String.Equals(SelectedTheme, _Themes[ThemeIndex(_Shell.Context.Settings.Theme)], StringComparison.Ordinal))
+                _Shell.ApplyTheme(_Themes[ThemeIndex(_Shell.Context.Settings.Theme)]);
             return false;
         }
 

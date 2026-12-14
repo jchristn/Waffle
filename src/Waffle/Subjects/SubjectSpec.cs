@@ -126,5 +126,20 @@ namespace Waffle.Subjects
         /// False to never offer tools (tool mode off).
         /// </summary>
         public bool EnableTools { get; set; } = true;
+
+        /// <summary>
+        /// A copy that shares no lists with this spec.
+        /// </summary>
+        /// <returns>Copy.</returns>
+        public SubjectSpec Clone()
+        {
+            SubjectSpec c = (SubjectSpec)MemberwiseClone();
+            c.Headers = new List<string>(Headers);
+            c.HeaderEnv = new List<string>(HeaderEnv);
+            c.HarnessArgs = new List<string>(HarnessArgs);
+            c.HarnessEnv = new List<string>(HarnessEnv);
+            c.CommandArgs = new List<string>(CommandArgs);
+            return c;
+        }
     }
 }

@@ -53,10 +53,10 @@ namespace Waffle.Cli.Tui.Screens
             });
 
             _Root = new FramedStack(SplitOrientation.Vertical)
-                .Add(header, StackSize.Fixed(2), "Result")
-                .Add(Table(comparison.Dimensions), StackSize.Weighted(2, 4), "Dimensions")
-                .Add(Table(comparison.SubDimensions), StackSize.Weighted(2, 4), "Sub-dimensions")
-                .Add(new MarkdownView(NotesMarkdown()), StackSize.Weighted(1, 3), "Warnings and unmatched cases");
+                .Add(Pad.Of(header), StackSize.Fixed(2), "Result")
+                .Add(Pad.Of(Table(comparison.Dimensions)), StackSize.Weighted(2, 4), "Dimensions")
+                .Add(Pad.Of(Table(comparison.SubDimensions)), StackSize.Weighted(2, 4), "Sub-dimensions")
+                .Add(Pad.Of(new MarkdownView(NotesMarkdown())), StackSize.Weighted(1, 3), "Warnings and unmatched cases");
         }
 
         /// <summary>

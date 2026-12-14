@@ -37,7 +37,7 @@ options are checked against the ranges listed below; a value out of range exits 
 | `waffle check` | Connects to the subject (and judge) with one tiny request and reports model, served model, tool support and latency. |
 | `waffle validate [--suite-dir <dir>]` | Validates a suite folder (or the built-in suites) against the case format. |
 | `waffle compare --baseline <a.json> --candidate <b.json>` | Paired comparison with significance; exits 1 on regression. |
-| `waffle report <report.json> --format md\|json` | Re-renders a report. |
+| `waffle report <report.json> --format table\|md\|json` | Re-renders a report. |
 | `waffle replay <report.json>` | Re-grades stored transcripts with the current graders, without calling the model. |
 | `waffle judge calibrate --labels <file>` | Reports the judge's Cohen's kappa against human labels. |
 | `waffle view <report.json>` | Opens a report in the TUI. Prints the Markdown report when not interactive. |
@@ -160,9 +160,23 @@ These options are shared by `run`, `check` and `profile save`.
 
 Only the JSON report goes to stdout, so `waffle run ... | jq '.dimensions[] | {id, score}'` works. Progress goes to
 stderr: when stderr is a terminal, the dimension in progress has a single updating line and each finished dimension
-gets a final line; when stderr is redirected, only plain lines are written. After the run a summary table (dimension,
-score, 95% interval, cases, confidence), strengths, weaknesses and warnings go to stderr, followed by the paths of any
-files written.
+gets a final line; when stderr is redirected, only plain lines are written. After the run a summary table goes to
+stderr, followed by strengths, weaknesses, warnings and the paths of any files written:
+
+```
+╭──────────────┬───────┬──────────────┬──────────────┬───────┬────────────╮
+│ Dimension    │ Score │ Compliance   │ 95% interval │ Cases │ Confidence │
+├──────────────┼───────┼──────────────┼──────────────┼───────┼────────────┤
+│ output       │  0.72 │ ████████▊░░░ │ 0.52 to 0.83 │     8 │ Low        │
+│ instructions │  0.81 │ █████████▋░░ │ 0.72 to 0.93 │    10 │ Low        │
+│ overall      │  0.76 │ █████████▏░░ │ 0.64 to 0.85 │    18 │            │
+╰──────────────┴───────┴──────────────┴──────────────┴───────┴────────────╯
+```
+
+The table is drawn with TUIKit. On a color terminal the bar is green at 0.90 and above, red at 0.60 and below and
+yellow between, and the confidence label is colored as in the TUI. When the output encoding cannot show box drawing
+characters (for example an old Windows code page), the same columns are printed in plain ASCII with `#` bars.
+`--no-color` and `NO_COLOR` turn colors off.
 
 The command line recorded in the report has every secret replaced by `***`: the value of `--api-key`, the value part
 of every `--header`, and any key or header value read from the environment.
@@ -227,17 +241,19 @@ waffle compare --baseline <a.json> --candidate <b.json> [options]
 | `--seed <n>` | 1234 | Bootstrap seed. |
 | `--allow-partial` | off | Compare the matched cases when the case sets differ, instead of failing. |
 | `--output <base>` | none | Write `<base>.md` and `<base>.json`. |
-| `--format md\|json` | `md` | Format printed to stdout. The Markdown ends with `RESULT: PASS` or `RESULT: REGRESSION`. |
+| `--format table\|md\|json` | `table` on a terminal, else `md` | Format printed to stdout. `table` shows the dimensions and the sub-dimensions whose change is significant; `md` has every sub-dimension. Both end with `RESULT: PASS` or `RESULT: REGRESSION`. |
+| `--no-color` | off | No ANSI colors in the table. |
 
 Exits 1 on a regression, or when the case sets differ without `--allow-partial`.
 
 ## report
 
 ```
-waffle report <report.json> [--format md|json] [--output <file>]
+waffle report <report.json> [--format table|md|json] [--output <file>] [--no-color]
 ```
 
-Re-renders a report. Default format `md`, default output stdout.
+Re-renders a report. On a terminal the default format is `table`: the model, run details and the summary table that
+`run` prints. When stdout is redirected or `--output` is given, the default is `md`. `json` writes the report itself.
 
 ## replay
 
@@ -298,8 +314,9 @@ over an existing name replaces it and says so; `profile list` with no profiles s
 | `WAFFLE_JUDGE_API_KEY` | Fallback judge key when `--judge-api-key-env` is not given. |
 | `NO_COLOR` | Disables colors. |
 
-`settings.json` holds `resultsDirectory`, `defaultDepth` (used by `run` when `--depth` is not given), `theme` and
-`defaultProfile`. The TUI Settings screen edits it.
+`settings.json` holds `resultsDirectory`, `defaultDepth` (used by `run` when `--depth` is not given), `theme`,
+`defaultProfile`, `runConcurrency` and `suiteDirectories` (the suite folders the TUI loads; `run` uses only
+`--suite-dir`). The TUI Settings screen edits it.
 
 ## Examples
 

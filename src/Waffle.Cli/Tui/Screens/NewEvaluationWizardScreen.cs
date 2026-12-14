@@ -2,7 +2,6 @@ namespace Waffle.Cli.Tui.Screens
 {
     using System;
     using System.Collections.Generic;
-    using System.Diagnostics;
     using System.Globalization;
     using System.IO;
     using System.Linq;
@@ -14,15 +13,17 @@ namespace Waffle.Cli.Tui.Screens
     using TUIKit.Widgets;
     using Waffle.Cases;
     using Waffle.Catalog;
+    using Waffle.Cli.Tui.Services;
     using Waffle.Cli.Tui.Widgets;
     using Waffle.Exceptions;
     using Waffle.Subjects;
 
     /// <summary>
-    /// New evaluation: a Wizard with the steps Subject (access, provider, endpoint, model, key variable), Connection
-    /// (one tiny request), Dimensions (checkbox tree with presets), Depth and limits, Judge, Sandbox (harness subjects
-    /// only: names the sandbox location and asks for confirmation) and Review (with the dry-run estimate). Finish
-    /// starts the run on the Live run screen.
+    /// New evaluation: a Wizard with the steps Subject (access, provider, endpoint, model, key variable, plus a list of
+    /// models: saved, discovered at the endpoint or typed; mark several to run them all), Connection (one tiny request),
+    /// Dimensions (checkbox tree with presets), Depth and limits, Judge, Sandbox (harness subjects only: names the
+    /// sandbox location and asks for confirmation) and Review (the plan per model and the dry-run estimate). Start
+    /// queues one run per model with a shared seed and opens the Runs screen.
     /// </summary>
     public class NewEvaluationWizardScreen : ITuiScreen
     {
@@ -43,6 +44,10 @@ namespace Waffle.Cli.Tui.Screens
         private readonly TextField _Harness;
         private readonly TextField _Command;
         private readonly TextField _SaveAs;
+
+        private readonly List<ModelChoice> _Choices = new List<ModelChoice>();
+        private readonly DataTable<ModelChoice> _ModelTable = new DataTable<ModelChoice> { MultiSelect = true, KeySelector = c => c.Key, EmptyText = "No saved or discovered models. Type a model above, or press Discover.", StretchLastColumn = true };
+        private readonly LinesView _ModelStatus = new LinesView();
 
         private readonly LinesView _ConnectionStatus;
 
@@ -98,12 +103,56 @@ namespace Waffle.Cli.Tui.Screens
         }
 
         /// <summary>
-        /// Build the wizard.
+        /// The models offered on the Subject step, in display order.
+        /// </summary>
+        public IReadOnlyList<ModelChoice> Choices
+        {
+            get { return _Choices; }
+        }
+
+        /// <summary>
+        /// The model list of the Subject step.
+        /// </summary>
+        public DataTable<ModelChoice> ModelTable
+        {
+            get { return _ModelTable; }
+        }
+
+        /// <summary>
+        /// The status line under the model list (discovery results and hints).
+        /// </summary>
+        public string ModelStatus
+        {
+            get { return _ModelStatus.PlainText(); }
+        }
+
+        /// <summary>
+        /// Build the wizard for one model.
         /// </summary>
         /// <param name="shell">Shell. Not null.</param>
         /// <param name="prefill">A saved subject to start from, or null.</param>
         /// <exception cref="ArgumentNullException">Shell is null.</exception>
         public NewEvaluationWizardScreen(WaffleTuiShell shell, SubjectSpec? prefill)
+            : this(shell, prefill, null)
+        {
+        }
+
+        /// <summary>
+        /// Build the wizard with several models marked (for example from the Models screen). The form starts from the
+        /// first one.
+        /// </summary>
+        /// <param name="shell">Shell. Not null.</param>
+        /// <param name="models">Models to mark. Not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        /// <returns>The wizard.</returns>
+        public static NewEvaluationWizardScreen ForModels(WaffleTuiShell shell, IEnumerable<SubjectSpec> models)
+        {
+            ArgumentNullException.ThrowIfNull(models);
+            List<SubjectSpec> list = models.ToList();
+            return new NewEvaluationWizardScreen(shell, FirstOrNull(list), list);
+        }
+
+        private NewEvaluationWizardScreen(WaffleTuiShell shell, SubjectSpec? prefill, IEnumerable<SubjectSpec>? marked)
         {
             ArgumentNullException.ThrowIfNull(shell);
             _Shell = shell;
@@ -119,23 +168,46 @@ namespace Waffle.Cli.Tui.Screens
             _Harness = Field(initial.Harness, "claude-code, codex, gemini, cursor, opencode, pi or mux");
             _Command = Field(initial.Command, "executable that reads a prompt on stdin");
             _SaveAs = Field("", "optional: save this subject under a name");
-            Form subject = new Form { LabelPlacement = FormLabelPlacement.Left, ShowFieldErrors = true };
+            Form subject = new Form { LabelPlacement = FormLabelPlacement.Left, ShowFieldErrors = true, WrapFocus = false };
             subject.Add("Access", _AccessGroup, null);
             subject.Add("Provider", _Provider, null);
             subject.Add("Endpoint", _Endpoint, null);
-            subject.Add("Model", _Model, () => String.IsNullOrWhiteSpace(_Model.Value) ? "Enter a model name" : null);
+            subject.Add("Model", _Model, () => String.IsNullOrWhiteSpace(_Model.Value) && _ModelTable.MarkedCount == 0 ? "Enter a model name or mark models below" : null);
             subject.Add("Key variable", _KeyEnv, null);
             subject.Add("Harness", _Harness, () => SelectedAccess() == "harness" && String.IsNullOrWhiteSpace(_Harness.Value) ? "Choose a harness" : null);
             subject.Add("Command", _Command, () => SelectedAccess() == "command" && String.IsNullOrWhiteSpace(_Command.Value) ? "Enter a command" : null);
             subject.Add("Save as", _SaveAs, null);
+
+            _ModelTable.Column(new DataColumn<ModelChoice>("Model", c => c.Spec.Model) { Weight = 3, MinWidth = 10 })
+                .Column(new DataColumn<ModelChoice>("Where", c => c.Spec.Access == "api" ? c.Spec.Provider + (String.IsNullOrWhiteSpace(c.Spec.Endpoint) ? "" : " " + c.Spec.Endpoint) : c.Spec.Access + " " + (c.Spec.Harness ?? c.Spec.Command ?? "")) { Weight = 4, MinWidth = 10 })
+                .Column(new DataColumn<ModelChoice>("Source", c => c.Source == "saved" && c.Name.Length > 0 ? "saved: " + c.Name : c.Source) { Weight = 2, MinWidth = 8 });
+            _ModelTable.MarkedChanged += (s, e) => UpdateModelStatus(null);
+            ButtonRow modelButtons = new ButtonRow();
+            modelButtons.Add("Add typed model", AddTypedModel);
+            modelButtons.Add("Discover", () => _ = DiscoverAsync(CancellationToken.None));
+            FramedStack subjectStep = new FramedStack(SplitOrientation.Vertical) { ShowFrames = false }
+                .Add(Pad.Of(subject), StackSize.Weighted(3, 6), null)
+                .Add(Pad.Of(_ModelTable), StackSize.Weighted(1, 3), null)
+                .Add(Pad.Of(_ModelStatus), StackSize.Fixed(1), null)
+                .Add(Pad.Of(modelButtons), StackSize.Fixed(1), null);
+            foreach (string name in shell.Context.Profiles.List())
+            {
+                SubjectSpec? saved = shell.Context.Profiles.Get(name);
+                if (saved != null) AddChoice(new ModelChoice { Spec = saved, Source = "saved", Name = name }, false);
+            }
+            if (marked != null)
+            {
+                foreach (SubjectSpec m in marked) AddChoice(new ModelChoice { Spec = m.Clone(), Source = "typed" }, true);
+            }
+            UpdateModelStatus(null);
 
             _ConnectionStatus = new LinesView();
             _ConnectionStatus.SetText(new[] { "Not checked yet. Press the button to send one tiny request.", "This step is optional." });
             ButtonRow checkButtons = new ButtonRow();
             checkButtons.Add("Check connection", () => _ = CheckConnectionAsync());
             FramedStack connection = new FramedStack(SplitOrientation.Vertical) { ShowFrames = false }
-                .Add(checkButtons, StackSize.Fixed(1), null)
-                .Add(_ConnectionStatus, StackSize.Weighted(1, 2), null);
+                .Add(Pad.Of(checkButtons), StackSize.Fixed(1), null)
+                .Add(Pad.Of(_ConnectionStatus), StackSize.Weighted(1, 2), null);
 
             _Roots = BuildRoots();
             _Preset = Radio(_Presets, "quick");
@@ -151,8 +223,8 @@ namespace Waffle.Cli.Tui.Screens
                 if (!_ApplyingPreset) _Preset.SelectedIndex = Array.IndexOf(_Presets, "custom");
             };
             FramedStack dimensions = new FramedStack(SplitOrientation.Vertical) { ShowFrames = false }
-                .Add(_Preset, StackSize.Fixed(1), null)
-                .Add(_Tree, StackSize.Weighted(1, 4), null);
+                .Add(Pad.Of(_Preset), StackSize.Fixed(1), null)
+                .Add(Pad.Of(_Tree), StackSize.Weighted(1, 4), null);
 
             _Depth = Radio(_Depths, initial.Depth);
             _Concurrency = Field(initial.Concurrency.ToString(CultureInfo.InvariantCulture), "1 to 64");
@@ -179,31 +251,31 @@ namespace Waffle.Cli.Tui.Screens
             _SandboxText = new LinesView();
             _SandboxConfirm = new Checkbox("I understand: the harness runs a real agent with real tools in these sandboxes", false);
             FramedStack sandbox = new FramedStack(SplitOrientation.Vertical) { ShowFrames = false }
-                .Add(_SandboxText, StackSize.Weighted(1, 3), null)
-                .Add(_SandboxConfirm, StackSize.Fixed(1), null);
+                .Add(Pad.Of(_SandboxText), StackSize.Weighted(1, 3), null)
+                .Add(Pad.Of(_SandboxConfirm), StackSize.Fixed(1), null);
 
             _Review = new LinesView();
             _Estimate = new LinesView();
             _Estimate.SetText(new[] { "Estimate: computing..." });
             FramedStack review = new FramedStack(SplitOrientation.Vertical) { ShowFrames = false }
-                .Add(_Review, StackSize.Weighted(1, 4), null)
-                .Add(_Estimate, StackSize.Fixed(2), null);
+                .Add(Pad.Of(_Review), StackSize.Weighted(1, 4), null)
+                .Add(Pad.Of(_Estimate), StackSize.Fixed(2), null);
 
             List<WizardStep> steps = new List<WizardStep>
             {
-                new WizardStep("Subject", subject) { Validate = () => subject.Validate() },
+                new WizardStep("Subject", subjectStep) { Validate = () => subject.Validate() },
                 new WizardStep("Connection", connection) { Optional = true },
                 new WizardStep("Dimensions", dimensions) { Validate = () => Collect().Selection.Count > 0 ? null : "Select at least one dimension" },
                 new WizardStep("Depth and limits", limits) { Validate = () => limits.Validate() },
                 new WizardStep("Judge", _JudgeForm) { Optional = true, Validate = () => _JudgeForm.Validate() },
-                new WizardStep("Sandbox", sandbox) { IsApplicable = () => SelectedAccess() == "harness", Validate = () => _SandboxConfirm.Checked ? null : "Confirm to run a harness" },
-                new WizardStep("Review", review) { Validate = () => { List<string> errors = Collect().Validate(); return errors.Count > 0 ? errors[0] : null; } }
+                new WizardStep("Sandbox", sandbox) { IsApplicable = () => CollectAll().Any(d => d.Access == "harness"), Validate = () => _SandboxConfirm.Checked ? null : "Confirm to run a harness" },
+                new WizardStep("Review", review) { Validate = () => { List<string> errors = CollectAll().SelectMany(d => d.Validate()).ToList(); return errors.Count > 0 ? errors[0] : null; } }
             };
             _Wizard = new Wizard(steps) { FinishLabel = "Start" };
             _Wizard.StepChanged += (s, e) => OnStepChanged(e.To);
             _Wizard.Finished += (s, e) => Start();
             _Wizard.Cancelled += (s, e) => _Shell.Back();
-            _Root = new FramedStack(SplitOrientation.Vertical).Add(_Wizard, StackSize.Weighted(1, 10), "New evaluation");
+            _Root = new FramedStack(SplitOrientation.Vertical).Add(Pad.Of(_Wizard), StackSize.Weighted(1, 10), "New evaluation");
         }
 
         /// <summary>
@@ -232,7 +304,134 @@ namespace Waffle.Cli.Tui.Screens
             d.JudgeApiKeyEnv = _JudgeKeyEnv.Value;
             d.JudgeEndpoint = _JudgeEndpoint.Value;
             d.HarnessConfirmed = _SandboxConfirm.Checked;
+            d.SuiteDirectories = _Shell.Context.SuiteFolders;
             return d;
+        }
+
+        /// <summary>
+        /// One draft per model to run: one per marked model (the form's settings with that model's subject), or the
+        /// form's model alone when none is marked.
+        /// </summary>
+        /// <returns>Drafts, at least one.</returns>
+        public List<EvaluationDraft> CollectAll()
+        {
+            EvaluationDraft common = Collect();
+            List<ModelChoice> marked = MarkedChoices();
+            if (marked.Count == 0) return new List<EvaluationDraft> { common };
+            List<EvaluationDraft> drafts = new List<EvaluationDraft>();
+            foreach (ModelChoice c in marked)
+            {
+                EvaluationDraft d = common.Clone();
+                d.SaveAs = "";
+                d.ApplySpec(c.Spec);
+                drafts.Add(d);
+            }
+            return drafts;
+        }
+
+        /// <summary>
+        /// The marked models, in list order.
+        /// </summary>
+        /// <returns>Choices.</returns>
+        public List<ModelChoice> MarkedChoices()
+        {
+            HashSet<string> keys = new HashSet<string>(_ModelTable.MarkedKeys, StringComparer.Ordinal);
+            return _Choices.Where(c => keys.Contains(c.Key)).ToList();
+        }
+
+        /// <summary>
+        /// Add a model to the list, or mark it when it is already there. Call on the UI loop.
+        /// </summary>
+        /// <param name="choice">Model. Not null.</param>
+        /// <param name="mark">Mark it for evaluation.</param>
+        /// <returns>True when it was added; false when it was already listed.</returns>
+        /// <exception cref="ArgumentNullException">Choice is null.</exception>
+        public bool AddChoice(ModelChoice choice, bool mark)
+        {
+            ArgumentNullException.ThrowIfNull(choice);
+            int index = _Choices.FindIndex(c => c.Key == choice.Key);
+            bool added = index < 0;
+            if (added)
+            {
+                _Choices.Add(choice);
+                index = _Choices.Count - 1;
+                _ModelTable.Bind(_Choices.ToList());
+            }
+            if (mark) _ModelTable.SetMarked(index, true);
+            return added;
+        }
+
+        /// <summary>
+        /// List the models served at the form's endpoint (GET /models) and add them to the list, unmarked. The request
+        /// runs off the UI loop; the list updates on the UI loop.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task DiscoverAsync(CancellationToken token)
+        {
+            EvaluationDraft draft = Collect();
+            SubjectSpec spec = draft.ToSubjectSpec();
+            if (spec.Access != "api")
+            {
+                _Shell.Post(() => UpdateModelStatus("Discovery needs API access."));
+                return;
+            }
+            _Shell.Post(() => UpdateModelStatus("Listing models at " + (spec.Endpoint ?? spec.Provider + " default endpoint") + "..."));
+            Func<string, string?> env = _Shell.Context.Options.Env.GetEnvironmentVariable;
+            List<string> ids;
+            try
+            {
+                ids = await Task.Run(() => ModelDiscovery.ListAsync(spec, env, token), token).ConfigureAwait(false);
+            }
+            catch (WaffleException ex)
+            {
+                string message = "Discovery failed: " + ex.Message;
+                _Shell.Post(() => UpdateModelStatus(message));
+                return;
+            }
+            catch (OperationCanceledException)
+            {
+                _Shell.Post(() => UpdateModelStatus("Discovery canceled."));
+                return;
+            }
+            _Shell.Post(() =>
+            {
+                int added = 0;
+                foreach (string id in ids)
+                {
+                    SubjectSpec found = spec.Clone();
+                    found.Model = id;
+                    if (AddChoice(new ModelChoice { Spec = found, Source = "discovered" }, false)) added++;
+                }
+                UpdateModelStatus("Found " + ids.Count.ToString(CultureInfo.InvariantCulture) + " models (" + added.ToString(CultureInfo.InvariantCulture) + " new). Space marks a model.");
+            });
+        }
+
+        private void AddTypedModel()
+        {
+            SubjectSpec spec = Collect().ToSubjectSpec();
+            if (String.IsNullOrWhiteSpace(spec.Model))
+            {
+                UpdateModelStatus("Type a model name in the Model field first.");
+                return;
+            }
+            AddChoice(new ModelChoice { Spec = spec, Source = "typed" }, true);
+            UpdateModelStatus(null);
+        }
+
+        private void UpdateModelStatus(string? message)
+        {
+            int marked = _ModelTable.MarkedCount;
+            string text = message ?? (marked == 0
+                ? "None marked: the Model field is evaluated. Space marks models to run several."
+                : marked.ToString(CultureInfo.InvariantCulture) + " marked: one run each with one seed, so the reports compare.");
+            _ModelStatus.SetText(new[] { text });
+        }
+
+        private static SubjectSpec? FirstOrNull(IEnumerable<SubjectSpec> models)
+        {
+            ArgumentNullException.ThrowIfNull(models);
+            return models.FirstOrDefault();
         }
 
         /// <summary>
@@ -288,17 +487,44 @@ namespace Waffle.Cli.Tui.Screens
             }
             else if (title == "Review")
             {
-                EvaluationDraft draft = Collect();
-                List<string> lines = draft.Describe();
-                List<string> errors = draft.Validate();
-                foreach (string e in errors) lines.Add("Problem: " + e);
-                _Review.SetText(lines);
+                List<EvaluationDraft> drafts = CollectAll();
+                _Review.SetText(ReviewLines(drafts));
                 _Estimate.SetText(new[] { "Estimate: computing..." });
-                _ = EstimateAsync(draft);
+                _ = EstimateAsync(drafts[0], drafts.Count);
             }
         }
 
-        private async Task EstimateAsync(EvaluationDraft draft)
+        /// <summary>
+        /// The Review step's text for a set of drafts: the plan per model, the shared settings and any problems.
+        /// </summary>
+        /// <param name="drafts">Drafts, one per model. Not null.</param>
+        /// <returns>Lines.</returns>
+        public static List<string> ReviewLines(List<EvaluationDraft> drafts)
+        {
+            ArgumentNullException.ThrowIfNull(drafts);
+            if (drafts.Count == 0) return new List<string>();
+            List<string> lines = new List<string>();
+            if (drafts.Count == 1)
+            {
+                lines.AddRange(drafts[0].Describe());
+            }
+            else
+            {
+                lines.Add(drafts.Count.ToString(CultureInfo.InvariantCulture) + " models, one run each. They share one seed and the settings below, so their reports compare:");
+                for (int i = 0; i < drafts.Count; i++)
+                {
+                    EvaluationDraft d = drafts[i];
+                    string where = d.Access == "api" ? d.Provider + (String.IsNullOrWhiteSpace(d.Endpoint) ? "" : " at " + d.Endpoint) : d.Access + " " + (d.Access == "harness" ? d.Harness : d.Command);
+                    lines.Add("  " + (i + 1).ToString(CultureInfo.InvariantCulture) + ". Model: " + d.Model + ", " + where + (String.IsNullOrWhiteSpace(d.ApiKeyEnv) ? "" : ", key env:" + d.ApiKeyEnv));
+                }
+                string[] perModel = new[] { "Access:", "Provider:", "Harness:", "Command:", "Model:", "API key:" };
+                lines.AddRange(drafts[0].Describe().Where(l => !perModel.Any(p => l.StartsWith(p, StringComparison.Ordinal))));
+            }
+            foreach (string e in drafts.SelectMany(d => d.Validate()).Distinct()) lines.Add("Problem: " + e);
+            return lines;
+        }
+
+        private async Task EstimateAsync(EvaluationDraft draft, int models)
         {
             string text;
             try
@@ -309,7 +535,8 @@ namespace Waffle.Cli.Tui.Screens
                     + plan.Trials.ToString(CultureInfo.InvariantCulture) + " trials, about "
                     + TuiText.Count(plan.EstimatedRequests) + " requests and "
                     + TuiText.Count(plan.EstimatedInputTokens + plan.EstimatedOutputTokens) + " tokens"
-                    + (plan.EstimatedCostUsd == null ? "." : ", about $" + plan.EstimatedCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture) + ".");
+                    + (plan.EstimatedCostUsd == null ? "" : ", about $" + plan.EstimatedCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture))
+                    + (models > 1 ? " per model, " + models.ToString(CultureInfo.InvariantCulture) + " models." : ".");
             }
             catch (WaffleException ex)
             {
@@ -323,59 +550,37 @@ namespace Waffle.Cli.Tui.Screens
         {
             EvaluationDraft draft = Collect();
             _Shell.Post(() => _ConnectionStatus.SetText(new[] { "Checking " + draft.Model + "..." }));
-            List<string> lines = new List<string>();
-            try
-            {
-                SubjectBuildResult built = _Shell.Context.BuildSubject(draft.ToSubjectSpec());
-                using (ISubject? subject = built.Subject)
-                {
-                    if (subject == null) throw new WaffleConfigurationException("The subject could not be built.");
-                    SubjectRequest request = new SubjectRequest();
-                    request.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = "Reply with the single word OK." });
-                    request.Sampling = new SamplingSettings { MaxTokens = 16 };
-                    Stopwatch sw = Stopwatch.StartNew();
-                    using (CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(60)))
-                    {
-                        SubjectResponse response = await subject.SendAsync(request, cts.Token).ConfigureAwait(false);
-                        sw.Stop();
-                        lines.Add("Connected in " + sw.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms.");
-                        lines.Add("Model: " + draft.Model + ", served model: " + (response.ServedModel ?? "not reported"));
-                        lines.Add("Tool support: " + (subject.Capabilities.SimulatedTools ? "native tool calling" : subject.Capabilities.SandboxTools ? "sandbox tools" : "none"));
-                        lines.Add("Reply: " + TuiText.Truncate(response.Content, 60));
-                    }
-                }
-                foreach (string w in built.Warnings) lines.Add("Warning: " + w);
-            }
-            catch (WaffleException ex)
-            {
-                lines.Add("Check failed: " + ex.Message);
-            }
-            catch (OperationCanceledException)
-            {
-                lines.Add("Check failed: no reply within 60 seconds.");
-            }
+            ConnectionCheck check = await ConnectionProbe.CheckAsync(_Shell.Context.BuildSubject, draft.ToSubjectSpec(), CancellationToken.None).ConfigureAwait(false);
+            List<string> lines = check.Lines(draft.Model);
             _Shell.Post(() => _ConnectionStatus.SetText(lines));
         }
 
-        private void Start()
+        /// <summary>
+        /// Queue the runs (the wizard's Start button). Problems are shown as a notification and nothing is queued.
+        /// </summary>
+        public void Start()
         {
             EvaluationDraft draft = Collect();
-            List<string> errors = draft.Validate();
+            List<EvaluationDraft> drafts = CollectAll();
+            List<string> errors = drafts.SelectMany(d => d.Validate()).ToList();
             if (errors.Count > 0)
             {
                 _Shell.Notify(errors[0], NotificationSeverity.Error);
                 return;
             }
-            if (!String.IsNullOrWhiteSpace(draft.SaveAs))
+            if (!String.IsNullOrWhiteSpace(draft.SaveAs) && !String.IsNullOrWhiteSpace(draft.Model))
             {
                 SubjectSpec spec = draft.ToSubjectSpec();
                 spec.ApiKey = null;
                 spec.Headers = new List<string>();
                 _Shell.Context.Profiles.Save(draft.SaveAs.Trim(), spec);
             }
-            LiveRunScreen live = new LiveRunScreen(_Shell, draft);
-            _Shell.Replace(live);
-            live.Start();
+            List<RunHandle> runs = _Shell.Runs.EnqueueBatch(drafts);
+            _Shell.Navigate("runs");
+            string seed = runs[0].Draft.Seed == null ? "" : " with seed " + runs[0].Draft.Seed!.Value.ToString(CultureInfo.InvariantCulture);
+            _Shell.Notify(runs.Count == 1
+                ? "Queued run " + runs[0].Id.ToString(CultureInfo.InvariantCulture) + " for " + runs[0].Model + seed + "."
+                : "Queued " + runs.Count.ToString(CultureInfo.InvariantCulture) + " runs" + seed + ": " + String.Join(", ", runs.Select(r => r.Model)) + ".", NotificationSeverity.Success);
         }
 
         private void ApplyPreset(string preset)

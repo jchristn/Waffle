@@ -12,6 +12,7 @@ namespace Test.Shared.Tui
     using Waffle.Cli;
     using Waffle.Cli.Tui;
     using Waffle.Cli.Tui.Screens;
+    using Waffle.Cli.Tui.Services;
     using Waffle.Cli.Tui.Widgets;
     using Waffle.Graders;
     using Waffle.Reporting;
@@ -238,17 +239,16 @@ namespace Test.Shared.Tui
             using (TuiTestHost host = new TuiTestHost())
             {
                 host.Context.Profiles.Save("local-qwen", new SubjectSpec { Model = "qwen-test", ApiKeyEnv = "OLLAMA_KEY" });
-                HomeScreen home = new HomeScreen(host.Shell);
+                DashboardScreen home = new DashboardScreen(host.Shell);
                 host.Show(home);
-                await home.Loading.ConfigureAwait(false);
+                await host.Shell.Reports.LastLoad.ConfigureAwait(false);
                 host.Render();
-                home.SetReports(new List<ReportSummary> { Waffle.Cli.Tui.ReportSummary.From("r.json", TuiSampleData.Report()) });
+                host.Shell.Reports.SetItems(new List<ReportSummary> { Waffle.Cli.Tui.ReportSummary.From("r.json", TuiSampleData.Report()) });
                 string text = host.Render();
-                TuiAssert.Contains(text, "New evaluation", "Home actions");
-                TuiAssert.Contains(text, "Compare two reports", "Home actions");
-                TuiAssert.Contains(text, "local-qwen", "Home saved subjects");
-                TuiAssert.Contains(text, "qwen-test", "Home recent reports");
-                TuiAssert.Contains(text, "instructions 0.72", "Home weakest dimension");
+                TuiAssert.Contains(text, "New evaluation", "Dashboard actions");
+                TuiAssert.Contains(text, "Compare", "Dashboard actions");
+                TuiAssert.Contains(text, "qwen-test", "Dashboard recent reports");
+                TuiAssert.Contains(text, "instructions 0.72", "Dashboard weakest dimension");
 
                 SettingsScreen settings = new SettingsScreen(host.Shell);
                 string s = host.Show(settings);
@@ -264,27 +264,23 @@ namespace Test.Shared.Tui
         /// </summary>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        public static Task LiveRun(CancellationToken token)
+        public static async Task LiveRun(CancellationToken token)
         {
             using (TuiTestHost host = new TuiTestHost())
             {
-                LiveRunScreen live = new LiveRunScreen(host.Shell, new EvaluationDraft { Model = "qwen-test" });
+                host.Context.Options.Env.SubjectFactoryOverride = Test.Shared.Cli.CliHarness.Echo(null, null);
+                RunHandle run = host.Shell.Runs.Enqueue(new EvaluationDraft { Model = "qwen-test", Depth = "quick", Selection = new List<string> { "output" } });
+                LiveRunScreen live = new LiveRunScreen(host.Shell, run);
                 host.Show(live);
-                EvaluationProgress p = new EvaluationProgress { Phase = EvaluationPhaseEnum.Running, TotalTrials = 10, CompletedTrials = 4, InputTokens = 1200, OutputTokens = 300 };
-                p.Dimensions.Add(new DimensionProgress { Dimension = "output", TotalTrials = 10, CompletedTrials = 4, GradedTrials = 4, ScoreSum = 3.0 });
-                live.ApplyProgress(p);
-                TrialResult result = new TrialResult { Trial = 2, Status = TrialStatusEnum.Graded, Score = 0.5 };
-                result.Checks.Add(new CheckResult { Id = "no-em-dash", Status = CheckStatusEnum.Failed, GradedBy = "constraints", Evidence = "found (em dash) in line 2" });
-                live.AddFailures(new TrialEvent { CaseId = "output.characters/v0", Dimension = "output", Trial = 2, Result = result });
+                await EvaluateTestSupport.WaitAsync(host, () => !run.IsActive, "the run", token).ConfigureAwait(false);
                 string text = host.Render();
                 TuiAssert.Contains(text, "output", "Live run progress");
-                TuiAssert.Contains(text, "0.75", "Live run compliance");
-                TuiAssert.Contains(text, "4/10", "Live run trials");
-                TuiAssert.Contains(text, "output.characters/v0 trial 2: no-em-dash", "Live run failed checks");
-                TuiAssert.Contains(text, "1,200 in", "Live run usage");
-                TuiAssert.True(live.FailureCount == 1, "One failed check expected.");
+                TuiAssert.Contains(text, "Compliance so far", "Live run compliance");
+                TuiAssert.Contains(text, run.Progress!.CompletedTrials + "/" + run.Progress.TotalTrials, "Live run trials");
+                TuiAssert.Contains(text, " trial ", "Live run failed checks");
+                TuiAssert.Contains(text, " in, ", "Live run usage");
+                TuiAssert.True(live.FailureCount == run.FailureCount && live.FailureCount > 0, "Failed checks expected.");
             }
-            return Task.CompletedTask;
         }
 
         /// <summary>
@@ -299,9 +295,9 @@ namespace Test.Shared.Tui
                 EvaluationReport report = TuiSampleData.Report();
                 List<ITuiScreen> screens = new List<ITuiScreen>
                 {
-                    new HomeScreen(host.Shell),
+                    new DashboardScreen(host.Shell),
                     new NewEvaluationWizardScreen(host.Shell, new SubjectSpec { Model = "m" }),
-                    new LiveRunScreen(host.Shell, new EvaluationDraft { Model = "m" }),
+                    new LiveRunScreen(host.Shell, new RunHandle(1, new EvaluationDraft { Model = "m" })),
                     new ReportScreen(host.Shell, report, null),
                     new DimensionDetailScreen(host.Shell, report, report.Dimensions[0]),
                     new CaseDetailScreen(host.Shell, report, report.Cases[0]),
@@ -326,13 +322,13 @@ namespace Test.Shared.Tui
         {
             using (TuiTestHost host = new TuiTestHost())
             {
-                host.Show(new HomeScreen(host.Shell));
+                host.Show(new DashboardScreen(host.Shell));
                 host.Show(new SettingsScreen(host.Shell));
                 TuiAssert.True(host.Shell.Depth == 2, "Two screens expected.");
                 TuiAssert.Contains(host.Render(), "Settings", "Header after Show");
                 TuiAssert.True(host.Shell.Back(), "Back must pop the settings screen.");
                 TuiAssert.True(!host.Shell.Back(), "Back must keep the first screen.");
-                TuiAssert.Contains(host.Render(), "Recent reports", "Home after Back");
+                TuiAssert.Contains(host.Render(), "Get started", "Dashboard after Back");
             }
             return Task.CompletedTask;
         }

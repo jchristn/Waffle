@@ -1,6 +1,7 @@
 namespace Waffle.Cli.Tui
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
     using Waffle.Cli.Profiles;
     using Waffle.Subjects;
@@ -11,6 +12,8 @@ namespace Waffle.Cli.Tui
     /// </summary>
     public class TuiContext
     {
+        private Func<WaffleEvaluator>? _EvaluatorFactory = null;
+
         /// <summary>
         /// Launch options. Never null.
         /// </summary>
@@ -35,6 +38,15 @@ namespace Waffle.Cli.Tui
         /// The evaluator used for runs, plans and comparisons. Never null.
         /// </summary>
         public WaffleEvaluator Evaluator { get; }
+
+        /// <summary>
+        /// Creates evaluators for runs, or null for a new WaffleEvaluator each time.
+        /// </summary>
+        public Func<WaffleEvaluator>? EvaluatorFactory
+        {
+            get { return _EvaluatorFactory; }
+            set { _EvaluatorFactory = value; }
+        }
 
         /// <summary>
         /// Instantiate the context.
@@ -71,6 +83,24 @@ namespace Waffle.Cli.Tui
         }
 
         /// <summary>
+        /// The suite folders from the settings, as full paths, without blanks or repeats.
+        /// </summary>
+        public List<string> SuiteFolders
+        {
+            get
+            {
+                List<string> list = new List<string>();
+                foreach (string dir in Settings.SuiteDirectories ?? new List<string>())
+                {
+                    if (String.IsNullOrWhiteSpace(dir)) continue;
+                    string full = Options.Env.ResolvePath(dir.Trim());
+                    if (!list.Contains(full)) list.Add(full);
+                }
+                return list;
+            }
+        }
+
+        /// <summary>
         /// Build a subject from a spec, through the environment's factory override when set.
         /// </summary>
         /// <param name="spec">Spec. Not null.</param>
@@ -82,6 +112,16 @@ namespace Waffle.Cli.Tui
             ArgumentNullException.ThrowIfNull(spec);
             if (Options.Env.SubjectFactoryOverride != null) return Options.Env.SubjectFactoryOverride(spec);
             return SubjectFactory.Create(spec, Options.Env.GetEnvironmentVariable);
+        }
+
+        /// <summary>
+        /// A new evaluator for one run. Each run needs its own, because event hooks are per evaluator. Tests can
+        /// replace the factory.
+        /// </summary>
+        /// <returns>Evaluator.</returns>
+        public WaffleEvaluator NewEvaluator()
+        {
+            return _EvaluatorFactory != null ? _EvaluatorFactory() : new WaffleEvaluator();
         }
 
         /// <summary>

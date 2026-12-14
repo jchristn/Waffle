@@ -1,4 +1,8 @@
-# Waffle
+<p align="center">
+  <img src="assets/logo.png" alt="Waffle logo" width="200" />
+</p>
+
+<h1 align="center">Waffle</h1>
 
 Waffle finds out where a language model holds up and where it gives way.
 
@@ -79,7 +83,19 @@ Ollama needs no API key. For a hosted provider, put the key in an environment va
 ## Reading the report
 
 `waffle run` writes the JSON report to stdout (or to `--output`), and progress and a summary table to stderr. That
-keeps stdout clean for tools:
+keeps stdout clean for tools. The summary looks like this (on a color terminal the bars are green, yellow or red):
+
+```
+╭──────────────┬───────┬──────────────┬──────────────┬───────┬────────────╮
+│ Dimension    │ Score │ Compliance   │ 95% interval │ Cases │ Confidence │
+├──────────────┼───────┼──────────────┼──────────────┼───────┼────────────┤
+│ output       │  0.72 │ ████████▊░░░ │ 0.52 to 0.83 │     8 │ Low        │
+│ instructions │  0.81 │ █████████▋░░ │ 0.72 to 0.93 │    10 │ Low        │
+│ overall      │  0.76 │ █████████▏░░ │ 0.64 to 0.85 │    18 │            │
+╰──────────────┴───────┴──────────────┴──────────────┴───────┴────────────╯
+```
+
+For tools, read the JSON:
 
 ```bash
 waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --quiet \
@@ -87,8 +103,9 @@ waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --quiet \
 ```
 
 `--markdown <file>` also writes a Markdown report. `--results-dir <dir>` writes both with standard names
-(`<yyyyMMdd-HHmmss>-<model>[-<label>].json` and `.md`). `waffle report <report.json> --format md` re-renders a JSON
-report later, and `waffle view <report.json>` opens it in the terminal UI.
+(`<yyyyMMdd-HHmmss>-<model>[-<label>].json` and `.md`). `waffle report <report.json>` shows a saved report as the same
+table (`--format md` for Markdown), `waffle compare` shows two reports side by side with paired deltas, and
+`waffle view <report.json>` opens a report in the terminal UI.
 
 Each dimension in the report carries:
 
@@ -176,14 +193,28 @@ and [docs/TUI.md](docs/TUI.md).
 
 ## Terminal UI
 
-`waffle` on an interactive terminal (or `waffle tui`) opens a terminal UI for starting runs, browsing reports and
-comparing models. The screenshots below come from two real quick-preset runs against local Ollama models
-(`gemma3:4b` and `qwen3-vl:8b`, `--depth quick`, seed 2026). Quick depth gives few cases, so most results are labeled
-`Low` confidence and the comparison finds no significant difference: that is the point of showing the counts.
+`waffle` on an interactive terminal (or `waffle tui`) opens a terminal UI for evaluating models end to end: save and
+discover models, start evaluations of one or several models with a shared seed, watch runs that keep going in the
+background, browse and compare reports, rank models on a leaderboard, follow a model's scores over time, and look
+inside the catalog of dimensions and templates, and write your own templates in a built-in editor that checks them as
+you type. A sidebar, menus (F10), a command palette (Ctrl+K) and key help (F1) reach every screen. See [docs/TUI.md](docs/TUI.md).
 
-Home: recent reports and saved subjects.
+The screenshots below come from two real quick-preset runs against local Ollama models (`gemma3:4b` and
+`qwen3-vl:8b`, `--depth quick`, seed 2026; 2 of the 29 `qwen3-vl:8b` trials errored, above the 5% limit, so its report is marked incomplete).
+Quick depth gives few cases, so most results are labeled `Low` confidence and the comparison finds no significant
+difference: that is the point of showing the counts.
 
-![Home screen](assets/screenshots/home.svg)
+Dashboard: figures, the leaderboard top, recent reports and the weakest dimensions.
+
+![Dashboard screen](assets/screenshots/home.svg)
+
+Leaderboard: the latest report of each model, ranked, with a heat map of models by dimension.
+
+![Leaderboard screen](assets/screenshots/leaderboard.svg)
+
+Reports: every report in the results folder, with a filter, sorting, marks and actions.
+
+![Reports screen](assets/screenshots/reports.svg)
 
 A report: compliance per dimension with its interval and confidence label.
 
@@ -200,6 +231,16 @@ A case: every check with its evidence, plus the conversation, tool calls and dif
 A comparison: paired deltas with intervals. With six reasoning cases, a drop of 0.58 is not yet significant.
 
 ![Compare screen](assets/screenshots/compare.svg)
+
+Templates: the catalog, with a preview of the exact case a run with the same seed would send and whether the
+reference response passes its own checks.
+
+![Templates screen](assets/screenshots/templates.svg)
+
+The template editor: a new template, checked as you type the way `waffle validate` checks it, with the preview of its
+case. Saving writes only this template into its suite file and can raise the suite version.
+
+![Template editor](assets/screenshots/editor.svg)
 
 ## Library quick start
 

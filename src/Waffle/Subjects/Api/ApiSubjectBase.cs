@@ -3,6 +3,7 @@ namespace Waffle.Subjects.Api
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
     using System.Net;
     using System.Net.Http;
     using System.Net.Http.Headers;
@@ -142,18 +143,82 @@ namespace Waffle.Subjects.Api
         /// <returns>Parsed response; the caller disposes it.</returns>
         /// <exception cref="SubjectException">Transport, status or format failure.</exception>
         /// <exception cref="OperationCanceledException">Canceled by the caller.</exception>
-        protected async Task<JsonDocument> PostJsonAsync(string url, string body, Dictionary<string, string>? extraHeaders, CancellationToken token)
+        protected Task<JsonDocument> PostJsonAsync(string url, string body, Dictionary<string, string>? extraHeaders, CancellationToken token)
+        {
+            return SendJsonAsync(HttpMethod.Post, url, body, extraHeaders, token);
+        }
+
+        /// <summary>
+        /// GET a URL with authentication and the configured headers, and parse the JSON object it returns.
+        /// </summary>
+        /// <param name="url">Full URL.</param>
+        /// <param name="extraHeaders">Provider headers, or null.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Parsed response; the caller disposes it.</returns>
+        /// <exception cref="SubjectException">Transport, status or format failure.</exception>
+        /// <exception cref="OperationCanceledException">Canceled by the caller.</exception>
+        protected Task<JsonDocument> GetJsonAsync(string url, Dictionary<string, string>? extraHeaders, CancellationToken token)
+        {
+            return SendJsonAsync(HttpMethod.Get, url, null, extraHeaders, token);
+        }
+
+        /// <summary>
+        /// Headers every request to this provider needs besides authentication (for example anthropic-version).
+        /// </summary>
+        protected virtual Dictionary<string, string>? ProviderHeaders
+        {
+            get { return null; }
+        }
+
+        /// <summary>
+        /// Ask the server which models it serves: GET {endpoint}/models. OpenAI-compatible servers (including Ollama,
+        /// vLLM and LM Studio) and Anthropic list ids under data[].id; Gemini lists models[].name. Listing models is free
+        /// on every provider.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Model ids, sorted.</returns>
+        /// <exception cref="SubjectException">The server could not be reached or refused the request.</exception>
+        public virtual async Task<List<string>> ListModelsAsync(CancellationToken token)
+        {
+            List<string> ids = new List<string>();
+            using (JsonDocument doc = await GetJsonAsync(BaseUrl + "/models", ProviderHeaders, token).ConfigureAwait(false))
+            {
+                JsonElement data = ApiJson.Get(doc.RootElement, "data");
+                if (data.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement m in data.EnumerateArray())
+                    {
+                        string? id = ApiJson.GetString(m, "id");
+                        if (!String.IsNullOrEmpty(id)) ids.Add(id);
+                    }
+                }
+                JsonElement models = ApiJson.Get(doc.RootElement, "models");
+                if (models.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement m in models.EnumerateArray())
+                    {
+                        string? name = ApiJson.GetString(m, "name") ?? ApiJson.GetString(m, "model");
+                        if (String.IsNullOrEmpty(name)) continue;
+                        if (name.StartsWith("models/", StringComparison.Ordinal)) name = name.Substring(7);
+                        ids.Add(name);
+                    }
+                }
+            }
+            return ids.Distinct(StringComparer.Ordinal).OrderBy(i => i, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        private async Task<JsonDocument> SendJsonAsync(HttpMethod method, string url, string? body, Dictionary<string, string>? extraHeaders, CancellationToken token)
         {
             ObjectDisposedException.ThrowIf(_Disposed, this);
             string finalUrl = url;
             if (_AuthMode == AuthModeEnum.Query)
                 finalUrl = url + (url.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "key=" + Uri.EscapeDataString(_Options.ApiKey ?? "");
 
-            using (HttpRequestMessage msg = new HttpRequestMessage(HttpMethod.Post, finalUrl))
+            using (HttpRequestMessage msg = new HttpRequestMessage(method, finalUrl))
             using (CancellationTokenSource timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(_Options.TimeoutSeconds)))
             using (CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeoutCts.Token))
             {
-                msg.Content = new StringContent(body, new UTF8Encoding(false), "application/json");
+                if (body != null) msg.Content = new StringContent(body, new UTF8Encoding(false), "application/json");
                 ApplyAuth(msg);
                 if (extraHeaders != null)
                     foreach (KeyValuePair<string, string> h in extraHeaders) msg.Headers.TryAddWithoutValidation(h.Key, h.Value);

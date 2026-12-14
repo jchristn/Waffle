@@ -50,7 +50,8 @@ namespace Test.Shared.Tui
         /// </summary>
         /// <param name="width">Terminal width.</param>
         /// <param name="height">Terminal height.</param>
-        public TuiTestHost(int width = 120, int height = 40)
+        /// <param name="sidebar">Show the navigation sidebar. Off by default so screen tests see the full width.</param>
+        public TuiTestHost(int width = 120, int height = 40, bool sidebar = false)
         {
             _Directory = Path.Combine(Path.GetTempPath(), "waffle-tui-test-" + Guid.NewGuid().ToString("N"));
             System.IO.Directory.CreateDirectory(_Directory);
@@ -61,7 +62,8 @@ namespace Test.Shared.Tui
             Context = new TuiContext(options, new ProfileStore(Path.Combine(_Directory, "profiles")), new CliSettingsStore(Path.Combine(_Directory, "profiles")), null);
             _Backend = new HeadlessBackend(width, height) { ClaimsTerminal = false };
             App = new TuiApplication(_Backend);
-            Shell = new WaffleTuiShell(App, Context);
+            Shell = new WaffleTuiShell(App, Context, sidebar);
+            Waffle.Cli.Tui.Shell.ShellSetup.Configure(Shell);
         }
 
         /// <summary>
@@ -72,6 +74,40 @@ namespace Test.Shared.Tui
         public string Show(ITuiScreen screen)
         {
             Shell.Show(screen);
+            return Render();
+        }
+
+        /// <summary>
+        /// The headless backend, for feeding input.
+        /// </summary>
+        public HeadlessBackend Backend
+        {
+            get { return _Backend; }
+        }
+
+        /// <summary>
+        /// Press a key (TUIKit chord syntax, for example "tab", "ctrl+k", "enter" or "g"), then render.
+        /// </summary>
+        /// <param name="chord">Chord.</param>
+        /// <returns>The frame as text.</returns>
+        public string Press(string chord)
+        {
+            if (!App.IsRunning) App.Start();
+            _Backend.FeedKey(chord);
+            // A lone Escape is resolved on the next pump without input, as a real terminal's escape timeout does.
+            App.PumpInputOnce();
+            return Render();
+        }
+
+        /// <summary>
+        /// Type text, then render.
+        /// </summary>
+        /// <param name="text">Text.</param>
+        /// <returns>The frame as text.</returns>
+        public string Type(string text)
+        {
+            if (!App.IsRunning) App.Start();
+            _Backend.FeedInput(text);
             return Render();
         }
 

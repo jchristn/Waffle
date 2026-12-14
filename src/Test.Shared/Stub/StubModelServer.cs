@@ -67,6 +67,11 @@ namespace Test.Shared.Stub
         }
 
         /// <summary>
+        /// Model ids answered to GET .../models (OpenAI and Anthropic shape under /v1, Gemini shape under /v1beta).
+        /// </summary>
+        public List<string> Models { get; set; } = new List<string> { "stub-model-a", "stub-model-b" };
+
+        /// <summary>
         /// The responder that answers each request. Replaceable at any time.
         /// </summary>
         public Func<StubRequest, StubReply> Responder
@@ -188,6 +193,25 @@ namespace Test.Shared.Stub
                 StubRequest req = new StubRequest { Path = path, RawBody = body, Query = ctx.Request.Url != null ? ctx.Request.Url.Query : "" };
                 foreach (string? key in ctx.Request.Headers.AllKeys)
                     if (key != null) req.Headers[key.ToLowerInvariant()] = ctx.Request.Headers[key] ?? "";
+
+                if (String.Equals(ctx.Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) && path.EndsWith("/models", StringComparison.Ordinal))
+                {
+                    req.Provider = "models";
+                    lock (_Lock) _Requests.Add(req);
+                    List<string> ids = new List<string>(Models);
+                    StringBuilder list = new StringBuilder();
+                    bool gemini = path.StartsWith("/v1beta", StringComparison.Ordinal);
+                    list.Append(gemini ? "{\"models\":[" : "{\"object\":\"list\",\"data\":[");
+                    for (int i = 0; i < ids.Count; i++)
+                    {
+                        if (i > 0) list.Append(',');
+                        string id = JsonEncodedText.Encode(ids[i]).ToString();
+                        list.Append(gemini ? "{\"name\":\"models/" + id + "\"}" : "{\"id\":\"" + id + "\",\"object\":\"model\"}");
+                    }
+                    list.Append("]}");
+                    await WriteAsync(ctx, 200, list.ToString(), null).ConfigureAwait(false);
+                    return;
+                }
 
                 if (path.EndsWith("/chat/completions", StringComparison.Ordinal)) req.Provider = "openai";
                 else if (path.EndsWith("/messages", StringComparison.Ordinal)) req.Provider = "anthropic";

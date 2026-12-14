@@ -113,6 +113,28 @@ namespace Waffle.Cli.Tui
         public string? SandboxRoot { get; set; } = null;
 
         /// <summary>
+        /// Suite folders loaded next to the built-in suites (the Settings screen's suite folders), as full paths.
+        /// </summary>
+        public List<string> SuiteDirectories { get; set; } = new List<string>();
+
+        /// <summary>
+        /// Generation seed, or null for the library default. Runs started together share one seed so they compare.
+        /// </summary>
+        public int? Seed { get; set; } = null;
+
+        /// <summary>
+        /// A copy that shares nothing with this draft.
+        /// </summary>
+        /// <returns>Copy.</returns>
+        public EvaluationDraft Clone()
+        {
+            EvaluationDraft d = (EvaluationDraft)MemberwiseClone();
+            d.Selection = new List<string>(Selection);
+            d.SuiteDirectories = new List<string>(SuiteDirectories);
+            return d;
+        }
+
+        /// <summary>
         /// Variants per template for the depth: quick 1, standard 3, thorough 5.
         /// </summary>
         public int Variants
@@ -192,6 +214,8 @@ namespace Waffle.Cli.Tui
             request.MaxCostUsd = MaxCostUsd;
             request.Label = String.IsNullOrWhiteSpace(Label) ? null : Label.Trim();
             request.SandboxRoot = SandboxRoot;
+            request.SuiteDirectories = new List<string>(SuiteDirectories);
+            request.Seed = Seed;
             request.CommandLine = "waffle tui";
             return request;
         }
@@ -227,6 +251,7 @@ namespace Waffle.Cli.Tui
             lines.Add("Model: " + Model);
             lines.Add("API key: " + (String.IsNullOrWhiteSpace(ApiKeyEnv) ? "none or WAFFLE_API_KEY" : "env:" + ApiKeyEnv));
             lines.Add("Dimensions: " + String.Join(",", Selection));
+            if (SuiteDirectories.Count > 0) lines.Add("Suite folders: " + String.Join("; ", SuiteDirectories));
             lines.Add("Depth: " + Depth + " (" + Variants.ToString(CultureInfo.InvariantCulture) + " variants, " + Trials.ToString(CultureInfo.InvariantCulture) + " trials)");
             lines.Add("Concurrency: " + Concurrency.ToString(CultureInfo.InvariantCulture));
             lines.Add("Cost cap: " + (MaxCostUsd == null ? "none" : "$" + MaxCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture)));

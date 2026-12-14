@@ -57,8 +57,13 @@ namespace Waffle.Cli.Commands
                 await env.Stderr.WriteLineAsync("Error: " + e.Message).ConfigureAwait(false);
                 return ExitCodes.Failure;
             }
-            string text = (a.GetString("--format") ?? "md") == "json" ? JsonReportWriter.Serialize(report) : MarkdownReportWriter.Render(report);
-            await OutputFiles.WriteAsync(env, a.GetString("--output"), text, token).ConfigureAwait(false);
+            string? output = a.GetString("--output");
+            string format = TerminalTables.Format(env, a, output);
+            string text;
+            if (format == "json") text = JsonReportWriter.Serialize(report);
+            else if (format == "table") text = TerminalTables.Report(env, a, output, report);
+            else text = MarkdownReportWriter.Render(report);
+            await OutputFiles.WriteAsync(env, output, text, token).ConfigureAwait(false);
             return ExitCodes.Success;
         }
     }
