@@ -12,7 +12,12 @@ dotnet run --project src/Waffle.Cli -f net10.0 -- validate    # load and self-te
 WAFFLE_UPDATE_BASELINE=1 dotnet run --project src/Test.Automated -f net10.0   # rewrite baselines/stub-models.json
 WAFFLE_SCREENSHOTS="<outDir>;<a.json>;<b.json>" dotnet run --project src/Test.Automated -f net10.0   # TUI captures
 python3 assets/screenshots/ansi2svg.py <outDir>/*.ansi                         # then copy the .svg files to assets/screenshots
+./scripts/macos/reinstall.sh [net8.0|net10.0]                 # install this checkout as the global waffle tool
 ```
+
+`scripts/{macos,linux,wsl,wsl2}/{install,reinstall,uninstall}.sh` are thin wrappers over `scripts/common/waffle-tool.sh`;
+`scripts/windows/*.bat` call `waffle-tool.ps1`. `.gitattributes` keeps `.sh` files LF and `.bat`/`.ps1` CRLF. Check
+the shell scripts with `shellcheck -x -P SCRIPTDIR scripts/*/*.sh`.
 
 Test.Xunit3 runs the same descriptors under `dotnet test src/Test.Xunit3`; CI builds it but does not run it.
 

@@ -4,6 +4,11 @@ The `waffle` command evaluates a language model and works with the reports it wr
 interactive terminal it opens the TUI. With no arguments when stdin or stdout is redirected it prints usage to stderr
 and exits with code 2.
 
+To install `waffle` as a command you can run from any folder, use the install script for your platform in `scripts/`
+(`./scripts/macos/install.sh`, `./scripts/linux/install.sh`, `./scripts/wsl2/install.sh`, `./scripts/wsl/install.sh`
+or `scripts\windows\install.bat`); `reinstall` rebuilds it after a pull and `uninstall` removes it. See
+[Install](../README.md#install-from-source-with-the-scripts) in the README.
+
 Every command accepts `--help` (or `-h`). Options take a value as `--name value` or `--name=value`. A value that
 starts with `--` is only accepted in the `--name=value` form, so a forgotten value (`--output --dry-run`) is an error
 rather than a file named `--dry-run`. `--` ends the options. Arguments a command does not take are an error. Numeric

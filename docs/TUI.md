@@ -5,6 +5,9 @@ evaluating models: register them, run evaluations, watch the runs, read and comp
 the test cases. It is a front end and nothing more. Every score it shows comes from the same `Waffle.Eval` library
 calls the command line makes, so a report produced in the TUI is identical to one produced by `waffle eval`.
 
+Install the `waffle` command with the script for your platform (`./scripts/macos/install.sh` and so on; see
+[Install](../README.md#install-from-source-with-the-scripts)), then run `waffle` from any folder.
+
 When standard input or output is redirected, or the terminal is smaller than 80 by 24, Waffle prints a short message
 and falls back to the command line. `waffle view <file.json>` opens one report directly (and prints it as Markdown
 when the terminal is not interactive). `--results-dir <dir>` on either command chooses the results folder the

@@ -43,12 +43,46 @@ Waffle needs .NET 8 or .NET 10, except for the native binaries, which need nothi
 
 | What | How |
 |---|---|
-| The `waffle` CLI as a .NET tool | `dotnet tool install -g Waffle.Eval.Cli` |
+| The `waffle` CLI from a clone of this repository | `./scripts/macos/install.sh` (or `linux`, `wsl2`, `wsl`; `scripts\windows\install.bat` on Windows). See below. |
+| The `waffle` CLI as a .NET tool from NuGet | `dotnet tool install -g Waffle.Eval.Cli` |
 | The `waffle` CLI as a native binary | Download `waffle-<rid>` from GitHub Releases, for example `waffle-osx-arm64`, `waffle-linux-x64` or `waffle-win-x64.exe`. Builds exist for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` and `osx-arm64`. |
 | The library | `dotnet add package Waffle.Eval` |
 
 On Linux and macOS, mark a downloaded binary as executable (`chmod +x waffle-osx-arm64`) and rename it to `waffle` or
 put a link to it on your PATH.
+
+### Install from source with the scripts
+
+The scripts build the CLI from your checkout, install it as a .NET global tool and put it on your PATH, so `waffle`
+runs from any folder:
+
+```bash
+git clone https://github.com/jchristn/waffle.git
+cd waffle
+
+./scripts/macos/install.sh       # macOS
+./scripts/linux/install.sh       # Linux
+./scripts/wsl2/install.sh        # WSL 2 (scripts/wsl on WSL 1)
+scripts\windows\install.bat      # Windows (cmd or PowerShell)
+
+waffle --version                 # in a new terminal, from any folder
+```
+
+`scripts/` has one folder per platform (`macos/`, `linux/`, `windows/`, `wsl/` for WSL 1 and `wsl2/` for WSL 2), each
+with the same three scripts. A script refuses to run on the wrong platform.
+
+| Script | What it does |
+|---|---|
+| `install` | Builds the `Waffle.Eval.Cli` package from the checkout and installs it with `dotnet tool install -g`. Fails if `waffle` is already installed. |
+| `reinstall` | Uninstalls `waffle` when it is installed, rebuilds it and installs it again. Run it after pulling changes. |
+| `uninstall` | Uninstalls `waffle`. Settings, saved models and results are left in place. |
+
+`install` and `reinstall` take an optional framework, `net10.0` (the default) or `net8.0`, and need that .NET SDK. They
+refuse while `waffle` is running. The tool lands in `~/.dotnet/tools` (`%USERPROFILE%\.dotnet\tools` on Windows).
+When that folder is not on your PATH, the script adds it: on macOS, Linux and WSL it appends a marked block to your
+shell profile (`~/.zprofile` for zsh on macOS, `~/.zshrc` for zsh on Linux, `~/.bash_profile` or `~/.bashrc` for bash,
+`~/.profile` otherwise; fish users get the command to run), and on Windows it adds the folder to your user PATH. Open a
+new terminal afterwards. The WSL scripts ignore the Windows PATH, so the Linux `dotnet` inside the distribution is used.
 
 ## First run against Ollama
 
@@ -319,6 +353,7 @@ dotnet run --project src/Test.Automated -f net10.0            # every test suite
 dotnet publish src/Test.Aot -c Release -r osx-arm64 -o out/aot && ./out/aot/Test.Aot   # library suites, native AOT
 dotnet run --project src/Waffle.Cli -f net10.0 -- validate    # load and self-test the built-in suites
 dotnet run --project src/Waffle.Cli -f net10.0 -- --help      # run the CLI from source
+./scripts/macos/reinstall.sh                                  # install your build as the global waffle command
 ```
 
 Use your own runtime identifier for `Test.Aot` (`linux-x64`, `win-x64` and so on). `dotnet test src/Test.Xunit3` runs

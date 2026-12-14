@@ -20,6 +20,9 @@ First release.
 - `waffle` CLI with `run`, `list`, `check`, `validate`, `compare`, `report`, `replay`, `judge calibrate`, `view`,
   `tui` and `profile`, and a TUIKit terminal UI.
 - `Waffle.Eval` library with the same capabilities, AOT compatible.
+- Install scripts: `scripts/{macos,linux,wsl,wsl2,windows}/` each have `install`, `reinstall` and `uninstall`, which
+  build the CLI from the checkout, install it as the `waffle` global tool and add `~/.dotnet/tools` to PATH when
+  missing.
 
 Fixes from the first simulated user testing session (`user-testing/2026-12-13-0.1.0.md`):
 
