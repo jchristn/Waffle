@@ -1,0 +1,52 @@
+namespace Waffle.Exceptions
+{
+    using System;
+
+    /// <summary>
+    /// Thrown when a subject (or judge) request fails. Transient failures are retried by the scheduler.
+    /// </summary>
+    public class SubjectException : WaffleException
+    {
+        /// <summary>
+        /// HTTP status code or process exit code, when there is one. Null otherwise.
+        /// </summary>
+        public int? StatusCode { get; }
+
+        /// <summary>
+        /// True when retrying may succeed (429, 502, 503, 504, connection reset, timeout).
+        /// </summary>
+        public bool IsTransient { get; }
+
+        /// <summary>
+        /// Delay the server asked for before retrying (Retry-After), or null.
+        /// </summary>
+        public TimeSpan? RetryAfter { get; }
+
+        /// <summary>
+        /// Instantiate the exception.
+        /// </summary>
+        /// <param name="message">Message with context. Must not contain secrets.</param>
+        /// <param name="statusCode">HTTP status or exit code, or null.</param>
+        /// <param name="isTransient">True when a retry may succeed.</param>
+        /// <param name="retryAfter">Requested retry delay, or null.</param>
+        public SubjectException(string message, int? statusCode = null, bool isTransient = false, TimeSpan? retryAfter = null) : base(message)
+        {
+            StatusCode = statusCode;
+            IsTransient = isTransient;
+            RetryAfter = retryAfter;
+        }
+
+        /// <summary>
+        /// Instantiate the exception with an inner exception.
+        /// </summary>
+        /// <param name="message">Message with context. Must not contain secrets.</param>
+        /// <param name="inner">Inner exception.</param>
+        /// <param name="statusCode">HTTP status or exit code, or null.</param>
+        /// <param name="isTransient">True when a retry may succeed.</param>
+        public SubjectException(string message, Exception inner, int? statusCode = null, bool isTransient = false) : base(message, inner)
+        {
+            StatusCode = statusCode;
+            IsTransient = isTransient;
+        }
+    }
+}

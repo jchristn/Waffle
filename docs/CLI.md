@@ -1,0 +1,335 @@
+# Waffle CLI
+
+The `waffle` command evaluates a language model and works with the reports it writes. With no arguments on an
+interactive terminal it opens the TUI. With no arguments when stdin or stdout is redirected it prints usage to stderr
+and exits with code 2.
+
+Every command accepts `--help` (or `-h`). Options take a value as `--name value` or `--name=value`. A value that
+starts with `--` is only accepted in the `--name=value` form, so a forgotten value (`--output --dry-run`) is an error
+rather than a file named `--dry-run`. `--` ends the options. Arguments a command does not take are an error. Numeric
+options are checked against the ranges listed below; a value out of range exits with code 2.
+
+## Contents
+
+1. [Commands](#commands)
+2. [Exit codes](#exit-codes)
+3. [run](#run)
+4. [check](#check)
+5. [list](#list)
+6. [validate](#validate)
+7. [compare](#compare)
+8. [report](#report)
+9. [replay](#replay)
+10. [judge calibrate](#judge-calibrate)
+11. [view and tui](#view-and-tui)
+12. [profile](#profile)
+13. [Files and environment variables](#files-and-environment-variables)
+14. [Examples](#examples)
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `waffle run` | Evaluate a subject. Writes the JSON report to stdout (or `--output`), progress to stderr. |
+| `waffle list dimensions` | Dimensions, sub-dimensions, presets, and which access kinds each needs. |
+| `waffle list cases [--dimensions ...]` | Case templates with their graders and access needs. |
+| `waffle list harnesses` | Built-in harness adapters and whether each executable is found on PATH. |
+| `waffle check` | Connects to the subject (and judge) with one tiny request and reports model, served model, tool support and latency. |
+| `waffle validate [--suite-dir <dir>]` | Validates a suite folder (or the built-in suites) against the case format. |
+| `waffle compare --baseline <a.json> --candidate <b.json>` | Paired comparison with significance; exits 1 on regression. |
+| `waffle report <report.json> --format md\|json` | Re-renders a report. |
+| `waffle replay <report.json>` | Re-grades stored transcripts with the current graders, without calling the model. |
+| `waffle judge calibrate --labels <file>` | Reports the judge's Cohen's kappa against human labels. |
+| `waffle view <report.json>` | Opens a report in the TUI. Prints the Markdown report when not interactive. |
+| `waffle tui` | Opens the TUI. |
+| `waffle profile save\|list\|show\|delete` | Saved subject profiles, without secrets. |
+| `waffle --version` | Prints the version. |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Run complete; no `--fail-under` threshold missed; `compare` found no regression. |
+| 1 | Error (including a report, profile or calibration file that does not exist), a `--fail-under` threshold missed, or a regression found by `compare`. |
+| 2 | Unknown command or bad usage. The error, the command's usage line and a pointer to `--help` go to stderr. |
+| 3 | Incomplete run: too many errors or a budget cap reached. Reports are still written. |
+| 130 | Canceled with Ctrl+C. A partial report is written and marked incomplete. |
+
+The first Ctrl+C cancels the run gracefully: trials in flight finish or stop, and the partial report is written. A
+second Ctrl+C stops the process immediately.
+
+## run
+
+```
+waffle run --model <name> [options]
+```
+
+### Subject options
+
+These options are shared by `run`, `check` and `profile save`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--profile <name>` | none | Load a saved subject profile. Options given on the command line override it. |
+| `--model <name>` | required | Model name sent to the provider or harness. |
+| `--access api\|harness\|command` | `api` | How the model is reached. |
+| `--provider openai\|anthropic\|gemini` | `openai` | API wire format. |
+| `--endpoint <url>` | provider default | Base URL. Loopback defaults use `127.0.0.1`. |
+| `--api-key-env <NAME>` | `WAFFLE_API_KEY` when set | Read the key from environment variable NAME (preferred). |
+| `--api-key <value>` | none | Literal key. Accepted with a warning about shell history. Cannot be combined with `--api-key-env`. |
+| `--auth default\|bearer\|header\|query\|none` | provider default | How the key is sent: bearer for `openai`, `x-api-key` for `anthropic`, the Gemini key header for `gemini`. |
+| `--auth-header <name>` | none | Header name when `--auth header`. Required with it. |
+| `--header "Name: value"` | none | Extra header, repeatable. The value is treated as a secret. |
+| `--header-env "Name=ENV_VAR"` | none | Extra header whose value comes from the environment, repeatable. |
+| `--tools auto\|native\|off` | `auto` | Tool calling for agent dimensions. `off` makes tool cases not applicable. |
+| `--harness <name>` | none | Harness adapter when `--access harness`: `claude-code`, `codex`, `gemini`, `cursor`, `opencode`, `pi`, `mux`. Required with harness access. |
+| `--harness-path <file>` | from PATH | Harness executable. |
+| `--harness-arg <arg>` | none | Extra literal harness argument, repeatable. |
+| `--harness-config-dir <dir>` | none | Harness config folder (account). |
+| `--harness-env NAME=ENV_VAR` | none | Environment for the harness, repeatable. |
+| `--harness-clean-env` | off | Give the harness a minimal environment plus `--harness-env`, so API keys and other variables in your shell do not reach it. |
+| `--command <file>` | none | Executable for `--access command`. Required with command access. |
+| `--command-arg <arg>` | none | Literal argument, repeatable, no shell parsing. `{promptFile}` and `{prompt}` are substituted. |
+| `--command-input stdin\|file\|arg` | `stdin` | How the prompt reaches the command. |
+| `--command-output text\|json` | `text` | How the response is read. |
+| `--command-output-path <path>` | none | Dotted path into JSON output, for example `choices.0.message.content`. |
+| `--timeout <seconds>` | 300 | Per request timeout. 1 to 3600. |
+| `--episode-timeout <seconds>` | 900 | Per harness episode timeout. 10 to 86400. |
+
+### Selection, depth and sampling
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--dimensions <list>` | `quick` | Comma-separated dimensions, sub-dimensions, template ids and presets (`full`, `quick`, `agent`, `integrity`); `-name` excludes. Repeatable; items apply in order. |
+| `--depth quick\|standard\|thorough` | `standard` (or the settings default) | Sets variants and trials: 1 and 1, 3 and 3, 5 and 5. |
+| `--variants <n>` | from depth | Variants per template, 1 to 50. Overrides depth. |
+| `--trials <n>` | from depth | Trials per case, 1 to 50. Overrides depth. |
+| `--seed <n>` | random, recorded | Seed for every random choice. Also sent to providers that accept a sampling seed. |
+| `--temperature <t>` | provider default | 0 to 2. |
+| `--top-p <p>` | provider default | 0 to 1. |
+| `--max-tokens <n>` | provider default | Maximum output tokens per response, at least 1. |
+| `--reasoning-effort <level>` | provider default | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`, where the provider supports it. |
+| `--max-context <tokens>` | 32768, or detected | Upper bound for long-context cases, 1024 to 2000000. Longer cases are `NotApplicable`. When it is not given and the subject is an OpenAI-compatible endpoint on this machine (127.0.0.1, ::1 or localhost, for example Ollama), a real run asks the server for the model's context window (Ollama's `/api/show`) and uses it, printing the value on stderr; otherwise, and on every `--dry-run`, the limit is 32768. |
+
+### Limits and budget
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--concurrency <n>` | 4 | Trials in flight, 1 to 64. |
+| `--rpm <n>` | unlimited | Requests per minute cap. |
+| `--max-retries <n>` | 4 | Transient error retries, 0 to 20. |
+| `--max-tool-iterations <n>` | 12 | Tool loop limit per episode, 1 to 100. |
+| `--max-error-rate <0..1>` | 0.05 | Above this the run is incomplete (exit 3). |
+| `--stop-after-errors <n>` | 5 | Stop early when the first n trials all fail with the same error (for example a wrong model name or endpoint); 0 never stops. |
+| `--max-tokens-total <n>` | none | Token budget; the run stops cleanly and is marked incomplete when reached. |
+| `--max-cost-usd <x>` | none | Cost budget; needs `--price-input` or `--price-output`. |
+| `--price-input <usd per MTok>` | none | Enables cost estimates. |
+| `--price-output <usd per MTok>` | none | Enables cost estimates. |
+| `--keep-sandboxes` | off | Keep harness sandboxes for inspection. |
+| `--yes` | off | Skip the harness confirmation prompt. Required for harness runs when stdin is not interactive. |
+
+### Judge
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--judge-model <name>` | none | Judge model. Without it, judged checks are `NotGraded`. |
+| `--judge-provider openai\|anthropic\|gemini` | `openai` | Judge API wire format. |
+| `--judge-endpoint <url>` | provider default | Judge base URL. |
+| `--judge-api-key-env <NAME>` | `WAFFLE_JUDGE_API_KEY` when set | Environment variable holding the judge key. |
+| `--judge-family <family>` | detected | Override the judge's model family (used for the same-family warning). |
+| `--judge-calibration <file>` | none | A calibration result written by `waffle judge calibrate --output`; its kappa is recorded in the report. |
+
+### Output
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--output <file>` | stdout | JSON report path. `-` means stdout. |
+| `--markdown <file>` | none | Markdown report path. |
+| `--results-dir <dir>` | none | Write both reports as `<yyyyMMdd-HHmmss UTC>-<model slug>[-<label>].json` and `.md`. When given without `--output`, nothing is written to stdout. |
+| `--label <text>` | none | Added to file names and the report. |
+| `--transcripts none\|failed\|all` | `failed` | Transcript retention. `replay` needs `all`. |
+| `--redact-endpoint` | off | Replace the host of the subject and judge endpoints with `***` everywhere in the reports, including the recorded command line. |
+| `--fail-under <id=score,...>` | none | Exit 1 when a listed dimension, sub-dimension or `overall` scores below its threshold (0 to 1). An id that was not evaluated counts as missed. Repeatable. |
+| `--suite-dir <dir>` | none | Extra suites, repeatable (holdout cases). |
+| `--dry-run` | off | Print the case count, context limit, request estimate, token estimate and cost estimate to stdout, then exit 0. Sends no requests to the model (for a harness subject the harness is run once with `--version` to record its version; no episode starts). |
+| `--quiet` | off | No progress or summary on stderr. |
+| `--no-color` | off | No ANSI colors. Colors are also off when stderr is redirected or `NO_COLOR` is set. |
+| `--log-file <file>` | none | Debug log through SyslogLogging. Secrets are redacted. |
+
+### Console output
+
+Only the JSON report goes to stdout, so `waffle run ... | jq '.dimensions[] | {id, score}'` works. Progress goes to
+stderr: when stderr is a terminal, the dimension in progress has a single updating line and each finished dimension
+gets a final line; when stderr is redirected, only plain lines are written. After the run a summary table (dimension,
+score, 95% interval, cases, confidence), strengths, weaknesses and warnings go to stderr, followed by the paths of any
+files written.
+
+The command line recorded in the report has every secret replaced by `***`: the value of `--api-key`, the value part
+of every `--header`, and any key or header value read from the environment.
+
+### Harness confirmation
+
+A harness run executes a real agent with real tools in temporary sandboxes. On an interactive terminal, `run` asks for
+confirmation and names the folder the sandboxes are created under. When stdin is not interactive, `--yes` is required;
+without it the run exits with code 2. `--dry-run` never asks; it runs the harness executable once with `--version` to
+record its version, which starts no agent episode.
+
+## check
+
+```
+waffle check --model <name> [subject options] [judge options]
+```
+
+Sends one tiny request to the subject and prints the model, the served model, the latency, the response and the
+token usage. When tools are enabled and the subject supports simulated tools, a second request offers one tool and
+reports whether the model called it. With `--judge-model`, the judge is probed the same way, and a warning is printed
+when the judge is from the same model family as the subject. Exits 0 when every probe succeeded, 1 otherwise; a
+model or endpoint that rejects a request with tools counts as a failed probe (in a run, cases that need tools are then
+reported as not applicable). Failures go to stderr.
+
+With `--access harness`, `check` runs one short real agent episode in a temporary sandbox, so it asks for
+confirmation first, like `run`; pass `--yes` when stdin is not interactive.
+
+## list
+
+```
+waffle list dimensions [--suite-dir <dir>]
+waffle list cases [--dimensions <list>] [--suite-dir <dir>]
+waffle list harnesses
+```
+
+`list dimensions` prints every dimension with its description, sub-dimensions and access needs, then the presets.
+`list cases` prints each template with its kind, graders and access needs, limited by `--dimensions` (default `full`).
+`list harnesses` prints each adapter, its default executable, whether it supports multi-turn resume, and where it was
+found on PATH.
+
+## validate
+
+```
+waffle validate [--suite-dir <dir>]...
+```
+
+Validates each folder (positional paths are accepted too), or the built-in suites when none is given: the format,
+references, and a self-test that every generated case's reference response passes its own checks. Prints `VALID` or
+`INVALID` per target; `VALID` lines go to stdout, and `INVALID` lines, errors and warnings go to stderr. A folder that
+holds no suite file is invalid. Exits 1 when any target is invalid.
+
+## compare
+
+```
+waffle compare --baseline <a.json> --candidate <b.json> [options]
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--tolerance <0..1>` | 0.02 | Drops smaller than this are never a regression. |
+| `--resamples <n>` | 2000 | Paired bootstrap resamples, 100 to 1000000. |
+| `--seed <n>` | 1234 | Bootstrap seed. |
+| `--allow-partial` | off | Compare the matched cases when the case sets differ, instead of failing. |
+| `--output <base>` | none | Write `<base>.md` and `<base>.json`. |
+| `--format md\|json` | `md` | Format printed to stdout. The Markdown ends with `RESULT: PASS` or `RESULT: REGRESSION`. |
+
+Exits 1 on a regression, or when the case sets differ without `--allow-partial`.
+
+## report
+
+```
+waffle report <report.json> [--format md|json] [--output <file>]
+```
+
+Re-renders a report. Default format `md`, default output stdout.
+
+## replay
+
+```
+waffle replay <report.json> [--output <file>] [--markdown <file>] [judge options]
+```
+
+Re-grades the stored transcripts with the current graders without calling the model. The report must have been
+written with `--transcripts all`; otherwise replay exits 1 with a message saying so. The paths of files written go to
+stderr.
+
+## judge calibrate
+
+```
+waffle judge calibrate --labels <file> --judge-model <name> [judge options] [--output <file>] [--timeout <seconds>]
+```
+
+Grades human-labeled verdicts (see `labels/README.md`) with the judge and prints the agreement and Cohen's kappa.
+`--output` writes the result as JSON; pass that file to `run --judge-calibration` to record the kappa in a report.
+A labels file with no labels, or labels from which no kappa can be computed, is an error (exit 1) with a message
+saying so; the shipped `labels/judge-calibration.json` is empty until a person writes labels. A kappa below 0.6 is
+reported with a note and exits 0. `run --judge-calibration` refuses a result file that records no kappa.
+
+## view and tui
+
+```
+waffle view <report.json> [--results-dir <dir>]
+waffle tui [--results-dir <dir>]
+```
+
+`view` opens a report in the TUI; when the terminal is not interactive it prints the Markdown report instead. A file
+that is not a Waffle report exits 1. `tui` opens the home screen; it needs an interactive terminal and exits 2
+otherwise. `--results-dir` chooses the folder the home screen lists (for `view`, the one you return to); it defaults
+to the `resultsDirectory` setting (`results`).
+
+## profile
+
+```
+waffle profile save <name> [subject options]
+waffle profile list
+waffle profile show <name>
+waffle profile delete <name>
+```
+
+A profile stores a subject (access, provider, endpoint, model, auth mode, header and key environment variable names,
+harness and command settings). It never stores secrets: a literal `--api-key` and literal `--header` values are dropped
+on save, with a note. Use a profile with `run --profile <name>` or `check --profile <name>`; options given on the
+command line override the profile. Names may contain letters, digits, dots, dashes and underscores. `profile save`
+over an existing name replaces it and says so; `profile list` with no profiles says where it looked.
+
+## Files and environment variables
+
+| Item | Meaning |
+|---|---|
+| `profiles.json`, `settings.json` | In the config folder: `%APPDATA%\waffle` on Windows, `$XDG_CONFIG_HOME/waffle` or `~/.config/waffle` elsewhere. |
+| `WAFFLE_CONFIG_DIR` | Overrides the config folder. |
+| `WAFFLE_API_KEY` | Fallback subject key when neither `--api-key` nor `--api-key-env` is given. |
+| `WAFFLE_JUDGE_API_KEY` | Fallback judge key when `--judge-api-key-env` is not given. |
+| `NO_COLOR` | Disables colors. |
+
+`settings.json` holds `resultsDirectory`, `defaultDepth` (used by `run` when `--depth` is not given), `theme` and
+`defaultProfile`. The TUI Settings screen edits it.
+
+## Examples
+
+```bash
+# Local model through Ollama, the quick preset, JSON to a file and Markdown beside it
+waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 \
+  --dimensions quick --output qwen.json --markdown qwen.md
+
+# Anthropic, everything except writing, with a judge from another family
+waffle run --provider anthropic --model claude-sonnet-5-5 --api-key-env ANTHROPIC_API_KEY \
+  --dimensions full,-writing --depth thorough \
+  --judge-provider openai --judge-model gpt-6.1 --judge-api-key-env OPENAI_API_KEY \
+  --results-dir results --label sonnet-full
+
+# Codex as a harness, agent dimensions only
+waffle run --access harness --harness codex --model gpt-6.1-codex --dimensions agent --yes
+
+# Any command that reads a prompt on stdin
+waffle run --access command --command llm --command-arg -m --command-arg mistral-large \
+  --dimensions output,instructions
+
+# Estimate first, then gate on two dimensions
+waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --dimensions full --dry-run
+waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --fail-under instructions=0.8,output=0.9 > report.json
+
+# Save a profile and reuse it
+waffle profile save ollama --model qwen3:8b --endpoint http://127.0.0.1:11434/v1
+waffle check --profile ollama
+waffle run --profile ollama --dimensions integrity --results-dir results
+
+# Gate a model upgrade in CI (the baseline is a report you kept from an earlier run with the same selection and seed)
+waffle compare --baseline prod-baseline.json --candidate results/new-model.json --output results/compare
+```

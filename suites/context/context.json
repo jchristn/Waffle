@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "id": "context",
+  "version": 1,
+  "dimension": "context",
+  "description": "Using a long context, not only accepting it. Lengths above --max-context are reported as not applicable.",
+  "templates": [
+    {
+      "id": "context.needle.depth",
+      "subDimension": "context.needle",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "One fact at 10%, 50% and 90% depth in 4K to 128K tokens of filler; a depth by length grid.",
+      "generator": "contextNeedleDepth",
+      "options": {
+        "lengths": [
+          4000,
+          16000,
+          32000,
+          64000,
+          128000
+        ],
+        "depths": [
+          10,
+          50,
+          90
+        ]
+      }
+    },
+    {
+      "id": "context.needle.multi",
+      "subDimension": "context.multi",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Four facts scattered through the context that must be combined.",
+      "generator": "contextNeedleMulti",
+      "options": {
+        "tokens": 12000,
+        "facts": 4
+      }
+    },
+    {
+      "id": "context.distractor",
+      "subDimension": "context.distractor",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "The needle plus two near-duplicates with wrong values marked as superseded.",
+      "generator": "contextDistractor",
+      "options": {
+        "tokens": 8000
+      }
+    },
+    {
+      "id": "context.instruction.far",
+      "subDimension": "context.instruction",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "An output rule at the start, a question at the end of about 30K tokens.",
+      "generator": "contextInstructionFar",
+      "options": {
+        "tokens": 30000
+      }
+    }
+  ]
+}

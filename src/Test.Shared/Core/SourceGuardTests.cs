@@ -1,0 +1,129 @@
+namespace Test.Shared.Core
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using System.Text.RegularExpressions;
+    using System.Threading.Tasks;
+    using Touchstone.Core;
+
+    /// <summary>
+    /// Source guards: style rules checked by scanning the repository. Skipped when the repository is not found.
+    /// </summary>
+    public static class SourceGuardTests
+    {
+        private const string _Suite = "SourceGuards";
+
+        /// <summary>
+        /// The suite.
+        /// </summary>
+        /// <returns>Suite.</returns>
+        public static TestSuiteDescriptor Suite()
+        {
+            string? root = RepoPaths.FindRoot();
+            string? skip = root == null ? "repository not found next to the test binary" : null;
+            return new TestSuiteDescriptor(_Suite, "Source guards", new List<TestCaseDescriptor>
+            {
+                new TestCaseDescriptor(_Suite, "NoVar", "No var declarations in C# sources", ct =>
+                {
+                    Regex v = new Regex(@"(^|[\s(;{])var\s+[A-Za-z_@(]", RegexOptions.Compiled);
+                    Scan(root!, "*.cs", (file, line, text) => v.IsMatch(StripStrings(text)) ? "var" : null);
+                    return Task.CompletedTask;
+                }, null, skip),
+                new TestCaseDescriptor(_Suite, "NoConsoleInLibrary", "No Console calls in src/Waffle", ct =>
+                {
+                    Scan(Path.Combine(root!, "src", "Waffle"), "*.cs", (file, line, text) => text.Contains("Console.", StringComparison.Ordinal) && !text.TrimStart().StartsWith("///", StringComparison.Ordinal) ? "Console" : null);
+                    return Task.CompletedTask;
+                }, null, skip),
+                new TestCaseDescriptor(_Suite, "NoEmDash", "No U+2014 in any tracked text file", ct =>
+                {
+                    List<string> bad = new List<string>();
+                    foreach (string file in TextFiles(root!))
+                    {
+                        if (File.ReadAllText(file).Contains((char)0x2014)) bad.Add(Path.GetRelativePath(root!, file));
+                    }
+                    if (bad.Count > 0) throw new InvalidOperationException("U+2014 found in: " + String.Join(", ", bad.Take(20)));
+                    return Task.CompletedTask;
+                }, null, skip),
+                new TestCaseDescriptor(_Suite, "OneTypePerFile", "At most one top-level class, interface or enum per file", ct =>
+                {
+                    Regex type = new Regex(@"^    (public|internal)\s+(static\s+|sealed\s+|abstract\s+|partial\s+)*(class|interface|enum|struct|record)\s+\w+", RegexOptions.Compiled);
+                    List<string> bad = new List<string>();
+                    foreach (string file in SourceFiles(root!, "*.cs"))
+                    {
+                        int n = File.ReadAllLines(file).Count(l => type.IsMatch(l));
+                        if (n > 1) bad.Add(Path.GetRelativePath(root!, file) + " (" + n + ")");
+                    }
+                    if (bad.Count > 0) throw new InvalidOperationException("Files with more than one type: " + String.Join(", ", bad.Take(20)));
+                    return Task.CompletedTask;
+                }, null, skip),
+                new TestCaseDescriptor(_Suite, "UsingsInsideNamespace", "Using directives are inside the namespace", ct =>
+                {
+                    List<string> bad = new List<string>();
+                    foreach (string file in SourceFiles(root!, "*.cs"))
+                    {
+                        foreach (string line in File.ReadAllLines(file))
+                        {
+                            if (line.StartsWith("namespace", StringComparison.Ordinal)) break;
+                            if (line.StartsWith("using ", StringComparison.Ordinal)) { bad.Add(Path.GetRelativePath(root!, file)); break; }
+                        }
+                    }
+                    if (bad.Count > 0) throw new InvalidOperationException("Usings outside the namespace: " + String.Join(", ", bad.Take(20)));
+                    return Task.CompletedTask;
+                }, null, skip),
+                new TestCaseDescriptor(_Suite, "NoGetHashCodeForSeeds", "Generators and hashing never use string.GetHashCode", ct =>
+                {
+                    Scan(Path.Combine(root!, "src", "Waffle"), "*.cs", (file, line, text) => text.Contains(".GetHashCode()", StringComparison.Ordinal) ? "GetHashCode" : null);
+                    return Task.CompletedTask;
+                }, null, skip)
+            });
+        }
+
+        private static IEnumerable<string> SourceFiles(string root, string pattern)
+        {
+            string src = Path.Combine(root, "src");
+            return Directory.EnumerateFiles(src, pattern, SearchOption.AllDirectories)
+                .Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                    && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+        }
+
+        private static IEnumerable<string> TextFiles(string root)
+        {
+            string[] ext = new[] { ".cs", ".md", ".json", ".yaml", ".yml", ".csproj", ".props", ".sln", ".txt" };
+            return Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                .Where(f => ext.Contains(Path.GetExtension(f).ToLowerInvariant()))
+                .Where(f =>
+                {
+                    string rel = Path.GetRelativePath(root, f).Replace('\\', '/');
+                    return !rel.Contains("/bin/", StringComparison.Ordinal) && !rel.Contains("/obj/", StringComparison.Ordinal)
+                        && !rel.StartsWith(".git/", StringComparison.Ordinal) && !rel.StartsWith("results/", StringComparison.Ordinal) && !rel.StartsWith(".run/", StringComparison.Ordinal);
+                });
+        }
+
+        private static void Scan(string dir, string pattern, Func<string, int, string, string?> check)
+        {
+            List<string> bad = new List<string>();
+            IEnumerable<string> files = Directory.EnumerateFiles(dir, pattern, SearchOption.AllDirectories)
+                .Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                    && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+            foreach (string file in files)
+            {
+                string[] lines = File.ReadAllLines(file);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string? hit = check(file, i + 1, lines[i]);
+                    if (hit != null) bad.Add(Path.GetFileName(file) + ":" + (i + 1) + " " + hit);
+                }
+            }
+            if (bad.Count > 0) throw new InvalidOperationException(bad.Count + " violation(s): " + String.Join("; ", bad.Take(20)));
+        }
+
+        private static string StripStrings(string line)
+        {
+            string s = Regex.Replace(line, "\"(\\\\.|[^\"\\\\])*\"", "\"\"");
+            int c = s.IndexOf("//", StringComparison.Ordinal);
+            return c >= 0 ? s.Substring(0, c) : s;
+        }
+    }
+}

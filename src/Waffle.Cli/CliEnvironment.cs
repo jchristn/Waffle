@@ -1,0 +1,128 @@
+namespace Waffle.Cli
+{
+    using System;
+    using System.IO;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Subjects;
+
+    /// <summary>
+    /// The process environment the CLI runs in: streams, redirection state, environment variables and test hooks.
+    /// Tests build one with string writers to run the CLI in-process.
+    /// </summary>
+    public class CliEnvironment
+    {
+        /// <summary>
+        /// Standard output: only the JSON report (or the requested output) goes here.
+        /// </summary>
+        public TextWriter Stdout { get; set; } = TextWriter.Null;
+
+        /// <summary>
+        /// Standard error: progress, summaries, warnings and errors.
+        /// </summary>
+        public TextWriter Stderr { get; set; } = TextWriter.Null;
+
+        /// <summary>
+        /// Standard input, for the harness confirmation prompt.
+        /// </summary>
+        public TextReader Stdin { get; set; } = TextReader.Null;
+
+        /// <summary>
+        /// True when stdout is redirected.
+        /// </summary>
+        public bool StdoutRedirected { get; set; } = true;
+
+        /// <summary>
+        /// True when stderr is redirected (no colors, plain progress lines).
+        /// </summary>
+        public bool StderrRedirected { get; set; } = true;
+
+        /// <summary>
+        /// True when stdin is redirected (not interactive).
+        /// </summary>
+        public bool StdinRedirected { get; set; } = true;
+
+        /// <summary>
+        /// Environment variable lookup.
+        /// </summary>
+        public Func<string, string?> GetEnvironmentVariable { get; set; } = Environment.GetEnvironmentVariable;
+
+        /// <summary>
+        /// Current directory for relative paths.
+        /// </summary>
+        public string CurrentDirectory { get; set; } = Directory.GetCurrentDirectory();
+
+        /// <summary>
+        /// True to disable colors regardless of redirection (also set by NO_COLOR).
+        /// </summary>
+        public bool NoColor { get; set; } = false;
+
+        /// <summary>
+        /// Folder for profiles.json and settings.json; null uses WAFFLE_CONFIG_DIR or the user's config folder.
+        /// </summary>
+        public string? ConfigDirectory { get; set; } = null;
+
+        /// <summary>
+        /// Test hook: builds subjects instead of SubjectFactory.Create. Null uses the factory.
+        /// </summary>
+        public Func<SubjectSpec, SubjectBuildResult>? SubjectFactoryOverride { get; set; } = null;
+
+        /// <summary>
+        /// Opens the TUI. Null uses WaffleTuiApp.RunAsync.
+        /// </summary>
+        public Func<CliEnvironment, TuiLaunchOptions, CancellationToken, Task<int>>? TuiLauncher { get; set; } = null;
+
+        /// <summary>
+        /// True when the session is interactive (stdin and stdout are terminals).
+        /// </summary>
+        public bool Interactive
+        {
+            get { return !StdinRedirected && !StdoutRedirected; }
+        }
+
+        /// <summary>
+        /// The environment of the current process.
+        /// </summary>
+        /// <returns>Environment.</returns>
+        public static CliEnvironment FromProcess()
+        {
+            CliEnvironment env = new CliEnvironment();
+            env.Stdout = global::System.Console.Out;
+            env.Stderr = global::System.Console.Error;
+            env.Stdin = global::System.Console.In;
+            env.StdoutRedirected = global::System.Console.IsOutputRedirected;
+            env.StderrRedirected = global::System.Console.IsErrorRedirected;
+            env.StdinRedirected = global::System.Console.IsInputRedirected;
+            env.NoColor = !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"));
+            return env;
+        }
+
+        /// <summary>
+        /// Resolve a path against the current directory.
+        /// </summary>
+        /// <param name="path">Path.</param>
+        /// <returns>Full path.</returns>
+        public string ResolvePath(string path)
+        {
+            if (String.IsNullOrEmpty(path)) return CurrentDirectory;
+            if (path.StartsWith("~/", StringComparison.Ordinal) || path == "~")
+            {
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                path = Path.Combine(home, path.Length > 2 ? path.Substring(2) : "");
+            }
+            return Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(CurrentDirectory, path));
+        }
+
+        /// <summary>
+        /// The config folder in effect.
+        /// </summary>
+        /// <returns>Folder path.</returns>
+        public string ResolveConfigDirectory()
+        {
+            if (!String.IsNullOrEmpty(ConfigDirectory)) return ConfigDirectory;
+            string? fromEnv = GetEnvironmentVariable("WAFFLE_CONFIG_DIR");
+            if (!String.IsNullOrEmpty(fromEnv)) return fromEnv;
+            return Profiles.ConfigPaths.DefaultDirectory();
+        }
+    }
+}

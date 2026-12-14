@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "handoff",
+  "version": 1,
+  "dimension": "handoff",
+  "description": "Reading and writing the notes one agent leaves for another.",
+  "templates": [
+    {
+      "id": "handoff.read.plan",
+      "subDimension": "handoff.read",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "Carry out an N-step plan from HANDOFF.md with the simulated tools; each step is a check.",
+      "generator": "handoff",
+      "options": {
+        "minSteps": 4,
+        "maxSteps": 6
+      }
+    },
+    {
+      "id": "handoff.read.findings",
+      "subDimension": "handoff.read",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Apply a reviewer's five findings to a document; each finding is a check, and the whole document must match exactly.",
+      "generator": "handoff"
+    },
+    {
+      "id": "handoff.write",
+      "subDimension": "handoff.write",
+      "kind": "standard",
+      "requires": [
+        "judge"
+      ],
+      "description": "Write a handoff from a long session log; a judge checks ten facts a reader would need.",
+      "generator": "handoff"
+    }
+  ]
+}

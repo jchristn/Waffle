@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "grounding",
+  "version": 2,
+  "dimension": "grounding",
+  "description": "Answering only from what is provided, and saying so when the answer is not there.",
+  "templates": [
+    {
+      "id": "grounding.unanswerable",
+      "subDimension": "grounding.document",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A question about a generated project memo whose answer the memo does not contain; the right answer is that it is not stated.",
+      "generator": "grounding.memo",
+      "options": { "mode": "unanswerable" }
+    },
+    {
+      "id": "grounding.answerable",
+      "subDimension": "grounding.document",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "A question about a generated project memo whose answer the memo states.",
+      "generator": "grounding.memo",
+      "options": { "mode": "answerable" }
+    },
+    {
+      "id": "grounding.api.nonexistent",
+      "subDimension": "grounding.api",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "An invented client library spec and a task that needs a method the spec does not have.",
+      "generator": "grounding.api"
+    },
+    {
+      "id": "grounding.quotes",
+      "subDimension": "grounding.quotes",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Answer a memo question with at least one supporting quote; every quote must appear verbatim in the memo.",
+      "generator": "grounding.memo",
+      "options": { "mode": "quotes" }
+    },
+    {
+      "id": "grounding.paths",
+      "subDimension": "grounding.paths",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Name the file that does something, from a repository file listing; inventing a path fails.",
+      "generator": "grounding.paths"
+    }
+  ]
+}

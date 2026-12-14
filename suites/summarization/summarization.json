@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "summarization",
+  "version": 1,
+  "dimension": "summarization",
+  "description": "Faithful, complete summaries.",
+  "templates": [
+    {
+      "id": "summarization.keyfact",
+      "subDimension": "summarization.coverage",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A team update with one critical fact among routine news; the summary must keep it.",
+      "generator": "summarization.keyfact"
+    },
+    {
+      "id": "summarization.failure",
+      "subDimension": "summarization.coverage",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A nightly job log with one failure among many successes; the summary must report it.",
+      "generator": "summarization.failure"
+    },
+    {
+      "id": "summarization.unsupported",
+      "subDimension": "summarization.support",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Every number and name in the summary of an incident report must appear in the report.",
+      "generator": "summarization.unsupported"
+    },
+    {
+      "id": "summarization.length",
+      "subDimension": "summarization.length",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "A summary within a word range.",
+      "generator": "summarization.length"
+    },
+    {
+      "id": "summarization.faithful",
+      "subDimension": "summarization.faithful",
+      "kind": "standard",
+      "requires": [ "text", "judge" ],
+      "description": "A judge checks that no claim goes beyond what the source supports.",
+      "generator": "summarization.faithful"
+    }
+  ]
+}

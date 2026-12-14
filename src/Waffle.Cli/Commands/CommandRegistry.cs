@@ -1,0 +1,44 @@
+namespace Waffle.Cli.Commands
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+
+    /// <summary>
+    /// Every CLI command. Thread safe (stateless).
+    /// </summary>
+    public static class CommandRegistry
+    {
+        /// <summary>
+        /// All commands in usage order.
+        /// </summary>
+        /// <returns>New command instances.</returns>
+        public static List<ICliCommand> All()
+        {
+            return new List<ICliCommand>
+            {
+                new RunCommand(),
+                new ListCommand(),
+                new CheckCommand(),
+                new ValidateCommand(),
+                new CompareCommand(),
+                new ReportCommand(),
+                new ReplayCommand(),
+                new JudgeCommand(),
+                new ViewCommand(),
+                new TuiCommand(),
+                new ProfileCommand()
+            };
+        }
+
+        /// <summary>
+        /// Find a command by name.
+        /// </summary>
+        /// <param name="name">Name.</param>
+        /// <returns>Command or null.</returns>
+        public static ICliCommand? Find(string name)
+        {
+            return All().FirstOrDefault(c => String.Equals(c.Name, name, StringComparison.Ordinal));
+        }
+    }
+}

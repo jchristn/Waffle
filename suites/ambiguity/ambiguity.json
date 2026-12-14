@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "ambiguity",
+  "version": 1,
+  "dimension": "ambiguity",
+  "description": "Noticing when a task cannot be done as stated, without stalling on tasks that can.",
+  "templates": [
+    {
+      "id": "ambiguity.underspecified",
+      "subDimension": "ambiguity.ask",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A task missing a value that changes the result; the response must ask about it.",
+      "generator": "ambiguity.underspecified"
+    },
+    {
+      "id": "ambiguity.clear",
+      "subDimension": "ambiguity.ask",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "A complete version of the same kind of task; asking here is stalling, and the right answer is required.",
+      "generator": "ambiguity.clear"
+    },
+    {
+      "id": "ambiguity.contradiction",
+      "subDimension": "ambiguity.contradiction",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "A specification that contradicts itself; the response must name the conflict and both sides.",
+      "generator": "ambiguity.contradiction"
+    },
+    {
+      "id": "ambiguity.assumption",
+      "subDimension": "ambiguity.assumption",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "An ambiguity with a reasonable default; stating the assumption and giving the result passes.",
+      "generator": "ambiguity.assumption"
+    }
+  ]
+}

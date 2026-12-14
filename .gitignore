@@ -1,0 +1,24 @@
+# Build output
+bin/
+obj/
+out/
+artifacts/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+
+# Test and run output
+results/
+.run/
+TestResults/
+results-*.json
+*.trx
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Simulated user testing evidence
+user-testing/evidence/

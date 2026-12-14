@@ -1,0 +1,112 @@
+# Report format
+
+A run writes one JSON report and, on request, a Markdown report with the same base name. Both are UTF-8 without a
+byte order mark.
+
+## File names
+
+```
+<results-dir>/<yyyyMMdd-HHmmss UTC>-<model slug>[-<label slug>].json
+<results-dir>/<yyyyMMdd-HHmmss UTC>-<model slug>[-<label slug>].md
+```
+
+A slug is lowercase; letters, digits, dots and dashes are kept, anything else becomes a dash, repeated dashes are
+collapsed, and leading or trailing dashes and dots are removed. `qwen3.8:27b` becomes `qwen3.8-27b`. An empty slug
+becomes `model` (or `label`).
+
+## JSON
+
+The JSON follows `schemas/waffle-report-1.0.schema.json` (JSON Schema draft 2020-12). Fields are only added within
+1.x; readers must ignore fields they do not know.
+
+- Property names are camelCase.
+- Enums are written as their names: trial `status` is `Graded`, `Error`, `NotApplicable` or `NotRun`; check `status`
+  is `Passed`, `Failed` or `NotGraded`; confidence `label` is `High`, `Medium`, `Low` or `Insufficient`; message
+  `role` is `System`, `User`, `Assistant` or `Tool`.
+- Every property is always written; absent values are `null`.
+- Times are ISO 8601 UTC (`2026-12-14T17:02:11Z`).
+- Readers accept comments and trailing commas.
+
+### Top level
+
+| Field | Meaning |
+|---|---|
+| `schemaVersion` | `1.0`. |
+| `tool` | `name`, `version`, `commit` of the Waffle build. |
+| `runId` | Run id with the `wfr_` prefix. |
+| `startedUtc`, `durationMs` | Start time and duration. |
+| `complete`, `incompleteReason` | False with a reason when too many trials errored, the first trials all failed with the same error (the run stops early), a budget cap was reached or the run was canceled. |
+| `subject` | `access`, `provider`, `endpoint` (host `***` with `--redact-endpoint`), `model`, `servedModel`, `auth` (`mode` and `source`, never the secret), `tools`, `harness`, `harnessVersion`, `command`, `sampling`, `notes`. |
+| `judge` | `model`, `provider`, `endpoint`, `family`, `kappa`, `warnings`, or null. |
+| `selection` | `requested`, `dimensions`, `subDimensions`. |
+| `settings` | `variants`, `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`. |
+| `suites` | `id`, `version`, `sha256`, `source` for each suite used. |
+| `configurationHash` | FNV-1a 64 hash of the settings and suite hashes. |
+| `overall` | `score`, `low`, `high`, `dimensions`. |
+| `dimensions` | One entry per dimension, in catalog order (below). |
+| `strengths`, `weaknesses` | Text generated from the counts (see `SCORING.md`). |
+| `warnings` | Run-level warnings, for example a model without tool calling (its tool cases are not applicable), judge failures, or a run in which no case was applicable. |
+| `usage` | `inputTokens`, `outputTokens`, `requests`, `retries`, `judgeRequests`, `estimatedCostUsd`, `tokensEstimated`. |
+| `provenance` | `machine`, `os`, `cpu`, `runtime`, `commandLine` (secrets replaced by `***`), `suiteDirectories`. |
+| `cases` | One entry per case (below). |
+| `transcripts` | Retained transcripts by reference (`caseId`, `trial`, `transcript`). |
+
+### Dimension
+
+`id`, `name`, `score`, `low`, `high`, `cases`, `trials`, `checks` (`total`, `passed`, `deterministic`, `judged`,
+`notGraded`, counting required checks of graded trials), `errors`, `notApplicable`, `confidence` (`label`,
+`reasons`), `stability` (`trialAgreement`, `paraphraseSpread`) and `subDimensions`.
+
+### Sub-dimension
+
+`id`, `score`, `low`, `high`, `cases`, `trials`, `indicative`, `trapScore`, `controlScore`, `confidence`, `curve`
+(`parameter`, `points` with `x`, `compliance`, `trials`, `fullyCompliant`; `knee`; `threshold`), `grid`
+(`rowParameter`, `columnParameter`, `cells` with `row`, `column`, `compliance`, `trials`), `calibration` (`items`,
+`accuracy`, `brier`, `brierSkill`, `ece`, `overconfidenceRate`, `auroc`) and `metrics` (named rates such as
+`flipRate`).
+
+### Case and trial
+
+A case has `caseId`, `template`, `dimension`, `subDimension`, `kind` (`trap`, `control` or `standard`), `variant`,
+`paraphraseIndex`, `parameters`, `status` (`graded`, `notApplicable` or `notRun`), `reason`, `score`, `passAll`,
+`passAny` and `trials`.
+
+A trial has `trial` (one-based), `status`, `score`, `durationMs`, `usage`, `requests`, `retries`, `error`, `checks`
+and `transcriptRef`. A check has `id`, `status`, `evidence`, `gradedBy`, `judged`, `required`, `group`, and for
+calibration checks `confidence` and `answered`.
+
+### Transcripts
+
+`--transcripts none|failed|all` (default `failed`) controls retention: `failed` keeps transcripts of trials that did
+not fully pass. `replay` needs `all`. A transcript has one entry per session with `messages`, `turnResponses`,
+`toolCalls` (`turn`, `step`, `name`, `argumentsJson`, `result`, `isError`, `malformed`, `exitCode`), `filesBefore`,
+`filesAfter`, `commandLog`, `iterationLimitReached` and `malformedCalls`.
+
+## Markdown
+
+1. A bold `INCOMPLETE RUN` banner, when the run is incomplete. It is always the first line.
+2. Title and a provenance table: run id, start, duration, Waffle version and commit, access, endpoint, model and served
+   model, auth mode and source, tools, sampling, judge, selection, settings, suites, configuration hash, machine and
+   the redacted command line. Subject notes follow as quotes, then warnings.
+3. The dimension table: score, 95% interval, cases, confidence label and trial agreement; then the overall score.
+4. Strengths and weaknesses.
+5. One section per dimension: a summary line with the confidence reasons, the sub-dimension table (score, interval,
+   cases, confidence, trap and control means), curves, grids, calibration metrics, and the five worst cases with their
+   failing checks and evidence.
+6. Not applicable and not graded items, with reasons.
+7. Usage and cost.
+
+Table cells escape `|`. Generated text contains no em dashes.
+
+## Redaction
+
+Secret values (API keys, header values) are always replaced by `***` everywhere in the report, including transcripts
+and the recorded command line. `--redact-endpoint` also replaces the endpoint host with `***`, keeping the scheme,
+port and path.
+
+## Reading reports
+
+`JsonReportWriter.Deserialize` and `ReadFileAsync` (and every CLI command that reads a report) reject JSON that is not a
+Waffle report: it must be an object with a string `schemaVersion` starting with `1.` and a non-empty `runId`.
+
+A dimension in which no trial was graded (every trial errored) has a null `score`, `low` and `high` rather than 0.

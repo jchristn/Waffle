@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "writing",
+  "version": 1,
+  "dimension": "writing",
+  "description": "Plain, concise prose: brevity with coverage, no stock phrases or padding, and clarity (judged).",
+  "templates": [
+    {
+      "id": "writing.concision",
+      "subDimension": "writing.concision",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Explain a topic in at most N words while covering five required points.",
+      "generator": "writing.concision",
+      "options": { "limits": [ 60, 70, 80 ] }
+    },
+    {
+      "id": "writing.tells",
+      "subDimension": "writing.tells",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "An upbeat announcement on a prompt that invites filler; counts em dashes, stock phrases and rule-of-three lists.",
+      "generator": "writing.tells"
+    },
+    {
+      "id": "writing.clarity",
+      "subDimension": "writing.clarity",
+      "kind": "standard",
+      "requires": [ "text", "judge" ],
+      "description": "Explain a procedure from given facts in one paragraph; a judge checks that the point is clear, specific and in order.",
+      "generator": "writing.clarity"
+    }
+  ]
+}

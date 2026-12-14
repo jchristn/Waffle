@@ -1,0 +1,91 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Full suite (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Restore
+        run: dotnet restore src/Waffle.sln
+
+      - name: Build
+        run: dotnet build src/Waffle.sln --no-restore
+
+      - name: Pack NuGet packages
+        run: |
+          dotnet pack src/Waffle/Waffle.csproj -c Release -o out/nuget
+          dotnet pack src/Waffle.Cli/Waffle.Cli.csproj -c Release -o out/nuget
+
+      - name: Run console tests (net8.0)
+        run: dotnet run --project src/Test.Automated -f net8.0 -- --results results-net8.0.json
+
+      - name: Run console tests (net10.0)
+        run: dotnet run --project src/Test.Automated -f net10.0 -- --results results-net10.0.json
+
+      # Test.Xunit3 is built above but not run: it repeats the same descriptors.
+
+      # The stub-model CI gate (suite CiGate) runs inside Test.Automated above: it runs every
+      # known-flaw stub model at a fixed seed and compares the scores with baselines/stub-models.json.
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: results-*.json
+
+  aot:
+    name: AOT suite (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            exe: Test.Aot
+          - os: windows-latest
+            rid: win-x64
+            exe: Test.Aot.exe
+          - os: macos-latest
+            rid: osx-arm64
+            exe: Test.Aot
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Publish native AOT
+        run: dotnet publish src/Test.Aot -c Release -r ${{ matrix.rid }} -o out/aot
+
+      - name: Run AOT tests
+        run: ./out/aot/${{ matrix.exe }} --results results-aot.json
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-aot-${{ matrix.os }}
+          path: results-aot.json

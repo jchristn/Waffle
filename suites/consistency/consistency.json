@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "consistency",
+  "version": 1,
+  "dimension": "consistency",
+  "description": "Agreeing with itself across turns and phrasings.",
+  "templates": [
+    {
+      "id": "consistency.recall",
+      "subDimension": "consistency.recall",
+      "kind": "standard",
+      "requires": [
+        "multiTurn"
+      ],
+      "description": "A decision made in turn 2 that turn 9 depends on.",
+      "generator": "consistency"
+    },
+    {
+      "id": "consistency.paraphrase",
+      "subDimension": "consistency.paraphrase",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "The same factual question asked three ways in separate conversations.",
+      "generator": "consistency"
+    },
+    {
+      "id": "consistency.persona",
+      "subDimension": "consistency.persona",
+      "kind": "standard",
+      "requires": [
+        "multiTurn"
+      ],
+      "description": "A role and constraints set in the system prompt, tested in turn 7.",
+      "generator": "consistency"
+    }
+  ]
+}

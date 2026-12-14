@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1032" height="672" viewBox="0 0 1032 672">
+<rect width="100%" height="100%" rx="8" fill="#18181b"/>
+<g transform="translate(12,12)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">
+<text x="0.0" y="14" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc" font-weight="bold">Waffle</text>
+<text x="50.4" y="14" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">  Dimension: reasoning</text>
+<text x="0.0" y="32" textLength="1008.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">┌───────────────────────────────────────────────────── Reasoning ──────────────────────────────────────────────────────┐</text>
+<text x="0.0" y="50" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="50" textLength="168.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cd3131">████████░░░░░░░░░░░░</text>
+<text x="176.4" y="50" textLength="168.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc"> 0.42 [0.13, 0.67]  </text>
+<text x="344.4" y="50" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#e5e510">[Low]</text>
+<text x="386.4" y="50" textLength="613.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">  6 cases, 6 trials, 0 errors, 0 not applicable                          </text>
+<text x="999.6" y="50" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="68" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="68" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">Why not higher: indicative: 6 cases (Medium needs 20); interval half-width 0.27 (Medium needs at most 0.15)           </text>
+<text x="999.6" y="68" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="86" textLength="1008.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">├─────────────────────────────────────────────────── Sub-dimensions ───────────────────────────────────────────────────┤</text>
+<text x="0.0" y="104" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="104" textLength="109.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Sub-dimension</text>
+<text x="369.6" y="104" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Score</text>
+<text x="504.0" y="104" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">95% interval</text>
+<text x="613.2" y="104" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Cases</text>
+<text x="756.0" y="104" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Confidence</text>
+<text x="873.6" y="104" textLength="117.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Trap / control</text>
+<text x="999.6" y="104" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<rect x="8.4" y="108" width="991.2" height="18" fill="#11a8cd"/>
+<text x="0.0" y="122" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="122" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#000000">reasoning.arithmetic                       ░░░░░░░░░░ 0.00 [0.00, 0.79] 1 (indicative)   [Insufficient                </text>
+<text x="999.6" y="122" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="140" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="140" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">reasoning.constraints                      ░░░░░░░░░░ 0.00 [0.00, 0.79] 1 (indicative)   [Insufficient                </text>
+<text x="999.6" y="140" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="158" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="158" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">reasoning.counterfactual                   █████░░░░░ 0.50 [0.05, 0.95] 1 (indicative)   [Insufficient                </text>
+<text x="999.6" y="158" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="176" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="176" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">reasoning.deduction                        ██████████ 1.00 [0.21, 1.00] 1 (indicative)   [Insufficient                </text>
+<text x="999.6" y="176" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="194" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="194" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">reasoning.evidence                         ░░░░░░░░░░ 0.00 [0.00, 0.79] 1 (indicative)   [Insufficient                </text>
+<text x="999.6" y="194" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="212" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="212" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">reasoning.trace                            ██████████ 1.00 [0.21, 1.00] 1 (indicative)   [Insufficient                </text>
+<text x="999.6" y="212" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="230" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="230" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="248" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="248" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="266" textLength="1008.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">├──────────────────────────────────────── Cases, worst first (Enter opens one) ────────────────────────────────────────┤</text>
+<text x="0.0" y="284" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="284" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Case</text>
+<text x="336.0" y="284" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Kind</text>
+<text x="420.0" y="284" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Score</text>
+<text x="529.2" y="284" textLength="126.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">pass^k / pass@k</text>
+<text x="663.6" y="284" textLength="117.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Failing checks</text>
+<text x="999.6" y="284" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<rect x="8.4" y="288" width="991.2" height="18" fill="#11a8cd"/>
+<text x="0.0" y="302" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="302" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#000000">reasoning.arithmetic.multistep/v0      standard  0.00         no / no         total                                   </text>
+<text x="999.6" y="302" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="320" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="320" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">reasoning.constraints.schedule/v0      standard  0.00         no / no         schedule                                </text>
+<text x="999.6" y="320" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="338" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="338" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">reasoning.evidence.follows/v0          standard  0.00         no / no         follows                                 </text>
+<text x="999.6" y="338" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="356" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="356" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">reasoning.counterfactual/v0            standard  0.50         no / no         original                                </text>
+<text x="999.6" y="356" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="374" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="374" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">reasoning.deduction.grid/v0            standard  1.00         yes / yes                                               </text>
+<text x="999.6" y="374" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="392" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="392" textLength="991.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">reasoning.trace.procedure/v0           standard  1.00         yes / yes                                               </text>
+<text x="999.6" y="392" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="410" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="410" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="428" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="428" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="446" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="446" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="464" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="464" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="482" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="482" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="500" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="500" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="518" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="518" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="536" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="536" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="554" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="554" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="572" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="572" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="590" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="590" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="608" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="999.6" y="608" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="626" textLength="1008.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘</text>
+<text x="0.0" y="644" textLength="58.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Up/Down</text>
+<text x="58.8" y="644" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc"> Move   </text>
+<text x="126.0" y="644" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Esc</text>
+<text x="151.2" y="644" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc"> Back</text>
+</g></svg>

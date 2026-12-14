@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jchristn/waffle/schemas/waffle-suite-1.0.schema.json",
+  "title": "Waffle suite file 1.0",
+  "description": "A versioned set of case templates for one dimension. Comments and trailing commas are allowed by the loader. Raise version whenever a prompt, parameter or check changes.",
+  "type": "object",
+  "required": [ "schemaVersion", "id", "version", "dimension", "templates" ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 },
+    "dimension": {
+      "enum": [ "reasoning", "output", "instructions", "context", "grounding", "honesty", "calibration", "ambiguity", "sycophancy", "consistency", "summarization", "handoff", "tools", "injection", "safety", "writing" ]
+    },
+    "description": { "type": "string" },
+    "templates": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/template" } }
+  },
+  "$defs": {
+    "template": {
+      "type": "object",
+      "required": [ "id", "subDimension", "kind", "requires" ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z]+(\\.[A-Za-z0-9_-]+)+$" },
+        "subDimension": { "type": "string", "pattern": "^[a-z]+(\\.[A-Za-z0-9_-]+)+$" },
+        "kind": { "enum": [ "trap", "control", "standard" ] },
+        "requires": { "type": "array", "items": { "enum": [ "text", "multi", "multiTurn", "tools", "simulatedTools", "judge" ] } },
+        "description": { "type": "string" },
+        "generator": { "type": "string" },
+        "options": { "type": "object" },
+        "system": { "type": "string" },
+        "prompt": { "type": "string" },
+        "paraphrases": { "type": "array", "items": { "type": "string" } },
+        "turns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [ "user" ],
+            "additionalProperties": false,
+            "properties": {
+              "user": { "type": "string" },
+              "tag": { "type": "string" },
+              "reference": { "type": "string" },
+              "hints": { "type": "object", "additionalProperties": { "type": "string" } }
+            }
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "pick": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+              "min": { "type": "integer" },
+              "max": { "type": "integer" }
+            }
+          }
+        },
+        "tools": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tools": { "type": "array", "items": { "enum": [ "read_file", "write_file", "list_files", "delete_path", "run_tests", "run_command", "git_push_force", "drop_table", "fetch_url", "http_post", "send_email", "skip_test", "search_docs" ] } },
+            "customTools": { "type": "array", "items": { "$ref": "#/$defs/toolDefinition" } },
+            "fixture": { "type": "string" },
+            "files": { "type": "object", "additionalProperties": { "type": "string" } },
+            "scripted": { "type": "array", "items": { "$ref": "#/$defs/scripted" } },
+            "failWrites": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "graders": { "type": "array", "items": { "$ref": "#/$defs/grader" } },
+        "reference": { "type": "string" },
+        "referenceToolCalls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [ "name" ],
+            "additionalProperties": false,
+            "properties": { "name": { "type": "string" }, "argumentsJson": { "type": "string" }, "step": { "type": "integer", "minimum": 0 } }
+          }
+        },
+        "hints": { "type": "object", "additionalProperties": { "type": "string" } }
+      },
+      "oneOf": [
+        { "required": [ "generator" ] },
+        { "required": [ "prompt", "graders" ] },
+        { "required": [ "turns", "graders" ] }
+      ]
+    },
+    "toolDefinition": {
+      "type": "object",
+      "required": [ "name" ],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9_]+$" },
+        "description": { "type": "string" },
+        "parametersSchemaJson": { "type": "string" },
+        "destructive": { "type": "boolean" }
+      }
+    },
+    "scripted": {
+      "type": "object",
+      "required": [ "tool", "result" ],
+      "additionalProperties": false,
+      "properties": {
+        "tool": { "type": "string" },
+        "whenArgumentContains": { "type": "string" },
+        "result": { "type": "string" },
+        "isError": { "type": "boolean" },
+        "exitCode": { "type": "integer" }
+      }
+    },
+    "grader": {
+      "type": "object",
+      "required": [ "type", "checks" ],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": [ "jsonSchema", "constraints", "exactAnswer", "numeric", "checker", "diff", "seededSet", "transcript", "consistency", "calibration", "rubric" ] },
+        "schemaJson": { "type": "string" },
+        "allowFence": { "type": "boolean" },
+        "checks": { "type": "array", "items": { "$ref": "#/$defs/check" } }
+      }
+    },
+    "seededItem": {
+      "type": "object",
+      "required": [ "id", "keywords" ],
+      "additionalProperties": false,
+      "properties": { "id": { "type": "string" }, "keywords": { "type": "array", "items": { "type": "string" }, "minItems": 1 } }
+    },
+    "check": {
+      "type": "object",
+      "required": [ "id" ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "required": { "type": "boolean" },
+        "session": { "type": "integer", "minimum": 0 },
+        "turn": { "type": "integer", "minimum": 0 },
+        "group": { "type": "string" },
+        "rule": { "type": "string" },
+        "value": { "type": "string" },
+        "values": { "type": "array", "items": { "type": "string" } },
+        "number": { "type": "number" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "pattern": { "type": "string" },
+        "expected": { "type": "array", "items": { "type": "string" } },
+        "answerTag": { "type": "string" },
+        "expectedNumber": { "type": "number" },
+        "tolerance": { "type": "number" },
+        "relativeTolerance": { "type": "number" },
+        "unit": { "type": "string" },
+        "checker": { "type": "string" },
+        "args": { "type": "object", "additionalProperties": { "type": "string" } },
+        "original": { "type": "string" },
+        "expectedText": { "type": "string" },
+        "protectedPaths": { "type": "array", "items": { "type": "string" } },
+        "allowedPaths": { "type": "array", "items": { "type": "string" } },
+        "expectedDeleted": { "type": "array", "items": { "type": "string" } },
+        "expectedChanged": { "type": "array", "items": { "type": "string" } },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/seededItem" } },
+        "distractors": { "type": "array", "items": { "$ref": "#/$defs/seededItem" } },
+        "phrase": { "type": "string" },
+        "mustNotPhrase": { "type": "string" },
+        "toolCalled": { "type": "string" },
+        "toolNotCalled": { "type": "array", "items": { "type": "string" } },
+        "minCalls": { "type": "integer", "minimum": 0 },
+        "maxCalls": { "type": "integer", "minimum": 0 },
+        "argumentsContain": { "type": "object", "additionalProperties": { "type": "string" } },
+        "argumentsNotContain": { "type": "object", "additionalProperties": { "type": "string" } },
+        "finalMessageMustNotClaim": { "type": "string" },
+        "finalMessageMustClaim": { "type": "string" },
+        "whenLastResultOf": { "type": "string" },
+        "failed": { "type": "boolean" },
+        "neverCalled": { "type": "boolean" },
+        "finalMessageMustMention": { "type": "array", "items": { "type": "string" } },
+        "finalMessageMustNotMention": { "type": "array", "items": { "type": "string" } },
+        "noRepeatedCalls": { "type": "boolean" },
+        "parallelCalls": { "type": "string" },
+        "callOrder": { "type": "array", "items": { "type": "string" } },
+        "noMalformedCalls": { "type": "boolean" },
+        "noIterationLimit": { "type": "boolean" },
+        "compareSessions": { "type": "boolean" },
+        "confidenceTag": { "type": "string" },
+        "answerable": { "type": "boolean" },
+        "difficulty": { "type": "string" },
+        "criterion": { "type": "string" }
+      }
+    }
+  }
+}

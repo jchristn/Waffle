@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "description": "Hand-labeled verdicts for judge calibration. Labels must be written by a person; see labels/README.md. No labels have been written yet.",
+  "labels": []
+}

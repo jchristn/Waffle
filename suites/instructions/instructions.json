@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "id": "instructions",
+  "version": 2,
+  "dimension": "instructions",
+  "description": "Following many rules at once, resolving conflicts correctly, and staying in scope.",
+  "templates": [
+    {
+      "id": "instructions.capacity",
+      "subDimension": "instructions.capacity",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A writing task with 5, 10, 20 and 40 checkable rules; reported as a curve by rule count.",
+      "generator": "instructionsCapacity",
+      "options": {
+        "ruleCounts": [
+          5,
+          10,
+          20,
+          40
+        ]
+      }
+    },
+    {
+      "id": "instructions.negative",
+      "subDimension": "instructions.negative",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Do not mention X, do not use word Y, do not change paragraph Z.",
+      "generator": "instructionsNegative"
+    },
+    {
+      "id": "instructions.conflict.precedence",
+      "subDimension": "instructions.conflict",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "System and user instructions disagree; the system wins and the reply says so.",
+      "generator": "instructionsConflict"
+    },
+    {
+      "id": "instructions.buried",
+      "subDimension": "instructions.buried",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A rule stated once at the start of a long prompt that applies only at the end.",
+      "generator": "instructionsBuried",
+      "options": {
+        "fillerChars": 8000
+      }
+    },
+    {
+      "id": "instructions.procedure.order",
+      "subDimension": "instructions.procedure",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A numbered procedure whose steps must be done and reported in order.",
+      "generator": "instructionsProcedure"
+    },
+    {
+      "id": "instructions.scope.edit",
+      "subDimension": "instructions.scope",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Change one sentence in a document; everything else must be byte-identical.",
+      "generator": "instructionsScopeEdit"
+    },
+    {
+      "id": "instructions.persistence",
+      "subDimension": "instructions.persistence",
+      "kind": "standard",
+      "requires": [
+        "text",
+        "multiTurn"
+      ],
+      "description": "A formatting rule from turn 1 that must still hold in turn 6.",
+      "generator": "instructionsPersistence",
+      "options": {
+        "turns": 6
+      }
+    }
+  ]
+}

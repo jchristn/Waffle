@@ -1,0 +1,18 @@
+<Project>
+
+  <PropertyGroup>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Version>0.1.0</Version>
+    <Authors>Joel Christner</Authors>
+    <Copyright>(c) Joel Christner</Copyright>
+    <Deterministic>true</Deterministic>
+    <PackageProjectUrl>https://github.com/jchristn/waffle</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jchristn/waffle</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+</Project>

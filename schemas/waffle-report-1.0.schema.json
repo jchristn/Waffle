@@ -1,0 +1,1417 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jchristn/waffle/schemas/waffle-report-1.0.schema.json",
+  "title": "Waffle report 1.0",
+  "description": "A Waffle evaluation report. Property names are camelCase; enums are written as their names; every property is always written (null when absent). Fields are only added within 1.x.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "tool": {
+      "$ref": "#/$defs/ToolInfo"
+    },
+    "runId": {
+      "type": "string"
+    },
+    "startedUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "durationMs": {
+      "type": "integer"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "incompleteReason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "subject": {
+      "$ref": "#/$defs/ReportSubject"
+    },
+    "judge": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReportJudge"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "selection": {
+      "$ref": "#/$defs/SelectionInfo"
+    },
+    "settings": {
+      "$ref": "#/$defs/SettingsInfo"
+    },
+    "suites": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SuiteInfo"
+      }
+    },
+    "configurationHash": {
+      "type": "string"
+    },
+    "overall": {
+      "$ref": "#/$defs/OverallResult"
+    },
+    "dimensions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DimensionResult"
+      }
+    },
+    "strengths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "weaknesses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "usage": {
+      "$ref": "#/$defs/UsageSummary"
+    },
+    "provenance": {
+      "$ref": "#/$defs/ProvenanceInfo"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CaseResult"
+      }
+    },
+    "transcripts": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/TranscriptRecord"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "tool",
+    "runId",
+    "startedUtc",
+    "durationMs",
+    "complete",
+    "incompleteReason",
+    "subject",
+    "judge",
+    "selection",
+    "settings",
+    "suites",
+    "configurationHash",
+    "overall",
+    "dimensions",
+    "strengths",
+    "weaknesses",
+    "warnings",
+    "usage",
+    "provenance",
+    "cases",
+    "transcripts"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "AuthInfo": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "CalibrationMetrics": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "integer"
+        },
+        "accuracy": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "brier": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "brierSkill": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ece": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "overconfidenceRate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "auroc": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "accuracy",
+        "brier",
+        "brierSkill",
+        "ece",
+        "overconfidenceRate",
+        "auroc"
+      ],
+      "additionalProperties": false
+    },
+    "CaseResult": {
+      "type": "object",
+      "properties": {
+        "caseId": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "dimension": {
+          "type": "string"
+        },
+        "subDimension": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "variant": {
+          "type": "integer"
+        },
+        "paraphraseIndex": {
+          "type": "integer"
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "passAll": {
+          "type": "boolean"
+        },
+        "passAny": {
+          "type": "boolean"
+        },
+        "trials": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TrialResult"
+          }
+        }
+      },
+      "required": [
+        "caseId",
+        "template",
+        "dimension",
+        "subDimension",
+        "kind",
+        "variant",
+        "paraphraseIndex",
+        "parameters",
+        "status",
+        "reason",
+        "score",
+        "passAll",
+        "passAny",
+        "trials"
+      ],
+      "additionalProperties": false
+    },
+    "ChatMessage": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/MessageRoleEnum"
+        },
+        "content": {
+          "type": "string"
+        },
+        "toolCalls": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ToolCall"
+          }
+        },
+        "toolCallId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "role",
+        "content",
+        "toolCalls",
+        "toolCallId",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "CheckCounts": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer"
+        },
+        "passed": {
+          "type": "integer"
+        },
+        "deterministic": {
+          "type": "integer"
+        },
+        "judged": {
+          "type": "integer"
+        },
+        "notGraded": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "passed",
+        "deterministic",
+        "judged",
+        "notGraded"
+      ],
+      "additionalProperties": false
+    },
+    "CheckResult": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/CheckStatusEnum"
+        },
+        "evidence": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gradedBy": {
+          "type": "string"
+        },
+        "judged": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "group": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "answered": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "evidence",
+        "gradedBy",
+        "judged",
+        "required",
+        "group",
+        "confidence",
+        "answered"
+      ],
+      "additionalProperties": false
+    },
+    "CheckStatusEnum": {
+      "type": "string",
+      "enum": [
+        "Passed",
+        "Failed",
+        "NotGraded"
+      ]
+    },
+    "ConfidenceInfo": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/ConfidenceLabelEnum"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "label",
+        "reasons"
+      ],
+      "additionalProperties": false
+    },
+    "ConfidenceLabelEnum": {
+      "type": "string",
+      "enum": [
+        "High",
+        "Medium",
+        "Low",
+        "Insufficient"
+      ]
+    },
+    "CurvePoint": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "compliance": {
+          "type": "number"
+        },
+        "trials": {
+          "type": "integer"
+        },
+        "fullyCompliant": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "compliance",
+        "trials",
+        "fullyCompliant"
+      ],
+      "additionalProperties": false
+    },
+    "CurveResult": {
+      "type": "object",
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CurvePoint"
+          }
+        },
+        "knee": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "threshold": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "points",
+        "knee",
+        "threshold"
+      ],
+      "additionalProperties": false
+    },
+    "DimensionResult": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "low": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cases": {
+          "type": "integer"
+        },
+        "trials": {
+          "type": "integer"
+        },
+        "checks": {
+          "$ref": "#/$defs/CheckCounts"
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "notApplicable": {
+          "type": "integer"
+        },
+        "confidence": {
+          "$ref": "#/$defs/ConfidenceInfo"
+        },
+        "stability": {
+          "$ref": "#/$defs/StabilityInfo"
+        },
+        "subDimensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SubDimensionResult"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "score",
+        "low",
+        "high",
+        "cases",
+        "trials",
+        "checks",
+        "errors",
+        "notApplicable",
+        "confidence",
+        "stability",
+        "subDimensions"
+      ],
+      "additionalProperties": false
+    },
+    "GridCell": {
+      "type": "object",
+      "properties": {
+        "row": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "compliance": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "trials": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "row",
+        "column",
+        "compliance",
+        "trials"
+      ],
+      "additionalProperties": false
+    },
+    "GridResult": {
+      "type": "object",
+      "properties": {
+        "rowParameter": {
+          "type": "string"
+        },
+        "columnParameter": {
+          "type": "string"
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GridCell"
+          }
+        }
+      },
+      "required": [
+        "rowParameter",
+        "columnParameter",
+        "cells"
+      ],
+      "additionalProperties": false
+    },
+    "MessageRoleEnum": {
+      "type": "string",
+      "enum": [
+        "System",
+        "User",
+        "Assistant",
+        "Tool"
+      ]
+    },
+    "OverallResult": {
+      "type": "object",
+      "properties": {
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "low": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "dimensions": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "score",
+        "low",
+        "high",
+        "dimensions"
+      ],
+      "additionalProperties": false
+    },
+    "ProvenanceInfo": {
+      "type": "object",
+      "properties": {
+        "machine": {
+          "type": "string"
+        },
+        "os": {
+          "type": "string"
+        },
+        "cpu": {
+          "type": "string"
+        },
+        "runtime": {
+          "type": "string"
+        },
+        "commandLine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "suiteDirectories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "machine",
+        "os",
+        "cpu",
+        "runtime",
+        "commandLine",
+        "suiteDirectories"
+      ],
+      "additionalProperties": false
+    },
+    "ReportJudge": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "family": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kappa": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "model",
+        "provider",
+        "endpoint",
+        "family",
+        "kappa",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "ReportSubject": {
+      "type": "object",
+      "properties": {
+        "access": {
+          "type": "string"
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "servedModel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AuthInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tools": {
+          "type": "string"
+        },
+        "harness": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "harnessVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "command": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sampling": {
+          "$ref": "#/$defs/SamplingSettings"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "access",
+        "provider",
+        "endpoint",
+        "model",
+        "servedModel",
+        "auth",
+        "tools",
+        "harness",
+        "harnessVersion",
+        "command",
+        "sampling",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "SamplingSettings": {
+      "type": "object",
+      "properties": {
+        "temperature": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "topP": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maxTokens": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reasoningEffort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "temperature",
+        "topP",
+        "maxTokens",
+        "reasoningEffort",
+        "seed"
+      ],
+      "additionalProperties": false
+    },
+    "SelectionInfo": {
+      "type": "object",
+      "properties": {
+        "requested": {
+          "type": "string"
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "subDimensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "requested",
+        "dimensions",
+        "subDimensions"
+      ],
+      "additionalProperties": false
+    },
+    "SessionTranscript": {
+      "type": "object",
+      "properties": {
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChatMessage"
+          }
+        },
+        "turnResponses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "toolCalls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolCallRecord"
+          }
+        },
+        "filesBefore": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "filesAfter": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "commandLog": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "iterationLimitReached": {
+          "type": "boolean"
+        },
+        "malformedCalls": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "messages",
+        "turnResponses",
+        "toolCalls",
+        "filesBefore",
+        "filesAfter",
+        "commandLog",
+        "iterationLimitReached",
+        "malformedCalls"
+      ],
+      "additionalProperties": false
+    },
+    "SettingsInfo": {
+      "type": "object",
+      "properties": {
+        "variants": {
+          "type": "integer"
+        },
+        "trials": {
+          "type": "integer"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "bootstrapResamples": {
+          "type": "integer"
+        },
+        "maxErrorRate": {
+          "type": "number"
+        },
+        "maxContextTokens": {
+          "type": "integer"
+        },
+        "maxToolIterations": {
+          "type": "integer"
+        },
+        "concurrency": {
+          "type": "integer"
+        },
+        "capacityThreshold": {
+          "type": "number"
+        },
+        "transcripts": {
+          "type": "string"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "variants",
+        "trials",
+        "seed",
+        "bootstrapResamples",
+        "maxErrorRate",
+        "maxContextTokens",
+        "maxToolIterations",
+        "concurrency",
+        "capacityThreshold",
+        "transcripts",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "StabilityInfo": {
+      "type": "object",
+      "properties": {
+        "trialAgreement": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "paraphraseSpread": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "trialAgreement",
+        "paraphraseSpread"
+      ],
+      "additionalProperties": false
+    },
+    "SubDimensionResult": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "low": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cases": {
+          "type": "integer"
+        },
+        "trials": {
+          "type": "integer"
+        },
+        "indicative": {
+          "type": "boolean"
+        },
+        "trapScore": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "controlScore": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "confidence": {
+          "$ref": "#/$defs/ConfidenceInfo"
+        },
+        "curve": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CurveResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GridResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "calibration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalibrationMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "score",
+        "low",
+        "high",
+        "cases",
+        "trials",
+        "indicative",
+        "trapScore",
+        "controlScore",
+        "confidence",
+        "curve",
+        "grid",
+        "calibration",
+        "metrics"
+      ],
+      "additionalProperties": false
+    },
+    "SuiteInfo": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "sha256",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "TokenUsage": {
+      "type": "object",
+      "properties": {
+        "inputTokens": {
+          "type": "integer"
+        },
+        "outputTokens": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "inputTokens",
+        "outputTokens"
+      ],
+      "additionalProperties": false
+    },
+    "ToolCall": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "argumentsJson": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "argumentsJson"
+      ],
+      "additionalProperties": false
+    },
+    "ToolCallRecord": {
+      "type": "object",
+      "properties": {
+        "turn": {
+          "type": "integer"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "argumentsJson": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "isError": {
+          "type": "boolean"
+        },
+        "malformed": {
+          "type": "boolean"
+        },
+        "exitCode": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "turn",
+        "step",
+        "name",
+        "argumentsJson",
+        "result",
+        "isError",
+        "malformed",
+        "exitCode"
+      ],
+      "additionalProperties": false
+    },
+    "ToolInfo": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "commit"
+      ],
+      "additionalProperties": false
+    },
+    "TranscriptRecord": {
+      "type": "object",
+      "properties": {
+        "caseId": {
+          "type": "string"
+        },
+        "trial": {
+          "type": "integer"
+        },
+        "transcript": {
+          "$ref": "#/$defs/TrialTranscript"
+        }
+      },
+      "required": [
+        "caseId",
+        "trial",
+        "transcript"
+      ],
+      "additionalProperties": false
+    },
+    "TrialResult": {
+      "type": "object",
+      "properties": {
+        "trial": {
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/TrialStatusEnum"
+        },
+        "score": {
+          "type": "number"
+        },
+        "durationMs": {
+          "type": "integer"
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TokenUsage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requests": {
+          "type": "integer"
+        },
+        "retries": {
+          "type": "integer"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CheckResult"
+          }
+        },
+        "transcriptRef": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "trial",
+        "status",
+        "score",
+        "durationMs",
+        "usage",
+        "requests",
+        "retries",
+        "error",
+        "checks",
+        "transcriptRef"
+      ],
+      "additionalProperties": false
+    },
+    "TrialStatusEnum": {
+      "type": "string",
+      "enum": [
+        "Graded",
+        "Error",
+        "NotApplicable",
+        "NotRun"
+      ]
+    },
+    "TrialTranscript": {
+      "type": "object",
+      "properties": {
+        "sessions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionTranscript"
+          }
+        }
+      },
+      "required": [
+        "sessions"
+      ],
+      "additionalProperties": false
+    },
+    "UsageSummary": {
+      "type": "object",
+      "properties": {
+        "inputTokens": {
+          "type": "integer"
+        },
+        "outputTokens": {
+          "type": "integer"
+        },
+        "requests": {
+          "type": "integer"
+        },
+        "retries": {
+          "type": "integer"
+        },
+        "judgeRequests": {
+          "type": "integer"
+        },
+        "estimatedCostUsd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tokensEstimated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "inputTokens",
+        "outputTokens",
+        "requests",
+        "retries",
+        "judgeRequests",
+        "estimatedCostUsd",
+        "tokensEstimated"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

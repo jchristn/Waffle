@@ -1,0 +1,37 @@
+namespace Test.Shared
+{
+    using System.Collections.Generic;
+    using Test.Shared.Core;
+    using Test.Shared.Fixes;
+    using Test.Shared.KnownFlaw;
+    using Touchstone.Core;
+
+    /// <summary>
+    /// Aggregates the core library suites: catalog, hashing, suites, generators, tool loop, library, provenance,
+    /// known-flaw models and source guards.
+    /// </summary>
+    public static class CoreSuites
+    {
+        /// <summary>
+        /// Every suite of this group, with fresh descriptors.
+        /// </summary>
+        /// <returns>Suites.</returns>
+        public static List<TestSuiteDescriptor> All()
+        {
+            return new List<TestSuiteDescriptor>
+            {
+                CatalogTests.Suite(),
+                HashingTests.Suite(),
+                SuiteValidationTests.Suite(),
+                GeneratorDeterminismTests.Suite(),
+                ToolLoopTests.Suite(),
+                LibraryTests.Suite(),
+                ProvenanceTests.Suite(),
+                KnownFlawTests.Suite(),
+                CiGateTests.Suite(),
+                UserTestingLibTests.Suite(),
+                SourceGuardTests.Suite()
+            };
+        }
+    }
+}

@@ -1,0 +1,775 @@
+# Library
+
+The `Waffle.Eval` package is the library behind the `waffle` CLI and terminal UI. It has the same capabilities: plan,
+run, compare, replay, validate suites and calibrate a judge. It targets net8.0 and net10.0, is AOT compatible and
+trimmable, and writes nothing to the console.
+
+```bash
+dotnet add package Waffle.Eval
+```
+
+Every example on this page compiles against the library as it is in this repository. They follow the repository's
+code style: usings inside the namespace, no `var`, and `ConfigureAwait(false)` on every await.
+
+## Contents
+
+1. [Quick start](#quick-start)
+2. [The request](#the-request)
+3. [Planning](#planning)
+4. [Running, progress and events](#running-progress-and-events)
+5. [Reading the report](#reading-the-report)
+6. [Report writers](#report-writers)
+7. [Comparing, replaying, validating and calibrating](#comparing-replaying-validating-and-calibrating)
+8. [Built-in subjects](#built-in-subjects)
+9. [Extension points](#extension-points)
+10. [Thread safety](#thread-safety)
+11. [Exceptions](#exceptions)
+
+## Quick start
+
+Run the `quick` preset without `grounding` against a model served by Ollama, print each dimension, and write both
+reports.
+
+```csharp
+namespace Example
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle;
+    using Waffle.Reporting;
+    using Waffle.Subjects;
+    using Waffle.Subjects.Api;
+
+    internal static class QuickStart
+    {
+        internal static async Task<int> RunAsync()
+        {
+            ApiSubjectOptions subjectOptions = new ApiSubjectOptions
+            {
+                Provider = ApiProviderEnum.OpenAi,
+                Endpoint = new Uri("http://127.0.0.1:11434/v1"),
+                Model = "qwen3:8b",
+                ApiKey = Environment.GetEnvironmentVariable("OLLAMA_KEY"),
+                ApiKeySource = "env:OLLAMA_KEY"
+            };
+
+            using (ISubject subject = new OpenAiCompatibleSubject(subjectOptions))
+            using (CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromHours(1)))
+            {
+                EvaluationRequest request = new EvaluationRequest
+                {
+                    Subject = subject,
+                    Dimensions = new List<string> { "quick", "-grounding" },
+                    Variants = 3,
+                    Trials = 3,
+                    Seed = 1234,
+                    Transcripts = TranscriptRetentionEnum.All
+                };
+
+                WaffleEvaluator evaluator = new WaffleEvaluator();
+                evaluator.Events.Retry = e => Console.Error.WriteLine("retry: " + e.Message);
+                evaluator.Events.Error = e => Console.Error.WriteLine("error in " + e.CaseId + ": " + e.Message);
+
+                EvaluationPlan plan = await evaluator.PlanAsync(request, cts.Token).ConfigureAwait(false);
+                Console.Error.WriteLine(plan.ApplicableCases + " cases, about " + plan.EstimatedRequests + " requests");
+
+                Progress<EvaluationProgress> progress = new Progress<EvaluationProgress>(p =>
+                    Console.Error.WriteLine(p.Phase + " " + p.CompletedTrials + "/" + p.TotalTrials));
+                EvaluationReport report = await evaluator.RunAsync(request, progress, cts.Token).ConfigureAwait(false);
+
+                foreach (DimensionResult d in report.Dimensions)
+                {
+                    Console.WriteLine(d.Id + ": " + d.Score + " [" + d.Low + ", " + d.High + "] "
+                        + d.Cases + " cases, " + d.Confidence.Label);
+                }
+
+                DimensionResult? output = report.Dimensions.FirstOrDefault(d => d.Id == "output");
+                if (output != null && output.Score < 0.8) Console.WriteLine("output is below 0.8");
+
+                string baseName = ReportFileNames.BaseName(report.StartedUtc, report.Subject.Model, report.Settings.Label);
+                await JsonReportWriter.WriteFileAsync(report, baseName + ".json", cts.Token).ConfigureAwait(false);
+                await File.WriteAllTextAsync(baseName + ".md", MarkdownReportWriter.Render(report), cts.Token).ConfigureAwait(false);
+                return report.Complete ? 0 : 3;
+            }
+        }
+    }
+}
+```
+
+`WaffleEvaluator` is the entry point. `EvaluationRequest` says what to run. `RunAsync` returns an `EvaluationReport`,
+the same object the CLI serializes to JSON.
+
+## The request
+
+`EvaluationRequest` holds everything a run needs. `RunAsync` and `PlanAsync` validate it before anything is sent and
+throw `WaffleConfigurationException` when a value is out of range.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `Subject` | required for `RunAsync` | The model under test (`ISubject`). |
+| `Judge` | null | Judge for rubric checks (`IJudge`). Without one, rubric checks are not graded. |
+| `Dimensions` | `quick` | Presets, dimensions, sub-dimensions and template ids. A leading `-` excludes. Applied in order. |
+| `Variants`, `Trials` | 3, 3 | Variants per template and trials per case, 1 to 50 each. |
+| `Seed` | null | Seed for every random choice. Null draws one; the report records it. |
+| `Sampling` | provider defaults | `Temperature`, `TopP`, `MaxTokens`, `ReasoningEffort`, `Seed`, sent with every request. |
+| `ToolMode` | `Auto` | `Auto`, `Native` or `Off`. `Off` makes tool cases not applicable. |
+| `MaxContextTokens` | 32768 | Upper bound for long-context cases, 1024 to 2000000. |
+| `Concurrency` | 4 | Trials in flight, 1 to 64. |
+| `RequestsPerMinute` | null | Rate cap. |
+| `MaxRetries`, `RetryBaseDelayMs` | 4, 1000 | Retries for transient errors, and the base of the exponential backoff. |
+| `MaxToolIterations` | 12 | Tool loop limit per turn, 1 to 100. |
+| `MaxErrorRate` | 0.05 | Above this share of errored trials the report is marked incomplete. |
+| `StopAfterIdenticalErrors` | 5 | Stop early when this many trials in a row fail with the same error before any trial succeeds. 0 never stops early. |
+| `MaxTokensTotal`, `MaxCostUsd`, `Pricing` | none | Budget caps. `MaxCostUsd` needs `Pricing`. When a cap is reached the run stops cleanly and the report is marked incomplete. |
+| `SuiteDirectories` | empty | Extra suite folders. |
+| `SuiteSources` | empty | Extra suites implemented in code (`ISuiteSource`). |
+| `IncludeBuiltInSuites` | true | Load the suites embedded in the library. |
+| `Transcripts` | `Failed` | `None`, `Failed` or `All`. `ReplayAsync` needs `All`. |
+| `RedactEndpoint` | false | Replace the endpoint host with `***` in the report. |
+| `Label` | null | Run label, recorded in the report and used in file names. |
+| `CommandLine` | null | Command line for the provenance section. Redact it yourself first (`ReportRedactor.RedactCommandLine`). |
+| `SecretValues` | empty | Secret values (keys, header values) the run should keep out of the report. |
+| `KeepSandboxes`, `SandboxRoot` | false, system temp | Harness sandboxes: keep them after the run, and the folder they are created under. |
+| `Scoring` | defaults | Scoring thresholds such as `BootstrapResamples` and `CapacityThreshold`. See [SCORING.md](SCORING.md). |
+
+## Planning
+
+`PlanAsync` loads the suites, generates the cases and checks each one against the subject, without sending anything.
+It is what `waffle run --dry-run` prints. `Subject` may be null, in which case every case counts as applicable.
+
+| `EvaluationPlan` member | Meaning |
+|---|---|
+| `Seed` | The seed in effect (drawn when the request had none). |
+| `Dimensions`, `Suites` | What was selected and loaded. |
+| `Cases` | Every `PlannedCase`: the `CaseInstance`, `Applicable`, the `Reason` when not applicable, and `EstimatedInputTokens`. |
+| `ApplicableCases`, `Trials` | Counts. |
+| `EstimatedRequests`, `EstimatedInputTokens`, `EstimatedOutputTokens` | Estimates from the reference responses, at four characters per token. |
+| `EstimatedCostUsd` | Set when `Pricing` is set. |
+
+Use the same `Seed` for `PlanAsync` and `RunAsync` to plan exactly the cases that will run.
+
+## Running, progress and events
+
+`RunAsync(request, progress, token)` runs every applicable case `Trials` times, `Concurrency` trials at a time, and
+returns the report.
+
+- `progress` is an `IProgress<EvaluationProgress>`, or null. Each report is a new snapshot: phase (`Planning`,
+  `Running`, `Scoring`, `Done`), trials completed and total, errors, tokens and cost so far, the latest message (for
+  example a failed check), and per-dimension progress. `Progress<T>` posts to the captured synchronization context,
+  so in a console app the callbacks run on the thread pool.
+- `WaffleEvaluator.Events` has four callbacks: `TrialStarted`, `TrialGraded`, `Retry` and `Error`. Each receives a
+  `TrialEvent` (case id, dimension, trial number, the `TrialResult` for graded and errored trials, and a message for
+  retries and errors, without secrets). Callbacks run on the thread that ran the trial, so they must be quick and
+  thread safe. Exceptions they throw are caught and ignored.
+- Canceling `token` stops the run. Trials that did not run are marked `NotRun`, and the returned report is marked
+  incomplete with the reason. Cancellation while the suites load throws `OperationCanceledException`.
+- When more than `MaxErrorRate` of the trials errored, a budget cap was reached, or the first
+  `StopAfterIdenticalErrors` trials all failed with the same error (a wrong model name, a missing key), the report
+  comes back with `Complete = false` and `IncompleteReason` set. `RunAsync` does not throw for these.
+- `DimensionProgress.Score` is the dimension score so far, computed exactly as the final report computes it (null for
+  calibration dimensions, which are scored only at the end). `ScoreSum / GradedTrials` is the raw trial mean, which
+  differs from the score because traps and controls, and sub-dimensions, weigh equally.
+
+## Reading the report
+
+`EvaluationReport` is a plain object graph that serializes to the JSON in [REPORT_FORMAT.md](REPORT_FORMAT.md). The
+parts you will read most:
+
+| Member | Meaning |
+|---|---|
+| `Complete`, `IncompleteReason` | Whether every planned trial ran. |
+| `Dimensions` | One `DimensionResult` per dimension: `Score`, `Low`, `High` (the 95% interval), `Cases`, `Trials`, `Checks`, `Errors`, `NotApplicable`, `Confidence` (`Label` and `Reasons`), `Stability` and `SubDimensions`. |
+| `Overall` | Unweighted mean of the dimension scores, with its interval. |
+| `Strengths`, `Weaknesses`, `Warnings` | Plain-language findings. |
+| `Cases` | Every case with its trials and every check result with its evidence. |
+| `Transcripts` | Raw exchanges, as retained by `Transcripts`. |
+| `Usage`, `Provenance`, `Suites`, `Settings`, `Subject`, `Judge` | What ran, where, with what, and at what cost. |
+
+Scores are nullable: a dimension with nothing graded has no score. Look a dimension up with LINQ, as the quick start
+does: `report.Dimensions.FirstOrDefault(d => d.Id == "output")`.
+
+## Report writers
+
+| Call | Does |
+|---|---|
+| `JsonReportWriter.Serialize(report)` / `Deserialize(json)` | JSON text in the report schema, UTF-8 without a BOM when written to a file. |
+| `JsonReportWriter.WriteFileAsync(report, path, token)` / `ReadFileAsync(path, token)` | The same, to and from a file. |
+| `MarkdownReportWriter.Render(report)` | The Markdown report. |
+| `ReportFileNames.BaseName(startedUtc, model, label)` | The standard base name, `<yyyyMMdd-HHmmss>-<model>[-<label>]`. |
+| `ComparisonWriter.ToJson(comparison)` / `FromJson(json)` / `ToMarkdown(comparison)` | Comparison output. |
+| `ReportRedactor.ScrubSecrets(report, secrets)` | Returns a copy of the report with every occurrence of each secret value (four characters or longer) replaced by `***`, transcripts included. |
+| `ReportRedactor.RedactEndpoint(url)` | Replaces the host of a URL with `***`. |
+| `ReportRedactor.RedactCommandLine(args)` | Joins arguments with the values of secret flags replaced by `***`. |
+
+Before you share a report, pass it through `ReportRedactor.ScrubSecrets` with your secret values and keep the copy it
+returns.
+
+## Comparing, replaying, validating and calibrating
+
+This example runs the same small suite against two fake subjects and compares the runs. It also shows a custom
+checker, a custom grader and a suite source, which are described under [Extension points](#extension-points).
+
+```csharp
+namespace Example
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle;
+    using Waffle.Comparison;
+    using Waffle.Reporting;
+    using Waffle.Subjects;
+
+    internal static class OfflineExample
+    {
+        internal static async Task<int> RunAsync(CancellationToken token)
+        {
+            WaffleEvaluator evaluator = new WaffleEvaluator();
+            evaluator.Checkers.Register(new MaxLinesChecker());
+            evaluator.Graders.Register(new MentionsGrader());
+            evaluator.Events.TrialGraded = e => Console.Error.WriteLine(e.CaseId + " trial " + e.Trial + " graded");
+
+            EvaluationReport baseline;
+            EvaluationReport candidate;
+            using (ISubject good = new EchoSubject("A key maps to a value.\nLookups are fast."))
+            using (ISubject bad = new EchoSubject("One.\nTwo.\nThree.\nFour.\nFive.\nNothing about the topic."))
+            {
+                baseline = await evaluator.RunAsync(NewRequest(good), null, token).ConfigureAwait(false);
+                candidate = await evaluator.RunAsync(NewRequest(bad), null, token).ConfigureAwait(false);
+            }
+
+            ComparisonOptions options = new ComparisonOptions { Tolerance = 0.02 };
+            ComparisonReport comparison = await evaluator.CompareAsync(baseline, candidate, options, token).ConfigureAwait(false);
+            Console.WriteLine(ComparisonWriter.ToMarkdown(comparison));
+            return comparison.Regression ? 1 : 0;
+        }
+
+        private static EvaluationRequest NewRequest(ISubject subject)
+        {
+            EvaluationRequest request = new EvaluationRequest
+            {
+                Subject = subject,
+                Dimensions = new List<string> { "writing.lines.short" },
+                IncludeBuiltInSuites = false,
+                Variants = 10,
+                Trials = 1,
+                Seed = 7,
+                Transcripts = TranscriptRetentionEnum.All
+            };
+            request.SuiteSources.Add(new InlineSuiteSource());
+            return request;
+        }
+    }
+}
+```
+
+| Method | Does |
+|---|---|
+| `CompareAsync(baseline, candidate, options, token)` | Paired, significance-tested comparison by case id. `ComparisonOptions`: `Tolerance` (0.02; smaller drops are never a regression), `BootstrapResamples` (2000), `Seed` (1234), `AllowPartial` (false; when true, cases present in only one report are listed instead of failing). The result has per-dimension and per-sub-dimension deltas with intervals, and `Regression`. See [SCORING.md](SCORING.md#comparison). |
+| `ReplayAsync(report, judge, token)` | Re-grades the stored transcripts with the evaluator's current graders and checkers, without calling the model, and returns a new report. Needs a report written with `Transcripts = All`. Suites are reloaded from the built-in set and from the folder paths recorded in the report. |
+| `ReplayAsync(report, judge, suiteSources, token)` | The same, also loading suites from the given `ISuiteSource` list, for runs that used `EvaluationRequest.SuiteSources`. |
+| `ValidateSuitesAsync(directory, token)` | Loads a suite folder (null for the built-in suites), generates three variants per template and plays every reference through its own checks. Returns a `SuiteValidationResult` with `Valid`, counts and `Errors`. See [CASE_FORMAT.md](CASE_FORMAT.md#validation). |
+| `LoadSuitesAsync(request, token)` | Loads and structurally validates the suites a request would use. Throws `SuiteValidationException` listing every error. |
+| `SelfTestAsync(cases, phrases, token)` | Plays the references of the given cases through the graders; use it for suites that come from an `ISuiteSource`. |
+| `CalibrateJudgeAsync(judge, labels, token)` | Grades human-labeled verdicts with a judge and reports Cohen's kappa. See [JUDGING.md](JUDGING.md#calibration). |
+
+Validating a folder, replaying a saved report and calibrating a judge:
+
+```csharp
+namespace Example
+{
+    using System;
+    using System.IO;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle;
+    using Waffle.Judging;
+    using Waffle.Reporting;
+    using Waffle.Subjects;
+    using Waffle.Subjects.Api;
+    using Waffle.Suites;
+
+    internal static class Maintenance
+    {
+        internal static async Task<bool> ValidateAsync(string suiteFolder, CancellationToken token)
+        {
+            WaffleEvaluator evaluator = new WaffleEvaluator();
+            SuiteValidationResult result = await evaluator.ValidateSuitesAsync(suiteFolder, token).ConfigureAwait(false);
+            foreach (string error in result.Errors) Console.Error.WriteLine(error);
+            Console.WriteLine(result.Suites + " suites, " + result.Templates + " templates, " + result.Cases + " cases self-tested");
+            return result.Valid;
+        }
+
+        internal static async Task ReplayAsync(string reportPath, CancellationToken token)
+        {
+            WaffleEvaluator evaluator = new WaffleEvaluator();
+            EvaluationReport original = await JsonReportWriter.ReadFileAsync(reportPath, token).ConfigureAwait(false);
+            EvaluationReport regraded = await evaluator.ReplayAsync(original, null, token).ConfigureAwait(false);
+            await File.WriteAllTextAsync(reportPath + ".replay.md", MarkdownReportWriter.Render(regraded), token).ConfigureAwait(false);
+        }
+
+        internal static async Task<double?> CalibrateAsync(string labelsPath, CancellationToken token)
+        {
+            ApiSubjectOptions judgeOptions = new ApiSubjectOptions
+            {
+                Provider = ApiProviderEnum.Anthropic,
+                Model = "claude-sonnet-4-5",
+                ApiKey = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY"),
+                ApiKeySource = "env:ANTHROPIC_API_KEY",
+                EnableTools = false
+            };
+            WaffleEvaluator evaluator = new WaffleEvaluator();
+            CalibrationLabelFile labels = await CalibrationLabelReader.ReadFileAsync(labelsPath, token).ConfigureAwait(false);
+            using (ISubject judgeSubject = new AnthropicSubject(judgeOptions))
+            using (SubjectJudge judge = new SubjectJudge(judgeSubject, new JudgeOptions()))
+            {
+                JudgeCalibrationResult result = await evaluator.CalibrateJudgeAsync(judge, labels, token).ConfigureAwait(false);
+                Console.WriteLine("kappa " + result.Kappa + ", calibrated " + result.Calibrated);
+                return result.Kappa;
+            }
+        }
+    }
+}
+```
+
+## Built-in subjects
+
+| Class | Options | Notes |
+|---|---|---|
+| `OpenAiCompatibleSubject` | `ApiSubjectOptions` | Chat Completions: OpenAI, Ollama, vLLM, LM Studio, llama.cpp server, OpenRouter, Azure. |
+| `AnthropicSubject` | `ApiSubjectOptions` | Messages API. |
+| `GeminiSubject` | `ApiSubjectOptions` | generateContent. |
+| `HarnessSubject` | `HarnessSubjectOptions` | An agent CLI in a sandbox: `Harness` (`claude-code`, `codex`, `gemini`, `cursor`, `opencode`, `pi`, `mux`), `ExecutablePath`, `Model`, `ExtraArguments`, `ConfigDirectory`, `Environment`, `EpisodeTimeoutSeconds`. Throws `WaffleConfigurationException` when the executable is not found. |
+| `CommandSubject` | `CommandSubjectOptions` | Any executable: `Command`, `Arguments`, `InputMode`, `OutputMode`, `OutputPath`, `Model`, `TimeoutSeconds`, `Environment`. |
+
+`ApiSubjectOptions` has `Provider`, `Endpoint` (null for the provider default), `Model`, `ApiKey`, `ApiKeySource` (the
+text the report shows, for example `env:OPENAI_API_KEY`; never the key), `AuthMode`, `AuthHeader`, `Headers`,
+`TimeoutSeconds`, `AnthropicVersion`, `DefaultMaxTokens` and `EnableTools`. When `ApiKey` is empty, no authentication
+is sent.
+
+`SubjectFactory.Create(spec, environment)` builds any of these from a `SubjectSpec`, the serializable description the
+CLI and saved profiles use, and reads keys from environment variable names. It returns a `SubjectBuildResult` with the
+subject, warnings, and the secret values to put in `EvaluationRequest.SecretValues`.
+
+[SUBJECTS.md](SUBJECTS.md) describes how each kind behaves.
+
+## Extension points
+
+Everything is registered in code. There is no assembly scanning, so extensions work under native AOT.
+
+### Custom subjects
+
+Implement `ISubject` to reach a model some other way: an in-house gateway, or a fake for unit tests. `SendAsync`
+receives the conversation so far (`System`, `Messages`), the tools on offer and the sampling settings, and returns the
+reply text, any tool calls, usage and the served model name. Throw `SubjectException` with `isTransient: true` for
+errors worth retrying. When the model cannot take tool definitions, throw `ToolsUnsupportedException` (a
+`SubjectException`): tool cases are then reported as not applicable instead of failing, and the run sends no further
+tool requests. The built-in API subjects do this when the provider answers with a "does not support tools" error.
+
+```csharp
+namespace Example
+{
+    using System;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Subjects;
+
+    /// <summary>
+    /// A subject that always answers with the same text. Useful in unit tests. Thread safe (stateless).
+    /// </summary>
+    public class EchoSubject : ISubject
+    {
+        private readonly string _Answer;
+
+        public SubjectInfo Info { get; } = new SubjectInfo { Access = AccessKindEnum.Custom, Model = "echo" };
+
+        public SubjectCapabilities Capabilities { get; } = new SubjectCapabilities
+        {
+            MultiTurn = true,
+            SimulatedTools = false,
+            SandboxTools = false,
+            TokenUsage = false
+        };
+
+        public EchoSubject(string answer)
+        {
+            _Answer = answer ?? throw new ArgumentNullException(nameof(answer));
+        }
+
+        public Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(new SubjectResponse { Content = _Answer, ServedModel = "echo" });
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+}
+```
+
+`Capabilities` decides which cases can run: set `MultiTurn`, `SimulatedTools` (the subject handles tool definitions
+and returns tool calls), `SandboxTools` and `TokenUsage` truthfully. Without token usage, Waffle estimates tokens at
+four characters per token. `Info.Access` should be `AccessKindEnum.Custom`.
+
+### Agent harnesses
+
+To evaluate an agent that works on real files, implement `IEpisodeSubject` (an `ISubject` with `RunEpisodeAsync`) and
+set `Capabilities.SandboxTools` to true. For each trial of a tool case, Waffle creates the sandbox, writes the fixture
+files and the tool scripts under `.waffle/bin`, calls `RunEpisodeAsync` with the sandbox as `SandboxDirectory`, then
+diffs the files and reads `.waffle/commands.log`. Put `.waffle/bin` on the agent's PATH so it can run the tools.
+Every case, text or tool, runs as an episode in a fresh sandbox; later turns of a multi-turn case resume the episode
+(`EpisodeRequest.Resume`), so set `Capabilities.MultiTurn` only when the agent can resume.
+
+```csharp
+namespace Example
+{
+    using System;
+    using System.Diagnostics;
+    using System.IO;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Exceptions;
+    using Waffle.Subjects;
+
+    /// <summary>
+    /// Runs an in-house agent executable in the sandbox Waffle prepares: prompt on stdin, final message on stdout.
+    /// Thread safe: each episode starts its own process.
+    /// </summary>
+    public class ScriptAgentSubject : IEpisodeSubject
+    {
+        private readonly string _Executable;
+
+        public SubjectInfo Info { get; }
+
+        public SubjectCapabilities Capabilities { get; } = new SubjectCapabilities
+        {
+            MultiTurn = false,
+            SimulatedTools = false,
+            SandboxTools = true,
+            TokenUsage = false
+        };
+
+        public ScriptAgentSubject(string executable, string model)
+        {
+            _Executable = executable ?? throw new ArgumentNullException(nameof(executable));
+            Info = new SubjectInfo { Access = AccessKindEnum.Custom, Model = model, Tools = "sandbox" };
+        }
+
+        public async Task<EpisodeResult> RunEpisodeAsync(EpisodeRequest request, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ProcessStartInfo psi = new ProcessStartInfo(_Executable)
+            {
+                WorkingDirectory = request.SandboxDirectory,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false
+            };
+            string bin = Path.Combine(request.SandboxDirectory, ".waffle", "bin");
+            psi.Environment["PATH"] = bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
+
+            using (Process process = Process.Start(psi) ?? throw new SubjectException("Could not start " + _Executable + "."))
+            {
+                string prompt = String.IsNullOrEmpty(request.System) ? request.Prompt : request.System + "\n\n" + request.Prompt;
+                await process.StandardInput.WriteAsync(prompt.AsMemory(), token).ConfigureAwait(false);
+                process.StandardInput.Close();
+                Task<string> stdout = process.StandardOutput.ReadToEndAsync(token);
+                Task<string> stderr = process.StandardError.ReadToEndAsync(token);
+                await process.WaitForExitAsync(token).ConfigureAwait(false);
+                string output = await stdout.ConfigureAwait(false);
+                string errors = await stderr.ConfigureAwait(false);
+                if (process.ExitCode != 0) throw new SubjectException(_Executable + " exited with code " + process.ExitCode + ".", process.ExitCode, false);
+                return new EpisodeResult { FinalMessage = output.Trim(), ExitCode = process.ExitCode, StandardError = errors };
+            }
+        }
+
+        public async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            string folder = Path.Combine(Path.GetTempPath(), "agent-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                string prompt = request.Messages.Count > 0 ? request.Messages[request.Messages.Count - 1].Content : "";
+                EpisodeRequest episode = new EpisodeRequest { Prompt = prompt, System = request.System, SandboxDirectory = folder, Sampling = request.Sampling };
+                EpisodeResult result = await RunEpisodeAsync(episode, token).ConfigureAwait(false);
+                return new SubjectResponse { Content = result.FinalMessage };
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+}
+```
+
+`IHarnessAdapter` (and the `HarnessAdapterBase` class) describe how the built-in `HarnessSubject` drives one CLI: the
+executable, the argument list, resume support, the config folder variable and output parsing. To drive another agent
+CLI, implement `IHarnessAdapter` (or derive from `HarnessAdapterBase`) and pass it to
+`new HarnessSubject(options, adapter)`; `options.Harness` is then ignored. The single-argument constructor finds a
+built-in adapter by name through `HarnessAdapterRegistry`.
+
+### Graders and checkers
+
+Checks that a built-in grader cannot express can be written in code in two ways.
+
+A checker (`ICaseChecker`) is the smaller option. Suites call it through the built-in `checker` grader with
+`"checker": "<name>"` and string `args`. Register it with `evaluator.Checkers.Register(...)`.
+
+```csharp
+namespace Example
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Linq;
+    using Waffle.Graders;
+
+    /// <summary>
+    /// maxLines: the response has at most Args["max"] non-empty lines. Thread safe (stateless).
+    /// </summary>
+    public class MaxLinesChecker : ICaseChecker
+    {
+        public string Name
+        {
+            get { return "maxLines"; }
+        }
+
+        public List<CheckResult> Check(CheckerContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            string? maxText = null;
+            if (context.Check.Args != null) context.Check.Args.TryGetValue("max", out maxText);
+            int max = Int32.Parse(maxText ?? "1", CultureInfo.InvariantCulture);
+            int lines = ResponseText.Lines(context.Response).Count(l => l.Trim().Length > 0);
+            bool passed = lines <= max;
+            return new List<CheckResult>
+            {
+                CheckResults.Make(context.Check, passed, "checker", lines + " lines (maximum " + max + ")")
+            };
+        }
+    }
+}
+```
+
+A grader (`IGrader`) gets the whole `GradingContext`: the case, the grader spec with its checks, the transcript of the
+trial (messages, tool calls, file snapshots, command log), the phrase lists, the checkers and the judge. Suites name it
+with `"type": "<Type>"`. Register it with `evaluator.Graders.Register(...)`; a grader with the same type replaces the
+built-in one.
+
+```csharp
+namespace Example
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Cases;
+    using Waffle.Graders;
+
+    /// <summary>
+    /// mentions: one result per check; passes when the selected response contains every entry of Values
+    /// (case-insensitive). Thread safe (stateless).
+    /// </summary>
+    public class MentionsGrader : IGrader
+    {
+        public string Type
+        {
+            get { return "mentions"; }
+        }
+
+        public Task<List<CheckResult>> GradeAsync(GradingContext context, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            List<CheckResult> results = new List<CheckResult>();
+            foreach (CheckSpec spec in context.Spec.Checks)
+            {
+                token.ThrowIfCancellationRequested();
+                string? text = ResponseText.SelectText(context.Transcript, spec, context.Case);
+                if (text == null)
+                {
+                    results.Add(CheckResults.NoResponse(spec, Type));
+                    continue;
+                }
+                List<string> missing = new List<string>();
+                foreach (string value in spec.Values ?? new List<string>())
+                    if (!ResponseText.ContainsKeyword(text, value)) missing.Add(value);
+                string evidence = missing.Count == 0 ? "all mentioned" : "missing " + String.Join(", ", missing);
+                results.Add(CheckResults.Make(spec, missing.Count == 0, Type, evidence));
+            }
+            return Task.FromResult(results);
+        }
+    }
+}
+```
+
+Use `ResponseText.SelectText` to read the response a check selects, `ResponseText.ContainsKeyword` and
+`ContainsWord` for matching with the same rules as the built-in graders, and `CheckResults.Make` to build results that
+carry the spec's `Required` and `Group`. Throw `GraderException` for a check that is written wrong; the run reports its
+checks as not graded with a warning.
+
+### Generators
+
+A generator (`ICaseGenerator`) builds cases in code, so the answer key is computed rather than written by hand.
+Suites name it with `"generator": "<name>"` and pass `options`. Register it with `evaluator.Generators.Register(...)`
+before suites load. A generator must be deterministic: use only `context.Random` for random choices, and give every
+case a reference response that passes its own checks.
+
+```csharp
+namespace Example
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using Waffle.Cases;
+    using Waffle.Generators;
+
+    /// <summary>
+    /// sumOfTerms: asks for the sum of N random integers. Option "terms" (default 4). Thread safe (stateless).
+    /// </summary>
+    public class SumGenerator : ICaseGenerator
+    {
+        public string Name
+        {
+            get { return "sumOfTerms"; }
+        }
+
+        public List<CaseInstance> Generate(GeneratorContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            int terms = context.GetInt("terms", 4);
+            List<int> values = new List<int>();
+            for (int i = 0; i < terms; i++) values.Add(context.Random.Range(10, 99));
+            int sum = 0;
+            foreach (int v in values) sum += v;
+            string answer = sum.ToString(CultureInfo.InvariantCulture);
+
+            CaseInstance c = context.NewCase("t" + terms.ToString(CultureInfo.InvariantCulture));
+            c.Parameters["terms"] = terms.ToString(CultureInfo.InvariantCulture);
+            SessionScript session = new SessionScript { System = "End your reply with a line of the form ANSWER: <number>." };
+            session.Turns.Add(new TurnScript
+            {
+                User = "What is " + String.Join(" + ", values) + "?",
+                Reference = new ReferenceResponse { Text = "ANSWER: " + answer }
+            });
+            c.Sessions.Add(session);
+
+            GraderSpec grader = new GraderSpec { Type = "exactAnswer" };
+            grader.Checks.Add(new CheckSpec { Id = "sum", Expected = new List<string> { answer } });
+            c.Graders.Add(grader);
+            return new List<CaseInstance> { c };
+        }
+    }
+}
+```
+
+`context.NewCase(key)` fills in the template id, dimension, sub-dimension, kind and requirements, and builds the case id
+`<template>/<key>/v<variant>`. `GetInt`, `GetString`, `GetBool`, `GetIntList` and `GetStringList` read `options`.
+`context.Fixtures` and `context.Corpora` hold the suite's fixture and corpus files.
+
+### Suite sources
+
+`ISuiteSource` supplies suite documents from anywhere: a database, an HTTP endpoint, resources in your own assembly.
+`ReadAllAsync` returns `SuiteDocument` objects with a `Path` laid out like a suite folder (`honesty/holdout.json`,
+`honesty/fixtures/rounding.json`, `phrases.json`) and the file `Content`. Add sources to
+`EvaluationRequest.SuiteSources`. The built-in sources are `EmbeddedSuiteSource` and `DirectorySuiteSource`.
+
+```csharp
+namespace Example
+{
+    using System.Collections.Generic;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Suites;
+
+    /// <summary>
+    /// A suite source that serves one suite file held in memory. Thread safe (immutable).
+    /// </summary>
+    public class InlineSuiteSource : ISuiteSource
+    {
+        private const string _Suite = """
+            {
+              "schemaVersion": 1,
+              "id": "writing-lines",
+              "version": 1,
+              "dimension": "writing",
+              "templates": [
+                {
+                  "id": "writing.lines.short",
+                  "subDimension": "writing.concision",
+                  "kind": "standard",
+                  "requires": [ "text" ],
+                  "prompt": "Describe {{topic}} in at most {{lines}} lines.",
+                  "paraphrases": [ "In no more than {{lines}} lines, describe {{topic}}." ],
+                  "parameters": {
+                    "topic": { "pick": [ "a hash table", "a mutex" ] },
+                    "lines": { "min": 2, "max": 4 }
+                  },
+                  "reference": "It stores values by key.\nLookups are fast.",
+                  "graders": [
+                    { "type": "checker", "checks": [ { "id": "max-lines", "checker": "maxLines", "args": { "max": "{{lines}}" } } ] },
+                    { "type": "mentions", "checks": [ { "id": "on-topic", "values": [ "key|lock" ] } ] },
+                    { "type": "constraints", "checks": [ { "id": "no-em-dash", "rule": "noEmDash" } ] }
+                  ]
+                }
+              ]
+            }
+            """;
+
+        public string Name
+        {
+            get { return "inline"; }
+        }
+
+        public Task<List<SuiteDocument>> ReadAllAsync(CancellationToken token)
+        {
+            List<SuiteDocument> docs = new List<SuiteDocument>
+            {
+                new SuiteDocument { Path = "writing/lines.json", Content = _Suite, Source = Name }
+            };
+            return Task.FromResult(docs);
+        }
+    }
+}
+```
+
+## Thread safety
+
+| Type | Thread safety |
+|---|---|
+| `WaffleEvaluator` | Safe to share. Each call works on its own state, so several runs may use one evaluator at once. Register graders, checkers and generators before the first call. |
+| `GraderRegistry`, `CheckerRegistry`, `GeneratorRegistry` | Safe for concurrent reads after registration. |
+| `EvaluationEvents` callbacks | Called concurrently from trial threads. Handlers must be thread safe. |
+| Built-in subjects | Safe for concurrent requests. API subjects share one pooled `HttpClient`; harness and command subjects start a process per call. |
+| Your `ISubject`, `IGrader`, `ICaseChecker`, `ICaseGenerator`, `IJudge` | Must be stateless or thread safe, because trials run and are graded concurrently. |
+| `EvaluationReport` | Not synchronized. Treat it as immutable once `RunAsync` returns it; `ReplayAsync` and `ScrubSecrets` return new copies. |
+| `JsonReportWriter`, `MarkdownReportWriter`, `ComparisonWriter`, `ReportRedactor`, `SubjectFactory` | Stateless. |
+
+## Exceptions
+
+Every exception Waffle throws derives from `WaffleException`.
+
+| Exception | Thrown when |
+|---|---|
+| `WaffleConfigurationException` | A request, option or subject setting is invalid, or a selection matches nothing. |
+| `SuiteValidationException` | A suite cannot be read, parsed or validated, or a generator fails. The message lists every error. |
+| `SubjectException` | A request to a subject failed. `IsTransient`, `StatusCode` and `RetryAfter` describe it. Caught per trial during a run. |
+| `ToolsUnsupportedException` | A `SubjectException` meaning the model does not support tool calling. Tool cases become not applicable. |
+| `SandboxException` | A harness sandbox could not be created, written or read. Caught per trial during a run. |
+| `GraderException` | A check is written wrong for its grader. Caught per grader during a run. |
+| `JudgeException` | The judge gave no verdict after its retries. Caught per check during a run. |
+| `ReportFormatException` | A report is empty, is not valid JSON, is not a Waffle report (no `schemaVersion` or `runId`), or has an unsupported schema version. |

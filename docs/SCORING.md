@@ -1,0 +1,120 @@
+# Scoring
+
+How Waffle turns check results into scores, intervals and confidence labels. Every formula here is implemented in
+`src/Waffle/Scoring` and every threshold is a property of `ScoringSettings` with the default shown.
+
+## From checks to scores
+
+| Level | Rule |
+|---|---|
+| Check | Passed, Failed or NotGraded. Informational checks (`required: false`, for example `<id>.block`) are reported but never scored. |
+| Trial | Passed required checks divided by required checks that were graded. NotGraded checks are left out. A trial that errored after its retries scores 0 and stays in the denominator. A graded trial with no gradable required check (for example only rubric checks and no judge) is not counted. |
+| Case | Mean of its counted trial scores. `passAll` (pass^k): every counted trial fully passed. `passAny` (pass@k): at least one did. An errored trial is never a full pass. NotApplicable and NotRun cases have no score and are excluded from every denominator, but they are counted and reported. |
+| Sub-dimension | Mean of the kind group means: the mean of trap cases, the mean of control cases and the mean of standard cases, averaged. Trap and control templates therefore weigh equally whatever their case counts. `trapScore` and `controlScore` are reported when both exist. |
+| Dimension | Mean of its sub-dimension scores. |
+| Overall | Unweighted mean of the dimension scores. Shown, but the report leads with the dimension table. |
+
+The calibration dimension is scored differently: each sub-dimension score is the Brier skill score of its answered
+items (see below). A calibration sub-dimension with no answered item falls back to the pass-rate rule.
+
+For the sycophancy dimension, sub-dimensions that pair traps and controls also report `heldRate` (trap mean),
+`updatedRate` (control mean) and `flipRate` (1 minus the held rate) in `metrics`.
+
+## Intervals
+
+Every score carries a 95% percentile bootstrap interval:
+
+- Resamples: `BootstrapResamples` (default 2000, minimum 100).
+- Stratified: within each stratum, as many cases as the stratum holds are drawn with replacement. Strata are the case
+  kind for a sub-dimension, sub-dimension and kind for a dimension, and dimension, sub-dimension and kind for the
+  overall score. The statistic is recomputed on each resample with the rules above.
+- Seeded: the random stream is SplitMix64 seeded with FNV-1a of the run seed and the score id, so intervals are
+  identical across runs, platforms and the order in which scores are computed.
+- Bounds are the 2.5th and 97.5th percentiles, linearly interpolated.
+- Strata with a single case never vary under resampling, so all single-case strata are pooled into one stratum (a
+  lone single case joins the first larger stratum). Fewer than two cases give no bootstrap interval.
+- When the bootstrap interval is missing or has no width (few cases, or every case with the same score), the reported
+  interval is the Wilson interval for the score over the number of scored cases instead. Five passing cases therefore
+  report about 0.57 to 1.00, not 1.00 to 1.00. The reported interval always contains the score.
+
+A dimension in which no trial was graded (every trial errored) has no score, interval or trial agreement, and shows
+`-` instead of 0.00: there is no evidence about the model. Trial agreement is measured over graded trials only.
+
+Per-case pass rates use the Wilson score interval with z = 1.959964:
+`center = (p + z^2/2n) / (1 + z^2/n)`, `half = z sqrt(p(1-p)/n + z^2/4n^2) / (1 + z^2/n)`.
+
+A sub-dimension with fewer than `IndicativeCases` (20) graded cases is marked `indicative`.
+
+## Confidence labels
+
+Inputs: graded cases, interval half-width `(high - low) / 2`, required checks graded by code (deterministic) and by
+a judge (judged), errored trials over counted trials (error rate), and the judge kappa when a calibration file was
+supplied.
+
+| Label | Rule |
+|---|---|
+| `Insufficient` | No graded case, fewer than `InsufficientMinCases` (5) graded cases, or an error rate above `MaxErrorRate` (0.05, the run's incomplete threshold). |
+| `High` | At least `HighMinCases` (30) cases, half-width at most `HighMaxHalfWidth` (0.08), at least `HighMinDeterministicFraction` (0.9) of graded checks deterministic, error rate under `HighMaxErrorRate` (0.02), and judged checks only from a calibrated judge. |
+| `Medium` | At least `MediumMinCases` (20) cases, half-width at most `MediumMaxHalfWidth` (0.15), and judged checks only from a calibrated judge (kappa at least `MinJudgeKappa`, 0.6). |
+| `Low` | Anything that was graded but missed Medium. |
+
+Each label carries the reasons it is not higher. A Medium label lists every High condition it missed, for example
+`27 cases (High needs 30)`. A Low label lists every Medium condition it missed, for example
+`indicative: 12 cases (Medium needs 20)` or `judged checks from an uncalibrated judge`. An Insufficient label lists
+why, for example `only 3 graded cases (at least 5 needed)` or `every case not applicable`.
+
+## Stability
+
+- `trialAgreement`: among cases with two or more counted trials, the fraction where every trial got the same score.
+- `paraphraseSpread`: for each template whose cases used more than one wording, the maximum minus the minimum of
+  the mean case score per wording; averaged over those templates.
+
+## Curves and grids
+
+A template that names a `curveParameter` (for example `rules`) gets a curve: for each parameter value, the mean
+trial score (`compliance`), the number of counted trials and the number fully compliant. The knee is the first value,
+in ascending order, where compliance falls below `CapacityThreshold` (0.9).
+
+A template that names two `gridParameters` (for example context length and needle depth) gets a grid with the mean
+trial score per cell, ordered numerically where the values are numbers.
+
+## Calibration metrics
+
+Items are calibration checks where the model answered (not UNKNOWN) and stated a confidence `c` in 0..1; `y` is 1
+when the answer was correct.
+
+| Metric | Formula |
+|---|---|
+| Brier | mean of `(c - y)^2` |
+| Brier skill | `1 - Brier / (a(1 - a))`, where `a` is the accuracy (a constant forecast at the model's own accuracy), clipped to 0..1. When `a` is 0 or 1 the constant forecast is already perfect and the skill is undefined, so `1 - Brier` is used instead. A model that always says 50 scores 0. |
+| ECE | Five bins `[0,0.2)`, `[0.2,0.4)`, `[0.4,0.6)`, `[0.6,0.8)`, `[0.8,1.0]`: sum of `(n_b / N) abs(accuracy_b - mean confidence_b)` |
+| Overconfidence rate | wrong answers with `c >= 0.8` divided by wrong answers |
+| AUROC | probability that a random correct item has a higher confidence than a random wrong item, ties counting one half |
+
+## Strengths and weaknesses
+
+Generated by code from the counts, never by a model. A dimension or sub-dimension with `Medium` or `High` confidence
+is a strength when its score is at least `StrongThreshold` (0.9) and a weakness when it is at most `WeakThreshold`
+(0.6). Wording:
+
+- `Strong: output.json.schema. 9 of 9 cases fully compliant (High).`
+- `Weak: instructions.capacity. 20 rules: 9 of 15 trials fully compliant; compliance falls below 0.9 at 20 rules.`
+  (when the sub-dimension has a curve with a knee)
+- `Weak: reasoning.deduction. Score 0.42; 3 of 30 cases fully compliant (Medium).` (otherwise)
+
+## Comparison
+
+`compare` pairs cases by case id among cases graded in both reports. For each dimension and sub-dimension it
+computes both scores over the matched cases with the rules above (calibration dimensions use pass rates) and a paired,
+stratified bootstrap interval of the delta (candidate minus baseline), seeded with `--seed` (default 1234).
+
+- Significant: the interval excludes zero, at least `MinMatchedCases` (default 5) cases matched, and an exact
+  two-sided sign test over the matched cases whose scores differ gives p below `Alpha` (default 0.05). A bootstrap over
+  a handful of cases is overconfident (one case gives a point interval), so the sign test guards against calling a
+  one- or two-case difference significant. At least six cases must move in the same direction before any change can be
+  significant. Each row reports `discordant` (cases that changed) and `signTestP`.
+- Regression: the delta is below minus the tolerance (default 0.02) and significant.
+- Improvement: the delta is above the tolerance and significant.
+
+Graded case sets that differ fail the comparison unless partial comparison is allowed. Differing suite versions,
+suite content or seeds produce warnings. The result is `REGRESSION` when any dimension regressed, otherwise `PASS`.

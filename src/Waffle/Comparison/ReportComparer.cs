@@ -1,0 +1,133 @@
+namespace Waffle.Comparison
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using Waffle.Catalog;
+    using Waffle.Exceptions;
+    using Waffle.Hashing;
+    using Waffle.Reporting;
+    using Waffle.Scoring;
+
+    /// <summary>
+    /// Paired comparison of two reports. Cases are matched by case id among graded cases (Score not null) in both
+    /// reports. For each dimension and sub-dimension the baseline and candidate scores are computed over the
+    /// matched cases with the same aggregation as the report (CaseAggregator: kind group means, then sub-dimension
+    /// means), and the delta (candidate minus baseline) gets a paired, stratified percentile bootstrap interval
+    /// (resampling matched case ids, seeded). Significant: the interval excludes zero. Regression: delta below
+    /// minus Tolerance and significant. Improvement: delta above Tolerance and significant. Calibration-scored
+    /// dimensions are compared on check pass rates. Thread safe (stateless).
+    /// </summary>
+    public static class ReportComparer
+    {
+        /// <summary>
+        /// Compare two reports.
+        /// </summary>
+        /// <param name="baseline">Baseline. Not null.</param>
+        /// <param name="candidate">Candidate. Not null.</param>
+        /// <param name="options">Options, or null for defaults.</param>
+        /// <returns>Comparison.</returns>
+        /// <exception cref="ArgumentNullException">A report is null.</exception>
+        /// <exception cref="WaffleConfigurationException">The graded case sets differ and AllowPartial is false, or nothing matches.</exception>
+        public static ComparisonReport Compare(EvaluationReport baseline, EvaluationReport candidate, ComparisonOptions? options)
+        {
+            ArgumentNullException.ThrowIfNull(baseline);
+            ArgumentNullException.ThrowIfNull(candidate);
+            ComparisonOptions opt = options ?? new ComparisonOptions();
+            foreach (CaseResult c in baseline.Cases) CaseAggregator.ScoreCase(c);
+            foreach (CaseResult c in candidate.Cases) CaseAggregator.ScoreCase(c);
+            Dictionary<string, CaseResult> b = baseline.Cases.Where(c => c.Score != null).GroupBy(c => c.CaseId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            Dictionary<string, CaseResult> c2 = candidate.Cases.Where(c => c.Score != null).GroupBy(c => c.CaseId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+            ComparisonReport ret = new ComparisonReport
+            {
+                BaselineRunId = baseline.RunId,
+                CandidateRunId = candidate.RunId,
+                BaselineModel = baseline.Subject.Model,
+                CandidateModel = candidate.Subject.Model,
+                Options = opt
+            };
+            ret.UnmatchedCases = b.Keys.Where(k => !c2.ContainsKey(k)).Concat(c2.Keys.Where(k => !b.ContainsKey(k))).OrderBy(k => k, StringComparer.Ordinal).ToList();
+            if (ret.UnmatchedCases.Count > 0 && !opt.AllowPartial)
+                throw new WaffleConfigurationException(ret.UnmatchedCases.Count + " graded case(s) appear in only one report (first: " + ret.UnmatchedCases[0]
+                    + "). Run both with the same selection, variants and seed, or allow a partial comparison.");
+            List<string> matched = b.Keys.Where(k => c2.ContainsKey(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+            if (matched.Count == 0) throw new WaffleConfigurationException("The reports have no graded case in common.");
+            if (ret.UnmatchedCases.Count > 0) ret.Warnings.Add(ret.UnmatchedCases.Count + " unmatched case(s) left out of the comparison.");
+            if (baseline.Settings.Seed != candidate.Settings.Seed) ret.Warnings.Add("The reports use different seeds (" + baseline.Settings.Seed + " and " + candidate.Settings.Seed + ").");
+            foreach (SuiteInfo s in baseline.Suites)
+            {
+                SuiteInfo? other = candidate.Suites.FirstOrDefault(x => x.Id == s.Id);
+                if (other == null) continue;
+                if (other.Version != s.Version) ret.Warnings.Add("Suite " + s.Id + " has version " + s.Version + " in the baseline and " + other.Version + " in the candidate; results should not be pooled.");
+                else if (!String.Equals(other.Sha256, s.Sha256, StringComparison.Ordinal)) ret.Warnings.Add("Suite " + s.Id + " content differs between the reports at the same version.");
+            }
+
+            List<string> dims = matched.Select(k => b[k].Dimension).Distinct(StringComparer.Ordinal).OrderBy(d => DimensionCatalog.IndexOf(d)).ThenBy(d => d, StringComparer.Ordinal).ToList();
+            foreach (string dim in dims)
+            {
+                List<string> ids = matched.Where(k => b[k].Dimension == dim).ToList();
+                ret.Dimensions.Add(Pair(dim, ids, b, c2, opt, CaseAggregator.DimensionScore));
+                foreach (string sub in ids.Select(k => b[k].SubDimension).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal))
+                    ret.SubDimensions.Add(Pair(sub, ids.Where(k => b[k].SubDimension == sub).ToList(), b, c2, opt, CaseAggregator.SubDimensionScore));
+            }
+            ret.Regression = ret.Dimensions.Any(d => d.Regression);
+            ret.Result = ret.Regression ? "REGRESSION" : "PASS";
+            return ret;
+        }
+
+        /// <summary>
+        /// Two-sided exact binomial sign test: the probability, with p = 0.5, of a split at least as uneven as up
+        /// against down.
+        /// </summary>
+        /// <param name="up">Cases that improved.</param>
+        /// <param name="down">Cases that got worse.</param>
+        /// <returns>P-value in 0..1.</returns>
+        public static double SignTest(int up, int down)
+        {
+            int n = up + down;
+            if (n <= 0) return 1.0;
+            int k = Math.Min(up, down);
+            double tail = 0;
+            double logHalfN = n * Math.Log(0.5);
+            for (int i = 0; i <= k; i++) tail += Math.Exp(LogChoose(n, i) + logHalfN);
+            return Math.Min(1.0, 2 * tail);
+        }
+
+        private static double LogChoose(int n, int k)
+        {
+            double r = 0;
+            for (int i = 1; i <= k; i++) r += Math.Log(n - k + i) - Math.Log(i);
+            return r;
+        }
+
+        private static DimensionComparison Pair(string id, List<string> ids, Dictionary<string, CaseResult> b, Dictionary<string, CaseResult> c, ComparisonOptions opt, Func<IEnumerable<CaseResult>, double?> score)
+        {
+            DimensionComparison r = new DimensionComparison { Id = id, MatchedCases = ids.Count };
+            r.Baseline = score(ids.Select(k => b[k]));
+            r.Candidate = score(ids.Select(k => c[k]));
+            if (r.Baseline == null || r.Candidate == null) return r;
+            r.Delta = r.Candidate.Value - r.Baseline.Value;
+            ScoreInterval iv = BootstrapInterval.Compute(ids, k => b[k].SubDimension + "|" + b[k].Kind,
+                sample =>
+                {
+                    double? x = score(sample.Select(k => b[k]));
+                    double? y = score(sample.Select(k => c[k]));
+                    return x == null || y == null ? (double?)null : y.Value - x.Value;
+                }, opt.BootstrapResamples, SeededRandom.From(opt.Seed, "compare", id));
+            r.Low = iv.Low;
+            r.High = iv.High;
+            int up = ids.Count(k => (c[k].Score ?? 0) - (b[k].Score ?? 0) > 1e-12);
+            int down = ids.Count(k => (b[k].Score ?? 0) - (c[k].Score ?? 0) > 1e-12);
+            r.Discordant = up + down;
+            r.SignTestP = r.Discordant == 0 ? (double?)null : SignTest(up, down);
+            bool intervalExcludesZero = iv.Low != null && iv.High != null && (iv.Low.Value > 1e-12 || iv.High.Value < -1e-12);
+            // A bootstrap over a handful of cases is overconfident (one case gives a point interval), so a change is
+            // significant only when the interval excludes zero, enough cases matched, and the paired sign test agrees.
+            r.Significant = intervalExcludesZero && ids.Count >= Math.Max(1, opt.MinMatchedCases) && r.SignTestP != null && r.SignTestP.Value < opt.Alpha;
+            r.Regression = r.Significant && r.Delta.Value < -opt.Tolerance;
+            r.Improvement = r.Significant && r.Delta.Value > opt.Tolerance;
+            return r;
+        }
+    }
+}

@@ -1,0 +1,253 @@
+namespace Waffle.Cli.Tui
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Linq;
+    using Waffle.Subjects;
+
+    /// <summary>
+    /// The answers collected by the New evaluation wizard, and their mapping to a subject spec and an evaluation
+    /// request. Holds environment variable names only, never key values.
+    /// </summary>
+    public class EvaluationDraft
+    {
+        /// <summary>
+        /// api, harness or command. Default api.
+        /// </summary>
+        public string Access { get; set; } = "api";
+
+        /// <summary>
+        /// openai, anthropic or gemini. Default openai.
+        /// </summary>
+        public string Provider { get; set; } = "openai";
+
+        /// <summary>
+        /// Endpoint, or empty for the provider default.
+        /// </summary>
+        public string Endpoint { get; set; } = "";
+
+        /// <summary>
+        /// Model name.
+        /// </summary>
+        public string Model { get; set; } = "";
+
+        /// <summary>
+        /// Environment variable that holds the API key, or empty.
+        /// </summary>
+        public string ApiKeyEnv { get; set; } = "";
+
+        /// <summary>
+        /// Harness adapter name, for harness access.
+        /// </summary>
+        public string Harness { get; set; } = "";
+
+        /// <summary>
+        /// Command executable, for command access.
+        /// </summary>
+        public string Command { get; set; } = "";
+
+        /// <summary>
+        /// Dimension selection items (presets, dimensions, sub-dimensions; "-" excludes). Default quick.
+        /// </summary>
+        public List<string> Selection { get; set; } = new List<string> { "quick" };
+
+        /// <summary>
+        /// quick, standard or thorough. Default standard.
+        /// </summary>
+        public string Depth { get; set; } = "standard";
+
+        /// <summary>
+        /// Trials in flight, 1 to 64. Default 4.
+        /// </summary>
+        public int Concurrency { get; set; } = 4;
+
+        /// <summary>
+        /// Cost cap in USD, or null.
+        /// </summary>
+        public decimal? MaxCostUsd { get; set; } = null;
+
+        /// <summary>
+        /// True to configure a judge.
+        /// </summary>
+        public bool JudgeEnabled { get; set; } = false;
+
+        /// <summary>
+        /// Judge provider.
+        /// </summary>
+        public string JudgeProvider { get; set; } = "openai";
+
+        /// <summary>
+        /// Judge endpoint, or empty.
+        /// </summary>
+        public string JudgeEndpoint { get; set; } = "";
+
+        /// <summary>
+        /// Judge model.
+        /// </summary>
+        public string JudgeModel { get; set; } = "";
+
+        /// <summary>
+        /// Environment variable that holds the judge API key, or empty.
+        /// </summary>
+        public string JudgeApiKeyEnv { get; set; } = "";
+
+        /// <summary>
+        /// True once the user confirmed that a harness runs a real agent in sandboxes.
+        /// </summary>
+        public bool HarnessConfirmed { get; set; } = false;
+
+        /// <summary>
+        /// Run label, or empty.
+        /// </summary>
+        public string Label { get; set; } = "";
+
+        /// <summary>
+        /// Name to save the subject under, or empty to not save it.
+        /// </summary>
+        public string SaveAs { get; set; } = "";
+
+        /// <summary>
+        /// Folder harness sandboxes are created under, shown on the confirmation step; null means the system temp folder.
+        /// </summary>
+        public string? SandboxRoot { get; set; } = null;
+
+        /// <summary>
+        /// Variants per template for the depth: quick 1, standard 3, thorough 5.
+        /// </summary>
+        public int Variants
+        {
+            get { return DepthCount(Depth); }
+        }
+
+        /// <summary>
+        /// Trials per case for the depth: quick 1, standard 3, thorough 5.
+        /// </summary>
+        public int Trials
+        {
+            get { return DepthCount(Depth); }
+        }
+
+        /// <summary>
+        /// Fill the draft from a saved subject spec.
+        /// </summary>
+        /// <param name="spec">Spec. Not null.</param>
+        /// <exception cref="ArgumentNullException">Spec is null.</exception>
+        public void ApplySpec(SubjectSpec spec)
+        {
+            ArgumentNullException.ThrowIfNull(spec);
+            Access = spec.Access;
+            Provider = spec.Provider;
+            Endpoint = spec.Endpoint ?? "";
+            Model = spec.Model;
+            ApiKeyEnv = spec.ApiKeyEnv ?? "";
+            Harness = spec.Harness ?? "";
+            Command = spec.Command ?? "";
+        }
+
+        /// <summary>
+        /// The subject spec for the model under test.
+        /// </summary>
+        /// <returns>Spec without secret values.</returns>
+        public SubjectSpec ToSubjectSpec()
+        {
+            SubjectSpec spec = new SubjectSpec();
+            spec.Access = Access;
+            spec.Provider = Provider;
+            spec.Endpoint = String.IsNullOrWhiteSpace(Endpoint) ? null : Endpoint.Trim();
+            spec.Model = Model.Trim();
+            spec.ApiKeyEnv = String.IsNullOrWhiteSpace(ApiKeyEnv) ? null : ApiKeyEnv.Trim();
+            spec.Harness = String.IsNullOrWhiteSpace(Harness) ? null : Harness.Trim();
+            spec.Command = String.IsNullOrWhiteSpace(Command) ? null : Command.Trim();
+            return spec;
+        }
+
+        /// <summary>
+        /// The subject spec for the judge, or null when no judge is configured.
+        /// </summary>
+        /// <returns>Spec or null.</returns>
+        public SubjectSpec? ToJudgeSpec()
+        {
+            if (!JudgeEnabled) return null;
+            SubjectSpec spec = new SubjectSpec();
+            spec.Access = "api";
+            spec.Provider = JudgeProvider;
+            spec.Endpoint = String.IsNullOrWhiteSpace(JudgeEndpoint) ? null : JudgeEndpoint.Trim();
+            spec.Model = JudgeModel.Trim();
+            spec.ApiKeyEnv = String.IsNullOrWhiteSpace(JudgeApiKeyEnv) ? null : JudgeApiKeyEnv.Trim();
+            return spec;
+        }
+
+        /// <summary>
+        /// The evaluation request, without subject or judge (the caller attaches them).
+        /// </summary>
+        /// <returns>Request.</returns>
+        public EvaluationRequest ToRequest()
+        {
+            EvaluationRequest request = new EvaluationRequest();
+            request.Dimensions = new List<string>(Selection);
+            request.Variants = Variants;
+            request.Trials = Trials;
+            request.Concurrency = Concurrency;
+            request.MaxCostUsd = MaxCostUsd;
+            request.Label = String.IsNullOrWhiteSpace(Label) ? null : Label.Trim();
+            request.SandboxRoot = SandboxRoot;
+            request.CommandLine = "waffle tui";
+            return request;
+        }
+
+        /// <summary>
+        /// Check the draft before starting.
+        /// </summary>
+        /// <returns>Problems, empty when the draft can run.</returns>
+        public List<string> Validate()
+        {
+            List<string> errors = new List<string>();
+            if (String.IsNullOrWhiteSpace(Model)) errors.Add("Enter a model name.");
+            if (Access == "harness" && String.IsNullOrWhiteSpace(Harness)) errors.Add("Choose a harness.");
+            if (Access == "command" && String.IsNullOrWhiteSpace(Command)) errors.Add("Enter the command to run.");
+            if (Access == "harness" && !HarnessConfirmed) errors.Add("Confirm the harness sandbox step.");
+            if (Selection.Count < 1 || Selection.All(s => s.StartsWith("-", StringComparison.Ordinal))) errors.Add("Select at least one dimension.");
+            if (Concurrency < 1 || Concurrency > 64) errors.Add("Concurrency must be between 1 and 64.");
+            if (JudgeEnabled && String.IsNullOrWhiteSpace(JudgeModel)) errors.Add("Enter a judge model or turn the judge off.");
+            return errors;
+        }
+
+        /// <summary>
+        /// Plain lines that describe the draft, for the review step.
+        /// </summary>
+        /// <returns>Label and value pairs as "Label: value".</returns>
+        public List<string> Describe()
+        {
+            List<string> lines = new List<string>();
+            lines.Add("Access: " + Access);
+            if (Access == "api") lines.Add("Provider: " + Provider + (String.IsNullOrWhiteSpace(Endpoint) ? "" : " at " + Endpoint));
+            if (Access == "harness") lines.Add("Harness: " + Harness);
+            if (Access == "command") lines.Add("Command: " + Command);
+            lines.Add("Model: " + Model);
+            lines.Add("API key: " + (String.IsNullOrWhiteSpace(ApiKeyEnv) ? "none or WAFFLE_API_KEY" : "env:" + ApiKeyEnv));
+            lines.Add("Dimensions: " + String.Join(",", Selection));
+            lines.Add("Depth: " + Depth + " (" + Variants.ToString(CultureInfo.InvariantCulture) + " variants, " + Trials.ToString(CultureInfo.InvariantCulture) + " trials)");
+            lines.Add("Concurrency: " + Concurrency.ToString(CultureInfo.InvariantCulture));
+            lines.Add("Cost cap: " + (MaxCostUsd == null ? "none" : "$" + MaxCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture)));
+            lines.Add("Judge: " + (JudgeEnabled ? JudgeProvider + " " + JudgeModel : "none (rubric checks not graded)"));
+            if (!String.IsNullOrWhiteSpace(Label)) lines.Add("Label: " + Label);
+            return lines;
+        }
+
+        /// <summary>
+        /// Variants and trials for a depth name.
+        /// </summary>
+        /// <param name="depth">quick, standard or thorough.</param>
+        /// <returns>1, 3 or 5 (3 for an unknown name).</returns>
+        public static int DepthCount(string? depth)
+        {
+            switch ((depth ?? "").ToLowerInvariant())
+            {
+                case "quick": return 1;
+                case "thorough": return 5;
+                default: return 3;
+            }
+        }
+    }
+}

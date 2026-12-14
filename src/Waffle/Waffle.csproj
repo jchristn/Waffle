@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>Waffle</RootNamespace>
+    <AssemblyName>Waffle</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <PackageId>Waffle.Eval</PackageId>
+    <Title>Waffle</Title>
+    <Description>Waffle finds out where a language model holds up and where it gives way. It runs a model through behavioral dimensions (reasoning, output formatting, instruction following, grounding, honesty, sycophancy and others), grades each case mechanically wherever possible, and reports compliance per dimension with confidence intervals.</Description>
+    <PackageTags>llm evaluation eval benchmark compliance agents</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>logo.png</PackageIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PrettyId" Version="2.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\suites\**\*.json" LinkBase="suites" LogicalName="waffle-suites/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\assets\logo.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <Target Name="WaffleCaptureCommit" BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo" Condition="'$(SourceRevisionId)' == ''">
+    <Exec Command="git rev-parse --short HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low" WorkingDirectory="$(MSBuildProjectDirectory)">
+      <Output TaskParameter="ConsoleOutput" PropertyName="WaffleGitCommit" />
+      <Output TaskParameter="ExitCode" PropertyName="WaffleGitExit" />
+    </Exec>
+    <PropertyGroup Condition="'$(WaffleGitExit)' == '0'">
+      <SourceRevisionId>$(WaffleGitCommit)</SourceRevisionId>
+    </PropertyGroup>
+  </Target>
+
+</Project>

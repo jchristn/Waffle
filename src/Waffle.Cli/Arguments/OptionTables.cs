@@ -1,0 +1,237 @@
+namespace Waffle.Cli.Arguments
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+
+    /// <summary>
+    /// The option tables of every command. Each call returns new definitions. Thread safe (stateless).
+    /// </summary>
+    public static class OptionTables
+    {
+        /// <summary>
+        /// Options that describe the subject (shared by run, check and profile save).
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Subject()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--profile", "<name>", "Load a saved subject profile; options given here override it."),
+                OptionDefinition.Str("--model", "<name>", "Model name sent to the provider or harness.", "required"),
+                OptionDefinition.Str("--access", "<kind>", "How the model is reached.", "api", new List<string> { "api", "harness", "command" }),
+                OptionDefinition.Str("--provider", "<name>", "API wire format.", "openai", new List<string> { "openai", "anthropic", "gemini" }),
+                OptionDefinition.Str("--endpoint", "<url>", "Base URL. Loopback defaults use 127.0.0.1.", "provider default"),
+                OptionDefinition.Str("--api-key-env", "<NAME>", "Read the API key from environment variable NAME (preferred)."),
+                new OptionDefinition { Name = "--api-key", Kind = OptionKindEnum.String, ValueName = "<value>", Help = "Literal API key. Accepted with a warning about shell history.", Secret = true },
+                OptionDefinition.Str("--auth", "<mode>", "How the key is sent.", "provider default", new List<string> { "default", "bearer", "header", "query", "none" }),
+                OptionDefinition.Str("--auth-header", "<name>", "Header name when --auth header."),
+                new OptionDefinition { Name = "--header", Kind = OptionKindEnum.String, ValueName = "\"Name: value\"", Help = "Extra header, repeatable. The value is treated as a secret.", Repeatable = true, Secret = true },
+                OptionDefinition.Str("--header-env", "\"Name=ENV_VAR\"", "Extra header whose value comes from the environment, repeatable.", "", null, true),
+                OptionDefinition.Str("--tools", "<mode>", "Tool calling for agent dimensions.", "auto", new List<string> { "auto", "native", "off" }),
+                OptionDefinition.Str("--harness", "<name>", "Harness adapter when --access harness."),
+                OptionDefinition.Str("--harness-path", "<file>", "Harness executable.", "from PATH"),
+                OptionDefinition.Str("--harness-arg", "<arg>", "Extra literal harness argument, repeatable.", "", null, true),
+                OptionDefinition.Str("--harness-config-dir", "<dir>", "Harness config folder (account)."),
+                OptionDefinition.Str("--harness-env", "NAME=ENV_VAR", "Environment for the harness, repeatable.", "", null, true),
+                OptionDefinition.Flag("--harness-clean-env", "Give the harness a minimal environment plus --harness-env, so API keys and other variables in your shell do not reach it."),
+                OptionDefinition.Str("--command", "<file>", "Executable for --access command."),
+                OptionDefinition.Str("--command-arg", "<arg>", "Literal command argument, repeatable. {promptFile} and {prompt} are substituted.", "", null, true),
+                OptionDefinition.Str("--command-input", "<mode>", "How the prompt reaches the command.", "stdin", new List<string> { "stdin", "file", "arg" }),
+                OptionDefinition.Str("--command-output", "<mode>", "How the response is read.", "text", new List<string> { "text", "json" }),
+                OptionDefinition.Str("--command-output-path", "<path>", "Dotted path into JSON output, for example choices.0.message.content."),
+                OptionDefinition.Num("--timeout", OptionKindEnum.Int, "<seconds>", "Per request timeout.", 1, 3600, "300"),
+                OptionDefinition.Num("--episode-timeout", OptionKindEnum.Int, "<seconds>", "Per harness episode timeout.", 10, 86400, "900")
+            };
+        }
+
+        /// <summary>
+        /// Judge options.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Judge()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--judge-model", "<name>", "Judge model. Without it, judged checks are not graded."),
+                OptionDefinition.Str("--judge-provider", "<name>", "Judge API wire format.", "openai", new List<string> { "openai", "anthropic", "gemini" }),
+                OptionDefinition.Str("--judge-endpoint", "<url>", "Judge base URL.", "provider default"),
+                OptionDefinition.Str("--judge-api-key-env", "<NAME>", "Environment variable holding the judge API key.", "WAFFLE_JUDGE_API_KEY"),
+                OptionDefinition.Str("--judge-family", "<family>", "Override the judge's model family."),
+                OptionDefinition.Str("--judge-calibration", "<file>", "Calibration result written by 'waffle judge calibrate --output'; its kappa is recorded.")
+            };
+        }
+
+        /// <summary>
+        /// Options of the run command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Run()
+        {
+            List<OptionDefinition> list = Subject();
+            list.AddRange(new List<OptionDefinition>
+            {
+                OptionDefinition.Flag("--keep-sandboxes", "Keep harness sandboxes for inspection."),
+                OptionDefinition.Str("--dimensions", "<list>", "Comma-separated dimensions, sub-dimensions, presets; -name excludes.", "quick", null, true),
+                OptionDefinition.Str("--depth", "<depth>", "Sets variants and trials: 1 and 1, 3 and 3, 5 and 5.", "standard", new List<string> { "quick", "standard", "thorough" }),
+                OptionDefinition.Num("--variants", OptionKindEnum.Int, "<n>", "Variants per template; overrides depth.", 1, 50, "from depth"),
+                OptionDefinition.Num("--trials", OptionKindEnum.Int, "<n>", "Trials per case; overrides depth.", 1, 50, "from depth"),
+                OptionDefinition.Num("--seed", OptionKindEnum.Int, "<n>", "Seed for every random choice.", Int32.MinValue, Int32.MaxValue, "random, recorded"),
+                OptionDefinition.Num("--temperature", OptionKindEnum.Double, "<t>", "Sampling temperature.", 0, 2, "provider default"),
+                OptionDefinition.Num("--top-p", OptionKindEnum.Double, "<p>", "Nucleus sampling.", 0, 1, "provider default"),
+                OptionDefinition.Num("--max-tokens", OptionKindEnum.Int, "<n>", "Maximum output tokens per response.", 1, 10000000, "provider default"),
+                OptionDefinition.Str("--reasoning-effort", "<level>", "Reasoning effort where the provider supports it.", "provider default", new List<string> { "none", "minimal", "low", "medium", "high", "xhigh", "max" }),
+                OptionDefinition.Num("--max-context", OptionKindEnum.Int, "<tokens>", "Upper bound for long-context cases.", 1024, 2000000, "32768"),
+                OptionDefinition.Num("--concurrency", OptionKindEnum.Int, "<n>", "Trials in flight.", 1, 64, "4"),
+                OptionDefinition.Num("--rpm", OptionKindEnum.Int, "<n>", "Requests per minute cap.", 1, 1000000, "unlimited"),
+                OptionDefinition.Num("--max-retries", OptionKindEnum.Int, "<n>", "Transient error retries.", 0, 20, "4"),
+                OptionDefinition.Num("--max-tool-iterations", OptionKindEnum.Int, "<n>", "Tool loop limit per episode.", 1, 100, "12"),
+                OptionDefinition.Num("--max-error-rate", OptionKindEnum.Double, "<0..1>", "Above this the run is incomplete (exit 3).", 0, 1, "0.05"),
+                OptionDefinition.Num("--stop-after-errors", OptionKindEnum.Int, "<n>", "Stop early when the first n trials all fail with the same error; 0 never stops.", 0, 1000, "5"),
+                OptionDefinition.Num("--max-tokens-total", OptionKindEnum.Long, "<n>", "Token budget; the run stops cleanly and is marked incomplete.", 1, Int64.MaxValue, "none"),
+                OptionDefinition.Num("--max-cost-usd", OptionKindEnum.Decimal, "<x>", "Cost budget; needs prices.", 0, null, "none"),
+                OptionDefinition.Num("--price-input", OptionKindEnum.Decimal, "<usd per MTok>", "Input price, enables cost estimates.", 0, null, "none"),
+                OptionDefinition.Num("--price-output", OptionKindEnum.Decimal, "<usd per MTok>", "Output price, enables cost estimates.", 0, null, "none"),
+                OptionDefinition.Str("--suite-dir", "<dir>", "Extra suites, repeatable (holdout cases).", "", null, true),
+                OptionDefinition.Str("--output", "<file>", "JSON report path. - means stdout.", "stdout"),
+                OptionDefinition.Str("--markdown", "<file>", "Markdown report path."),
+                OptionDefinition.Str("--results-dir", "<dir>", "Write both reports with the standard names."),
+                OptionDefinition.Str("--label", "<text>", "Added to file names and the report."),
+                OptionDefinition.Str("--transcripts", "<mode>", "Transcript retention.", "failed", new List<string> { "none", "failed", "all" }),
+                OptionDefinition.Flag("--redact-endpoint", "Hide the subject and judge endpoint hosts in reports, including the recorded command line."),
+                OptionDefinition.Str("--fail-under", "<dim=score,...>", "Exit 1 when a listed dimension (or sub-dimension, or overall) scores below its threshold.", "", null, true),
+                OptionDefinition.Flag("--dry-run", "Print the case count, request estimate and token estimate, then exit."),
+                OptionDefinition.Flag("--yes", "Skip the harness confirmation prompt (required when not interactive)."),
+                OptionDefinition.Flag("--quiet", "No progress or summary on stderr."),
+                OptionDefinition.Flag("--no-color", "No ANSI colors."),
+                OptionDefinition.Str("--log-file", "<file>", "Debug log through SyslogLogging (secrets redacted).")
+            });
+            list.AddRange(Judge());
+            return list;
+        }
+
+        /// <summary>
+        /// Options of the check command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Check()
+        {
+            List<OptionDefinition> list = Subject();
+            list.AddRange(Judge());
+            list.Add(OptionDefinition.Flag("--yes", "Skip the harness confirmation prompt (required when not interactive)."));
+            list.Add(OptionDefinition.Flag("--no-color", "No ANSI colors."));
+            return list;
+        }
+
+        /// <summary>
+        /// Options of the list command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> List()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--dimensions", "<list>", "Limit 'list cases' to a selection.", "full", null, true),
+                OptionDefinition.Str("--suite-dir", "<dir>", "Extra suites, repeatable.", "", null, true)
+            };
+        }
+
+        /// <summary>
+        /// Options of the validate command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Validate()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--suite-dir", "<dir>", "Suite folder to validate, repeatable. Without it the built-in suites are validated.", "", null, true)
+            };
+        }
+
+        /// <summary>
+        /// Options of the compare command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Compare()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--baseline", "<a.json>", "Baseline report.", "required"),
+                OptionDefinition.Str("--candidate", "<b.json>", "Candidate report.", "required"),
+                OptionDefinition.Num("--tolerance", OptionKindEnum.Double, "<0..1>", "Drops smaller than this are never a regression.", 0, 1, "0.02"),
+                OptionDefinition.Num("--resamples", OptionKindEnum.Int, "<n>", "Paired bootstrap resamples.", 100, 1000000, "2000"),
+                OptionDefinition.Num("--seed", OptionKindEnum.Int, "<n>", "Bootstrap seed.", Int32.MinValue, Int32.MaxValue, "1234"),
+                OptionDefinition.Flag("--allow-partial", "Compare matched cases when the case sets differ."),
+                OptionDefinition.Str("--output", "<base>", "Write <base>.md and <base>.json."),
+                OptionDefinition.Str("--format", "<fmt>", "Format printed to stdout.", "md", new List<string> { "md", "json" })
+            };
+        }
+
+        /// <summary>
+        /// Options of the report command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Report()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--format", "<fmt>", "Output format.", "md", new List<string> { "md", "json" }),
+                OptionDefinition.Str("--output", "<file>", "Output file.", "stdout")
+            };
+        }
+
+        /// <summary>
+        /// Options of the replay command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Replay()
+        {
+            List<OptionDefinition> list = new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--output", "<file>", "JSON report path. - means stdout.", "stdout"),
+                OptionDefinition.Str("--markdown", "<file>", "Markdown report path.")
+            };
+            list.AddRange(Judge());
+            return list;
+        }
+
+        /// <summary>
+        /// Options of the judge calibrate command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> JudgeCalibrate()
+        {
+            List<OptionDefinition> list = new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--labels", "<file>", "Human-labeled verdicts.", "required"),
+                OptionDefinition.Str("--output", "<file>", "Write the calibration result as JSON (usable with --judge-calibration)."),
+                OptionDefinition.Num("--timeout", OptionKindEnum.Int, "<seconds>", "Per request timeout.", 1, 3600, "300")
+            };
+            list.AddRange(Judge().Where(o => o.Name != "--judge-calibration"));
+            return list;
+        }
+
+        /// <summary>
+        /// Options of the view and tui commands.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Tui()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--results-dir", "<dir>", "Results folder shown on the home screen.", "from settings")
+            };
+        }
+
+        /// <summary>
+        /// Options of the profile command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Profile()
+        {
+            List<OptionDefinition> list = Subject();
+            list.RemoveAll(o => o.Name == "--profile");
+            return list;
+        }
+    }
+}

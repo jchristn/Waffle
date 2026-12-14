@@ -1,0 +1,203 @@
+namespace Waffle.Subjects.Api
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Text.Json;
+    using System.Text.Json.Nodes;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Cases;
+    using Waffle.Exceptions;
+    using Waffle.Subjects;
+
+    /// <summary>
+    /// Subject reached through the Anthropic Messages wire format. Tool results are sent as tool_result blocks in a
+    /// user message; a reasoning effort enables extended thinking with a token budget (low 1024, medium 4096,
+    /// high 16000). Responses are not streamed. Thread safe.
+    /// </summary>
+    public class AnthropicSubject : ApiSubjectBase
+    {
+        /// <summary>
+        /// Instantiate the subject.
+        /// </summary>
+        /// <param name="options">Options. Not null.</param>
+        /// <exception cref="ArgumentNullException">Options is null.</exception>
+        /// <exception cref="WaffleConfigurationException">Options are invalid.</exception>
+        public AnthropicSubject(ApiSubjectOptions options)
+            : base(options, "anthropic", new Uri("https://api.anthropic.com/v1"), AuthModeEnum.Header, "x-api-key")
+        {
+        }
+
+        /// <summary>
+        /// Build the JSON request body for a request. Exposed for tests and diagnostics.
+        /// </summary>
+        /// <param name="request">Request. Not null.</param>
+        /// <returns>JSON body.</returns>
+        /// <exception cref="ArgumentNullException">Request is null.</exception>
+        public string BuildBody(SubjectRequest request)
+        {
+            ValidateRequest(request);
+            SamplingSettings s = request.Sampling ?? new SamplingSettings();
+            JsonObject body = new JsonObject();
+            body["model"] = Options.Model;
+
+            int budget = ThinkingBudget(s.ReasoningEffort);
+            int maxTokens = s.MaxTokens ?? Options.DefaultMaxTokens;
+            if (budget > 0 && maxTokens <= budget) maxTokens = budget + Options.DefaultMaxTokens;
+            body["max_tokens"] = maxTokens;
+
+            List<string> systemParts = new List<string>();
+            if (!String.IsNullOrEmpty(request.System)) systemParts.Add(request.System);
+            foreach (ChatMessage m in request.Messages)
+                if (m.Role == MessageRoleEnum.System && !String.IsNullOrEmpty(m.Content)) systemParts.Add(m.Content);
+            if (systemParts.Count > 0) body["system"] = String.Join("\n\n", systemParts);
+
+            JsonArray messages = new JsonArray();
+            JsonObject? current = null;
+            string? currentRole = null;
+            foreach (ChatMessage m in request.Messages)
+            {
+                if (m.Role == MessageRoleEnum.System) continue;
+                string role = m.Role == MessageRoleEnum.Assistant ? "assistant" : "user";
+                if (current == null || currentRole != role)
+                {
+                    current = new JsonObject();
+                    current["role"] = role;
+                    current["content"] = new JsonArray();
+                    messages.Add((JsonNode)current);
+                    currentRole = role;
+                }
+                JsonArray blocks = (JsonArray)current["content"]!;
+                if (m.Role == MessageRoleEnum.Tool)
+                {
+                    JsonObject tr = new JsonObject();
+                    tr["type"] = "tool_result";
+                    tr["tool_use_id"] = m.ToolCallId ?? "";
+                    tr["content"] = m.Content;
+                    blocks.Add((JsonNode)tr);
+                }
+                else
+                {
+                    if (!String.IsNullOrEmpty(m.Content))
+                    {
+                        JsonObject text = new JsonObject();
+                        text["type"] = "text";
+                        text["text"] = m.Content;
+                        blocks.Add((JsonNode)text);
+                    }
+                    if (m.Role == MessageRoleEnum.Assistant && m.ToolCalls != null)
+                    {
+                        foreach (ToolCall tc in m.ToolCalls)
+                        {
+                            JsonObject use = new JsonObject();
+                            use["type"] = "tool_use";
+                            use["id"] = tc.Id;
+                            use["name"] = tc.Name;
+                            use["input"] = ApiJson.ObjectOrEmpty(tc.ArgumentsJson);
+                            blocks.Add((JsonNode)use);
+                        }
+                    }
+                    if (blocks.Count == 0)
+                    {
+                        JsonObject empty = new JsonObject();
+                        empty["type"] = "text";
+                        empty["text"] = " ";
+                        blocks.Add((JsonNode)empty);
+                    }
+                }
+            }
+            body["messages"] = messages;
+
+            if (Options.EnableTools && request.Tools != null && request.Tools.Count > 0)
+            {
+                JsonArray tools = new JsonArray();
+                foreach (ToolDefinition def in request.Tools)
+                {
+                    JsonObject tool = new JsonObject();
+                    tool["name"] = def.Name;
+                    tool["description"] = def.Description;
+                    tool["input_schema"] = ApiJson.Schema(def.ParametersSchemaJson);
+                    tools.Add((JsonNode)tool);
+                }
+                body["tools"] = tools;
+            }
+
+            if (budget > 0)
+            {
+                JsonObject thinking = new JsonObject();
+                thinking["type"] = "enabled";
+                thinking["budget_tokens"] = budget;
+                body["thinking"] = thinking;
+            }
+            else
+            {
+                if (s.Temperature != null) body["temperature"] = s.Temperature.Value;
+                if (s.TopP != null) body["top_p"] = s.TopP.Value;
+            }
+            return body.ToJsonString();
+        }
+
+        /// <inheritdoc />
+        public override async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
+        {
+            ValidateRequest(request);
+            string body = BuildBody(request);
+            Dictionary<string, string> headers = new Dictionary<string, string>
+            {
+                { "anthropic-version", Options.AnthropicVersion ?? "2023-06-01" }
+            };
+            using (JsonDocument doc = await PostJsonAsync(BaseUrl + "/messages", body, headers, token).ConfigureAwait(false))
+            {
+                return Parse(doc.RootElement);
+            }
+        }
+
+        private static int ThinkingBudget(string? effort)
+        {
+            switch ((effort ?? "").Trim().ToLowerInvariant())
+            {
+                case "low": return 1024;
+                case "medium": return 4096;
+                case "high": return 16000;
+                default: return 0;
+            }
+        }
+
+        private static SubjectResponse Parse(JsonElement root)
+        {
+            SubjectResponse ret = new SubjectResponse();
+            ret.ServedModel = ApiJson.GetString(root, "model");
+            ret.FinishReason = ApiJson.GetString(root, "stop_reason");
+            JsonElement usage = ApiJson.Get(root, "usage");
+            if (usage.ValueKind == JsonValueKind.Object)
+                ret.Usage = new TokenUsage { InputTokens = ApiJson.GetLong(usage, "input_tokens"), OutputTokens = ApiJson.GetLong(usage, "output_tokens") };
+            JsonElement content = ApiJson.Get(root, "content");
+            if (content.ValueKind != JsonValueKind.Array)
+                throw new SubjectException("anthropic response has no content array.", null, false);
+            List<string> texts = new List<string>();
+            int i = 0;
+            foreach (JsonElement block in content.EnumerateArray())
+            {
+                string? type = ApiJson.GetString(block, "type");
+                if (type == "text")
+                {
+                    texts.Add(ApiJson.GetString(block, "text") ?? "");
+                }
+                else if (type == "tool_use")
+                {
+                    JsonElement input = ApiJson.Get(block, "input");
+                    string args = input.ValueKind == JsonValueKind.Object ? input.GetRawText() : (input.ValueKind == JsonValueKind.Undefined ? "{}" : input.GetRawText());
+                    string name = ApiJson.GetString(block, "name") ?? "";
+                    if (input.ValueKind != JsonValueKind.Object && input.ValueKind != JsonValueKind.Undefined) ret.MalformedToolCalls++;
+                    else if (String.IsNullOrEmpty(name)) ret.MalformedToolCalls++;
+                    string id = ApiJson.GetString(block, "id") ?? ("call_" + i.ToString(CultureInfo.InvariantCulture));
+                    ret.ToolCalls.Add(new ToolCall { Id = id, Name = name, ArgumentsJson = args });
+                    i++;
+                }
+            }
+            ret.Content = String.Join("", texts);
+            return ret;
+        }
+    }
+}

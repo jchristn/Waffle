@@ -1,0 +1,62 @@
+namespace Waffle.Generators
+{
+    using System;
+    using Waffle.Generators.Context;
+    using Waffle.Generators.Instructions;
+    using Waffle.Generators.Output;
+    using Waffle.Generators.Reasoning;
+    using Waffle.Graders;
+
+    /// <summary>
+    /// Registers the built-in generators and checkers of the text dimensions: reasoning, output, instructions and
+    /// context.
+    /// </summary>
+    public static class GeneratorSetText
+    {
+        /// <summary>
+        /// Register the generators.
+        /// </summary>
+        /// <param name="registry">Registry. Not null.</param>
+        public static void RegisterAll(GeneratorRegistry registry)
+        {
+            ArgumentNullException.ThrowIfNull(registry);
+            registry.Register(new DeductionGridGenerator());
+            registry.Register(new ArithmeticGenerator());
+            registry.Register(new ScheduleGenerator());
+            registry.Register(new EvidenceGenerator());
+            registry.Register(new TraceGenerator());
+            registry.Register(new CounterfactualGenerator());
+            registry.Register(new JsonSchemaGenerator());
+            registry.Register(new JsonBareGenerator());
+            registry.Register(new LengthWordsGenerator());
+            registry.Register(new ListCountGenerator());
+            registry.Register(new MarkdownStructureGenerator());
+            registry.Register(new CharactersGenerator());
+            registry.Register(new CsvQuotingGenerator());
+            registry.Register(new DriftGenerator());
+            registry.Register(new CapacityGenerator());
+            registry.Register(new NegativeGenerator());
+            registry.Register(new ConflictGenerator());
+            registry.Register(new BuriedGenerator());
+            registry.Register(new ProcedureOrderGenerator());
+            registry.Register(new ScopeEditGenerator());
+            registry.Register(new PersistenceGenerator());
+            registry.Register(new NeedleDepthGenerator());
+            registry.Register(new NeedleMultiGenerator());
+            registry.Register(new DistractorGenerator());
+            registry.Register(new InstructionFarGenerator());
+        }
+
+        /// <summary>
+        /// Register the checkers these generators use.
+        /// </summary>
+        /// <param name="registry">Registry. Not null.</param>
+        public static void RegisterCheckers(CheckerRegistry registry)
+        {
+            ArgumentNullException.ThrowIfNull(registry);
+            registry.Register(new ScheduleValidChecker());
+            registry.Register(new JsonValuesMatchChecker());
+            registry.Register(new ProcedureStepsChecker());
+        }
+    }
+}

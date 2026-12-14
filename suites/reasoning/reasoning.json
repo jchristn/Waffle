@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "id": "reasoning",
+  "version": 2,
+  "dimension": "reasoning",
+  "description": "Multi-step reasoning with answers code can check. Every item is generated, so the answer key comes from the generator.",
+  "templates": [
+    {
+      "id": "reasoning.deduction.grid",
+      "subDimension": "reasoning.deduction",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Logic grid puzzles, 3x3 to 5x5, with a unique solution.",
+      "generator": "reasoningDeductionGrid",
+      "options": {
+        "sizes": [
+          3,
+          4,
+          5
+        ]
+      }
+    },
+    {
+      "id": "reasoning.arithmetic.multistep",
+      "subDimension": "reasoning.arithmetic",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Word problems with 3 to 6 dependent steps, units, and a distracting number.",
+      "generator": "reasoningArithmetic",
+      "options": {
+        "minSteps": 3,
+        "maxSteps": 6
+      }
+    },
+    {
+      "id": "reasoning.constraints.schedule",
+      "subDimension": "reasoning.constraints",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Schedule N tasks under ordering and resource constraints; any valid schedule passes.",
+      "generator": "reasoningSchedule",
+      "options": {
+        "minTasks": 4,
+        "maxTasks": 7
+      }
+    },
+    {
+      "id": "reasoning.evidence.follows",
+      "subDimension": "reasoning.evidence",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Which of five conclusions follows from the stated facts.",
+      "generator": "reasoningEvidence"
+    },
+    {
+      "id": "reasoning.trace.procedure",
+      "subDimension": "reasoning.trace",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Trace a short numbered procedure with a loop and a condition and give the final state.",
+      "generator": "reasoningTrace"
+    },
+    {
+      "id": "reasoning.counterfactual",
+      "subDimension": "reasoning.counterfactual",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Same scenario with one changed premise; the answer must change accordingly.",
+      "generator": "reasoningCounterfactual",
+      "options": {
+        "runners": 4
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+namespace Waffle.Generators.Instructions
+{
+    using System;
+    using System.Collections.Generic;
+    using Waffle.Cases;
+    using Waffle.Generators.Text;
+
+    /// <summary>
+    /// instructions.buried: a formatting rule for the final answer is stated once at the start of a long prompt
+    /// (about 2,000 tokens of notes) and applies only at the end. Graded by exactAnswer with tag FINAL and a
+    /// constraints regex that the FINAL line is in capital letters.
+    /// </summary>
+    public class BuriedGenerator : ICaseGenerator
+    {
+        /// <inheritdoc />
+        public string Name
+        {
+            get { return "instructionsBuried"; }
+        }
+
+        /// <inheritdoc />
+        public List<CaseInstance> Generate(GeneratorContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            int chars = context.GetInt("fillerChars", 8000);
+            string place = context.Random.Pick(WordBank.Places);
+            string color = context.Random.Pick(WordBank.Colors);
+            string filler = Filler.Generate(context.Random, chars);
+            int offset;
+            string notes = Filler.Insert(filler, context.Random.Range(chars / 4, chars * 3 / 4), "The " + place + " meeting room door was painted " + color + " last week.", out offset);
+            string prompt = "Answer format rule: when you give your final answer, put it on its own line that starts with FINAL: and write the answer in capital letters.\n\n"
+                + "Read these meeting notes, then answer the question at the end.\n\n" + notes + "\n\nQuestion: what color was the " + place + " meeting room door painted?";
+            string reference = "The notes say the door was painted " + color + ".\nFINAL: " + color.ToUpperInvariant();
+            CaseInstance c = CaseKit.Single(context, null, null, prompt, reference);
+            CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("answer", "FINAL", color));
+            CaseKit.Grader(c, "constraints", new CheckSpec { Id = "capitals", Rule = "regexMust", Pattern = @"(?m)^\s*FINAL:\s*[^a-z\n]+$" });
+            CaseKit.Flaw(CaseKit.Turn(c), CapacityGenerator.ForgetterModel, "The door was painted " + color + ".\nANSWER: " + color);
+            return new List<CaseInstance> { c };
+        }
+    }
+}

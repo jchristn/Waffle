@@ -1,0 +1,151 @@
+namespace Test.Shared.Cli
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using System.Text.Json;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Touchstone.Core;
+    using Waffle.Catalog;
+    using Waffle.Cli;
+    using Waffle.Cli.Console;
+    using Waffle.Reporting;
+
+    /// <summary>
+    /// Cli.Output: what goes to stdout, stderr and files.
+    /// </summary>
+    public static class CliOutputTests
+    {
+        private const string _Suite = "Cli-Output";
+
+        /// <summary>
+        /// The suite.
+        /// </summary>
+        /// <returns>Suite.</returns>
+        public static TestSuiteDescriptor Suite()
+        {
+            return new TestSuiteDescriptor(_Suite, "Cli.Output", new List<TestCaseDescriptor>
+            {
+                Case("NoArgsRedirected", "No arguments when redirected prints usage to stderr and exits 2", async ct =>
+                {
+                    CliRunResult r = await CliHarness.RunAsync(new string[0], null, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(r, 2);
+                    CliHarness.Assert(r.Stderr.Contains("Usage: waffle") && r.Stdout.Length == 0, "Expected usage on stderr only.");
+                }, null),
+                Case("NoArgsInteractive", "No arguments on an interactive terminal opens the TUI", async ct =>
+                {
+                    bool launched = false;
+                    CliRunResult r = await CliHarness.RunAsync(new string[0], env =>
+                    {
+                        env.StdinRedirected = false;
+                        env.StdoutRedirected = false;
+                        env.TuiLauncher = (e, o, t) =>
+                        {
+                            launched = o.ReportPath == null;
+                            return Task.FromResult(0);
+                        };
+                    }, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(r, 0);
+                    CliHarness.Assert(launched, "Expected the TUI launcher to be called for the home screen.");
+                }, null),
+                Case("TuiNotInteractive", "waffle tui when not interactive exits 2", async ct =>
+                {
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "tui" }, null, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(r, 2);
+                }, null),
+                Case("ListDimensions", "list dimensions writes dimensions and presets to stdout", async ct =>
+                {
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "list", "dimensions" }, null, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(r, 0);
+                    foreach (Dimension d in DimensionCatalog.Dimensions)
+                        CliHarness.Assert(r.Stdout.Contains(d.Id), "Missing dimension " + d.Id + ".");
+                    foreach (string p in DimensionCatalog.PresetNames)
+                        CliHarness.Assert(r.Stdout.Contains(p), "Missing preset " + p + ".");
+                }, null),
+                Case("ListHarnesses", "list harnesses writes every adapter to stdout", async ct =>
+                {
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "list", "harnesses" }, null, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(r, 0);
+                    foreach (string h in new[] { "claude-code", "codex", "gemini", "cursor", "opencode", "pi", "mux" })
+                        CliHarness.Assert(r.Stdout.Contains(h), "Missing harness " + h + ".");
+                }, null),
+                Case("NoColorsRedirected", "No ANSI colors when stderr is redirected or --no-color is given", async ct =>
+                {
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "run", "--model", "m", "--dimensions", "nope" }, null, ct).ConfigureAwait(false);
+                    CliHarness.Assert(!r.Stderr.Contains("\u001b["), "Redirected stderr must have no ANSI codes.");
+                    CliEnvironment env = new CliEnvironment { StderrRedirected = true };
+                    CliHarness.Assert(!ConsoleStyle.ForStderr(env, false).Enabled, "Redirected stderr must disable colors.");
+                    env.StderrRedirected = false;
+                    CliHarness.Assert(ConsoleStyle.ForStderr(env, false).Enabled, "A terminal enables colors.");
+                    CliHarness.Assert(!ConsoleStyle.ForStderr(env, true).Enabled, "--no-color disables colors.");
+                    env.NoColor = true;
+                    CliHarness.Assert(!ConsoleStyle.ForStderr(env, false).Enabled, "NO_COLOR disables colors.");
+                }, null),
+                Case("CheckToStdout", "check reports model, served model and latency on stdout", async ct =>
+                {
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "check", "--model", "probe-model" }, env => env.SubjectFactoryOverride = CliHarness.Echo(null, null), ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(r, 0);
+                    CliHarness.Assert(r.Stdout.Contains("probe-model") && r.Stdout.Contains("Latency") && r.Stdout.Contains("ready"), "Expected the probe result: " + r.Stdout);
+                }, null),
+                Case("JsonOnlyOnStdout", "A run writes the JSON report to stdout and nothing else", async ct =>
+                {
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "run", "--model", "echo", "--dimensions", "output", "--depth", "quick", "--seed", "7" },
+                        env => env.SubjectFactoryOverride = CliHarness.Echo(null, null), ct).ConfigureAwait(false);
+                    CliHarness.Assert(r.ExitCode == 0 || r.ExitCode == 3, "Unexpected exit " + r.ExitCode + ": " + r.Stderr);
+                    using (JsonDocument doc = JsonDocument.Parse(r.Stdout))
+                    {
+                        CliHarness.Assert(doc.RootElement.GetProperty("subject").GetProperty("model").GetString() == "echo", "Expected the report on stdout.");
+                    }
+                    CliHarness.Assert(r.Stderr.Length > 0, "Expected progress or summary on stderr.");
+                }, CliIntegration.SkipReason),
+                Case("OutputAndMarkdownFiles", "--output and --markdown write files and keep stdout empty", async ct =>
+                {
+                    string dir = CliHarness.TempDir();
+                    string json = Path.Combine(dir, "r.json");
+                    string md = Path.Combine(dir, "r.md");
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "run", "--model", "echo", "--dimensions", "output", "--depth", "quick", "--output", json, "--markdown", md, "--quiet" },
+                        env => env.SubjectFactoryOverride = CliHarness.Echo(null, null), ct).ConfigureAwait(false);
+                    CliHarness.Assert(File.Exists(json) && File.Exists(md), "Expected both files.");
+                    CliHarness.Assert(r.Stdout.Length == 0, "stdout must be empty when --output is a file.");
+                    byte[] bytes = File.ReadAllBytes(json);
+                    CliHarness.Assert(!(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF), "No BOM allowed.");
+                }, CliIntegration.SkipReason),
+                Case("ResultsDirNaming", "--results-dir names files by the convention", async ct =>
+                {
+                    string dir = CliHarness.TempDir();
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "run", "--model", "Echo/Model:1", "--dimensions", "output", "--depth", "quick", "--results-dir", dir, "--label", "nightly", "--quiet" },
+                        env => env.SubjectFactoryOverride = CliHarness.Echo(null, null), ct).ConfigureAwait(false);
+                    List<string> files = Directory.GetFiles(dir).Select(f => Path.GetFileName(f)).OrderBy(f => f, StringComparer.Ordinal).ToList();
+                    CliHarness.Assert(files.Count == 2, "Expected two files, got " + files.Count + ".");
+                    CliHarness.Assert(files.All(f => f.Contains("-nightly.")) && files[0].EndsWith(".json", StringComparison.Ordinal) && files[1].EndsWith(".md", StringComparison.Ordinal), "Unexpected names: " + String.Join(", ", files));
+                    CliHarness.Assert(System.Text.RegularExpressions.Regex.IsMatch(files[0], @"^\d{8}-\d{6}-"), "Expected the UTC timestamp prefix: " + files[0]);
+                }, CliIntegration.SkipReason),
+                Case("DryRunNoRequests", "--dry-run prints an estimate and sends no requests", async ct =>
+                {
+                    EchoSubject subject = new EchoSubject("echo");
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "run", "--model", "echo", "--dimensions", "quick", "--dry-run" },
+                        env => env.SubjectFactoryOverride = CliHarness.Echo(subject, null), ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(r, 0);
+                    CliHarness.Assert(subject.Calls == 0, "Dry run sent " + subject.Calls + " requests.");
+                    CliHarness.Assert(r.Stdout.Contains("Cases:") && r.Stdout.Contains("Requests (est.)"), "Expected the estimate.");
+                }, CliIntegration.SkipReason),
+                Case("ViewNotInteractive", "view prints Markdown when not interactive", async ct =>
+                {
+                    string dir = CliHarness.TempDir();
+                    string path = Path.Combine(dir, "r.json");
+                    await JsonReportWriter.WriteFileAsync(ReportSamples.Make("m", new List<double> { 1, 0.5 }), path, ct).ConfigureAwait(false);
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "view", path }, null, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(r, 0);
+                    CliHarness.Assert(r.Stdout.Contains("output"), "Expected Markdown on stdout.");
+                }, CliIntegration.SkipReason)
+            });
+        }
+
+        private static TestCaseDescriptor Case(string id, string name, Func<CancellationToken, Task> body, string? skip)
+        {
+            return new TestCaseDescriptor(_Suite, id, name, body, new[] { "cli" }, skip);
+        }
+    }
+}

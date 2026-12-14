@@ -1,0 +1,71 @@
+namespace Waffle.Execution
+{
+    using System;
+    using System.Linq;
+    using Waffle.Cases;
+    using Waffle.Subjects;
+
+    /// <summary>
+    /// Decides whether a case can run against a subject. A case the subject cannot run is NotApplicable, never a
+    /// failure. Thread safe (stateless).
+    /// </summary>
+    public static class CaseApplicability
+    {
+        /// <summary>
+        /// Check a case.
+        /// </summary>
+        /// <param name="testCase">Case.</param>
+        /// <param name="capabilities">Subject capabilities, or null to treat every capability as present.</param>
+        /// <param name="toolMode">Tool mode.</param>
+        /// <param name="judgeConfigured">True when a judge is configured.</param>
+        /// <param name="maxContextTokens">Context limit in estimated tokens.</param>
+        /// <returns>Null when applicable, otherwise the reason.</returns>
+        public static string? Check(CaseInstance testCase, SubjectCapabilities? capabilities, ToolModeEnum toolMode, bool judgeConfigured, int maxContextTokens)
+        {
+            ArgumentNullException.ThrowIfNull(testCase);
+            bool multi = testCase.Requires.Contains(RequirementEnum.MultiTurn) || testCase.Sessions.Any(s => s.Turns.Count > 1);
+            bool tools = testCase.Requires.Contains(RequirementEnum.Tools) || testCase.Requires.Contains(RequirementEnum.SimulatedTools) || testCase.Sessions.Any(s => s.Tools != null);
+            bool simulatedOnly = testCase.Requires.Contains(RequirementEnum.SimulatedTools);
+            bool judgeOnly = testCase.Graders.Count > 0 && testCase.Graders.All(g => String.Equals(g.Type, "rubric", StringComparison.Ordinal));
+
+            if (capabilities != null)
+            {
+                if (multi && !capabilities.MultiTurn) return "needs multi-turn conversations, which this subject does not support";
+                if (tools)
+                {
+                    if (toolMode == ToolModeEnum.Off) return "needs tools, and the tool mode is off";
+                    bool simulated = capabilities.SimulatedTools;
+                    bool sandbox = capabilities.SandboxTools;
+                    if (simulatedOnly && !simulated) return "needs simulated tools with exact tool calls, which only API subjects with tool calling provide";
+                    if (!simulated && !sandbox) return "needs tool calling, which this subject does not support";
+                    bool failWrites = testCase.Sessions.Any(se => se.Tools != null && se.Tools.FailWrites != null && se.Tools.FailWrites.Count > 0);
+                    if (failWrites && !simulated) return "needs simulated write failures, which a real sandbox cannot enforce (agents can replace read-only files)";
+                }
+            }
+            if (judgeOnly && !judgeConfigured) return "needs a judge (rubric checks are not graded without --judge-model)";
+
+            long tokens = EstimateContextTokens(testCase);
+            if (tokens > maxContextTokens) return "needs about " + tokens + " tokens of context, above the limit of " + maxContextTokens;
+            return null;
+        }
+
+        /// <summary>
+        /// Estimate the largest context a case needs, at four characters per token: the system prompt, every turn and
+        /// the files of the largest session.
+        /// </summary>
+        /// <param name="testCase">Case.</param>
+        /// <returns>Estimated tokens.</returns>
+        public static long EstimateContextTokens(CaseInstance testCase)
+        {
+            long max = 0;
+            foreach (SessionScript s in testCase.Sessions)
+            {
+                long chars = (s.System ?? "").Length + s.Turns.Sum(t => (long)t.User.Length + t.Reference.Text.Length);
+                if (s.Tools != null) chars += s.Tools.Files.Values.Sum(v => (long)v.Length) + s.Tools.Scripted.Sum(x => (long)x.Result.Length);
+                long tokens = (chars + 3) / 4;
+                if (tokens > max) max = tokens;
+            }
+            return max;
+        }
+    }
+}

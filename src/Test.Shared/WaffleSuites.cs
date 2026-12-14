@@ -1,0 +1,36 @@
+namespace Test.Shared
+{
+    using System.Collections.Generic;
+    using Touchstone.Core;
+
+    /// <summary>
+    /// Every Waffle library test suite. Runs under native AOT (Test.Aot) and, with the CLI and TUI suites added by
+    /// WaffleJitSuites, in Test.Automated and Test.Xunit3.
+    /// </summary>
+    public sealed class WaffleSuites : ITestSuiteProvider
+    {
+        /// <summary>
+        /// All suites, with fresh descriptors on each access.
+        /// </summary>
+        public static IReadOnlyList<TestSuiteDescriptor> All
+        {
+            get
+            {
+                List<TestSuiteDescriptor> all = new List<TestSuiteDescriptor>();
+                all.AddRange(CoreSuites.All());
+                all.AddRange(GradingSuites.All());
+                all.AddRange(SubjectSuites.All());
+                all.AddRange(GeneratorSuitesText.All());
+                all.AddRange(GeneratorSuitesMixed.All());
+                all.AddRange(GeneratorSuitesAgent.All());
+                return all;
+            }
+        }
+
+        /// <inheritdoc />
+        public IReadOnlyList<TestSuiteDescriptor> Suites
+        {
+            get { return All; }
+        }
+    }
+}

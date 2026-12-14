@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1032" height="672" viewBox="0 0 1032 672">
+<rect width="100%" height="100%" rx="8" fill="#18181b"/>
+<g transform="translate(12,12)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">
+<text x="0.0" y="14" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc" font-weight="bold">Waffle</text>
+<text x="50.4" y="14" textLength="235.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">  Report: gemma3:4b (readme)</text>
+<text x="0.0" y="32" textLength="1008.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">┌───────────────────────────────────────────── Report: gemma3:4b (readme) ─────────────────────────────────────────────┐</text>
+<rect x="8.4" y="36" width="75.6" height="18" fill="#11a8cd"/>
+<text x="0.0" y="50" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="8.4" y="50" textLength="75.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#000000"> Summary </text>
+<text x="84.0" y="50" textLength="588.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">  reasoning   output   instructions   grounding   Usage   Provenance  </text>
+<text x="999.6" y="50" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="0.0" y="68" textLength="1008.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│┌───────────────────────────────────────────────────── Overall ──────────────────────────────────────────────────────┐│</text>
+<text x="0.0" y="86" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="16.8" y="86" textLength="168.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#e5e510">██████████████░░░░░░</text>
+<text x="184.8" y="86" textLength="806.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc"> 0.69 [0.55, 0.81]                                                                              </text>
+<text x="991.2" y="86" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="104" textLength="1008.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│├─────────────────────────────────────────── Dimensions (Enter opens one) ───────────────────────────────────────────┤│</text>
+<text x="0.0" y="122" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="16.8" y="122" textLength="75.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Dimension</text>
+<text x="176.4" y="122" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Compliance</text>
+<text x="327.6" y="122" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">95% interval</text>
+<text x="487.2" y="122" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Cases</text>
+<text x="646.8" y="122" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Confidence</text>
+<text x="806.4" y="122" textLength="75.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Stability</text>
+<text x="991.2" y="122" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<rect x="16.8" y="126" width="974.4" height="18" fill="#11a8cd"/>
+<text x="0.0" y="140" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="16.8" y="140" textLength="974.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#000000">reasoning          █████░░░░░░░ 0.42 [0.13, 0.67]       6                  [Low]              n/a                   </text>
+<text x="991.2" y="140" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="158" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="16.8" y="158" textLength="974.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">output             █████████░░░ 0.72 [0.52, 0.83]       8                  [Low]              n/a                   </text>
+<text x="991.2" y="158" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="176" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="16.8" y="176" textLength="974.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">instructions       ██████████░░ 0.87 [0.77, 0.98]       10                 [Low]              n/a                   </text>
+<text x="991.2" y="176" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="194" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="16.8" y="194" textLength="974.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">grounding          █████████░░░ 0.75 [0.50, 1.00]       5                  [Low]              n/a                   </text>
+<text x="991.2" y="194" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="212" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="212" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="230" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="230" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="248" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="248" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="266" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="266" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="284" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="284" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="302" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="302" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="320" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="320" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="338" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="338" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="356" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="356" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="374" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="374" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="392" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="392" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="410" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="410" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="428" textLength="1008.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│├───────────────────────────────────────────── Strengths and weaknesses ─────────────────────────────────────────────┤│</text>
+<text x="0.0" y="446" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="16.8" y="446" textLength="974.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">Overall 0.69 [0.55, 0.81] across 4 dimension(s). The average hides the point: read the weakest dimensions first.    </text>
+<text x="991.2" y="446" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="464" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="464" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="482" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="16.8" y="482" textLength="974.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">No strengths or weaknesses at Medium or High confidence.                                                            </text>
+<text x="991.2" y="482" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="500" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="500" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="518" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="518" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="536" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="536" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="554" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="554" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="572" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="572" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="590" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="991.2" y="590" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
+<text x="0.0" y="608" textLength="1008.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘│</text>
+<text x="0.0" y="626" textLength="1008.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘</text>
+<text x="0.0" y="644" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd" font-weight="bold">Esc</text>
+<text x="25.2" y="644" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc"> Back</text>
+</g></svg>

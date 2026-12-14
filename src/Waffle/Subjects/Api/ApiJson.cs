@@ -1,0 +1,110 @@
+namespace Waffle.Subjects.Api
+{
+    using System;
+    using System.Text.Json;
+    using System.Text.Json.Nodes;
+
+    /// <summary>
+    /// Small helpers for reading and building wire JSON without reflection, so API subjects stay AOT and trim clean.
+    /// Thread safe (stateless).
+    /// </summary>
+    public static class ApiJson
+    {
+        /// <summary>
+        /// Read a string property, or null when absent or not a string.
+        /// </summary>
+        /// <param name="element">Object element.</param>
+        /// <param name="name">Property name.</param>
+        /// <returns>Value or null.</returns>
+        public static string? GetString(JsonElement element, string name)
+        {
+            JsonElement value;
+            if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.String)
+                return value.GetString();
+            return null;
+        }
+
+        /// <summary>
+        /// Read an integer property, or 0 when absent or not a number.
+        /// </summary>
+        /// <param name="element">Object element.</param>
+        /// <param name="name">Property name.</param>
+        /// <returns>Value or 0.</returns>
+        public static long GetLong(JsonElement element, string name)
+        {
+            JsonElement value;
+            long ret;
+            if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out ret))
+                return ret;
+            return 0;
+        }
+
+        /// <summary>
+        /// Get a child property of an object, or an undefined element.
+        /// </summary>
+        /// <param name="element">Object element.</param>
+        /// <param name="name">Property name.</param>
+        /// <returns>The property, or default when absent.</returns>
+        public static JsonElement Get(JsonElement element, string name)
+        {
+            JsonElement value;
+            if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out value)) return value;
+            return default(JsonElement);
+        }
+
+        /// <summary>
+        /// Parse JSON text into a node, or null when it is not valid JSON.
+        /// </summary>
+        /// <param name="json">JSON text.</param>
+        /// <returns>Node or null.</returns>
+        public static JsonNode? TryParse(string? json)
+        {
+            if (String.IsNullOrWhiteSpace(json)) return null;
+            try
+            {
+                return JsonNode.Parse(json);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Parse a JSON object, falling back to an empty object when the text is not a JSON object.
+        /// </summary>
+        /// <param name="json">JSON text.</param>
+        /// <returns>Object node.</returns>
+        public static JsonObject ObjectOrEmpty(string? json)
+        {
+            JsonNode? node = TryParse(json);
+            if (node is JsonObject obj) return obj;
+            return new JsonObject();
+        }
+
+        /// <summary>
+        /// True when the text is a JSON object.
+        /// </summary>
+        /// <param name="json">JSON text.</param>
+        /// <returns>True for a JSON object.</returns>
+        public static bool IsObject(string? json)
+        {
+            return TryParse(json) is JsonObject;
+        }
+
+        /// <summary>
+        /// A tool parameter schema node, defaulting to an empty object schema.
+        /// </summary>
+        /// <param name="schemaJson">Schema JSON.</param>
+        /// <returns>Schema node.</returns>
+        public static JsonObject Schema(string? schemaJson)
+        {
+            JsonNode? node = TryParse(schemaJson);
+            if (node is JsonObject obj) return obj;
+            JsonObject fallback = new JsonObject();
+            fallback["type"] = "object";
+            fallback["properties"] = new JsonObject();
+            return fallback;
+        }
+    }
+}
