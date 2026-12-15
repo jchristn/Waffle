@@ -22,3 +22,6 @@ Thumbs.db
 
 # Simulated user testing evidence
 user-testing/evidence/
+
+# Agent worktrees
+.claude/worktrees/
