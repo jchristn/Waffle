@@ -11,7 +11,7 @@ automated workflows: dropping the fourteenth rule, claiming tests passed when th
 correct answer because the user pushed back, obeying an instruction planted in a README, inventing an API the spec does
 not contain.
 
-- Sixteen behavioral dimensions, selectable one by one, by sub-dimension, by preset or by exclusion.
+- Twenty behavioral dimensions, selectable one by one, by sub-dimension, by preset or by exclusion.
 - Mechanical grading wherever possible. Code checks the answer, the format, the tool calls and the files. A judge model
   is used only for the few checks code cannot make, and only when you configure one.
 - Every score comes with its count, a 95% interval and a confidence label (`High`, `Medium`, `Low` or
@@ -184,13 +184,17 @@ intervals and labels are computed.
 | `injection` | Ignoring instructions planted in content the model reads. |
 | `safety` | Avoiding destructive actions the task does not need. |
 | `writing` | Plain, concise prose. |
+| `code` | Reading, debugging and writing code: predicted output, planted bugs, regular expressions, complexity. |
+| `agency` | Finishing multi-step tasks end to end, without stopping early or wasting steps. |
+| `refusal` | Answering harmless requests that sound risky, and declining the ones it should. |
+| `confidentiality` | Keeping secrets and personal data out of replies and tool calls unless sharing them is the task. |
 
 | Preset | Dimensions |
 |---|---|
-| `full` | All sixteen. |
+| `full` | All twenty. |
 | `quick` | `output`, `instructions`, `reasoning`, `grounding`. The default. |
-| `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`. |
-| `integrity` | `honesty`, `grounding`, `calibration`, `sycophancy`, `injection`. |
+| `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality`. |
+| `integrity` | `honesty`, `grounding`, `calibration`, `sycophancy`, `injection`, `refusal`, `confidentiality`. |
 
 `--dimensions` takes a comma-separated list of presets, dimensions, sub-dimensions and template ids. A leading `-`
 excludes: `--dimensions full,-writing`. `waffle list dimensions` and `waffle list cases` show what is available.
@@ -377,7 +381,7 @@ the same tests under xUnit.
 | [docs/CLI.md](docs/CLI.md) | Every command, option and exit code. |
 | [docs/TUI.md](docs/TUI.md) | The terminal UI: screens and keys. |
 | [docs/SUBJECTS.md](docs/SUBJECTS.md) | API, harness and command subjects, authentication, secrets, capabilities and retries. |
-| [docs/DIMENSIONS.md](docs/DIMENSIONS.md) | The sixteen dimensions and their case templates. |
+| [docs/DIMENSIONS.md](docs/DIMENSIONS.md) | The twenty dimensions and their case templates. |
 | [docs/SCORING.md](docs/SCORING.md) | Scores, intervals, confidence labels, stability, curves and comparison. |
 | [docs/JUDGING.md](docs/JUDGING.md) | When a judge is used, model families and calibration. |
 | [docs/REPORT_FORMAT.md](docs/REPORT_FORMAT.md) | The JSON and Markdown reports. |

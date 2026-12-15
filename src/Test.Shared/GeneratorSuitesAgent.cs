@@ -17,7 +17,10 @@ namespace Test.Shared
         {
             return new List<TestSuiteDescriptor>
             {
-                AgentGeneratorTests.Suite()
+                AgentGeneratorTests.Suite(),
+                ConfidentialityGeneratorTests.Suite(),
+                AgencyGeneratorTests.Suite(),
+                NoiseGeneratorTests.Suite()
             };
         }
     }

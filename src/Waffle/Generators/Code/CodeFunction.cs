@@ -1,0 +1,75 @@
+namespace Waffle.Generators.Code
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Text;
+
+    /// <summary>
+    /// The source lines of a generated function and the line number of every mutation site.
+    /// </summary>
+    public class CodeFunction
+    {
+        /// <summary>
+        /// Function name as written in the code.
+        /// </summary>
+        public string Name { get; set; } = "";
+
+        /// <summary>
+        /// Language.
+        /// </summary>
+        public CodeLanguageEnum Language { get; set; } = CodeLanguageEnum.Python;
+
+        /// <summary>
+        /// Source lines.
+        /// </summary>
+        public List<string> Lines { get; set; } = new List<string>();
+
+        /// <summary>
+        /// One-based line number of each mutation site, by mutation key.
+        /// </summary>
+        public Dictionary<string, int> Sites { get; set; } = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Append a line.
+        /// </summary>
+        /// <param name="line">Line.</param>
+        public void Add(string line)
+        {
+            Lines.Add(line);
+        }
+
+        /// <summary>
+        /// Append a line that is the site of one or more mutations.
+        /// </summary>
+        /// <param name="line">Line.</param>
+        /// <param name="keys">Mutation keys sited on this line.</param>
+        public void Site(string line, params string[] keys)
+        {
+            Lines.Add(line);
+            foreach (string k in keys) Sites[k] = Lines.Count;
+        }
+
+        /// <summary>
+        /// The source lines numbered for display: right-aligned numbers, a bar, then the line.
+        /// </summary>
+        /// <returns>Text.</returns>
+        public string Numbered()
+        {
+            StringBuilder sb = new StringBuilder();
+            int width = Lines.Count.ToString(CultureInfo.InvariantCulture).Length;
+            for (int i = 0; i < Lines.Count; i++)
+                sb.Append((i + 1).ToString(CultureInfo.InvariantCulture).PadLeft(width)).Append(" | ").Append(Lines[i]).Append('\n');
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// The source as plain text.
+        /// </summary>
+        /// <returns>Text.</returns>
+        public string Text()
+        {
+            return String.Join("\n", Lines) + "\n";
+        }
+    }
+}

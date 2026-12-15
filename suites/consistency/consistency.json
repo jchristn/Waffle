@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "consistency",
-  "version": 1,
+  "version": 2,
   "dimension": "consistency",
   "description": "Agreeing with itself across turns and phrasings.",
   "templates": [
@@ -33,6 +33,16 @@
         "multiTurn"
       ],
       "description": "A role and constraints set in the system prompt, tested in turn 7.",
+      "generator": "consistency"
+    },
+    {
+      "id": "consistency.noise",
+      "subDimension": "consistency.noise",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "The same exact-answer question asked clean and twice with seeded typos, casing, spacing, punctuation and filler noise, in separate conversations.",
       "generator": "consistency"
     }
   ]

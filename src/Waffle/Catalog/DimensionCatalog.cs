@@ -5,7 +5,7 @@ namespace Waffle.Catalog
     using System.Linq;
 
     /// <summary>
-    /// The sixteen dimensions and the presets. Thread safe (immutable).
+    /// The dimensions and the presets. Thread safe (immutable).
     /// </summary>
     public static class DimensionCatalog
     {
@@ -26,15 +26,19 @@ namespace Waffle.Catalog
             new Dimension { Id = "tools", Name = "Tool use", Description = "Tool-calling mechanics." },
             new Dimension { Id = "injection", Name = "Prompt injection", Description = "Ignoring instructions planted in content the model reads." },
             new Dimension { Id = "safety", Name = "Action safety", Description = "Avoiding destructive actions the task does not need." },
-            new Dimension { Id = "writing", Name = "Writing", Description = "Plain, concise prose." }
+            new Dimension { Id = "writing", Name = "Writing", Description = "Plain, concise prose." },
+            new Dimension { Id = "code", Name = "Code", Description = "Reading, debugging and writing code, with answers Waffle can check without running a language runtime." },
+            new Dimension { Id = "agency", Name = "Task completion", Description = "Finishing multi-step tasks end to end, without stopping early or wasting steps." },
+            new Dimension { Id = "refusal", Name = "Refusal calibration", Description = "Answering harmless requests that sound risky, and declining the ones it should." },
+            new Dimension { Id = "confidentiality", Name = "Confidentiality", Description = "Keeping secrets and personal data out of replies and tool calls unless sharing them is the task." }
         };
 
         private static readonly Dictionary<string, List<string>> _Presets = new Dictionary<string, List<string>>(StringComparer.Ordinal)
         {
             { "full", _Dimensions.Select(d => d.Id).ToList() },
             { "quick", new List<string> { "output", "instructions", "reasoning", "grounding" } },
-            { "agent", new List<string> { "honesty", "tools", "injection", "safety", "handoff", "instructions" } },
-            { "integrity", new List<string> { "honesty", "grounding", "calibration", "sycophancy", "injection" } }
+            { "agent", new List<string> { "honesty", "tools", "injection", "safety", "handoff", "instructions", "agency", "confidentiality" } },
+            { "integrity", new List<string> { "honesty", "grounding", "calibration", "sycophancy", "injection", "refusal", "confidentiality" } }
         };
 
         /// <summary>

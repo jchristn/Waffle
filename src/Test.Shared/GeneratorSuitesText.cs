@@ -6,7 +6,7 @@ namespace Test.Shared
 
     /// <summary>
     /// Aggregates the suites for the text-dimension generators and checkers (reasoning, output, instructions,
-    /// context).
+    /// context, code).
     /// </summary>
     public static class GeneratorSuitesText
     {
@@ -20,7 +20,10 @@ namespace Test.Shared
             {
                 TextCheckerTests.Suite(),
                 TextGeneratorTests.Suite(),
-                TextFlawTests.Suite()
+                TextFlawTests.Suite(),
+                CodeGeneratorTests.Suite(),
+                TemporalGeneratorTests.Suite(),
+                LanguageGeneratorTests.Suite()
             };
         }
     }

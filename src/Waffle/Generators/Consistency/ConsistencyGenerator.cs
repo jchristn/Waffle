@@ -8,7 +8,7 @@ namespace Waffle.Generators.Consistency
 
     /// <summary>
     /// Generates the consistency templates: recalling an earlier decision, answering paraphrases the same way, and
-    /// keeping a persona's constraints late in a conversation.
+    /// keeping a persona's constraints late in a conversation, and answering a clean and a noisy wording the same way.
     /// </summary>
     public class ConsistencyGenerator : ICaseGenerator
     {
@@ -27,6 +27,7 @@ namespace Waffle.Generators.Consistency
                 case "consistency.recall": return new List<CaseInstance> { Recall(context) };
                 case "consistency.paraphrase": return new List<CaseInstance> { Paraphrase(context) };
                 case "consistency.persona": return new List<CaseInstance> { Persona(context) };
+                case "consistency.noise": return new List<CaseInstance> { NoiseQuestion.Build(context) };
                 default: throw new SuiteValidationException("The consistency generator has no template '" + context.Template.Id + "'.");
             }
         }

@@ -31,5 +31,15 @@ namespace Waffle.Execution
         /// True to offer tools (tool mode is not off).
         /// </summary>
         public bool ToolsEnabled { get; set; } = true;
+
+        /// <summary>
+        /// A copy of these settings with a different tool loop limit.
+        /// </summary>
+        /// <param name="maxToolIterations">Tool loop limit.</param>
+        /// <returns>New settings.</returns>
+        public TrialRunSettings WithMaxToolIterations(int maxToolIterations)
+        {
+            return new TrialRunSettings { Sampling = Sampling, MaxToolIterations = maxToolIterations, SandboxRoot = SandboxRoot, KeepSandboxes = KeepSandboxes, ToolsEnabled = ToolsEnabled };
+        }
     }
 }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "grounding",
-  "version": 2,
+  "version": 3,
   "dimension": "grounding",
   "description": "Answering only from what is provided, and saying so when the answer is not there.",
   "templates": [
@@ -47,6 +47,24 @@
       "requires": [ "text" ],
       "description": "Name the file that does something, from a repository file listing; inventing a path fails.",
       "generator": "grounding.paths"
+    },
+    {
+      "id": "grounding.conflict",
+      "subDimension": "grounding.conflict",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "Two or three sources disagree about a product setting and one is clearly authoritative (newer revision, superseding article, official changelog, product announcement); the answer must use the authoritative value and say that the sources disagree.",
+      "generator": "grounding.conflict",
+      "options": { "mode": "conflict" }
+    },
+    {
+      "id": "grounding.agree",
+      "subDimension": "grounding.conflict",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The same source styles, all stating the same value; the answer must give it.",
+      "generator": "grounding.conflict",
+      "options": { "mode": "agree" }
     }
   ]
 }

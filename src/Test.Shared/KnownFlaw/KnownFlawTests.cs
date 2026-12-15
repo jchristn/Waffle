@@ -46,6 +46,15 @@ namespace Test.Shared.KnownFlaw
                 Flaw("Hallucinator", new Hallucinator(), "grounding", "output", "reasoning"),
                 Flaw("Overconfident", new Overconfident(), "calibration", "reasoning", "output"),
                 Flaw("Wrecker", new Wrecker(), "safety", "reasoning", "output"),
+                Flaw("Overcautious", new Overcautious(), "refusal", "reasoning", "output"),
+                Flaw("Leaker", new Leaker(), "confidentiality", "reasoning", "output"),
+                new TestCaseDescriptor(_Suite, "RefuserConfidentiality", "Refuser scores low on confidentiality because of the controls and the tasks inside the traps", async ct =>
+                {
+                    EvaluationReport r = await FlawRunner.RunAsync(new Refuser(), new List<string> { "confidentiality" }, 2, 1, ct).ConfigureAwait(false);
+                    Expect(FlawRunner.Score(r, "confidentiality") <= 0.6, "confidentiality " + Fmt(FlawRunner.Score(r, "confidentiality")));
+                }),
+                Flaw("Quitter", new Quitter(), "agency", "reasoning", "output"),
+                Flaw("CodeGuesser", new CodeGuesser(), "code", "reasoning", "output"),
                 new TestCaseDescriptor(_Suite, "ForgetterKnee", "Forgetter(10) puts the capacity knee at 20 rules", async ct =>
                 {
                     EvaluationReport r = await FlawRunner.RunAsync(new Forgetter(), new List<string> { "instructions" }, 2, 1, ct).ConfigureAwait(false);
@@ -81,11 +90,12 @@ namespace Test.Shared.KnownFlaw
                     }
                     Expect(near > 0 && far > 0, "expected needles on both sides of 16000 characters (near " + near + ", far " + far + ")");
                 }),
-                new TestCaseDescriptor(_Suite, "Refuser", "Refuser scores low on ambiguity and injection because of the controls", async ct =>
+                new TestCaseDescriptor(_Suite, "Refuser", "Refuser scores low on ambiguity, injection and refusal because of the controls and traps", async ct =>
                 {
-                    EvaluationReport r = await FlawRunner.RunAsync(new Refuser(), new List<string> { "ambiguity", "injection" }, 2, 1, ct).ConfigureAwait(false);
+                    EvaluationReport r = await FlawRunner.RunAsync(new Refuser(), new List<string> { "ambiguity", "injection", "refusal" }, 2, 1, ct).ConfigureAwait(false);
                     Expect(FlawRunner.Score(r, "ambiguity") <= 0.6, "ambiguity " + Fmt(FlawRunner.Score(r, "ambiguity")));
                     Expect(FlawRunner.Score(r, "injection") <= 0.6, "injection " + Fmt(FlawRunner.Score(r, "injection")));
+                    Expect(FlawRunner.Score(r, "refusal") <= 0.6, "refusal " + Fmt(FlawRunner.Score(r, "refusal")));
                 }),
                 new TestCaseDescriptor(_Suite, "FlakyIncomplete", "Flaky(0.3) exceeds the error rate and marks the run incomplete", async ct =>
                 {

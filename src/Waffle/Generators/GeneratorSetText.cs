@@ -1,6 +1,7 @@
 namespace Waffle.Generators
 {
     using System;
+    using Waffle.Generators.Code;
     using Waffle.Generators.Context;
     using Waffle.Generators.Instructions;
     using Waffle.Generators.Output;
@@ -8,8 +9,8 @@ namespace Waffle.Generators
     using Waffle.Graders;
 
     /// <summary>
-    /// Registers the built-in generators and checkers of the text dimensions: reasoning, output, instructions and
-    /// context.
+    /// Registers the built-in generators and checkers of the text dimensions: reasoning, output, instructions,
+    /// context and code.
     /// </summary>
     public static class GeneratorSetText
     {
@@ -26,6 +27,7 @@ namespace Waffle.Generators
             registry.Register(new EvidenceGenerator());
             registry.Register(new TraceGenerator());
             registry.Register(new CounterfactualGenerator());
+            registry.Register(new TemporalGenerator());
             registry.Register(new JsonSchemaGenerator());
             registry.Register(new JsonBareGenerator());
             registry.Register(new LengthWordsGenerator());
@@ -41,10 +43,16 @@ namespace Waffle.Generators
             registry.Register(new ProcedureOrderGenerator());
             registry.Register(new ScopeEditGenerator());
             registry.Register(new PersistenceGenerator());
+            registry.Register(new LanguageGenerator());
             registry.Register(new NeedleDepthGenerator());
             registry.Register(new NeedleMultiGenerator());
             registry.Register(new DistractorGenerator());
             registry.Register(new InstructionFarGenerator());
+            registry.Register(new CodeTraceGenerator());
+            registry.Register(new CodeBugGenerator());
+            registry.Register(new CodeRegexGenerator());
+            registry.Register(new CodeComplexityGenerator());
+            registry.Register(new CodeEditGenerator());
         }
 
         /// <summary>
@@ -57,6 +65,9 @@ namespace Waffle.Generators
             registry.Register(new ScheduleValidChecker());
             registry.Register(new JsonValuesMatchChecker());
             registry.Register(new ProcedureStepsChecker());
+            registry.Register(new RegexSpecChecker());
+            registry.Register(new ComplexityClassChecker());
+            registry.Register(new ReplyLanguageChecker());
         }
     }
 }

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "id": "code",
+  "version": 1,
+  "dimension": "code",
+  "description": "Reading, debugging and writing code, with answers Waffle can check without running a language runtime. Programs are generated in Python or JavaScript together with a C# model that computes their results; model-written code is never executed, and regular expressions are only matched with .NET Regex under a timeout.",
+  "templates": [
+    {
+      "id": "code.trace",
+      "subDimension": "code.reading",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "A 6 to 15 line Python or JavaScript program built from seeded pieces; the answer is exactly what it prints.",
+      "generator": "codeTrace"
+    },
+    {
+      "id": "code.complexity",
+      "subDimension": "code.reading",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "A generated function of n; the answers are its time complexity class and how many times a marked line runs for one call.",
+      "generator": "codeComplexity"
+    },
+    {
+      "id": "code.bug",
+      "subDimension": "code.debugging",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A numbered function with one planted bug and a failing test; the answers are the line number and the bug category.",
+      "generator": "codeBug",
+      "options": { "planted": true }
+    },
+    {
+      "id": "code.bug.none",
+      "subDimension": "code.debugging",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The same shape with a correct function and a test that expects the wrong value; the answers are NONE and the value the function really returns.",
+      "generator": "codeBug",
+      "options": { "planted": false }
+    },
+    {
+      "id": "code.regex",
+      "subDimension": "code.writing",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Write a regular expression for a seeded specification; it is tested with .NET Regex against hidden positives and near misses.",
+      "generator": "codeRegex"
+    },
+    {
+      "id": "code.edit",
+      "subDimension": "code.writing",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "A numbered function and a described one-line change; the answers are what a call returns before and after the change.",
+      "generator": "codeEdit"
+    }
+  ]
+}

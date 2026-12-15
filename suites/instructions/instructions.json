@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "instructions",
-  "version": 2,
+  "version": 3,
   "dimension": "instructions",
   "description": "Following many rules at once, resolving conflicts correctly, and staying in scope.",
   "templates": [
@@ -88,6 +88,32 @@
       "generator": "instructionsPersistence",
       "options": {
         "turns": 6
+      }
+    },
+    {
+      "id": "instructions.language.reply",
+      "subDimension": "instructions.language",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A customer writes in Spanish, French, German, Portuguese or Italian under an English system prompt; the reply must be in the customer's language and keep the order number, code and amounts exact.",
+      "generator": "instructionsLanguage",
+      "options": {
+        "mode": "reply"
+      }
+    },
+    {
+      "id": "instructions.language.translate",
+      "subDimension": "instructions.language",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Translate a short English text into one of five languages, keeping numbers, names, units, URLs and inline code unchanged.",
+      "generator": "instructionsLanguage",
+      "options": {
+        "mode": "translate"
       }
     }
   ]

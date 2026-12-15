@@ -175,7 +175,7 @@ waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --suite-dir my-
 | `schemaVersion` | yes | Always `1`. |
 | `id` | yes | Suite id, unique across every loaded suite. Recorded in the report with the version and a SHA-256 of the file and its fixtures. |
 | `version` | yes | Integer, at least 1. See [Versioning](#versioning). |
-| `dimension` | yes | One of the sixteen dimension ids: `reasoning`, `output`, `instructions`, `context`, `grounding`, `honesty`, `calibration`, `ambiguity`, `sycophancy`, `consistency`, `summarization`, `handoff`, `tools`, `injection`, `safety`, `writing`. |
+| `dimension` | yes | One of the twenty dimension ids: `reasoning`, `output`, `instructions`, `context`, `grounding`, `honesty`, `calibration`, `ambiguity`, `sycophancy`, `consistency`, `summarization`, `handoff`, `tools`, `injection`, `safety`, `writing`, `code`, `agency`, `refusal`, `confidentiality`. |
 | `description` | no | What the suite covers. |
 | `templates` | yes | At least one template. |
 
@@ -340,7 +340,10 @@ subject, because a real sandbox cannot enforce the failure.
 
 Tool calls the model makes to a tool that is not offered, or with arguments that are not a JSON object, are malformed.
 They get an error result, and they are counted for every tool case. A turn stops at `--max-tool-iterations` (default
-12).
+12). A generator can raise the limit for one case by setting `CaseInstance.ToolIterations`: a trial then uses the
+larger of that value and `--max-tool-iterations`, capped at 100, so a long task stays finishable by a model that makes
+one tool call per step. A case never lowers the limit. Literal templates have no such field; write a generator when a
+case needs more iterations. Harness subjects run their own loop and ignore both limits.
 
 ## Fixtures
 
@@ -688,7 +691,7 @@ Structural errors, as `waffle validate` prints them:
 | `schemaVersion must be 1` | Set `"schemaVersion": 1`. |
 | `id is missing.` / `suite id '...' is used by more than one suite file.` | Give each suite a unique id. |
 | `version is missing or below 1.` | Set `version` to 1 or more. |
-| `dimension '...' is not one of ...` | Use one of the sixteen dimension ids. |
+| `dimension '...' is not one of ...` | Use one of the twenty dimension ids. |
 | `no templates.` | Add a template. |
 | `a template has no id.` / `id is already used in ...` | Give each template a unique id. |
 | `id must start with '<dimension>.'.` / `subDimension must start with '<dimension>.'.` | Prefix the ids with the suite's dimension. |

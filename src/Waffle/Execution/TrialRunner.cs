@@ -35,6 +35,10 @@ namespace Waffle.Execution
             ArgumentNullException.ThrowIfNull(gateway);
             ArgumentNullException.ThrowIfNull(settings);
 
+            // A case may raise the tool-iteration limit for itself (never lower it), up to 100.
+            if (testCase.ToolIterations != null && testCase.ToolIterations.Value > settings.MaxToolIterations)
+                settings = settings.WithMaxToolIterations(Math.Min(100, testCase.ToolIterations.Value));
+
             TrialOutcome outcome = new TrialOutcome();
             Stopwatch sw = Stopwatch.StartNew();
             try

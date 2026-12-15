@@ -73,6 +73,13 @@ namespace Waffle.Cases
         public List<string>? GridParameters { get; set; }
 
         /// <summary>
+        /// When set, the tool-iteration limit this case needs: a trial uses the larger of this and the run's
+        /// MaxToolIterations, capped at 100. Generators set it for long multi-step tasks so a model that makes one
+        /// tool call per step can still finish. Null uses the run's limit.
+        /// </summary>
+        public int? ToolIterations { get; set; }
+
+        /// <summary>
         /// Reference data for stub models and self-tests. Never sent to the subject.
         /// </summary>
         public Dictionary<string, string> Hints { get; set; } = new Dictionary<string, string>();

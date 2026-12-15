@@ -1,0 +1,34 @@
+namespace Waffle.Generators.Code
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Linq;
+
+    /// <summary>
+    /// The arguments of a call to a generated function: a list of integers and, for most functions, one integer.
+    /// </summary>
+    public class CodeInput
+    {
+        /// <summary>
+        /// The list argument.
+        /// </summary>
+        public List<long> Values { get; set; } = new List<long>();
+
+        /// <summary>
+        /// The integer argument, or null when the function takes only the list.
+        /// </summary>
+        public long? Argument { get; set; } = null;
+
+        /// <summary>
+        /// The call expression, the same in Python and JavaScript: name([1, 2, 3], 4).
+        /// </summary>
+        /// <param name="name">Function name.</param>
+        /// <returns>Call text.</returns>
+        public string Call(string name)
+        {
+            string list = "[" + String.Join(", ", Values.Select(v => v.ToString(CultureInfo.InvariantCulture))) + "]";
+            return name + "(" + list + (Argument == null ? "" : ", " + Argument.Value.ToString(CultureInfo.InvariantCulture)) + ")";
+        }
+    }
+}

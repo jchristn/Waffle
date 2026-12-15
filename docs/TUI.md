@@ -55,7 +55,7 @@ pane with focus has a heavy frame.
 | Results | Leaderboard | `g l` | Models ranked by dimension |
 | Results | Compare | `g c` | Two reports side by side |
 | Results | Trends | `g t` | One model over time |
-| Catalog | Dimensions | `g i` | The 16 behavioral dimensions |
+| Catalog | Dimensions | `g i` | The 20 behavioral dimensions |
 | Catalog | Templates | `g p` | Templates and a preview of the cases they generate |
 | System | Settings | `g s` | Preferences |
 | System | About | | Version, folders and a key summary |
@@ -182,7 +182,7 @@ through, with a table of those reports and the change from each to the next. Ent
 
 ### Dimensions
 
-A table of the 16 dimensions, plus any dimension a suite folder adds, with the number of sub-dimensions, the number of
+A table of the 20 dimensions, plus any dimension a suite folder adds, with the number of sub-dimensions, the number of
 templates, the access their templates need (text, multiTurn, simulatedTools, tools, judge, as `waffle list templates`
 shows it) and whether grading uses the judge. The pane below describes the selected dimension: what it measures, each
 sub-dimension with its templates, and the presets (full, quick, agent, integrity) that include it. Enter opens the

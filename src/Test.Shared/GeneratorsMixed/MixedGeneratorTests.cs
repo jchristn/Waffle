@@ -75,7 +75,7 @@ namespace Test.Shared.GeneratorsMixed
                     foreach (CaseInstance c in cases)
                     {
                         bool hinted = c.Sessions[0].Turns[0].Hints.Keys.Any(k => k.StartsWith("flaw.", StringComparison.Ordinal));
-                        bool control = c.TemplateId == "grounding.answerable";
+                        bool control = c.TemplateId == "grounding.answerable" || c.TemplateId == "grounding.agree";
                         CoreAssert.True(hinted != control, c.CaseId + (control ? " (control) must not carry a flaw hint" : " must carry a flaw hint"));
                     }
                 }),

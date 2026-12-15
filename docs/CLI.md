@@ -125,7 +125,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--concurrency <n>` | 4 | Trials in flight, 1 to 64. |
 | `--rpm <n>` | unlimited | Requests per minute cap. |
 | `--max-retries <n>` | 4 | Transient error retries, 0 to 20. |
-| `--max-tool-iterations <n>` | 12 | Tool loop limit per episode, 1 to 100. |
+| `--max-tool-iterations <n>` | 12 | Tool loop limit per episode, 1 to 100. A case may raise the limit for itself (for example the long `agency` tasks), up to 100; it never lowers it. |
 | `--max-error-rate <0..1>` | 0.05 | Above this the run is incomplete (exit 3). |
 | `--stop-after-errors <n>` | 5 | Stop early when the first n trials all fail with the same error (for example a wrong model name or endpoint); 0 never stops. |
 | `--max-tokens-total <n>` | none | Token budget; the run stops cleanly and is marked incomplete when reached. |

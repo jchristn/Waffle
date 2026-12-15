@@ -20,7 +20,7 @@ namespace Test.Shared.Tui
         private static readonly int[][] _Sizes = new[] { new[] { 120, 40 }, new[] { 80, 24 } };
 
         /// <summary>
-        /// The dimensions route lists the sixteen dimensions with counts, needs and judge use; Down changes the
+        /// The dimensions route lists the twenty dimensions with counts, needs and judge use; Down changes the
         /// detail and Enter opens the dimension's templates.
         /// </summary>
         /// <param name="token">Cancellation token.</param>
@@ -39,7 +39,7 @@ namespace Test.Shared.Tui
                     TuiAssert.Contains(frame, "Dimension", where);
                     TuiAssert.Contains(frame, "Needs", where);
                     TuiAssert.NoEmDash(frame, where);
-                    TuiAssert.True(screen.Rows.Count >= 16, where + ": expected 16 dimensions, got " + screen.Rows.Count + ".");
+                    TuiAssert.True(screen.Rows.Count >= 20, where + ": expected 20 dimensions, got " + screen.Rows.Count + ".");
                     TuiAssert.True(screen.Rows.All(r => r.Templates > 0 && r.SubDimensions > 0), where + ": every dimension needs templates and sub-dimensions.");
                     TuiAssert.True(screen.Rows.Single(r => r.Id == "summarization").Judge, where + ": summarization uses the judge.");
                     TuiAssert.True(!screen.Rows.Single(r => r.Id == "reasoning").Judge, where + ": reasoning does not use the judge.");
@@ -121,7 +121,7 @@ namespace Test.Shared.Tui
                     host.Press("escape");
                     TuiAssert.True(screen.Filter.Value.Length == 0, where + ": Esc must clear the filter.");
                     TuiAssert.True(host.Shell.Current == screen, where + ": Esc with a filter must stay on the screen.");
-                    TuiAssert.True(screen.Tree.RootNode.Children.Count >= 16, where + ": clearing the filter must restore every dimension.");
+                    TuiAssert.True(screen.Tree.RootNode.Children.Count >= 20, where + ": clearing the filter must restore every dimension.");
                     host.AssertFocusClean(where + " after filter");
                 }
             }
@@ -192,7 +192,7 @@ namespace Test.Shared.Tui
                     TuiAssert.Contains(frame, "MIT", where);
                     TuiAssert.Contains(frame, "github.com/jchristn/waffle", where);
                     TuiAssert.NoEmDash(frame, where);
-                    TuiAssert.Contains(screen.BodyMarkdown, "16 dimensions", where);
+                    TuiAssert.Contains(screen.BodyMarkdown, "20 dimensions", where);
                     TuiAssert.True(!screen.BodyMarkdown.Contains("templates loading", StringComparison.Ordinal), where + ": template count must load.");
                     TuiAssert.Contains(screen.BodyMarkdown, "Results folder", where);
                     TuiAssert.Contains(screen.BodyMarkdown, "Go to", where + " keys");

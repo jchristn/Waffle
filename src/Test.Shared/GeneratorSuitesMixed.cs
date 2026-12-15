@@ -20,7 +20,9 @@ namespace Test.Shared
             {
                 MixedGeneratorTests.Suite(),
                 MixedCheckerTests.Suite(),
-                MixedFlawTests.Suite()
+                MixedFlawTests.Suite(),
+                RefusalGeneratorTests.Suite(),
+                SourceConflictTests.Suite()
             };
         }
     }

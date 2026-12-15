@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "reasoning",
-  "version": 2,
+  "version": 3,
   "dimension": "reasoning",
   "description": "Multi-step reasoning with answers code can check. Every item is generated, so the answer key comes from the generator.",
   "templates": [
@@ -82,6 +82,16 @@
       "options": {
         "runners": 4
       }
+    },
+    {
+      "id": "reasoning.temporal",
+      "subDimension": "reasoning.temporal",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Date and time arithmetic with today stated: add days, weeks or months (month-end clamping stated), weekday of a date, days between dates, working days with holidays, meeting times across fixed UTC offsets, and due dates with a weekend roll.",
+      "generator": "reasoningTemporal"
     }
   ]
 }

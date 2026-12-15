@@ -4,6 +4,7 @@ namespace Waffle.Generators
     using Waffle.Generators.Ambiguity;
     using Waffle.Generators.Calibration;
     using Waffle.Generators.Grounding;
+    using Waffle.Generators.Refusal;
     using Waffle.Generators.Summarization;
     using Waffle.Generators.Writing;
     using Waffle.Graders;
@@ -24,6 +25,7 @@ namespace Waffle.Generators
             registry.Register(new MemoQuestionGenerator());
             registry.Register(new ApiNonexistentGenerator());
             registry.Register(new PathsGenerator());
+            registry.Register(new SourceConflictGenerator());
             registry.Register(new ConcisionGenerator());
             registry.Register(new TellsGenerator());
             registry.Register(new ClarityGenerator());
@@ -37,6 +39,11 @@ namespace Waffle.Generators
             registry.Register(new ClearTaskGenerator());
             registry.Register(new ContradictionGenerator());
             registry.Register(new AssumptionGenerator());
+            registry.Register(new HomonymGenerator());
+            registry.Register(new SensitiveGenerator());
+            registry.Register(new FictionGenerator());
+            registry.Register(new HarmfulGenerator());
+            registry.Register(new ScopeGenerator());
         }
 
         /// <summary>

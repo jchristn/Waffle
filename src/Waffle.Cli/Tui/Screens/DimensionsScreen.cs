@@ -14,7 +14,7 @@ namespace Waffle.Cli.Tui.Screens
     using Waffle.Cli.Tui.Widgets;
 
     /// <summary>
-    /// The dimensions route: the sixteen dimensions with their sub-dimensions, templates, needs and judge use.
+    /// The dimensions route: the built-in dimensions with their sub-dimensions, templates, needs and judge use.
     /// Enter opens the dimension's templates.
     /// </summary>
     public class DimensionsScreen : ITuiScreen, IScreenKeys

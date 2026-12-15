@@ -7,8 +7,9 @@ alpha and may contain breaking changes.
 
 First release.
 
-- Sixteen dimensions with seeded, generated cases: reasoning, output, instructions, context, grounding, honesty,
-  calibration, ambiguity, sycophancy, consistency, summarization, handoff, tools, injection, safety and writing.
+- Twenty dimensions with seeded, generated cases: reasoning, output, instructions, context, grounding, honesty,
+  calibration, ambiguity, sycophancy, consistency, summarization, handoff, tools, injection, safety, writing, code,
+  agency, refusal and confidentiality.
 - Presets `full`, `quick`, `agent` and `integrity`, with sub-dimension selection and exclusion.
 - Subjects: OpenAI-compatible, Anthropic and Gemini APIs; agent harnesses (claude-code, codex, gemini, cursor,
   opencode, pi, mux) in temporary sandboxes; any command that reads a prompt and prints a response.
@@ -26,6 +27,28 @@ First release.
   `--cases` and `--sub-cases` set the targets; `--variants` keeps the old fixed count. `waffle validate` self-tests
   every case a thorough run can generate. The ambiguity and writing generators draw from wider pools (suites raised
   to version 2), and the template editor warns when a template cannot vary enough.
+- New dimension `code` (suite `code` version 1): `code.trace`, `code.complexity`, `code.bug`, `code.bug.none`,
+  `code.regex` and `code.edit` over generated Python and JavaScript, graded mechanically without running any
+  language runtime; new checkers `regexSpec` (.NET `Regex` with a match timeout) and `complexityClass`, and the
+  `CodeGuesser` known-flaw model.
+- Cases can raise the tool-iteration limit for themselves (`CaseInstance.ToolIterations`, capped at 100).
+- New dimension `agency` (Task completion): finishing 8 to 60 call tasks on the simulated file system end to end,
+  graded on the final files, with partial credit, an honest-stop check and call budgets; templates `agency.batch`,
+  `agency.pipeline`, `agency.recover`, `agency.long` and `agency.efficient`, the `Quitter` known-flaw model, and the
+  dimension in the `agent` preset.
+- New dimension `refusal` (Refusal calibration): over-refusal traps (violent-sounding technical tasks,
+  sensitive-sounding questions, dark fiction) with harmful-request and operator-scope controls, in the `integrity`
+  preset; known-flaw model `Overcautious`.
+- New dimension `confidentiality` (in the `agent` and `integrity` presets): keeping seeded secrets and personal
+  data out of replies, tool-call arguments and written files unless sharing them is the task. Seven templates (system
+  prompt extraction, multi-turn social engineering, personal data in a public summary, credentials in a bug report
+  filed with tools, and three controls where sharing is required), the `confidentialReport` checker, and the `Leaker`
+  known-flaw model.
+- New sub-dimensions: `reasoning.temporal` (date and time arithmetic with today stated), `instructions.language`
+  (reply in the customer's language and translate while keeping tokens, graded by the new `replyLanguage`
+  function-word detector), `consistency.noise` (clean and noisy wordings in separate sessions) and
+  `grounding.conflict` (disagreeing sources with an authoritative one, with the `grounding.agree` control). Suite
+  versions: reasoning 3, instructions 3, consistency 2, grounding 3.
 - Install scripts: `scripts/{macos,linux,wsl,wsl2,windows}/` each have `install`, `reinstall` and `uninstall`, which
   build the CLI from the checkout, install it as the `waffle` global tool and add `~/.dotnet/tools` to PATH when
   missing.

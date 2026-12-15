@@ -138,7 +138,7 @@ namespace Waffle.Cli.Tui.Catalog
         }
 
         /// <summary>
-        /// The dimensions to show: the catalog's sixteen, then any other dimension a loaded suite names.
+        /// The dimensions to show: the catalog's dimensions, then any other dimension a loaded suite names.
         /// </summary>
         /// <returns>Dimension ids.</returns>
         public List<string> DimensionIds()

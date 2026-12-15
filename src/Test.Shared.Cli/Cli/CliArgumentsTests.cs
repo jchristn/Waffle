@@ -42,16 +42,16 @@ namespace Test.Shared.Cli
                     CliHarness.ExpectExit(r, 2);
                     CliHarness.Assert(r.Stderr.Contains("bogus") && r.Stderr.Contains("Valid dimensions") && r.Stderr.Contains("instructions") && r.Stderr.Contains("integrity"), "Expected valid names listed.");
                 }),
-                Case("FullExpandsToSixteen", "full expands to sixteen dimensions", ct =>
+                Case("FullExpandsToEvery", "full expands to every dimension", ct =>
                 {
                     Selection sel = Select("full");
-                    CliHarness.Assert(sel.Dimensions.Count == 16, "Expected 16 dimensions, got " + sel.Dimensions.Count + ".");
+                    CliHarness.Assert(sel.Dimensions.Count == 20, "Expected 20 dimensions, got " + sel.Dimensions.Count + ".");
                     return Task.CompletedTask;
                 }),
                 Case("FullMinusWriting", "full,-writing excludes writing", ct =>
                 {
                     Selection sel = Select("full,-writing");
-                    CliHarness.Assert(sel.Dimensions.Count == 15 && !sel.Dimensions.Contains("writing"), "Expected writing excluded.");
+                    CliHarness.Assert(sel.Dimensions.Count == 19 && !sel.Dimensions.Contains("writing"), "Expected writing excluded.");
                     return Task.CompletedTask;
                 }),
                 Case("SubDimensionSelection", "Sub-dimension selection selects only that sub-dimension", ct =>
