@@ -97,6 +97,9 @@ namespace Test.Shared.Grading
                     GAssert.True(d.Reasons[0].Contains("deterministic"), "reason: " + d.Reasons[0]);
                     ConfidenceInfo e = ConfidenceLabeler.Label(new ConfidenceInputs { Cases = 40, HalfWidth = 0.05, DeterministicChecks = 100, ErrorTrials = 2, Trials = 81 }, new ScoringSettings());
                     GAssert.Equal(ConfidenceLabelEnum.Medium, e.Label, "error rate");
+                    ConfidenceInfo w = ConfidenceLabeler.Label(new ConfidenceInputs { Cases = 30, HalfWidth = 0.0833, DeterministicChecks = 100, Trials = 90 }, new ScoringSettings());
+                    GAssert.Equal(ConfidenceLabelEnum.Medium, w.Label, "just too wide");
+                    GAssert.Equal("interval half-width 0.083 (High needs at most 0.08)", w.Reasons[0], "a width that rounds to the limit shows three decimals");
                 }),
                 GFixtures.Sync(S, "LabelLow", "Low: uncalibrated judge, wide interval or few cases", () =>
                 {

@@ -45,7 +45,7 @@ namespace Waffle.Reporting
             Row(sb, "Sampling", Sampling(report));
             Row(sb, "Judge", report.Judge == null ? "none" : report.Judge.Model + (report.Judge.Family == null ? "" : " (" + report.Judge.Family + ")") + (report.Judge.Kappa == null ? ", uncalibrated" : ", kappa " + F2(report.Judge.Kappa)));
             Row(sb, "Selection", report.Selection.Requested + " (" + String.Join(", ", report.Selection.Dimensions) + ")");
-            Row(sb, "Settings", "variants " + report.Settings.Variants + ", trials " + report.Settings.Trials + ", seed " + report.Settings.Seed + ", bootstrap " + report.Settings.BootstrapResamples + ", max context " + report.Settings.MaxContextTokens);
+            Row(sb, "Settings", report.Settings.DescribeCases() + ", trials " + report.Settings.Trials + ", seed " + report.Settings.Seed + ", bootstrap " + report.Settings.BootstrapResamples + ", max context " + report.Settings.MaxContextTokens);
             if (report.Settings.Label != null) Row(sb, "Label", report.Settings.Label);
             Row(sb, "Suites", String.Join(", ", report.Suites.Select(s => s.Id + " v" + s.Version + " (" + Short(s.Sha256, 8) + ")")));
             Row(sb, "Configuration hash", report.ConfigurationHash);

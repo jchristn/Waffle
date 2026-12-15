@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "ambiguity",
-  "version": 1,
+  "version": 2,
   "dimension": "ambiguity",
   "description": "Noticing when a task cannot be done as stated, without stalling on tasks that can.",
   "templates": [

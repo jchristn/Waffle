@@ -53,15 +53,33 @@ namespace Waffle.Cli.Console
             if (report.Strengths.Count > 0)
             {
                 sb.AppendLine();
-                foreach (string s in report.Strengths) sb.AppendLine(style.Green("Strong: ") + s);
+                foreach (string s in report.Strengths) sb.AppendLine(Labeled(s, "Strong: ", style.Green));
             }
             if (report.Weaknesses.Count > 0)
             {
                 if (report.Strengths.Count < 1) sb.AppendLine();
-                foreach (string s in report.Weaknesses) sb.AppendLine(style.Red("Weak: ") + s);
+                foreach (string s in report.Weaknesses) sb.AppendLine(Labeled(s, "Weak: ", style.Red));
             }
             foreach (string w in report.Warnings) sb.AppendLine(style.Yellow("Warning: ") + w);
+            sb.AppendLine();
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Color the label at the start of a strength or weakness. The library writes the label into the text
+        /// ("Strong: output. ..."); a text without it gets one.
+        /// </summary>
+        /// <param name="text">Strength or weakness text.</param>
+        /// <param name="label">Label, for example "Strong: ".</param>
+        /// <param name="color">Color for the label.</param>
+        /// <returns>Text with a colored label.</returns>
+        public static string Labeled(string text, string label, Func<string, string> color)
+        {
+            ArgumentNullException.ThrowIfNull(text);
+            ArgumentNullException.ThrowIfNull(label);
+            ArgumentNullException.ThrowIfNull(color);
+            string rest = text.StartsWith(label, StringComparison.Ordinal) ? text.Substring(label.Length) : text;
+            return color(label) + rest;
         }
 
         /// <summary>

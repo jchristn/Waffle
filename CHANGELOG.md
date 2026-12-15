@@ -20,6 +20,12 @@ First release.
 - `waffle` CLI with `run`, `list`, `check`, `validate`, `compare`, `report`, `replay`, `judge calibrate`, `view`,
   `tui` and `profile`, and a TUIKit terminal UI.
 - `Waffle.Eval` library with the same capabilities, AOT compatible.
+- Runs are sized by cases: each depth generates at least 40 (quick), 60 (standard) or 120 (thorough, with 30 per
+  sub-dimension) distinct applicable cases per dimension, spread evenly over sub-dimensions and templates, so every
+  dimension has enough cases for a `High` confidence label. Repeated cases are skipped and shortfalls are reported.
+  `--cases` and `--sub-cases` set the targets; `--variants` keeps the old fixed count. `waffle validate` self-tests
+  every case a thorough run can generate. The ambiguity and writing generators draw from wider pools (suites raised
+  to version 2), and the template editor warns when a template cannot vary enough.
 - Install scripts: `scripts/{macos,linux,wsl,wsl2,windows}/` each have `install`, `reinstall` and `uninstall`, which
   build the CLI from the checkout, install it as the `waffle` global tool and add `~/.dotnet/tools` to PATH when
   missing.

@@ -489,6 +489,8 @@ namespace Waffle.Cli.Tui.Screens
             StyledText result;
             if (check.Passed && other.Count == 0)
                 result = Text.From("Valid").Green().Bold().Append(Text.From(": " + Num(check.Cases) + " cases pass").Dim());
+            else if (check.Passed && other.Any(p => p.Scope == "variety"))
+                result = Text.From("Valid").Green().Bold().Append(Text.From("; only " + Num(check.DistinctCases) + " distinct cases").Yellow());
             else if (check.Passed)
                 result = Text.From("Valid").Green().Bold().Append(Text.From("; " + Num(other.Count) + " problems in other files").Yellow());
             else
@@ -512,7 +514,8 @@ namespace Waffle.Cli.Tui.Screens
             if (check.Problems.Count == 0)
             {
                 sb.Append("None. The template loads, generates ").Append(Num(check.Cases)).Append(" cases over ").Append(Num(TemplateCheck.Variants))
-                    .Append(" variants, and its reference passes every required check.\n\n");
+                    .Append(" variants, its reference passes every required check, and it gives at least ").Append(Num(TemplateCheck.VarietyTarget))
+                    .Append(" distinct cases.\n\n");
             }
             foreach (TemplateProblem p in check.Problems)
             {

@@ -32,7 +32,7 @@ namespace Waffle.Cli.Tui.Editor
         /// </summary>
         public bool Blocking
         {
-            get { return !String.Equals(Scope, "folder", StringComparison.Ordinal); }
+            get { return !String.Equals(Scope, "folder", StringComparison.Ordinal) && !String.Equals(Scope, "variety", StringComparison.Ordinal); }
         }
     }
 }

@@ -103,7 +103,8 @@ namespace Waffle
             Report(progress, new EvaluationProgress { Phase = EvaluationPhaseEnum.Planning });
             LoadedSuites loaded = await LoadSuitesAsync(request, token).ConfigureAwait(false);
             Selection selection = Select(loaded, request.Dimensions);
-            List<CaseInstance> cases = GenerateCases(loaded, selection, request.Variants, seed, request.MaxContextTokens);
+            CaseGeneration generation = Generate(loaded, selection, request, seed);
+            List<CaseInstance> cases = generation.Cases;
 
             Dictionary<string, string?> notApplicable = new Dictionary<string, string?>(StringComparer.Ordinal);
             foreach (CaseInstance c in cases)
@@ -120,7 +121,7 @@ namespace Waffle
                 ToolsEnabled = request.ToolMode != ToolModeEnum.Off
             };
 
-            List<string> warnings = new List<string>();
+            List<string> warnings = new List<string>(generation.Warnings);
             RunState state = new RunState(cases, notApplicable, request.Trials);
             using (CancellationTokenSource runCts = CancellationTokenSource.CreateLinkedTokenSource(token))
             {
@@ -219,10 +220,12 @@ namespace Waffle
             int seed = request.Seed ?? DrawSeed();
             LoadedSuites loaded = await LoadSuitesAsync(request, token).ConfigureAwait(false);
             Selection selection = Select(loaded, request.Dimensions);
-            List<CaseInstance> cases = GenerateCases(loaded, selection, request.Variants, seed, request.MaxContextTokens);
+            CaseGeneration generation = Generate(loaded, selection, request, seed);
+            List<CaseInstance> cases = generation.Cases;
 
             EvaluationPlan plan = new EvaluationPlan();
             plan.Seed = seed;
+            plan.Warnings.AddRange(generation.Warnings);
             plan.Dimensions = selection.Dimensions;
             plan.Suites = loaded.Infos;
             foreach (CaseInstance c in cases)
@@ -320,7 +323,9 @@ namespace Waffle
             List<CaseInstance> cases;
             try
             {
-                cases = GenerateCases(loaded, all, 3, 1234, Int32.MaxValue);
+                CaseGeneration generation = GenerateCases(loaded, all, CaseTargets.ForDepth("thorough"), 1234, Int32.MaxValue, null);
+                cases = generation.Cases;
+                result.Warnings.AddRange(generation.Warnings);
             }
             catch (SuiteValidationException ex)
             {
@@ -437,7 +442,14 @@ namespace Waffle
             }
 
             Selection selection = Select(loaded, new List<string> { report.Selection.Requested });
-            List<CaseInstance> cases = GenerateCases(loaded, selection, report.Settings.Variants, report.Settings.Seed, report.Settings.MaxContextTokens);
+            Dictionary<string, SortedSet<int>> recorded = new Dictionary<string, SortedSet<int>>(StringComparer.Ordinal);
+            foreach (CaseResult cr in report.Cases)
+            {
+                SortedSet<int>? set;
+                if (!recorded.TryGetValue(cr.Template, out set)) recorded[cr.Template] = set = new SortedSet<int>();
+                set.Add(cr.Variant);
+            }
+            List<CaseInstance> cases = GenerateCases(loaded, selection, recorded, report.Settings.Seed, report.Settings.MaxContextTokens);
             Dictionary<string, CaseInstance> byId = cases.ToDictionary(c => c.CaseId, StringComparer.Ordinal);
 
             EvaluationReport replay = Clone(report);
@@ -501,53 +513,205 @@ namespace Waffle
         {
             ArgumentNullException.ThrowIfNull(loaded);
             ArgumentNullException.ThrowIfNull(selection);
-            HashSet<string> wanted = new HashSet<string>(selection.Templates, StringComparer.Ordinal);
             List<CaseInstance> cases = new List<CaseInstance>();
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (TemplateRef r in SelectedTemplates(loaded, selection))
+            {
+                for (int v = 0; v < variants; v++) cases.AddRange(GenerateVariant(loaded, r, v, seed, maxContextTokens, ids));
+            }
+            return cases;
+        }
+
+        /// <summary>
+        /// Generate cases until each dimension has the target number of distinct cases that count. Variants are
+        /// added to one template at a time: first every template gets one, then sub-dimensions below their share
+        /// (the larger of MinPerSubDimension and the dimension target divided evenly) grow, then dimensions below
+        /// their target. The template with the fewest counted cases in the sub-dimension with the fewest grows next.
+        /// A case identical to an earlier case of the same template (same sessions and graders) is skipped, and a
+        /// template stops growing after MaxRepeatsInARow variants in a row add nothing new. A template whose first
+        /// variant has no counted case (for example rubric only without a judge, or tools when tools are off) is
+        /// not grown. Deterministic for a seed.
+        /// </summary>
+        /// <param name="loaded">Loaded suites.</param>
+        /// <param name="selection">Selection.</param>
+        /// <param name="targets">Case targets. Not null.</param>
+        /// <param name="seed">Seed.</param>
+        /// <param name="maxContextTokens">Context limit passed to generators.</param>
+        /// <param name="counts">Whether a case counts toward the targets (is applicable). Null counts every case.</param>
+        /// <returns>Cases and warnings.</returns>
+        /// <exception cref="SuiteValidationException">A generator failed or produced an invalid case.</exception>
+        public CaseGeneration GenerateCases(LoadedSuites loaded, Selection selection, CaseTargets targets, int seed, int maxContextTokens, Func<CaseInstance, bool>? counts)
+        {
+            ArgumentNullException.ThrowIfNull(loaded);
+            ArgumentNullException.ThrowIfNull(selection);
+            ArgumentNullException.ThrowIfNull(targets);
+            Func<CaseInstance, bool> counted = counts ?? (c => true);
+            CaseGeneration ret = new CaseGeneration();
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            List<TemplateGrowth> all = SelectedTemplates(loaded, selection).Select(r => new TemplateGrowth(r)).ToList();
+            foreach (IGrouping<string, TemplateGrowth> dim in all.GroupBy(g => g.Ref.Suite.Suite.Dimension))
+            {
+                List<TemplateGrowth> templates = dim.ToList();
+                foreach (TemplateGrowth g in templates)
+                {
+                    Grow(loaded, g, seed, maxContextTokens, ids, counted, targets);
+                    if (g.Counted == 0) g.Frozen = true;
+                }
+                List<IGrouping<string, TemplateGrowth>> subs = templates.GroupBy(g => g.Ref.Template.SubDimension).ToList();
+                int countable = subs.Count(sg => sg.Any(g => g.Counted > 0));
+                int share = Math.Max(targets.MinPerSubDimension, countable == 0 ? 0 : (targets.MinPerDimension + countable - 1) / countable);
+                foreach (IGrouping<string, TemplateGrowth> sub in subs)
+                {
+                    List<TemplateGrowth> members = sub.ToList();
+                    if (members.All(g => g.Counted == 0)) continue;
+                    while (members.Sum(g => g.Counted) < share)
+                    {
+                        TemplateGrowth? next = members.Where(g => g.CanGrow).OrderBy(g => g.Counted).FirstOrDefault();
+                        if (next == null) break;
+                        Grow(loaded, next, seed, maxContextTokens, ids, counted, targets);
+                    }
+                    int have = members.Sum(g => g.Counted);
+                    if (targets.MinPerSubDimension > 0 && have < targets.MinPerSubDimension)
+                        ret.Warnings.Add("Sub-dimension " + sub.Key + " has " + have + " distinct cases, below the target of " + targets.MinPerSubDimension + ": its templates ran out of distinct cases.");
+                }
+                while (templates.Sum(g => g.Counted) < targets.MinPerDimension)
+                {
+                    TemplateGrowth? next = subs
+                        .Where(sg => sg.Any(g => g.CanGrow))
+                        .OrderBy(sg => sg.Sum(g => g.Counted))
+                        .SelectMany(sg => sg.Where(g => g.CanGrow).OrderBy(g => g.Counted))
+                        .FirstOrDefault();
+                    if (next == null) break;
+                    Grow(loaded, next, seed, maxContextTokens, ids, counted, targets);
+                }
+                int total = templates.Sum(g => g.Counted);
+                if (total == 0)
+                    ret.Warnings.Add("Dimension " + dim.Key + " has no applicable cases with these settings.");
+                else if (total < targets.MinPerDimension)
+                    ret.Warnings.Add("Dimension " + dim.Key + " has " + total + " distinct applicable cases, below the target of " + targets.MinPerDimension + ": its templates ran out of distinct cases, so its confidence may be lower.");
+            }
+            foreach (TemplateGrowth g in all)
+            {
+                ret.Cases.AddRange(g.Cases);
+                ret.VariantsPerTemplate[g.Ref.Template.Id] = g.NextVariant;
+                if (g.Repeats > 0) ret.RepeatsSkipped[g.Ref.Template.Id] = g.Repeats;
+            }
+            return ret;
+        }
+
+        /// <summary>
+        /// Generate the given variants of each template, for example to rebuild the cases of a report.
+        /// </summary>
+        /// <param name="loaded">Loaded suites.</param>
+        /// <param name="selection">Selection.</param>
+        /// <param name="variants">Variant numbers per template id; templates not listed are skipped.</param>
+        /// <param name="seed">Seed.</param>
+        /// <param name="maxContextTokens">Context limit passed to generators.</param>
+        /// <returns>Cases in suite and template order.</returns>
+        /// <exception cref="SuiteValidationException">A generator failed or produced an invalid case.</exception>
+        public List<CaseInstance> GenerateCases(LoadedSuites loaded, Selection selection, IReadOnlyDictionary<string, SortedSet<int>> variants, int seed, int maxContextTokens)
+        {
+            ArgumentNullException.ThrowIfNull(loaded);
+            ArgumentNullException.ThrowIfNull(selection);
+            ArgumentNullException.ThrowIfNull(variants);
+            List<CaseInstance> cases = new List<CaseInstance>();
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (TemplateRef r in SelectedTemplates(loaded, selection))
+            {
+                SortedSet<int>? wanted;
+                if (!variants.TryGetValue(r.Template.Id, out wanted)) continue;
+                foreach (int v in wanted) cases.AddRange(GenerateVariant(loaded, r, v, seed, maxContextTokens, ids));
+            }
+            return cases;
+        }
+
+        private CaseGeneration Generate(LoadedSuites loaded, Selection selection, EvaluationRequest request, int seed)
+        {
+            if (request.Variants != null)
+                return new CaseGeneration { Cases = GenerateCases(loaded, selection, request.Variants.Value, seed, request.MaxContextTokens) };
+            Subjects.SubjectCapabilities? caps = request.Subject?.Capabilities;
+            bool judge = request.Judge != null;
+            return GenerateCases(loaded, selection, request.Targets, seed, request.MaxContextTokens,
+                c => CaseApplicability.Check(c, caps, request.ToolMode, judge, request.MaxContextTokens) == null);
+        }
+
+        private void Grow(LoadedSuites loaded, TemplateGrowth g, int seed, int maxContextTokens, HashSet<string> ids, Func<CaseInstance, bool> counted, CaseTargets targets)
+        {
+            int v = g.NextVariant++;
+            int added = 0;
+            foreach (CaseInstance c in GenerateVariant(loaded, g.Ref, v, seed, maxContextTokens, ids))
+            {
+                if (!g.Keys.Add(CaseKey(c)))
+                {
+                    g.Repeats++;
+                    ids.Remove(c.CaseId);
+                    continue;
+                }
+                g.Cases.Add(c);
+                if (counted(c)) g.Counted++;
+                added++;
+            }
+            g.RepeatsInARow = added == 0 ? g.RepeatsInARow + 1 : 0;
+            if (g.RepeatsInARow >= targets.MaxRepeatsInARow || g.NextVariant >= targets.MaxVariantsPerTemplate) g.Frozen = true;
+        }
+
+        private static string CaseKey(CaseInstance c)
+        {
+            return System.Text.Json.JsonSerializer.Serialize(c.Sessions, Serialization.WaffleJsonContext.Default.ListSessionScript)
+                + "\n" + System.Text.Json.JsonSerializer.Serialize(c.Graders, Serialization.WaffleJsonContext.Default.ListGraderSpec);
+        }
+
+        private static List<TemplateRef> SelectedTemplates(LoadedSuites loaded, Selection selection)
+        {
+            HashSet<string> wanted = new HashSet<string>(selection.Templates, StringComparer.Ordinal);
+            List<TemplateRef> ret = new List<TemplateRef>();
             foreach (LoadedSuite ls in loaded.Suites.OrderBy(s => DimensionCatalog.IndexOf(s.Suite.Dimension)).ThenBy(s => s.Path, StringComparer.Ordinal))
             {
                 foreach (CaseTemplate t in ls.Suite.Templates)
                 {
-                    if (!wanted.Contains(t.Id)) continue;
-                    ICaseGenerator generator = String.IsNullOrEmpty(t.Generator) ? _Literal : (Generators.Find(t.Generator) ?? throw new SuiteValidationException("Template '" + t.Id + "' names unknown generator '" + t.Generator + "'."));
-                    for (int v = 0; v < variants; v++)
-                    {
-                        GeneratorContext ctx = new GeneratorContext
-                        {
-                            Template = t,
-                            Dimension = ls.Suite.Dimension,
-                            Variant = v,
-                            Seed = seed,
-                            Random = SeededRandom.From(seed, ls.Suite.Id, t.Id, v.ToString(CultureInfo.InvariantCulture)),
-                            MaxContextTokens = maxContextTokens,
-                            Phrases = loaded.Phrases,
-                            Fixtures = ls.Fixtures,
-                            SuitePath = ls.Path,
-                            Corpora = loaded.Corpora
-                        };
-                        List<CaseInstance> generated;
-                        try
-                        {
-                            generated = generator.Generate(ctx);
-                        }
-                        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is KeyNotFoundException || ex is IndexOutOfRangeException)
-                        {
-                            throw new SuiteValidationException("Generator '" + (t.Generator ?? "literal") + "' failed for template '" + t.Id + "' variant " + v + ": " + ex.Message, ex);
-                        }
-                        foreach (CaseInstance c in generated)
-                        {
-                            if (String.IsNullOrEmpty(c.Dimension)) c.Dimension = ls.Suite.Dimension;
-                            if (String.IsNullOrEmpty(c.SubDimension)) c.SubDimension = t.SubDimension;
-                            if (String.IsNullOrEmpty(c.TemplateId)) c.TemplateId = t.Id;
-                            if (c.Sessions.Count < 1 || c.Sessions.Any(s => s.Turns.Count < 1)) throw new SuiteValidationException("Case '" + c.CaseId + "' has no sessions or a session with no turns.");
-                            if (c.Graders.Count < 1) throw new SuiteValidationException("Case '" + c.CaseId + "' has no graders.");
-                            if (!ids.Add(c.CaseId)) throw new SuiteValidationException("Case id '" + c.CaseId + "' is generated more than once.");
-                            cases.Add(c);
-                        }
-                    }
+                    if (wanted.Contains(t.Id)) ret.Add(new TemplateRef(ls, t));
                 }
             }
-            return cases;
+            return ret;
+        }
+
+        private List<CaseInstance> GenerateVariant(LoadedSuites loaded, TemplateRef r, int v, int seed, int maxContextTokens, HashSet<string> ids)
+        {
+            LoadedSuite ls = r.Suite;
+            CaseTemplate t = r.Template;
+            ICaseGenerator generator = String.IsNullOrEmpty(t.Generator) ? _Literal : (Generators.Find(t.Generator) ?? throw new SuiteValidationException("Template '" + t.Id + "' names unknown generator '" + t.Generator + "'."));
+            GeneratorContext ctx = new GeneratorContext
+            {
+                Template = t,
+                Dimension = ls.Suite.Dimension,
+                Variant = v,
+                Seed = seed,
+                Random = SeededRandom.From(seed, ls.Suite.Id, t.Id, v.ToString(CultureInfo.InvariantCulture)),
+                MaxContextTokens = maxContextTokens,
+                Phrases = loaded.Phrases,
+                Fixtures = ls.Fixtures,
+                SuitePath = ls.Path,
+                Corpora = loaded.Corpora
+            };
+            List<CaseInstance> generated;
+            try
+            {
+                generated = generator.Generate(ctx);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is KeyNotFoundException || ex is IndexOutOfRangeException)
+            {
+                throw new SuiteValidationException("Generator '" + (t.Generator ?? "literal") + "' failed for template '" + t.Id + "' variant " + v + ": " + ex.Message, ex);
+            }
+            foreach (CaseInstance c in generated)
+            {
+                if (String.IsNullOrEmpty(c.Dimension)) c.Dimension = ls.Suite.Dimension;
+                if (String.IsNullOrEmpty(c.SubDimension)) c.SubDimension = t.SubDimension;
+                if (String.IsNullOrEmpty(c.TemplateId)) c.TemplateId = t.Id;
+                if (c.Sessions.Count < 1 || c.Sessions.Any(s => s.Turns.Count < 1)) throw new SuiteValidationException("Case '" + c.CaseId + "' has no sessions or a session with no turns.");
+                if (c.Graders.Count < 1) throw new SuiteValidationException("Case '" + c.CaseId + "' has no graders.");
+                if (!ids.Add(c.CaseId)) throw new SuiteValidationException("Case id '" + c.CaseId + "' is generated more than once.");
+            }
+            return generated;
         }
 
         /// <summary>
@@ -694,7 +858,9 @@ namespace Waffle
             report.Selection = new SelectionInfo { Requested = selection.Requested, Dimensions = selection.Dimensions, SubDimensions = selection.SubDimensions };
             report.Settings = new SettingsInfo
             {
-                Variants = request.Variants,
+                Variants = request.Variants ?? 0,
+                MinCasesPerDimension = request.Variants == null ? request.Targets.MinPerDimension : null,
+                MinCasesPerSubDimension = request.Variants == null ? request.Targets.MinPerSubDimension : null,
                 Trials = request.Trials,
                 Seed = seed,
                 BootstrapResamples = request.Scoring.BootstrapResamples,
@@ -790,7 +956,12 @@ namespace Waffle
         {
             if (requireSubject && request.Subject == null) throw new WaffleConfigurationException("EvaluationRequest.Subject is required.");
             if (request.Dimensions == null || request.Dimensions.Count < 1) throw new WaffleConfigurationException("EvaluationRequest.Dimensions is empty.");
-            Range(request.Variants, 1, 50, "Variants");
+            if (request.Variants != null) Range(request.Variants.Value, 1, 50, "Variants");
+            if (request.Targets == null) throw new WaffleConfigurationException("EvaluationRequest.Targets is required.");
+            Range(request.Targets.MinPerDimension, 1, 5000, "Targets.MinPerDimension");
+            Range(request.Targets.MinPerSubDimension, 0, 1000, "Targets.MinPerSubDimension");
+            Range(request.Targets.MaxVariantsPerTemplate, 1, 10000, "Targets.MaxVariantsPerTemplate");
+            Range(request.Targets.MaxRepeatsInARow, 1, 1000, "Targets.MaxRepeatsInARow");
             Range(request.Trials, 1, 50, "Trials");
             Range(request.Concurrency, 1, 64, "Concurrency");
             Range(request.MaxRetries, 0, 20, "MaxRetries");

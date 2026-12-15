@@ -966,6 +966,18 @@
         "variants": {
           "type": "integer"
         },
+        "minCasesPerDimension": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minCasesPerSubDimension": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "trials": {
           "type": "integer"
         },

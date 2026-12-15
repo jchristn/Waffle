@@ -64,7 +64,6 @@ namespace Example
                 {
                     Subject = subject,
                     Dimensions = new List<string> { "quick", "-grounding" },
-                    Variants = 3,
                     Trials = 3,
                     Seed = 1234,
                     Transcripts = TranscriptRetentionEnum.All
@@ -113,7 +112,9 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `Subject` | required for `RunAsync` | The model under test (`ISubject`). |
 | `Judge` | null | Judge for rubric checks (`IJudge`). Without one, rubric checks are not graded. |
 | `Dimensions` | `quick` | Presets, dimensions, sub-dimensions and template ids. A leading `-` excludes. Applied in order. |
-| `Variants`, `Trials` | 3, 3 | Variants per template and trials per case, 1 to 50 each. |
+| `Targets` | 60 per dimension | `CaseTargets`: `MinPerDimension` and `MinPerSubDimension` distinct applicable cases. `CaseTargets.ForDepth("quick" / "standard" / "thorough")` gives 40, 60 or 120 (and 30 per sub-dimension). See [SCORING.md](SCORING.md#case-targets). |
+| `Variants` | null | A fixed number of variants per template (1 to 50) instead of `Targets`; repeated cases are kept. |
+| `Trials` | 3 | Trials per case, 1 to 50. `CaseTargets.TrialsForDepth` gives 1, 3 or 5. |
 | `Seed` | null | Seed for every random choice. Null draws one; the report records it. |
 | `Sampling` | provider defaults | `Temperature`, `TopP`, `MaxTokens`, `ReasoningEffort`, `Seed`, sent with every request. |
 | `ToolMode` | `Auto` | `Auto`, `Native` or `Off`. `Off` makes tool cases not applicable. |
@@ -149,6 +150,7 @@ It is what `waffle run --dry-run` prints. `Subject` may be null, in which case e
 | `ApplicableCases`, `Trials` | Counts. |
 | `EstimatedRequests`, `EstimatedInputTokens`, `EstimatedOutputTokens` | Estimates from the reference responses, at four characters per token. |
 | `EstimatedCostUsd` | Set when `Pricing` is set. |
+| `Warnings` | A line for each dimension or sub-dimension whose templates cannot reach the case target. |
 
 Use the same `Seed` for `PlanAsync` and `RunAsync` to plan exactly the cases that will run.
 
@@ -273,8 +275,9 @@ namespace Example
 | `CompareAsync(baseline, candidate, options, token)` | Paired, significance-tested comparison by case id. `ComparisonOptions`: `Tolerance` (0.02; smaller drops are never a regression), `BootstrapResamples` (2000), `Seed` (1234), `AllowPartial` (false; when true, cases present in only one report are listed instead of failing). The result has per-dimension and per-sub-dimension deltas with intervals, and `Regression`. See [SCORING.md](SCORING.md#comparison). |
 | `ReplayAsync(report, judge, token)` | Re-grades the stored transcripts with the evaluator's current graders and checkers, without calling the model, and returns a new report. Needs a report written with `Transcripts = All`. Suites are reloaded from the built-in set and from the folder paths recorded in the report. |
 | `ReplayAsync(report, judge, suiteSources, token)` | The same, also loading suites from the given `ISuiteSource` list, for runs that used `EvaluationRequest.SuiteSources`. |
-| `ValidateSuitesAsync(directory, token)` | Loads a suite folder (null for the built-in suites), generates three variants per template and plays every reference through its own checks. Returns a `SuiteValidationResult` with `Valid`, counts and `Errors`. See [CASE_FORMAT.md](CASE_FORMAT.md#validation). |
+| `ValidateSuitesAsync(directory, token)` | Loads a suite folder (null for the built-in suites), generates the cases of a thorough run and plays every reference through its own checks. Returns a `SuiteValidationResult` with `Valid`, counts, `Errors` and `Warnings` (dimensions that run out of distinct cases). See [CASE_FORMAT.md](CASE_FORMAT.md#validation). |
 | `LoadSuitesAsync(request, token)` | Loads and structurally validates the suites a request would use. Throws `SuiteValidationException` listing every error. |
+| `GenerateCases(loaded, selection, targets, seed, maxContextTokens, counts)` | Generates cases up to `CaseTargets`, counting only cases for which `counts` returns true (null counts all), and returns a `CaseGeneration` with `Cases`, `Warnings`, `VariantsPerTemplate` and `RepeatsSkipped`. Overloads take a fixed variant count, or the variants to generate per template id. |
 | `SelfTestAsync(cases, phrases, token)` | Plays the references of the given cases through the graders; use it for suites that come from an `ISuiteSource`. |
 | `CalibrateJudgeAsync(judge, labels, token)` | Grades human-labeled verdicts with a judge and reports Cohen's kappa. See [JUDGING.md](JUDGING.md#calibration). |
 

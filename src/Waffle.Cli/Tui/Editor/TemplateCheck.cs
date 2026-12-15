@@ -24,6 +24,16 @@ namespace Waffle.Cli.Tui.Editor
         /// </summary>
         public const int Variants = 3;
 
+        /// <summary>
+        /// Distinct cases a template should be able to give before the check warns that it repeats.
+        /// </summary>
+        public const int VarietyTarget = 30;
+
+        /// <summary>
+        /// Distinct cases the template can give, up to VarietyTarget; 0 before the variety check runs.
+        /// </summary>
+        public int DistinctCases { get; set; } = 0;
+
         private static readonly Regex _Quoted = new Regex("'([^']+)'", RegexOptions.CultureInvariant);
         private static readonly Regex _Placeholder = new Regex("\\{\\{\\s*([A-Za-z0-9_]+)\\s*\\}\\}", RegexOptions.CultureInvariant);
         private static readonly Regex _Word = new Regex("[A-Za-z][A-Za-z0-9_]{2,}", RegexOptions.CultureInvariant);
@@ -183,6 +193,27 @@ namespace Waffle.Cli.Tui.Editor
                 selfTest = new List<string> { "the self-test failed: " + e.Message };
             }
             foreach (string error in selfTest) check.Add("self-test", error.StartsWith("self-test: ", StringComparison.Ordinal) ? error.Substring(11) : error, text, check.TemplateId);
+
+            // 4. Variety: a run skips repeated cases, so a template that cannot vary adds only a few cases.
+            try
+            {
+                CaseGeneration variety = evaluator.GenerateCases(load.Suites, selection, new CaseTargets { MinPerDimension = VarietyTarget, MaxVariantsPerTemplate = 200 }, seed, Int32.MaxValue, null);
+                check.DistinctCases = variety.Cases.Count;
+                if (variety.Cases.Count < VarietyTarget)
+                {
+                    check.Problems.Add(new TemplateProblem
+                    {
+                        Scope = "variety",
+                        Message = "Only " + variety.Cases.Count + " distinct " + (variety.Cases.Count == 1 ? "case" : "cases") + " can be generated; after that the variants repeat. "
+                            + "A run skips repeated cases, so this template adds at most that many to its dimension's case target. "
+                            + "Vary it with {{parameters}} (pick or range), paraphrases, or generator options."
+                    });
+                }
+            }
+            catch (Exception e) when (!(e is OperationCanceledException))
+            {
+                check.DistinctCases = 0;
+            }
 
             CasePreview preview = new CasePreview { TemplateId = template.Id, Seed = seed, Variant = variant };
             preview.Cases = cases.Where(c => c.Variant == variant).ToList();

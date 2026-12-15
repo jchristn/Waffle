@@ -106,8 +106,10 @@ These options are shared by `run`, `check` and `profile save`.
 | Option | Default | Meaning |
 |---|---|---|
 | `--dimensions <list>` | `quick` | Comma-separated dimensions, sub-dimensions, template ids and presets (`full`, `quick`, `agent`, `integrity`); `-name` excludes. Repeatable; items apply in order. |
-| `--depth quick\|standard\|thorough` | `standard` (or the settings default) | Sets variants and trials: 1 and 1, 3 and 3, 5 and 5. |
-| `--variants <n>` | from depth | Variants per template, 1 to 50. Overrides depth. |
+| `--depth quick\|standard\|thorough` | `standard` (or the settings default) | Sets the case targets and trials: at least 40 cases per dimension and 1 trial, 60 and 3, or 120 (and 30 per sub-dimension) and 5. Every depth gives each dimension enough cases for a `High` confidence label. See [SCORING.md](SCORING.md#case-targets). |
+| `--cases <n>` | from depth | Minimum distinct applicable cases per dimension, 1 to 5000. Overrides depth. |
+| `--sub-cases <n>` | from depth | Minimum distinct applicable cases per sub-dimension, 0 to 1000. Overrides depth. |
+| `--variants <n>` | case targets | Give every template exactly n variants (1 to 50) instead of generating up to the case targets; repeated cases are kept. Cannot be combined with `--cases` or `--sub-cases`. |
 | `--trials <n>` | from depth | Trials per case, 1 to 50. Overrides depth. |
 | `--seed <n>` | random, recorded | Seed for every random choice. Also sent to providers that accept a sampling seed. |
 | `--temperature <t>` | provider default | 0 to 2. |
@@ -156,7 +158,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--redact-endpoint` | off | Replace the host of the subject and judge endpoints with `***` everywhere in the reports, including the recorded command line. |
 | `--fail-under <id=score,...>` | none | Exit 1 when a listed dimension, sub-dimension or `overall` scores below its threshold (0 to 1). An id that was not evaluated counts as missed. Repeatable. |
 | `--suite-dir <dir>` | none | Extra suites, repeatable (holdout cases). |
-| `--dry-run` | off | Print the case count, context limit, request estimate, token estimate and cost estimate to stdout, then exit 0. Sends no requests to the model (for a harness subject the harness is run once with `--version` to record its version; no episode starts). |
+| `--dry-run` | off | Print the case count, the case target and the dimension with the fewest cases, context limit, request estimate, token estimate and cost estimate to stdout, plus a warning for any dimension whose templates cannot reach the target, then exit 0. Sends no requests to the model (for a harness subject the harness is run once with `--version` to record its version; no episode starts). |
 | `--quiet` | off | No progress or summary on stderr. |
 | `--no-color` | off | No ANSI colors. Colors are also off when stderr is redirected or `NO_COLOR` is set. |
 | `--log-file <file>` | none | Debug log through SyslogLogging. Secrets are redacted. |
@@ -177,6 +179,18 @@ stderr, followed by strengths, weaknesses, warnings and the paths of any files w
 │ overall      │  0.76 │ █████████▏░░ │ 0.64 to 0.85 │    18 │            │
 ╰──────────────┴───────┴──────────────┴──────────────┴───────┴────────────╯
 ```
+
+Cases counts cases (a template variant), not trials; each case runs `--trials` times. Confidence says how far the
+score can be trusted, not how good it is: `High` needs at least 30 cases and a 95% interval no wider than plus or minus
+0.08, `Medium` at least 20 cases and plus or minus 0.15, and `Low` is anything less (`Insufficient` means under 5
+graded cases or too many errors). Every depth generates at least 40 cases per dimension, so the case count does not
+hold a label back; a label below `High` then comes from a wide interval (the model is inconsistent on that dimension),
+errors, or an uncalibrated judge. The report's JSON lists the reasons for each label, for example
+`indicative: 18 cases (Medium needs 20)`. A `Strong:` line is a dimension or sub-dimension that scored 0.90 or more with
+`Medium` or `High` confidence; a `Weak:` line one that scored 0.60 or less. Low-confidence results are never listed,
+however high or low they score. "N of M cases fully compliant" counts cases where every trial passed every check, so
+it can be lower than the score suggests: the score gives partial credit. See [SCORING.md](SCORING.md#confidence-labels).
+The summary ends with a blank line.
 
 The table is drawn with TUIKit. On a color terminal the bar is green at 0.90 and above, red at 0.60 and below and
 yellow between, and the confidence label is colored as in the TUI. When the output encoding cannot show box drawing

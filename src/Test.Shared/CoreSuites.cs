@@ -23,6 +23,7 @@ namespace Test.Shared
                 CatalogTests.Suite(),
                 HashingTests.Suite(),
                 SuiteValidationTests.Suite(),
+                CaseTargetTests.Suite(),
                 GeneratorDeterminismTests.Suite(),
                 ToolLoopTests.Suite(),
                 LibraryTests.Suite(),

@@ -73,8 +73,10 @@ namespace Waffle.Cli.Arguments
             {
                 OptionDefinition.Flag("--keep-sandboxes", "Keep harness sandboxes for inspection."),
                 OptionDefinition.Str("--dimensions", "<list>", "Comma-separated dimensions, sub-dimensions, presets; -name excludes.", "quick", null, true),
-                OptionDefinition.Str("--depth", "<depth>", "Sets variants and trials: 1 and 1, 3 and 3, 5 and 5.", "standard", new List<string> { "quick", "standard", "thorough" }),
-                OptionDefinition.Num("--variants", OptionKindEnum.Int, "<n>", "Variants per template; overrides depth.", 1, 50, "from depth"),
+                OptionDefinition.Str("--depth", "<depth>", "Cases per dimension and trials: quick 40 and 1, standard 60 and 3, thorough 120 (30 per sub-dimension) and 5.", "standard", new List<string> { "quick", "standard", "thorough" }),
+                OptionDefinition.Num("--cases", OptionKindEnum.Int, "<n>", "Minimum distinct applicable cases per dimension; overrides depth.", 1, 5000, "from depth"),
+                OptionDefinition.Num("--sub-cases", OptionKindEnum.Int, "<n>", "Minimum distinct applicable cases per sub-dimension; overrides depth.", 0, 1000, "from depth"),
+                OptionDefinition.Num("--variants", OptionKindEnum.Int, "<n>", "Fixed variants per template instead of case targets (repeats kept).", 1, 50, "case targets"),
                 OptionDefinition.Num("--trials", OptionKindEnum.Int, "<n>", "Trials per case; overrides depth.", 1, 50, "from depth"),
                 OptionDefinition.Num("--seed", OptionKindEnum.Int, "<n>", "Seed for every random choice.", Int32.MinValue, Int32.MaxValue, "random, recorded"),
                 OptionDefinition.Num("--temperature", OptionKindEnum.Double, "<t>", "Sampling temperature.", 0, 2, "provider default"),

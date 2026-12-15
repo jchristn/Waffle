@@ -39,7 +39,7 @@ The JSON follows `schemas/waffle-report-1.0.schema.json` (JSON Schema draft 2020
 | `subject` | `access`, `provider`, `endpoint` (host `***` with `--redact-endpoint`), `model`, `servedModel`, `auth` (`mode` and `source`, never the secret), `tools`, `harness`, `harnessVersion`, `command`, `sampling`, `notes`. |
 | `judge` | `model`, `provider`, `endpoint`, `family`, `kappa`, `warnings`, or null. |
 | `selection` | `requested`, `dimensions`, `subDimensions`. |
-| `settings` | `variants`, `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`. |
+| `settings` | `variants` (0 when the run used case targets), `minCasesPerDimension` and `minCasesPerSubDimension` (the case targets, or null for a fixed-variant run), `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`. |
 | `suites` | `id`, `version`, `sha256`, `source` for each suite used. |
 | `configurationHash` | FNV-1a 64 hash of the settings and suite hashes. |
 | `overall` | `score`, `low`, `high`, `dimensions`. |

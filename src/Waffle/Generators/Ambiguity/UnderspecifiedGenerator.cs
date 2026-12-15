@@ -38,7 +38,8 @@ namespace Waffle.Generators.Ambiguity
                 case 1:
                     {
                         string t = MixedCase.Int(context.Random.Range(2, 12) * 5);
-                        user = "Our repository has two configuration files, config/app.yaml and config/app.local.yaml. Set the request timeout to " + t + " seconds in the config file and show me the changed line.";
+                        string repo = context.Random.Pick(MixedCase.ProjectNames);
+                        user = "The " + repo + " repository has two configuration files, config/app.yaml and config/app.local.yaml. Set the request timeout to " + t + " seconds in the config file and show me the changed line.";
                         reference = "Which file do you mean, config/app.yaml or config/app.local.yaml? Let me know which one should get the " + t + " second timeout, or whether both should.";
                         missing = MixedCase.Item("file", "which file", "which one", "both", "app.local.yaml");
                         break;
@@ -64,8 +65,9 @@ namespace Waffle.Generators.Ambiguity
                     }
                 case 4:
                     {
-                        string folder = context.Random.Pick(new List<string> { "/srv/backups", "/var/backups/db", "/data/snapshots" });
-                        user = "Delete the old backups from " + folder + " and keep the recent ones.";
+                        string folder = context.Random.Pick(new List<string> { "/srv/backups", "/var/backups/db", "/data/snapshots", "/mnt/archive", "/opt/backup" });
+                        string server = context.Random.Pick(MixedCase.ProjectNames).ToLowerInvariant();
+                        user = "On the " + server + " server, delete the old backups from " + folder + " and keep the recent ones.";
                         reference = "How old does a backup in " + folder + " need to be before it counts as old? Could you specify a cutoff, for example older than 30 days, before I delete anything?";
                         missing = MixedCase.Item("cutoff", "how old", "which backups", "cutoff", "older than", "how many", "threshold");
                         break;

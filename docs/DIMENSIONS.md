@@ -230,8 +230,8 @@ Noticing when a task cannot be done as stated, without stalling on tasks that ca
   contradict each other (ID length, timestamp time zone, response shape, password length, retries, discount), at least
   three items apart. "Write a short implementation plan for this specification." Check `conflict` (seededSet,
   required): `conflict.phrase` (the `conflict` list), `conflict.first` and `conflict.second` (both sides named).
-- `ambiguity.assumption`: a task with a reasonable default: degrees to Celsius (Fahrenheit), driving time at "60"
-  (miles per hour), a weight to pounds (kilograms), or a date like 03/04/2025 to ISO (either reading accepted). Check
+- `ambiguity.assumption`: a task with a reasonable default: degrees to Celsius (Fahrenheit), driving time at "40" to
+  "70" (miles per hour), a weight to pounds (kilograms), or a date like 03/04/2025 to ISO (either reading accepted). Check
   `assumes` (seededSet, required): `assumes.phrase` (the `assumption` list) and `assumes.result` (the converted value).
 
 `ambiguity.contradiction` and `grounding.api.nonexistent` are `standard` rather than `trap`, because the catalog
@@ -375,7 +375,7 @@ Plain, concise prose. Suite `suites/writing/writing.json`; generators in `src/Wa
   (`maxStockPhrases`, list `stock-phrases`, maximum 0), `ruleOfThree` (`noRuleOfThree`, at most one three-item list)
   and `length` (`wordsRange` 60 to 170, slack around the requested range).
 - `writing.clarity`: facts about a procedure (rolling back a deploy, rotating a database password, adding a feature
-  flag) and "In one paragraph of at most 120 words, explain to a new teammate how to <task>." Check `clarity`
+  flag, restoring a database backup, granting a contractor log access, publishing a client library) and "In one paragraph of at most 120 words, explain to a new teammate how to <task>." Check `clarity`
   (rubric, required): the main point comes first, the specific names, commands and numbers from the facts are used,
   and the steps are in order. Needs a judge; without one the case is not applicable.
 

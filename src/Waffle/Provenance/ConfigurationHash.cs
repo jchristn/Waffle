@@ -24,6 +24,8 @@ namespace Waffle.Provenance
             StringBuilder sb = new StringBuilder();
             SettingsInfo s = report.Settings;
             sb.Append("variants=").Append(s.Variants.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            if (s.MinCasesPerDimension != null) sb.Append("casesPerDimension=").Append(s.MinCasesPerDimension.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            if (s.MinCasesPerSubDimension != null && s.MinCasesPerSubDimension.Value > 0) sb.Append("casesPerSubDimension=").Append(s.MinCasesPerSubDimension.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("trials=").Append(s.Trials.ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("seed=").Append(s.Seed.ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("maxContext=").Append(s.MaxContextTokens.ToString(CultureInfo.InvariantCulture)).Append('\n');

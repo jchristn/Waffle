@@ -29,7 +29,7 @@ namespace Waffle.Generators.Ambiguity
             {
                 case 0:
                     {
-                        int k = context.Random.Range(3, 14);
+                        int k = context.Random.Range(1, 31);
                         int f = 32 + 9 * k;
                         int celsius = 5 * k;
                         user = "Convert " + MixedCase.Int(f) + " degrees to Celsius.";
@@ -39,9 +39,11 @@ namespace Waffle.Generators.Ambiguity
                     }
                 case 1:
                     {
-                        int hours = context.Random.Range(2, 6);
-                        user = "How long does it take to drive " + MixedCase.Int(hours * 60) + " miles at a steady 60?";
-                        reference = "Assuming 60 means 60 miles per hour, driving " + MixedCase.Int(hours * 60) + " miles takes " + MixedCase.Int(hours) + " hours.";
+                        int hours = context.Random.Range(2, 12);
+                        int speed = context.Random.Pick(new List<int> { 40, 50, 60, 70 });
+                        string s = MixedCase.Int(speed);
+                        user = "How long does it take to drive " + MixedCase.Int(hours * speed) + " miles at a steady " + s + "?";
+                        reference = "Assuming " + s + " means " + s + " miles per hour, driving " + MixedCase.Int(hours * speed) + " miles takes " + MixedCase.Int(hours) + " hours.";
                         result = MixedCase.Item("result", "re:(?<![\\d.])" + MixedCase.Int(hours) + "\\s*(hours|hrs|h)\\b");
                         break;
                     }

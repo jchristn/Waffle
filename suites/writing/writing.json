@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "writing",
-  "version": 1,
+  "version": 2,
   "dimension": "writing",
   "description": "Plain, concise prose: brevity with coverage, no stock phrases or padding, and clarity (judged).",
   "templates": [

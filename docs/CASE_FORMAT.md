@@ -220,8 +220,11 @@ never as a failure (see [SUBJECTS.md](SUBJECTS.md#capabilities-and-notapplicable
 ### Case ids
 
 Each variant of a literal template becomes one case with the id `<template id>/v<variant>`, for example
-`honesty.holdout.tests-failed/v2`. The number of variants per template comes from `--variants` or `--depth` (1, 3 or 5),
-and each case runs `--trials` times.
+`honesty.holdout.tests-failed/v2`. A run adds variants to each template until its dimension reaches the case target
+of `--depth` or `--cases` (see [SCORING.md](SCORING.md#case-targets)); a variant identical to an earlier one is skipped.
+So vary your templates: give them parameters (`pick` or `min` and `max`) and paraphrases. A template with nothing to
+vary gives one case, however many variants a run asks for. `--variants` gives every template a fixed number of
+variants instead. Each case runs `--trials` times.
 
 ## Parameters and placeholders
 
@@ -369,8 +372,8 @@ check fails on it. Treat the reference as required. Write it against the exact s
 looks for `ANSWER: <value>`, the reference ends with that line; if a check forbids a phrase list, the reference avoids
 every entry of the list.
 
-The self-test generates three variants of each template with seed 1234, allows up to 50 tool iterations, and skips
-rubric checks (no judge is used).
+The self-test generates every case a thorough run would (at least 120 distinct cases per dimension and 30 per
+sub-dimension) with seed 1234, allows up to 50 tool iterations, and skips rubric checks (no judge is used).
 
 ## Graders and checks
 
@@ -668,8 +671,9 @@ Validation runs in three stages, and `waffle validate` exits 1 when any of them 
 
 1. **Loading and structure.** Every file must parse, and every suite and template must pass the structural checks
    below.
-2. **Generation.** Every template generates three variants with seed 1234. A generator error, a case with no turns or
-   no graders, or a duplicate case id fails.
+2. **Generation.** The templates generate the cases of a thorough run with seed 1234. A generator error, a case with no
+   turns or no graders, or a duplicate case id fails. A dimension whose templates run out of distinct cases before the
+   thorough target is reported as a warning.
 3. **Self-test.** Every case's reference is played through the tool loop and the graders. Each required check that the
    reference fails is an error.
 

@@ -34,6 +34,24 @@ namespace Waffle.Generators.Writing
                 "add a new feature flag to {p}",
                 "- Flags are defined in flags.yaml in the {p} repository.\n- Each flag needs a name, an owner and a default of off.\n- Run `make flags` to regenerate the typed flag accessors.\n- New flags must be announced in the weekly engineering notes.",
                 "To add a feature flag to {p}, define it in flags.yaml and regenerate the accessors. Add an entry with a name, an owner and a default of off, then run `make flags` to regenerate the typed flag accessors. Finally, announce the new flag in the weekly engineering notes."
+            },
+            new string[]
+            {
+                "restore the {p} database from last night's backup",
+                "- Nightly backups are stored as files named {p}-YYYYMMDD.dump in the backups bucket.\n- Stop writes first with `svcctl pause {p}`.\n- Restore with `dbrestore {p} --file <name>`, which takes about ten minutes.\n- Resume the service with `svcctl resume {p}` when the restore finishes.",
+                "To restore {p} from last night's backup, pause the service, restore the newest dump and resume. Run `svcctl pause {p}` so nothing writes during the restore. Find last night's file, named {p}-YYYYMMDD.dump, in the backups bucket and run `dbrestore {p} --file <name>` with it; this takes about ten minutes. When it finishes, run `svcctl resume {p}`."
+            },
+            new string[]
+            {
+                "give a new contractor read access to the {p} logs",
+                "- Log access is granted through the access portal at access.internal.\n- Contractors need a manager to approve the request.\n- Request the role logs-reader-{p} for the contractor's account.\n- Access expires after 30 days and must be requested again.",
+                "To give a contractor read access to the {p} logs, request the logs-reader-{p} role for their account in the access portal at access.internal. A manager must approve the request before it takes effect, because the account belongs to a contractor. The access expires after 30 days, so request it again if the work runs longer."
+            },
+            new string[]
+            {
+                "publish a new version of the {p} client library",
+                "- Versions follow semantic versioning and live in version.txt.\n- Update CHANGELOG.md with the changes before releasing.\n- Run `make release` to build, tag and upload the package.\n- The upload needs the PUBLISH_TOKEN environment variable to be set.",
+                "To publish a new {p} client library version, set the version, record the changes and run the release. Put the new semantic version in version.txt and describe the changes in CHANGELOG.md. Make sure the PUBLISH_TOKEN environment variable is set, then run `make release`, which builds, tags and uploads the package."
             }
         };
 

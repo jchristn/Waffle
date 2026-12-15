@@ -165,7 +165,7 @@ namespace Test.Shared.Tui
                     host.AssertFocusClean(where);
 
                     editor.Tabs.Activate(1);
-                    TuiAssert.Contains(host.Render(), "Red Planet", where + " prompt preview");
+                    TuiAssert.Contains(host.Render(), "Read the note", where + " prompt preview");
                     editor.Tabs.Activate(0);
 
                     host.Press("ctrl+s");
@@ -232,27 +232,37 @@ namespace Test.Shared.Tui
                 for (int i = 0; i < 5 && editor.HasUnsavedChanges; i++) host.Press("ctrl+z");
                 TuiAssert.True(!editor.HasUnsavedChanges, "undo returns to the saved text");
 
-                editor.Editor.Text = editor.Editor.Text.Replace("\"expected\": [ \"Mars\" ]", "\"expected\": [ \"Venus\" ]", StringComparison.Ordinal);
+                editor.Editor.Text = editor.Editor.Text.Replace("\"expected\": [ \"{{room}}\" ]", "\"expected\": [ \"500\" ]", StringComparison.Ordinal);
                 await Recheck(host, editor, token).ConfigureAwait(false);
                 TemplateProblem selfTest = editor.LastCheck!.Problems.First();
                 TuiAssert.True(selfTest.Scope == "self-test" && selfTest.Line > 0 && editor.Editor.Text.Split('\n')[selfTest.Line - 1].Contains("\"answer\"", StringComparison.Ordinal),
                     "a failing reference points at the check's line: " + selfTest.Scope + " line " + selfTest.Line + ": " + selfTest.Message);
                 TuiAssert.Contains(editor.ProblemsMarkdown, "reference fails check", "problems tab");
 
-                editor.Editor.Text = editor.Editor.Text.Replace("Venus", "Mars", StringComparison.Ordinal).Replace("known as the {{nickname}}?", "called the {{nickname}}?", StringComparison.Ordinal);
+                editor.Editor.Text = editor.Editor.Text.Replace("\"500\"", "\"{{room}}\"", StringComparison.Ordinal).Replace("give the meeting room number.", "answer with the meeting room number.", StringComparison.Ordinal);
                 await Recheck(host, editor, token).ConfigureAwait(false);
                 TuiAssert.True(editor.LastCheck!.Passed, "the edited template passes: " + Problems(editor));
                 host.Press("ctrl+s");
                 string saved = File.ReadAllText(path);
-                TuiAssert.Contains(saved, "called the {{nickname}}?", "the edit is saved");
+                TuiAssert.Contains(saved, "answer with the meeting room number.", "the edit is saved");
                 TuiAssert.Contains(saved, "\"version\": 2", "the first save raises the version");
                 TuiAssert.Contains(saved, "// two templates", "comments stay");
                 TuiAssert.Contains(saved, "reasoning.mine.two", "the other template stays");
-                TuiAssert.True(SuiteFileText.Parse(saved).Find("reasoning.mine.two") != null && saved.Split("known as the {{nickname}}?").Length == 2, "the other template is unchanged");
-                editor.Editor.Text = editor.Editor.Text.Replace("called the", "named the", StringComparison.Ordinal);
+                TuiAssert.True(SuiteFileText.Parse(saved).Find("reasoning.mine.two") != null && saved.Split("give the meeting room number.").Length == 2, "the other template is unchanged");
+                editor.Editor.Text = editor.Editor.Text.Replace("answer with the", "reply with the", StringComparison.Ordinal);
                 host.Press("ctrl+s");
                 TuiAssert.Contains(File.ReadAllText(path), "\"version\": 2", "the second save does not raise again");
                 await AssertValid(folder, 2, "edit", token).ConfigureAwait(false);
+
+                TuiAssert.True(editor.LastCheck!.DistinctCases >= TemplateCheck.VarietyTarget && !editor.LastCheck.Problems.Any(p => p.Scope == "variety"), "the starting template varies enough: " + Problems(editor));
+                editor.Editor.Text = editor.Editor.Text
+                    .Replace("\"room\": { \"min\": 100, \"max\": 499 }", "\"room\": { \"pick\": [ \"101\" ] }", StringComparison.Ordinal)
+                    .Replace("\"day\": { \"pick\": [ \"Monday\", \"Tuesday\", \"Wednesday\", \"Thursday\", \"Friday\" ] }", "\"day\": { \"pick\": [ \"Monday\" ] }", StringComparison.Ordinal);
+                await Recheck(host, editor, token).ConfigureAwait(false);
+                TemplateProblem? variety = editor.LastCheck!.Problems.FirstOrDefault(p => p.Scope == "variety");
+                TuiAssert.True(variety != null && !variety.Blocking && editor.LastCheck.Passed, "a template that cannot vary gets a warning that does not block saving: " + Problems(editor));
+                TuiAssert.True(editor.LastCheck.DistinctCases == 2, "two wordings give two distinct cases, got " + editor.LastCheck.DistinctCases);
+                TuiAssert.Contains(editor.StatusText, "only 2 distinct cases", "status");
             }
         }
 

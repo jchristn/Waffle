@@ -68,6 +68,20 @@ namespace Test.Shared.Cli
                     CliHarness.Assert(color.Contains("\u001b[") && color.Contains("\u2588"), "Expected colors and block bars.");
                     return Task.CompletedTask;
                 }, null),
+                Case("SummaryStrengths", "The summary shows each strength and weakness label once and ends with a blank line", ct =>
+                {
+                    EvaluationReport report = ReportSamples.Make("m", new List<double> { 1, 0.5 });
+                    report.Strengths.Add("Strong: output. 24 of 24 cases fully compliant (Medium).");
+                    report.Weaknesses.Add("Weak: grounding. Score 0.42; 3 of 15 cases fully compliant (Medium).");
+                    report.Weaknesses.Add("writing: an older report without the label");
+                    string text = SummaryTable.Render(report, new ConsoleStyle(false), new TableRenderOptions { Unicode = false });
+                    CliHarness.Assert(!text.Contains("Strong: Strong:") && !text.Contains("Weak: Weak:"), "Labels must not repeat: " + text);
+                    CliHarness.Assert(text.Contains("Strong: output. 24 of 24") && text.Contains("Weak: grounding.") && text.Contains("Weak: writing: an older"), "Expected one label per line: " + text);
+                    CliHarness.Assert(text.EndsWith("\n\n", StringComparison.Ordinal) || text.EndsWith("\r\n\r\n", StringComparison.Ordinal), "Expected a blank line at the end.");
+                    string color = SummaryTable.Render(report, new ConsoleStyle(true), new TableRenderOptions { Color = true });
+                    CliHarness.Assert(!System.Text.RegularExpressions.Regex.Replace(color, "\u001b\\[[0-9;]*m", "").Contains("Strong: Strong:"), "Labels must not repeat in color.");
+                    return Task.CompletedTask;
+                }, null),
                 Case("NoArgsRedirected", "No arguments when redirected prints usage to stderr and exits 2", async ct =>
                 {
                     CliRunResult r = await CliHarness.RunAsync(new string[0], null, ct).ConfigureAwait(false);

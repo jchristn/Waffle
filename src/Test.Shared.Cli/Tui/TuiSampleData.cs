@@ -33,8 +33,8 @@ namespace Test.Shared.Tui
             r.Selection = new SelectionInfo { Requested = "quick", Dimensions = new List<string> { "instructions", "context" } };
             r.Settings = new SettingsInfo { Seed = 1234, Label = "nightly" };
             r.Overall = new OverallResult { Score = 0.81, Low = 0.77, High = 0.85, Dimensions = 2 };
-            r.Strengths.Add("context.needle: 9 of 9 cases fully compliant (High)");
-            r.Weaknesses.Add("instructions.capacity: compliance falls below 0.9 at 20 rules");
+            r.Strengths.Add("Strong: context.needle. 9 of 9 cases fully compliant (High).");
+            r.Weaknesses.Add("Weak: instructions.capacity. 20 rules: 9 of 15 trials fully compliant; compliance falls below 0.9 at 20 rules.");
             r.Usage = new UsageSummary { InputTokens = 1820331, OutputTokens = 211904, Requests = 612, Retries = 3 };
             r.Provenance = new ProvenanceInfo { Machine = "test-mac", Os = "macOS", Cpu = "arm64, 16 cores", Runtime = ".NET 10", CommandLine = "waffle run --model qwen-test --api-key ***" };
 

@@ -117,21 +117,27 @@ namespace Test.Shared.Cli
                     CliHarness.ExpectExit(r, 2);
                     CliHarness.Assert(r.Stderr.Contains("at most 50"), "Expected the bound in the message.");
                 }),
-                Case("DepthMapping", "--depth sets variants and trials", ct =>
+                Case("DepthMapping", "--depth sets the case targets and trials", ct =>
                 {
-                    CheckDepth("quick", 1);
-                    CheckDepth("standard", 3);
-                    CheckDepth("thorough", 5);
+                    CheckDepth("quick", 40, 0, 1);
+                    CheckDepth("standard", 60, 0, 3);
+                    CheckDepth("thorough", 120, 30, 5);
                     EvaluationRequest def = RunOptionsMapper.ToRequest(RunOptionsMapper.ParseRun(new[] { "--model", "m" }), null);
-                    CliHarness.Assert(def.Variants == 3 && def.Trials == 3, "Default depth must be standard.");
+                    CliHarness.Assert(def.Variants == null && def.Targets.MinPerDimension == 60 && def.Trials == 3, "Default depth must be standard.");
                     return Task.CompletedTask;
                 }),
-                Case("TrialsOverrideDepth", "Explicit --trials and --variants override depth", ct =>
+                Case("TrialsOverrideDepth", "Explicit --trials, --cases, --sub-cases and --variants override depth", ct =>
                 {
                     EvaluationRequest r = RunOptionsMapper.ToRequest(RunOptionsMapper.ParseRun(new[] { "--model", "m", "--depth", "thorough", "--trials", "2" }), null);
-                    CliHarness.Assert(r.Trials == 2 && r.Variants == 5, "Expected trials 2 and variants 5.");
+                    CliHarness.Assert(r.Trials == 2 && r.Variants == null && r.Targets.MinPerDimension == 120, "Expected trials 2 and the thorough targets.");
                     r = RunOptionsMapper.ToRequest(RunOptionsMapper.ParseRun(new[] { "--model", "m", "--depth", "quick", "--variants", "7" }), null);
                     CliHarness.Assert(r.Trials == 1 && r.Variants == 7, "Expected trials 1 and variants 7.");
+                    r = RunOptionsMapper.ToRequest(RunOptionsMapper.ParseRun(new[] { "--model", "m", "--cases", "90", "--sub-cases", "12" }), null);
+                    CliHarness.Assert(r.Variants == null && r.Targets.MinPerDimension == 90 && r.Targets.MinPerSubDimension == 12 && r.Trials == 3, "Expected 90 per dimension and 12 per sub-dimension.");
+                    bool refused = false;
+                    try { RunOptionsMapper.ToRequest(RunOptionsMapper.ParseRun(new[] { "--model", "m", "--variants", "3", "--cases", "90" }), null); }
+                    catch (CliUsageException) { refused = true; }
+                    CliHarness.Assert(refused, "--variants with --cases must be a usage error.");
                     return Task.CompletedTask;
                 }),
                 Case("RequestMapping", "Run options map onto the evaluation request", ct =>
@@ -226,10 +232,11 @@ namespace Test.Shared.Cli
             return SelectionParser.Parse(new List<string> { selection }, templates, dim, sub);
         }
 
-        private static void CheckDepth(string depth, int expected)
+        private static void CheckDepth(string depth, int perDimension, int perSubDimension, int trials)
         {
             EvaluationRequest r = RunOptionsMapper.ToRequest(RunOptionsMapper.ParseRun(new[] { "--model", "m", "--depth", depth }), null);
-            CliHarness.Assert(r.Variants == expected && r.Trials == expected, "Depth " + depth + " should give " + expected + ".");
+            CliHarness.Assert(r.Variants == null && r.Targets.MinPerDimension == perDimension && r.Targets.MinPerSubDimension == perSubDimension && r.Trials == trials,
+                "Depth " + depth + " should give " + perDimension + " cases per dimension, " + perSubDimension + " per sub-dimension and " + trials + " trials.");
         }
 
         private static string Below(OptionDefinition o)

@@ -4,6 +4,7 @@ namespace Waffle.Cli.Commands
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
+    using Waffle.Cases;
     using Waffle.Catalog;
     using Waffle.Cli.Arguments;
     using Waffle.Cli.Profiles;
@@ -164,7 +165,16 @@ namespace Waffle.Cli.Commands
 
             string depth = a.GetString("--depth") ?? (settings != null ? settings.DefaultDepth : "standard");
             int depthValue = DepthValue(depth);
-            r.Variants = a.GetInt("--variants") ?? depthValue;
+            CaseTargets targets = CaseTargets.ForDepth(depth);
+            int? variants = a.GetInt("--variants");
+            int? cases = a.GetInt("--cases");
+            int? subCases = a.GetInt("--sub-cases");
+            if (variants != null && (cases != null || subCases != null))
+                throw new CliUsageException("--variants sets a fixed number of variants per template and cannot be combined with --cases or --sub-cases.");
+            if (cases != null) targets.MinPerDimension = cases.Value;
+            if (subCases != null) targets.MinPerSubDimension = subCases.Value;
+            r.Variants = variants;
+            r.Targets = targets;
             r.Trials = a.GetInt("--trials") ?? depthValue;
             r.Seed = a.GetInt("--seed");
 
@@ -210,7 +220,7 @@ namespace Waffle.Cli.Commands
         }
 
         /// <summary>
-        /// Variants and trials for a depth.
+        /// Trials per case for a depth. The depth also sets the case targets (CaseTargets.ForDepth).
         /// </summary>
         /// <param name="depth">quick, standard or thorough.</param>
         /// <returns>1, 3 or 5.</returns>

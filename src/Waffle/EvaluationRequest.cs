@@ -1,6 +1,7 @@
 namespace Waffle
 {
     using System.Collections.Generic;
+    using Waffle.Cases;
     using Waffle.Judging;
     using Waffle.Reporting;
     using Waffle.Scoring;
@@ -28,9 +29,16 @@ namespace Waffle
         public List<string> Dimensions { get; set; } = new List<string> { "quick" };
 
         /// <summary>
-        /// Variants per template, 1 to 50. Default 3.
+        /// Fixed variants per template, 1 to 50, or null (the default) to generate cases up to Targets instead.
+        /// With a fixed count every template gets exactly that many variants and repeated cases are kept.
         /// </summary>
-        public int Variants { get; set; } = 3;
+        public int? Variants { get; set; } = null;
+
+        /// <summary>
+        /// Case targets used when Variants is null. Default: at least 60 distinct applicable cases per dimension
+        /// (the standard depth). See CaseTargets.ForDepth.
+        /// </summary>
+        public CaseTargets Targets { get; set; } = new CaseTargets();
 
         /// <summary>
         /// Trials per case, 1 to 50. Default 3.

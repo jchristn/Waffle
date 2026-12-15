@@ -91,7 +91,8 @@ across the latest reports and buttons for the common actions.
 ### New evaluation
 
 A wizard: Subject, Connection (an optional single tiny request that reports latency, the served model and tool
-support), Dimensions (a checkbox tree with presets), Depth and limits, Judge (optional), Sandbox (harness subjects
+support), Dimensions (a checkbox tree with presets), Depth and limits (quick, standard or thorough: at least 40, 60 or 120
+cases per dimension, see [SCORING.md](SCORING.md#case-targets)), Judge (optional), Sandbox (harness subjects
 only, naming the sandbox folder and asking you to confirm) and Review, which shows the dry-run estimate. Alt+Right and
 Alt+Left (or Alt+F and Alt+B) move between steps.
 
@@ -242,7 +243,9 @@ Save, Check and Revert buttons, and the detail tabs.
 
 Every pause in typing checks the template the way `waffle validate` checks a suite folder: the text must be one JSON
 object; the suite file with the template in it must load with every other suite and pass the structural checks; and
-three variants are generated and their references played through the checks. The Check pane says Valid or how many
+three variants are generated and their references played through the checks. A template that cannot give at least 30
+distinct cases (nothing in it varies, or too little) gets a warning that does not block saving: a run skips repeated
+cases, so such a template adds only that many cases to its dimension. The Check pane says Valid or how many
 problems there are; lines with a problem are marked `!` in the gutter, and Ctrl+E moves to the next one. The tabs:
 
 | Tab | Content |

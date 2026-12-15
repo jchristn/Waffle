@@ -240,6 +240,22 @@ namespace Waffle.Cli.Commands
                 : (wouldDetect ? "default; a real run asks the local model server for the model's context window and uses that instead" : "default");
             await o.WriteLineAsync("Context limit:     " + request.MaxContextTokens.ToString(CultureInfo.InvariantCulture) + " tokens (" + contextNote + ")").ConfigureAwait(false);
             await o.WriteLineAsync("Cases:             " + plan.Cases.Count.ToString(CultureInfo.InvariantCulture) + " (" + plan.ApplicableCases.ToString(CultureInfo.InvariantCulture) + " applicable)").ConfigureAwait(false);
+            List<IGrouping<string, PlannedCase>> perDimension = plan.Cases.Where(c => c.Applicable).GroupBy(c => c.Case.Dimension).ToList();
+            if (request.Variants == null)
+            {
+                string target = "at least " + request.Targets.MinPerDimension.ToString(CultureInfo.InvariantCulture) + " applicable per dimension"
+                    + (request.Targets.MinPerSubDimension > 0 ? " and " + request.Targets.MinPerSubDimension.ToString(CultureInfo.InvariantCulture) + " per sub-dimension" : "");
+                await o.WriteLineAsync("Case target:       " + target).ConfigureAwait(false);
+            }
+            else
+            {
+                await o.WriteLineAsync("Variants:          " + request.Variants.Value.ToString(CultureInfo.InvariantCulture) + " per template (fixed)").ConfigureAwait(false);
+            }
+            if (perDimension.Count > 0)
+            {
+                IGrouping<string, PlannedCase> fewest = perDimension.OrderBy(g => g.Count()).First();
+                await o.WriteLineAsync("Fewest cases:      " + fewest.Key + " (" + fewest.Count().ToString(CultureInfo.InvariantCulture) + ")").ConfigureAwait(false);
+            }
             await o.WriteLineAsync("Trials:            " + plan.Trials.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
             await o.WriteLineAsync("Requests (est.):   " + plan.EstimatedRequests.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
             await o.WriteLineAsync("Input tokens:      " + plan.EstimatedInputTokens.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
@@ -248,6 +264,8 @@ namespace Waffle.Cli.Commands
                 await o.WriteLineAsync("Cost (est.):       $" + plan.EstimatedCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture)).ConfigureAwait(false);
             foreach (IGrouping<string, PlannedCase> g in plan.Cases.Where(c => !c.Applicable).GroupBy(c => ReasonGroup(c.Reason)))
                 await o.WriteLineAsync("Not applicable:    " + g.Count().ToString(CultureInfo.InvariantCulture) + (g.Count() == 1 ? " case, " : " cases, ") + g.Key).ConfigureAwait(false);
+            foreach (string w in plan.Warnings)
+                await o.WriteLineAsync("Warning:           " + w).ConfigureAwait(false);
             if (request.Subject is HarnessSubject)
                 await o.WriteLineAsync("Note:              the harness executable was run once with --version to record its version; no episode was started.").ConfigureAwait(false);
             await o.FlushAsync(token).ConfigureAwait(false);

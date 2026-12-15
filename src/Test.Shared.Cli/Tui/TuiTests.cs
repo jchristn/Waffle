@@ -107,7 +107,7 @@ namespace Test.Shared.Tui
         }
 
         /// <summary>
-        /// The draft maps depth to variants and trials, keeps only variable names, and validates.
+        /// The draft maps depth to case targets and trials, keeps only variable names, and validates.
         /// </summary>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
@@ -115,11 +115,12 @@ namespace Test.Shared.Tui
         {
             EvaluationDraft d = new EvaluationDraft { Model = "m", ApiKeyEnv = "MY_KEY", Depth = "thorough", Selection = new List<string> { "full", "-writing" }, Concurrency = 8, MaxCostUsd = 2.5m };
             EvaluationRequest r = d.ToRequest();
-            TuiAssert.True(r.Variants == 5 && r.Trials == 5, "thorough must map to 5 variants and 5 trials.");
+            TuiAssert.True(r.Variants == null && r.Targets.MinPerDimension == 120 && r.Targets.MinPerSubDimension == 30 && r.Trials == 5, "thorough must map to 120 cases per dimension, 30 per sub-dimension and 5 trials.");
             TuiAssert.True(r.Dimensions.SequenceEqual(new[] { "full", "-writing" }), "Selection must pass through.");
             TuiAssert.True(r.Concurrency == 8 && r.MaxCostUsd == 2.5m, "Limits must pass through.");
             TuiAssert.True(new EvaluationDraft { Depth = "quick" }.Trials == 1, "quick must map to 1 trial.");
-            TuiAssert.True(new EvaluationDraft().Variants == 3, "standard must map to 3 variants.");
+            TuiAssert.True(new EvaluationDraft().Targets.MinPerDimension == 60, "standard must map to 60 cases per dimension.");
+            TuiAssert.True(new EvaluationDraft { Depth = "quick" }.Targets.MinPerDimension == 40, "quick must map to 40 cases per dimension.");
             SubjectSpec spec = d.ToSubjectSpec();
             TuiAssert.True(spec.ApiKeyEnv == "MY_KEY" && spec.ApiKey == null, "Spec must carry the variable name and no key value.");
             TuiAssert.True(new EvaluationDraft().Validate().Any(), "An empty draft must not validate.");
@@ -145,6 +146,7 @@ namespace Test.Shared.Tui
                 TuiAssert.Contains(text, "0.72", "Report summary");
                 TuiAssert.Contains(text, "█", "Report summary compliance bar");
                 TuiAssert.Contains(text, "Weak: instructions.capacity", "Report summary");
+                TuiAssert.True(!text.Contains("Weak: Weak:") && !text.Contains("Strong: Strong:"), "Report summary labels must not repeat.");
                 TuiAssert.Contains(text, "Provenance", "Report tabs");
                 TuiAssert.NoEmDash(text, "Report summary");
 

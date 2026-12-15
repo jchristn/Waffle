@@ -114,7 +114,7 @@
 <text x="218.4" y="194" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a"> 8 </text>
 <text x="268.8" y="194" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;prompt&quot;</text>
 <text x="336.0" y="194" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
-<text x="352.8" y="194" textLength="310.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;Which planet in our solar system is </text>
+<text x="352.8" y="194" textLength="310.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;Read the note and give the meeting r</text>
 <text x="672.0" y="194" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="999.6" y="194" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <rect x="0.0" y="198" width="201.6" height="18" fill="#1e1e1e"/>
@@ -137,8 +137,9 @@
 <text x="193.2" y="230" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="230" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="230" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">10 </text>
-<text x="285.6" y="230" textLength="277.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;Name the planet people call the </text>
-<text x="562.8" y="230" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#e5e510" font-weight="bold">{{nickname}}</text>
+<text x="285.6" y="230" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;Note: on </text>
+<text x="369.6" y="230" textLength="58.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#e5e510" font-weight="bold">{{day}}</text>
+<text x="428.4" y="230" textLength="235.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79"> the planning meeting moves </text>
 <text x="672.0" y="230" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="999.6" y="230" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <rect x="0.0" y="234" width="201.6" height="18" fill="#1e1e1e"/>
@@ -168,12 +169,16 @@
 <text x="193.2" y="284" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="284" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="284" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">13 </text>
-<text x="285.6" y="284" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;nickname&quot;</text>
-<text x="369.6" y="284" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: { </text>
-<text x="403.2" y="284" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;pick&quot;</text>
-<text x="453.6" y="284" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: [ </text>
-<text x="487.2" y="284" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;Red Planet&quot;</text>
-<text x="588.0" y="284" textLength="75.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0"> ] }     </text>
+<text x="285.6" y="284" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;room&quot;</text>
+<text x="336.0" y="284" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: { </text>
+<text x="369.6" y="284" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;min&quot;</text>
+<text x="411.6" y="284" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
+<text x="428.4" y="284" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd">100</text>
+<text x="453.6" y="284" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
+<text x="470.4" y="284" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;max&quot;</text>
+<text x="512.4" y="284" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
+<text x="529.2" y="284" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd">499</text>
+<text x="554.4" y="284" textLength="109.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0"> },          </text>
 <text x="672.0" y="284" textLength="336.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│├────────────── Details ──────────────┤</text>
 <rect x="0.0" y="288" width="201.6" height="18" fill="#1e1e1e"/>
 <rect x="218.4" y="288" width="445.2" height="18" fill="#1e1e1e"/>
@@ -183,7 +188,15 @@
 <text x="193.2" y="302" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="302" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="302" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">14 </text>
-<text x="243.6" y="302" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">   },                                             </text>
+<text x="285.6" y="302" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;day&quot;</text>
+<text x="327.6" y="302" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: { </text>
+<text x="361.2" y="302" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;pick&quot;</text>
+<text x="411.6" y="302" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: [ </text>
+<text x="445.2" y="302" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;Monday&quot;</text>
+<text x="512.4" y="302" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
+<text x="529.2" y="302" textLength="75.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;Tuesday&quot;</text>
+<text x="604.8" y="302" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
+<text x="621.6" y="302" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;Wedn</text>
 <text x="672.0" y="302" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="697.2" y="302" textLength="235.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666"> Problems   Prompt   Tools  </text>
 <text x="932.4" y="302" textLength="58.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#000000"> Checks</text>
@@ -195,10 +208,7 @@
 <text x="193.2" y="320" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="320" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="320" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">15 </text>
-<text x="268.8" y="320" textLength="92.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;reference&quot;</text>
-<text x="361.2" y="320" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
-<text x="378.0" y="320" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;Mars is known as the </text>
-<text x="562.8" y="320" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#e5e510" font-weight="bold">{{nickname}}</text>
+<text x="243.6" y="320" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">   },                                             </text>
 <text x="672.0" y="320" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="688.8" y="320" textLength="310.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc"> Template reasoning.custom.example,  </text>
 <text x="999.6" y="320" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
@@ -210,8 +220,11 @@
 <text x="193.2" y="338" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="338" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="338" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">16 </text>
-<text x="268.8" y="338" textLength="75.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;graders&quot;</text>
-<text x="344.4" y="338" textLength="319.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: [                                   </text>
+<text x="268.8" y="338" textLength="92.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;reference&quot;</text>
+<text x="361.2" y="338" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
+<text x="378.0" y="338" textLength="201.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;The meeting is in room </text>
+<text x="579.6" y="338" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#e5e510" font-weight="bold">{{room}}</text>
+<text x="646.8" y="338" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">.\</text>
 <text x="672.0" y="338" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="688.8" y="338" textLength="310.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc"> seed 1234, variant 0                </text>
 <text x="999.6" y="338" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
@@ -221,7 +234,8 @@
 <text x="193.2" y="356" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="356" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="356" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">17 </text>
-<text x="243.6" y="356" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">     {                                            </text>
+<text x="268.8" y="356" textLength="75.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;graders&quot;</text>
+<text x="344.4" y="356" textLength="319.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: [                                   </text>
 <text x="672.0" y="356" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="999.6" y="356" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <rect x="0.0" y="360" width="201.6" height="18" fill="#1e1e1e"/>
@@ -231,10 +245,7 @@
 <text x="193.2" y="374" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="374" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="374" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">18 </text>
-<text x="302.4" y="374" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;type&quot;</text>
-<text x="352.8" y="374" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
-<text x="369.6" y="374" textLength="109.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;exactAnswer&quot;</text>
-<text x="478.8" y="374" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">,                     </text>
+<text x="243.6" y="374" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">     {                                            </text>
 <text x="672.0" y="374" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="697.2" y="374" textLength="226.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#2472c8" font-weight="bold">reasoning.custom.example/v0</text>
 <text x="999.6" y="374" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
@@ -245,14 +256,10 @@
 <text x="193.2" y="392" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="392" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="392" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">19 </text>
-<text x="302.4" y="392" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;checks&quot;</text>
-<text x="369.6" y="392" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: [ { </text>
-<text x="420.0" y="392" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;id&quot;</text>
-<text x="453.6" y="392" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
-<text x="470.4" y="392" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;answer&quot;</text>
-<text x="537.6" y="392" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
-<text x="554.4" y="392" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;expected&quot;</text>
-<text x="638.4" y="392" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: [</text>
+<text x="302.4" y="392" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;type&quot;</text>
+<text x="352.8" y="392" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
+<text x="369.6" y="392" textLength="109.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;exactAnswer&quot;</text>
+<text x="478.8" y="392" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">,                     </text>
 <text x="672.0" y="392" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="999.6" y="392" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <rect x="0.0" y="396" width="201.6" height="18" fill="#1e1e1e"/>
@@ -262,7 +269,14 @@
 <text x="193.2" y="410" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="410" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="410" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">20 </text>
-<text x="243.6" y="410" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">     },                                           </text>
+<text x="302.4" y="410" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;checks&quot;</text>
+<text x="369.6" y="410" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: [ { </text>
+<text x="420.0" y="410" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;id&quot;</text>
+<text x="453.6" y="410" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
+<text x="470.4" y="410" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;answer&quot;</text>
+<text x="537.6" y="410" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
+<text x="554.4" y="410" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;expected&quot;</text>
+<text x="638.4" y="410" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: [</text>
 <text x="672.0" y="410" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="697.2" y="410" textLength="151.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#2472c8" font-weight="bold">Grader exactAnswer</text>
 <text x="999.6" y="410" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
@@ -272,7 +286,7 @@
 <text x="193.2" y="428" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="428" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="428" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">21 </text>
-<text x="243.6" y="428" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">     {                                            </text>
+<text x="243.6" y="428" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">     },                                           </text>
 <text x="672.0" y="428" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="999.6" y="428" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <rect x="0.0" y="432" width="201.6" height="18" fill="#1e1e1e"/>
@@ -281,14 +295,11 @@
 <text x="193.2" y="446" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="446" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="446" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">22 </text>
-<text x="302.4" y="446" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;type&quot;</text>
-<text x="352.8" y="446" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
-<text x="369.6" y="446" textLength="109.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;constraints&quot;</text>
-<text x="478.8" y="446" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">,                     </text>
+<text x="243.6" y="446" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">     {                                            </text>
 <text x="672.0" y="446" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="697.2" y="446" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd">•</text>
 <text x="714.0" y="446" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc" font-weight="bold">answer</text>
-<text x="764.4" y="446" textLength="235.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc"> required: expected Mars    </text>
+<text x="764.4" y="446" textLength="235.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc"> required: expected 473     </text>
 <text x="999.6" y="446" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <rect x="0.0" y="450" width="201.6" height="18" fill="#1e1e1e"/>
 <rect x="218.4" y="450" width="445.2" height="18" fill="#1e1e1e"/>
@@ -296,8 +307,10 @@
 <text x="193.2" y="464" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="464" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="464" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">23 </text>
-<text x="302.4" y="464" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;checks&quot;</text>
-<text x="369.6" y="464" textLength="294.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: [                                </text>
+<text x="302.4" y="464" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;type&quot;</text>
+<text x="352.8" y="464" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
+<text x="369.6" y="464" textLength="109.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;constraints&quot;</text>
+<text x="478.8" y="464" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">,                     </text>
 <text x="672.0" y="464" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="999.6" y="464" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <rect x="0.0" y="468" width="201.6" height="18" fill="#1e1e1e"/>
@@ -306,16 +319,8 @@
 <text x="193.2" y="482" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="482" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="482" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">24 </text>
-<text x="243.6" y="482" textLength="92.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">         { </text>
-<text x="336.0" y="482" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;id&quot;</text>
-<text x="369.6" y="482" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
-<text x="386.4" y="482" textLength="58.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;short&quot;</text>
-<text x="445.2" y="482" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
-<text x="462.0" y="482" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;rule&quot;</text>
-<text x="512.4" y="482" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
-<text x="529.2" y="482" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;wordsMax&quot;</text>
-<text x="613.2" y="482" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
-<text x="630.0" y="482" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;num</text>
+<text x="302.4" y="482" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;checks&quot;</text>
+<text x="369.6" y="482" textLength="294.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: [                                </text>
 <text x="672.0" y="482" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="697.2" y="482" textLength="151.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#2472c8" font-weight="bold">Grader constraints</text>
 <text x="999.6" y="482" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
@@ -328,11 +333,13 @@
 <text x="243.6" y="500" textLength="92.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">         { </text>
 <text x="336.0" y="500" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;id&quot;</text>
 <text x="369.6" y="500" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
-<text x="386.4" y="500" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;no-em-dash&quot;</text>
-<text x="487.2" y="500" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
-<text x="504.0" y="500" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;rule&quot;</text>
-<text x="554.4" y="500" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
-<text x="571.2" y="500" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;noEmDash&quot;</text>
+<text x="386.4" y="500" textLength="58.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;short&quot;</text>
+<text x="445.2" y="500" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
+<text x="462.0" y="500" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;rule&quot;</text>
+<text x="512.4" y="500" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
+<text x="529.2" y="500" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;wordsMax&quot;</text>
+<text x="613.2" y="500" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
+<text x="630.0" y="500" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;num</text>
 <text x="672.0" y="500" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="999.6" y="500" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <rect x="0.0" y="504" width="201.6" height="18" fill="#1e1e1e"/>
@@ -341,7 +348,14 @@
 <text x="193.2" y="518" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="518" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="518" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">26 </text>
-<text x="243.6" y="518" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">       ]                                          </text>
+<text x="243.6" y="518" textLength="92.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">         { </text>
+<text x="336.0" y="518" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;id&quot;</text>
+<text x="369.6" y="518" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
+<text x="386.4" y="518" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;no-em-dash&quot;</text>
+<text x="487.2" y="518" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">, </text>
+<text x="504.0" y="518" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#4fc1e9">&quot;rule&quot;</text>
+<text x="554.4" y="518" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">: </text>
+<text x="571.2" y="518" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#0dbc79">&quot;noEmDash&quot;</text>
 <text x="672.0" y="518" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="697.2" y="518" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd">•</text>
 <text x="714.0" y="518" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc" font-weight="bold">short</text>
@@ -353,7 +367,7 @@
 <text x="193.2" y="536" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="536" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="536" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">27 </text>
-<text x="243.6" y="536" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">     }                                            </text>
+<text x="243.6" y="536" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">       ]                                          </text>
 <text x="672.0" y="536" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="688.8" y="536" textLength="310.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">   number 60                         </text>
 <text x="999.6" y="536" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
@@ -363,7 +377,7 @@
 <text x="193.2" y="554" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="554" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="554" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">28 </text>
-<text x="243.6" y="554" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">   ]                                              </text>
+<text x="243.6" y="554" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">     }                                            </text>
 <text x="672.0" y="554" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="697.2" y="554" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#11a8cd">•</text>
 <text x="714.0" y="554" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc" font-weight="bold">no-em-dash</text>
@@ -375,7 +389,7 @@
 <text x="193.2" y="572" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="572" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <text x="218.4" y="572" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">29 </text>
-<text x="243.6" y="572" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0"> }                                                </text>
+<text x="243.6" y="572" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0">   ]                                              </text>
 <text x="672.0" y="572" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="688.8" y="572" textLength="310.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#cccccc">   noEmDash                          </text>
 <text x="999.6" y="572" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
@@ -384,6 +398,8 @@
 <text x="0.0" y="590" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="193.2" y="590" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#5a5a6a">│</text>
 <text x="201.6" y="590" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
+<text x="218.4" y="590" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#8a8a9a">30 </text>
+<text x="243.6" y="590" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d0d0d0"> }                                                </text>
 <text x="672.0" y="590" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">││</text>
 <text x="999.6" y="590" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#666666">│</text>
 <rect x="0.0" y="594" width="201.6" height="18" fill="#1e1e1e"/>

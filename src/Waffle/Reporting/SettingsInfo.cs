@@ -6,9 +6,32 @@ namespace Waffle.Reporting
     public class SettingsInfo
     {
         /// <summary>
-        /// Variants per template.
+        /// Fixed variants per template, or 0 when cases were generated up to case targets.
         /// </summary>
         public int Variants { get; set; } = 3;
+
+        /// <summary>
+        /// Minimum distinct applicable cases per dimension the run aimed for, or null when Variants was fixed.
+        /// </summary>
+        public int? MinCasesPerDimension { get; set; }
+
+        /// <summary>
+        /// Minimum distinct applicable cases per sub-dimension the run aimed for, or null when Variants was fixed.
+        /// </summary>
+        public int? MinCasesPerSubDimension { get; set; }
+
+        /// <summary>
+        /// How cases were generated, for example "at least 60 cases per dimension" or "variants 3".
+        /// </summary>
+        /// <returns>Text.</returns>
+        public string DescribeCases()
+        {
+            if (MinCasesPerDimension == null) return "variants " + Variants.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string ret = "at least " + MinCasesPerDimension.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " cases per dimension";
+            if (MinCasesPerSubDimension != null && MinCasesPerSubDimension.Value > 0)
+                ret += " and " + MinCasesPerSubDimension.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " per sub-dimension";
+            return ret;
+        }
 
         /// <summary>
         /// Trials per case.

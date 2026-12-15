@@ -4,6 +4,7 @@ namespace Waffle.Cli.Tui
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
+    using Waffle.Cases;
     using Waffle.Subjects;
 
     /// <summary>
@@ -135,11 +136,12 @@ namespace Waffle.Cli.Tui
         }
 
         /// <summary>
-        /// Variants per template for the depth: quick 1, standard 3, thorough 5.
+        /// Case targets for the depth: quick at least 40 cases per dimension, standard 60, thorough 120 and 30 per
+        /// sub-dimension.
         /// </summary>
-        public int Variants
+        public CaseTargets Targets
         {
-            get { return DepthCount(Depth); }
+            get { return CaseTargets.ForDepth(DepthOrDefault(Depth)); }
         }
 
         /// <summary>
@@ -208,7 +210,8 @@ namespace Waffle.Cli.Tui
         {
             EvaluationRequest request = new EvaluationRequest();
             request.Dimensions = new List<string>(Selection);
-            request.Variants = Variants;
+            request.Variants = null;
+            request.Targets = Targets;
             request.Trials = Trials;
             request.Concurrency = Concurrency;
             request.MaxCostUsd = MaxCostUsd;
@@ -252,7 +255,10 @@ namespace Waffle.Cli.Tui
             lines.Add("API key: " + (String.IsNullOrWhiteSpace(ApiKeyEnv) ? "none or WAFFLE_API_KEY" : "env:" + ApiKeyEnv));
             lines.Add("Dimensions: " + String.Join(",", Selection));
             if (SuiteDirectories.Count > 0) lines.Add("Suite folders: " + String.Join("; ", SuiteDirectories));
-            lines.Add("Depth: " + Depth + " (" + Variants.ToString(CultureInfo.InvariantCulture) + " variants, " + Trials.ToString(CultureInfo.InvariantCulture) + " trials)");
+            CaseTargets t = Targets;
+            lines.Add("Depth: " + Depth + " (at least " + t.MinPerDimension.ToString(CultureInfo.InvariantCulture) + " cases per dimension"
+                + (t.MinPerSubDimension > 0 ? " and " + t.MinPerSubDimension.ToString(CultureInfo.InvariantCulture) + " per sub-dimension" : "")
+                + ", " + Trials.ToString(CultureInfo.InvariantCulture) + " trials each)");
             lines.Add("Concurrency: " + Concurrency.ToString(CultureInfo.InvariantCulture));
             lines.Add("Cost cap: " + (MaxCostUsd == null ? "none" : "$" + MaxCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture)));
             lines.Add("Judge: " + (JudgeEnabled ? JudgeProvider + " " + JudgeModel : "none (rubric checks not graded)"));
@@ -261,7 +267,18 @@ namespace Waffle.Cli.Tui
         }
 
         /// <summary>
-        /// Variants and trials for a depth name.
+        /// A known depth name, or standard.
+        /// </summary>
+        /// <param name="depth">Depth name or null.</param>
+        /// <returns>quick, standard or thorough.</returns>
+        public static string DepthOrDefault(string? depth)
+        {
+            string d = (depth ?? "").ToLowerInvariant();
+            return d == "quick" || d == "thorough" ? d : "standard";
+        }
+
+        /// <summary>
+        /// Trials per case for a depth name.
         /// </summary>
         /// <param name="depth">quick, standard or thorough.</param>
         /// <returns>1, 3 or 5 (3 for an unknown name).</returns>

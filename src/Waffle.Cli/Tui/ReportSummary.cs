@@ -2,6 +2,7 @@ namespace Waffle.Cli.Tui
 {
     using System;
     using System.Linq;
+    using Waffle.Cases;
     using Waffle.Reporting;
 
     /// <summary>
@@ -144,7 +145,7 @@ namespace Waffle.Cli.Tui
             s.ServedModel = report.Subject.ServedModel ?? "";
             s.Access = report.Subject.Access;
             s.Seed = report.Settings.Seed;
-            s.Depth = DepthName(report.Settings.Variants, report.Settings.Trials);
+            s.Depth = DepthName(report.Settings);
             s.Requested = report.Selection.Requested;
             s.OverallLow = report.Overall.Low;
             s.OverallHigh = report.Overall.High;
@@ -158,6 +159,19 @@ namespace Waffle.Cli.Tui
         }
 
         /// <summary>
+        /// Depth name for a report's settings: by case targets, or by variants and trials for a fixed-variant run.
+        /// </summary>
+        /// <param name="settings">Settings. Not null.</param>
+        /// <returns>quick, standard, thorough or custom.</returns>
+        public static string DepthName(SettingsInfo settings)
+        {
+            ArgumentNullException.ThrowIfNull(settings);
+            if (settings.MinCasesPerDimension != null)
+                return CaseTargets.DepthName(settings.MinCasesPerDimension.Value, settings.MinCasesPerSubDimension ?? 0, settings.Trials) ?? "custom";
+            return DepthName(settings.Variants, settings.Trials);
+        }
+
+        /// <summary>
         /// Depth name for a variants and trials pair.
         /// </summary>
         /// <param name="variants">Variants.</param>
@@ -165,6 +179,7 @@ namespace Waffle.Cli.Tui
         /// <returns>quick, standard, thorough or custom.</returns>
         public static string DepthName(int variants, int trials)
         {
+            if (variants == 0) return "custom";
             if (variants == 1 && trials == 1) return "quick";
             if (variants == 3 && trials == 3) return "standard";
             if (variants == 5 && trials == 5) return "thorough";

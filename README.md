@@ -235,8 +235,10 @@ you type. A sidebar, menus (F10), a command palette (Ctrl+K) and key help (F1) r
 
 The screenshots below come from two real quick-preset runs against local Ollama models (`gemma3:4b` and
 `qwen3-vl:8b`, `--depth quick`, seed 2026; 2 of the 29 `qwen3-vl:8b` trials errored, above the 5% limit, so its report is marked incomplete).
-Quick depth gives few cases, so most results are labeled `Low` confidence and the comparison finds no significant
-difference: that is the point of showing the counts.
+These runs were made before depths were sized by case counts, when quick depth gave a few cases per dimension, so
+most results are labeled `Low` confidence and the comparison finds no significant difference: that is the point of
+showing the counts. Every depth now generates at least 40 cases per dimension (see
+[SCORING.md](docs/SCORING.md#case-targets)).
 
 Dashboard: figures, the leaderboard top, recent reports and the weakest dimensions.
 

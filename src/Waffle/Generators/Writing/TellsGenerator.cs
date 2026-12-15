@@ -52,6 +52,30 @@ namespace Waffle.Generators.Writing
                 + "Each call carries a signature header so you can check that it came from us. Failed deliveries are retried for up to a day with growing gaps between attempts. "
                 + "You can register webhooks from the partner portal or through the new endpoints described in the reference docs. "
                 + "Polling keeps working as before. We suggest moving to webhooks when it suits your release plans."
+            },
+            new string[]
+            {
+                "account owners", "two-step sign-in is now available",
+                "You can now protect your account with two-step sign-in. Open Security in your account settings and choose Turn on two-step sign-in. "
+                + "After that, signing in on a new device asks for a code from an authenticator app as well as your password. "
+                + "Devices you have already used stay signed in, so nothing changes for you day to day. Keep the backup codes we show you somewhere safe. "
+                + "We recommend turning this on for every account that can change billing details."
+            },
+            new string[]
+            {
+                "warehouse staff", "the handheld scanners now work offline",
+                "The handheld scanners now keep working when the network drops. Scans made offline are stored on the device and sent as soon as the connection comes back. "
+                + "A small cloud icon at the top of the screen shows when a scanner is offline and how many scans are waiting. "
+                + "You do not need to rescan anything after an outage. If the icon stays on for more than an hour, tell your shift lead so the network team can check the access point. "
+                + "This change came from the floor teams who lost work during last winter's outages."
+            },
+            new string[]
+            {
+                "teachers using the course platform", "assignments can now be scheduled in advance",
+                "You can now schedule assignments to appear on a set date. When you create an assignment, pick a publish date and time and save it as scheduled. "
+                + "Students see nothing until that moment, and they get the usual notification when it opens. "
+                + "Scheduled assignments are listed in a new Upcoming tab, where you can edit or cancel them at any time before they open. "
+                + "Many of you prepare a whole term at once, and this should make that much easier."
             }
         };
 

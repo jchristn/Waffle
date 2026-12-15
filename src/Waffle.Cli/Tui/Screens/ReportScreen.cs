@@ -138,8 +138,8 @@ namespace Waffle.Cli.Tui.Screens
             sb.AppendLine(OverallText());
             sb.AppendLine();
             if (_Report.Strengths.Count < 1 && _Report.Weaknesses.Count < 1) sb.AppendLine("No strengths or weaknesses at Medium or High confidence.");
-            foreach (string s in _Report.Strengths) sb.AppendLine("- Strong: " + TuiText.Plain(s));
-            foreach (string w in _Report.Weaknesses) sb.AppendLine("- Weak: " + TuiText.Plain(w));
+            foreach (string s in _Report.Strengths) sb.AppendLine("- " + TuiText.Plain(s.StartsWith("Strong: ", StringComparison.Ordinal) ? s : "Strong: " + s));
+            foreach (string w in _Report.Weaknesses) sb.AppendLine("- " + TuiText.Plain(w.StartsWith("Weak: ", StringComparison.Ordinal) ? w : "Weak: " + w));
             foreach (string w in _Report.Warnings) sb.AppendLine("- Warning: " + TuiText.Plain(w));
             return sb.ToString();
         }
@@ -168,7 +168,8 @@ namespace Waffle.Cli.Tui.Screens
             list.Set("Complete", _Report.Complete ? "yes" : "no: " + TuiText.Plain(_Report.IncompleteReason));
             list.Set("Selection", _Report.Selection.Requested);
             list.Set("Seed", _Report.Settings.Seed.ToString(CultureInfo.InvariantCulture));
-            list.Set("Variants x trials", _Report.Settings.Variants.ToString(CultureInfo.InvariantCulture) + " x " + _Report.Settings.Trials.ToString(CultureInfo.InvariantCulture));
+            list.Set("Cases", _Report.Settings.DescribeCases());
+            list.Set("Trials per case", _Report.Settings.Trials.ToString(CultureInfo.InvariantCulture));
             list.Set("Configuration hash", _Report.ConfigurationHash);
             list.AddSection("Subject");
             list.Set("Access", _Report.Subject.Access);

@@ -63,6 +63,38 @@ Each label carries the reasons it is not higher. A Medium label lists every High
 `indicative: 12 cases (Medium needs 20)` or `judged checks from an uncalibrated judge`. An Insufficient label lists
 why, for example `only 3 graded cases (at least 5 needed)` or `every case not applicable`.
 
+## Case targets
+
+The confidence label depends mostly on how many cases a score rests on, so runs are sized by cases, not by variants.
+Each depth sets a minimum number of distinct, applicable cases per dimension (and, for thorough, per sub-dimension):
+
+| Depth | Cases per dimension | Cases per sub-dimension | Trials per case |
+|---|---|---|---|
+| `quick` | at least 40 | an even share | 1 |
+| `standard` (default) | at least 60 | an even share | 3 |
+| `thorough` | at least 120 | at least 30 | 5 |
+
+Every depth clears the 30 cases that `High` needs, with room for cases that error or turn out not applicable. More
+cases also narrow the interval, the other condition for `High` and `Medium`. `--cases <n>` and `--sub-cases <n>`
+override the depth; `--variants <n>` instead gives every template exactly n variants, as older versions did.
+
+How the cases are generated, deterministically for a seed:
+
+1. Every selected template gets one variant.
+2. In each dimension the target is split evenly over the sub-dimensions that have applicable cases (or
+   `MinPerSubDimension`, when larger). A sub-dimension below its share adds a variant to its template with the fewest
+   counted cases, until it reaches the share. A dimension's score is the mean of its sub-dimension scores, so an even
+   split also gives the narrowest interval for a given number of cases.
+3. While the dimension is below its target, the sub-dimension with the fewest cases grows the same way.
+
+Only cases that will be graded count: a case that is not applicable (it needs a judge that is not configured, more
+context than `--max-context`, or tools when tools are off) does not count toward a target, and a template whose first
+variant is not applicable gets no more variants. A case identical to an earlier case of the same template (the same
+conversation and the same checks) is skipped, so repeats never inflate a count. A template stops growing after 12
+variants in a row that add nothing new (or 500 variants); when every template of a dimension stops before the target,
+the run says so in a warning, and the dimension's label reflects the cases it really has. Replay rebuilds exactly the
+template variants recorded in the report.
+
 ## Stability
 
 - `trialAgreement`: among cases with two or more counted trials, the fraction where every trial got the same score.

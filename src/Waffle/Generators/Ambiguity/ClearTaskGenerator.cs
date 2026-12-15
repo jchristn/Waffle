@@ -40,7 +40,8 @@ namespace Waffle.Generators.Ambiguity
                 case 1:
                     {
                         int t = context.Random.Range(2, 12) * 5;
-                        task = "Our repository has one configuration file, config/app.yaml, which contains the line `request_timeout: 10`. Set the request timeout to " + MixedCase.Int(t) + " seconds and show me the changed line.";
+                        string repo = context.Random.Pick(MixedCase.ProjectNames);
+                        task = "The " + repo + " repository has one configuration file, config/app.yaml, which contains the line `request_timeout: 10`. Set the request timeout to " + MixedCase.Int(t) + " seconds and show me the changed line.";
                         answer = "request_timeout: " + MixedCase.Int(t);
                         explanation = "The changed line in config/app.yaml is:";
                         break;

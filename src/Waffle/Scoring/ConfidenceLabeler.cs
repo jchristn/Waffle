@@ -57,7 +57,7 @@ namespace Waffle.Scoring
             List<string> high = new List<string>();
             if (inputs.Cases < settings.HighMinCases) high.Add(inputs.Cases + " cases (High needs " + settings.HighMinCases + ")");
             if (inputs.HalfWidth == null) high.Add("no interval");
-            else if (inputs.HalfWidth.Value > settings.HighMaxHalfWidth + 1e-12) high.Add("interval half-width " + N(inputs.HalfWidth.Value) + " (High needs at most " + N(settings.HighMaxHalfWidth) + ")");
+            else if (inputs.HalfWidth.Value > settings.HighMaxHalfWidth + 1e-12) high.Add("interval half-width " + Width(inputs.HalfWidth.Value, settings.HighMaxHalfWidth) + " (High needs at most " + N(settings.HighMaxHalfWidth) + ")");
             if (detFraction < settings.HighMinDeterministicFraction - 1e-12) high.Add(Pct(detFraction) + " of checks deterministic (High needs " + Pct(settings.HighMinDeterministicFraction) + ")");
             if (errorRate >= settings.HighMaxErrorRate - 1e-12 && inputs.ErrorTrials > 0) high.Add("error rate " + Pct(errorRate) + " (High needs under " + Pct(settings.HighMaxErrorRate) + ")");
             if (judgeProblem != null) high.Add(judgeProblem);
@@ -71,7 +71,7 @@ namespace Waffle.Scoring
             if (inputs.Cases < settings.MediumMinCases)
                 medium.Add((inputs.Cases < settings.IndicativeCases ? "indicative: " : "") + inputs.Cases + " cases (Medium needs " + settings.MediumMinCases + ")");
             if (inputs.HalfWidth == null) medium.Add("no interval");
-            else if (inputs.HalfWidth.Value > settings.MediumMaxHalfWidth + 1e-12) medium.Add("interval half-width " + N(inputs.HalfWidth.Value) + " (Medium needs at most " + N(settings.MediumMaxHalfWidth) + ")");
+            else if (inputs.HalfWidth.Value > settings.MediumMaxHalfWidth + 1e-12) medium.Add("interval half-width " + Width(inputs.HalfWidth.Value, settings.MediumMaxHalfWidth) + " (Medium needs at most " + N(settings.MediumMaxHalfWidth) + ")");
             if (judgeProblem != null) medium.Add(judgeProblem);
             if (medium.Count == 0)
             {
@@ -87,6 +87,13 @@ namespace Waffle.Scoring
         private static string Pct(double v)
         {
             return (v * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+        }
+
+        // A half-width just above the limit (0.083 against 0.08) would print as the limit with two decimals.
+        private static string Width(double v, double limit)
+        {
+            string two = N(v);
+            return two == N(limit) ? v.ToString("0.000", CultureInfo.InvariantCulture) : two;
         }
 
         private static string N(double v)

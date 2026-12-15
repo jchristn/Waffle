@@ -57,5 +57,10 @@ namespace Waffle
         /// Estimated cost, when prices were given.
         /// </summary>
         public decimal? EstimatedCostUsd { get; set; }
+
+        /// <summary>
+        /// Notes about the plan, for example a dimension whose templates could not reach the case target.
+        /// </summary>
+        public List<string> Warnings { get; set; } = new List<string>();
     }
 }
