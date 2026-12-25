@@ -9,7 +9,7 @@ namespace Waffle.Reporting
     using Waffle.Exceptions;
 
     /// <summary>
-    /// Writes and reads JSON reports (schema waffle-report-1.0) with source-generated serialization: camelCase
+    /// Writes and reads JSON reports (schema waffle-report-1.1) with source-generated serialization: camelCase
     /// properties, enums as their names (for example "Graded", "Medium"), UTF-8 without a BOM. Thread safe
     /// (stateless).
     /// </summary>
@@ -56,7 +56,7 @@ namespace Waffle.Reporting
             }
             catch (JsonException ex)
             {
-                throw new ReportFormatException("The report is not valid JSON for schema waffle-report-1.0: " + ex.Message, ex);
+                throw new ReportFormatException("The report is not valid JSON for schema waffle-report-1.1: " + ex.Message, ex);
             }
             if (report == null) throw new ReportFormatException("The report is null.");
             if (String.IsNullOrEmpty(report.SchemaVersion) || !report.SchemaVersion.StartsWith("1.", StringComparison.Ordinal))

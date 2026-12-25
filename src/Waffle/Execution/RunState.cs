@@ -41,6 +41,16 @@ namespace Waffle.Execution
         public bool BudgetExceeded { get; set; } = false;
 
         /// <summary>
+        /// True once the run reached its time limit.
+        /// </summary>
+        public bool RunTimedOut { get; set; } = false;
+
+        /// <summary>
+        /// True once the behavior step reached its time limit.
+        /// </summary>
+        public bool StepTimedOut { get; set; } = false;
+
+        /// <summary>
         /// Called once when the early-stop rule trips; the evaluator cancels the remaining trials.
         /// </summary>
         public Action? OnStop { get; set; } = null;
@@ -176,7 +186,20 @@ namespace Waffle.Execution
         /// <param name="notApplicable">Not-applicable reasons by case id.</param>
         /// <param name="trials">Trials per case.</param>
         public RunState(List<CaseInstance> cases, Dictionary<string, string?> notApplicable, int trials)
+            : this(cases, notApplicable, c => trials)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(trials, 1);
+        }
+
+        /// <summary>
+        /// Instantiate with a number of trials that can differ by case.
+        /// </summary>
+        /// <param name="cases">Cases. Not null.</param>
+        /// <param name="notApplicable">Reason per case id, null when applicable. Not null.</param>
+        /// <param name="trialsOf">Trials of a case, at least 1. Not null.</param>
+        public RunState(List<CaseInstance> cases, Dictionary<string, string?> notApplicable, Func<CaseInstance, int> trialsOf)
+        {
+            ArgumentNullException.ThrowIfNull(trialsOf);
             ArgumentNullException.ThrowIfNull(cases);
             ArgumentNullException.ThrowIfNull(notApplicable);
             NotApplicable = notApplicable;
@@ -191,6 +214,7 @@ namespace Waffle.Execution
                     _DimensionOrder.Add(c.Dimension);
                 }
                 if (notApplicable[c.CaseId] != null) continue;
+                int trials = trialsOf(c);
                 TrialResult[] arr = new TrialResult[trials];
                 for (int i = 0; i < trials; i++) arr[i] = new TrialResult { Trial = i + 1, Status = TrialStatusEnum.NotRun };
                 _Trials[c.CaseId] = arr;
@@ -212,6 +236,7 @@ namespace Waffle.Execution
             {
                 TrialResult[]? arr;
                 if (!_Trials.TryGetValue(testCase.CaseId, out arr)) return;
+                if (result.Trial < 1 || result.Trial > arr.Length) return;
                 arr[result.Trial - 1] = result;
                 DimensionProgress dp = _Dimensions[testCase.Dimension];
                 if (result.Status != TrialStatusEnum.NotRun)
@@ -230,8 +255,7 @@ namespace Waffle.Execution
                     dp.GradedTrials++;
                     dp.ScoreSum += result.Score;
                 }
-                bool keep = transcript != null && result.Status != TrialStatusEnum.NotRun && (retention == TranscriptRetentionEnum.All
-                    || (retention == TranscriptRetentionEnum.Failed && (result.Status == TrialStatusEnum.Error || result.Score < 1.0 || result.Checks.Any(c => c.Status == CheckStatusEnum.Failed))));
+                bool keep = Retain(result, transcript, retention);
                 if (keep) _Transcripts[testCase.CaseId + "#" + result.Trial] = transcript!;
             }
         }
@@ -313,6 +337,32 @@ namespace Waffle.Execution
                 done.Add(cr);
             }
             return CaseAggregator.DimensionScore(done);
+        }
+
+        /// <summary>
+        /// Trials that have not finished.
+        /// </summary>
+        public int Remaining
+        {
+            get
+            {
+                lock (_Lock) return _Total - _Completed;
+            }
+        }
+
+        /// <summary>
+        /// Whether a transcript belongs in the report.
+        /// </summary>
+        /// <param name="result">Result. Not null.</param>
+        /// <param name="transcript">Transcript, or null.</param>
+        /// <param name="retention">Which transcripts to keep.</param>
+        /// <returns>True to keep it.</returns>
+        public static bool Retain(TrialResult result, TrialTranscript? transcript, TranscriptRetentionEnum retention)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            Guard.Defined(retention, nameof(retention));
+            return transcript != null && result.Status != TrialStatusEnum.NotRun && (retention == TranscriptRetentionEnum.All
+                || (retention == TranscriptRetentionEnum.Failed && (result.Status == TrialStatusEnum.Error || result.Score < 1.0 || result.Checks.Any(c => c.Status == CheckStatusEnum.Failed))));
         }
     }
 }

@@ -2,13 +2,15 @@ namespace Waffle.Reporting
 {
     using System;
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
+    using Waffle.Configuration;
 
     /// <summary>
     /// The result of one run: every trial, every check, the scores and the provenance. Immutable by convention after a run returns it.
     /// </summary>
     public class EvaluationReport
     {
-        private string _SchemaVersion = "1.0";
+        private string _SchemaVersion = "1.1";
         private ToolInfo _Tool = new ToolInfo();
         private string _RunId = "";
         private long _DurationMs = 0;
@@ -33,7 +35,7 @@ namespace Waffle.Reporting
         public string SchemaVersion
         {
             get { return _SchemaVersion; }
-            set { _SchemaVersion = value ?? "1.0"; }
+            set { _SchemaVersion = value ?? "1.1"; }
         }
 
         /// <summary>
@@ -208,5 +210,27 @@ namespace Waffle.Reporting
             get { return _Transcripts; }
             set { _Transcripts = value ?? new Dictionary<string, TranscriptRecord>(); }
         }
+
+        /// <summary>
+        /// Run profile, or null when the run had none.
+        /// </summary>
+        [JsonConverter(typeof(RunProfileConverter))]
+        public RunProfile? Profile { get; set; }
+
+        /// <summary>
+        /// Every setting of the run with its value and origin: first each step, then the dimensions, sub-dimensions and
+        /// templates whose values differ. Null in reports from before 0.2.0.
+        /// </summary>
+        public List<ResolvedSettingInfo>? ResolvedSettings { get; set; }
+
+        /// <summary>
+        /// Labels the host gave the run, or null when it gave none.
+        /// </summary>
+        public Dictionary<string, string>? Labels { get; set; }
+
+        /// <summary>
+        /// Every judge used, when a run profile chose judges by name. Null otherwise; see Judge.
+        /// </summary>
+        public List<ReportJudge>? Judges { get; set; }
     }
 }

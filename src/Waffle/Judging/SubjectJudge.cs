@@ -1,12 +1,15 @@
 namespace Waffle.Judging
 {
     using System;
+    using System.Diagnostics;
     using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Cases;
     using Waffle.Exceptions;
+    using Waffle.Execution;
     using Waffle.Graders;
+    using Waffle.Hosting;
     using Waffle.Reporting;
     using Waffle.Subjects;
 
@@ -70,39 +73,75 @@ namespace Waffle.Judging
         {
             ArgumentNullException.ThrowIfNull(request);
             if (_Disposed) throw new ObjectDisposedException(nameof(SubjectJudge));
-            SamplingSettings sampling = new SamplingSettings { Temperature = _Subject.Capabilities.Sampling ? 0 : null, MaxTokens = _Options.MaxTokens };
+            RequestPolicy? policy = request.Policy;
+            SamplingSettings? chosen = policy?.JudgeSampling;
+            SamplingSettings sampling = new SamplingSettings
+            {
+                Temperature = chosen?.Temperature ?? (_Subject.Capabilities.Sampling ? 0 : null),
+                TopP = chosen?.TopP,
+                MaxTokens = chosen?.MaxTokens ?? _Options.MaxTokens,
+                ReasoningEffort = chosen?.ReasoningEffort,
+                Seed = chosen?.Seed
+            };
+            int budget = sampling.MaxTokens.Value;
             SubjectRequest sr = new SubjectRequest
             {
                 System = JudgePrompts.System,
                 Messages = new List<ChatMessage> { new ChatMessage { Role = MessageRoleEnum.User, Content = JudgePrompts.Build(request) } },
                 Sampling = sampling
             };
+            policy?.Apply(sr);
+
             string lastProblem = "";
-            int attempts = Math.Max(0, _Options.MaxRetries) + 1;
+            int attempts = (policy?.MaxRetries ?? _Options.MaxRetries) + 1;
+            int baseDelay = policy?.RetryBaseDelayMs ?? RetryBaseDelayMs;
             for (int attempt = 0; attempt < attempts; attempt++)
             {
                 token.ThrowIfCancellationRequested();
-                if (attempt > 0 && RetryBaseDelayMs > 0) await Task.Delay(RetryBaseDelayMs * (1 << Math.Min(attempt - 1, 10)), token).ConfigureAwait(false);
-                SubjectResponse response;
+                int delay = attempt + 1 < attempts ? (int)Math.Min((long)baseDelay << Math.Min(attempt, 10), 600000) : 0;
+                AttemptMeasurement m = new AttemptMeasurement { Purpose = RequestPurposeEnum.Judge, Round = request.Vote, Number = attempt + 1 };
+                SubjectResponse? response = null;
                 try
                 {
-                    Interlocked.Increment(ref _Requests);
-                    response = await _Subject.SendAsync(sr, token).ConfigureAwait(false);
-                }
-                catch (SubjectException ex) when (ex.IsTransient)
-                {
-                    lastProblem = ex.Message;
-                    continue;
+                    using (IDisposable? place = policy?.Pacer == null ? null : await policy.Pacer.AdmitAsync(m, token).ConfigureAwait(false))
+                    {
+                        Interlocked.Increment(ref _Requests);
+                        m.StartedUtc = DateTime.UtcNow;
+                        long start = Stopwatch.GetTimestamp();
+                        try
+                        {
+                            response = await AttemptLimit.RunAsync(t => _Subject.SendAsync(sr, t), _Subject.Capabilities, sr.AttemptTimeoutSeconds, token).ConfigureAwait(false);
+                        }
+                        finally
+                        {
+                            m.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                        }
+                    }
                 }
                 catch (SubjectException ex)
                 {
-                    throw new JudgeException("The judge request failed: " + ex.Message, ex);
+                    m.Error = ex.Message;
+                    m.Failure = ex.Failure;
+                    m.Exchange = ex.Exchange;
+                    m.RetryDelayMs = ex.IsTransient ? delay : 0;
+                    request.AttemptEnded?.Invoke(m);
+                    if (!ex.IsTransient) throw new JudgeException("The judge request failed: " + ex.Message, ex);
+                    lastProblem = ex.Message;
+                    if (delay > 0) await Task.Delay(delay, token).ConfigureAwait(false);
+                    continue;
                 }
+                m.Exchange = response.Exchange;
+                m.FinishReason = response.FinishReason;
+                m.ServedModel = response.ServedModel;
+                m.InputTokens = response.Usage?.InputTokens ?? 0;
+                m.OutputTokens = response.Usage?.OutputTokens ?? 0;
+
                 string raw = response.Content ?? "";
                 string? verdict = ResponseText.ExtractAnswer(raw, "VERDICT");
                 string v = ResponseText.Normalize(verdict);
                 if (v.StartsWith("pass", StringComparison.Ordinal) || v.StartsWith("fail", StringComparison.Ordinal))
                 {
+                    request.AttemptEnded?.Invoke(m);
                     return new JudgeVerdict
                     {
                         Passed = v.StartsWith("pass", StringComparison.Ordinal),
@@ -114,12 +153,17 @@ namespace Waffle.Judging
                 {
                     // Reasoning models can spend the whole budget before writing any content: give the next attempt more room.
                     lastProblem = "empty reply (the judge may have used its whole budget of " + sampling.MaxTokens + " tokens on reasoning)";
-                    sampling.MaxTokens = Math.Min((sampling.MaxTokens ?? _Options.MaxTokens) * 2, 32768);
+                    sampling.MaxTokens = Math.Min(budget * 2, Math.Max(budget, 32768));
+                    budget = sampling.MaxTokens.Value;
                 }
                 else
                 {
                     lastProblem = "unparseable verdict: " + ResponseText.Evidence(raw);
                 }
+                m.Error = lastProblem;
+                m.RetryDelayMs = delay;
+                request.AttemptEnded?.Invoke(m);
+                if (delay > 0) await Task.Delay(delay, token).ConfigureAwait(false);
             }
             throw new JudgeException("The judge gave no verdict after " + attempts + " attempt(s): " + lastProblem);
         }

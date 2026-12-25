@@ -30,5 +30,11 @@ namespace Waffle.Subjects
         /// temperature it would choose itself, for example in the judge; a value the user sets is still sent.
         /// </summary>
         public bool Sampling { get; set; } = true;
+
+        /// <summary>
+        /// Whether the subject applies the attempt time limit of a request itself. Default false, in which case Waffle cancels
+        /// an attempt that takes too long.
+        /// </summary>
+        public bool AttemptTimeout { get; set; } = false;
     }
 }
