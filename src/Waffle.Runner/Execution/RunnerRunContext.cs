@@ -1,7 +1,9 @@
 namespace Waffle.Runner.Execution
 {
     using System;
+    using System.Collections.Generic;
     using Waffle.Hosting;
+    using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
     using Waffle.Subjects;
@@ -20,6 +22,7 @@ namespace Waffle.Runner.Execution
         private IConcurrencyLimiter _Limiter = new HostConcurrencyLimiter(16, 16);
         private Func<string, string?> _Environment = n => null;
         private RunnerSecrets _Secrets = new RunnerSecrets();
+        private List<RunnerPackRule> _Packs = new List<RunnerPackRule>();
 
         /// <summary>
         /// The offer. Use Subject and Judge below instead of the ones in it.
@@ -130,6 +133,22 @@ namespace Waffle.Runner.Execution
             get { return _Secrets; }
             set { _Secrets = RunnerGuard.NotNull(value); }
         }
+
+        /// <summary>
+        /// The packs of the offer as the owner approved them. Only their content may run.
+        /// Default empty, not null.
+        /// </summary>
+        public List<RunnerPackRule> Packs
+        {
+            get { return _Packs; }
+            set { _Packs = RunnerGuard.Items(value, 256); }
+        }
+
+        /// <summary>
+        /// Told that a restarted run could not continue, and why, or null. True means that the whole run starts over and the
+        /// records of earlier attempts are abandoned; false means that only its task packs do.
+        /// </summary>
+        public Action<bool, string>? StartedOver { get; set; }
 
         /// <summary>
         /// Receives progress, or null.

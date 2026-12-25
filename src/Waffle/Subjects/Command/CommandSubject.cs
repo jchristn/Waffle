@@ -76,6 +76,11 @@ namespace Waffle.Subjects.Command
 
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = _Options.Command;
+            if (request.WorkingDirectory != null)
+            {
+                psi.WorkingDirectory = request.WorkingDirectory;
+                psi.Environment["PWD"] = request.WorkingDirectory;
+            }
             foreach (KeyValuePair<string, string> kv in _Options.Environment) psi.Environment[kv.Key] = kv.Value;
 
             string? promptFile = null;

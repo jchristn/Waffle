@@ -70,7 +70,8 @@ namespace Waffle.Execution
         internal TelemetryScope<CaseTelemetry> Case(CaseTelemetry record, int trials)
         {
             TelemetryScope<CaseTelemetry> ret = _Recorder.Run.Begin(record, _Policy);
-            ret.EndAfter(trials);
+            if (trials > 0) ret.EndAfter(trials);
+            else ret.End();
             return ret;
         }
 

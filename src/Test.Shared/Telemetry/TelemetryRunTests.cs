@@ -17,6 +17,7 @@ namespace Test.Shared.Telemetry
     using Test.Shared.Runs;
     using Touchstone.Core;
     using Waffle;
+    using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Execution;
     using Waffle.Hosting;
@@ -58,6 +59,7 @@ namespace Test.Shared.Telemetry
                 new TestCaseDescriptor(_Suite, "Resumed", "The parts of a resumed run share no ids and together hold every trial once", ResumedAsync),
                 new TestCaseDescriptor(_Suite, "Parts", "A run resumed several times records only the trials of each part, under ids of that part", PartsAsync),
                 new TestCaseDescriptor(_Suite, "Repeated", "An errored trial that runs again gets a new record, its first attempt stays, and other trials are not recorded again", RepeatedAsync),
+                new TestCaseDescriptor(_Suite, "PackParts", "A pack run that takes over finished trials records only the others, under new ids", PackPartsAsync),
                 new TestCaseDescriptor(_Suite, "Limits", "Limits that stop a run or a trial are events", LimitsAsync),
                 new TestCaseDescriptor(_Suite, "ProfileLevel", "The profile sets the level, and the request replaces it", ProfileLevelAsync),
                 new TestCaseDescriptor(_Suite, "ScopedContent", "Content is kept for the dimensions and steps that ask for it", ScopedContentAsync),
@@ -548,6 +550,38 @@ namespace Test.Shared.Telemetry
                 CoreAssert.Equal(Trials(trials[0].Where(t => t.Status == TelemetryStatusEnum.Error)), Trials(trials[2]), "the errored trials and no others");
                 CoreAssert.Equal((int?)(2 * errored), report.RepeatedTrials, "the report counts them");
             }
+        }
+
+        private static async Task PackPartsAsync(CancellationToken token)
+        {
+            TaskPack pack = new PackBuilder().Add("rubric.md", "The answer says done.").Task("a", "{'type':'rubric','rubric':'rubric.md'}").Task("b", "{'type':'rubric','rubric':'rubric.md'}").Valid();
+            List<TaskResult> finished = new List<TaskResult>();
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            for (int part = 0; part < 4; part++)
+            {
+                MemoryTelemetrySink sink = new MemoryTelemetrySink();
+                using (FakeAgent agent = new FakeAgent((r, n, t) => Task.FromResult("done")))
+                {
+                    PackEvaluationRequest request = new PackEvaluationRequest { Packs = new List<TaskPack> { pack }, RunId = "packs-in-parts", TelemetrySink = sink, Settings = new RunSettings { Trials = 2, Concurrency = 1 }, Finished = finished.ToList() };
+                    // The first continuation needs no number.
+                    if (part > 1) request.Telemetry = new TelemetryOptions { Part = part };
+                    int before = finished.Count;
+                    // One trial, then nothing new but a limit that is already reached, then the rest.
+                    if (part < 2) request.Settings.Limits = new RunLimits { MaxRequests = part + 1 };
+                    if (part == 2) request.Settings.Limits = new RunLimits { MaxRequests = 2 };
+                    PackEvaluation result = await new TaskPackEvaluator { Judge = new VotingJudge("P") }.EvaluatePacksAsync(request, agent, token).ConfigureAwait(false);
+                    TelemetryAssert.Tree(sink.Records());
+                    List<TrialTelemetry> trials = TelemetryAssert.Final<TrialTelemetry>(sink.Records());
+                    CoreAssert.Equal(4 - before, trials.Count, "trial records of part " + part);
+                    CoreAssert.Equal(part == 2 ? 0 : part == 3 ? 2 : 1, trials.Count(t => t.Outcome == "Passed"), "trials that ran in part " + part);
+                    CoreAssert.Equal(agent.Calls, TelemetryAssert.Final<HarnessTelemetry>(sink.Records()).Count, "episodes of part " + part);
+                    foreach (TaskResult done in finished) CoreAssert.True(!trials.Any(t => t.CaseId == "pack:small/" + done.Task && t.Trial == done.Trial + 1), "part " + part + " records a trial that was taken over");
+                    foreach (string id in sink.Records().Where(r => !(r is RunTelemetry)).Select(r => r.Id).Distinct()) CoreAssert.True(ids.Add(id), "part " + part + " uses the id " + id + " again");
+                    CoreAssert.Equal(part == 3, result.Complete, "complete");
+                    finished = result.Packs.SelectMany(p => p.Tasks.SelectMany(t => t.Trials)).ToList();
+                }
+            }
+            CoreAssert.Equal(4, finished.Count, "all trials");
         }
 
         private static async Task LimitsAsync(CancellationToken token)

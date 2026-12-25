@@ -55,18 +55,21 @@ namespace Waffle.Packs
                 if (step.Limits?.MaxCostUsd != null && _Request.Pricing == null) _Result.Warnings.Add("limits.maxCostUsd has no effect without prices");
                 _MaxRequests = step.Limits?.MaxRequests ?? Int64.MaxValue;
                 _Result.PlannedTrials = units.Sum(u => u.Results.Length);
+                Restore(units);
 
                 _Run = Begin(resolved, units);
+                // Trials from before an interruption may have used it up.
+                StopAtBudget();
                 int seconds = Math.Min(step.StepTimeoutSeconds ?? Int32.MaxValue, step.RunTimeoutSeconds ?? Int32.MaxValue);
                 using (CancellationTokenSource deadline = new CancellationTokenSource())
                 using (CancellationTokenSource run = CancellationTokenSource.CreateLinkedTokenSource(token, deadline.Token))
                 {
                     if (seconds < Int32.MaxValue) deadline.CancelAfter(TimeSpan.FromSeconds(seconds));
-                    Dictionary<PackRunUnit, TelemetryScope<CaseTelemetry>> cases = units.ToDictionary(u => u, u => _Run.Case(PackRecorder.Case(u), u.Results.Length));
+                    Dictionary<PackRunUnit, TelemetryScope<CaseTelemetry>> cases = units.ToDictionary(u => u, u => _Run.Case(PackRecorder.Case(u), u.Results.Count(r => r == null)));
                     List<Task> trials = new List<Task>();
                     int rounds = units.Count < 1 ? 0 : units.Max(u => u.Results.Length);
                     for (int trial = 0; trial < rounds; trial++)
-                        foreach (PackRunUnit unit in units) if (trial < unit.Results.Length) trials.Add(TrialAsync(unit, cases[unit], trial, deadline.Token, run.Token, token));
+                        foreach (PackRunUnit unit in units) if (trial < unit.Results.Length && unit.Results[trial] == null) trials.Add(TrialAsync(unit, cases[unit], trial, deadline.Token, run.Token, token));
                     try
                     {
                         await Task.WhenAll(trials).ConfigureAwait(false);
@@ -100,7 +103,7 @@ namespace Waffle.Packs
             if (_Request.Recorder != null) ret = StepRun.Inside(_Request.Recorder, TelemetryPhaseEnum.Packs, _Result.PlannedTrials, TelemetrySetup.Policy(step.Values, _Request.Recorder.RunPolicy.Transcripts));
             else
             {
-                TelemetryOptions options = TelemetrySetup.Options(_Request.Telemetry, step.Values, TranscriptRetentionEnum.Failed, _Request.SecretValues, new object?[] { _Subject, _Evaluator.Judge }, _Request.Pricing, _Request.RedactEndpoint, 0);
+                TelemetryOptions options = TelemetrySetup.Options(_Request.Telemetry, step.Values, TranscriptRetentionEnum.Failed, _Request.SecretValues, new object?[] { _Subject, _Evaluator.Judge }, _Request.Pricing, _Request.RedactEndpoint, _Request.Finished.Count > 0 ? 1 : 0);
                 ret = StepRun.Alone(_Request.RunId ?? "wfk_none", options, _Request.TelemetrySink, _Subject.Info, _Evaluator.Judge?.Info, _Request.Labels, _Request.Profile?.Name, step, TelemetryPhaseEnum.Packs, _Result.PlannedTrials);
             }
             ret.Run(r =>
@@ -110,6 +113,18 @@ namespace Waffle.Packs
                 r.PackHashes = used.ToDictionary(p => p.Id, p => p.ContentHash, StringComparer.Ordinal);
             });
             return ret;
+        }
+
+        private void Restore(List<PackRunUnit> units)
+        {
+            foreach (TaskResult done in _Request.Finished)
+            {
+                PackRunUnit? unit = units.Find(u => u.Pack.Id == done.Pack && u.Task.Id == done.Task);
+                if (unit == null || done.Trial >= unit.Results.Length || unit.Results[done.Trial] != null) continue;
+                unit.Results[done.Trial] = done;
+                _Requests += done.Attempts;
+                _Budget.Add(done.InputTokens, done.OutputTokens);
+            }
         }
 
         private List<PackRunUnit> Plan(RunSettings step)
@@ -183,6 +198,11 @@ namespace Waffle.Packs
             return ret;
         }
 
+        private void StopAtBudget()
+        {
+            foreach (string limit in _Budget.Reached().Keys) Stop("the token or cost limit was reached", limit);
+        }
+
         private void Stop(string reason, string limit)
         {
             lock (_Lock) _Stopped ??= reason;
@@ -244,11 +264,13 @@ namespace Waffle.Packs
         private async Task<TaskResult?> AttemptsAsync(PackRunUnit unit, CancellationToken run)
         {
             TaskResult usage = new TaskResult();
-            using (CancellationTokenSource trialTime = new CancellationTokenSource())
+            using (TrialClock clock = new TrialClock(unit.TimeoutSeconds))
             {
                 int attempt = 0;
                 while (true)
                 {
+                    // Waiting for a workspace, the rate limit or a place is not the subject's doing.
+                    clock.Pause();
                     // A new workspace each time: a failed attempt may have left half of its work behind.
                     IWorkspace workspace;
                     try
@@ -281,13 +303,16 @@ namespace Waffle.Packs
                         if (!await StartAsync(unit, run).ConfigureAwait(false)) return null;
                         double rateWaitMs = Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
 
+                        asked = Stopwatch.GetTimestamp();
+                        IDisposable? lease = await PlaceAsync(unit, run).ConfigureAwait(false);
+                        double limiterWaitMs = Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
                         usage.Attempts++;
-                        // The clock starts with the first attempt, after the waits for a place and for the rate limit.
-                        if (usage.Attempts == 1) trialTime.CancelAfter(TimeSpan.FromSeconds(unit.TimeoutSeconds));
+                        clock.Resume();
                         Stopwatch watch = Stopwatch.StartNew();
                         try
                         {
-                            EpisodeResult episode = await SessionAsync(unit, prepared, workspace, attempt, rateWaitMs, trialTime.Token, run).ConfigureAwait(false);
+                            EpisodeResult episode;
+                            using (lease) episode = await SessionAsync(unit, prepared, workspace, attempt, rateWaitMs, limiterWaitMs, clock.Token, run).ConfigureAwait(false);
                             usage.SubjectMs += watch.ElapsedMilliseconds;
                             Count(usage, prepared, episode);
                             return await GradeAsync(unit, workspace, before, episode, usage, run).ConfigureAwait(false);
@@ -314,7 +339,7 @@ namespace Waffle.Packs
                     {
                         using (TelemetryScope.Current.Stage(TelemetryStageEnum.Cleanup)) await workspace.DisposeAsync().ConfigureAwait(false);
                     }
-                    using (CancellationTokenSource both = CancellationTokenSource.CreateLinkedTokenSource(run, trialTime.Token))
+                    using (CancellationTokenSource both = CancellationTokenSource.CreateLinkedTokenSource(run, clock.Token))
                     {
                         try
                         {
@@ -350,14 +375,14 @@ namespace Waffle.Packs
             return ex.RetryAfter ?? TimeSpan.FromMilliseconds(Math.Min((unit.Settings.RetryBaseDelayMs ?? 0) * Math.Pow(2, attempt), 60000));
         }
 
-        private async Task<EpisodeResult> SessionAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, int attempt, double rateWaitMs, CancellationToken trialTime, CancellationToken run)
+        private async Task<EpisodeResult> SessionAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, int attempt, double rateWaitMs, double limiterWaitMs, CancellationToken trialTime, CancellationToken run)
         {
             using (TelemetryScope<SessionTelemetry> session = TelemetryScope.Current.Begin(PackRecorder.Session(prepared, workspace, attempt)))
             using (TelemetryScope<TurnTelemetry> turn = session.Begin(CaseMapper.Turn(prepared.Prompt, 0)))
             {
                 try
                 {
-                    EpisodeResult ret = await EpisodeAsync(unit, prepared, workspace, attempt, rateWaitMs, trialTime, run).ConfigureAwait(false);
+                    EpisodeResult ret = await EpisodeAsync(unit, prepared, workspace, attempt, rateWaitMs, limiterWaitMs, trialTime, run).ConfigureAwait(false);
                     CaseMapper.Answered(turn.Record, ret.FinalMessage);
                     turn.End();
                     session.End();
@@ -372,20 +397,22 @@ namespace Waffle.Packs
             }
         }
 
-        private async Task<EpisodeResult> EpisodeAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, int attempt, double rateWaitMs, CancellationToken trialTime, CancellationToken run)
+        private async Task<IDisposable?> PlaceAsync(PackRunUnit unit, CancellationToken run)
         {
-            EpisodeRequest request = new EpisodeRequest { Prompt = prepared.Prompt, System = prepared.System, Workspace = workspace, SandboxDirectory = workspace.LocalPath ?? "", Sampling = _Request.Sampling };
-            AttemptTelemetry started = new AttemptTelemetry { Number = attempt + 1, RateLimitWaitMs = rateWaitMs };
-            using TelemetryScope<RequestTelemetry> sent = TelemetryScope.Current.Begin(RequestMapper.From(request, _Subject.Info));
-            long asked = Stopwatch.GetTimestamp();
-            IDisposable? lease = _Request.Limiter == null ? null : await _Request.Limiter.AcquireAsync(new ConcurrencyRequest
+            if (_Request.Limiter == null) return null;
+            return await _Request.Limiter.AcquireAsync(new ConcurrencyRequest
             {
-                Host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Harness ?? "subject"),
+                Host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Harness ?? _Subject.Info.Command ?? "subject"),
                 RunId = _Request.RunId,
                 Labels = Labels(unit.Task)
             }, run).ConfigureAwait(false);
-            started.LimiterWaitMs = Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
-            using (lease)
+        }
+
+        private async Task<EpisodeResult> EpisodeAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, int attempt, double rateWaitMs, double limiterWaitMs, CancellationToken trialTime, CancellationToken run)
+        {
+            EpisodeRequest request = new EpisodeRequest { Prompt = prepared.Prompt, System = prepared.System, Workspace = workspace, SandboxDirectory = workspace.LocalPath ?? "", Sampling = _Request.Sampling };
+            AttemptTelemetry started = new AttemptTelemetry { Number = attempt + 1, RateLimitWaitMs = rateWaitMs, LimiterWaitMs = limiterWaitMs };
+            using TelemetryScope<RequestTelemetry> sent = TelemetryScope.Current.Begin(RequestMapper.From(request, _Subject.Info));
             using (TelemetryScope<AttemptTelemetry> tried = sent.Begin(started))
             using (CancellationTokenSource attemptTime = new CancellationTokenSource())
             using (CancellationTokenSource all = CancellationTokenSource.CreateLinkedTokenSource(run, trialTime, attemptTime.Token))
@@ -442,7 +469,7 @@ namespace Waffle.Packs
             usage.InputTokens += input;
             usage.OutputTokens += output;
             if (!_Budget.Add(input, output)) return;
-            foreach (string limit in _Budget.Reached().Keys) Stop("the token or cost limit was reached", limit);
+            StopAtBudget();
         }
 
         private async Task<TaskResult> GradeAsync(PackRunUnit unit, IWorkspace workspace, WorkspaceSnapshot before, EpisodeResult episode, TaskResult usage, CancellationToken run)

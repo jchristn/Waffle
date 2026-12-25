@@ -6,6 +6,7 @@ namespace Test.Shared.Runner
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Runner.Execution;
+    using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
     using Waffle.Subjects;
@@ -83,7 +84,7 @@ namespace Test.Shared.Runner
         }
 
         /// <inheritdoc />
-        public Task<RunnerPackValidateResult> ValidatePackAsync(string folder, CancellationToken token)
+        public Task<RunnerPackValidateResult> ValidatePackAsync(RunnerPackRule pack, string workFolder, CancellationToken token)
         {
             return Task.FromResult(new RunnerPackValidateResult { Success = true, Tasks = 3 });
         }

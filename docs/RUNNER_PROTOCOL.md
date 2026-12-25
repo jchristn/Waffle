@@ -206,11 +206,25 @@ identify a record within the run.
 
 - `attempt` starts at 1 and rises each time the runner process starts the run again.
 - A `runState` with `running` says whether the attempt `continues` the one before. If it does not, the records of
-  earlier attempts are abandoned: keep them if you like, but leave them out of the results.
+  earlier attempts are abandoned: keep them if you like, but leave them out of the results. An attempt can first say that
+  it continues and then, in a second `running` with `continues: false`, that it could not. The later one counts, and its
+  `message` gives the reason.
+- A continued run does not repeat finished trials and sends each of their records once. The records of all attempts since
+  the last one that did not continue belong together.
 - The kind `report` holds the final report in the format of [REPORT_FORMAT.md](REPORT_FORMAT.md). The last attempt's
-  report counts. Its `runId` is Waffle's own report id and differs from the `runId` of the link.
-- The runner also writes `trial` (a graded or failed trial) and `event` (retries). Other kinds come from the telemetry
-  catalog.
+  report counts. Its `runId` is the one of the offer.
+- The kind `packs` holds the results of the task packs, a `PackEvaluation` as `waffle pack run --json` writes it. The last
+  attempt's counts.
+
+| Kind | Data |
+|---|---|
+| `trial` | A graded or failed trial of the evaluation: `caseId`, `dimension`, `trial` (from 0) and `result` as in the report. |
+| `packTrial` | A finished trial of a pack task, as in `packs`; `pack`, `task` and `trial` name it. When a run says that only its task packs start over, a later record of the same trial replaces the earlier one. |
+| `event` | `event` is `retry` or `notice`, with a `message`. The last second of events can be missing after a crash. |
+| `telemetry` | A record of the telemetry catalog, whose own `kind` says what it is. Two attempts can send a record with the same `id`, such as the one of the run: the last one counts. A crash can lose the records of its last seconds. |
+
+At telemetry level `summary` only `report` and `packs` are sent. Without `captureContent`, prompts, replies, command
+output and judge evidence are left out of every kind.
 
 A record of more than 512 KiB is compressed with gzip and split. Each part is a record with the same `attempt`,
 `sequence` and `kind` and a `chunk` instead of `data`. Join `chunk.content` in order of `index`, decode the base64 and
@@ -271,7 +285,9 @@ No decision depends on the two clocks agreeing. The runner reports a difference 
 | Largest message | 2 MiB |
 | Records in a batch | 500 |
 | Sent ahead of the acknowledgement | 32 messages or 8 MiB |
-| `subjectTest`, `modelList` and `packValidate` at a time | 4, each at most 60 seconds |
+| `subjectTest` and `modelList` at a time | 4, each at most 60 seconds |
+| `packValidate` at a time | 1, at most 15 minutes |
+| Delivered but unacknowledged runs held | 200, then `atCapacity` |
 | Unsent messages on disk | 2 GiB for all runs, set in `runner.json` |
 
 ## Keys and policy
@@ -283,7 +299,13 @@ No decision depends on the two clocks agreeing. The runner reports a difference 
 - The runner removes known key values from every message before it is stored or sent.
 - A harness or command is only a name. The protocol has no field for a command line, a path or an environment variable.
   The runner ignores any that is added.
-- Packs are identified by the hash of their content and are read from the runner's disk. The server cannot send one.
+- Packs are identified by the content hash of the pack loader, without its `sha256:` prefix, and are read from the runner's
+  disk. The server cannot send one. An offer with packs needs a harness or a command as its subject.
+- Headers that belong to the connection, such as `Host` or `Content-Length`, are refused with `invalidConfiguration`.
+- A key by reference goes over `http` to another computer only when the owner allowed that host with its port.
+- A profile obeys the limits at every scope: concurrency, telemetry level and content capture are lowered in the steps,
+  dimensions, templates, packs and tasks too. A profile that names a judge is refused with `invalidConfiguration`,
+  because an offer carries one judge without a name. A `performance` step is left out, with a `notice` event.
 - The server can ask for less than the local limits allow, never more.
 
 ## Error codes
@@ -322,7 +344,7 @@ answers. Treat an unknown code like `internalError`.
 | `timeLimit` | The run reached the longest run time that the owner allows. |
 | `tooManyRestarts` | The runner restarted too often while the run was active. |
 | `leaseLost` | The server rejected the lease. |
-| `busy` | Too many tests are running at once. |
+| `busy` | Too many tests or validations are running at once. |
 | `internalError` | An unexpected error. The runner log has the details. |
 
 
@@ -821,6 +843,7 @@ The last message of a run. Sequenced.
 | `finishedUtc` | timestamp | yes | ISO 8601, UTC | When it ended. |
 | `records` | integer | no | 0 or more; a negative value becomes 0 | Records written in this attempt. |
 | `hasReport` | boolean | no | default false | Whether a `report` record was sent in this attempt. |
+| `hasPacks` | boolean | no | default false | Whether a `packs` record was sent in this attempt. |
 | `telemetryComplete` | boolean | no | default true | Whether every record was sent whole. |
 | `droppedRecords` | integer | no | 0 or more; a negative value becomes 0 | Records that were dropped. |
 | `droppedContent` | integer | no | 0 or more; a negative value becomes 0 | Records whose content was dropped. |
@@ -1071,7 +1094,8 @@ The model that grades judged checks. Only API endpoints can judge.
 
 ### RunnerRunSettings
 
-What to run. A missing field takes the default of `EvaluationRequest`.
+What to run. A missing field takes the value of the offer's `profile`, then the default of `EvaluationRequest`. A field that
+is given wins over the run and step values of the profile, but not over its narrower scopes.
 
 | Field | Type | Required | Limits | Meaning |
 |---|---|---|---|---|
@@ -1079,11 +1103,11 @@ What to run. A missing field takes the default of `EvaluationRequest`.
 | `depth` | string | no | `quick`, `standard`, `thorough` | Case targets by name. |
 | `variants` | integer | no | 1 to 50 | Variants of each template. |
 | `trials` | integer | no | 1 to 50 | Trials of each case. |
-| `seed` | integer | no | Int32.MinValue to Int32.MaxValue | Seed of the generated cases. The runner draws one when it is missing and reports it in `runAccepted`. |
+| `seed` | integer | no | Int32.MinValue to Int32.MaxValue | Seed of the generated cases. When it is missing, the runner takes the one of the profile or draws one, and reports it in `runAccepted`. |
 | `temperature` | number | no | 0 to 2 | Sampling temperature. |
 | `topP` | number | no | 0 to 1 | Nucleus sampling. |
 | `maxTokens` | integer | no | 1 to Int32.MaxValue | Output limit of one request. |
-| `reasoningEffort` | string | no | at most 32 characters | Reasoning effort sent to the provider. |
+| `reasoningEffort` | string | no | at most 32 letters, digits, `_`, `.`, `-`; no dash first | Reasoning effort sent to the provider. |
 | `samplingSeed` | integer | no | Int32.MinValue to Int32.MaxValue | Seed sent to the provider. |
 | `toolMode` | string | no | `auto`, `native`, `off`; default `auto` | Tool calling. |
 | `maxContextTokens` | integer | no | 1024 to 2000000 | Largest prompt to send. |
@@ -1094,6 +1118,21 @@ What to run. A missing field takes the default of `EvaluationRequest`.
 | `maxToolIterations` | integer | no | 1 to 100 | Tool rounds in one turn. |
 | `maxErrorRate` | number | no | 0 to 1 | Share of failed trials that makes a run incomplete. |
 | `stopAfterIdenticalErrors` | integer | no | 0 to 1000 | Stop after this many equal errors in a row; 0 never stops. |
+| `minCases` | integer | no | 1 to 5000 | Distinct applicable cases wanted per dimension. |
+| `minCasesPerSubDimension` | integer | no | 0 to 1000 | Distinct applicable cases wanted per sub-dimension. |
+| `maxVariantsPerTemplate` | integer | no | 1 to 10000 | Most variants a template may be asked for while reaching a target. |
+| `attemptTimeoutSeconds` | integer | no | 1 to 7200 | Longest one request may take. |
+| `firstOutputTimeoutSeconds` | integer | no | 1 to 7200 | Longest wait for the first output of a streamed response. |
+| `idleTimeoutSeconds` | integer | no | 1 to 7200 | Longest silence between two parts of a streamed response. |
+| `trialTimeoutSeconds` | integer | no | 1 to 86400 | Longest one trial may take, including tool calls and retries. |
+| `stepTimeoutSeconds` | integer | no | 1 to 604800 | Longest a step may take. |
+| `runTimeoutSeconds` | integer | no | 1 to 604800 | Longest the run may take. The limit of the runner holds as well. |
+| `pauseBetweenTrialsMs` | integer | no | 0 to 600000 | Wait after each trial. |
+| `votes` | integer | no | 1 to 15, odd | Independent verdicts for each judged check. Odd. |
+| `onTrialTimeout` | string | no | `error`, `fail` | What a trial that reaches its time limit becomes. |
+| `votePolicy` | string | no | `majority`, `unanimous` | How votes become one verdict. |
+| `streaming` | string | no | `off`, `auto`, `on`; default `off` | Whether streamed responses are asked for. |
+| `maxRequests` | integer | no | 1 to 9000000000000000 | Most requests in total, retries included. |
 | `maxTokensTotal` | integer | no | 1 to 9223372036854775807 | Token budget. |
 | `maxCostUsd` | number | no | 0 to 1000000000 | Cost budget. |
 | `inputPerMillionTokens` | number | no | 0 to 1000000 | Price of input tokens in US dollars. |

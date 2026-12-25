@@ -74,7 +74,9 @@ waffle runner allow endpoint '*.example.com'
 
 With `*`, the server can send requests to any host that this computer can reach, including your local network. Restrict
 the list if you do not trust everyone who can start runs on the server. Link-local addresses such as
-`169.254.169.254`, where cloud providers keep credentials, are never contacted.
+`169.254.169.254`, where cloud providers keep credentials, are never contacted, whatever name leads to them. For the same
+reason the runner follows no redirects and does not use the proxy settings of your system. A reply of an endpoint may have
+at most 64 MB, also after decompression; a request with a longer reply fails.
 
 ### Keys
 
@@ -85,7 +87,8 @@ is never sent to the Waffle server. You allow each key for the hosts that may re
 waffle runner allow key OPENAI_API_KEY --host api.openai.com
 ```
 
-Without the host rule, the server could send your key to any address. Keys come from the environment of the runner, or
+Without the host rule, the server could send your key to any address. The runner sends a key over plain `http` to another
+computer only when the rule names the port too, as in `--host 192.168.1.20:8000`. Keys come from the environment of the runner, or
 from `keys.env` in the runner folder with one `NAME=value` per line. The file must be readable by you only
 (`chmod 600`). A service does not see the variables of your shell, so use `keys.env` there.
 
@@ -98,6 +101,9 @@ the runner restarts during such a run, the run waits until the server sends the 
 waffle runner allow harness claude-code
 waffle runner allow harness codex --harness-path /opt/codex --harness-clean-env --harness-env OPENAI_API_KEY=CODEX_KEY
 ```
+
+Someone who can start runs on the server can also write the tasks of the harness. Allowing one therefore lets them do on
+this computer what the harness can do. Allow it only when you trust them, or limit the harness with its own options.
 
 The options are those of `waffle run`. The server chooses the harness by name and the model. It cannot set the program,
 its arguments or its environment. A harness runs with your account in a temporary folder, but nothing stops it from
@@ -117,8 +123,13 @@ The server sees the name `my-model` and can use it as a subject. The protocol ha
 waffle runner allow pack ./packs/python
 ```
 
-A pack is allowed by the hash of its content. After any change it must be allowed again. This version can approve packs
-but cannot run them yet.
+The command shows every command the pack can run. A pack is allowed by the hash of its content, the same that
+`waffle pack` shows, and after any change it must be allowed again. The runner reads the pack once, checks it and works
+with that copy, so a change during a run has no effect.
+
+Harnesses and commands can work on packs, API endpoints cannot. A command runs in the folder of the task and gets the
+task as its prompt. Each trial has a new folder in the runner folder. The commands of the pack run with your account
+but without your environment variables. They can still read your files, so allow only packs you trust.
 
 ### Limits
 
@@ -131,9 +142,11 @@ Limits are in `runner.json` in the runner folder. The server can ask for less bu
 | `maxRequests` | 16 | 1 to 1024 | Requests at a time over all runs. |
 | `maxRunMinutes` | 1440 | 1 to 10080 | Longest run. A longer one ends as incomplete with what it has. |
 | `maxAttempts` | 10 | 1 to 1000 | How often a run is started again after the runner stopped. |
-| `maxTelemetryLevel` | `full` | `summary`, `standard`, `full` | Most detail that is sent. `summary` sends the report only. |
+| `maxTelemetryLevel` | `full` | `summary`, `standard`, `full` | Most detail that is sent. `summary` sends the results only. |
 | `maxSpoolBytes` | 2 GiB | 16 MiB to 1 TiB | Disk space for unsent results. |
 | `labels` | none | 64 labels | Labels shown to the server. |
+
+A run profile from the server cannot go around the limits: they hold for each step, dimension, template, pack and task.
 
 A misspelled setting makes the file invalid. The runner then allows nothing until it is repaired, and says so in its log.
 
@@ -142,7 +155,8 @@ A misspelled setting makes the file invalid. The runner then allows nothing unti
 | Event | What happens |
 |---|---|
 | The server or network is away | The run goes on. Results are kept on disk and sent when the server is back. The runner tries again every 3 seconds. |
-| The runner stops or crashes | Unfinished runs start again at the next start. This version starts them from the beginning, which repeats their requests and their cost. |
+| The runner stops or crashes | Unfinished runs continue at the next start. Finished trials are not repeated; the ones that were active are. Programs and folders that were left behind are removed. |
+| The journal of a run is damaged | The run starts over, which repeats its requests and their cost. The log and the server say so. |
 | The server refuses the credential | The runner waits 10 seconds, then longer each time, up to 5 minutes. Runs go on. |
 | An administrator revokes the runner | Its runs are cancelled. Enroll again to use it. |
 | The disk space for unsent results runs low | Prompts and replies are dropped first, then other details. The report comes last. The server shows that the details are incomplete. |
@@ -160,7 +174,8 @@ macOS and Linux, only its owner can read it.
 | `credential.json` | The credential of this runner. Treat it like a password. |
 | `runner.json` | The policy and limits. |
 | `keys.env` | Optional keys. You create it. |
-| `runs/` | Accepted runs and results that the server has not confirmed. |
+| `runs/` | Accepted runs, their journals and results that the server has not confirmed. |
+| `validate/` | Folders of a pack validation. |
 | `finished.json` | Leases that ended, so that none is run twice. |
 | `status.json` | The last status, for `waffle runner status`. |
 | `processes.json` | Programs that runs started, so that they can be stopped after a crash. |

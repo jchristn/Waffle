@@ -7,6 +7,7 @@ namespace Waffle.Workspaces
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Subjects;
     using Waffle.Telemetry;
 
     /// <summary>
@@ -42,6 +43,7 @@ namespace Waffle.Workspaces
                 {
                     return new WorkspaceCommandResult { Started = false, ExitCode = -1, StandardError = "Could not start '" + startInfo.FileName + "': " + ex.Message };
                 }
+                using ProcessWatch watcher = new ProcessWatch(process, ProcessRunner.Observer);
 
                 OutputTail stdout = new OutputTail(maxOutputChars);
                 OutputTail stderr = new OutputTail(maxOutputChars);

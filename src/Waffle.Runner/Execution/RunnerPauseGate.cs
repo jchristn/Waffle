@@ -80,7 +80,12 @@ namespace Waffle.Runner.Execution
         public void EndTrial()
         {
             RunnerTrialMarker? trial = _Trial.Value;
-            if (trial == null) return;
+            if (trial != null) Leave(trial);
+        }
+
+        internal void Leave(RunnerTrialMarker trial)
+        {
+            ArgumentNullException.ThrowIfNull(trial);
             Action? idle = null;
             lock (_Lock)
             {
@@ -107,7 +112,24 @@ namespace Waffle.Runner.Execution
         public async Task EnterAsync(CancellationToken token)
         {
             RunnerTrialMarker? trial = _Trial.Value;
-            if (trial == null) return;
+            if (trial != null) await EnterAsync(trial, token).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Wait until a new trial may start, for work that has no asynchronous flow of its own to mark.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The trial. Dispose it when the trial ends.</returns>
+        /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+        public async Task<IDisposable> EnterTrialAsync(CancellationToken token)
+        {
+            RunnerTrialMarker trial = new RunnerTrialMarker();
+            await EnterAsync(trial, token).ConfigureAwait(false);
+            return new RunnerTrialPlace(this, trial);
+        }
+
+        private async Task EnterAsync(RunnerTrialMarker trial, CancellationToken token)
+        {
             while (true)
             {
                 Task resumed;
