@@ -266,6 +266,13 @@ namespace Waffle.Server.Core.Database
         Task<bool> PingAsync(CancellationToken token = default);
 
         /// <summary>
+        /// Count what waits and runs, and measure the storage.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Load.</returns>
+        Task<DatabaseLoad> LoadAsync(CancellationToken token = default);
+
+        /// <summary>
         /// Apply every change of a batch in one transaction.
         /// </summary>
         /// <param name="batch">Changes.</param>

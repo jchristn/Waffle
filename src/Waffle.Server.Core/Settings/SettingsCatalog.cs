@@ -61,7 +61,12 @@ namespace Waffle.Server.Core.Settings
             SettingDefinition.Number("logging.syslogPort", "Syslog port.", 1, 65535, false, s => s.Logging.SyslogPort, (s, v) => s.Logging.SyslogPort = checked((int)v)),
             SettingDefinition.Number("logging.retentionDays", "Days to keep log files.", 1, 3650, false, s => s.Logging.RetentionDays, (s, v) => s.Logging.RetentionDays = checked((int)v)),
             SettingDefinition.Flag("metrics.enabled", "Whether `/metrics` answers.", true, s => s.Metrics.Enabled, (s, v) => s.Metrics.Enabled = v),
-            SettingDefinition.Text("metrics.otlpEndpoint", "OTLP endpoint for metrics and traces. Empty sends nothing.", false, false, new List<string> {  }, s => s.Metrics.OtlpEndpoint, (s, v) => s.Metrics.OtlpEndpoint = v!)
+            SettingDefinition.Text("metrics.otlpEndpoint", "OTLP endpoint of a collector, such as `http://127.0.0.1:4317`. Empty sends nothing.", false, false, new List<string> {  }, s => s.Metrics.OtlpEndpoint, (s, v) => s.Metrics.OtlpEndpoint = v!),
+            SettingDefinition.Text("metrics.otlpProtocol", "`grpc`, usually on port 4317, or `http`, usually on port 4318.", false, false, new List<string> { "grpc", "http" }, s => s.Metrics.OtlpProtocol, (s, v) => s.Metrics.OtlpProtocol = v!),
+            SettingDefinition.Flag("metrics.otlpMetrics", "Whether metrics go to the OTLP endpoint. Turn it off when Prometheus reads `/metrics`.", false, s => s.Metrics.OtlpMetrics, (s, v) => s.Metrics.OtlpMetrics = v),
+            SettingDefinition.Flag("metrics.otlpTraces", "Whether traces go to the OTLP endpoint.", false, s => s.Metrics.OtlpTraces, (s, v) => s.Metrics.OtlpTraces = v),
+            SettingDefinition.Flag("metrics.otlpLogs", "Whether log lines go to the OTLP endpoint.", false, s => s.Metrics.OtlpLogs, (s, v) => s.Metrics.OtlpLogs = v),
+            SettingDefinition.Number("metrics.sampleSeconds", "Seconds between two counts of runs, jobs, runners and storage for the metrics.", 1, 3600, true, s => s.Metrics.SampleSeconds, (s, v) => s.Metrics.SampleSeconds = checked((int)v))
         };
 
         /// <summary>

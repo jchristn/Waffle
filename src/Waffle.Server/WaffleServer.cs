@@ -10,17 +10,16 @@ namespace Waffle.Server
     using System.Reflection;
     using System.Threading;
     using System.Threading.Tasks;
-    using Radiant;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Security;
     using Waffle.Server.Core.Settings;
     using Waffle.Server.Events;
     using Waffle.Server.Http;
     using Waffle.Server.Routes;
+    using Waffle.Server.Telemetry;
     using WatsonWebserver;
     using WatsonWebserver.Core;
     using WatsonWebserver.Core.OpenApi;
-    using WatsonWebserver.Core.Telemetry;
 
     /// <summary>
     /// One Waffle server: listener, routes, services and background work. Several can run in one process.
@@ -33,9 +32,7 @@ namespace Waffle.Server
         private readonly EventSocket _EventSocket;
         private readonly HandlerMap _Handlers = new HandlerMap();
         private Webserver? _Listener = null;
-        private PrometheusScrapeCollector? _HttpMetrics = null;
-        private PrometheusScrapeCollector? _ServerMetrics = null;
-        private RadiantHost? _Telemetry = null;
+        private ServerTelemetry? _Telemetry = null;
         private int _Port = 0;
         private int _State = 0;
 
@@ -87,6 +84,8 @@ namespace Waffle.Server
             int plus = version.IndexOf('+', StringComparison.Ordinal);
             Version = plus < 0 ? version : version.Substring(0, plus);
             Commit = plus < 0 ? null : version.Substring(plus + 1);
+            Services.Metrics.Gauges("waffle.build", "Always 1. The label tells which version runs.", "version", () => new Dictionary<string, long> { { Version, 1 } });
+            Services.Metrics.Gauge("waffle.http.active", "Requests in progress.", () => _Dispatcher.Active);
         }
 
         /// <summary>
@@ -100,10 +99,11 @@ namespace Waffle.Server
             if (Interlocked.CompareExchange(ref _State, 1, 0) != 0) throw new InvalidOperationException("The server was started before.");
             RestSettings rest = Services.Settings.Current.Rest;
             CheckKeys(rest.Hostname, Services.Protector.UsesDevelopmentKey);
+            // First, so that nothing that happens during the start is missed.
+            _Telemetry = new ServerTelemetry(Services);
             await Services.Database.InitializeAsync(token).ConfigureAwait(false);
             if (await Services.Auth.SeedAsync(token).ConfigureAwait(false)) Services.Logging.Warn("[Server] created the administrator admin@waffle with its default password. Change it before others can reach this server.");
             await Services.StartAsync(token).ConfigureAwait(false);
-            StartTelemetry();
             Register();
             Listen(rest);
             Services.Logging.Info("[Server] listening on " + BaseUrl);
@@ -152,8 +152,6 @@ namespace Waffle.Server
         {
             await StopAsync().ConfigureAwait(false);
             _Listener?.Dispose();
-            _HttpMetrics?.Dispose();
-            _ServerMetrics?.Dispose();
             _Telemetry?.Dispose();
             await Services.DisposeAsync().ConfigureAwait(false);
         }
@@ -164,7 +162,7 @@ namespace Waffle.Server
         /// <returns>Text.</returns>
         public string RenderMetrics()
         {
-            return (_ServerMetrics?.Render() ?? "") + (_HttpMetrics?.Render() ?? "");
+            return _Telemetry?.Metrics.Render() ?? "";
         }
 
         internal static void CheckKeys(string hostname, bool developmentKey)
@@ -247,26 +245,6 @@ namespace Waffle.Server
             OpenApiSettings openApi = OpenApiDescriber.Settings(Version);
             WatsonWebserver.Core.OpenApi.WebserverExtensions.UseOpenApi(ret, openApi);
             return ret;
-        }
-
-        private void StartTelemetry()
-        {
-            Core.Settings.MetricsSettings metrics = Services.Settings.Current.Metrics;
-            _HttpMetrics = new PrometheusScrapeCollector(WatsonTelemetryNames.MeterName);
-            _ServerMetrics = new PrometheusScrapeCollector(Services.Metrics.MeterName);
-            Services.Metrics.Gauge("waffle.http.active", "Requests in progress.", () => _Dispatcher.Active);
-            Services.Metrics.Gauge("waffle.history.dropped", "Request history entries that were lost.", () => Services.History.Dropped);
-            Services.Metrics.Gauge("waffle.events.subscribers", "Clients that receive events.", () => Services.Events.Subscribers);
-            if (metrics.OtlpEndpoint == null) return;
-            RadiantSettings radiant = new RadiantSettings("waffle-server");
-            radiant.ServiceInstanceId = Services.Events.InstanceId;
-            radiant.Sources.AddMeter(WatsonTelemetryNames.MeterName);
-            radiant.Sources.AddMeter(Services.Metrics.MeterName);
-            radiant.Sources.AddActivitySource(WatsonTelemetryNames.ActivitySourceName);
-            radiant.Prometheus.Enable = false;
-            radiant.Otlp.Enable = true;
-            radiant.Otlp.Endpoint = metrics.OtlpEndpoint;
-            _Telemetry = RadiantHost.Start(radiant);
         }
     }
 }
