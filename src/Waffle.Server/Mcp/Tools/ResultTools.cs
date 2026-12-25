@@ -133,7 +133,7 @@ namespace Waffle.Server.Mcp.Tools
                 HasContent = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidContinuationToken }
             };
             yield return McpLists.Create<PerformanceSummaryFilter, PerformanceSummary>(_Group, "waffle_get_performance", "Get performance results",
-                "Returns the speed measurements of a run: median, mean, percentiles and spread for each probe, workload, metric and concurrency. p95 needs 20 samples and p99 needs 100, otherwise they are left out. A run without performance probes gives an empty list.",
+                "Returns the speed measurements of a run: median, mean, percentiles and spread for each probe, workload, metric and concurrency. p95 needs 20 samples and p99 needs 100, otherwise they are left out. The server does not run performance probes itself, so only runs that were imported or done elsewhere can have them. Other runs give an empty list.",
                 new List<McpParameter>
                 {
                     run,
@@ -143,7 +143,7 @@ namespace Waffle.Server.Mcp.Tools
                 }, _Run, new string[] { "probe", "workload", "metric", "unit", "concurrency", "sampleCount", "failureCount", "minimum", "median", "mean", "maximum", "standardDeviation", "p95", "p99" }, null, false,
                 (call, filter) => call.Services.Results.ListAsync(call.Caller, call.Services.Database.PerformanceSummaries, call.Id("runId"), filter, call.Token), true);
             yield return McpLists.Create<TaskResultFilter, TaskResult>(_Group, "waffle_enumerate_task_results", "List pack task results",
-                "Lists the results of task pack tasks in a run, with outcome, score and explanation. A run without packs gives an empty list.",
+                "Lists the results of task pack tasks in a run, with outcome, score and explanation. The server does not run packs itself, so its own runs give an empty list.",
                 new List<McpParameter>
                 {
                     run,

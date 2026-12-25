@@ -45,7 +45,7 @@ namespace Waffle.Server.Mcp.Tools
                 _None, new string[] { "id", "name", "description", "builtIn", "valid", "suiteCount", "templateCount", "dimensions", "errors", "updatedUtc" }, "waffle_enumerate_templates with suiteId lists the templates of a suite.", false,
                 (call, filter) => call.Services.Catalog.ListSuitesAsync(call.Caller, filter, call.Token));
             yield return McpLists.Create<PackFilter, Pack>(_Group, "waffle_enumerate_packs", "List task packs",
-                "Lists task packs. Pass ids in packIds of a run. Packs run on a runner that approved their hash, never on the server.",
+                "Lists stored task packs. The server itself does not run packs. A run with packIds needs a runner that approved the hash of the pack, and gets noExecutor without one.",
                 McpLists.Common(_Named, "the name or description").Prepend(McpParameter.Flag("valid", "Only packs that passed validation, or only ones that did not.")).Prepend(McpParameter.Text("language", "Only this toolchain or language.", 128)).ToList(),
                 _None, new string[] { "id", "name", "description", "version", "language", "hash", "taskCount", "valid", "errors", "updatedUtc" }, null, false,
                 (call, filter) => call.Services.Catalog.ListPacksAsync(call.Caller, filter, call.Token));
