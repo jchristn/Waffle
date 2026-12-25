@@ -46,6 +46,12 @@ namespace Waffle.Subjects
         public bool Sampling { get; set; } = true;
 
         /// <summary>
+        /// Whether the subject passes the sampling seed of a request on to its model. Default true. When false, a run that sets
+        /// one gets a warning, because its answers can differ from run to run. A provider may still treat a seed as a hint.
+        /// </summary>
+        public bool SamplingSeed { get; set; } = true;
+
+        /// <summary>
         /// Whether the subject applies the attempt time limit of a request itself. Default false, in which case Waffle cancels
         /// an attempt that takes too long.
         /// </summary>

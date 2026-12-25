@@ -100,6 +100,7 @@ namespace Waffle.Subjects.Harness
             Capabilities = new SubjectCapabilities
             {
                 AttemptTimeout = true,
+                SamplingSeed = false,
                 MultiTurn = adapter.SupportsResume,
                 SimulatedTools = false,
                 SandboxTools = true,

@@ -52,6 +52,7 @@ namespace Test.Shared
                 LimiterTests.Suite(),
                 LimiterScopeTests.Suite(),
                 RequestContextTests.Suite(),
+                HostSurfaceTests.Suite(),
                 StreamingTests.Suite(),
                 ReasoningTests.Suite(),
                 SandboxLinkTests.Suite(),

@@ -396,6 +396,7 @@ namespace Example
 | `ReplayAsync(report, judge, token)` | Re-grades the stored transcripts with the evaluator's current graders and checkers, without calling the model, and returns a new report. Needs a report written with `Transcripts = All`. Suites are reloaded from the built-in set and from the folder paths recorded in the report. |
 | `ReplayAsync(report, judge, suiteSources, token)` | The same, also loading suites from the given `ISuiteSource` list, for runs that used `EvaluationRequest.SuiteSources`. |
 | `ValidateSuitesAsync(directory, token)` | Loads a suite folder (null for the built-in suites), generates the cases of a thorough run and plays every reference through its own checks. Returns a `SuiteValidationResult` with `Valid`, counts, `Errors` and `Warnings` (dimensions that run out of distinct cases). See [CASE_FORMAT.md](CASE_FORMAT.md#validation). |
+| `ValidateSuiteSourceAsync(source, token)` | The same for the suites of an `ISuiteSource`. Its name must not be `embedded`. |
 | `LoadSuitesAsync(request, token)` | Loads and structurally validates the suites a request would use. Throws `SuiteValidationException` listing every error. |
 | `GenerateCases(loaded, selection, targets, seed, maxContextTokens, counts)` | Generates cases up to `CaseTargets`, counting only cases for which `counts` returns true (null counts all), and returns a `CaseGeneration` with `Cases`, `Warnings`, `VariantsPerTemplate` and `RepeatsSkipped`. Overloads take a fixed variant count, or the variants to generate per template id. |
 | `SelfTestAsync(cases, phrases, token)` | Plays the references of the given cases through the graders; use it for suites that come from an `ISuiteSource`. |
@@ -541,7 +542,9 @@ namespace Example
 `Capabilities` decides which cases can run: set `MultiTurn`, `SimulatedTools` (the subject handles tool definitions
 and returns tool calls), `SandboxTools` and `TokenUsage` truthfully. Without token usage, Waffle estimates tokens at
 four characters per token. When the reported input leaves out cached tokens, set `InputIncludesCached` to false; when the
-output leaves out reasoning, set `OutputIncludesReasoning` to false. Performance results then add them. `Info.Access`
+output leaves out reasoning, set `OutputIncludesReasoning` to false. Performance results then add them. Set `SamplingSeed` to
+false when the seed of a request does not reach the model: a run that sets one then warns that answers can differ between
+runs, instead of ignoring it in silence. The Anthropic, harness and command subjects do so. `Info.Access`
 should be `AccessKindEnum.Custom`.
 
 #### Where a request belongs
@@ -909,7 +912,7 @@ Every exception Waffle throws derives from `WaffleException`.
 |---|---|
 | `WaffleConfigurationException` | A request, option or subject setting is invalid, or a selection matches nothing. |
 | `SuiteValidationException` | A suite cannot be read, parsed or validated, or a generator fails. The message lists every error. |
-| `SubjectException` | A request to a subject failed. `IsTransient`, `StatusCode` and `RetryAfter` describe it. Caught per trial during a run. |
+| `SubjectException` | A request to a subject failed. `IsTransient`, `StatusCode`, `RetryAfter` and `Failure` describe it; one constructor takes both a retry delay and an inner exception. Caught per trial during a run. |
 | `ToolsUnsupportedException` | A `SubjectException` meaning the model does not support tool calling. Tool cases become not applicable. |
 | `SandboxException` | A harness sandbox could not be created, written or read. Caught per trial during a run. |
 | `GraderException` | A check is written wrong for its grader. Caught per grader during a run. |

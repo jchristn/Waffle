@@ -8,6 +8,8 @@ namespace Waffle.Exceptions
     /// </summary>
     public class SubjectException : WaffleException
     {
+        private SubjectFailureEnum _Failure = SubjectFailureEnum.Unknown;
+
         /// <summary>
         /// HTTP status code or process exit code, when there is one. Null otherwise.
         /// </summary>
@@ -19,14 +21,19 @@ namespace Waffle.Exceptions
         public bool IsTransient { get; }
 
         /// <summary>
-        /// Delay the server asked for before retrying (Retry-After), or null.
+        /// Delay the server asked for before retrying (Retry-After), or null. A negative delay becomes zero.
         /// </summary>
         public TimeSpan? RetryAfter { get; }
 
         /// <summary>
-        /// Why the request failed.
+        /// Why the request failed. Default Unknown.
         /// </summary>
-        public SubjectFailureEnum Failure { get; set; } = SubjectFailureEnum.Unknown;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public SubjectFailureEnum Failure
+        {
+            get { return _Failure; }
+            set { _Failure = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Measurements of the failed attempt, or null when the subject does not measure.
@@ -44,7 +51,7 @@ namespace Waffle.Exceptions
         {
             StatusCode = statusCode;
             IsTransient = isTransient;
-            RetryAfter = retryAfter;
+            RetryAfter = Delay(retryAfter);
         }
 
         /// <summary>
@@ -58,6 +65,26 @@ namespace Waffle.Exceptions
         {
             StatusCode = statusCode;
             IsTransient = isTransient;
+        }
+
+        /// <summary>
+        /// Instantiate the exception with an inner exception and the delay the server asked for.
+        /// </summary>
+        /// <param name="message">Message with context. Must not contain secrets.</param>
+        /// <param name="inner">Inner exception.</param>
+        /// <param name="statusCode">HTTP status or exit code, or null.</param>
+        /// <param name="isTransient">True when a retry may succeed.</param>
+        /// <param name="retryAfter">Requested retry delay, or null. A negative delay becomes zero.</param>
+        public SubjectException(string message, Exception inner, int? statusCode, bool isTransient, TimeSpan? retryAfter) : base(message, inner)
+        {
+            StatusCode = statusCode;
+            IsTransient = isTransient;
+            RetryAfter = Delay(retryAfter);
+        }
+
+        private static TimeSpan? Delay(TimeSpan? value)
+        {
+            return value < TimeSpan.Zero ? TimeSpan.Zero : value;
         }
     }
 }

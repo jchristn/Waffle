@@ -31,6 +31,7 @@ namespace Waffle.Subjects.Api
             : base(options, "anthropic", new Uri("https://api.anthropic.com/v1"), AuthModeEnum.Header, "x-api-key")
         {
             Capabilities.InputIncludesCached = false;
+            Capabilities.SamplingSeed = false;
             Capabilities.DefaultMaxOutputTokens = options.DefaultMaxTokens;
             Capabilities.Sampling = ClaudeModel.Sampling(options.Model);
         }

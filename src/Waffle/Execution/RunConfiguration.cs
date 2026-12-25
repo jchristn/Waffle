@@ -110,6 +110,7 @@ namespace Waffle.Execution
             };
             if (Selection.Templates.Count < 1) Warnings.Add("Every selected template is turned off by the run profile, so there is nothing to run.");
             if (request.Subject != null && !request.Subject.Capabilities.Sampling) WarnSampling();
+            WarnSeed();
             if (request.MaxCostUsd == null && Caps().Any(c => c.Limits.MaxCostUsd != null)) RequirePrices();
         }
 
@@ -202,6 +203,19 @@ namespace Waffle.Execution
                 .Select(r => r.Setting + " " + r.Value + " (" + r.Origin + ")").Distinct(StringComparer.Ordinal).ToList();
             if (given.Count > 0)
                 Warnings.Add("The model " + _Request.Subject!.Info.Model + " does not accept temperature or top-p, so requests may fail. Set: " + String.Join(", ", given) + ".");
+        }
+
+        private void WarnSeed()
+        {
+            if (_Request.Subject != null && !_Request.Subject.Capabilities.SamplingSeed && _Templates.Values.Any(t => t.Enabled && t.Behavior.SamplingSeed != null))
+                Warnings.Add(SeedWarning(_Request.Subject.Info.Model));
+            foreach (string judge in _Templates.Values.Where(t => t.Enabled && t.Judging.SamplingSeed != null && t.Judge is SubjectJudge s && !s.HonorsSeed).Select(t => t.Judge!.Info.Model).Distinct(StringComparer.Ordinal))
+                Warnings.Add(SeedWarning("judge " + judge));
+        }
+
+        internal static string SeedWarning(string model)
+        {
+            return "The sampling seed is not sent to " + model + ", because its subject does not support one. Answers can differ between runs.";
         }
 
         private void Check(LoadedSuites loaded)

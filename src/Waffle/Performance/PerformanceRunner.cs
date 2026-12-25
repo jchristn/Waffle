@@ -133,6 +133,7 @@ namespace Waffle.Performance
             result.Usage = _Budget.Usage();
             result.DurationMs = Now();
             ResultWriter.Conclude(result, _StopReason, _Request.TimeoutSuggestions);
+            if (!_Subject.Capabilities.SamplingSeed && _Plan.Workloads.Any(w => w.Settings.Values.SamplingSeed != null)) result.Warnings.Add(RunConfiguration.SeedWarning(_Subject.Info.Model));
             if (Volatile.Read(ref _NotAlone) == 1) result.Warnings.Add("The limiter could not keep other work off the host, so the times may include waiting for it.");
             return result;
         }

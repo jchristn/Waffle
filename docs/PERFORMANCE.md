@@ -135,6 +135,20 @@ a loaded model, so Waffle asks again at the end when it had no such size at the 
 Each lookup has 10 seconds. Lookups do not count against request limits. Anthropic and Gemini endpoints are not asked,
 and the result says so.
 
+A host's own subject takes part by implementing `IContextWindowSource`. `ContextWindowDiscovery` does the lookups above
+through the host's client, so that its proxy, certificates and authentication apply:
+
+```csharp
+public Task<ContextWindowReport> DiscoverContextWindowAsync(CancellationToken token)
+{
+    // FetchAsync sends a POST when it gets a body, else a GET, and returns the JSON document.
+    return new ContextWindowDiscovery(_Endpoint, _Model, FetchAsync).RunAsync(token);
+}
+```
+
+`FetchAsync` throws for anything but JSON. An `HttpRequestException` with a status, or a `JsonException`, means that the
+server lacks the route, and the search goes on; one without a status means that the host cannot be reached.
+
 ## Cached prompts
 
 `cached/cold` sends a different prompt each time and `cached/warm` repeats one. `cache` in the result compares their

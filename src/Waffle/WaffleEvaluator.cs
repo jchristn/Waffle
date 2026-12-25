@@ -319,11 +319,35 @@ namespace Waffle
         /// <param name="directory">Suite folder, or null for the built-in suites.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Validation result.</returns>
-        public async Task<SuiteValidationResult> ValidateSuitesAsync(string? directory, CancellationToken token)
+        public Task<SuiteValidationResult> ValidateSuitesAsync(string? directory, CancellationToken token)
         {
-            SuiteValidationResult result = new SuiteValidationResult();
             EvaluationRequest request = new EvaluationRequest();
             if (directory != null) request.SuiteDirectories.Add(directory);
+            return ValidateAsync(request, directory == null ? null : "No suite file found in '" + directory + "'. A suite is a .json file with schemaVersion, id, version, dimension and templates (see CASE_FORMAT.md); check the folder path.", token);
+        }
+
+        /// <summary>
+        /// Validate the suites of a source as ValidateSuitesAsync does for a folder. The built-in suites are loaded with it, so
+        /// that an id used twice is found, but only the suites of the source are played and counted.
+        /// </summary>
+        /// <param name="source">Source. Not null. Its name must not be "embedded", which stands for the built-in suites.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Result. Problems in the suites are in Errors.</returns>
+        /// <exception cref="ArgumentNullException">Source is null.</exception>
+        /// <exception cref="ArgumentException">The source is named "embedded".</exception>
+        public Task<SuiteValidationResult> ValidateSuiteSourceAsync(ISuiteSource source, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(source);
+            if (String.Equals(source.Name, "embedded", StringComparison.Ordinal)) throw new ArgumentException("The name 'embedded' stands for the built-in suites.", nameof(source));
+            EvaluationRequest request = new EvaluationRequest();
+            request.SuiteSources.Add(source);
+            return ValidateAsync(request, "The source '" + source.Name + "' holds no suite. A suite is a JSON document with schemaVersion, id, version, dimension and templates (see CASE_FORMAT.md).", token);
+        }
+
+        // Without a message for an empty set, the built-in suites are the ones to validate.
+        private async Task<SuiteValidationResult> ValidateAsync(EvaluationRequest request, string? whenEmpty, CancellationToken token)
+        {
+            SuiteValidationResult result = new SuiteValidationResult();
 
             LoadedSuites loaded;
             try
@@ -337,13 +361,13 @@ namespace Waffle
                 return result;
             }
 
-            List<LoadedSuite> targets = directory == null ? loaded.Suites : loaded.Suites.Where(s => !String.Equals(s.Source, "embedded", StringComparison.Ordinal)).ToList();
+            List<LoadedSuite> targets = whenEmpty == null ? loaded.Suites : loaded.Suites.Where(s => !String.Equals(s.Source, "embedded", StringComparison.Ordinal)).ToList();
             result.Suites = targets.Count;
             result.Templates = targets.Sum(s => s.Suite.Templates.Count);
-            if (directory != null && targets.Count == 0)
+            if (whenEmpty != null && targets.Count == 0)
             {
                 result.Valid = false;
-                result.Errors.Add("No suite file found in '" + directory + "'. A suite is a .json file with schemaVersion, id, version, dimension and templates (see CASE_FORMAT.md); check the folder path.");
+                result.Errors.Add(whenEmpty);
                 return result;
             }
 

@@ -49,6 +49,7 @@ namespace Waffle.Packs
                 List<PackRunUnit> units = Plan(step);
                 _Budget = new RunBudget(new List<BudgetCap> { new BudgetCap("", new RunLimits { MaxTokens = step.Limits?.MaxTokens, MaxCostUsd = step.Limits?.MaxCostUsd }) }, _Request.Pricing, _Request.TokenBudget, new TokenBudgetRequest { RunId = _Request.RunId, Labels = _Request.Labels });
                 if (step.Limits?.MaxCostUsd != null && _Request.Pricing == null) _Result.Warnings.Add("limits.maxCostUsd has no effect without prices");
+                if (_Request.Sampling.Seed != null && !_Subject.Capabilities.SamplingSeed) _Result.Warnings.Add(RunConfiguration.SeedWarning(_Subject.Info.Model));
                 _MaxRequests = step.Limits?.MaxRequests ?? Int64.MaxValue;
                 _Result.PlannedTrials = units.Sum(u => u.Results.Length);
                 Restore(units);
