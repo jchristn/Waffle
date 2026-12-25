@@ -374,7 +374,7 @@ namespace Waffle.Performance
                     SubjectResponse response = await _Subject.SendAsync(request, _Linked.Token).ConfigureAwait(false);
                     double elapsed = _Clock.GetElapsedTime(sent).TotalMilliseconds;
                     sample.EndOffsetMs = sample.StartOffsetMs + elapsed;
-                    SampleBuilder.Succeed(sample, request, response, _Subject.Info.Provider, elapsed, _Request.MinimumRateWindowMs);
+                    SampleBuilder.Succeed(sample, request, response, _Subject.Capabilities, elapsed, _Request.MinimumRateWindowMs);
                     _Budget.Settle(room, sample);
                     lock (_Lock)
                     {

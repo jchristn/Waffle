@@ -540,7 +540,8 @@ namespace Example
 
 `Capabilities` decides which cases can run: set `MultiTurn`, `SimulatedTools` (the subject handles tool definitions
 and returns tool calls), `SandboxTools` and `TokenUsage` truthfully. Without token usage, Waffle estimates tokens at
-four characters per token. `Info.Access` should be `AccessKindEnum.Custom`.
+four characters per token. When the reported input leaves out cached tokens, set `InputIncludesCached` to false; when the
+output leaves out reasoning, set `OutputIncludesReasoning` to false. Performance results then add them. `Info.Access` should be `AccessKindEnum.Custom`.
 
 ### Agent harnesses
 

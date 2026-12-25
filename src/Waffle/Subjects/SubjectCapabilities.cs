@@ -28,6 +28,18 @@ namespace Waffle.Subjects
         public bool TokenUsage { get; set; } = false;
 
         /// <summary>
+        /// Whether the reported input tokens include those read from and written to a prompt cache. Default true, as OpenAI
+        /// counts. False when they come on top, as Anthropic counts; performance results then add them.
+        /// </summary>
+        public bool InputIncludesCached { get; set; } = true;
+
+        /// <summary>
+        /// Whether the reported output tokens include the reasoning tokens. Default true, as OpenAI and Anthropic count. False
+        /// when they come on top, as Gemini counts; performance results then add them.
+        /// </summary>
+        public bool OutputIncludesReasoning { get; set; } = true;
+
+        /// <summary>
         /// Whether the subject accepts temperature and top-p. Default true. When false, Waffle leaves out the
         /// temperature it would choose itself, for example in the judge; a value the user sets is still sent.
         /// </summary>

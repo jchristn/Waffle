@@ -100,7 +100,8 @@ the first output. When all the output arrives within `MinimumRateWindowMs` (defa
 something between the model and Waffle collected it.
 
 **Reported or estimated tokens.** Token counts come from the endpoint when it reports them. Otherwise they are estimated
-at four characters per token. Each sample names its source (`inputTokensSource`, `outputTokensSource`), and a statistic
+at four characters per token. Samples count cached input and reasoning as part of the input and output. The subject says in
+its capabilities whether its own numbers do (`InputIncludesCached`, `OutputIncludesReasoning`). Each sample names its source (`inputTokensSource`, `outputTokensSource`), and a statistic
 that rests on any estimate has `estimated: true`.
 
 **Statistics.** Minimum, median, mean, maximum, and the sample standard deviation from two samples. Percentiles are

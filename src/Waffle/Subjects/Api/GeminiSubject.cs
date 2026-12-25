@@ -27,6 +27,7 @@ namespace Waffle.Subjects.Api
         public GeminiSubject(ApiSubjectOptions options)
             : base(options, "gemini", new Uri("https://generativelanguage.googleapis.com/v1beta"), AuthModeEnum.Header, "x-goog-api-key")
         {
+            Capabilities.OutputIncludesReasoning = false;
         }
 
         /// <summary>
