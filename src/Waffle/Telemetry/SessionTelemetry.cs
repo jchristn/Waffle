@@ -1,6 +1,7 @@
 namespace Waffle.Telemetry
 {
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
 
     /// <summary>
     /// One conversation of a trial.
@@ -13,6 +14,7 @@ namespace Waffle.Telemetry
         private long? _SystemPromptBytes = null;
 
         /// <inheritdoc />
+        [JsonIgnore]
         public override TelemetryRecordKindEnum Kind
         {
             get { return TelemetryRecordKindEnum.Session; }

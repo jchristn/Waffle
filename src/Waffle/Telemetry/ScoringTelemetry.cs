@@ -1,6 +1,7 @@
 namespace Waffle.Telemetry
 {
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
     using Waffle.Reporting;
 
     /// <summary>
@@ -25,6 +26,7 @@ namespace Waffle.Telemetry
         private ConfidenceLabelEnum? _Confidence = null;
 
         /// <inheritdoc />
+        [JsonIgnore]
         public override TelemetryRecordKindEnum Kind
         {
             get { return TelemetryRecordKindEnum.Scoring; }

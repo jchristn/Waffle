@@ -34,12 +34,18 @@ namespace Waffle.Telemetry
         private bool _Ended = false;
 
         /// <summary>
-        /// The innermost scope of this flow of execution. Outside a recorded run it is a scope that records nothing, never
+        /// The innermost scope of this flow of execution that has not ended. Outside a recorded run it is a scope that records nothing, never
         /// null.
         /// </summary>
         public static TelemetryScope Current
         {
-            get { return _Ambient.Value ?? _Detached; }
+            get
+            {
+                // The flow that began a scope still has it after another flow has ended it.
+                TelemetryScope? scope = _Ambient.Value;
+                while (scope != null && Volatile.Read(ref scope._Ended)) scope = scope._Parent;
+                return scope ?? _Detached;
+            }
         }
 
         /// <summary>

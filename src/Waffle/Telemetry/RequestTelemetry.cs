@@ -1,5 +1,6 @@
 namespace Waffle.Telemetry
 {
+    using System.Text.Json.Serialization;
     using Waffle.Hosting;
     using Waffle.Subjects;
 
@@ -25,6 +26,7 @@ namespace Waffle.Telemetry
         private long? _Retries = null;
 
         /// <inheritdoc />
+        [JsonIgnore]
         public override TelemetryRecordKindEnum Kind
         {
             get { return TelemetryRecordKindEnum.Request; }

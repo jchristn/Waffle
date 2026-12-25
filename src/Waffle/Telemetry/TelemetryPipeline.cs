@@ -16,6 +16,9 @@ namespace Waffle.Telemetry
     /// </summary>
     internal sealed class TelemetryPipeline
     {
+        // Records beyond this wait on disk, not in memory.
+        private const int _MaxReady = 10000;
+
         private readonly TelemetryOptions _Options;
         private readonly TelemetryPreparer _Preparer;
         private readonly ITelemetrySink _Sink;
@@ -225,7 +228,7 @@ namespace Waffle.Telemetry
             long size = TelemetryAccess.ContentSize(record);
             lock (_ReadyLock)
             {
-                bool room = _Ready.Count < _Options.QueueCapacity;
+                bool room = _Ready.Count < Math.Min(_MaxReady, _Options.QueueCapacity);
                 if (_Spool.Empty && room && (size == 0 || _ReadyBytes + size <= _Options.MaxQueuedContentBytes))
                 {
                     Ready(record, size);

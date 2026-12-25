@@ -1,6 +1,7 @@
 namespace Waffle.Telemetry
 {
     using System;
+    using System.Text.Json.Serialization;
 
     /// <summary>
     /// One episode of an agent harness.
@@ -15,6 +16,7 @@ namespace Waffle.Telemetry
         private long? _ReportedToolCalls = null;
 
         /// <inheritdoc />
+        [JsonIgnore]
         public override TelemetryRecordKindEnum Kind
         {
             get { return TelemetryRecordKindEnum.Harness; }

@@ -86,7 +86,7 @@ namespace Waffle.Telemetry
                 case TrialTelemetry:
                     Trials++;
                     if (record.Status == TelemetryStatusEnum.Ok) TrialsPassed++;
-                    else if (record.Status == TelemetryStatusEnum.Failed || record.Status == TelemetryStatusEnum.NotGraded) TrialsFailed++;
+                    else if (record.Status == TelemetryStatusEnum.Failed) TrialsFailed++;
                     else if (record.Status == TelemetryStatusEnum.Error || record.Status == TelemetryStatusEnum.TimedOut) TrialsErrored++;
                     else TrialsSkipped++;
                     break;

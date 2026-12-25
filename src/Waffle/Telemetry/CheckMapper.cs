@@ -85,7 +85,6 @@ namespace Waffle.Telemetry
                 RubricVersion = request.RubricVersion,
                 Rubric = request.Criterion,
                 Prompt = prompt,
-                Attempts = 0,
                 ParseFailures = 0
             };
             if (judge.Kappa == null) r.SetMissing(TelemetryMissingEnum.NotMeasuredBySubject, "judgeKappa");

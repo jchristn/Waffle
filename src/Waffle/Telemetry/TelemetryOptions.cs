@@ -13,7 +13,7 @@ namespace Waffle.Telemetry
         private TranscriptRetentionEnum _Transcripts = TranscriptRetentionEnum.Failed;
         private List<string> _SecretValues = new List<string>();
         private PricingSettings _Pricing = new PricingSettings();
-        private int _QueueCapacity = 10000;
+        private int _QueueCapacity = 100000;
         private long _MaxQueuedContentBytes = 67108864;
         private int _BatchSize = 256;
         private int _FlushIntervalMs = 1000;
@@ -74,8 +74,9 @@ namespace Waffle.Telemetry
         }
 
         /// <summary>
-        /// Records held in memory at each of the two steps between the run and the sink. Default 10000, minimum 1, maximum
-        /// 1000000.
+        /// Records that may wait between the run and the background task. Records beyond it are lost. At most this many, and
+        /// never more than 10000, then wait in memory for the sink; the others wait on disk. Default 100000, minimum 1,
+        /// maximum 1000000.
         /// </summary>
         public int QueueCapacity
         {

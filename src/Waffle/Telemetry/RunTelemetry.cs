@@ -1,6 +1,7 @@
 namespace Waffle.Telemetry
 {
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
 
     /// <summary>
     /// One evaluation run. Written when the run starts and again, with totals, when it ends.
@@ -36,6 +37,7 @@ namespace Waffle.Telemetry
         private long? _SinkFailures = null;
 
         /// <inheritdoc />
+        [JsonIgnore]
         public override TelemetryRecordKindEnum Kind
         {
             get { return TelemetryRecordKindEnum.Run; }

@@ -204,9 +204,12 @@ namespace Waffle.Telemetry
             TelemetryRecord r = scope.Record;
             RequestTelemetry? request = scope.Nearest(TelemetryRecordKindEnum.Request)?.Record as RequestTelemetry;
             bool judge = request?.Purpose == RequestPurposeEnum.Judge;
-            for (TelemetryScope? s = scope.Parent; s != null; s = s.Parent) s.AddTotals(r, judge && !(s.Record is RequestTelemetry));
 
-            Measure(scope, request);
+            // A performance sample repeats what the attempts below it already counted.
+            bool counted = r is PerformanceSampleTelemetry && scope.Totals.Attempts > 0;
+            for (TelemetryScope? s = scope.Parent; s != null && !counted; s = s.Parent) s.AddTotals(r, judge && !(s.Record is RequestTelemetry));
+
+            if (!counted) Measure(scope, request);
             TelemetrySpans.Stop(scope);
 
             TelemetryScope? trial = scope.Nearest(TelemetryRecordKindEnum.Trial);
@@ -214,7 +217,7 @@ namespace Waffle.Telemetry
             {
                 foreach (TelemetryRecord h in held)
                 {
-                    if (h is JudgeVoteTelemetry vote)
+                    if (r is CheckTelemetry && h is JudgeVoteTelemetry vote)
                     {
                         if (vote.Passed == null || r.Status == TelemetryStatusEnum.NotGraded || r.Status == TelemetryStatusEnum.Canceled) vote.SetMissing(TelemetryMissingEnum.NotApplicable, "agreesWithResult");
                         else vote.AgreesWithResult = vote.Passed == (r.Status == TelemetryStatusEnum.Ok);
@@ -252,7 +255,8 @@ namespace Waffle.Telemetry
                     Interlocked.Decrement(ref _OpenRequests);
                     WaffleDiagnostics.RequestEnded(r);
                     break;
-                case PerformanceSampleTelemetry:
+                case PerformanceSampleTelemetry p:
+                    WaffleDiagnostics.AttemptEnded(p, new RequestTelemetry { Purpose = RequestPurposeEnum.Performance });
                     break;
                 case AttemptTelemetry a:
                     WaffleDiagnostics.AttemptEnded(a, request);

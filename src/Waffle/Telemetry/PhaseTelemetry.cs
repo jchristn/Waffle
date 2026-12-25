@@ -1,6 +1,7 @@
 namespace Waffle.Telemetry
 {
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
 
     /// <summary>
     /// One step of a run.
@@ -17,6 +18,7 @@ namespace Waffle.Telemetry
         private long? _ItemsSkipped = null;
 
         /// <inheritdoc />
+        [JsonIgnore]
         public override TelemetryRecordKindEnum Kind
         {
             get { return TelemetryRecordKindEnum.Phase; }

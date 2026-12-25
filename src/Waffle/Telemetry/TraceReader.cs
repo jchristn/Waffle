@@ -168,9 +168,11 @@ namespace Waffle.Telemetry
                     if (line.Length > 0 || skipping)
                     {
                         // The last line has no line break: an exported file, or one cut short.
+                        long damaged = DamagedLines;
                         TelemetryRecord? r = skipping ? null : Parse(line);
                         if (r != null) yield return r;
                         else Truncated = true;
+                        DamagedLines = damaged;
                     }
                 }
             }

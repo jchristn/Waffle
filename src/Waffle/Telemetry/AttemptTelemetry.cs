@@ -2,6 +2,7 @@ namespace Waffle.Telemetry
 {
     using System;
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
     using Waffle.Subjects;
 
     /// <summary>
@@ -40,6 +41,7 @@ namespace Waffle.Telemetry
         private double? _RetryAfterMs = null;
 
         /// <inheritdoc />
+        [JsonIgnore]
         public override TelemetryRecordKindEnum Kind
         {
             get { return TelemetryRecordKindEnum.Attempt; }

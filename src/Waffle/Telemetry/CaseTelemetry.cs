@@ -1,6 +1,7 @@
 namespace Waffle.Telemetry
 {
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
     using Waffle.Cases;
 
     /// <summary>
@@ -21,6 +22,7 @@ namespace Waffle.Telemetry
         private double? _GeneratorMs = null;
 
         /// <inheritdoc />
+        [JsonIgnore]
         public override TelemetryRecordKindEnum Kind
         {
             get { return TelemetryRecordKindEnum.Case; }

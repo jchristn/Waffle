@@ -1,5 +1,7 @@
 namespace Waffle.Telemetry
 {
+    using System.Text.Json.Serialization;
+
     /// <summary>
     /// One verdict of a judge.
     /// Null means the value is missing, and Missing says why. Counts and times below zero become zero.
@@ -12,6 +14,7 @@ namespace Waffle.Telemetry
         private long? _ParseFailures = null;
 
         /// <inheritdoc />
+        [JsonIgnore]
         public override TelemetryRecordKindEnum Kind
         {
             get { return TelemetryRecordKindEnum.JudgeVote; }

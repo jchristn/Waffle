@@ -1,5 +1,7 @@
 namespace Waffle.Telemetry
 {
+    using System.Text.Json.Serialization;
+
     /// <summary>
     /// One measured request of a performance probe. It has every field of an attempt.
     /// Null means the value is missing, and Missing says why. Counts and times below zero become zero.
@@ -13,6 +15,7 @@ namespace Waffle.Telemetry
         private long? _Concurrency = null;
 
         /// <inheritdoc />
+        [JsonIgnore]
         public override TelemetryRecordKindEnum Kind
         {
             get { return TelemetryRecordKindEnum.PerformanceSample; }
