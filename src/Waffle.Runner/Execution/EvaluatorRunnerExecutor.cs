@@ -156,6 +156,8 @@ namespace Waffle.Runner.Execution
                 CaptureContent = context.Offer.CaptureContent,
                 SecretValues = new List<string>(secrets),
                 RedactEndpoint = context.Offer.Settings.RedactEndpoint,
+                // The record writer collects records too, so a short wait here costs little and a crash loses less.
+                FlushIntervalMs = 100,
                 Part = context.Attempt - 1
             };
         }

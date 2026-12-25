@@ -455,7 +455,7 @@ namespace Test.Shared.Runner
                     RunnerRunContext context = new RunnerRunContext { Offer = RunnerFixture.Offer("r1"), Attempt = 3, Limits = new RunnerRunLimits { TelemetryLevel = RunnerTelemetryLevelEnum.Standard } };
                     context.Offer.CaptureContent = false;
                     TelemetryOptions options = EvaluatorRunnerExecutor.Telemetry(context, new string[] { "a-secret" });
-                    CoreAssert.Equal("Standard False 2 a-secret", options.Level + " " + options.CaptureContent + " " + options.Part + " " + options.SecretValues.Single(), "options of the library");
+                    CoreAssert.Equal("Standard False 2 100 a-secret", options.Level + " " + options.CaptureContent + " " + options.Part + " " + options.FlushIntervalMs + " " + options.SecretValues.Single(), "options of the library");
                     CoreAssert.True(!text.Contains("PRIVATE", StringComparison.Ordinal), "content without capture: " + text);
                     System.Text.Json.JsonElement data = ((RunnerTelemetryBatch)RunnerProtocol.Deserialize(text)).Records[0].Data!.Value;
                     CoreAssert.Equal(3, data.GetProperty("missing").EnumerateObject().Count(), "the fields that are missing: " + data.GetProperty("missing"));

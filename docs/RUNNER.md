@@ -75,7 +75,8 @@ waffle runner allow endpoint '*.example.com'
 With `*`, the server can send requests to any host that this computer can reach, including your local network. Restrict
 the list if you do not trust everyone who can start runs on the server. Link-local addresses such as
 `169.254.169.254`, where cloud providers keep credentials, are never contacted, whatever name leads to them. For the same
-reason the runner follows no redirects and does not use the proxy settings of your system.
+reason the runner follows no redirects and does not use the proxy settings of your system. A reply of an endpoint may have
+at most 64 MB, also after decompression; a request with a longer reply fails.
 
 ### Keys
 

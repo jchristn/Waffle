@@ -221,7 +221,7 @@ identify a record within the run.
 | `trial` | A graded or failed trial of the evaluation: `caseId`, `dimension`, `trial` (from 0) and `result` as in the report. |
 | `packTrial` | A finished trial of a pack task, as in `packs`; `pack`, `task` and `trial` name it. When a run says that only its task packs start over, a later record of the same trial replaces the earlier one. |
 | `event` | `event` is `retry` or `notice`, with a `message`. The last second of events can be missing after a crash. |
-| `telemetry` | A record of the telemetry catalog, whose own `kind` says what it is. |
+| `telemetry` | A record of the telemetry catalog, whose own `kind` says what it is. Two attempts can send a record with the same `id`, such as the one of the run: the last one counts. A crash can lose the records of its last seconds. |
 
 At telemetry level `summary` only `report` and `packs` are sent. Without `captureContent`, prompts, replies, command
 output and judge evidence are left out of every kind.
