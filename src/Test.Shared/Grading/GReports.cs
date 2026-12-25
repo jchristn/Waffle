@@ -96,6 +96,7 @@ namespace Test.Shared.Grading
             r.Overall = o.Overall;
             r.Strengths = o.Strengths;
             r.Weaknesses = o.Weaknesses;
+            r.Messages = o.Messages;
             return r;
         }
     }

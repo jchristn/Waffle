@@ -148,6 +148,16 @@
       "items": {
         "$ref": "#/$defs/ReportJudge"
       }
+    },
+    "messages": {
+      "description": "Codes and values of the sentences in strengths, weaknesses, warnings and incompleteReason, found by their text, or null when none has a code.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/ReportMessage"
+      }
     }
   },
   "required": [
@@ -176,6 +186,32 @@
   ],
   "additionalProperties": false,
   "$defs": {
+    "ReportMessage": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "The sentence, exactly as it stands in the report.",
+          "type": "string"
+        },
+        "code": {
+          "description": "What the sentence says. docs/REPORT_FORMAT.md lists the codes. A newer version may add some.",
+          "type": "string"
+        },
+        "parameters": {
+          "description": "Values by name. Numbers have a decimal point and no separators.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "text",
+        "code",
+        "parameters"
+      ],
+      "additionalProperties": false
+    },
     "AuthInfo": {
       "type": "object",
       "properties": {

@@ -278,6 +278,7 @@ namespace Waffle.Execution
                 }
                 attempt++;
                 counters.Retries++;
+                _Budget.AddRetries(1);
                 TimeSpan delay = BackoffDelay(attempt, policy?.RetryBaseDelayMs ?? _BaseDelayMs, failure.RetryAfter);
                 m.RetryDelayMs = delay.TotalMilliseconds;
                 await counters.RecordAsync(m).ConfigureAwait(false);

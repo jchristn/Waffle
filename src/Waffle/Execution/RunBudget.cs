@@ -20,6 +20,7 @@ namespace Waffle.Execution
         private long _Input = 0;
         private long _Output = 0;
         private long _Requests = 0;
+        private long _Retries = 0;
         private int _Exceeded = 0;
         private BudgetCap? _Tripped = null;
 
@@ -45,6 +46,14 @@ namespace Waffle.Execution
         public long Requests
         {
             get { return Interlocked.Read(ref _Requests); }
+        }
+
+        /// <summary>
+        /// Requests that were sent again so far.
+        /// </summary>
+        public long Retries
+        {
+            get { return Interlocked.Read(ref _Retries); }
         }
 
         /// <summary>
@@ -128,6 +137,12 @@ namespace Waffle.Execution
             return Add(Guard.AtLeastZero(input), Guard.AtLeastZero(output));
         }
 
+        // Retries never count toward a cap on their own: the requests they send do.
+        internal void AddRetries(long retries)
+        {
+            Interlocked.Add(ref _Retries, Guard.AtLeastZero(retries));
+        }
+
         /// <summary>
         /// Usage against the cap that was reached.
         /// </summary>
@@ -143,6 +158,33 @@ namespace Waffle.Execution
             if (cap.Limits.MaxCostUsd != null && CostUsd != null) parts.Add("$" + CostUsd.Value.ToString("0.####", c) + " of $" + cap.Limits.MaxCostUsd.Value.ToString("0.####", c));
             if (cap.Limits.MaxRequests != null) parts.Add(Requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c) + " requests");
             return String.Join(", ", parts) + (cap.Label.Length > 0 ? ", " + cap.Label : "");
+        }
+
+        // The numbers of Describe by name. Only limits that are set appear.
+        internal Dictionary<string, string> DescribeValues()
+        {
+            Dictionary<string, string> ret = new Dictionary<string, string>();
+            BudgetCap? cap;
+            lock (_Lock) cap = _Tripped;
+            if (cap == null) return ret;
+            CultureInfo c = CultureInfo.InvariantCulture;
+            if (cap.Limits.MaxTokens != null)
+            {
+                ret["tokens"] = (InputTokens + OutputTokens).ToString(c);
+                ret["maxTokens"] = cap.Limits.MaxTokens.Value.ToString(c);
+            }
+            if (cap.Limits.MaxCostUsd != null && CostUsd != null)
+            {
+                ret["costUsd"] = CostUsd.Value.ToString("0.######", c);
+                ret["maxCostUsd"] = cap.Limits.MaxCostUsd.Value.ToString("0.######", c);
+            }
+            if (cap.Limits.MaxRequests != null)
+            {
+                ret["requests"] = Requests.ToString(c);
+                ret["maxRequests"] = cap.Limits.MaxRequests.Value.ToString(c);
+            }
+            if (cap.Scope != null) ret["scope"] = cap.Scope;
+            return ret;
         }
 
         /// <summary>

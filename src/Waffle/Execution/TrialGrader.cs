@@ -9,6 +9,7 @@ namespace Waffle.Execution
     using Waffle.Exceptions;
     using Waffle.Graders;
     using Waffle.Judging;
+    using Waffle.Reporting;
 
     /// <summary>
     /// Runs every grader of a case over a transcript. Thread safe (stateless).
@@ -60,7 +61,7 @@ namespace Waffle.Execution
                 IGrader? grader = graders.Find(spec.Type);
                 if (grader == null)
                 {
-                    lock (warnings) warnings.Add(testCase.CaseId + ": unknown grader type '" + spec.Type + "'.");
+                    lock (warnings) MessageLog.Add(warnings, ReportMessages.GraderUnknown(testCase.CaseId, spec.Type));
                     results.AddRange(spec.Checks.Select(c => NotGraded(c, spec.Type, "unknown grader type")));
                     continue;
                 }
@@ -72,7 +73,7 @@ namespace Waffle.Execution
                 }
                 catch (Exception ex) when (ex is GraderException || ex is JudgeException || ex is KeyNotFoundException || ex is ArgumentException || ex is FormatException || ex is InvalidOperationException)
                 {
-                    lock (warnings) warnings.Add(testCase.CaseId + ": grader '" + spec.Type + "' failed: " + ex.Message);
+                    lock (warnings) MessageLog.Add(warnings, ReportMessages.GraderFailed(testCase.CaseId, spec.Type, ex.Message));
                     results.AddRange(spec.Checks.Select(c => NotGraded(c, spec.Type, "grader error: " + ex.Message)));
                 }
             }
