@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Test.Shared\Test.Shared.csproj" />
     <ProjectReference Include="..\Waffle.Server.Core\Waffle.Server.Core.csproj" />
+    <ProjectReference Include="..\Waffle.Server\Waffle.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>

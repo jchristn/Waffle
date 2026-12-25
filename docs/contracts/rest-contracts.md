@@ -182,6 +182,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/health` | anonymous |  | 200 `HealthResponse` |  | Whether the process runs. Never touches the database. |
 | GET | `/ready` | anonymous |  | 200 `HealthResponse` |  | Whether the server can take work. Answers 503 with the same body when it cannot. |
 | GET | `/metrics` | anonymous |  | 200 `text/plain` |  | Metrics in Prometheus format. Keep it on an internal network. |
+| GET | `/openapi.json` | anonymous |  | 200 `application/json` |  | This interface in OpenAPI format. |
 | GET | `/api/v1/server/info` | viewer |  | 200 `ServerInfo` |  | About the server. |
 | GET | `/api/v1/settings` | systemAdministrator |  | 200 `SettingsResponse` |  | Every setting with its limits. Secrets are masked. |
 | PUT | `/api/v1/settings` | systemAdministrator | `SettingsUpdateRequest` | 200 `SettingsResponse` | `validationFailed`, `settingOverridden` | Change settings. Either every value is saved or none. |

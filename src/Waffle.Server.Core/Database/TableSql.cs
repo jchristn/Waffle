@@ -21,7 +21,7 @@ namespace Waffle.Server.Core.Database
         private const int _MaxParameters = 30000;
         private const int _MaxRows = 500;
 
-        internal static async Task InsertAsync<T>(SqlSession sql, Table<T> table, IReadOnlyList<T> rows) where T : class, IEntity
+        internal static async Task InsertAsync<T>(SqlSession sql, Table<T> table, IReadOnlyList<T> rows, string tail = "") where T : class, IEntity
         {
             int chunk = Math.Min(_MaxRows, _MaxParameters / table.Columns.Count);
             string head = "INSERT INTO " + table.Name + " (" + String.Join(", ", table.Columns.Select(c => c.Name)) + ") VALUES ";
@@ -34,7 +34,7 @@ namespace Waffle.Server.Core.Database
                 {
                     text.Append(i == start ? "(" : ", (").Append(String.Join(", ", table.Columns.Select(c => values.Add(c.Get(rows[i]))))).Append(')');
                 }
-                await sql.ExecuteAsync(text.ToString(), values.Values.ToArray()).ConfigureAwait(false);
+                await sql.ExecuteAsync(text.Append(tail).ToString(), values.Values.ToArray()).ConfigureAwait(false);
             }
         }
 

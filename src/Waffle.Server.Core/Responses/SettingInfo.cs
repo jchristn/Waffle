@@ -64,12 +64,12 @@ namespace Waffle.Server.Core.Responses
         /// <summary>
         /// Minimum. Any value is valid.
         /// </summary>
-        public int? Minimum { get; set; }
+        public long? Minimum { get; set; }
 
         /// <summary>
         /// Maximum. Any value is valid.
         /// </summary>
-        public int? Maximum { get; set; }
+        public long? Maximum { get; set; }
 
         /// <summary>
         /// Allowed values. Empty when any value of the type is allowed.

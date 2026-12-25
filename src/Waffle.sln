@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Waffle.Server.Core", "Waffl
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Test.Shared.Server", "Test.Shared.Server\Test.Shared.Server.csproj", "{6B2E9657-0904-4A77-B94B-6A1C864954F3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Waffle.Server", "Waffle.Server\Waffle.Server.csproj", "{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -153,6 +155,18 @@ Global
 		{6B2E9657-0904-4A77-B94B-6A1C864954F3}.Release|x64.Build.0 = Release|Any CPU
 		{6B2E9657-0904-4A77-B94B-6A1C864954F3}.Release|x86.ActiveCfg = Release|Any CPU
 		{6B2E9657-0904-4A77-B94B-6A1C864954F3}.Release|x86.Build.0 = Release|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Debug|x64.Build.0 = Debug|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Debug|x86.Build.0 = Debug|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Release|x64.ActiveCfg = Release|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Release|x64.Build.0 = Release|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Release|x86.ActiveCfg = Release|Any CPU
+		{9DFE3DB0-1F43-43B5-BADB-4A912FEF0A65}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
