@@ -19,6 +19,11 @@ namespace Waffle.Server.Core.Runs
 
         internal Subject? JudgeSubject { get; init; }
 
+        /// <summary>
+        /// Judges the profile refers to.
+        /// </summary>
+        internal Dictionary<string, RunJudge> NamedJudges { get; init; } = new Dictionary<string, RunJudge>();
+
         internal RunProfile? Profile { get; init; }
 
         internal RunSettings? Settings { get; init; }

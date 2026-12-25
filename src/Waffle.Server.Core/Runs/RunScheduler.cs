@@ -144,15 +144,37 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(run, nameof(run));
             RunRequest? request = run.RequestDocument == null ? null : RunService.ReadRequest(run);
             Judge? judge = await JudgeAsync(run, token).ConfigureAwait(false);
+            List<Subject> named = (await JudgesAsync(run, ProfileOf(request), token).ConfigureAwait(false)).Values.Select(j => j.Subject).OrderByDescending(s => s.RunnerOnly).ToList();
             return new RunWork(run.TenantId)
             {
                 Subject = run.Source == RunSourceEnum.Replay ? null : await SubjectAsync(run.TenantId, run.SubjectId, token).ConfigureAwait(false),
-                JudgeSubject = judge == null ? null : await SubjectAsync(run.TenantId, judge.SubjectId, token).ConfigureAwait(false),
+                JudgeSubject = judge == null ? named.FirstOrDefault() : named.FirstOrDefault(s => s.RunnerOnly) ?? await SubjectAsync(run.TenantId, judge.SubjectId, token).ConfigureAwait(false),
                 HasPacks = request?.PackIds?.Count > 0,
                 Executor = run.Executor,
                 RunnerId = request?.RunnerId,
                 RunnerLabels = request?.RunnerLabels ?? new List<string>()
             };
+        }
+
+        private static RunProfile? ProfileOf(RunRequest? request)
+        {
+            return request?.Profile == null ? null : RunProfileJson.Parse(request.Profile.Value.GetRawText());
+        }
+
+        private async Task<Dictionary<string, RunJudge>> JudgesAsync(Run run, RunProfile? profile, CancellationToken token)
+        {
+            Dictionary<string, RunJudge> ret = await RunJudge.FindAsync(_Database, run.TenantId, profile, token).ConfigureAwait(false);
+            string? missing = RunJudge.Names(profile).FirstOrDefault(n => !ret.ContainsKey(n));
+            return missing == null ? ret : throw new ServerException(ErrorCodes.SubjectInvalid, "The judge " + missing + " of the profile was deleted or turned off.").With("reason", "judgeMissing");
+        }
+
+        private async Task<List<ISuiteSource>> SuitesOfAsync(Run parent, CancellationToken token)
+        {
+            // Suites deleted since then are left out. Their cases keep the grades they had, and the report says so.
+            List<string> ids = new List<string>();
+            foreach (string id in parent.RequestDocument == null ? new List<string>() : RunService.ReadRequest(parent).SuiteIds ?? new List<string>())
+                if (await _Database.Suites.ReadAsync(TenantScope.For(parent.TenantId), id, token).ConfigureAwait(false) != null) ids.Add(id);
+            return await _Catalog.SourcesAsync(TenantScope.For(parent.TenantId), ids, token).ConfigureAwait(false);
         }
 
         private static async Task CancelAsync(ActiveRun active)
@@ -345,19 +367,21 @@ namespace Waffle.Server.Core.Runs
             {
                 Run? parent = run.ParentRunId == null ? null : await _Database.Runs.ReadAsync(TenantScope.For(run.TenantId), run.ParentRunId, token).ConfigureAwait(false);
                 if (parent == null) throw new ServerException(ErrorCodes.ContentExpired, "The run to judge again was deleted.");
-                return new RunExecution(run, _Database, _Store, _Events) { Judge = judge, JudgeSubject = judgeSubject, ReplayOf = ReportStore.Parse(await _Reports.ReadAsync(parent, true, true, token).ConfigureAwait(false)) };
+                return new RunExecution(run, _Database, _Store, _Events) { Suites = await SuitesOfAsync(parent, token).ConfigureAwait(false), Judge = judge, JudgeSubject = judgeSubject, ReplayOf = ReportStore.Parse(await _Reports.ReadAsync(parent, true, true, token).ConfigureAwait(false)) };
             }
             RunRequest request = RunService.ReadRequest(run);
+            RunProfile? profile = ProfileOf(request);
             RunSettings settings = ProfileService.ParseSettings(request.Settings) ?? new RunSettings();
             // The seed was drawn when the run was created, so every attempt generates the same cases.
             settings.Seed = run.Seed;
             return new RunExecution(run, _Database, _Store, _Events)
             {
                 Request = request,
+                NamedJudges = await JudgesAsync(run, profile, token).ConfigureAwait(false),
                 Subject = await SubjectAsync(run.TenantId, run.SubjectId, token).ConfigureAwait(false),
                 Judge = judge,
                 JudgeSubject = judgeSubject,
-                Profile = request.Profile == null ? null : RunProfileJson.Parse(request.Profile.Value.GetRawText()),
+                Profile = profile,
                 Settings = settings,
                 Suites = await _Catalog.SourcesAsync(TenantScope.For(run.TenantId), request.SuiteIds ?? new List<string>(), token).ConfigureAwait(false)
             };
@@ -378,7 +402,10 @@ namespace Waffle.Server.Core.Runs
             if (outcome?.Report != null && execution != null)
             {
                 byte[] json = Encoding.UTF8.GetBytes(JsonReportWriter.Serialize(outcome.Report));
-                BatchOutcomeEnum result = await _Reports.StoreAsync(stored, outcome.Report, json, false, execution.LastBatch()).ConfigureAwait(false);
+                WriteBatch batch = execution.LastBatch();
+                // A completed run cannot be continued, and its journal repeats what the report holds.
+                if (state == RunStateEnum.Completed) batch.DeleteChildren<RunJournalEntry>(run.Id);
+                BatchOutcomeEnum result = await _Reports.StoreAsync(stored, outcome.Report, json, false, batch).ConfigureAwait(false);
                 if (result != BatchOutcomeEnum.Applied) return;
                 _Events.Publish("run.results", run.TenantId, run.Id, new Dictionary<string, object> { { "id", run.Id }, { "kinds", new List<string> { "dimensions", "subdimensions", "cases", "trials", "checks", "report" } } });
             }

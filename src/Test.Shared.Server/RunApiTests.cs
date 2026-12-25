@@ -30,7 +30,7 @@ namespace Test.Shared.Server
         public static TestSuiteDescriptor Suite(TestDatabaseEnum kind)
         {
             ScriptedExecutor executor = new ScriptedExecutor();
-            ApiSuite suite = new ApiSuite("ServerRunApi", "Run routes", kind) { Options = () => new ServerOptions { Executors = { services => executor } } };
+            ApiSuite suite = new ApiSuite("ServerRunApi", "Run routes", kind) { Options = () => new ServerOptions { Executors = new List<Func<ServerServices, IRunExecutor>> { services => executor } } };
             suite.Settings["WAFFLE_RUNS_MAX_ACTIVE"] = "3";
             suite.Settings["WAFFLE_RUNS_MAX_ACTIVE_PER_TENANT"] = "2";
             suite.Add("Plan", "A plan counts cases, trials and cost and sends nothing", PlanAsync);

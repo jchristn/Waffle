@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Waffle\Waffle.csproj" />
+    <ProjectReference Include="..\Waffle.Runner\Waffle.Runner.csproj" />
   </ItemGroup>
 
   <ItemGroup>
