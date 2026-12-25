@@ -1,0 +1,95 @@
+namespace Waffle.Server.Core.Runs
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Server.Core.Content;
+    using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Models;
+    using Waffle.Telemetry;
+
+    /// <summary>
+    /// Stores the telemetry of a run as rows that can be browsed while it runs. Row ids follow from the record ids, so a batch
+    /// that is written again changes nothing. Overall results are not taken from here but from the report, and events come from
+    /// the executor.
+    /// </summary>
+    public sealed class ServerTelemetrySink : ITelemetrySink
+    {
+        private readonly RunExecution _Execution;
+        private readonly bool _CompleteBefore;
+        private readonly long _DroppedBefore;
+        private readonly Dictionary<string, TelemetryTrial> _Trials = new Dictionary<string, TelemetryTrial>();
+        private readonly Dictionary<string, CaseTelemetry> _Cases = new Dictionary<string, CaseTelemetry>();
+
+        private readonly List<string> _Ended = new List<string>();
+        private long _LastSequence = -1;
+        private string? _LastId = null;
+
+        /// <summary>
+        /// Whether another attempt took over the run. Records are ignored from then on.
+        /// </summary>
+        public bool Lost { get; private set; } = false;
+
+        /// <summary>
+        /// Create.
+        /// </summary>
+        /// <param name="execution">Execution whose records are stored.</param>
+        public ServerTelemetrySink(RunExecution execution)
+        {
+            _Execution = Require.NotNull(execution, nameof(execution));
+            _CompleteBefore = execution.Run.TelemetryComplete;
+            _DroppedBefore = execution.Run.DroppedRecords;
+        }
+
+        /// <summary>
+        /// Store records.
+        /// </summary>
+        /// <param name="records">Records, parents first.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task. When it fails, the same records can be written again.</returns>
+        public async Task WriteAsync(IReadOnlyList<TelemetryRecord> records, CancellationToken token)
+        {
+            Require.NotNull(records, nameof(records));
+            if (Lost || records.Count < 1) return;
+            if (records[0].Sequence != _LastSequence || !String.Equals(records[0].Id, _LastId, StringComparison.Ordinal))
+            {
+                // Trials are forgotten one batch later, because the batch that ended them can come again.
+                foreach (string id in _Ended) _Trials.Remove(id);
+                _Ended.Clear();
+            }
+            PayloadBatch payloads = _Execution.NewPayloads();
+            TelemetryRows rows = new TelemetryRows(_Execution.Run, payloads, _Trials, _Cases);
+            foreach (TelemetryRecord record in records) await rows.AddAsync(record, token).ConfigureAwait(false);
+            WriteBatch batch = new WriteBatch();
+            rows.AddTo(batch);
+            if (batch.Count > 0)
+            {
+                payloads.AddTo(batch);
+                Lost = !await _Execution.WriteAsync(batch, rows.Kinds, token).ConfigureAwait(false);
+            }
+            // Only now, because a batch that failed comes again and needs what is remembered.
+            foreach (TelemetryTrial trial in rows.Cleared) trial.Cleared = true;
+            _Ended.AddRange(rows.Ended);
+            _LastSequence = records[0].Sequence;
+            _LastId = records[0].Id;
+            // Earlier attempts of the run count too.
+            RunTelemetry? run = records.OfType<RunTelemetry>().LastOrDefault(r => r.Status != TelemetryStatusEnum.Running);
+            if (run == null) return;
+            _Execution.Run.TelemetryComplete = _CompleteBefore && (run.TelemetryComplete ?? true);
+            _Execution.Run.DroppedRecords = _DroppedBefore + Math.Max(0, run.DroppedRecords ?? 0);
+        }
+
+        /// <summary>
+        /// Nothing is held back, so there is nothing to finish.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public Task CompleteAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.CompletedTask;
+        }
+    }
+}

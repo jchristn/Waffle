@@ -401,6 +401,8 @@ namespace Waffle.Server.Core.Runs
                 stored.CompletedUtc = Require.Now();
                 stored.DurationMs = (long)Math.Max((stored.CompletedUtc.Value - (stored.StartedUtc ?? stored.CompletedUtc.Value)).TotalMilliseconds, 0);
             }
+            stored.TelemetryComplete = run.TelemetryComplete;
+            stored.DroppedRecords = run.DroppedRecords;
             stored.ErrorCode = outcome?.ErrorCode;
             stored.ErrorMessage = outcome?.ErrorMessage;
             if (outcome?.Report != null && execution != null)

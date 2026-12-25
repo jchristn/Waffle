@@ -156,7 +156,7 @@ namespace Waffle.Server.Core.Runs
             evaluator.Events.TrialStarted = e => gate.BeginTrial();
             evaluator.Events.Retry = e => events.Add("retry", "warning", run.CaptureContent ? e.Message : "A request was sent again.");
             evaluator.Events.Error = e => events.Add("error", "error", e.CaseId + " trial " + e.Trial + (run.CaptureContent ? ": " + e.Message : ""));
-            // TELEMETRY: set request.Telemetry and request.TelemetrySink = new ServerTelemetrySink(execution) here.
+            // TELEMETRY: set request.TelemetrySink = new ServerTelemetrySink(execution) and request.Telemetry (level, captureContent and transcripts of the run; Part = run.Epoch - 1) here.
             EvaluatorProgress progress = new EvaluatorProgress(execution, gate.EndTrial);
             try
             {

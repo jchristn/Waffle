@@ -6,6 +6,7 @@ namespace Waffle.Server.Core.Content
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Security;
@@ -68,7 +69,7 @@ namespace Waffle.Server.Core.Content
             if (!_Payloads.TryGetValue(item.Hash, out Payload? payload))
             {
                 // The id follows from the content, so rows can refer to it before it is stored.
-                string id = Ids.Payload + Tokens.Hash(_TenantId + "|" + item.Hash).Substring(0, 24);
+                string id = IdOf(item.Hash);
                 payload = new Payload { Id = id, TenantId = _TenantId, Hash = item.Hash, SizeBytes = item.SizeBytes, StoredBytes = item.StoredBytes, ContentType = contentType, Sensitivity = sensitivity };
                 _Payloads[item.Hash] = payload;
             }
@@ -87,6 +88,21 @@ namespace Waffle.Server.Core.Content
             // Content stored before, or expired, is present again with a new creation time.
             batch.Step(sql => TableSql.InsertAsync(sql, TableRegistry.For<Payload>(), payloads, " ON CONFLICT (id) DO UPDATE SET expired_utc = NULL, created_utc = excluded.created_utc, stored_bytes = excluded.stored_bytes"));
             batch.Add(_References);
+        }
+
+        /// <summary>
+        /// Id that a text has or would have as a payload.
+        /// </summary>
+        /// <param name="text">Text.</param>
+        /// <returns>Payload id.</returns>
+        internal string IdOfText(string text)
+        {
+            return IdOf(FileSet.HashOf(Encoding.UTF8.GetBytes(Require.NotNull(text, nameof(text)))));
+        }
+
+        private string IdOf(string hash)
+        {
+            return Ids.Payload + Tokens.Hash(_TenantId + "|" + hash).Substring(0, 24);
         }
     }
 }
