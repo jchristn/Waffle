@@ -96,6 +96,22 @@ namespace Waffle.Subjects.Api
         }
 
         /// <summary>
+        /// Append the objects of a JSON array unchanged.
+        /// </summary>
+        /// <param name="json">JSON array of objects, or null.</param>
+        /// <param name="target">Array to append to. Not null.</param>
+        /// <returns>False, with nothing appended, when the text is not a non-empty array of objects.</returns>
+        public static bool AppendArray(string? json, JsonArray target)
+        {
+            ArgumentNullException.ThrowIfNull(target);
+            if (String.IsNullOrEmpty(json) || TryParse(json) is not JsonArray items || items.Count < 1) return false;
+            foreach (JsonNode? item in items)
+                if (item is not JsonObject) return false;
+            foreach (JsonNode? item in items) target.Add(item!.DeepClone());
+            return true;
+        }
+
+        /// <summary>
         /// True when the text is a JSON object.
         /// </summary>
         /// <param name="json">JSON text.</param>

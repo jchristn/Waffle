@@ -14,6 +14,8 @@ namespace Waffle.Cli.Tui.Services
     /// </summary>
     public static class ConnectionProbe
     {
+        // Reasoning models spend tokens before they answer, so a probe leaves room for that.
+        private const int _ProbeMaxTokens = 2048;
         /// <summary>
         /// Most time one check may take. Default 60 seconds.
         /// </summary>
@@ -45,7 +47,7 @@ namespace Waffle.Cli.Tui.Services
                         if (subject == null) throw new WaffleConfigurationException("The subject could not be built.");
                         SubjectRequest request = new SubjectRequest();
                         request.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = "Reply with the single word: ready" });
-                        request.Sampling = new SamplingSettings { MaxTokens = 32, Temperature = 0 };
+                        request.Sampling = new SamplingSettings { MaxTokens = _ProbeMaxTokens, Temperature = subject.Capabilities.Sampling ? 0 : null };
                         Stopwatch sw = Stopwatch.StartNew();
                         SubjectResponse response = await subject.SendAsync(request, cts.Token).ConfigureAwait(false);
                         sw.Stop();
@@ -84,7 +86,7 @@ namespace Waffle.Cli.Tui.Services
             SubjectRequest request = new SubjectRequest();
             request.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = "Call the get_time tool now. Do not answer in text." });
             request.Tools.Add(new ToolDefinition { Name = "get_time", Description = "Return the current time.", ParametersSchemaJson = "{\"type\":\"object\",\"properties\":{}}" });
-            request.Sampling = new SamplingSettings { MaxTokens = 64, Temperature = 0 };
+            request.Sampling = new SamplingSettings { MaxTokens = _ProbeMaxTokens, Temperature = subject.Capabilities.Sampling ? 0 : null };
             try
             {
                 SubjectResponse response = await subject.SendAsync(request, token).ConfigureAwait(false);

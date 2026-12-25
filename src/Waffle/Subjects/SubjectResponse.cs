@@ -1,6 +1,8 @@
 namespace Waffle.Subjects
 {
+    using System;
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
     using Waffle.Cases;
 
     /// <summary>
@@ -11,6 +13,7 @@ namespace Waffle.Subjects
         private string _Content = "";
         private List<ToolCall> _ToolCalls = new List<ToolCall>();
         private int _MalformedToolCalls = 0;
+        private string? _ProviderContent = null;
 
         /// <summary>
         /// Text content. Never null.
@@ -60,6 +63,19 @@ namespace Waffle.Subjects
         /// Reasoning text the provider returned, or null. It is never graded.
         /// </summary>
         public string? Reasoning { get; set; }
+
+        /// <summary>
+        /// The reply exactly as the provider sent it, as a JSON array, when it holds signed reasoning that
+        /// has to go back with the next request; otherwise null. Copy it to
+        /// ChatMessage.ProviderContent.
+        /// Default null. Blank becomes null.
+        /// </summary>
+        [JsonIgnore]
+        public string? ProviderContent
+        {
+            get { return _ProviderContent; }
+            set { _ProviderContent = String.IsNullOrWhiteSpace(value) ? null : value; }
+        }
 
         /// <summary>
         /// Measurements of the attempt, or null when the subject does not measure.

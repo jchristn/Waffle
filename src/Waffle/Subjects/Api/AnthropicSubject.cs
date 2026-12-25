@@ -14,8 +14,10 @@ namespace Waffle.Subjects.Api
 
     /// <summary>
     /// Subject reached through the Anthropic Messages wire format. Tool results are sent as tool_result blocks in a
-    /// user message; a reasoning effort enables extended thinking with a token budget (low 1024, medium 4096,
-    /// high 16000). Thread safe.
+    /// user message. A reasoning effort is sent as output_config.effort with adaptive thinking to Claude 4.6 and later,
+    /// and as a thinking budget (low 1024, medium 4096, high 16000 tokens) to older models. Without an explicit token
+    /// limit, models that think get room for it on top of DefaultMaxTokens. Signed thinking goes back unchanged with
+    /// the tool results that follow it. Thread safe.
     /// </summary>
     public class AnthropicSubject : ApiSubjectBase
     {
@@ -28,6 +30,7 @@ namespace Waffle.Subjects.Api
         public AnthropicSubject(ApiSubjectOptions options)
             : base(options, "anthropic", new Uri("https://api.anthropic.com/v1"), AuthModeEnum.Header, "x-api-key")
         {
+            Capabilities.Sampling = ClaudeModel.Sampling(options.Model);
         }
 
         /// <summary>
@@ -55,8 +58,10 @@ namespace Waffle.Subjects.Api
             JsonObject body = new JsonObject();
             body["model"] = Options.Model;
 
-            int budget = ThinkingBudget(s.ReasoningEffort);
-            int maxTokens = s.MaxTokens ?? Options.DefaultMaxTokens;
+            bool adaptive = ClaudeModel.AdaptiveThinking(Options.Model);
+            string? effort = adaptive ? AdaptiveEffort(s.ReasoningEffort) : null;
+            int budget = adaptive ? 0 : ThinkingBudget(s.ReasoningEffort);
+            int maxTokens = s.MaxTokens ?? (int)Math.Min(Int32.MaxValue, (long)Options.DefaultMaxTokens + (adaptive ? ThinkingRoom(effort) : 0));
             if (budget > 0 && maxTokens <= budget) maxTokens = budget + Options.DefaultMaxTokens;
             body["max_tokens"] = maxTokens;
 
@@ -90,7 +95,7 @@ namespace Waffle.Subjects.Api
                     tr["content"] = m.Content;
                     blocks.Add((JsonNode)tr);
                 }
-                else
+                else if (m.Role != MessageRoleEnum.Assistant || !ApiJson.AppendArray(m.ProviderContent, blocks))
                 {
                     if (!String.IsNullOrEmpty(m.Content))
                     {
@@ -136,7 +141,18 @@ namespace Waffle.Subjects.Api
                 body["tools"] = tools;
             }
 
-            if (budget > 0)
+            if (effort != null)
+            {
+                JsonObject thinking = new JsonObject();
+                thinking["type"] = "adaptive";
+                // Current models leave the text of their thinking out unless a summary is asked for.
+                thinking["display"] = "summarized";
+                body["thinking"] = thinking;
+                JsonObject output = new JsonObject();
+                output["effort"] = effort;
+                body["output_config"] = output;
+            }
+            else if (budget > 0)
             {
                 JsonObject thinking = new JsonObject();
                 thinking["type"] = "enabled";
@@ -168,6 +184,34 @@ namespace Waffle.Subjects.Api
             }
         }
 
+        private static string? AdaptiveEffort(string? effort)
+        {
+            string value = (effort ?? "").Trim().ToLowerInvariant();
+            switch (value)
+            {
+                case "low":
+                case "medium":
+                case "high":
+                case "xhigh":
+                case "max":
+                    return value;
+                default:
+                    return null;
+            }
+        }
+
+        private static int ThinkingRoom(string? effort)
+        {
+            switch (effort)
+            {
+                case "low": return 4096;
+                case "high": return 28000;
+                case "xhigh":
+                case "max": return 60000;
+                default: return 12000;
+            }
+        }
+
         private static int ThinkingBudget(string? effort)
         {
             switch ((effort ?? "").Trim().ToLowerInvariant())
@@ -191,16 +235,23 @@ namespace Waffle.Subjects.Api
                     InputTokens = ApiJson.GetLong(usage, "input_tokens"),
                     OutputTokens = ApiJson.GetLong(usage, "output_tokens"),
                     CachedInputTokens = ApiJson.GetLongOrNull(usage, "cache_read_input_tokens"),
-                    CacheWriteTokens = ApiJson.GetLongOrNull(usage, "cache_creation_input_tokens")
+                    CacheWriteTokens = ApiJson.GetLongOrNull(usage, "cache_creation_input_tokens"),
+                    ReasoningTokens = ApiJson.GetLongOrNull(ApiJson.Get(usage, "output_tokens_details"), "thinking_tokens")
                 };
             JsonElement content = ApiJson.Get(root, "content");
             if (content.ValueKind != JsonValueKind.Array)
                 throw new SubjectException("anthropic response has no content array.", null, false);
             List<string> texts = new List<string>();
             int i = 0;
+            bool signed = false;
+            bool replayable = true;
+            string? last = null;
             foreach (JsonElement block in content.EnumerateArray())
             {
                 string? type = ApiJson.GetString(block, "type");
+                last = type;
+                if (type == "thinking" || type == "redacted_thinking") signed = true;
+                if (type == "tool_use" && String.IsNullOrEmpty(ApiJson.GetString(block, "id"))) replayable = false;
                 if (type == "text")
                 {
                     texts.Add(ApiJson.GetString(block, "text") ?? "");
@@ -223,6 +274,8 @@ namespace Waffle.Subjects.Api
                 }
             }
             ret.Content = String.Join("", texts);
+            // An unfinished reply that ends in thinking, or one with an invalid call, would be refused.
+            if (signed && replayable && ret.MalformedToolCalls == 0 && last != "thinking" && last != "redacted_thinking") ret.ProviderContent = content.GetRawText();
             return ret;
         }
     }
