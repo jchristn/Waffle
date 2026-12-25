@@ -14,7 +14,7 @@ namespace Waffle.Performance
         private static readonly string[] _Words = new string[]
         {
             "amber", "anchor", "basket", "beacon", "bridge", "candle", "canyon", "carpet", "cedar", "cliff", "copper", "cotton", "desert", "engine", "falcon", "feather",
-            "forest", "garden", "glacier", "granite", "harbor", "hollow", "island", "ivory", "jacket", "kettle", "ladder", "lantern", "lemon", "marble", "meadow", "mirror",
+            "forest", "garden", "glacier", "granite", "harvest", "hollow", "island", "ivory", "jacket", "kettle", "ladder", "lantern", "lemon", "marble", "meadow", "mirror",
             "morning", "needle", "north", "ocean", "orchard", "paper", "pebble", "pepper", "pillow", "planet", "pocket", "prairie", "quarry", "rabbit", "ribbon", "river",
             "saddle", "shadow", "silver", "socket", "spiral", "summer", "temple", "thunder", "timber", "tunnel", "valley", "velvet", "violet", "walnut", "window", "winter"
         };
