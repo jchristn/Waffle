@@ -1,6 +1,8 @@
 namespace Waffle.Cli.Profiles
 {
+    using System.Collections.Generic;
     using System.Text.Json.Serialization;
+    using Waffle.Configuration;
     using Waffle.Judging;
     using Waffle.Subjects;
 
@@ -12,6 +14,8 @@ namespace Waffle.Cli.Profiles
     [JsonSerializable(typeof(CliSettings))]
     [JsonSerializable(typeof(SubjectSpec))]
     [JsonSerializable(typeof(JudgeCalibrationResult))]
+    [JsonSerializable(typeof(List<string>))]
+    [JsonSerializable(typeof(List<ResolvedSettingInfo>))]
     public partial class CliJsonContext : JsonSerializerContext
     {
     }

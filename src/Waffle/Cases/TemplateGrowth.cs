@@ -50,6 +50,8 @@ namespace Waffle.Cases
 
         internal bool Frozen { get; set; } = false;
 
+        internal bool Fixed { get; set; } = false;
+
         internal bool CanGrow
         {
             get { return !Frozen; }

@@ -1,0 +1,1518 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jchristn/waffle/schemas/waffle-run-profile-1.0.schema.json",
+  "title": "Waffle run profile 1.0",
+  "description": "Settings for a Waffle run: defaults for the whole run, values for a step, and values for a dimension, sub-dimension, template, probe, pack or task inside a step. The narrowest value applies. See docs/RUN_PROFILES.md.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "selection": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "description": "Dimensions, groups or template ids to run when the request names none."
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "seed": {
+          "$ref": "#/$defs/seed"
+        },
+        "trials": {
+          "$ref": "#/$defs/trials"
+        },
+        "warmupIterations": {
+          "$ref": "#/$defs/warmupIterations"
+        },
+        "repetitions": {
+          "$ref": "#/$defs/repetitions"
+        },
+        "variants": {
+          "$ref": "#/$defs/variants"
+        },
+        "minCases": {
+          "$ref": "#/$defs/minCases"
+        },
+        "minCasesPerSubDimension": {
+          "$ref": "#/$defs/minCasesPerSubDimension"
+        },
+        "maxVariantsPerTemplate": {
+          "$ref": "#/$defs/maxVariantsPerTemplate"
+        },
+        "attemptTimeoutSeconds": {
+          "$ref": "#/$defs/attemptTimeoutSeconds"
+        },
+        "firstOutputTimeoutSeconds": {
+          "$ref": "#/$defs/firstOutputTimeoutSeconds"
+        },
+        "idleTimeoutSeconds": {
+          "$ref": "#/$defs/idleTimeoutSeconds"
+        },
+        "trialTimeoutSeconds": {
+          "$ref": "#/$defs/trialTimeoutSeconds"
+        },
+        "stepTimeoutSeconds": {
+          "$ref": "#/$defs/stepTimeoutSeconds"
+        },
+        "runTimeoutSeconds": {
+          "$ref": "#/$defs/runTimeoutSeconds"
+        },
+        "onTrialTimeout": {
+          "$ref": "#/$defs/onTrialTimeout"
+        },
+        "temperature": {
+          "$ref": "#/$defs/temperature"
+        },
+        "topP": {
+          "$ref": "#/$defs/topP"
+        },
+        "maxTokens": {
+          "$ref": "#/$defs/maxTokens"
+        },
+        "reasoningEffort": {
+          "$ref": "#/$defs/reasoningEffort"
+        },
+        "samplingSeed": {
+          "$ref": "#/$defs/samplingSeed"
+        },
+        "toolMode": {
+          "$ref": "#/$defs/toolMode"
+        },
+        "maxToolIterations": {
+          "$ref": "#/$defs/maxToolIterations"
+        },
+        "maxContextTokens": {
+          "$ref": "#/$defs/maxContextTokens"
+        },
+        "maxRetries": {
+          "$ref": "#/$defs/maxRetries"
+        },
+        "retryBaseDelayMs": {
+          "$ref": "#/$defs/retryBaseDelayMs"
+        },
+        "maxErrorRate": {
+          "$ref": "#/$defs/maxErrorRate"
+        },
+        "stopAfterIdenticalErrors": {
+          "$ref": "#/$defs/stopAfterIdenticalErrors"
+        },
+        "concurrency": {
+          "$ref": "#/$defs/concurrency"
+        },
+        "requestsPerMinute": {
+          "$ref": "#/$defs/requestsPerMinute"
+        },
+        "pauseBetweenTrialsMs": {
+          "$ref": "#/$defs/pauseBetweenTrialsMs"
+        },
+        "judge": {
+          "$ref": "#/$defs/judge"
+        },
+        "votes": {
+          "$ref": "#/$defs/votes"
+        },
+        "votePolicy": {
+          "$ref": "#/$defs/votePolicy"
+        },
+        "inputTokens": {
+          "$ref": "#/$defs/inputTokens"
+        },
+        "outputTokens": {
+          "$ref": "#/$defs/outputTokens"
+        },
+        "concurrencyLevels": {
+          "$ref": "#/$defs/concurrencyLevels"
+        },
+        "telemetryLevel": {
+          "$ref": "#/$defs/telemetryLevel"
+        },
+        "captureContent": {
+          "$ref": "#/$defs/captureContent"
+        },
+        "streaming": {
+          "$ref": "#/$defs/streaming"
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxTokens": {
+              "$ref": "#/$defs/limits.maxTokens"
+            },
+            "maxCostUsd": {
+              "$ref": "#/$defs/limits.maxCostUsd"
+            },
+            "maxRequests": {
+              "$ref": "#/$defs/limits.maxRequests"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "steps": {
+      "type": "object",
+      "properties": {
+        "behavior": {
+          "type": "object",
+          "properties": {
+            "trials": {
+              "$ref": "#/$defs/trials"
+            },
+            "variants": {
+              "$ref": "#/$defs/variants"
+            },
+            "minCases": {
+              "$ref": "#/$defs/minCases"
+            },
+            "minCasesPerSubDimension": {
+              "$ref": "#/$defs/minCasesPerSubDimension"
+            },
+            "maxVariantsPerTemplate": {
+              "$ref": "#/$defs/maxVariantsPerTemplate"
+            },
+            "enabled": {
+              "$ref": "#/$defs/enabled"
+            },
+            "attemptTimeoutSeconds": {
+              "$ref": "#/$defs/attemptTimeoutSeconds"
+            },
+            "firstOutputTimeoutSeconds": {
+              "$ref": "#/$defs/firstOutputTimeoutSeconds"
+            },
+            "idleTimeoutSeconds": {
+              "$ref": "#/$defs/idleTimeoutSeconds"
+            },
+            "trialTimeoutSeconds": {
+              "$ref": "#/$defs/trialTimeoutSeconds"
+            },
+            "stepTimeoutSeconds": {
+              "$ref": "#/$defs/stepTimeoutSeconds"
+            },
+            "onTrialTimeout": {
+              "$ref": "#/$defs/onTrialTimeout"
+            },
+            "temperature": {
+              "$ref": "#/$defs/temperature"
+            },
+            "topP": {
+              "$ref": "#/$defs/topP"
+            },
+            "maxTokens": {
+              "$ref": "#/$defs/maxTokens"
+            },
+            "reasoningEffort": {
+              "$ref": "#/$defs/reasoningEffort"
+            },
+            "samplingSeed": {
+              "$ref": "#/$defs/samplingSeed"
+            },
+            "toolMode": {
+              "$ref": "#/$defs/toolMode"
+            },
+            "maxToolIterations": {
+              "$ref": "#/$defs/maxToolIterations"
+            },
+            "maxContextTokens": {
+              "$ref": "#/$defs/maxContextTokens"
+            },
+            "maxRetries": {
+              "$ref": "#/$defs/maxRetries"
+            },
+            "retryBaseDelayMs": {
+              "$ref": "#/$defs/retryBaseDelayMs"
+            },
+            "maxErrorRate": {
+              "$ref": "#/$defs/maxErrorRate"
+            },
+            "stopAfterIdenticalErrors": {
+              "$ref": "#/$defs/stopAfterIdenticalErrors"
+            },
+            "concurrency": {
+              "$ref": "#/$defs/concurrency"
+            },
+            "requestsPerMinute": {
+              "$ref": "#/$defs/requestsPerMinute"
+            },
+            "pauseBetweenTrialsMs": {
+              "$ref": "#/$defs/pauseBetweenTrialsMs"
+            },
+            "telemetryLevel": {
+              "$ref": "#/$defs/telemetryLevel"
+            },
+            "captureContent": {
+              "$ref": "#/$defs/captureContent"
+            },
+            "streaming": {
+              "$ref": "#/$defs/streaming"
+            },
+            "limits": {
+              "type": "object",
+              "properties": {
+                "maxTokens": {
+                  "$ref": "#/$defs/limits.maxTokens"
+                },
+                "maxCostUsd": {
+                  "$ref": "#/$defs/limits.maxCostUsd"
+                },
+                "maxRequests": {
+                  "$ref": "#/$defs/limits.maxRequests"
+                }
+              },
+              "additionalProperties": false
+            },
+            "dimensions": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "trials": {
+                    "$ref": "#/$defs/trials"
+                  },
+                  "variants": {
+                    "$ref": "#/$defs/variants"
+                  },
+                  "minCases": {
+                    "$ref": "#/$defs/minCases"
+                  },
+                  "minCasesPerSubDimension": {
+                    "$ref": "#/$defs/minCasesPerSubDimension"
+                  },
+                  "maxVariantsPerTemplate": {
+                    "$ref": "#/$defs/maxVariantsPerTemplate"
+                  },
+                  "enabled": {
+                    "$ref": "#/$defs/enabled"
+                  },
+                  "attemptTimeoutSeconds": {
+                    "$ref": "#/$defs/attemptTimeoutSeconds"
+                  },
+                  "firstOutputTimeoutSeconds": {
+                    "$ref": "#/$defs/firstOutputTimeoutSeconds"
+                  },
+                  "idleTimeoutSeconds": {
+                    "$ref": "#/$defs/idleTimeoutSeconds"
+                  },
+                  "trialTimeoutSeconds": {
+                    "$ref": "#/$defs/trialTimeoutSeconds"
+                  },
+                  "onTrialTimeout": {
+                    "$ref": "#/$defs/onTrialTimeout"
+                  },
+                  "temperature": {
+                    "$ref": "#/$defs/temperature"
+                  },
+                  "topP": {
+                    "$ref": "#/$defs/topP"
+                  },
+                  "maxTokens": {
+                    "$ref": "#/$defs/maxTokens"
+                  },
+                  "reasoningEffort": {
+                    "$ref": "#/$defs/reasoningEffort"
+                  },
+                  "samplingSeed": {
+                    "$ref": "#/$defs/samplingSeed"
+                  },
+                  "toolMode": {
+                    "$ref": "#/$defs/toolMode"
+                  },
+                  "maxToolIterations": {
+                    "$ref": "#/$defs/maxToolIterations"
+                  },
+                  "maxContextTokens": {
+                    "$ref": "#/$defs/maxContextTokens"
+                  },
+                  "maxRetries": {
+                    "$ref": "#/$defs/maxRetries"
+                  },
+                  "retryBaseDelayMs": {
+                    "$ref": "#/$defs/retryBaseDelayMs"
+                  },
+                  "concurrency": {
+                    "$ref": "#/$defs/concurrency"
+                  },
+                  "requestsPerMinute": {
+                    "$ref": "#/$defs/requestsPerMinute"
+                  },
+                  "pauseBetweenTrialsMs": {
+                    "$ref": "#/$defs/pauseBetweenTrialsMs"
+                  },
+                  "captureContent": {
+                    "$ref": "#/$defs/captureContent"
+                  },
+                  "streaming": {
+                    "$ref": "#/$defs/streaming"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "subDimensions": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "trials": {
+                    "$ref": "#/$defs/trials"
+                  },
+                  "variants": {
+                    "$ref": "#/$defs/variants"
+                  },
+                  "minCasesPerSubDimension": {
+                    "$ref": "#/$defs/minCasesPerSubDimension"
+                  },
+                  "maxVariantsPerTemplate": {
+                    "$ref": "#/$defs/maxVariantsPerTemplate"
+                  },
+                  "enabled": {
+                    "$ref": "#/$defs/enabled"
+                  },
+                  "attemptTimeoutSeconds": {
+                    "$ref": "#/$defs/attemptTimeoutSeconds"
+                  },
+                  "firstOutputTimeoutSeconds": {
+                    "$ref": "#/$defs/firstOutputTimeoutSeconds"
+                  },
+                  "idleTimeoutSeconds": {
+                    "$ref": "#/$defs/idleTimeoutSeconds"
+                  },
+                  "trialTimeoutSeconds": {
+                    "$ref": "#/$defs/trialTimeoutSeconds"
+                  },
+                  "onTrialTimeout": {
+                    "$ref": "#/$defs/onTrialTimeout"
+                  },
+                  "temperature": {
+                    "$ref": "#/$defs/temperature"
+                  },
+                  "topP": {
+                    "$ref": "#/$defs/topP"
+                  },
+                  "maxTokens": {
+                    "$ref": "#/$defs/maxTokens"
+                  },
+                  "reasoningEffort": {
+                    "$ref": "#/$defs/reasoningEffort"
+                  },
+                  "samplingSeed": {
+                    "$ref": "#/$defs/samplingSeed"
+                  },
+                  "toolMode": {
+                    "$ref": "#/$defs/toolMode"
+                  },
+                  "maxToolIterations": {
+                    "$ref": "#/$defs/maxToolIterations"
+                  },
+                  "maxContextTokens": {
+                    "$ref": "#/$defs/maxContextTokens"
+                  },
+                  "maxRetries": {
+                    "$ref": "#/$defs/maxRetries"
+                  },
+                  "retryBaseDelayMs": {
+                    "$ref": "#/$defs/retryBaseDelayMs"
+                  },
+                  "concurrency": {
+                    "$ref": "#/$defs/concurrency"
+                  },
+                  "requestsPerMinute": {
+                    "$ref": "#/$defs/requestsPerMinute"
+                  },
+                  "pauseBetweenTrialsMs": {
+                    "$ref": "#/$defs/pauseBetweenTrialsMs"
+                  },
+                  "streaming": {
+                    "$ref": "#/$defs/streaming"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "templates": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "trials": {
+                    "$ref": "#/$defs/trials"
+                  },
+                  "variants": {
+                    "$ref": "#/$defs/variants"
+                  },
+                  "maxVariantsPerTemplate": {
+                    "$ref": "#/$defs/maxVariantsPerTemplate"
+                  },
+                  "enabled": {
+                    "$ref": "#/$defs/enabled"
+                  },
+                  "attemptTimeoutSeconds": {
+                    "$ref": "#/$defs/attemptTimeoutSeconds"
+                  },
+                  "firstOutputTimeoutSeconds": {
+                    "$ref": "#/$defs/firstOutputTimeoutSeconds"
+                  },
+                  "idleTimeoutSeconds": {
+                    "$ref": "#/$defs/idleTimeoutSeconds"
+                  },
+                  "trialTimeoutSeconds": {
+                    "$ref": "#/$defs/trialTimeoutSeconds"
+                  },
+                  "onTrialTimeout": {
+                    "$ref": "#/$defs/onTrialTimeout"
+                  },
+                  "temperature": {
+                    "$ref": "#/$defs/temperature"
+                  },
+                  "topP": {
+                    "$ref": "#/$defs/topP"
+                  },
+                  "maxTokens": {
+                    "$ref": "#/$defs/maxTokens"
+                  },
+                  "reasoningEffort": {
+                    "$ref": "#/$defs/reasoningEffort"
+                  },
+                  "samplingSeed": {
+                    "$ref": "#/$defs/samplingSeed"
+                  },
+                  "toolMode": {
+                    "$ref": "#/$defs/toolMode"
+                  },
+                  "maxToolIterations": {
+                    "$ref": "#/$defs/maxToolIterations"
+                  },
+                  "maxContextTokens": {
+                    "$ref": "#/$defs/maxContextTokens"
+                  },
+                  "maxRetries": {
+                    "$ref": "#/$defs/maxRetries"
+                  },
+                  "retryBaseDelayMs": {
+                    "$ref": "#/$defs/retryBaseDelayMs"
+                  },
+                  "concurrency": {
+                    "$ref": "#/$defs/concurrency"
+                  },
+                  "requestsPerMinute": {
+                    "$ref": "#/$defs/requestsPerMinute"
+                  },
+                  "pauseBetweenTrialsMs": {
+                    "$ref": "#/$defs/pauseBetweenTrialsMs"
+                  },
+                  "streaming": {
+                    "$ref": "#/$defs/streaming"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "judging": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "$ref": "#/$defs/enabled"
+            },
+            "attemptTimeoutSeconds": {
+              "$ref": "#/$defs/attemptTimeoutSeconds"
+            },
+            "firstOutputTimeoutSeconds": {
+              "$ref": "#/$defs/firstOutputTimeoutSeconds"
+            },
+            "idleTimeoutSeconds": {
+              "$ref": "#/$defs/idleTimeoutSeconds"
+            },
+            "temperature": {
+              "$ref": "#/$defs/temperature"
+            },
+            "topP": {
+              "$ref": "#/$defs/topP"
+            },
+            "maxTokens": {
+              "$ref": "#/$defs/maxTokens"
+            },
+            "reasoningEffort": {
+              "$ref": "#/$defs/reasoningEffort"
+            },
+            "samplingSeed": {
+              "$ref": "#/$defs/samplingSeed"
+            },
+            "maxRetries": {
+              "$ref": "#/$defs/maxRetries"
+            },
+            "retryBaseDelayMs": {
+              "$ref": "#/$defs/retryBaseDelayMs"
+            },
+            "requestsPerMinute": {
+              "$ref": "#/$defs/requestsPerMinute"
+            },
+            "judge": {
+              "$ref": "#/$defs/judge"
+            },
+            "votes": {
+              "$ref": "#/$defs/votes"
+            },
+            "votePolicy": {
+              "$ref": "#/$defs/votePolicy"
+            },
+            "telemetryLevel": {
+              "$ref": "#/$defs/telemetryLevel"
+            },
+            "captureContent": {
+              "$ref": "#/$defs/captureContent"
+            },
+            "streaming": {
+              "$ref": "#/$defs/streaming"
+            },
+            "dimensions": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "$ref": "#/$defs/enabled"
+                  },
+                  "attemptTimeoutSeconds": {
+                    "$ref": "#/$defs/attemptTimeoutSeconds"
+                  },
+                  "firstOutputTimeoutSeconds": {
+                    "$ref": "#/$defs/firstOutputTimeoutSeconds"
+                  },
+                  "idleTimeoutSeconds": {
+                    "$ref": "#/$defs/idleTimeoutSeconds"
+                  },
+                  "temperature": {
+                    "$ref": "#/$defs/temperature"
+                  },
+                  "topP": {
+                    "$ref": "#/$defs/topP"
+                  },
+                  "maxTokens": {
+                    "$ref": "#/$defs/maxTokens"
+                  },
+                  "reasoningEffort": {
+                    "$ref": "#/$defs/reasoningEffort"
+                  },
+                  "samplingSeed": {
+                    "$ref": "#/$defs/samplingSeed"
+                  },
+                  "maxRetries": {
+                    "$ref": "#/$defs/maxRetries"
+                  },
+                  "retryBaseDelayMs": {
+                    "$ref": "#/$defs/retryBaseDelayMs"
+                  },
+                  "requestsPerMinute": {
+                    "$ref": "#/$defs/requestsPerMinute"
+                  },
+                  "judge": {
+                    "$ref": "#/$defs/judge"
+                  },
+                  "votes": {
+                    "$ref": "#/$defs/votes"
+                  },
+                  "votePolicy": {
+                    "$ref": "#/$defs/votePolicy"
+                  },
+                  "captureContent": {
+                    "$ref": "#/$defs/captureContent"
+                  },
+                  "streaming": {
+                    "$ref": "#/$defs/streaming"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "subDimensions": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "$ref": "#/$defs/enabled"
+                  },
+                  "attemptTimeoutSeconds": {
+                    "$ref": "#/$defs/attemptTimeoutSeconds"
+                  },
+                  "firstOutputTimeoutSeconds": {
+                    "$ref": "#/$defs/firstOutputTimeoutSeconds"
+                  },
+                  "idleTimeoutSeconds": {
+                    "$ref": "#/$defs/idleTimeoutSeconds"
+                  },
+                  "temperature": {
+                    "$ref": "#/$defs/temperature"
+                  },
+                  "topP": {
+                    "$ref": "#/$defs/topP"
+                  },
+                  "maxTokens": {
+                    "$ref": "#/$defs/maxTokens"
+                  },
+                  "reasoningEffort": {
+                    "$ref": "#/$defs/reasoningEffort"
+                  },
+                  "samplingSeed": {
+                    "$ref": "#/$defs/samplingSeed"
+                  },
+                  "maxRetries": {
+                    "$ref": "#/$defs/maxRetries"
+                  },
+                  "retryBaseDelayMs": {
+                    "$ref": "#/$defs/retryBaseDelayMs"
+                  },
+                  "requestsPerMinute": {
+                    "$ref": "#/$defs/requestsPerMinute"
+                  },
+                  "judge": {
+                    "$ref": "#/$defs/judge"
+                  },
+                  "votes": {
+                    "$ref": "#/$defs/votes"
+                  },
+                  "votePolicy": {
+                    "$ref": "#/$defs/votePolicy"
+                  },
+                  "streaming": {
+                    "$ref": "#/$defs/streaming"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "templates": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "$ref": "#/$defs/enabled"
+                  },
+                  "attemptTimeoutSeconds": {
+                    "$ref": "#/$defs/attemptTimeoutSeconds"
+                  },
+                  "firstOutputTimeoutSeconds": {
+                    "$ref": "#/$defs/firstOutputTimeoutSeconds"
+                  },
+                  "idleTimeoutSeconds": {
+                    "$ref": "#/$defs/idleTimeoutSeconds"
+                  },
+                  "temperature": {
+                    "$ref": "#/$defs/temperature"
+                  },
+                  "topP": {
+                    "$ref": "#/$defs/topP"
+                  },
+                  "maxTokens": {
+                    "$ref": "#/$defs/maxTokens"
+                  },
+                  "reasoningEffort": {
+                    "$ref": "#/$defs/reasoningEffort"
+                  },
+                  "samplingSeed": {
+                    "$ref": "#/$defs/samplingSeed"
+                  },
+                  "maxRetries": {
+                    "$ref": "#/$defs/maxRetries"
+                  },
+                  "retryBaseDelayMs": {
+                    "$ref": "#/$defs/retryBaseDelayMs"
+                  },
+                  "requestsPerMinute": {
+                    "$ref": "#/$defs/requestsPerMinute"
+                  },
+                  "judge": {
+                    "$ref": "#/$defs/judge"
+                  },
+                  "votes": {
+                    "$ref": "#/$defs/votes"
+                  },
+                  "votePolicy": {
+                    "$ref": "#/$defs/votePolicy"
+                  },
+                  "streaming": {
+                    "$ref": "#/$defs/streaming"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "performance": {
+          "type": "object",
+          "properties": {
+            "warmupIterations": {
+              "$ref": "#/$defs/warmupIterations"
+            },
+            "repetitions": {
+              "$ref": "#/$defs/repetitions"
+            },
+            "enabled": {
+              "$ref": "#/$defs/enabled"
+            },
+            "attemptTimeoutSeconds": {
+              "$ref": "#/$defs/attemptTimeoutSeconds"
+            },
+            "firstOutputTimeoutSeconds": {
+              "$ref": "#/$defs/firstOutputTimeoutSeconds"
+            },
+            "idleTimeoutSeconds": {
+              "$ref": "#/$defs/idleTimeoutSeconds"
+            },
+            "stepTimeoutSeconds": {
+              "$ref": "#/$defs/stepTimeoutSeconds"
+            },
+            "temperature": {
+              "$ref": "#/$defs/temperature"
+            },
+            "topP": {
+              "$ref": "#/$defs/topP"
+            },
+            "maxTokens": {
+              "$ref": "#/$defs/maxTokens"
+            },
+            "reasoningEffort": {
+              "$ref": "#/$defs/reasoningEffort"
+            },
+            "samplingSeed": {
+              "$ref": "#/$defs/samplingSeed"
+            },
+            "maxContextTokens": {
+              "$ref": "#/$defs/maxContextTokens"
+            },
+            "maxRetries": {
+              "$ref": "#/$defs/maxRetries"
+            },
+            "retryBaseDelayMs": {
+              "$ref": "#/$defs/retryBaseDelayMs"
+            },
+            "concurrency": {
+              "$ref": "#/$defs/concurrency"
+            },
+            "requestsPerMinute": {
+              "$ref": "#/$defs/requestsPerMinute"
+            },
+            "pauseBetweenTrialsMs": {
+              "$ref": "#/$defs/pauseBetweenTrialsMs"
+            },
+            "inputTokens": {
+              "$ref": "#/$defs/inputTokens"
+            },
+            "outputTokens": {
+              "$ref": "#/$defs/outputTokens"
+            },
+            "concurrencyLevels": {
+              "$ref": "#/$defs/concurrencyLevels"
+            },
+            "telemetryLevel": {
+              "$ref": "#/$defs/telemetryLevel"
+            },
+            "captureContent": {
+              "$ref": "#/$defs/captureContent"
+            },
+            "streaming": {
+              "$ref": "#/$defs/streaming"
+            },
+            "limits": {
+              "type": "object",
+              "properties": {
+                "maxTokens": {
+                  "$ref": "#/$defs/limits.maxTokens"
+                },
+                "maxCostUsd": {
+                  "$ref": "#/$defs/limits.maxCostUsd"
+                },
+                "maxRequests": {
+                  "$ref": "#/$defs/limits.maxRequests"
+                }
+              },
+              "additionalProperties": false
+            },
+            "probes": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "warmupIterations": {
+                    "$ref": "#/$defs/warmupIterations"
+                  },
+                  "repetitions": {
+                    "$ref": "#/$defs/repetitions"
+                  },
+                  "enabled": {
+                    "$ref": "#/$defs/enabled"
+                  },
+                  "attemptTimeoutSeconds": {
+                    "$ref": "#/$defs/attemptTimeoutSeconds"
+                  },
+                  "firstOutputTimeoutSeconds": {
+                    "$ref": "#/$defs/firstOutputTimeoutSeconds"
+                  },
+                  "idleTimeoutSeconds": {
+                    "$ref": "#/$defs/idleTimeoutSeconds"
+                  },
+                  "temperature": {
+                    "$ref": "#/$defs/temperature"
+                  },
+                  "topP": {
+                    "$ref": "#/$defs/topP"
+                  },
+                  "maxTokens": {
+                    "$ref": "#/$defs/maxTokens"
+                  },
+                  "reasoningEffort": {
+                    "$ref": "#/$defs/reasoningEffort"
+                  },
+                  "samplingSeed": {
+                    "$ref": "#/$defs/samplingSeed"
+                  },
+                  "maxContextTokens": {
+                    "$ref": "#/$defs/maxContextTokens"
+                  },
+                  "maxRetries": {
+                    "$ref": "#/$defs/maxRetries"
+                  },
+                  "retryBaseDelayMs": {
+                    "$ref": "#/$defs/retryBaseDelayMs"
+                  },
+                  "concurrency": {
+                    "$ref": "#/$defs/concurrency"
+                  },
+                  "requestsPerMinute": {
+                    "$ref": "#/$defs/requestsPerMinute"
+                  },
+                  "pauseBetweenTrialsMs": {
+                    "$ref": "#/$defs/pauseBetweenTrialsMs"
+                  },
+                  "inputTokens": {
+                    "$ref": "#/$defs/inputTokens"
+                  },
+                  "outputTokens": {
+                    "$ref": "#/$defs/outputTokens"
+                  },
+                  "concurrencyLevels": {
+                    "$ref": "#/$defs/concurrencyLevels"
+                  },
+                  "streaming": {
+                    "$ref": "#/$defs/streaming"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "packs": {
+          "type": "object",
+          "properties": {
+            "trials": {
+              "$ref": "#/$defs/trials"
+            },
+            "enabled": {
+              "$ref": "#/$defs/enabled"
+            },
+            "attemptTimeoutSeconds": {
+              "$ref": "#/$defs/attemptTimeoutSeconds"
+            },
+            "trialTimeoutSeconds": {
+              "$ref": "#/$defs/trialTimeoutSeconds"
+            },
+            "stepTimeoutSeconds": {
+              "$ref": "#/$defs/stepTimeoutSeconds"
+            },
+            "onTrialTimeout": {
+              "$ref": "#/$defs/onTrialTimeout"
+            },
+            "maxRetries": {
+              "$ref": "#/$defs/maxRetries"
+            },
+            "retryBaseDelayMs": {
+              "$ref": "#/$defs/retryBaseDelayMs"
+            },
+            "concurrency": {
+              "$ref": "#/$defs/concurrency"
+            },
+            "requestsPerMinute": {
+              "$ref": "#/$defs/requestsPerMinute"
+            },
+            "pauseBetweenTrialsMs": {
+              "$ref": "#/$defs/pauseBetweenTrialsMs"
+            },
+            "telemetryLevel": {
+              "$ref": "#/$defs/telemetryLevel"
+            },
+            "captureContent": {
+              "$ref": "#/$defs/captureContent"
+            },
+            "limits": {
+              "type": "object",
+              "properties": {
+                "maxTokens": {
+                  "$ref": "#/$defs/limits.maxTokens"
+                },
+                "maxCostUsd": {
+                  "$ref": "#/$defs/limits.maxCostUsd"
+                },
+                "maxRequests": {
+                  "$ref": "#/$defs/limits.maxRequests"
+                }
+              },
+              "additionalProperties": false
+            },
+            "packs": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "trials": {
+                    "$ref": "#/$defs/trials"
+                  },
+                  "enabled": {
+                    "$ref": "#/$defs/enabled"
+                  },
+                  "attemptTimeoutSeconds": {
+                    "$ref": "#/$defs/attemptTimeoutSeconds"
+                  },
+                  "trialTimeoutSeconds": {
+                    "$ref": "#/$defs/trialTimeoutSeconds"
+                  },
+                  "onTrialTimeout": {
+                    "$ref": "#/$defs/onTrialTimeout"
+                  },
+                  "maxRetries": {
+                    "$ref": "#/$defs/maxRetries"
+                  },
+                  "retryBaseDelayMs": {
+                    "$ref": "#/$defs/retryBaseDelayMs"
+                  },
+                  "concurrency": {
+                    "$ref": "#/$defs/concurrency"
+                  },
+                  "requestsPerMinute": {
+                    "$ref": "#/$defs/requestsPerMinute"
+                  },
+                  "pauseBetweenTrialsMs": {
+                    "$ref": "#/$defs/pauseBetweenTrialsMs"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "tasks": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "trials": {
+                    "$ref": "#/$defs/trials"
+                  },
+                  "enabled": {
+                    "$ref": "#/$defs/enabled"
+                  },
+                  "attemptTimeoutSeconds": {
+                    "$ref": "#/$defs/attemptTimeoutSeconds"
+                  },
+                  "trialTimeoutSeconds": {
+                    "$ref": "#/$defs/trialTimeoutSeconds"
+                  },
+                  "onTrialTimeout": {
+                    "$ref": "#/$defs/onTrialTimeout"
+                  },
+                  "maxRetries": {
+                    "$ref": "#/$defs/maxRetries"
+                  },
+                  "retryBaseDelayMs": {
+                    "$ref": "#/$defs/retryBaseDelayMs"
+                  },
+                  "concurrency": {
+                    "$ref": "#/$defs/concurrency"
+                  },
+                  "requestsPerMinute": {
+                    "$ref": "#/$defs/requestsPerMinute"
+                  },
+                  "pauseBetweenTrialsMs": {
+                    "$ref": "#/$defs/pauseBetweenTrialsMs"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "seed": {
+      "description": "Case generation seed. Drawn at random when absent.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": -2147483648,
+      "maximum": 2147483647
+    },
+    "trials": {
+      "description": "Times each case or task runs.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 50
+    },
+    "warmupIterations": {
+      "description": "Unmeasured requests sent before a probe is measured.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100
+    },
+    "repetitions": {
+      "description": "Measured requests per probe and workload.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "variants": {
+      "description": "Fixed number of variants per template. Replaces the case targets where it is given.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 50
+    },
+    "minCases": {
+      "description": "Distinct applicable cases wanted per dimension.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 5000
+    },
+    "minCasesPerSubDimension": {
+      "description": "Distinct applicable cases wanted per sub-dimension.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "maxVariantsPerTemplate": {
+      "description": "Most variants a template may be asked for while reaching a target.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "enabled": {
+      "description": "Whether this part of the run is included.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "attemptTimeoutSeconds": {
+      "description": "Longest one request may take. The subject's own timeout applies when absent.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 7200
+    },
+    "firstOutputTimeoutSeconds": {
+      "description": "Longest wait for the first output of a streamed response.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 7200
+    },
+    "idleTimeoutSeconds": {
+      "description": "Longest silence between two parts of a streamed response.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 7200
+    },
+    "trialTimeoutSeconds": {
+      "description": "Longest one trial may take, including its tool calls and retries.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "stepTimeoutSeconds": {
+      "description": "Longest a step may take. The run is marked incomplete when it is reached.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 604800
+    },
+    "runTimeoutSeconds": {
+      "description": "Longest the run may take. The run is marked incomplete when it is reached.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 604800
+    },
+    "onTrialTimeout": {
+      "description": "error records a timed out trial as an error, which counts toward the error rate. fail records it as a failed trial.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "error",
+        "fail",
+        null
+      ]
+    },
+    "temperature": {
+      "description": "Sampling temperature. Provider default when absent.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 2
+    },
+    "topP": {
+      "description": "Nucleus sampling. Provider default when absent.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "maxTokens": {
+      "description": "Most output tokens per response. Provider default when absent.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "reasoningEffort": {
+      "description": "Reasoning effort, passed through to providers that support it.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "samplingSeed": {
+      "description": "Seed sent to providers that support one.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": -2147483648,
+      "maximum": 2147483647
+    },
+    "toolMode": {
+      "description": "Whether tools are offered to the subject.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "auto",
+        "native",
+        "off",
+        null
+      ]
+    },
+    "maxToolIterations": {
+      "description": "Most rounds of tool calls per turn.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 100
+    },
+    "maxContextTokens": {
+      "description": "Largest prompt to generate.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1024,
+      "maximum": 2000000
+    },
+    "maxRetries": {
+      "description": "Retries of a transient failure.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 20
+    },
+    "retryBaseDelayMs": {
+      "description": "First retry delay. It doubles for each further retry.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 60000
+    },
+    "maxErrorRate": {
+      "description": "Error rate above which the run is marked incomplete.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "stopAfterIdenticalErrors": {
+      "description": "Stop when this many first trials fail with the same error. 0 never stops.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "concurrency": {
+      "description": "Trials that run at the same time within this scope.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 64
+    },
+    "requestsPerMinute": {
+      "description": "Request rate limit within this scope.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "pauseBetweenTrialsMs": {
+      "description": "Wait after each trial before its place is given to the next.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 600000
+    },
+    "judge": {
+      "description": "Name of the judge to use. The run's main judge when absent.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "votes": {
+      "description": "Independent verdicts per rubric check. Must be odd.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 15,
+      "not": {
+        "multipleOf": 2
+      }
+    },
+    "votePolicy": {
+      "description": "How votes become one verdict.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "majority",
+        "unanimous",
+        null
+      ]
+    },
+    "inputTokens": {
+      "description": "Input sizes to measure.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2000000
+      }
+    },
+    "outputTokens": {
+      "description": "Output tokens to ask for.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "concurrencyLevels": {
+      "description": "Simultaneous requests to measure in the concurrency probe.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1024
+      }
+    },
+    "telemetryLevel": {
+      "description": "How much telemetry is recorded.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "summary",
+        "standard",
+        "full",
+        null
+      ]
+    },
+    "captureContent": {
+      "description": "Record request and response bodies. On at the full level unless turned off.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "streaming": {
+      "description": "Ask for streamed responses, which first-output times need.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "off",
+        "auto",
+        "on",
+        null
+      ]
+    },
+    "limits.maxTokens": {
+      "description": "Most input and output tokens in total.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 9000000000000000
+    },
+    "limits.maxCostUsd": {
+      "description": "Most estimated cost in total. Needs prices.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "limits.maxRequests": {
+      "description": "Most requests in total, retries included.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 9000000000000000
+    }
+  }
+}

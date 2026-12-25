@@ -629,7 +629,7 @@ namespace Test.Shared.Performance
             CoreAssert.Equal("256 99 99 99", String.Join(" ", subject.Requests.Select(q => q.Sampling.MaxTokens)), "output tokens");
             SubjectRequest q0 = subject.Requests[0];
             CoreAssert.Equal("0.25 0.5 low 11 90 12 13 On True", FormattableString.Invariant($"{q0.Sampling.Temperature} {q0.Sampling.TopP} {q0.Sampling.ReasoningEffort} {q0.Sampling.Seed} {q0.AttemptTimeoutSeconds} {q0.FirstOutputTimeoutSeconds} {q0.IdleTimeoutSeconds} {q0.Streaming} {q0.CaptureContent}"), "request");
-            CoreAssert.Equal("1 run", Setting(r, "latency", "repetitions"), "explicit origin");
+            CoreAssert.Equal("1 request", Setting(r, "latency", "repetitions"), "explicit origin");
             CoreAssert.Equal("3 probe throughput", Setting(r, "throughput", "repetitions"), "probe origin");
             CoreAssert.Equal("on step performance", Setting(r, "latency", "streaming"), "step origin");
             CoreAssert.Equal("4000, 32000 default", Setting(r, "latency", "inputTokens"), "default origin");
@@ -764,7 +764,7 @@ namespace Test.Shared.Performance
                 PerformanceResult r = await RunAsync(ask, token).ConfigureAwait(false);
                 ContextWindowResult c = r.ContextWindow!;
                 CoreAssert.Equal(tokens < 8192 ? ContextComparisonEnum.ReportedSmaller : tokens == 8192 ? ContextComparisonEnum.Equal : ContextComparisonEnum.ReportedLarger, c.Comparison, "comparison at " + tokens);
-                CoreAssert.True(c.ConfiguredTokens == 8192 && c.ConfiguredOrigin == "run" && c.ReportedTokens == tokens && c.ReportedSource == "/test" && c.Reason == null, "details");
+                CoreAssert.True(c.ConfiguredTokens == 8192 && c.ConfiguredOrigin == "request" && c.ReportedTokens == tokens && c.ReportedSource == "/test" && c.Reason == null, "details");
                 CoreAssert.Equal(tokens < 8192, r.Warnings.Any(w => w.Contains("less than the configured", StringComparison.Ordinal)), "warning at " + tokens);
                 CoreAssert.True(r.Complete && subject.Requests.Count == 0, "the probe alone sends no model request");
             }

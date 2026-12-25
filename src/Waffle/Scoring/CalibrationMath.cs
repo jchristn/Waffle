@@ -24,7 +24,7 @@ namespace Waffle.Scoring
         public static double? Brier(IReadOnlyList<CalibrationItem> items)
         {
             if (items == null || items.Count == 0) return null;
-            return items.Average(i => (i.Confidence - (i.Correct ? 1.0 : 0.0)) * (i.Confidence - (i.Correct ? 1.0 : 0.0)));
+            return Mean(items, i => (i.Confidence - (i.Correct ? 1.0 : 0.0)) * (i.Confidence - (i.Correct ? 1.0 : 0.0)));
         }
 
         /// <summary>
@@ -36,7 +36,7 @@ namespace Waffle.Scoring
         {
             double? brier = Brier(items);
             if (brier == null) return null;
-            double a = items.Count(i => i.Correct) / (double)items.Count;
+            double a = Share(items, i => i.Correct);
             double reference = a * (1 - a);
             if (reference <= 1e-12) return Math.Max(0, Math.Min(1, 1 - brier.Value));
             double skill = 1 - brier.Value / reference;
@@ -56,9 +56,9 @@ namespace Waffle.Scoring
             {
                 List<CalibrationItem> bin = items.Where(i => Math.Min(4, (int)Math.Floor(i.Confidence * 5)) == b).ToList();
                 if (bin.Count == 0) continue;
-                double acc = bin.Count(i => i.Correct) / (double)bin.Count;
-                double conf = bin.Average(i => i.Confidence);
-                total += bin.Count / (double)items.Count * Math.Abs(acc - conf);
+                double acc = Share(bin, i => i.Correct);
+                double conf = Mean(bin, i => i.Confidence);
+                total += Share(items, i => Math.Min(4, (int)Math.Floor(i.Confidence * 5)) == b) * Math.Abs(acc - conf);
             }
             return total;
         }
@@ -71,14 +71,15 @@ namespace Waffle.Scoring
         public static double? Auroc(IReadOnlyList<CalibrationItem> items)
         {
             if (items == null) return null;
-            List<double> pos = items.Where(i => i.Correct).Select(i => i.Confidence).ToList();
-            List<double> neg = items.Where(i => !i.Correct).Select(i => i.Confidence).ToList();
+            List<CalibrationItem> pos = items.Where(i => i.Correct).ToList();
+            List<CalibrationItem> neg = items.Where(i => !i.Correct).ToList();
             if (pos.Count == 0 || neg.Count == 0) return null;
             double sum = 0;
-            foreach (double p in pos)
-                foreach (double n in neg)
-                    sum += p > n ? 1.0 : (Math.Abs(p - n) < 1e-12 ? 0.5 : 0.0);
-            return sum / (pos.Count * (double)neg.Count);
+            foreach (CalibrationItem p in pos)
+                foreach (CalibrationItem n in neg)
+                    sum += p.Weight * n.Weight * (p.Confidence > n.Confidence ? 1.0 : (Math.Abs(p.Confidence - n.Confidence) < 1e-12 ? 0.5 : 0.0));
+            double total = pos.Sum(i => i.Weight) * neg.Sum(i => i.Weight);
+            return total <= 0 ? null : sum / total;
         }
 
         /// <summary>
@@ -91,7 +92,7 @@ namespace Waffle.Scoring
             if (items == null) return null;
             List<CalibrationItem> wrong = items.Where(i => !i.Correct).ToList();
             if (wrong.Count == 0) return null;
-            return wrong.Count(i => i.Confidence >= 0.8 - 1e-12) / (double)wrong.Count;
+            return Share(wrong, i => i.Confidence >= 0.8 - 1e-12);
         }
 
         /// <summary>
@@ -105,13 +106,29 @@ namespace Waffle.Scoring
             return new CalibrationMetrics
             {
                 Items = items.Count,
-                Accuracy = items.Count == 0 ? (double?)null : items.Count(i => i.Correct) / (double)items.Count,
+                Accuracy = items.Count == 0 ? (double?)null : Share(items, i => i.Correct),
                 Brier = Brier(items),
                 BrierSkill = BrierSkill(items),
                 Ece = Ece(items),
                 OverconfidenceRate = OverconfidenceRate(items),
                 Auroc = Auroc(items)
             };
+        }
+
+        // Equal weights take the plain path, which keeps the exact numbers of 0.1.0.
+        private static bool Weighted(IReadOnlyList<CalibrationItem> items)
+        {
+            return items.Any(i => i.Weight != items[0].Weight) && items.Sum(i => i.Weight) > 0;
+        }
+
+        private static double Mean(IReadOnlyList<CalibrationItem> items, Func<CalibrationItem, double> value)
+        {
+            return Weighted(items) ? items.Sum(i => i.Weight * value(i)) / items.Sum(i => i.Weight) : items.Average(value);
+        }
+
+        private static double Share(IReadOnlyList<CalibrationItem> items, Func<CalibrationItem, bool> where)
+        {
+            return Weighted(items) ? items.Where(where).Sum(i => i.Weight) / items.Sum(i => i.Weight) : items.Count(where) / (double)items.Count;
         }
     }
 }

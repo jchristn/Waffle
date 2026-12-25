@@ -11,7 +11,9 @@ namespace Waffle.Cli.Commands
     using Waffle.Cli.Console;
     using Waffle.Cli.Logging;
     using Waffle.Cli.Profiles;
+    using Waffle.Configuration;
     using Waffle.Exceptions;
+    using Waffle.Journaling;
     using Waffle.Judging;
     using Waffle.Reporting;
     using Waffle.Subjects;
@@ -54,14 +56,31 @@ namespace Waffle.Cli.Commands
         }
 
         /// <inheritdoc />
-        public async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
+        public Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
         {
+            return ExecuteAsync(env, a, null, token);
+        }
+
+        /// <summary>
+        /// Run, or resume from a journal.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <param name="a">Arguments of the run command. Not null.</param>
+        /// <param name="resume">Journal to resume, or null for a new run. Not disposed.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Exit code.</returns>
+        public static async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, FileRunJournal? resume, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(env);
+            ArgumentNullException.ThrowIfNull(a);
+            if (a.GetFlag("--no-journal") && a.Has("--journal")) throw new CliUsageException("Use either --journal or --no-journal, not both.");
             ConsoleStyle style = ConsoleStyle.ForStderr(env, a.GetFlag("--no-color"));
             bool quiet = a.GetFlag("--quiet");
             CliSettings settings = new CliSettingsStore(env.ResolveConfigDirectory()).Load();
 
             SubjectSpec spec = SubjectResolver.ResolveSpec(env, a);
-            EvaluationRequest request = RunOptionsMapper.ToRequest(a, settings);
+            RunProfile? profile = a.Has("--run-profile") ? RunProfileFiles.Load(env, a.GetString("--run-profile")) : null;
+            EvaluationRequest request = RunOptionsMapper.ToRequest(a, settings, profile);
             RunOptionsMapper.PrevalidateDimensions(request.Dimensions);
             Dictionary<string, double> failUnder = RunOptionsMapper.ParseFailUnder(a.GetStrings("--fail-under"));
             request.SuiteDirectories = request.SuiteDirectories.Select(d => env.ResolvePath(d)).ToList();
@@ -87,9 +106,23 @@ namespace Waffle.Cli.Commands
                 secrets.AddRange(built.SecretValues);
                 foreach (string w in built.Warnings) await env.Stderr.WriteLineAsync(style.Yellow("Warning: ") + w).ConfigureAwait(false);
                 SubjectJudge? judge = null;
+                List<SubjectJudge> named = new List<SubjectJudge>();
+                List<string> unknownJudges = new List<string>();
+                FileRunJournal? created = null;
                 try
                 {
                     judge = SubjectResolver.BuildJudge(env, a, spec.Model, secrets);
+                    foreach (string name in RunProfileFiles.JudgeNames(profile))
+                    {
+                        SubjectJudge? j = SubjectResolver.BuildNamedJudge(env, name, spec.Model, secrets);
+                        if (j == null)
+                        {
+                            unknownJudges.Add(name);
+                            continue;
+                        }
+                        named.Add(j);
+                        request.Judges[name] = j;
+                    }
                     log.AddSecrets(secrets);
                     request.Subject = built.Subject;
                     request.Judge = judge;
@@ -98,7 +131,7 @@ namespace Waffle.Cli.Commands
                     log.Debug("Starting: " + request.CommandLine);
 
                     bool dryRun = a.GetFlag("--dry-run");
-                    if (!dryRun && !a.Has("--max-context") && built.Subject is OpenAiCompatibleSubject openAi && IsLoopback(spec.Endpoint))
+                    if (!dryRun && resume == null && !a.Has("--max-context") && !GivesContext(profile) && built.Subject is OpenAiCompatibleSubject openAi && IsLoopback(spec.Endpoint))
                     {
                         int? window = await openAi.DetectContextWindowAsync(token).ConfigureAwait(false);
                         if (window != null && window.Value >= 1024)
@@ -113,21 +146,33 @@ namespace Waffle.Cli.Commands
                     if (built.Subject is HarnessSubject harnessSubject) await harnessSubject.DetectVersionAsync(token).ConfigureAwait(false);
 
                     WaffleEvaluator evaluator = new WaffleEvaluator();
-                    if (dryRun) return await DryRunAsync(env, evaluator, request, a.Has("--max-context"), built.Subject is OpenAiCompatibleSubject && IsLoopback(spec.Endpoint), token).ConfigureAwait(false);
+                    if (dryRun) return await DryRunAsync(env, evaluator, request, !GivesContext(profile) && built.Subject is OpenAiCompatibleSubject && IsLoopback(spec.Endpoint), token).ConfigureAwait(false);
 
                     evaluator.Events.Retry = e => log.Warn("Retry " + e.CaseId + " trial " + e.Trial + ": " + e.Message);
                     evaluator.Events.Error = e => log.Error("Error " + e.CaseId + " trial " + e.Trial + ": " + e.Message);
+
+                    FileRunJournal? journal = resume;
+                    if (journal == null && !a.GetFlag("--no-journal")) journal = created = await NewJournalAsync(env, a, spec.Model, request.Label, style).ConfigureAwait(false);
+                    if (created != null)
+                    {
+                        // The saved depth and the detected context window may differ when the run is resumed.
+                        Dictionary<string, string> settled = new Dictionary<string, string>(StringComparer.Ordinal);
+                        if (profile == null) settled["--depth"] = settings.DefaultDepth;
+                        if (request.ExplicitSettings(RunStepEnum.Behavior).MaxContextTokens != null) settled["--max-context"] = request.MaxContextTokens.ToString(CultureInfo.InvariantCulture);
+                        JournalFiles.Store(env, created, a, spec.Model, request.SecretValues, settled);
+                        request.Journal = created;
+                    }
 
                     ProgressPrinter? printer = quiet ? null : new ProgressPrinter(env.Stderr, !env.StderrRedirected, style);
                     EvaluationReport report;
                     try
                     {
-                        report = await evaluator.RunAsync(request, printer, token).ConfigureAwait(false);
+                        report = resume != null ? await evaluator.ResumeAsync(request, resume, printer, token).ConfigureAwait(false) : await evaluator.RunAsync(request, printer, token).ConfigureAwait(false);
                     }
                     catch (WaffleConfigurationException e)
                     {
                         if (printer != null) printer.Finish();
-                        throw new CliUsageException(e.Message);
+                        throw new CliUsageException(e.Message + JudgeHint(unknownJudges));
                     }
                     catch (OperationCanceledException)
                     {
@@ -139,6 +184,19 @@ namespace Waffle.Cli.Commands
 
                     await WriteReportsAsync(env, a, report, quiet, token).ConfigureAwait(false);
                     if (!quiet) await env.Stderr.WriteAsync(SummaryTable.Render(report, style, TableRenderOptions.For(env, env.Stderr, style))).ConfigureAwait(false);
+                    if (journal != null)
+                    {
+                        string path = journal.Path;
+                        if (!report.Complete)
+                        {
+                            if (!quiet && File.Exists(path)) await env.Stderr.WriteLineAsync("Continue this run with: waffle resume " + (path.Contains(' ', StringComparison.Ordinal) ? "\"" + path + "\"" : path)).ConfigureAwait(false);
+                        }
+                        else if (resume != null ? JournalFiles.IsDefault(env, path) : !a.Has("--journal"))
+                        {
+                            journal.Dispose();
+                            await DeleteAsync(env, path, style).ConfigureAwait(false);
+                        }
+                    }
                     log.Debug("Finished run " + report.RunId + " complete=" + report.Complete);
 
                     if (token.IsCancellationRequested) return ExitCodes.Canceled;
@@ -149,10 +207,69 @@ namespace Waffle.Cli.Commands
                 }
                 finally
                 {
+                    if (created != null) created.Dispose();
+                    foreach (SubjectJudge j in named) j.Dispose();
                     if (judge != null) judge.Dispose();
                     built.Subject!.Dispose();
                 }
             }
+        }
+
+        private static bool GivesContext(RunProfile? profile)
+        {
+            if (profile == null) return false;
+            StepProfile? behavior;
+            return profile.Defaults.MaxContextTokens != null || (profile.Steps.TryGetValue(RunStepEnum.Behavior, out behavior) && behavior?.Settings.MaxContextTokens != null);
+        }
+
+        private static string JudgeHint(List<string> unknown)
+        {
+            return unknown.Count < 1 ? "" : " The waffle command takes a judge from the saved subject profile of the same name: waffle profile save " + unknown[0] + " --model <name> [options].";
+        }
+
+        private static async Task<FileRunJournal?> NewJournalAsync(CliEnvironment env, ParsedArguments a, string model, string? label, ConsoleStyle style)
+        {
+            if (a.Has("--journal"))
+            {
+                string? file = a.GetString("--journal");
+                if (String.IsNullOrWhiteSpace(file)) throw new CliUsageException("--journal needs a file.");
+                return new FileRunJournal(env.ResolvePath(file));
+            }
+            string problem;
+            try
+            {
+                return new FileRunJournal(JournalFiles.NewPath(env, model, label));
+            }
+            catch (IOException e)
+            {
+                problem = e.Message;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                problem = e.Message;
+            }
+            // Nobody asked for this journal, so a folder that cannot be written must not stop the run.
+            await env.Stderr.WriteLineAsync(style.Yellow("Warning: ") + "No journal is kept, so this run cannot be resumed: " + problem).ConfigureAwait(false);
+            return null;
+        }
+
+        private static async Task DeleteAsync(CliEnvironment env, string path, ConsoleStyle style)
+        {
+            string problem;
+            try
+            {
+                File.Delete(path);
+                return;
+            }
+            catch (IOException e)
+            {
+                problem = e.Message;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                problem = e.Message;
+            }
+            await env.Stderr.WriteLineAsync(style.Yellow("Warning: ") + "The journal " + path + " could not be deleted: " + problem).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -221,7 +338,7 @@ namespace Waffle.Cli.Commands
             return System.Net.IPAddress.TryParse(uri.Host.Trim('[', ']'), out ip) && System.Net.IPAddress.IsLoopback(ip);
         }
 
-        private static async Task<int> DryRunAsync(CliEnvironment env, WaffleEvaluator evaluator, EvaluationRequest request, bool maxContextGiven, bool wouldDetect, CancellationToken token)
+        private static async Task<int> DryRunAsync(CliEnvironment env, WaffleEvaluator evaluator, EvaluationRequest request, bool wouldDetect, CancellationToken token)
         {
             EvaluationPlan plan;
             try
@@ -236,20 +353,23 @@ namespace Waffle.Cli.Commands
             await o.WriteLineAsync("Dry run (no requests sent)").ConfigureAwait(false);
             await o.WriteLineAsync("Seed:              " + plan.Seed.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
             await o.WriteLineAsync("Dimensions:        " + String.Join(", ", plan.Dimensions)).ConfigureAwait(false);
-            string contextNote = maxContextGiven ? "from --max-context"
+            ResolvedSettingInfo? context = SettingRows.Behavior(plan.Settings, "maxContextTokens");
+            string contextNote = context != null && context.Origin == "request" ? "from --max-context"
+                : context != null && context.Origin != "default" ? "from the run profile"
                 : (wouldDetect ? "default; a real run asks the local model server for the model's context window and uses that instead" : "default");
-            await o.WriteLineAsync("Context limit:     " + request.MaxContextTokens.ToString(CultureInfo.InvariantCulture) + " tokens (" + contextNote + ")").ConfigureAwait(false);
+            await o.WriteLineAsync("Context limit:     " + (context?.Value ?? request.MaxContextTokens.ToString(CultureInfo.InvariantCulture)) + " tokens (" + contextNote + ")").ConfigureAwait(false);
             await o.WriteLineAsync("Cases:             " + plan.Cases.Count.ToString(CultureInfo.InvariantCulture) + " (" + plan.ApplicableCases.ToString(CultureInfo.InvariantCulture) + " applicable)").ConfigureAwait(false);
             List<IGrouping<string, PlannedCase>> perDimension = plan.Cases.Where(c => c.Applicable).GroupBy(c => c.Case.Dimension).ToList();
-            if (request.Variants == null)
+            string? variants = SettingRows.Behavior(plan.Settings, "variants")?.Value;
+            string perSub = SettingRows.Behavior(plan.Settings, "minCasesPerSubDimension")?.Value ?? "0";
+            if (variants == null)
             {
-                string target = "at least " + request.Targets.MinPerDimension.ToString(CultureInfo.InvariantCulture) + " applicable per dimension"
-                    + (request.Targets.MinPerSubDimension > 0 ? " and " + request.Targets.MinPerSubDimension.ToString(CultureInfo.InvariantCulture) + " per sub-dimension" : "");
+                string target = "at least " + (SettingRows.Behavior(plan.Settings, "minCases")?.Value ?? "0") + " applicable per dimension" + (perSub != "0" ? " and " + perSub + " per sub-dimension" : "");
                 await o.WriteLineAsync("Case target:       " + target).ConfigureAwait(false);
             }
             else
             {
-                await o.WriteLineAsync("Variants:          " + request.Variants.Value.ToString(CultureInfo.InvariantCulture) + " per template (fixed)").ConfigureAwait(false);
+                await o.WriteLineAsync("Variants:          " + variants + " per template (fixed)").ConfigureAwait(false);
             }
             if (perDimension.Count > 0)
             {
@@ -264,6 +384,9 @@ namespace Waffle.Cli.Commands
                 await o.WriteLineAsync("Cost (est.):       $" + plan.EstimatedCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture)).ConfigureAwait(false);
             foreach (IGrouping<string, PlannedCase> g in plan.Cases.Where(c => !c.Applicable).GroupBy(c => ReasonGroup(c.Reason)))
                 await o.WriteLineAsync("Not applicable:    " + g.Count().ToString(CultureInfo.InvariantCulture) + (g.Count() == 1 ? " case, " : " cases, ") + g.Key).ConfigureAwait(false);
+            List<string> given = SettingRows.Lines(plan.Settings, false, "  ");
+            if (given.Count > 0) await o.WriteLineAsync("Settings:          " + (given.Count - 1).ToString(CultureInfo.InvariantCulture) + " given, every other setting has its default value").ConfigureAwait(false);
+            foreach (string line in given) await o.WriteLineAsync(line).ConfigureAwait(false);
             foreach (string w in plan.Warnings)
                 await o.WriteLineAsync("Warning:           " + w).ConfigureAwait(false);
             if (request.Subject is HarnessSubject)

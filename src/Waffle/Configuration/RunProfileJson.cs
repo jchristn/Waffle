@@ -159,6 +159,38 @@ namespace Waffle.Configuration
             return RunSettingCatalog.All.Any(d => d.Get(settings) != null);
         }
 
+        /// <summary>
+        /// Check a profile built in code: that each setting is allowed where it is given, and that each scope belongs to its
+        /// step.
+        /// </summary>
+        /// <param name="profile">Profile. Not null.</param>
+        /// <returns>Problems, each with its JSON path. Empty when the profile is valid.</returns>
+        public static List<string> Validate(RunProfile profile)
+        {
+            ArgumentNullException.ThrowIfNull(profile);
+            List<string> problems = new List<string>();
+            foreach (KeyValuePair<RunStepEnum, StepProfile> step in profile.Steps.Where(s => s.Value != null).OrderBy(s => (int)s.Key))
+            {
+                foreach (SettingScopeEnum scope in step.Value.Scopes.Keys.Where(k => !_ScopeNames[step.Key].Any(n => n.Value == k)).OrderBy(k => (int)k))
+                    problems.Add("$.steps." + RunProfileResolver.StepName(step.Key) + ": the step has no " + ScopeLabel(scope) + " scope");
+            }
+            TryParse(Serialize(profile, false), problems);
+            return problems;
+        }
+
+        /// <summary>
+        /// The property that holds a scope in the file format, such as dimensions.
+        /// </summary>
+        /// <param name="step">Step.</param>
+        /// <param name="scope">Scope.</param>
+        /// <returns>Property name, or null when the step has no such scope.</returns>
+        public static string? ScopeProperty(RunStepEnum step, SettingScopeEnum scope)
+        {
+            Guard.Defined(step, nameof(step));
+            foreach (KeyValuePair<string, SettingScopeEnum> n in _ScopeNames[step]) if (n.Value == scope) return n.Key;
+            return null;
+        }
+
         private static List<KeyValuePair<string, SettingScopeEnum>> CaseScopeNames()
         {
             return new List<KeyValuePair<string, SettingScopeEnum>>

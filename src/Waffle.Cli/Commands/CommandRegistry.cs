@@ -18,6 +18,7 @@ namespace Waffle.Cli.Commands
             return new List<ICliCommand>
             {
                 new RunCommand(),
+                new ResumeCommand(),
                 new ListCommand(),
                 new CheckCommand(),
                 new PerfCommand(),
@@ -30,7 +31,8 @@ namespace Waffle.Cli.Commands
                 new ViewCommand(),
                 new TuiCommand(),
                 new ProfileCommand(),
-                new TaskPackCommand()
+                new TaskPackCommand(),
+                new RunProfileCommand()
             };
         }
 

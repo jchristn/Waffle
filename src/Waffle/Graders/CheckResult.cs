@@ -1,7 +1,9 @@
 namespace Waffle.Graders
 {
+    using System.Collections.Generic;
     using System.Text.Json.Serialization;
     using Waffle.Cases;
+    using Waffle.Judging;
 
     /// <summary>
     /// The outcome of one check within a trial.
@@ -11,6 +13,7 @@ namespace Waffle.Graders
         private string _Id = "";
         private string _GradedBy = "";
         private double? _Confidence = null;
+        private double? _VoteAgreement = null;
 
         /// <summary>
         /// Check id.
@@ -75,5 +78,20 @@ namespace Waffle.Graders
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public ReviewOutcome? Review { get; set; }
+
+        /// <summary>
+        /// Every vote, when the check was judged with more than one. Null otherwise.
+        /// </summary>
+        public List<JudgeVote>? Votes { get; set; }
+
+        /// <summary>
+        /// Share of the verdicts on the larger side, 0.5 to 1. Null with a single vote or when no vote gave a verdict.
+        /// Clamped to 0 to 1.
+        /// </summary>
+        public double? VoteAgreement
+        {
+            get { return _VoteAgreement; }
+            set { _VoteAgreement = Guard.Fraction(value); }
+        }
     }
 }

@@ -24,7 +24,8 @@ namespace Test.Shared
                 CliUserTestingTests.Suite(),
                 CliPerfTests.Suite(),
                 CliPackTests.Suite(),
-                CliTraceTests.Suite()
+                CliTraceTests.Suite(),
+                CliRunSettingsTests.Suite()
             };
         }
     }

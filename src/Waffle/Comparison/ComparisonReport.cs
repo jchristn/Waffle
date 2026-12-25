@@ -17,6 +17,7 @@ namespace Waffle.Comparison
         private List<DimensionComparison> _SubDimensions = new List<DimensionComparison>();
         private List<string> _UnmatchedCases = new List<string>();
         private List<string> _Warnings = new List<string>();
+        private List<SettingDifference> _SettingDifferences = new List<SettingDifference>();
         private string _Result = "PASS";
 
         /// <summary>
@@ -121,6 +122,16 @@ namespace Waffle.Comparison
         {
             get { return _Result; }
             set { _Result = value ?? "PASS"; }
+        }
+
+        /// <summary>
+        /// Settings that differ between the reports.
+        /// Null becomes empty.
+        /// </summary>
+        public List<SettingDifference> SettingDifferences
+        {
+            get { return _SettingDifferences; }
+            set { _SettingDifferences = value ?? new List<SettingDifference>(); }
         }
     }
 }

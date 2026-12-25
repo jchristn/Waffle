@@ -32,13 +32,15 @@ namespace Waffle.Scoring
             foreach (CaseResult c in input.Cases) CaseAggregator.ScoreCase(c);
 
             Dictionary<string, List<CalibrationItem>> items = new Dictionary<string, List<CalibrationItem>>(StringComparer.Ordinal);
+            bool uneven = input.Cases.Where(c => c.Trials.Count > 0).Select(c => c.Trials.Count).Distinct().Count() > 1;
             foreach (CaseResult c in input.Cases)
             {
                 List<CalibrationItem> list = new List<CalibrationItem>();
+                double weight = uneven ? 1.0 / Math.Max(1, c.Trials.Count) : 1;
                 foreach (TrialResult t in CaseAggregator.CountedTrials(c))
                     foreach (CheckResult ch in t.Checks)
                         if (ch.Answered == true && ch.Confidence != null && ch.Status != CheckStatusEnum.NotGraded)
-                            list.Add(new CalibrationItem { Confidence = ch.Confidence.Value, Correct = ch.Status == CheckStatusEnum.Passed });
+                            list.Add(new CalibrationItem { Confidence = ch.Confidence.Value, Correct = ch.Status == CheckStatusEnum.Passed, Weight = weight });
                 items[c.CaseId] = list;
             }
 
@@ -240,7 +242,7 @@ namespace Waffle.Scoring
             }
             if (param == null) return null;
             CurveResult curve = new CurveResult { Parameter = param, Threshold = settings.CapacityThreshold };
-            SortedDictionary<double, List<TrialResult>> byX = new SortedDictionary<double, List<TrialResult>>();
+            SortedDictionary<double, List<List<TrialResult>>> byX = new SortedDictionary<double, List<List<TrialResult>>>();
             foreach (CaseResult c in subAll)
             {
                 string? raw;
@@ -248,12 +250,12 @@ namespace Waffle.Scoring
                 if (!c.Parameters.TryGetValue(param, out raw) || !Double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out x)) continue;
                 List<TrialResult> counted = CaseAggregator.CountedTrials(c);
                 if (counted.Count == 0) continue;
-                if (!byX.ContainsKey(x)) byX[x] = new List<TrialResult>();
-                byX[x].AddRange(counted);
+                if (!byX.ContainsKey(x)) byX[x] = new List<List<TrialResult>>();
+                byX[x].Add(counted);
             }
-            foreach (KeyValuePair<double, List<TrialResult>> kvp in byX)
+            foreach (KeyValuePair<double, List<List<TrialResult>>> kvp in byX)
             {
-                CurvePoint p = new CurvePoint { X = kvp.Key, Trials = kvp.Value.Count, Compliance = kvp.Value.Average(t => t.Score), FullyCompliant = kvp.Value.Count(t => CaseAggregator.FullPass(t)) };
+                CurvePoint p = new CurvePoint { X = kvp.Key, Trials = kvp.Value.Sum(c => c.Count), Compliance = MeanOfCases(kvp.Value), FullyCompliant = kvp.Value.Sum(c => c.Count(t => CaseAggregator.FullPass(t))) };
                 curve.Points.Add(p);
                 if (curve.Knee == null && p.Compliance < settings.CapacityThreshold - 1e-12) curve.Knee = p.X;
             }
@@ -270,7 +272,7 @@ namespace Waffle.Scoring
             }
             if (gp == null) return null;
             GridResult grid = new GridResult { RowParameter = gp[0], ColumnParameter = gp[1] };
-            Dictionary<string, List<TrialResult>> cells = new Dictionary<string, List<TrialResult>>(StringComparer.Ordinal);
+            Dictionary<string, List<List<TrialResult>>> cells = new Dictionary<string, List<List<TrialResult>>>(StringComparer.Ordinal);
             List<string> rows = new List<string>();
             List<string> cols = new List<string>();
             foreach (CaseResult c in subAll)
@@ -281,15 +283,15 @@ namespace Waffle.Scoring
                 if (!rows.Contains(r)) rows.Add(r);
                 if (!cols.Contains(col)) cols.Add(col);
                 string key = r + "\u001f" + col;
-                if (!cells.ContainsKey(key)) cells[key] = new List<TrialResult>();
-                cells[key].AddRange(CaseAggregator.CountedTrials(c));
+                if (!cells.ContainsKey(key)) cells[key] = new List<List<TrialResult>>();
+                cells[key].Add(CaseAggregator.CountedTrials(c));
             }
             foreach (string r in Order(rows))
                 foreach (string col in Order(cols))
                 {
-                    List<TrialResult>? t;
+                    List<List<TrialResult>>? t;
                     if (!cells.TryGetValue(r + "\u001f" + col, out t)) continue;
-                    grid.Cells.Add(new GridCell { Row = r, Column = col, Trials = t.Count, Compliance = t.Count == 0 ? (double?)null : t.Average(x => x.Score) });
+                    grid.Cells.Add(new GridCell { Row = r, Column = col, Trials = t.Sum(x => x.Count), Compliance = t.All(x => x.Count == 0) ? (double?)null : MeanOfCases(t) });
                 }
             return grid;
         }
@@ -298,6 +300,14 @@ namespace Waffle.Scoring
         {
             return values.OrderBy(v => { double d; return Double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d) ? d : Double.MaxValue; })
                 .ThenBy(v => v, StringComparer.Ordinal).ToList();
+        }
+
+        // The mean of the case means. With the same number of trials everywhere it equals the mean of the trials, and that
+        // form keeps the exact numbers of 0.1.0.
+        private static double MeanOfCases(List<List<TrialResult>> cases)
+        {
+            List<List<TrialResult>> counted = cases.Where(c => c.Count > 0).ToList();
+            return counted.All(c => c.Count == counted[0].Count) ? counted.SelectMany(c => c).Average(t => t.Score) : counted.Average(c => c.Average(t => t.Score));
         }
     }
 }

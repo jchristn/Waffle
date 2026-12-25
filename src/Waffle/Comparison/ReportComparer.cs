@@ -55,6 +55,8 @@ namespace Waffle.Comparison
             if (matched.Count == 0) throw new WaffleConfigurationException("The reports have no graded case in common.");
             if (ret.UnmatchedCases.Count > 0) ret.Warnings.Add(ret.UnmatchedCases.Count + " unmatched case(s) left out of the comparison.");
             if (baseline.Settings.Seed != candidate.Settings.Seed) ret.Warnings.Add("The reports use different seeds (" + baseline.Settings.Seed + " and " + candidate.Settings.Seed + ").");
+            ret.SettingDifferences = SettingComparer.Compare(baseline, candidate);
+            ret.Warnings.AddRange(SettingComparer.Warnings(ret.SettingDifferences));
             foreach (SuiteInfo s in baseline.Suites)
             {
                 SuiteInfo? other = candidate.Suites.FirstOrDefault(x => x.Id == s.Id);

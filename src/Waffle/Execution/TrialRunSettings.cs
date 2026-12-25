@@ -45,13 +45,18 @@ namespace Waffle.Execution
         public bool ToolsEnabled { get; set; } = true;
 
         /// <summary>
+        /// Retries, time limits, streaming and pacing of the requests, or null (the default) for the gateway's own.
+        /// </summary>
+        public RequestPolicy? Policy { get; set; }
+
+        /// <summary>
         /// A copy of these settings with a different tool loop limit.
         /// </summary>
         /// <param name="maxToolIterations">Tool loop limit.</param>
         /// <returns>New settings.</returns>
         public TrialRunSettings WithMaxToolIterations(int maxToolIterations)
         {
-            return new TrialRunSettings { Sampling = Sampling, MaxToolIterations = maxToolIterations, SandboxRoot = SandboxRoot, KeepSandboxes = KeepSandboxes, ToolsEnabled = ToolsEnabled };
+            return new TrialRunSettings { Sampling = Sampling, MaxToolIterations = maxToolIterations, SandboxRoot = SandboxRoot, KeepSandboxes = KeepSandboxes, ToolsEnabled = ToolsEnabled, Policy = Policy };
         }
     }
 }

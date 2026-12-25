@@ -24,7 +24,7 @@ namespace Waffle.Cli.Arguments
             sb.AppendLine();
             sb.AppendLine("Commands:");
             foreach (ICliCommand c in CommandRegistry.All())
-                sb.AppendLine("  " + c.Name.PadRight(10) + c.Summary);
+                sb.AppendLine("  " + c.Name.PadRight(13) + c.Summary);
             sb.AppendLine();
             sb.AppendLine("Run 'waffle <command> --help' for the options of a command.");
             sb.AppendLine("Exit codes: 0 success, 1 error or threshold missed or regression, 2 bad usage, 3 incomplete run, 130 canceled.");

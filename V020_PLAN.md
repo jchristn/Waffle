@@ -211,7 +211,7 @@ The narrowest matching scope wins: template, sub-dimension, dimension, step, run
 | Capture | `telemetryLevel`, `captureContent`, `streaming` | all |
 | Scoring | the existing `ScoringSettings` | run |
 
-`onTrialTimeout` is `error` by default, which keeps a timeout out of the score and in the error rate, as today. Task packs default to `fail`, because running out of time is part of the task.
+`onTrialTimeout` is `error` by default, which records an errored trial: it scores 0, stays in the denominator and counts toward the error rate, as in 0.1.0. Task packs default to `fail`, because running out of time is part of the task.
 
 Example:
 
@@ -911,9 +911,10 @@ Exit: package choices are recorded, and `Test.Consumer` passes against the uncha
 
 ### Phase 1: host controls and profiles
 
-- [ ] HTTP transport, concurrency limiter, journal and resume.
-- [ ] Profile resolver, all settings, plan output, CLI and TUI support.
-- [ ] Judge votes and time limits.
+- [x] HTTP transport, concurrency limiter, journal and resume.
+- [x] Profile resolver, all settings, plan output, CLI and TUI support. `telemetryLevel` and `captureContent` take effect with the telemetry wiring.
+- [x] Judge votes and time limits.
+- [ ] Clean up old journals of unfinished runs.
 
 Exit: `Test.Consumer` supplies its own handler and limiter; a stopped run resumes to equal scores; old configuration hashes match.
 
@@ -929,7 +930,7 @@ Exit: measured delays match the stub within tolerance, and streaming and non-str
 
 ### Phase 3: telemetry
 
-- [ ] Catalog, records, sinks, spool, redaction and trace file.
+- [x] Catalog, records, sinks, spool, redaction and trace file.
 - [ ] Records in every subject, tool loop, harness, grader, judge and scoring step.
 - [ ] OpenTelemetry spans and metrics; `waffle trace`.
 - [ ] Measure volume and overhead, then set retention defaults.

@@ -11,6 +11,7 @@ namespace Test.Shared
     using Test.Shared.Performance;
     using Test.Shared.Subjects;
     using Test.Shared.Telemetry;
+    using Test.Shared.Runs;
     using Touchstone.Core;
 
     /// <summary>
@@ -41,6 +42,12 @@ namespace Test.Shared
                 SourceGuardTests.Suite(),
                 CompatTests.Suite(),
                 GuardTests.Suite(),
+                RunProfileTests.Suite(),
+                RunSettingsTests.Suite(),
+                RunLimitsTests.Suite(),
+                JudgeVoteTests.Suite(),
+                JournalTests.Suite(),
+                ReportSettingsTests.Suite(),
                 LimiterTests.Suite(),
                 StreamingTests.Suite(),
                 ReasoningTests.Suite(),

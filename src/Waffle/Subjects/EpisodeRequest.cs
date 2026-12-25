@@ -8,6 +8,7 @@ namespace Waffle.Subjects
     public class EpisodeRequest
     {
         private string _Prompt = "";
+        private int? _AttemptTimeoutSeconds = null;
         private string _SandboxDirectory = "";
         private SamplingSettings _Sampling = new SamplingSettings();
         private IWorkspace? _Workspace = null;
@@ -58,6 +59,16 @@ namespace Waffle.Subjects
         {
             get { return _Sampling; }
             set { _Sampling = value ?? new SamplingSettings(); }
+        }
+
+        /// <summary>
+        /// Longest the episode may take, or null (the default) for the harness's own episode timeout.
+        /// Minimum 1, maximum 7200.
+        /// </summary>
+        public int? AttemptTimeoutSeconds
+        {
+            get { return _AttemptTimeoutSeconds; }
+            set { _AttemptTimeoutSeconds = Guard.Range(value, 1, 7200); }
         }
     }
 }

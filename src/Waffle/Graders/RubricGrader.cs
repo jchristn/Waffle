@@ -50,20 +50,8 @@ namespace Waffle.Graders
                     if (spec.Session >= 0 && spec.Session < context.Case.Sessions.Count && turn >= 0 && turn < context.Case.Sessions[spec.Session].Turns.Count)
                         ctx = context.Case.Sessions[spec.Session].Turns[turn].User;
                 }
-                JudgeRequest req = new JudgeRequest { Criterion = spec.Criterion, Context = ctx, Response = text };
-                try
-                {
-                    JudgeVerdict v = await context.Judge.EvaluateAsync(req, token).ConfigureAwait(false);
-                    CheckResult r = CheckResults.Make(spec, v.Passed, Type, v.Evidence);
-                    r.Judged = true;
-                    ret.Add(r);
-                }
-                catch (JudgeException ex)
-                {
-                    CheckResult r = CheckResults.NotGraded(spec, Type, "judge error: " + ex.Message);
-                    r.Judged = true;
-                    ret.Add(r);
-                }
+                JudgePanel panel = context.Panel ?? new JudgePanel { Judge = context.Judge };
+                ret.Add(await panel.GradeAsync(spec, Type, spec.Criterion, ctx, text, token).ConfigureAwait(false));
             }
             return ret;
         }

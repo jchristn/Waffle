@@ -51,7 +51,19 @@ namespace Waffle.Reporting
         public static EvaluationReport ScrubSecrets(EvaluationReport report, IEnumerable<string>? secrets)
         {
             ArgumentNullException.ThrowIfNull(report);
-            string json = JsonReportWriter.Serialize(report);
+            return JsonReportWriter.Deserialize(ScrubJson(JsonReportWriter.Serialize(report), secrets));
+        }
+
+        /// <summary>
+        /// Replace every occurrence of the given secret values in JSON text, in plain and JSON-escaped form. Values shorter
+        /// than four characters are left alone.
+        /// </summary>
+        /// <param name="json">JSON text. Not null.</param>
+        /// <param name="secrets">Secret values, or null.</param>
+        /// <returns>Text without the secrets.</returns>
+        public static string ScrubJson(string json, IEnumerable<string>? secrets)
+        {
+            ArgumentNullException.ThrowIfNull(json);
             List<string> list = (secrets ?? Enumerable.Empty<string>()).Where(s => !String.IsNullOrEmpty(s) && s.Length >= 4).Distinct().OrderByDescending(s => s.Length).ToList();
             foreach (string secret in list)
             {
@@ -60,7 +72,7 @@ namespace Waffle.Reporting
                 json = json.Replace(encoded, "***", StringComparison.Ordinal);
                 json = json.Replace(secret, "***", StringComparison.Ordinal);
             }
-            return JsonReportWriter.Deserialize(json);
+            return json;
         }
 
         /// <summary>

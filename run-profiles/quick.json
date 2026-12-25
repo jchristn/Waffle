@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0",
+  "name": "quick",
+  "description": "A first look: at least 40 cases per dimension, one trial each. The same as --depth quick.",
+  "defaults": { "trials": 1 },
+  "steps": {
+    "behavior": { "minCases": 40, "minCasesPerSubDimension": 0 }
+  }
+}

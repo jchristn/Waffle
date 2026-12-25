@@ -51,7 +51,7 @@ namespace Waffle.Configuration
 
         /// <summary>
         /// Case generation seed. Drawn at random when absent.
-        /// Minimum 0, maximum 2147483647.
+        /// Any value is valid.
         /// </summary>
         public int? Seed
         {
@@ -231,7 +231,7 @@ namespace Waffle.Configuration
 
         /// <summary>
         /// Most output tokens per response. Provider default when absent.
-        /// Minimum 1, maximum 2000000.
+        /// Minimum 1, maximum 2147483647.
         /// </summary>
         public int? MaxTokens
         {
@@ -250,7 +250,7 @@ namespace Waffle.Configuration
 
         /// <summary>
         /// Seed sent to providers that support one.
-        /// Minimum 0, maximum 2147483647.
+        /// Any value is valid.
         /// </summary>
         public int? SamplingSeed
         {

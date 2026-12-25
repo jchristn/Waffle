@@ -38,13 +38,13 @@ namespace Test.Shared.Grading
                     string json = JsonReportWriter.Serialize(r);
                     EvaluationReport back = JsonReportWriter.Deserialize(json);
                     GAssert.Equal(json, JsonReportWriter.Serialize(back), "round trip");
-                    GAssert.True(json.Contains("\"schemaVersion\": \"1.0\"") && json.Contains("\"status\": \"Graded\"") && json.Contains("\"incompleteReason\": null"), "camelCase, enum names, nulls written");
+                    GAssert.True(json.Contains("\"schemaVersion\": \"1.1\"") && json.Contains("\"status\": \"Graded\"") && json.Contains("\"incompleteReason\": null"), "camelCase, enum names, nulls written");
                     GAssert.True(back.StartedUtc.Kind == DateTimeKind.Utc, "UTC kind");
                 }),
                 GFixtures.Sync(J, "SchemaRequired", "Every required field of the schema is present", () =>
                 {
                     string? path = FindSchema();
-                    if (path == null) throw new InvalidOperationException("schemas/waffle-report-1.0.schema.json not found above " + AppContext.BaseDirectory);
+                    if (path == null) throw new InvalidOperationException("schemas/waffle-report-1.1.schema.json not found above " + AppContext.BaseDirectory);
                     using (JsonDocument schema = JsonDocument.Parse(File.ReadAllText(path)))
                     using (JsonDocument doc = JsonDocument.Parse(JsonReportWriter.Serialize(Sample())))
                     {
@@ -189,7 +189,7 @@ namespace Test.Shared.Grading
                 DirectoryInfo? d = new DirectoryInfo(start);
                 while (d != null)
                 {
-                    string p = Path.Combine(d.FullName, "schemas", "waffle-report-1.0.schema.json");
+                    string p = Path.Combine(d.FullName, "schemas", "waffle-report-1.1.schema.json");
                     if (File.Exists(p)) return p;
                     d = d.Parent;
                 }

@@ -11,6 +11,12 @@ alpha and may contain breaking changes.
 - Added the dimension `review`: finding seeded defects in a change, leaving correct changes alone, giving the right verdict and naming the right lines. It is part of `full` and `agent`; `quick` and `integrity` are unchanged. The overall score of a `full` or `agent` run is therefore not comparable with 0.1.0. Compare the dimensions that both have.
 - `seededSet` can grade code reviews (`review`, `locations`, `placeKeywords`) with one-to-one matching, and reports recall, precision, false positives per change and every match decision. Other checks give the same results as before.
 - The suite schema now accepts the dimensions `code`, `agency`, `refusal`, `confidentiality` and `review`.
+- Added run profiles: settings files with values per run, step, dimension, sub-dimension and template, used with `--run-profile` and inspected with `waffle run-profile`. `--dry-run` shows each value and where it came from.
+- Interrupted runs can be resumed with `waffle resume`. The CLI keeps a journal by default; `--no-journal` turns it off.
+- Added time limits per attempt, trial, step and run, a request budget, pauses, and concurrency and rate limits per scope.
+- Checks can take several judge votes, and scopes can use different judges.
+- Report schema 1.1 stores the profile, resolved settings, labels and votes. Reports from 1.0 still load.
+- Comparisons list the settings that differ and warn when sampling, tools, judging or streaming differ.
 - Added telemetry records for every run, case, trial, request, attempt, tool call, check and judge vote, with a documented field catalog and JSON schema, `.trace.jsonl.gz` files, and OpenTelemetry traces and metrics named `Waffle`. `waffle trace` summarizes, lists, exports and checks a trace.
 - Added task packs: small repositories with tasks that test agents which edit files. Eight packs ship with Waffle (C#, Go, Java, JavaScript, PHP, Python, Ruby and Rust). `waffle pack` lists, shows, validates, converts and runs them. Commands run only with `--allow-commands`, after Waffle prints them and the content hash of the pack.
 - Added `IWorkspace` and `IWorkspaceProvider`, so a host can supply its own workspaces.

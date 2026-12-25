@@ -1,0 +1,92 @@
+namespace Waffle.Journaling
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Exceptions;
+    using Waffle.Execution;
+    using Waffle.Reporting;
+
+    /// <summary>
+    /// Writes the progress of a run to its journal, without secrets. When the journal fails during the run, the run goes on
+    /// without it and the report says so. Thread safe.
+    /// </summary>
+    internal sealed class JournalRecorder
+    {
+        private readonly IRunJournal? _Journal;
+        private readonly List<string> _Secrets;
+        private readonly Action<string> _Warn;
+        private int _Failed = 0;
+
+        internal bool Active
+        {
+            get { return _Journal != null && Volatile.Read(ref _Failed) == 0; }
+        }
+
+        internal JournalRecorder(IRunJournal? journal, IEnumerable<string> secrets, Action<string> warn)
+        {
+            ArgumentNullException.ThrowIfNull(secrets);
+            _Journal = journal;
+            _Secrets = secrets.Where(s => !String.IsNullOrEmpty(s)).ToList();
+            _Warn = Guard.NotNull(warn, nameof(warn));
+        }
+
+        internal async Task BeginAsync(RunJournalPlan plan, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(plan);
+            // A journal that cannot be started is a mistake to report before anything is sent.
+            if (_Journal == null) return;
+            try
+            {
+                await _Journal.AppendAsync(RunJournalJson.Scrub(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Plan, Plan = plan }, _Secrets), token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                throw new WaffleConfigurationException("The journal cannot be written: " + ex.Message, ex);
+            }
+        }
+
+        internal Task AttemptAsync(string caseId, int trial, AttemptMeasurement attempt)
+        {
+            ArgumentNullException.ThrowIfNull(attempt);
+            return AppendAsync(new RunJournalEntry
+            {
+                Kind = RunJournalEntryKindEnum.Attempt,
+                CaseId = caseId,
+                Trial = trial,
+                InputTokens = attempt.InputTokens,
+                OutputTokens = attempt.OutputTokens,
+                TokensEstimated = attempt.TokensEstimated ? true : null,
+                ServedModel = attempt.ServedModel
+            });
+        }
+
+        internal Task TrialAsync(string caseId, TrialResult result, TrialTranscript? transcript, int judgeRequests)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            return AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Trial, CaseId = caseId, Trial = result.Trial, Result = result, Transcript = transcript, JudgeRequests = judgeRequests });
+        }
+
+        internal Task NoteAsync(RunJournalEntryKindEnum kind, string? reason)
+        {
+            return AppendAsync(new RunJournalEntry { Kind = Guard.Defined(kind, nameof(kind)), Reason = reason });
+        }
+
+        private async Task AppendAsync(RunJournalEntry entry)
+        {
+            if (!Active) return;
+            try
+            {
+                // Finished work is stored even while the run is being canceled.
+                await _Journal!.AppendAsync(RunJournalJson.Scrub(entry, _Secrets), CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ObjectDisposedException)
+            {
+                if (Interlocked.Exchange(ref _Failed, 1) == 0) _Warn("The journal could not be written, so this run cannot be resumed from here on: " + ex.Message);
+            }
+        }
+    }
+}

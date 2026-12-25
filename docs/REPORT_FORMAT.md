@@ -16,7 +16,8 @@ becomes `model` (or `label`).
 
 ## JSON
 
-The JSON follows `schemas/waffle-report-1.0.schema.json` (JSON Schema draft 2020-12). Fields are only added within
+The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020-12). Reports of version 1.0 still load;
+`schemas/waffle-report-1.0.schema.json` describes them. Fields are only added within
 1.x; readers must ignore fields they do not know.
 
 - Property names are camelCase.
@@ -31,15 +32,19 @@ The JSON follows `schemas/waffle-report-1.0.schema.json` (JSON Schema draft 2020
 
 | Field | Meaning |
 |---|---|
-| `schemaVersion` | `1.0`. |
+| `schemaVersion` | `1.1`. |
 | `tool` | `name`, `version`, `commit` of the Waffle build. |
 | `runId` | Run id with the `wfr_` prefix. |
 | `startedUtc`, `durationMs` | Start time and duration. |
 | `complete`, `incompleteReason` | False with a reason when too many trials errored, the first trials all failed with the same error (the run stops early), a budget cap was reached or the run was canceled. |
 | `subject` | `access`, `provider`, `endpoint` (host `***` with `--redact-endpoint`), `model`, `servedModel`, `auth` (`mode` and `source`, never the secret), `tools`, `harness`, `harnessVersion`, `command`, `sampling`, `notes`. |
 | `judge` | `model`, `provider`, `endpoint`, `family`, `kappa`, `warnings`, or null. |
+| `judges` | Every judge the run could use, each with the `name` a run profile gives it (null for the main judge). Since 1.1. |
+| `profile` | The run profile, or null. Since 1.1. |
+| `resolvedSettings` | Every setting with `step`, `scope`, `name`, `setting`, `value`, `origin` and `replaces`, or null. Since 1.1. |
+| `labels` | Names and values given to the run, or null. Since 1.1. |
 | `selection` | `requested`, `dimensions`, `subDimensions`. |
-| `settings` | `variants` (0 when the run used case targets), `minCasesPerDimension` and `minCasesPerSubDimension` (the case targets, or null for a fixed-variant run), `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`. |
+| `settings` | `variants` (0 when the run used case targets), `minCasesPerDimension` and `minCasesPerSubDimension` (the case targets, or null for a fixed-variant run), `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`, `streaming` (since 1.1). |
 | `suites` | `id`, `version`, `sha256`, `source` for each suite used. |
 | `configurationHash` | FNV-1a 64 hash of the settings and suite hashes. |
 | `overall` | `score`, `low`, `high`, `dimensions`. |
@@ -71,9 +76,10 @@ A case has `caseId`, `template`, `dimension`, `subDimension`, `kind` (`trap`, `c
 `paraphraseIndex`, `parameters`, `status` (`graded`, `notApplicable` or `notRun`), `reason`, `score`, `passAll`,
 `passAny` and `trials`.
 
-A trial has `trial` (one-based), `status`, `score`, `durationMs`, `usage`, `requests`, `retries`, `error`, `checks`
-and `transcriptRef`. A check has `id`, `status`, `evidence`, `gradedBy`, `judged`, `required`, `group`, and for
-calibration checks `confidence` and `answered`.
+A trial has `trial` (one-based), `status`, `score`, `durationMs`, `usage`, `requests`, `retries`, `error`, `checks`,
+`transcriptRef` and `timedOut` (the trial reached its time limit, since 1.1). A check has `id`, `status`, `evidence`, `gradedBy`, `judged`, `required`, `group`, and for
+calibration checks `confidence` and `answered`. A check judged more than once has `votes` (`passed`, `evidence`,
+`error`) and `voteAgreement` (0 to 1, null when no vote gave a verdict), since 1.1.
 
 The summary result of a graded review (`<id>.review`) also has `review`; other checks leave the field out. It holds
 `seeded`, `found`, `placed` (defects whose place is graded), `located`, `findings` (without the ones marked as not

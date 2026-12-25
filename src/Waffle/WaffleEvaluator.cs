@@ -11,11 +11,13 @@ namespace Waffle
     using Waffle.Cases;
     using Waffle.Catalog;
     using Waffle.Comparison;
+    using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Execution;
     using Waffle.Generators;
     using Waffle.Graders;
     using Waffle.Hashing;
+    using Waffle.Journaling;
     using Waffle.Judging;
     using Waffle.Provenance;
     using Waffle.Reporting;
@@ -91,39 +93,67 @@ namespace Waffle
         /// <exception cref="ArgumentNullException">Request is null.</exception>
         /// <exception cref="WaffleConfigurationException">The request is invalid.</exception>
         /// <exception cref="SuiteValidationException">A suite failed validation.</exception>
-        public async Task<EvaluationReport> RunAsync(EvaluationRequest request, IProgress<EvaluationProgress>? progress, CancellationToken token)
+        public Task<EvaluationReport> RunAsync(EvaluationRequest request, IProgress<EvaluationProgress>? progress, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
+            return RunCoreAsync(request, null, request.Journal, progress, token);
+        }
+
+        /// <summary>
+        /// Continue a run that stopped before it was complete. Trials the journal holds are not run again, and their tokens and
+        /// requests count toward the limits once. The scores equal those of an uninterrupted run with the same responses. Time
+        /// limits start again.
+        /// </summary>
+        /// <param name="request">The request of the run. Subject and settings must match the journal; keys, limits on tokens,
+        /// cost, requests and time, concurrency and retries may differ. Seed may be left out. Journal and RunId are not used.
+        /// Not null.</param>
+        /// <param name="journal">Journal of the run, which also receives the new entries. Not null.</param>
+        /// <param name="progress">Progress receiver, or null.</param>
+        /// <param name="token">Cancellation token. Cancellation returns a partial report marked incomplete.</param>
+        /// <returns>The report of the whole run, with its original run id and start.</returns>
+        /// <exception cref="ArgumentNullException">request or journal is null.</exception>
+        /// <exception cref="WaffleConfigurationException">The journal is missing or damaged, or the request, seed, suites or Waffle
+        /// version differ from those of the run. The message names every difference.</exception>
+        /// <exception cref="SuiteValidationException">A suite failed validation.</exception>
+        public async Task<EvaluationReport> ResumeAsync(EvaluationRequest request, IRunJournal journal, IProgress<EvaluationProgress>? progress, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ArgumentNullException.ThrowIfNull(journal);
+            JournalHistory history = new JournalHistory(await journal.ReadAsync(token).ConfigureAwait(false));
+            return await RunCoreAsync(request, history, journal, progress, token).ConfigureAwait(false);
+        }
+
+        private async Task<EvaluationReport> RunCoreAsync(EvaluationRequest request, JournalHistory? history, IRunJournal? journal, IProgress<EvaluationProgress>? progress, CancellationToken token)
+        {
             Validate(request, true);
             ISubject subject = request.Subject!;
-            DateTime started = DateTime.UtcNow;
+            DateTime started = history?.Plan.StartedUtc ?? DateTime.UtcNow;
+            string runId = history?.Plan.RunId ?? request.RunId ?? "wfr_" + _Ids.Generate();
             System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
-            int seed = request.Seed ?? DrawSeed();
 
             Report(progress, new EvaluationProgress { Phase = EvaluationPhaseEnum.Planning });
             LoadedSuites loaded = await LoadSuitesAsync(request, token).ConfigureAwait(false);
-            Selection selection = Select(loaded, request.Dimensions);
-            CaseGeneration generation = Generate(loaded, selection, request, seed);
+            RunConfiguration config = new RunConfiguration(request, loaded, true);
+            int seed = config.Behavior.Seed ?? history?.Plan.Seed ?? DrawSeed();
+            CaseGeneration generation = Generate(loaded, config, request, seed);
             List<CaseInstance> cases = generation.Cases;
 
             Dictionary<string, string?> notApplicable = new Dictionary<string, string?>(StringComparer.Ordinal);
-            foreach (CaseInstance c in cases)
-                notApplicable[c.CaseId] = CaseApplicability.Check(c, subject.Capabilities, request.ToolMode, request.Judge != null, request.MaxContextTokens);
+            foreach (CaseInstance c in cases) notApplicable[c.CaseId] = config.Applicability(c, subject.Capabilities);
 
-            RunBudget budget = new RunBudget(request.MaxTokensTotal, request.MaxCostUsd, request.Pricing);
-            RequestGateway gateway = new RequestGateway(subject, new RateLimiter(request.RequestsPerMinute), budget, request.MaxRetries, request.RetryBaseDelayMs);
-            TrialRunSettings runSettings = new TrialRunSettings
-            {
-                Sampling = request.Sampling,
-                MaxToolIterations = request.MaxToolIterations,
-                SandboxRoot = request.SandboxRoot,
-                KeepSandboxes = request.KeepSandboxes,
-                ToolsEnabled = request.ToolMode != ToolModeEnum.Off
-            };
+            RunBudget budget = new RunBudget(config.Caps(), request.Pricing);
+            RequestGateway gateway = new RequestGateway(subject, new RateLimiter(null), budget, config.Behavior.MaxRetries ?? 4, config.Behavior.RetryBaseDelayMs ?? 1000);
+            List<string> warnings = new List<string>(config.Warnings);
+            warnings.AddRange(generation.Warnings);
+            RunState state = new RunState(cases, notApplicable, c => config.For(c.TemplateId).Trials);
+            JournalRecorder recorder = new JournalRecorder(journal, request.SecretValues, w => { lock (warnings) warnings.Add(w); });
+            long judgeRequestsBefore = config.Judges.Sum(j => j.Requests);
+            if (journal != null) await BeginJournalAsync(recorder, history, request, config, subject, loaded, cases, state, seed, started, runId, token).ConfigureAwait(false);
 
-            List<string> warnings = new List<string>(generation.Warnings);
-            RunState state = new RunState(cases, notApplicable, request.Trials);
-            using (CancellationTokenSource runCts = CancellationTokenSource.CreateLinkedTokenSource(token))
+            using (RunThrottle throttle = new RunThrottle(config, request, runId))
+            using (CancellationTokenSource runLimit = Limit(config.Behavior.RunTimeoutSeconds, sw.Elapsed))
+            using (CancellationTokenSource stepLimit = Limit(config.Behavior.StepTimeoutSeconds, TimeSpan.Zero))
+            using (CancellationTokenSource runCts = CancellationTokenSource.CreateLinkedTokenSource(token, runLimit.Token, stepLimit.Token))
             {
                 gateway.OnBudgetExceeded = () =>
                 {
@@ -135,23 +165,32 @@ namespace Waffle
                     try { runCts.Cancel(); } catch (ObjectDisposedException) { }
                 };
                 gateway.OnRetry = msg => Raise(Events.Retry, new TrialEvent { Message = msg });
+                if (history != null) Restore(history, request, cases, state, gateway);
 
                 Report(progress, state.Snapshot(EvaluationPhaseEnum.Running, budget, null));
-                using (SemaphoreSlim gate = new SemaphoreSlim(request.Concurrency, request.Concurrency))
+                TrialContext context = new TrialContext(request, config, throttle, gateway, loaded.Phrases, state, recorder, warnings, progress, runId);
+                Dictionary<string, TrialRunSettings> settings = new Dictionary<string, TrialRunSettings>(StringComparer.Ordinal);
+                List<Func<Task>> pending = new List<Func<Task>>();
+                foreach (CaseInstance c in cases)
                 {
-                    List<Task> tasks = new List<Task>();
-                    foreach (CaseInstance c in cases)
+                    if (state.NotApplicable[c.CaseId] != null) continue;
+                    TemplateSettings template = config.For(c.TemplateId);
+                    TrialRunSettings? runSettings;
+                    if (!settings.TryGetValue(c.TemplateId, out runSettings)) settings[c.TemplateId] = runSettings = throttle.RunSettings(template);
+                    for (int t = 1; t <= template.Trials; t++)
                     {
-                        if (notApplicable[c.CaseId] != null) continue;
-                        for (int t = 1; t <= request.Trials; t++)
-                        {
-                            CaseInstance testCase = c;
-                            int trial = t;
-                            tasks.Add(RunOneAsync(testCase, trial, gate, gateway, runSettings, request, loaded.Phrases, state, warnings, budget, progress, runCts.Token));
-                        }
+                        if (history != null && history.Finished.ContainsKey(JournalHistory.Key(c.CaseId, t))) continue;
+                        CaseInstance testCase = c;
+                        int trial = t;
+                        pending.Add(() => RunOneAsync(context, testCase, trial, template, runSettings, runCts.Token));
                     }
-                    await Task.WhenAll(tasks).ConfigureAwait(false);
                 }
+                // Counted before the first one starts: a trial may finish before the next is even started.
+                context.Queued(pending.Count);
+                List<Task> tasks = pending.Select(start => start()).ToList();
+                await Task.WhenAll(tasks).ConfigureAwait(false);
+                state.RunTimedOut = runLimit.IsCancellationRequested;
+                state.StepTimedOut = stepLimit.IsCancellationRequested;
             }
 
             if (state.ToolsUnsupportedReason != null)
@@ -164,39 +203,16 @@ namespace Waffle
                 warnings.Add("No trial ran: every selected case was not applicable to this subject. See the not-applicable reasons.");
 
             Report(progress, state.Snapshot(EvaluationPhaseEnum.Scoring, budget, null));
-            EvaluationReport report = BuildReport(request, subject, loaded, selection, cases, state, seed, started, gateway, warnings);
+            string? incomplete = IncompleteReason(config, state, budget, token);
+            await recorder.NoteAsync(RunJournalEntryKindEnum.Ended, incomplete).ConfigureAwait(false);
+            EvaluationReport report = BuildReport(request, config, subject, loaded, cases, state, seed, started, runId, gateway, warnings);
+            // Judge requests from before an interruption, on top of what the judge objects counted.
+            if (history != null) report.Usage.JudgeRequests += Math.Max(0, history.JudgeRequests - judgeRequestsBefore);
             AddJudgeWarning(report);
             sw.Stop();
             report.DurationMs = sw.ElapsedMilliseconds;
-
-            if (token.IsCancellationRequested)
-            {
-                report.Complete = false;
-                report.IncompleteReason = "canceled before every trial ran";
-            }
-            else if (state.BudgetExceeded)
-            {
-                report.Complete = false;
-                report.IncompleteReason = "budget cap reached (" + DescribeBudget(request, budget) + ")";
-            }
-            else if (state.StoppedReason != null)
-            {
-                report.Complete = false;
-                report.IncompleteReason = state.StoppedReason;
-            }
-            else
-            {
-                int errors = state.Errors;
-                int ran = state.Graded + errors;
-                double rate = ran == 0 ? 0 : (double)errors / ran;
-                if (rate > request.MaxErrorRate)
-                {
-                    report.Complete = false;
-                    report.IncompleteReason = errors.ToString(CultureInfo.InvariantCulture) + " of " + ran.ToString(CultureInfo.InvariantCulture)
-                        + " trials errored (" + (rate * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%" + "), above the maximum error rate of "
-                        + (request.MaxErrorRate * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%";
-                }
-            }
+            report.Complete = incomplete == null;
+            report.IncompleteReason = incomplete;
 
             List<string> secrets = request.SecretValues.Where(s => !String.IsNullOrEmpty(s)).ToList();
             if (secrets.Count > 0) report = ReportRedactor.ScrubSecrets(report, secrets);
@@ -217,25 +233,28 @@ namespace Waffle
         {
             ArgumentNullException.ThrowIfNull(request);
             Validate(request, false);
-            int seed = request.Seed ?? DrawSeed();
             LoadedSuites loaded = await LoadSuitesAsync(request, token).ConfigureAwait(false);
-            Selection selection = Select(loaded, request.Dimensions);
-            CaseGeneration generation = Generate(loaded, selection, request, seed);
+            RunConfiguration config = new RunConfiguration(request, loaded, false);
+            int seed = config.Behavior.Seed ?? DrawSeed();
+            CaseGeneration generation = Generate(loaded, config, request, seed);
             List<CaseInstance> cases = generation.Cases;
 
             EvaluationPlan plan = new EvaluationPlan();
             plan.Seed = seed;
+            plan.Warnings.AddRange(config.Warnings);
             plan.Warnings.AddRange(generation.Warnings);
-            plan.Dimensions = selection.Dimensions;
+            plan.Settings = config.Rows;
+            plan.Dimensions = config.Selection.Dimensions;
             plan.Suites = loaded.Infos;
             foreach (CaseInstance c in cases)
             {
-                string? reason = CaseApplicability.Check(c, request.Subject?.Capabilities, request.ToolMode, request.Judge != null, request.MaxContextTokens);
+                string? reason = config.Applicability(c, request.Subject?.Capabilities);
+                int trials = config.For(c.TemplateId).Trials;
                 PlannedCase pc = new PlannedCase { Case = c, Applicable = reason == null, Reason = reason, EstimatedInputTokens = (int)Math.Min(Int32.MaxValue, CaseApplicability.EstimateContextTokens(c)) };
                 plan.Cases.Add(pc);
                 if (reason != null) continue;
                 plan.ApplicableCases++;
-                plan.Trials += request.Trials;
+                plan.Trials += trials;
                 long requests = 0;
                 long input = 0;
                 long output = 0;
@@ -254,9 +273,9 @@ namespace Waffle
                         history += refOut;
                     }
                 }
-                plan.EstimatedRequests += requests * request.Trials;
-                plan.EstimatedInputTokens += input * request.Trials;
-                plan.EstimatedOutputTokens += output * request.Trials;
+                plan.EstimatedRequests += requests * trials;
+                plan.EstimatedInputTokens += input * trials;
+                plan.EstimatedOutputTokens += output * trials;
             }
             plan.EstimatedCostUsd = RunBudget.Cost(plan.EstimatedInputTokens, plan.EstimatedOutputTokens, request.Pricing.InputPerMillionTokens, request.Pricing.OutputPerMillionTokens);
             return plan;
@@ -449,7 +468,8 @@ namespace Waffle
                 if (!recorded.TryGetValue(cr.Template, out set)) recorded[cr.Template] = set = new SortedSet<int>();
                 set.Add(cr.Variant);
             }
-            List<CaseInstance> cases = GenerateCases(loaded, selection, recorded, report.Settings.Seed, report.Settings.MaxContextTokens);
+            List<ResolvedSettingInfo> rows = report.ResolvedSettings ?? new List<ResolvedSettingInfo>();
+            List<CaseInstance> cases = Rebuild(loaded, selection, recorded, report.Settings.Seed, r => RecordedInt(rows, RunStepEnum.Behavior, "maxContextTokens", r.Suite.Suite.Dimension, r.Template.SubDimension, r.Template.Id) ?? report.Settings.MaxContextTokens);
             Dictionary<string, CaseInstance> byId = cases.ToDictionary(c => c.CaseId, StringComparer.Ordinal);
 
             EvaluationReport replay = Clone(report);
@@ -461,12 +481,19 @@ namespace Waffle
             {
                 CaseInstance? c;
                 if (!byId.TryGetValue(cr.CaseId, out c)) continue;
-                foreach (TrialResult tr in cr.Trials.Where(t => t.Status == TrialStatusEnum.Graded))
+                JudgePanel panel = new JudgePanel
+                {
+                    Judge = judge,
+                    Votes = RecordedInt(rows, RunStepEnum.Judging, "votes", cr.Dimension, cr.SubDimension, cr.Template) ?? 1,
+                    VotePolicy = ResolvedSettingTable.Find(rows, RunStepEnum.Judging, "votePolicy", cr.Dimension, cr.SubDimension, cr.Template)?.Value ?? "majority"
+                };
+                // A trial that ran out of time failed for that reason, not for its transcript.
+                foreach (TrialResult tr in cr.Trials.Where(t => t.Status == TrialStatusEnum.Graded && !t.TimedOut))
                 {
                     TranscriptRecord? rec;
                     if (tr.TranscriptRef == null || !replay.Transcripts.TryGetValue(tr.TranscriptRef, out rec))
                         throw new WaffleConfigurationException("Replay needs every transcript; trial " + tr.Trial + " of " + cr.CaseId + " has none.");
-                    tr.Checks = await TrialGrader.GradeAsync(c, rec.Transcript, Graders, Checkers, loaded.Phrases, judge, replay.Warnings, token).ConfigureAwait(false);
+                    tr.Checks = await TrialGrader.GradeWithPanelAsync(c, rec.Transcript, Graders, Checkers, loaded.Phrases, panel, replay.Warnings, token).ConfigureAwait(false);
                     tr.Score = TrialGrader.Score(tr.Checks);
                 }
             }
@@ -479,7 +506,11 @@ namespace Waffle
             replay.Overall = scored.Overall;
             replay.Strengths = scored.Strengths;
             replay.Weaknesses = scored.Weaknesses;
-            if (judge != null) replay.Judge = judge.Info;
+            if (judge != null)
+            {
+                replay.Judge = judge.Info;
+                replay.Judges = null;
+            }
             AddJudgeWarning(replay);
             return replay;
         }
@@ -545,7 +576,13 @@ namespace Waffle
             ArgumentNullException.ThrowIfNull(loaded);
             ArgumentNullException.ThrowIfNull(selection);
             ArgumentNullException.ThrowIfNull(targets);
-            Func<CaseInstance, bool> counted = counts ?? (c => true);
+            return Fill(loaded, selection, new GenerationTargets(d => targets.MinPerDimension, d => targets.MinPerSubDimension, t => null, t => targets.MaxVariantsPerTemplate, t => maxContextTokens, targets.MaxRepeatsInARow),
+                seed, counts ?? (c => true));
+        }
+
+        // Templates with a fixed number of variants keep every case, count toward the targets and never grow.
+        private CaseGeneration Fill(LoadedSuites loaded, Selection selection, GenerationTargets targets, int seed, Func<CaseInstance, bool> counted)
+        {
             CaseGeneration ret = new CaseGeneration();
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
             List<TemplateGrowth> all = SelectedTemplates(loaded, selection).Select(r => new TemplateGrowth(r)).ToList();
@@ -554,27 +591,31 @@ namespace Waffle
                 List<TemplateGrowth> templates = dim.ToList();
                 foreach (TemplateGrowth g in templates)
                 {
-                    Grow(loaded, g, seed, maxContextTokens, ids, counted, targets);
-                    if (g.Counted == 0) g.Frozen = true;
+                    int? variants = targets.FixedVariants(g.Ref.Template.Id);
+                    g.Fixed = variants != null;
+                    for (int v = 0; v < (variants ?? 1); v++) Grow(loaded, g, seed, ids, counted, targets);
+                    if (g.Fixed || g.Counted == 0) g.Frozen = true;
                 }
                 List<IGrouping<string, TemplateGrowth>> subs = templates.GroupBy(g => g.Ref.Template.SubDimension).ToList();
                 int countable = subs.Count(sg => sg.Any(g => g.Counted > 0));
-                int share = Math.Max(targets.MinPerSubDimension, countable == 0 ? 0 : (targets.MinPerDimension + countable - 1) / countable);
+                int wanted = targets.MinPerDimension(dim.Key);
                 foreach (IGrouping<string, TemplateGrowth> sub in subs)
                 {
                     List<TemplateGrowth> members = sub.ToList();
                     if (members.All(g => g.Counted == 0)) continue;
+                    int least = targets.MinPerSubDimension(sub.Key);
+                    int share = Math.Max(least, (wanted + countable - 1) / countable);
                     while (members.Sum(g => g.Counted) < share)
                     {
                         TemplateGrowth? next = members.Where(g => g.CanGrow).OrderBy(g => g.Counted).FirstOrDefault();
                         if (next == null) break;
-                        Grow(loaded, next, seed, maxContextTokens, ids, counted, targets);
+                        Grow(loaded, next, seed, ids, counted, targets);
                     }
                     int have = members.Sum(g => g.Counted);
-                    if (targets.MinPerSubDimension > 0 && have < targets.MinPerSubDimension)
-                        ret.Warnings.Add("Sub-dimension " + sub.Key + " has " + have + " distinct cases, below the target of " + targets.MinPerSubDimension + ": its templates ran out of distinct cases.");
+                    if (least > 0 && have < least && members.Any(g => !g.Fixed))
+                        ret.Warnings.Add("Sub-dimension " + sub.Key + " has " + have + " distinct cases, below the target of " + least + ": its templates ran out of distinct cases.");
                 }
-                while (templates.Sum(g => g.Counted) < targets.MinPerDimension)
+                while (templates.Sum(g => g.Counted) < wanted)
                 {
                     TemplateGrowth? next = subs
                         .Where(sg => sg.Any(g => g.CanGrow))
@@ -582,13 +623,14 @@ namespace Waffle
                         .SelectMany(sg => sg.Where(g => g.CanGrow).OrderBy(g => g.Counted))
                         .FirstOrDefault();
                     if (next == null) break;
-                    Grow(loaded, next, seed, maxContextTokens, ids, counted, targets);
+                    Grow(loaded, next, seed, ids, counted, targets);
                 }
                 int total = templates.Sum(g => g.Counted);
+                if (templates.All(g => g.Fixed)) continue;
                 if (total == 0)
                     ret.Warnings.Add("Dimension " + dim.Key + " has no applicable cases with these settings.");
-                else if (total < targets.MinPerDimension)
-                    ret.Warnings.Add("Dimension " + dim.Key + " has " + total + " distinct applicable cases, below the target of " + targets.MinPerDimension + ": its templates ran out of distinct cases, so its confidence may be lower.");
+                else if (total < wanted)
+                    ret.Warnings.Add("Dimension " + dim.Key + " has " + total + " distinct applicable cases, below the target of " + wanted + ": its templates ran out of distinct cases, so its confidence may be lower.");
             }
             foreach (TemplateGrowth g in all)
             {
@@ -611,6 +653,11 @@ namespace Waffle
         /// <exception cref="SuiteValidationException">A generator failed or produced an invalid case.</exception>
         public List<CaseInstance> GenerateCases(LoadedSuites loaded, Selection selection, IReadOnlyDictionary<string, SortedSet<int>> variants, int seed, int maxContextTokens)
         {
+            return Rebuild(loaded, selection, variants, seed, r => maxContextTokens);
+        }
+
+        private List<CaseInstance> Rebuild(LoadedSuites loaded, Selection selection, IReadOnlyDictionary<string, SortedSet<int>> variants, int seed, Func<TemplateRef, int> maxContextTokens)
+        {
             ArgumentNullException.ThrowIfNull(loaded);
             ArgumentNullException.ThrowIfNull(selection);
             ArgumentNullException.ThrowIfNull(variants);
@@ -620,28 +667,26 @@ namespace Waffle
             {
                 SortedSet<int>? wanted;
                 if (!variants.TryGetValue(r.Template.Id, out wanted)) continue;
-                foreach (int v in wanted) cases.AddRange(GenerateVariant(loaded, r, v, seed, maxContextTokens, ids));
+                foreach (int v in wanted) cases.AddRange(GenerateVariant(loaded, r, v, seed, maxContextTokens(r), ids));
             }
             return cases;
         }
 
-        private CaseGeneration Generate(LoadedSuites loaded, Selection selection, EvaluationRequest request, int seed)
+        private CaseGeneration Generate(LoadedSuites loaded, RunConfiguration config, EvaluationRequest request, int seed)
         {
-            if (request.Variants != null)
-                return new CaseGeneration { Cases = GenerateCases(loaded, selection, request.Variants.Value, seed, request.MaxContextTokens) };
             Subjects.SubjectCapabilities? caps = request.Subject?.Capabilities;
-            bool judge = request.Judge != null;
-            return GenerateCases(loaded, selection, request.Targets, seed, request.MaxContextTokens,
-                c => CaseApplicability.Check(c, caps, request.ToolMode, judge, request.MaxContextTokens) == null);
+            GenerationTargets targets = new GenerationTargets(config.MinCases, config.MinCasesPerSubDimension, t => config.For(t).Behavior.Variants,
+                t => config.For(t).Behavior.MaxVariantsPerTemplate ?? 500, t => config.For(t).MaxContextTokens, request.Targets.MaxRepeatsInARow);
+            return Fill(loaded, config.Selection, targets, seed, c => config.Applicability(c, caps) == null);
         }
 
-        private void Grow(LoadedSuites loaded, TemplateGrowth g, int seed, int maxContextTokens, HashSet<string> ids, Func<CaseInstance, bool> counted, CaseTargets targets)
+        private void Grow(LoadedSuites loaded, TemplateGrowth g, int seed, HashSet<string> ids, Func<CaseInstance, bool> counted, GenerationTargets targets)
         {
             int v = g.NextVariant++;
             int added = 0;
-            foreach (CaseInstance c in GenerateVariant(loaded, g.Ref, v, seed, maxContextTokens, ids))
+            foreach (CaseInstance c in GenerateVariant(loaded, g.Ref, v, seed, targets.MaxContextTokens(g.Ref.Template.Id), ids))
             {
-                if (!g.Keys.Add(CaseKey(c)))
+                if (!g.Fixed && !g.Keys.Add(CaseKey(c)))
                 {
                     g.Repeats++;
                     ids.Remove(c.CaseId);
@@ -652,7 +697,7 @@ namespace Waffle
                 added++;
             }
             g.RepeatsInARow = added == 0 ? g.RepeatsInARow + 1 : 0;
-            if (g.RepeatsInARow >= targets.MaxRepeatsInARow || g.NextVariant >= targets.MaxVariantsPerTemplate) g.Frozen = true;
+            if (g.RepeatsInARow >= targets.MaxRepeatsInARow || g.NextVariant >= targets.MaxVariants(g.Ref.Template.Id)) g.Frozen = true;
         }
 
         private static string CaseKey(CaseInstance c)
@@ -743,16 +788,29 @@ namespace Waffle
 
         #region Private-Methods
 
-        private async Task RunOneAsync(CaseInstance testCase, int trial, SemaphoreSlim gate, RequestGateway gateway, TrialRunSettings settings, EvaluationRequest request,
-            PhraseBook phrases, RunState state, List<string> warnings, RunBudget budget, IProgress<EvaluationProgress>? progress, CancellationToken token)
+        private async Task RunOneAsync(TrialContext context, CaseInstance testCase, int trial, TemplateSettings template, TrialRunSettings settings, CancellationToken token)
         {
+            EvaluationRequest request = context.Request;
+            RunState state = context.State;
             TrialResult result = new TrialResult { Trial = trial, Status = TrialStatusEnum.NotRun };
-            TrialTranscript? transcript = null;
-            bool acquired = false;
+            TrialOutcome outcome = new TrialOutcome();
+            TrialMeasurement m = new TrialMeasurement { RunId = context.RunId, CaseId = testCase.CaseId, Template = testCase.TemplateId, Dimension = testCase.Dimension, SubDimension = testCase.SubDimension, Trial = trial, Result = result };
+            List<AttemptMeasurement> judging = new List<AttemptMeasurement>();
+            List<SemaphoreSlim> held = new List<SemaphoreSlim>();
+            bool sent = false;
             try
             {
-                await gate.WaitAsync(token).ConfigureAwait(false);
-                acquired = true;
+                long queued = System.Diagnostics.Stopwatch.GetTimestamp();
+                try
+                {
+                    held = await context.Throttle.EnterAsync(template, token).ConfigureAwait(false);
+                }
+                finally
+                {
+                    context.Dequeued();
+                }
+                m.PlaceWaitMs = System.Diagnostics.Stopwatch.GetElapsedTime(queued).TotalMilliseconds;
+                m.StartedUtc = DateTime.UtcNow;
                 if (token.IsCancellationRequested) return;
                 bool usesTools = settings.ToolsEnabled && testCase.Sessions.Any(x => x.Tools != null);
                 string? toolsReason = state.ToolsUnsupportedReason;
@@ -761,33 +819,50 @@ namespace Waffle
                     state.MarkNotApplicable(testCase, toolsReason);
                     return;
                 }
+                sent = true;
                 Raise(Events.TrialStarted, new TrialEvent { CaseId = testCase.CaseId, Dimension = testCase.Dimension, Trial = trial });
-                TrialOutcome outcome = await TrialRunner.RunAsync(testCase, gateway, settings, token).ConfigureAwait(false);
-                transcript = outcome.Transcript;
-                result.DurationMs = outcome.DurationMs;
-                result.Requests = outcome.Counters.Requests;
-                result.Retries = outcome.Counters.Retries;
-                result.Usage = new TokenUsage { InputTokens = outcome.Counters.InputTokens, OutputTokens = outcome.Counters.OutputTokens };
+                outcome.Counters.AttemptEnded = a => context.Recorder.AttemptAsync(testCase.CaseId, trial, a);
+                await ConverseAsync(context, testCase, template, settings, outcome, result, token).ConfigureAwait(false);
+                m.SubjectMs = outcome.DurationMs;
                 if (outcome.ToolsUnsupported && usesTools)
                 {
                     state.ToolsUnsupportedReason = "needs tool calling, which this model does not support (" + outcome.Error + "); run with --tools off to skip tool cases without sending them";
+                    await context.Recorder.NoteAsync(RunJournalEntryKindEnum.ToolsUnsupported, state.ToolsUnsupportedReason).ConfigureAwait(false);
                     state.MarkNotApplicable(testCase, state.ToolsUnsupportedReason!);
                     return;
                 }
+                int stopAfter = context.Configuration.Behavior.StopAfterIdenticalErrors ?? 5;
                 if (outcome.Error != null)
                 {
                     result.Status = TrialStatusEnum.Error;
                     result.Score = 0;
                     result.Error = outcome.Error;
-                    if (state.RecordForEarlyStop(outcome.Error, request.StopAfterIdenticalErrors)) state.OnStop?.Invoke();
+                    if (state.RecordForEarlyStop(outcome.Error, stopAfter)) state.OnStop?.Invoke();
                     Raise(Events.Error, new TrialEvent { CaseId = testCase.CaseId, Dimension = testCase.Dimension, Trial = trial, Result = result, Message = outcome.Error });
                 }
                 else
                 {
-                    result.Checks = await TrialGrader.GradeAsync(testCase, outcome.Transcript, Graders, Checkers, phrases, request.Judge, warnings, token).ConfigureAwait(false);
+                    if (result.TimedOut)
+                    {
+                        result.Checks = TrialGrader.FailAll(testCase, TimeoutText(template));
+                    }
+                    else
+                    {
+                        long grading = System.Diagnostics.Stopwatch.GetTimestamp();
+                        try
+                        {
+                            JudgePanel panel = context.Throttle.Panel(template);
+                            panel.AttemptEnded = judging.Add;
+                            result.Checks = await TrialGrader.GradeWithPanelAsync(testCase, outcome.Transcript, Graders, Checkers, context.Phrases, panel, context.Warnings, token).ConfigureAwait(false);
+                        }
+                        finally
+                        {
+                            m.GradingMs = System.Diagnostics.Stopwatch.GetElapsedTime(grading).TotalMilliseconds;
+                        }
+                    }
                     result.Score = TrialGrader.Score(result.Checks);
                     result.Status = TrialStatusEnum.Graded;
-                    state.RecordForEarlyStop(null, request.StopAfterIdenticalErrors);
+                    state.RecordForEarlyStop(null, stopAfter);
                     Raise(Events.TrialGraded, new TrialEvent { CaseId = testCase.CaseId, Dimension = testCase.Dimension, Trial = trial, Result = result });
                 }
             }
@@ -797,7 +872,6 @@ namespace Waffle
             }
             finally
             {
-                if (acquired) gate.Release();
                 string? message = null;
                 if (result.Status == TrialStatusEnum.Error) message = testCase.CaseId + " trial " + trial + ": error: " + result.Error;
                 else if (result.Status == TrialStatusEnum.Graded)
@@ -805,9 +879,148 @@ namespace Waffle
                     CheckResult? failed = result.Checks.FirstOrDefault(c => c.Required && c.Status == CheckStatusEnum.Failed);
                     if (failed != null) message = testCase.CaseId + " trial " + trial + ": failed " + failed.Id;
                 }
-                state.Complete(testCase, result, transcript, request.Transcripts);
-                Report(progress, state.Snapshot(EvaluationPhaseEnum.Running, budget, message));
+                bool finished = result.Status != TrialStatusEnum.NotRun;
+                if (finished)
+                    await context.Recorder.TrialAsync(testCase.CaseId, result, RunState.Retain(result, outcome.Transcript, request.Transcripts) ? outcome.Transcript : null, judging.Count).ConfigureAwait(false);
+                state.Complete(testCase, result, sent ? outcome.Transcript : null, request.Transcripts);
+                if (sent && Events.TrialMeasured != null)
+                {
+                    m.TimedOut = result.TimedOut;
+                    m.Transcript = outcome.Transcript;
+                    m.Attempts.AddRange(outcome.Counters.Attempts);
+                    m.Attempts.AddRange(judging);
+                    try
+                    {
+                        Events.TrialMeasured(m);
+                    }
+                    catch (Exception)
+                    {
+                        // Handler exceptions are ignored by contract.
+                    }
+                }
+                Report(context.Progress, state.Snapshot(EvaluationPhaseEnum.Running, context.Gateway.Budget, message));
+                if (finished) await PauseAsync(context, template, token).ConfigureAwait(false);
+                RunThrottle.Leave(held);
             }
+        }
+
+        private static async Task ConverseAsync(TrialContext context, CaseInstance testCase, TemplateSettings template, TrialRunSettings settings, TrialOutcome outcome, TrialResult result, CancellationToken token)
+        {
+            using (TrialClock clock = new TrialClock(template.Behavior.TrialTimeoutSeconds))
+            using (CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(token, clock.Token))
+            {
+                outcome.Counters.Clock = clock;
+                try
+                {
+                    await TrialRunner.RunAsync(testCase, context.Gateway, settings, outcome, linked.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (clock.Expired && !token.IsCancellationRequested)
+                {
+                    result.TimedOut = true;
+                    if (template.Behavior.OnTrialTimeout != "fail") outcome.Error = TimeoutText(template);
+                }
+                finally
+                {
+                    outcome.Counters.Clock = null;
+                    result.DurationMs = outcome.DurationMs;
+                    result.Requests = outcome.Counters.Requests;
+                    result.Retries = outcome.Counters.Retries;
+                    result.Usage = new TokenUsage { InputTokens = outcome.Counters.InputTokens, OutputTokens = outcome.Counters.OutputTokens };
+                }
+            }
+        }
+
+        private static async Task PauseAsync(TrialContext context, TemplateSettings template, CancellationToken token)
+        {
+            int pause = template.Behavior.PauseBetweenTrialsMs ?? 0;
+            if (pause < 1 || context.Waiting < 1) return;
+            try
+            {
+                await Task.Delay(pause, token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // The run is stopping; the trial itself has finished.
+            }
+        }
+
+        private static string TimeoutText(TemplateSettings template)
+        {
+            return "the trial reached its time limit of " + (template.Behavior.TrialTimeoutSeconds ?? 0).ToString(CultureInfo.InvariantCulture) + " seconds";
+        }
+
+        private static CancellationTokenSource Limit(int? seconds, TimeSpan used)
+        {
+            if (seconds == null) return new CancellationTokenSource();
+            TimeSpan left = TimeSpan.FromSeconds(seconds.Value) - used;
+            return new CancellationTokenSource(left > TimeSpan.FromMilliseconds(1) ? left : TimeSpan.FromMilliseconds(1));
+        }
+
+        private static async Task BeginJournalAsync(JournalRecorder recorder, JournalHistory? history, EvaluationRequest request, RunConfiguration config, ISubject subject, LoadedSuites loaded, List<CaseInstance> cases,
+            RunState state, int seed, DateTime started, string runId, CancellationToken token)
+        {
+            EvaluationReport head = BuildHead(request, config, subject, loaded, cases, seed, started, runId, null);
+            RunJournalPlan plan = new RunJournalPlan
+            {
+                RunId = runId,
+                WaffleVersion = head.Tool.Version,
+                StartedUtc = started,
+                Seed = seed,
+                ConfigurationHash = head.ConfigurationHash,
+                Configuration = ConfigurationHash.ResumeLines(head),
+                Suites = head.Suites,
+                Trials = state.Remaining
+            };
+            if (history == null)
+            {
+                await recorder.BeginAsync(plan, token).ConfigureAwait(false);
+                return;
+            }
+            List<string> differences = history.Differences(plan);
+            if (differences.Count > 0)
+                throw new WaffleConfigurationException("Run " + runId + " cannot be resumed with this request: " + String.Join("; ", differences) + ".");
+            await recorder.NoteAsync(RunJournalEntryKindEnum.Resumed, null).ConfigureAwait(false);
+        }
+
+        private static void Restore(JournalHistory history, EvaluationRequest request, List<CaseInstance> cases, RunState state, RequestGateway gateway)
+        {
+            if (history.ToolsUnsupportedReason != null) state.ToolsUnsupportedReason = history.ToolsUnsupportedReason;
+            foreach (CaseInstance c in cases)
+                foreach (TrialResult t in state.TrialsOf(c.CaseId))
+                {
+                    RunJournalEntry? entry;
+                    if (!history.Finished.TryGetValue(JournalHistory.Key(c.CaseId, t.Trial), out entry)) continue;
+                    entry.Result!.TranscriptRef = null;
+                    state.Complete(c, entry.Result, entry.Transcript, request.Transcripts);
+                    // Errors from before do not count toward stopping early: resuming is a new attempt.
+                    if (entry.Result.Status == TrialStatusEnum.Graded) state.RecordForEarlyStop(null, 0);
+                }
+            if (history.ServedModel != null) gateway.NoteServedModel(history.ServedModel);
+            if (history.TokensEstimated) gateway.NoteEstimated();
+            if (gateway.Budget.Restore(history.InputTokens, history.OutputTokens, history.Requests)) gateway.OnBudgetExceeded?.Invoke();
+        }
+
+        private static string? IncompleteReason(RunConfiguration config, RunState state, RunBudget budget, CancellationToken token)
+        {
+            CultureInfo c = CultureInfo.InvariantCulture;
+            if (token.IsCancellationRequested) return "canceled before every trial ran";
+            if (state.RunTimedOut && state.Remaining > 0) return "the run reached its time limit of " + (config.Behavior.RunTimeoutSeconds ?? 0).ToString(c) + " seconds with " + state.Remaining.ToString(c) + " trials left";
+            if (state.StepTimedOut && state.Remaining > 0) return "the behavior step reached its time limit of " + (config.Behavior.StepTimeoutSeconds ?? 0).ToString(c) + " seconds with " + state.Remaining.ToString(c) + " trials left";
+            if (state.BudgetExceeded) return "budget cap reached (" + budget.Describe() + ")";
+            if (state.StoppedReason != null) return state.StoppedReason;
+            int errors = state.Errors;
+            int ran = state.Graded + errors;
+            double rate = ran == 0 ? 0 : (double)errors / ran;
+            double allowed = config.Behavior.MaxErrorRate ?? 0.05;
+            if (rate <= allowed) return null;
+            return errors.ToString(c) + " of " + ran.ToString(c) + " trials errored (" + (rate * 100).ToString("0.0", c) + "%" + "), above the maximum error rate of " + (allowed * 100).ToString("0.0", c) + "%";
+        }
+
+        private static int? RecordedInt(List<ResolvedSettingInfo> rows, RunStepEnum step, string setting, string dimension, string subDimension, string template)
+        {
+            int value;
+            ResolvedSettingInfo? row = ResolvedSettingTable.Find(rows, step, setting, dimension, subDimension, template);
+            return row != null && Int32.TryParse(row.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out value) ? value : null;
         }
 
         /// <summary>
@@ -824,57 +1037,77 @@ namespace Waffle
                 + " judged check(s), which were left out of the scores. First error: " + failed[0].Evidence);
         }
 
-        private EvaluationReport BuildReport(EvaluationRequest request, ISubject subject, LoadedSuites loaded, Selection selection, List<CaseInstance> cases, RunState state,
-            int seed, DateTime started, RequestGateway gateway, List<string> warnings)
+        private static EvaluationReport BuildHead(EvaluationRequest request, RunConfiguration config, ISubject subject, LoadedSuites loaded, List<CaseInstance> cases, int seed, DateTime started, string runId, string? servedModel)
         {
             EvaluationReport report = new EvaluationReport();
             report.Tool = EnvironmentCapture.Tool();
-            report.RunId = "wfr_" + _Ids.Generate();
+            report.RunId = runId;
             report.StartedUtc = started;
 
             SubjectInfo info = subject.Info;
+            ToolModeEnum toolMode = SettingText.ToolMode(config.Behavior.ToolMode);
             report.Subject = new ReportSubject
             {
                 Access = info.Access.ToString().ToLowerInvariant(),
                 Provider = info.Provider,
                 Endpoint = info.Endpoint == null ? null : (request.RedactEndpoint ? ReportRedactor.RedactEndpoint(info.Endpoint) : info.Endpoint),
                 Model = info.Model,
-                ServedModel = gateway.ServedModel ?? info.ServedModel,
+                ServedModel = servedModel ?? info.ServedModel,
                 Auth = info.Auth,
-                Tools = request.ToolMode == ToolModeEnum.Off ? "off" : info.Tools,
+                Tools = toolMode == ToolModeEnum.Off ? "off" : info.Tools,
                 Harness = info.Harness,
                 HarnessVersion = info.HarnessVersion,
                 Command = info.Command,
-                Sampling = request.Sampling
+                Sampling = SettingText.Sampling(config.Behavior)
             };
             if (info.Access == AccessKindEnum.Harness) report.Subject.Notes.Add("A harness result measures the model and the harness together. Do not pool results across harness versions.");
-            if (request.ToolMode == ToolModeEnum.Auto) report.Subject.Notes.Add("Tool mode auto resolved to " + report.Subject.Tools + ".");
-            if (request.Judge != null)
-            {
-                report.Judge = request.Judge.Info;
-                if (request.RedactEndpoint && report.Judge.Endpoint != null) report.Judge.Endpoint = ReportRedactor.RedactEndpoint(report.Judge.Endpoint);
-            }
+            if (toolMode == ToolModeEnum.Auto) report.Subject.Notes.Add("Tool mode auto resolved to " + report.Subject.Tools + ".");
+            IJudge? main = config.Judge ?? config.Judges.FirstOrDefault();
+            if (main != null) report.Judge = JudgeInfo(main, config.NamedJudges.FirstOrDefault(n => ReferenceEquals(n.Value, main)).Key, request.RedactEndpoint);
+            if (config.NamedJudges.Count > 0)
+                report.Judges = config.Judges.Select(j => JudgeInfo(j, config.NamedJudges.FirstOrDefault(n => ReferenceEquals(n.Value, j)).Key, request.RedactEndpoint)).ToList();
 
+            Selection selection = config.Selection;
+            RunSettings b = config.Behavior;
             report.Selection = new SelectionInfo { Requested = selection.Requested, Dimensions = selection.Dimensions, SubDimensions = selection.SubDimensions };
             report.Settings = new SettingsInfo
             {
-                Variants = request.Variants ?? 0,
-                MinCasesPerDimension = request.Variants == null ? request.Targets.MinPerDimension : null,
-                MinCasesPerSubDimension = request.Variants == null ? request.Targets.MinPerSubDimension : null,
-                Trials = request.Trials,
+                Variants = b.Variants ?? 0,
+                MinCasesPerDimension = b.Variants == null ? b.MinCases : null,
+                MinCasesPerSubDimension = b.Variants == null ? b.MinCasesPerSubDimension : null,
+                Trials = b.Trials ?? 3,
                 Seed = seed,
                 BootstrapResamples = request.Scoring.BootstrapResamples,
-                MaxErrorRate = request.MaxErrorRate,
-                MaxContextTokens = request.MaxContextTokens,
-                MaxToolIterations = request.MaxToolIterations,
-                Concurrency = request.Concurrency,
+                MaxErrorRate = b.MaxErrorRate ?? 0.05,
+                MaxContextTokens = b.MaxContextTokens ?? 32768,
+                MaxToolIterations = b.MaxToolIterations ?? 12,
+                Concurrency = b.Concurrency ?? 4,
                 CapacityThreshold = request.Scoring.CapacityThreshold,
                 Transcripts = request.Transcripts.ToString().ToLowerInvariant(),
-                Label = request.Label
+                Label = request.Label,
+                Streaming = b.Streaming ?? "off"
             };
+            report.Profile = request.Profile;
+            report.ResolvedSettings = config.Rows;
+            report.Labels = request.Labels.Count > 0 ? new Dictionary<string, string>(request.Labels, StringComparer.Ordinal) : null;
             HashSet<string> usedSuites = new HashSet<string>(cases.Select(c => c.Dimension), StringComparer.Ordinal);
             report.Suites = loaded.Suites.Where(s => usedSuites.Contains(s.Suite.Dimension)).Select(s => new SuiteInfo { Id = s.Suite.Id, Version = s.Suite.Version, Sha256 = s.Sha256, Source = s.Source }).ToList();
             report.ConfigurationHash = ConfigurationHash.Compute(report);
+            return report;
+        }
+
+        private static ReportJudge JudgeInfo(IJudge judge, string? name, bool redact)
+        {
+            ReportJudge ret = judge.Info.Copy();
+            ret.Name = name;
+            if (redact && ret.Endpoint != null) ret.Endpoint = ReportRedactor.RedactEndpoint(ret.Endpoint);
+            return ret;
+        }
+
+        private static EvaluationReport BuildReport(EvaluationRequest request, RunConfiguration config, ISubject subject, LoadedSuites loaded, List<CaseInstance> cases, RunState state,
+            int seed, DateTime started, string runId, RequestGateway gateway, List<string> warnings)
+        {
+            EvaluationReport report = BuildHead(request, config, subject, loaded, cases, seed, started, runId, gateway.ServedModel);
 
             report.Provenance = EnvironmentCapture.Capture();
             report.Provenance.CommandLine = request.CommandLine;
@@ -928,8 +1161,8 @@ namespace Waffle
                 Instances = cases.ToDictionary(c => c.CaseId, StringComparer.Ordinal),
                 Settings = request.Scoring,
                 Seed = seed,
-                JudgeConfigured = request.Judge != null,
-                JudgeKappa = request.Judge?.Info.Kappa
+                JudgeConfigured = config.JudgeConfigured,
+                JudgeKappa = config.JudgeKappa
             };
             ScoringOutput scored = ReportScorer.Score(input);
             report.Dimensions = scored.Dimensions;
@@ -943,7 +1176,7 @@ namespace Waffle
                 OutputTokens = gateway.Budget.OutputTokens,
                 Requests = report.Cases.SelectMany(c => c.Trials).Sum(t => (long)t.Requests),
                 Retries = report.Cases.SelectMany(c => c.Trials).Sum(t => (long)t.Retries),
-                JudgeRequests = request.Judge?.Requests ?? 0,
+                JudgeRequests = config.Judges.Sum(j => j.Requests),
                 EstimatedCostUsd = gateway.Budget.CostUsd,
                 TokensEstimated = gateway.TokensEstimated
             };
@@ -989,14 +1222,6 @@ namespace Waffle
         private static int DrawSeed()
         {
             return System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, Int32.MaxValue);
-        }
-
-        private static string DescribeBudget(EvaluationRequest request, RunBudget budget)
-        {
-            List<string> parts = new List<string>();
-            if (request.MaxTokensTotal != null) parts.Add((budget.InputTokens + budget.OutputTokens).ToString(CultureInfo.InvariantCulture) + " of " + request.MaxTokensTotal.Value.ToString(CultureInfo.InvariantCulture) + " tokens");
-            if (request.MaxCostUsd != null && budget.CostUsd != null) parts.Add("$" + budget.CostUsd.Value.ToString("0.####", CultureInfo.InvariantCulture) + " of $" + request.MaxCostUsd.Value.ToString("0.####", CultureInfo.InvariantCulture));
-            return String.Join(", ", parts);
         }
 
         private static void Report(IProgress<EvaluationProgress>? progress, EvaluationProgress snapshot)

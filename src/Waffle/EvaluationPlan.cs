@@ -1,6 +1,7 @@
 namespace Waffle
 {
     using System.Collections.Generic;
+    using Waffle.Configuration;
     using Waffle.Reporting;
 
     /// <summary>
@@ -18,6 +19,7 @@ namespace Waffle
         private long _EstimatedOutputTokens = 0;
         private decimal? _EstimatedCostUsd = null;
         private List<string> _Warnings = new List<string>();
+        private List<ResolvedSettingInfo> _Settings = new List<ResolvedSettingInfo>();
 
         /// <summary>
         /// Seed in effect.
@@ -113,6 +115,17 @@ namespace Waffle
         {
             get { return _Warnings; }
             set { _Warnings = value ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// Every setting with its value and origin: first each step, then the dimensions, sub-dimensions and templates whose
+        /// values differ.
+        /// Null becomes empty.
+        /// </summary>
+        public List<ResolvedSettingInfo> Settings
+        {
+            get { return _Settings; }
+            set { _Settings = value ?? new List<ResolvedSettingInfo>(); }
         }
     }
 }

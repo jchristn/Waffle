@@ -124,6 +124,7 @@ namespace Waffle.Subjects.Api
             };
             Capabilities = new SubjectCapabilities
             {
+                AttemptTimeout = true,
                 MultiTurn = true,
                 SimulatedTools = options.EnableTools,
                 SandboxTools = false,

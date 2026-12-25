@@ -65,5 +65,10 @@ namespace Waffle.Graders
         /// Judge for rubric checks, or null when no judge is configured (rubric checks are then NotGraded).
         /// </summary>
         public IJudge? Judge { get; set; } = null;
+
+        /// <summary>
+        /// Votes and request policy for judged checks, or null (the default) for one verdict from Judge.
+        /// </summary>
+        public JudgePanel? Panel { get; set; } = null;
     }
 }

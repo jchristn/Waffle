@@ -29,6 +29,22 @@ dimensions are scored on their deterministic checks, and the not graded items ar
   ("The judge failed on N of M judged checks ...") so a judge problem is never silent.
 - Every judge request is counted in `usage.judgeRequests`.
 
+## Votes
+
+A judge can be asked several times about the same check: `--judge-votes 3`, `votes` in a [run profile](RUN_PROFILES.md)
+or `EvaluationRequest.Votes`. The number is odd, 1 to 15, and 1 is the default.
+
+- `majority` (the default) passes with more than half of all votes and fails with more than half against.
+- `unanimous` passes when every vote passes and fails with one vote against.
+- A vote that ends in an error counts for neither side. When the rest cannot decide, the check is not graded.
+
+With more than one vote the report keeps each one in the check's `votes` (verdict, evidence, error) and the share that
+agrees with the larger side in `voteAgreement`. Low agreement means that the criterion or the judge is unsteady. At
+temperature 0 votes are often identical; set a judging temperature in a run profile to see how firm a verdict is.
+
+A run profile can also name another judge for a dimension, sub-dimension or template, and turn judging off for one
+with `"enabled": false`. When several judges grade, confidence uses the lowest kappa.
+
 ## Model families
 
 `ModelFamily.Detect` maps a model name to a family by prefix after splitting the name at `/`, `.`, `:` and `@`:
