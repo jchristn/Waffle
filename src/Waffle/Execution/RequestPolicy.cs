@@ -85,6 +85,11 @@ namespace Waffle.Execution
         public SamplingSettings? JudgeSampling { get; set; }
 
         /// <summary>
+        /// How this step is recorded, or null for the way the run is recorded.
+        /// </summary>
+        internal Waffle.Telemetry.TelemetryPolicy? Telemetry { get; set; }
+
+        /// <summary>
         /// Rate limits and the shared limiter, or null (the default) for none.
         /// </summary>
         public RequestPacer? Pacer { get; set; }

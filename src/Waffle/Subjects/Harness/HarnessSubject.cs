@@ -11,6 +11,7 @@ namespace Waffle.Subjects.Harness
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Subject that runs an agent harness CLI non-interactively, one episode per turn, in a sandbox folder.
@@ -18,7 +19,7 @@ namespace Waffle.Subjects.Harness
     /// or a prompt file under .waffle, never through a shell-interpreted argument. The sandbox's .waffle/bin folder
     /// is prepended to PATH so the case's tool scripts can be run by name. Thread safe: each episode starts its own process.
     /// </summary>
-    public class HarnessSubject : IEpisodeSubject
+    public class HarnessSubject : IEpisodeSubject, ISecretHolder
     {
         private readonly HarnessSubjectOptions _Options;
         private readonly IHarnessAdapter _Adapter;
@@ -30,6 +31,11 @@ namespace Waffle.Subjects.Harness
 
         /// <inheritdoc />
         public SubjectCapabilities Capabilities { get; }
+
+        IEnumerable<string> ISecretHolder.SecretValues
+        {
+            get { return _Options.Environment.Values.ToList(); }
+        }
 
         /// <summary>
         /// The adapter in use.
@@ -224,7 +230,17 @@ namespace Waffle.Subjects.Harness
             psi.Environment["PATH"] = bin + Path.PathSeparator + (path ?? "");
 
             int timeout = request.AttemptTimeoutSeconds ?? _Options.EpisodeTimeoutSeconds;
-            ProcessRunResult result = await ProcessRunner.RunAsync(psi, _Adapter.PromptViaStdin ? prompt : null, timeout, token).ConfigureAwait(false);
+            HarnessRecorder recorder = new HarnessRecorder(TelemetryScope.Current, _Options.Environment.Values);
+            ProcessRunResult result;
+            try
+            {
+                result = await ProcessRunner.RunAsync(psi, _Adapter.PromptViaStdin ? prompt : null, timeout, recorder.Trace, token).ConfigureAwait(false);
+            }
+            finally
+            {
+                recorder.Started();
+            }
+            recorder.Ended(result);
             if (result.TimedOut)
                 throw new SubjectException("Harness '" + _Adapter.Name + "' timed out after " + timeout + " seconds and was killed.", null, true) { Failure = SubjectFailureEnum.Timeout };
             if (result.ExitCode != 0)
@@ -233,9 +249,14 @@ namespace Waffle.Subjects.Harness
                     result.ExitCode, false);
 
             HarnessOutput output = _Adapter.ParseOutput(result.StandardOutput, result.StandardError);
+            HarnessEventReader.Complete(output, result.StandardOutput);
             return new EpisodeResult
             {
                 FinalMessage = output.FinalMessage ?? "",
+                SessionId = output.SessionId,
+                Turns = output.Turns,
+                ToolCalls = output.ToolCalls,
+                CostUsd = output.CostUsd,
                 Usage = output.Usage,
                 ServedModel = output.ServedModel,
                 ExitCode = result.ExitCode,

@@ -89,8 +89,10 @@ namespace Waffle.Telemetry
             Leave();
         }
 
-        internal TelemetryScope? Find(string? rubric)
+        internal TelemetryScope? Find(string? rubric, string? checkId)
         {
+            TelemetryScope? named = checkId == null ? null : _Checks.FirstOrDefault(c => String.Equals(c.Record.CheckId, checkId, StringComparison.Ordinal) && c.Record.Outcome == null);
+            if (named != null) return named;
             // A judge knows the criterion, not the check.
             return rubric == null ? null : _Checks.FirstOrDefault(c => String.Equals(c.Record.Expected, rubric, StringComparison.Ordinal));
         }

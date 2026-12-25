@@ -4,6 +4,8 @@ namespace Waffle.Reporting
     using System.Collections.Generic;
     using System.Text.Json.Serialization;
     using Waffle.Configuration;
+    using Waffle.Packs;
+    using Waffle.Performance;
 
     /// <summary>
     /// The result of one run: every trial, every check, the scores and the provenance. Immutable by convention after a run returns it.
@@ -222,6 +224,16 @@ namespace Waffle.Reporting
         /// templates whose values differ. Null in reports from before 0.2.0.
         /// </summary>
         public List<ResolvedSettingInfo>? ResolvedSettings { get; set; }
+
+        /// <summary>
+        /// Result of the performance step, or null when it did not run. It never enters a score or the configuration hash.
+        /// </summary>
+        public PerformanceResult? Performance { get; set; }
+
+        /// <summary>
+        /// Result of the packs step, or null when it did not run. It never enters a score or the configuration hash.
+        /// </summary>
+        public PackEvaluation? Packs { get; set; }
 
         /// <summary>
         /// Labels the host gave the run, or null when it gave none.

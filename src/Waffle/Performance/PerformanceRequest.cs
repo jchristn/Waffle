@@ -5,6 +5,7 @@ namespace Waffle.Performance
     using Waffle.Configuration;
     using Waffle.Hosting;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// What to measure. Settings such as repetitions, input sizes, timeouts and limits come from the run profile and the
@@ -155,6 +156,28 @@ namespace Waffle.Performance
         {
             get { return _TimeProvider; }
             set { _TimeProvider = Guard.NotNull(value); }
+        }
+
+        /// <summary>
+        /// How the step is recorded, or null for the defaults. A level or content choice given here replaces the one in the
+        /// profile and in Settings. Secret values, prices and the endpoint setting are added. Used only with a TelemetrySink. Default null.
+        /// </summary>
+        public TelemetryOptions? Telemetry { get; set; }
+
+        /// <summary>
+        /// Where the records go, or null to record nothing. The sink is closed at the end and not disposed. A sink that
+        /// fails or is slow never changes a result. Default null.
+        /// </summary>
+        public ITelemetrySink? TelemetrySink { get; set; }
+
+        /// <summary>
+        /// Recorder of the run that contains this step, or null when the step is a run of its own.
+        /// </summary>
+        internal TelemetryRecorder? Recorder { get; set; }
+
+        internal PerformanceRequest Copy()
+        {
+            return (PerformanceRequest)MemberwiseClone();
         }
     }
 }

@@ -15,6 +15,11 @@ namespace Waffle.Telemetry
     public static class RunMapper
     {
         /// <summary>
+        /// Label with which a host says what runs the evaluation, for example cli, server or the name of a runner.
+        /// </summary>
+        public const string ExecutorLabel = "waffle.executor";
+
+        /// <summary>
         /// Fill in what the process can find out about itself and its computer. It starts no other process.
         /// </summary>
         /// <param name="run">Record. Not null.</param>
@@ -111,6 +116,21 @@ namespace Waffle.Telemetry
             if (report.Judge == null) run.SetMissing(TelemetryMissingEnum.NotApplicable, "judgeModel", "judgeProvider");
             if (report.Complete) run.SetMissing(TelemetryMissingEnum.NotApplicable, "incompleteReason");
             if (run.CommandLine == null) run.SetMissing(TelemetryMissingEnum.NotApplicable, "commandLine");
+        }
+
+        /// <summary>
+        /// Fill in the labels of the host and what ran the evaluation: the label waffle.executor, or library.
+        /// </summary>
+        /// <param name="run">Record. Not null.</param>
+        /// <param name="labels">Labels. Not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static void Labels(RunTelemetry run, IReadOnlyDictionary<string, string> labels)
+        {
+            ArgumentNullException.ThrowIfNull(run);
+            ArgumentNullException.ThrowIfNull(labels);
+            string? executor;
+            run.Executor = labels.TryGetValue(ExecutorLabel, out executor) && !String.IsNullOrWhiteSpace(executor) ? executor : "library";
+            run.Labels = labels.ToDictionary(l => l.Key, l => l.Value, StringComparer.Ordinal);
         }
 
         private static string? Gpu()

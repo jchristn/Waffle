@@ -84,7 +84,8 @@ namespace Waffle.Telemetry
                     if (r.TotalTokens == null) r.TotalTokens = r.InputTokens + r.OutputTokens;
                     break;
                 case JudgeVoteTelemetry r:
-                    r.Attempts ??= t.JudgeRequests;
+                    if (t.JudgeRequests > 0) r.Attempts ??= t.JudgeRequests;
+                    if (r.Attempts == null) AttemptMath.Explain(r, TelemetryMissingEnum.NotMeasuredBySubject, "attempts");
                     if (r.Error == null && r.Passed != null) AttemptMath.Explain(r, TelemetryMissingEnum.NotApplicable, "error");
                     break;
                 case CheckTelemetry r:

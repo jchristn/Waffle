@@ -1,5 +1,6 @@
 namespace Waffle.Cases
 {
+    using System;
     using System.Collections.Generic;
 
     /// <summary>
@@ -47,5 +48,7 @@ namespace Waffle.Cases
             get { return _RepeatsSkipped; }
             set { _RepeatsSkipped = value ?? new Dictionary<string, int>(); }
         }
+
+        internal Dictionary<string, double> GeneratorMs { get; } = new Dictionary<string, double>(StringComparer.Ordinal);
     }
 }

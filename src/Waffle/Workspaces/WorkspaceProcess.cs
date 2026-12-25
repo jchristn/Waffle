@@ -7,6 +7,7 @@ namespace Waffle.Workspaces
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Runs one process with bounded output. Thread safe (stateless).
@@ -44,7 +45,10 @@ namespace Waffle.Workspaces
 
                 OutputTail stdout = new OutputTail(maxOutputChars);
                 OutputTail stderr = new OutputTail(maxOutputChars);
-                Task pumps = Task.WhenAll(PumpAsync(process.StandardOutput, stdout, drain.Token), PumpAsync(process.StandardError, stderr, drain.Token));
+                OutputTimes? times = TelemetryScope.Current.Keeps(TelemetryRecordKindEnum.WorkspaceCommand) ? new OutputTimes() : null;
+                ProcessSampler sampler = new ProcessSampler();
+                Task sampling = times == null ? Task.CompletedTask : sampler.RunAsync(process.Id, drain.Token);
+                Task pumps = Task.WhenAll(PumpAsync(process.StandardOutput, stdout, OutputStreamEnum.Output, times, drain.Token), PumpAsync(process.StandardError, stderr, OutputStreamEnum.Error, times, drain.Token));
                 WorkspaceCommandResult result = new WorkspaceCommandResult();
                 using (CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds)))
                 using (CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token))
@@ -71,7 +75,16 @@ namespace Waffle.Workspaces
                 result.ExitCode = result.TimedOut ? -1 : process.ExitCode;
                 result.StandardOutput = stdout.ToString();
                 result.StandardError = stderr.ToString();
+                result.StandardOutputTruncated = stdout.Truncated;
+                result.StandardErrorTruncated = stderr.Truncated;
                 result.OutputTruncated = stdout.Truncated || stderr.Truncated;
+                if (times != null)
+                {
+                    await sampling.ConfigureAwait(false);
+                    result.CpuMs = sampler.CpuMs;
+                    result.PeakMemoryBytes = sampler.PeakMemoryBytes;
+                    times.Fill(result);
+                }
                 result.DurationMs = watch.ElapsedMilliseconds;
                 return result;
             }
@@ -89,7 +102,7 @@ namespace Waffle.Workspaces
             }
         }
 
-        private static async Task PumpAsync(StreamReader reader, OutputTail tail, CancellationToken token)
+        private static async Task PumpAsync(StreamReader reader, OutputTail tail, OutputStreamEnum stream, OutputTimes? times, CancellationToken token)
         {
             char[] buffer = new char[4096];
             try
@@ -99,6 +112,7 @@ namespace Waffle.Workspaces
                     int n = await reader.ReadAsync(buffer.AsMemory(), token).ConfigureAwait(false);
                     if (n < 1) return;
                     tail.Append(buffer, n);
+                    times?.Add(stream, buffer.AsSpan(0, n));
                 }
             }
             catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is InvalidOperationException)

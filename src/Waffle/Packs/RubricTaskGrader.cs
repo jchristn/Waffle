@@ -53,7 +53,7 @@ namespace Waffle.Packs
             };
             try
             {
-                JudgeVerdict verdict = await judge.EvaluateAsync(request, token).ConfigureAwait(false);
+                JudgeVerdict verdict = await VoteRecorder.EvaluateAsync(judge, request, null, null, token).ConfigureAwait(false);
                 result.JudgeEvidence = verdict.Evidence;
                 result.Outcome = verdict.Passed ? TaskOutcomeEnum.Passed : TaskOutcomeEnum.Failed;
                 result.Score = verdict.Passed ? 1 : 0;

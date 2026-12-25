@@ -23,6 +23,8 @@ namespace Waffle.Journaling
 
         internal long JudgeRequests { get; private set; } = 0;
 
+        internal int Resumes { get; private set; } = 0;
+
         internal bool TokensEstimated { get; private set; } = false;
 
         internal string? ServedModel { get; private set; }
@@ -54,6 +56,9 @@ namespace Waffle.Journaling
                         break;
                     case RunJournalEntryKindEnum.ToolsUnsupported:
                         ToolsUnsupportedReason ??= e.Reason;
+                        break;
+                    case RunJournalEntryKindEnum.Resumed:
+                        Resumes++;
                         break;
                     default:
                         break;

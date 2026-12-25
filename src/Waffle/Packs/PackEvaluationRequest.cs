@@ -5,6 +5,7 @@ namespace Waffle.Packs
     using Waffle.Configuration;
     using Waffle.Hosting;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
     using Waffle.Workspaces;
 
     /// <summary>
@@ -17,6 +18,8 @@ namespace Waffle.Packs
         private IWorkspaceProvider _Workspaces = new LocalWorkspaceProvider();
         private SamplingSettings _Sampling = new SamplingSettings();
         private int _DefaultTimeoutSeconds = 3600;
+        private IReadOnlyDictionary<string, string> _Labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        private List<string> _SecretValues = new List<string>();
 
         /// <summary>
         /// Packs to run. Never null.
@@ -92,5 +95,56 @@ namespace Waffle.Packs
         /// Told about each finished trial, or null.
         /// </summary>
         public IProgress<TaskResult>? Progress { get; set; }
+
+        /// <summary>
+        /// Id of the run, used in its records and given to the limiter. Null, the default, makes one when records are kept.
+        /// Any value is valid.
+        /// </summary>
+        public string? RunId { get; set; }
+
+        /// <summary>
+        /// Labels of the run, given to the limiter below those of the task and written into the records. Never null. Default empty.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> Labels
+        {
+            get { return _Labels; }
+            set { _Labels = Guard.NotNull(value); }
+        }
+
+        /// <summary>
+        /// Values that must never appear in a record, such as API keys. Never null and without null items. Default empty.
+        /// </summary>
+        public List<string> SecretValues
+        {
+            get { return _SecretValues; }
+            set { _SecretValues = Guard.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Whether endpoint hosts are left out of the records. Default false.
+        /// </summary>
+        public bool RedactEndpoint { get; set; } = false;
+
+        /// <summary>
+        /// How the step is recorded, or null for the defaults. A level or content choice given here replaces the one in the
+        /// profile and in Settings. Secret values, prices and the endpoint setting are added. Used only with a TelemetrySink. Default null.
+        /// </summary>
+        public TelemetryOptions? Telemetry { get; set; }
+
+        /// <summary>
+        /// Where the records go, or null to record nothing. The sink is closed at the end and not disposed. A sink that
+        /// fails or is slow never changes a result. Default null.
+        /// </summary>
+        public ITelemetrySink? TelemetrySink { get; set; }
+
+        /// <summary>
+        /// Recorder of the run that contains this step, or null when the step is a run of its own.
+        /// </summary>
+        internal TelemetryRecorder? Recorder { get; set; }
+
+        internal PackEvaluationRequest Copy()
+        {
+            return (PackEvaluationRequest)MemberwiseClone();
+        }
     }
 }

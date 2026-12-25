@@ -162,6 +162,23 @@ namespace Waffle.Execution
             return Math.Round(c, 6);
         }
 
+        /// <summary>
+        /// The settings whose value stopped the run, each with what was used of it. Empty while no limit was reached.
+        /// </summary>
+        internal SortedDictionary<string, string> Reached()
+        {
+            SortedDictionary<string, string> ret = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            BudgetCap? cap;
+            lock (_Lock) cap = _Tripped;
+            if (cap == null) return ret;
+            CultureInfo c = CultureInfo.InvariantCulture;
+            long tokens = InputTokens + OutputTokens;
+            if (cap.Limits.MaxTokens != null && tokens >= cap.Limits.MaxTokens.Value) ret["limits.maxTokens"] = tokens.ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c);
+            if (cap.Limits.MaxCostUsd != null && CostUsd >= cap.Limits.MaxCostUsd.Value) ret["limits.maxCostUsd"] = CostUsd!.Value.ToString(c) + " of " + cap.Limits.MaxCostUsd.Value.ToString(c);
+            if (cap.Limits.MaxRequests != null && Requests >= cap.Limits.MaxRequests.Value) ret["limits.maxRequests"] = Requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c);
+            return ret;
+        }
+
         private bool Trip(BudgetCap? cap)
         {
             if (cap == null) return false;
