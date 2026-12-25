@@ -568,8 +568,8 @@
     },
     {
       "type": "table",
-      "title": "Slow or failed requests",
-      "description": "Traces that took more than a second or failed. A trace shows each step of a request or run.",
+      "title": "Slow or failed requests and runs",
+      "description": "Requests and runs that took more than a second or failed. Open one to see each of its steps.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -588,9 +588,9 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ resource.service.name = \"waffle-server\" && (duration > 1s || status = error) }",
+          "query": "{ resource.service.name = \"waffle-server\" && nestedSetParent < 0 && name != \"GET\" && (duration > 1s || status = error) }",
           "limit": 50,
-          "tableType": "traces"
+          "tableType": "spans"
         }
       ],
       "fieldConfig": {
@@ -609,6 +609,27 @@
         "cellHeight": "sm",
         "sortBy": []
       },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Trace Service": true,
+              "traceService": true,
+              "nestedSetParent": true,
+              "service.name": true,
+              "name": true
+            },
+            "indexByName": {},
+            "renameByName": {
+              "traceName": "Request or run",
+              "spanID": "Trace",
+              "time": "Start",
+              "duration": "Duration"
+            }
+          }
+        }
+      ],
       "id": 4
     }
   ]
