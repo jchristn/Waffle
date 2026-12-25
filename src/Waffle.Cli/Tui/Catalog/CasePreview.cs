@@ -86,7 +86,7 @@ namespace Waffle.Cli.Tui.Catalog
         /// <param name="evaluator">Evaluator. Not null.</param>
         /// <param name="data">Catalog. Not null.</param>
         /// <param name="template">Template. Not null.</param>
-        /// <param name="seed">Seed.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
         /// <param name="variant">Variant, 0 or more.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The preview.</returns>

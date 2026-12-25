@@ -74,6 +74,7 @@ namespace Waffle.Server.Mcp
         /// <returns>Value, or null when it was left out.</returns>
         public string? Text(string name)
         {
+            Require.NotNull(name, nameof(name));
             return Arguments[Known(name)]?.GetValue<string>();
         }
 
@@ -84,6 +85,7 @@ namespace Waffle.Server.Mcp
         /// <returns>Value.</returns>
         public string Id(string name)
         {
+            Require.NotNull(name, nameof(name));
             return Text(name) ?? throw new InvalidOperationException("The parameter " + name + " is not required.");
         }
 
@@ -94,6 +96,7 @@ namespace Waffle.Server.Mcp
         /// <returns>Value.</returns>
         public long Whole(string name)
         {
+            Require.NotNull(name, nameof(name));
             return Arguments[Known(name)]?.GetValue<long>() ?? throw new InvalidOperationException("The parameter " + name + " has no default.");
         }
 
@@ -104,6 +107,7 @@ namespace Waffle.Server.Mcp
         /// <returns>Value, false when it was left out.</returns>
         public bool Flag(string name)
         {
+            Require.NotNull(name, nameof(name));
             return Arguments[Known(name)]?.GetValue<bool>() ?? false;
         }
 

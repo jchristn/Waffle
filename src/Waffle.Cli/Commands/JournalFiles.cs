@@ -61,8 +61,9 @@ namespace Waffle.Cli.Commands
         /// <returns>Full path of a file that does not exist.</returns>
         /// <exception cref="IOException">The folder cannot be written.</exception>
         /// <exception cref="UnauthorizedAccessException">The folder cannot be written.</exception>
-        public static string NewPath(CliEnvironment env, string model, string? label)
+        public static string NewPath(CliEnvironment env, string? model, string? label)
         {
+            CliGuard.NotNull(env, nameof(env));
             string folder = Folder(env);
             if (OperatingSystem.IsWindows()) Directory.CreateDirectory(folder);
             else Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -81,6 +82,7 @@ namespace Waffle.Cli.Commands
         /// <returns>True in the default folder.</returns>
         public static bool IsDefault(CliEnvironment env, string path)
         {
+            CliGuard.NotNull(env, nameof(env));
             ArgumentNullException.ThrowIfNull(path);
             return String.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetFullPath(Folder(env)), StringComparison.Ordinal);
         }
@@ -92,6 +94,7 @@ namespace Waffle.Cli.Commands
         /// <returns>Full paths.</returns>
         public static List<string> List(CliEnvironment env)
         {
+            CliGuard.NotNull(env, nameof(env));
             string folder = Folder(env);
             return Directory.Exists(folder) ? Directory.GetFiles(folder, "*.jsonl").OrderBy(f => f, StringComparer.Ordinal).ToList() : new List<string>();
         }
@@ -139,7 +142,7 @@ namespace Waffle.Cli.Commands
         /// <param name="model">Model.</param>
         /// <param name="secrets">Secret values. An option that contains one is left out.</param>
         /// <param name="settled">Options whose value this machine or the settings decided, stored unless they were given.</param>
-        public static void Store(CliEnvironment env, FileRunJournal journal, ParsedArguments a, string model, IEnumerable<string> secrets, IEnumerable<KeyValuePair<string, string>> settled)
+        public static void Store(CliEnvironment env, FileRunJournal journal, ParsedArguments a, string? model, IEnumerable<string>? secrets, IEnumerable<KeyValuePair<string, string>> settled)
         {
             ArgumentNullException.ThrowIfNull(env);
             ArgumentNullException.ThrowIfNull(journal);
@@ -183,6 +186,7 @@ namespace Waffle.Cli.Commands
         /// <exception cref="CliUsageException">The journal has no arguments, or a secret must be given again.</exception>
         public static ParsedArguments Restore(CliEnvironment env, string path, RunJournalPlan plan, ParsedArguments now)
         {
+            CliGuard.NotNull(path, nameof(path));
             ArgumentNullException.ThrowIfNull(env);
             ArgumentNullException.ThrowIfNull(plan);
             ArgumentNullException.ThrowIfNull(now);

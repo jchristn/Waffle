@@ -151,6 +151,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>The wizard.</returns>
         public static NewEvaluationWizardScreen ForModels(WaffleTuiShell shell, IEnumerable<SubjectSpec> models)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             ArgumentNullException.ThrowIfNull(models);
             List<SubjectSpec> list = models.ToList();
             return new NewEvaluationWizardScreen(shell, FirstOrNull(list), list);

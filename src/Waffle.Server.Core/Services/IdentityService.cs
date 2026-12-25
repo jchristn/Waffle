@@ -45,6 +45,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Tenant>> ListTenantsAsync(Caller caller, TenantFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             caller.Demand(RoleEnum.SystemAdministrator);
             return _Database.Tenants.EnumerateAsync(caller.Scope, filter, false, token);
         }
@@ -56,6 +58,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Tenant.</returns>
         public async Task<Tenant> ReadTenantAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             caller.Demand(RoleEnum.SystemAdministrator);
             return await _Database.Tenants.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("tenant", id);
         }
@@ -67,6 +71,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Tenant.</returns>
         public async Task<Tenant> CreateTenantAsync(Caller caller, TenantRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(request, nameof(request));
             caller.Demand(RoleEnum.SystemAdministrator);
             Tenant ret = new Tenant { Name = Input.Text(request.Name, "name", true)!, Active = request.Active ?? true, AllowViewerContent = request.AllowViewerContent ?? false };
             await _Database.Tenants.CreateAsync(ret, token).ConfigureAwait(false);
@@ -82,6 +88,9 @@ namespace Waffle.Server.Core.Services
         /// <returns>Tenant.</returns>
         public async Task<Tenant> UpdateTenantAsync(Caller caller, string id, TenantRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
+            Require.NotNull(request, nameof(request));
             Tenant ret = await ReadTenantAsync(caller, id, token).ConfigureAwait(false);
             if (request.Active == false && (ret.Protected || ret.Id == caller.Tenant.Id)) throw new ServerException(ErrorCodes.Protected, "This tenant cannot be disabled.");
             ret.Name = Input.Keep(request.Name, ret.Name, "name");
@@ -100,6 +109,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteTenantAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Tenant tenant = await ReadTenantAsync(caller, id, token).ConfigureAwait(false);
             if (tenant.Protected || tenant.Id == caller.Tenant.Id) throw new ServerException(ErrorCodes.Protected, "This tenant cannot be deleted.");
             if (await _Database.Runs.CountAsync(TenantScope.For(id), RunStates.Active, token).ConfigureAwait(false) > 0) throw new ServerException(ErrorCodes.Conflict, "The tenant has active runs. Cancel them first.");
@@ -115,6 +126,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<User>> ListUsersAsync(Caller caller, UserFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             caller.Demand(RoleEnum.TenantAdministrator);
             return _Database.Users.EnumerateAsync(caller.Scope, filter, false, token);
         }
@@ -126,6 +139,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>User.</returns>
         public async Task<User> ReadUserAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             caller.Demand(RoleEnum.TenantAdministrator);
             return await _Database.Users.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("user", id);
         }
@@ -137,6 +152,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>User.</returns>
         public async Task<User> CreateUserAsync(Caller caller, UserRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(request, nameof(request));
             caller.Demand(RoleEnum.TenantAdministrator);
             RoleEnum role = request.Role ?? RoleEnum.Viewer;
             CheckRole(caller, role);
@@ -163,6 +180,9 @@ namespace Waffle.Server.Core.Services
         /// <returns>User.</returns>
         public async Task<User> UpdateUserAsync(Caller caller, string id, UserRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
+            Require.NotNull(request, nameof(request));
             User ret = await ReadUserAsync(caller, id, token).ConfigureAwait(false);
             // A tenant administrator must not take over an account with a higher role.
             CheckRole(caller, ret.Role);
@@ -191,6 +211,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteUserAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             User user = await ReadUserAsync(caller, id, token).ConfigureAwait(false);
             CheckRole(caller, user.Role);
             if (user.Id == caller.User.Id) throw new ServerException(ErrorCodes.Protected, "You cannot delete your own account.");
@@ -206,6 +228,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Credential>> ListCredentialsAsync(Caller caller, CredentialFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             caller.Demand(RoleEnum.TenantAdministrator);
             return _Database.Credentials.EnumerateAsync(caller.Scope, filter, false, token);
         }
@@ -217,6 +241,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Credential.</returns>
         public async Task<Credential> ReadCredentialAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             caller.Demand(RoleEnum.TenantAdministrator);
             return await _Database.Credentials.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("credential", id);
         }
@@ -228,6 +254,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Credential with its secret.</returns>
         public async Task<CredentialCreatedResponse> CreateCredentialAsync(Caller caller, CredentialRequest request, CancellationToken token = default)
         {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller));
             caller.Demand(RoleEnum.TenantAdministrator);
             string userId = String.IsNullOrEmpty(request.UserId) ? caller.User.Id : request.UserId;
             User owner = await _Database.Users.ReadAsync(caller.Scope, userId, token).ConfigureAwait(false) ?? throw ServerException.Invalid("userId", "notFound", "No such user.");
@@ -260,6 +288,9 @@ namespace Waffle.Server.Core.Services
         /// <returns>Credential.</returns>
         public async Task<Credential> UpdateCredentialAsync(Caller caller, string id, CredentialRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
+            Require.NotNull(request, nameof(request));
             Credential ret = await ReadCredentialAsync(caller, id, token).ConfigureAwait(false);
             User owner = await _Database.Users.ReadAsync(TenantScope.All, ret.UserId, token).ConfigureAwait(false) ?? throw ServerException.NotFound("user", ret.UserId);
             CheckRole(caller, owner.Role);
@@ -281,6 +312,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteCredentialAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Credential credential = await ReadCredentialAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Credentials.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
             await _Audit.RecordAsync(caller, "credentialDeleted", "credential", id, credential.Name, tenantId: credential.TenantId, token: token).ConfigureAwait(false);

@@ -28,7 +28,7 @@ namespace Waffle.Cli.Console
         /// <inheritdoc />
         public void Report(TaskResult value)
         {
-            if (value == null) return;
+            ArgumentNullException.ThrowIfNull(value);
             lock (_Lock)
             {
                 _Writer.WriteLine("pack " + CliText.Printable(value.Pack + "/" + value.Task) + " trial " + (value.Trial + 1L).ToString(CultureInfo.InvariantCulture) + ": " + PackResultText.Outcome(value.Outcome));

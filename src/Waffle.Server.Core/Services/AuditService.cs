@@ -43,6 +43,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public Task RecordAsync(Caller caller, string eventType, string? resourceType = null, string? resourceId = null, string? reason = null, string outcome = "success", string? tenantId = null, CancellationToken token = default)
         {
+            Require.NotNull(eventType, nameof(eventType));
+            Require.NotNull(outcome, nameof(outcome));
             Require.NotNull(caller, nameof(caller));
             AuditEvent item = Create(caller.Request, eventType, outcome, reason);
             item.TenantId = tenantId ?? caller.Tenant.Id;
@@ -68,6 +70,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public Task RecordAsync(RequestInfo request, string eventType, string outcome, string? principal, string? reason, string? tenantId = null, string? userId = null, CancellationToken token = default)
         {
+            Require.NotNull(eventType, nameof(eventType));
+            Require.NotNull(outcome, nameof(outcome));
             Require.NotNull(request, nameof(request));
             AuditEvent item = Create(request, eventType, outcome, reason);
             item.TenantId = tenantId;
@@ -85,6 +89,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<AuditEvent>> ListAsync(Caller caller, AuditEventFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.AuditEvents.EnumerateAsync(caller.Scope, filter, false, token);
         }
 
@@ -97,6 +103,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Event.</returns>
         public async Task<AuditEvent> ReadAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
+            Require.NotNull(caller, nameof(caller));
             return await _Database.AuditEvents.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("audit event", id);
         }
 

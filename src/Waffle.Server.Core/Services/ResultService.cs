@@ -42,6 +42,9 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public async Task<EnumerationResult<T>> ListAsync<T>(Caller caller, IEntityMethods<T> table, string runId, EnumerationQuery filter, CancellationToken token = default) where T : class, IEntity, new()
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(table, nameof(table));
+            Require.NotNull(runId, nameof(runId));
             Require.NotNull(filter, nameof(filter));
             Run run = await RunAsync(caller, runId, token).ConfigureAwait(false);
             filter.ParentId = runId;
@@ -57,6 +60,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<T>> SearchAsync<T>(Caller caller, IEntityMethods<T> table, EnumerationQuery filter, CancellationToken token = default) where T : class, IEntity, new()
         {
+            Require.NotNull(table, nameof(table));
+            Require.NotNull(filter, nameof(filter));
             return PageAsync(caller, Require.NotNull(caller, nameof(caller)).Scope, table, filter, token);
         }
 
@@ -70,6 +75,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Record.</returns>
         public async Task<T> ReadAsync<T>(Caller caller, IEntityMethods<T> table, string kind, string id, CancellationToken token = default) where T : class, IEntity, new()
         {
+            Require.NotNull(kind, nameof(kind));
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(table, nameof(table));
             T ret = await table.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound(kind, id);
@@ -84,6 +91,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>JSON in UTF-8.</returns>
         public async Task<byte[]> ReportAsync(Caller caller, string runId, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(runId, nameof(runId));
             Run run = await RunAsync(caller, runId, token).ConfigureAwait(false);
             byte[] ret = await _Reports.ReadAsync(run, caller.CanReadContent, caller.CanReadContent, token).ConfigureAwait(false);
             if (caller.CanReadContent) await _Audit.RecordAsync(caller, "contentRead", "report", runId, tenantId: run.TenantId, token: token).ConfigureAwait(false);
@@ -97,6 +106,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Usage.</returns>
         public async Task<RunUsage> UsageAsync(Caller caller, string runId, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(runId, nameof(runId));
             Run run = await RunAsync(caller, runId, token).ConfigureAwait(false);
             RunUsage ret = await _Database.Analytics.RunUsageAsync(runId, token).ConfigureAwait(false);
             ret.InputTokens = run.InputTokens;
@@ -117,6 +128,9 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public async Task<EnumerationResult<TimelineItem>> TimelineAsync(Caller caller, string trialId, EnumerationQuery query, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(trialId, nameof(trialId));
+            Require.NotNull(query, nameof(query));
             await ReadAsync(caller, _Database.Trials, "trial", trialId, token).ConfigureAwait(false);
             List<TimelineItem> items = await _Database.Analytics.TimelineAsync(trialId, token).ConfigureAwait(false);
             return EnumerationResult<TimelineItem>.FromList(items, query);

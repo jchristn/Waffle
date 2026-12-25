@@ -134,6 +134,8 @@ namespace Waffle.Cli.Tui.Catalog
         /// <returns>The template, or null.</returns>
         public CatalogTemplate? Find(string id, string source)
         {
+            CliGuard.NotNull(id, nameof(id));
+            CliGuard.NotNull(source, nameof(source));
             return Templates.FirstOrDefault(t => String.Equals(t.Id, id, StringComparison.Ordinal) && String.Equals(t.Source, source, StringComparison.Ordinal));
         }
 
@@ -156,6 +158,7 @@ namespace Waffle.Cli.Tui.Catalog
         /// <returns>Templates.</returns>
         public List<CatalogTemplate> TemplatesOf(string dimension)
         {
+            CliGuard.NotNull(dimension, nameof(dimension));
             return Templates.Where(t => String.Equals(t.Dimension, dimension, StringComparison.Ordinal)).ToList();
         }
 
@@ -166,6 +169,7 @@ namespace Waffle.Cli.Tui.Catalog
         /// <returns>Sub-dimension ids.</returns>
         public List<string> SubDimensionsOf(string dimension)
         {
+            CliGuard.NotNull(dimension, nameof(dimension));
             return TemplatesOf(dimension).Select(t => t.Template.SubDimension).Where(s => !String.IsNullOrEmpty(s)).Distinct().ToList();
         }
 
@@ -176,6 +180,7 @@ namespace Waffle.Cli.Tui.Catalog
         /// <returns>Comma-separated needs.</returns>
         public string NeedsOf(string dimension)
         {
+            CliGuard.NotNull(dimension, nameof(dimension));
             List<string> order = new List<string> { "text", "multiTurn", "simulatedTools", "tools", "judge" };
             List<string> needs = TemplatesOf(dimension).SelectMany(t => t.Template.Requires.Count > 0 ? t.Template.Requires : new List<string> { "text" }).Distinct()
                 .OrderBy(n => order.IndexOf(n) < 0 ? order.Count : order.IndexOf(n)).ThenBy(n => n, StringComparer.Ordinal).ToList();
@@ -189,6 +194,7 @@ namespace Waffle.Cli.Tui.Catalog
         /// <returns>True when judged.</returns>
         public bool UsesJudge(string dimension)
         {
+            CliGuard.NotNull(dimension, nameof(dimension));
             return TemplatesOf(dimension).Any(t => t.UsesJudge);
         }
 
@@ -199,6 +205,7 @@ namespace Waffle.Cli.Tui.Catalog
         /// <returns>The template, or null.</returns>
         public CatalogTemplate? Find(string id)
         {
+            CliGuard.NotNull(id, nameof(id));
             return Templates.FirstOrDefault(t => String.Equals(t.Id, id, StringComparison.Ordinal));
         }
 

@@ -20,6 +20,7 @@ namespace Waffle.Cli.Commands
         /// <returns>Lines, a heading first; empty when there is nothing to show.</returns>
         public static List<string> Lines(IEnumerable<ResolvedSettingInfo> rows, bool all, string indent)
         {
+            CliGuard.NotNull(indent, nameof(indent));
             ArgumentNullException.ThrowIfNull(rows);
             List<ResolvedSettingInfo> shown = rows.Where(r => all || r.Origin != "default").ToList();
             if (shown.Count < 1) return new List<string>();
@@ -45,6 +46,8 @@ namespace Waffle.Cli.Commands
         /// <returns>Row, or null.</returns>
         public static ResolvedSettingInfo? Behavior(IEnumerable<ResolvedSettingInfo> rows, string setting)
         {
+            CliGuard.NotNull(rows, nameof(rows));
+            CliGuard.NotNull(setting, nameof(setting));
             return ResolvedSettingTable.Find(rows, RunStepEnum.Behavior, setting, null, null, null);
         }
 

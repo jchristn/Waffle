@@ -66,6 +66,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Profile>> ListAsync(Caller caller, ProfileFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Profiles.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -76,6 +78,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Profile with its document.</returns>
         public async Task<Profile> ReadAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Profiles.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("profile", id);
         }
@@ -108,6 +111,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Profile.</returns>
         public async Task<Profile> UpdateAsync(Caller caller, string id, ProfileRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Profile ret = await OwnAsync(caller, id, token).ConfigureAwait(false);
             ret.Name = Input.Keep(request.Name, ret.Name, "name");
@@ -126,6 +131,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Profile profile = await OwnAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Profiles.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "profile", "deleted", id, profile.TenantId, token).ConfigureAwait(false);
@@ -152,6 +159,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Settings of every step.</returns>
         public async Task<ProfileResolveResponse> ResolveAsync(Caller caller, ProfileResolveRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
             Require.NotNull(request, nameof(request));
             RunProfile? profile = await FindAsync(caller, request.ProfileId, request.Document, token).ConfigureAwait(false);
             RunSettings? settings = ParseSettings(request.Settings);
@@ -204,6 +212,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Profile, or null when neither is given.</returns>
         public async Task<RunProfile?> FindAsync(Caller caller, string? id, JsonElement? document, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
             if (id != null && document != null) throw ServerException.Invalid("profileId", "invalid", "Send either a stored profile or a document.");
             if (document != null) return Parse(document.Value);
             return id == null ? null : Parse((await ReadAsync(caller, id, token).ConfigureAwait(false)).Document ?? throw new InvalidOperationException("The profile " + id + " has no document."));

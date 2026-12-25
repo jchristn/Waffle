@@ -212,6 +212,7 @@ namespace Waffle.Cli.Tui
         /// <returns>Summary or null.</returns>
         public DimensionSummary? Dimension(string id)
         {
+            CliGuard.NotNull(id, nameof(id));
             return Dimensions.FirstOrDefault(d => String.Equals(d.Id, id, StringComparison.Ordinal));
         }
 
@@ -222,7 +223,7 @@ namespace Waffle.Cli.Tui
         /// <param name="report">Report. Not null.</param>
         /// <returns>Summary.</returns>
         /// <exception cref="ArgumentNullException">Report is null.</exception>
-        public static ReportSummary From(string path, EvaluationReport report)
+        public static ReportSummary From(string? path, EvaluationReport report)
         {
             ArgumentNullException.ThrowIfNull(report);
             ReportSummary s = new ReportSummary();

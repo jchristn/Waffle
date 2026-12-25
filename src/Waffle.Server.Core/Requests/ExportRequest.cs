@@ -17,7 +17,7 @@ namespace Waffle.Server.Core.Requests
         public List<string>? RunIds
         {
             get { return _RunIds; }
-            set { _RunIds = Require.NoNulls(value); }
+            set { _RunIds = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>

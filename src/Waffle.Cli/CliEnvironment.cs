@@ -156,7 +156,7 @@ namespace Waffle.Cli
         /// </summary>
         /// <param name="path">Path.</param>
         /// <returns>Full path.</returns>
-        public string ResolvePath(string path)
+        public string ResolvePath(string? path)
         {
             if (String.IsNullOrEmpty(path)) return CurrentDirectory;
             if (path.StartsWith("~/", StringComparison.Ordinal) || path == "~")

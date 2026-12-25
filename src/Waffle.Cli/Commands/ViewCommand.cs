@@ -48,6 +48,8 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(a, nameof(a));
             if (a.Positionals.Count != 1) throw new CliUsageException("view needs exactly one report path.");
             string full = env.ResolvePath(a.Positionals[0]);
             if (!File.Exists(full)) throw new WaffleConfigurationException("Report not found: " + full);

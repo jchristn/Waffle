@@ -47,6 +47,8 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(a, nameof(a));
             if (a.Positionals.Count != 1) throw new CliUsageException("replay needs exactly one report path.");
             List<string> secrets = new List<string>();
             SubjectJudge? judge = null;

@@ -246,27 +246,59 @@ namespace Waffle.Server.Core
         /// Turn a null list into an empty one, and throw when it contains null.
         /// </summary>
         /// <typeparam name="T">Item type.</typeparam>
-        /// <param name="value">List.</param>
+        /// <param name="value">List, or null.</param>
         /// <param name="name">Name for the message.</param>
-        /// <returns>List.</returns>
-        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(value))]
-        public static List<T>? NoNulls<T>(List<T>? value, [CallerMemberName] string name = "") where T : class
+        /// <returns>List. Never null.</returns>
+        /// <exception cref="FieldException">There is a null in it.</exception>
+        public static List<T> NoNulls<T>(List<T>? value, [CallerMemberName] string name = "") where T : class
         {
-            if (value != null) foreach (T item in value) if (item == null) throw new FieldException(name, "invalid", name + " must not contain null.");
+            if (value == null) return new List<T>();
+            foreach (T item in value) if (item == null) throw new FieldException(name, "invalid", name + " must not contain null.");
             return value;
         }
 
         /// <summary>
-        /// Throw when a map contains a null value.
+        /// Turn a null map into an empty one, and throw when it contains a null value.
         /// </summary>
         /// <typeparam name="T">Value type.</typeparam>
-        /// <param name="value">Map.</param>
+        /// <param name="value">Map, or null.</param>
         /// <param name="name">Name for the message.</param>
-        /// <returns>Map.</returns>
-        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(value))]
-        public static Dictionary<string, T>? NoNulls<T>(Dictionary<string, T>? value, [CallerMemberName] string name = "")
+        /// <returns>Map. Never null.</returns>
+        /// <exception cref="FieldException">There is a null in it.</exception>
+        public static Dictionary<string, T> NoNulls<T>(Dictionary<string, T>? value, [CallerMemberName] string name = "")
         {
-            if (value != null) foreach (KeyValuePair<string, T> item in value) if (item.Value == null) throw new FieldException(name, "invalid", name + " must not contain null.");
+            if (value == null) return new Dictionary<string, T>();
+            foreach (KeyValuePair<string, T> item in value) if (item.Value == null) throw new FieldException(name, "invalid", name + " must not contain null.");
+            return value;
+        }
+
+        /// <summary>
+        /// Throw when a list contains null. For a property that may be null.
+        /// </summary>
+        /// <typeparam name="T">Item type.</typeparam>
+        /// <param name="value">List, or null.</param>
+        /// <param name="name">Name for the message.</param>
+        /// <returns>List, or null when none was given.</returns>
+        /// <exception cref="FieldException">There is a null in it.</exception>
+        public static List<T>? NoNullsIfGiven<T>(List<T>? value, [CallerMemberName] string name = "") where T : class
+        {
+            if (value == null) return null;
+            foreach (T item in value) if (item == null) throw new FieldException(name, "invalid", name + " must not contain null.");
+            return value;
+        }
+
+        /// <summary>
+        /// Throw when a map contains a null value. For a property that may be null.
+        /// </summary>
+        /// <typeparam name="T">Value type.</typeparam>
+        /// <param name="value">Map, or null.</param>
+        /// <param name="name">Name for the message.</param>
+        /// <returns>Map, or null when none was given.</returns>
+        /// <exception cref="FieldException">There is a null in it.</exception>
+        public static Dictionary<string, T>? NoNullsIfGiven<T>(Dictionary<string, T>? value, [CallerMemberName] string name = "")
+        {
+            if (value == null) return null;
+            foreach (KeyValuePair<string, T> item in value) if (item.Value == null) throw new FieldException(name, "invalid", name + " must not contain null.");
             return value;
         }
 

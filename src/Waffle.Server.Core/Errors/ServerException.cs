@@ -42,7 +42,7 @@ namespace Waffle.Server.Core.Errors
         /// <param name="status">HTTP status, 400 to 599. Null uses the usual status of the code.</param>
         /// <param name="retryAfterSeconds">Seconds after which a retry makes sense, 1 or more.</param>
         /// <param name="inner">Cause.</param>
-        public ServerException(string code, string message, int? status = null, int? retryAfterSeconds = null, Exception? inner = null) : base(message, inner)
+        public ServerException(string code, string message, int? status = null, int? retryAfterSeconds = null, Exception? inner = null) : base(message ?? throw new ArgumentNullException(nameof(message)), inner)
         {
             Code = Require.NotBlank(code, nameof(code));
             Status = Require.Range(status, 400, 599, nameof(status)) ?? (ErrorCodes.Statuses.TryGetValue(code, out int known) ? known : 500);
@@ -71,6 +71,9 @@ namespace Waffle.Server.Core.Errors
         /// <returns>This exception.</returns>
         public ServerException Field(string field, string code, string message)
         {
+            Require.NotNull(field, nameof(field));
+            Require.NotNull(code, nameof(code));
+            Require.NotNull(message, nameof(message));
             Fields.Add(new FieldError { Field = field, Code = code, Message = message });
             return this;
         }
@@ -83,6 +86,7 @@ namespace Waffle.Server.Core.Errors
         /// <returns>Exception.</returns>
         public static ServerException NotFound(string kind, string? id)
         {
+            Require.NotNull(kind, nameof(kind));
             return new ServerException(ErrorCodes.NotFound, "No such " + kind + ".").With("kind", kind).With("id", id);
         }
 
@@ -95,6 +99,9 @@ namespace Waffle.Server.Core.Errors
         /// <returns>Exception.</returns>
         public static ServerException Invalid(string field, string code, string message)
         {
+            Require.NotNull(field, nameof(field));
+            Require.NotNull(code, nameof(code));
+            Require.NotNull(message, nameof(message));
             return new ServerException(ErrorCodes.ValidationFailed, message).Field(field, code, message);
         }
 
@@ -106,6 +113,8 @@ namespace Waffle.Server.Core.Errors
         /// <returns>Exception.</returns>
         public static ServerException InvalidState(string state, string message)
         {
+            Require.NotNull(state, nameof(state));
+            Require.NotNull(message, nameof(message));
             return new ServerException(ErrorCodes.InvalidState, message).With("state", state);
         }
     }

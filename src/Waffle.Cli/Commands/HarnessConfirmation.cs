@@ -24,6 +24,8 @@ namespace Waffle.Cli.Commands
         /// <exception cref="CliUsageException">Not interactive and --yes is missing.</exception>
         public static async Task<bool> ConfirmAsync(CliEnvironment env, ParsedArguments a, string? harness, string sandboxRoot, string what, CancellationToken token)
         {
+            CliGuard.NotNull(sandboxRoot, nameof(sandboxRoot));
+            CliGuard.NotNull(what, nameof(what));
             ArgumentNullException.ThrowIfNull(env);
             ArgumentNullException.ThrowIfNull(a);
             if (a.GetFlag("--yes")) return true;

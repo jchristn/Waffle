@@ -20,6 +20,7 @@ namespace Waffle.Server.Core.Runs
 
         public Task<JudgeVerdict> EvaluateAsync(JudgeRequest request, CancellationToken token)
         {
+            Require.NotNull(request, nameof(request));
             throw new NotSupportedException("A plan sends nothing.");
         }
     }

@@ -93,6 +93,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<RequestHistoryEntry>> ListAsync(Caller caller, RequestHistoryEntryFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(filter, nameof(filter));
             Require.NotNull(caller, nameof(caller));
             return _Database.RequestHistory.EnumerateAsync(caller.Scope, filter, false, token);
         }
@@ -104,6 +105,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Request with headers and bodies.</returns>
         public async Task<RequestHistoryEntry> ReadAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.RequestHistory.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("request", id);
         }
@@ -115,6 +117,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Summary.</returns>
         public Task<RequestHistorySummary> SummarizeAsync(Caller caller, RequestHistorySummaryQuery query, CancellationToken token = default)
         {
+            Require.NotNull(query, nameof(query));
             Require.NotNull(caller, nameof(caller));
             return _Database.RequestHistory.SummarizeAsync(caller.Scope, query, token);
         }
@@ -126,6 +129,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             if (!await _Database.RequestHistory.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false)) throw ServerException.NotFound("request", id);
         }

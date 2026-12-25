@@ -71,6 +71,9 @@ namespace Waffle.Cli.Tui.Widgets
         /// <returns>This widget.</returns>
         public KeyedWidget On(string keys, string description, Action action, bool showHint)
         {
+            CliGuard.NotNull(keys, nameof(keys));
+            CliGuard.NotNull(description, nameof(description));
+            CliGuard.NotNull(action, nameof(action));
             _Actions.Add(new KeyedAction(keys, description, action) { ShowHint = showHint });
             return this;
         }
@@ -113,12 +116,14 @@ namespace Waffle.Cli.Tui.Widgets
         /// <inheritdoc />
         public bool HandleMouse(MouseEvent mouse)
         {
+            CliGuard.NotNull(mouse, nameof(mouse));
             return _Inner is IMouseAware m && m.HandleMouse(mouse);
         }
 
         /// <inheritdoc />
         public void ApplyTheme(Theme theme)
         {
+            CliGuard.NotNull(theme, nameof(theme));
             if (_Inner is IThemeable t) t.ApplyTheme(theme);
         }
 
@@ -144,6 +149,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// <inheritdoc />
         public void Render(ISurface surface)
         {
+            CliGuard.NotNull(surface, nameof(surface));
             _Inner.Render(surface);
         }
     }

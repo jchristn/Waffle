@@ -41,19 +41,19 @@ namespace Waffle.Server.Core.Runs
         internal List<string> Selection
         {
             get { return _Selection; }
-            init { _Selection = Require.NoNulls(value)!; }
+            init { _Selection = Require.NoNulls(value); }
         }
 
         internal List<ISuiteSource> Suites
         {
             get { return _Suites; }
-            init { _Suites = Require.NoNulls(value)!; }
+            init { _Suites = Require.NoNulls(value); }
         }
 
         internal List<Pack> Packs
         {
             get { return _Packs; }
-            init { _Packs = Require.NoNulls(value)!; }
+            init { _Packs = Require.NoNulls(value); }
         }
 
         internal RunWork Work { get; }

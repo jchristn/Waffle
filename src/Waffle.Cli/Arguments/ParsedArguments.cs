@@ -38,6 +38,8 @@ namespace Waffle.Cli.Arguments
         /// <param name="value">Value; empty for flags.</param>
         public void Add(string name, string value)
         {
+            CliGuard.NotNull(name, nameof(name));
+            CliGuard.NotNull(value, nameof(value));
             List<string>? list;
             if (!_Values.TryGetValue(name, out list))
             {
@@ -54,6 +56,7 @@ namespace Waffle.Cli.Arguments
         /// <returns>True when given.</returns>
         public bool Has(string name)
         {
+            CliGuard.NotNull(name, nameof(name));
             return _Values.ContainsKey(name);
         }
 
@@ -64,6 +67,7 @@ namespace Waffle.Cli.Arguments
         /// <returns>Value or null.</returns>
         public string? GetString(string name)
         {
+            CliGuard.NotNull(name, nameof(name));
             List<string>? list;
             if (_Values.TryGetValue(name, out list) && list.Count > 0) return list[list.Count - 1];
             return null;
@@ -76,6 +80,7 @@ namespace Waffle.Cli.Arguments
         /// <returns>Values, empty when not given.</returns>
         public List<string> GetStrings(string name)
         {
+            CliGuard.NotNull(name, nameof(name));
             List<string>? list;
             if (_Values.TryGetValue(name, out list)) return new List<string>(list);
             return new List<string>();
@@ -88,6 +93,7 @@ namespace Waffle.Cli.Arguments
         /// <returns>Value or null.</returns>
         public int? GetInt(string name)
         {
+            CliGuard.NotNull(name, nameof(name));
             string? s = GetString(name);
             if (s == null) return null;
             return Int32.Parse(s, NumberStyles.Integer, CultureInfo.InvariantCulture);
@@ -100,6 +106,7 @@ namespace Waffle.Cli.Arguments
         /// <returns>Value or null.</returns>
         public long? GetLong(string name)
         {
+            CliGuard.NotNull(name, nameof(name));
             string? s = GetString(name);
             if (s == null) return null;
             return Int64.Parse(s, NumberStyles.Integer, CultureInfo.InvariantCulture);
@@ -112,6 +119,7 @@ namespace Waffle.Cli.Arguments
         /// <returns>Value or null.</returns>
         public double? GetDouble(string name)
         {
+            CliGuard.NotNull(name, nameof(name));
             string? s = GetString(name);
             if (s == null) return null;
             return Double.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
@@ -124,6 +132,7 @@ namespace Waffle.Cli.Arguments
         /// <returns>Value or null.</returns>
         public decimal? GetDecimal(string name)
         {
+            CliGuard.NotNull(name, nameof(name));
             string? s = GetString(name);
             if (s == null) return null;
             return Decimal.Parse(s, NumberStyles.Number, CultureInfo.InvariantCulture);
@@ -136,6 +145,7 @@ namespace Waffle.Cli.Arguments
         /// <returns>True when given.</returns>
         public bool GetFlag(string name)
         {
+            CliGuard.NotNull(name, nameof(name));
             return Has(name);
         }
     }

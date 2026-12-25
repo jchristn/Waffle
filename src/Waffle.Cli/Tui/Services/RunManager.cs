@@ -136,7 +136,7 @@ namespace Waffle.Cli.Tui.Services
         /// <summary>
         /// Find a run by id.
         /// </summary>
-        /// <param name="id">Id.</param>
+        /// <param name="id">Id. Any value is valid.</param>
         /// <returns>The run or null.</returns>
         public RunHandle? Find(int id)
         {

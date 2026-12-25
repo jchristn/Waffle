@@ -107,6 +107,8 @@ namespace Waffle.Server.Core.Jobs
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Job>> ListAsync(Caller caller, JobFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Jobs.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -117,6 +119,7 @@ namespace Waffle.Server.Core.Jobs
         /// <returns>Job.</returns>
         public async Task<Job> ReadAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Jobs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("job", id);
         }
@@ -128,6 +131,7 @@ namespace Waffle.Server.Core.Jobs
         /// <returns>Job.</returns>
         public async Task<Job> CancelAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Job job = await ReadAsync(caller, id, token).ConfigureAwait(false);
             Job? ret = await _Database.Jobs.CancelAsync(id, token).ConfigureAwait(false);
@@ -143,6 +147,7 @@ namespace Waffle.Server.Core.Jobs
         /// <returns>Job.</returns>
         public async Task<Job> RetryAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Job job = await ReadAsync(caller, id, token).ConfigureAwait(false);
             Job? ret = await _Database.Jobs.RequeueAsync(id, token).ConfigureAwait(false);

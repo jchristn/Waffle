@@ -23,6 +23,7 @@ namespace Waffle.Server.Core.Database
 
         public Task<EnumerationResult<ScorePoint>> ScoresAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(filter, nameof(filter));
             SqlConditions conditions = Runs(scope, filter);
             conditions.Equal("s.dimension", filter.Dimension);
             int offset = Offset(filter);
@@ -51,6 +52,7 @@ namespace Waffle.Server.Core.Database
 
         public async Task<List<LatencyGroup>> LatencyAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(filter, nameof(filter));
             SqlConditions attempts = Runs(scope, filter);
             attempts.Raw("t.total_ms IS NOT NULL");
             attempts.Equal("q.purpose", "subject");
@@ -68,6 +70,7 @@ namespace Waffle.Server.Core.Database
 
         public Task<List<UsageGroup>> UsageAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(filter, nameof(filter));
             SqlConditions conditions = Runs(scope, filter);
             string group = filter.GroupBy ?? "model";
             if (group != "model" && group != "day") throw ServerException.Invalid("groupBy", "invalid", "Group by `model` or `day`.");
@@ -81,6 +84,7 @@ namespace Waffle.Server.Core.Database
 
         public Task<List<ErrorGroup>> ErrorsAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(filter, nameof(filter));
             SqlConditions conditions = Runs(scope, filter);
             conditions.Equal("t.status", "error");
             conditions.Equal("t.dimension", filter.Dimension);

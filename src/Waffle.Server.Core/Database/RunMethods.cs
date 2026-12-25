@@ -27,12 +27,14 @@ namespace Waffle.Server.Core.Database
 
         public Task<Run?> ReadByIdempotencyKeyAsync(string tenantId, string key, CancellationToken token = default)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
             Require.NotBlank(key, nameof(key));
             return FirstAsync(TenantScope.For(tenantId), "idempotency_key", key, token);
         }
 
         public Task<Run?> ReadByReportHashAsync(string tenantId, string reportHash, CancellationToken token = default)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
             Require.NotBlank(reportHash, nameof(reportHash));
             return FirstAsync(TenantScope.For(tenantId), "report_hash", reportHash, token);
         }

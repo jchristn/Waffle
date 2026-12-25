@@ -18,6 +18,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen Dashboard(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new DashboardScreen(shell);
         }
 
@@ -28,6 +29,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen NewEvaluation(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new NewEvaluationWizardScreen(shell, null);
         }
 
@@ -38,6 +40,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen Runs(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new RunsScreen(shell);
         }
 
@@ -48,6 +51,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen Models(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new ModelsScreen(shell);
         }
 
@@ -58,6 +62,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen Reports(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new ReportsScreen(shell);
         }
 
@@ -68,6 +73,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen Leaderboard(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new LeaderboardScreen(shell);
         }
 
@@ -78,6 +84,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen Compare(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new ComparePickerScreen(shell);
         }
 
@@ -88,6 +95,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen Trends(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new TrendsScreen(shell, null);
         }
 
@@ -98,6 +106,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen Dimensions(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new DimensionsScreen(shell);
         }
 
@@ -108,6 +117,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen Templates(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new TemplatesScreen(shell);
         }
 
@@ -118,6 +128,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen Settings(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new SettingsScreen(shell);
         }
 
@@ -128,6 +139,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>Screen.</returns>
         public static ITuiScreen About(WaffleTuiShell shell)
         {
+            CliGuard.NotNull(shell, nameof(shell));
             return new AboutScreen(shell);
         }
 

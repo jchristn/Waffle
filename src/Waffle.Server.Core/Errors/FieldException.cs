@@ -23,7 +23,7 @@ namespace Waffle.Server.Core.Errors
         /// <param name="field">Name of the property.</param>
         /// <param name="code">Stable code.</param>
         /// <param name="message">English message.</param>
-        public FieldException(string field, string code, string message) : base(message)
+        public FieldException(string field, string code, string message) : base(message ?? throw new ArgumentNullException(nameof(message)))
         {
             ArgumentNullException.ThrowIfNull(field);
             ArgumentNullException.ThrowIfNull(code);

@@ -23,7 +23,7 @@ namespace Waffle.Cli.Tui
         /// <param name="max">Maximum reports to read, at least 1.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Summaries.</returns>
-        public static async Task<List<ReportSummary>> LoadAsync(string directory, int max, CancellationToken token)
+        public static async Task<List<ReportSummary>> LoadAsync(string? directory, int max, CancellationToken token)
         {
             List<ReportSummary> ret = new List<ReportSummary>();
             if (String.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return ret;
@@ -63,6 +63,7 @@ namespace Waffle.Cli.Tui
         /// <returns>Report or null.</returns>
         public static async Task<EvaluationReport?> TryReadAsync(string path, CancellationToken token)
         {
+            CliGuard.NotNull(path, nameof(path));
             try
             {
                 EvaluationReport report = await JsonReportWriter.ReadFileAsync(path, token).ConfigureAwait(false);

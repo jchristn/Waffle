@@ -15,6 +15,7 @@ namespace Waffle.Server.Core.Database
         /// <returns>Database. Call <see cref="IDatabase.InitializeAsync"/> before the first use.</returns>
         public static IDatabase Sqlite(string path)
         {
+            Require.NotNull(path, nameof(path));
             return new SqliteDatabase(path);
         }
 
@@ -25,6 +26,7 @@ namespace Waffle.Server.Core.Database
         /// <returns>Database. Call <see cref="IDatabase.InitializeAsync"/> before the first use.</returns>
         public static IDatabase Postgresql(string connectionString)
         {
+            Require.NotNull(connectionString, nameof(connectionString));
             return new PostgresqlDatabase(connectionString);
         }
     }

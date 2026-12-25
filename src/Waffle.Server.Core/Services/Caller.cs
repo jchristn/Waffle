@@ -118,6 +118,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Caller.</returns>
         public Caller WithRequest(RequestInfo request)
         {
+            Require.NotNull(request, nameof(request));
             // A caller without a tenant of its own keeps seeing every tenant.
             return new Caller(User, Tenant, Role, Session, Credential, request, Scope.TenantId);
         }

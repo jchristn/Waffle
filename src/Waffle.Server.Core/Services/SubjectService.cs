@@ -59,6 +59,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Secret>> ListSecretsAsync(Caller caller, SecretFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Secrets.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -69,6 +71,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Secret.</returns>
         public async Task<Secret> ReadSecretAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Secrets.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("secret", id);
         }
@@ -98,6 +101,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Secret, without its value.</returns>
         public async Task<Secret> UpdateSecretAsync(Caller caller, string id, SecretRequest request, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Secret ret = await ReadSecretAsync(caller, id, token).ConfigureAwait(false);
@@ -121,6 +125,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteSecretAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Secret secret = await ReadSecretAsync(caller, id, token).ConfigureAwait(false);
             Subject? user = (await _Database.Subjects.EnumerateAsync(TenantScope.For(secret.TenantId), new SubjectFilter { SecretId = id, MaxResults = 1 }, false, token).ConfigureAwait(false)).Objects.FirstOrDefault();
@@ -136,6 +141,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Subject>> ListSubjectsAsync(Caller caller, SubjectFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Subjects.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -146,6 +153,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Subject.</returns>
         public async Task<Subject> ReadSubjectAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Subjects.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("subject", id);
         }
@@ -174,6 +182,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Subject.</returns>
         public async Task<Subject> UpdateSubjectAsync(Caller caller, string id, SubjectRequest request, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Subject ret = await ReadSubjectAsync(caller, id, token).ConfigureAwait(false);
@@ -192,6 +201,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteSubjectAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Subject subject = await ReadSubjectAsync(caller, id, token).ConfigureAwait(false);
             TenantScope scope = TenantScope.For(subject.TenantId);
@@ -213,6 +223,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Outcome. A failure of the endpoint is an outcome, not an exception.</returns>
         public async Task<SubjectTestResponse> TestSubjectAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Subject subject = await ReadSubjectAsync(caller, id, token).ConfigureAwait(false);
             SubjectTestResponse ret = await TryAsync(subject, token).ConfigureAwait(false);
@@ -237,6 +248,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public async Task<EnumerationResult<ModelInfo>> ListModelsAsync(Caller caller, string id, EnumerationQuery query, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Require.NotNull(query, nameof(query));
             Subject subject = await ReadSubjectAsync(caller, id, token).ConfigureAwait(false);
@@ -301,6 +313,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Judge>> ListJudgesAsync(Caller caller, JudgeFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Judges.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -311,6 +325,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Judge.</returns>
         public async Task<Judge> ReadJudgeAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Judges.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("judge", id);
         }
@@ -339,6 +354,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Judge.</returns>
         public async Task<Judge> UpdateJudgeAsync(Caller caller, string id, JudgeRequestBody request, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Judge ret = await ReadJudgeAsync(caller, id, token).ConfigureAwait(false);
@@ -358,6 +374,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteJudgeAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Judge judge = await ReadJudgeAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Judges.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);

@@ -43,6 +43,7 @@ namespace Waffle.Server
         /// <returns>Severity.</returns>
         public static Severity Level(string level)
         {
+            Require.NotNull(level, nameof(level));
             return level == "debug" ? Severity.Debug : level == "warn" ? Severity.Warn : level == "error" ? Severity.Error : Severity.Info;
         }
     }

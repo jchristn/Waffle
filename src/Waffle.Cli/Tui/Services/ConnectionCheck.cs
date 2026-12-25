@@ -90,6 +90,7 @@ namespace Waffle.Cli.Tui.Services
         /// <returns>Lines.</returns>
         public List<string> Lines(string model)
         {
+            CliGuard.NotNull(model, nameof(model));
             List<string> lines = new List<string>();
             if (Ok)
             {

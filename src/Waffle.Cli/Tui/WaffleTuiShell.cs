@@ -293,6 +293,7 @@ namespace Waffle.Cli.Tui
         /// <returns>True when it exists, is enabled and ran.</returns>
         public bool Run(string id)
         {
+            CliGuard.NotNull(id, nameof(id));
             ShellCommand? c = _Commands.FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
             return c != null && Run(c);
         }
@@ -305,6 +306,7 @@ namespace Waffle.Cli.Tui
         /// <exception cref="ArgumentException">Unknown route.</exception>
         public ITuiScreen Navigate(string routeId)
         {
+            CliGuard.NotNull(routeId, nameof(routeId));
             ShellRoute? route = _Routes.FirstOrDefault(r => String.Equals(r.Id, routeId, StringComparison.Ordinal));
             if (route == null) throw new ArgumentException("Unknown route '" + routeId + "'.", nameof(routeId));
             List<ITuiScreen>? existing;
@@ -389,6 +391,7 @@ namespace Waffle.Cli.Tui
         /// <param name="severity">Severity.</param>
         public void Notify(string message, NotificationSeverity severity)
         {
+            CliGuard.NotNull(message, nameof(message));
             App.Notify(TuiText.Plain(message), severity, (int?)null);
         }
 
@@ -401,6 +404,8 @@ namespace Waffle.Cli.Tui
         /// <param name="action">Action.</param>
         public void Notify(string message, NotificationSeverity severity, string actionLabel, Action action)
         {
+            CliGuard.NotNull(message, nameof(message));
+            CliGuard.NotNull(actionLabel, nameof(actionLabel));
             ArgumentNullException.ThrowIfNull(action);
             App.Notify(TuiText.Plain(message), severity, null, 8000, new NotificationAction(actionLabel, action));
         }
@@ -468,9 +473,11 @@ namespace Waffle.Cli.Tui
         /// <summary>
         /// Open a menu of the menu bar.
         /// </summary>
-        /// <param name="index">Menu index.</param>
+        /// <param name="index">Menu index, from 0 to the last menu.</param>
+        /// <exception cref="ArgumentOutOfRangeException">There is no such menu.</exception>
         public void OpenMenu(int index)
         {
+            CliGuard.Range(index, 0, MenuTitles.Count() - 1, nameof(index));
             if (_MenuOpen) return;
             List<string> titles = new List<string>(MenuTitles);
             List<List<ShellCommand>> items = titles.Select(t => _Commands.Where(c => String.Equals(c.Menu, t, StringComparison.Ordinal)).ToList()).ToList();
@@ -565,6 +572,8 @@ namespace Waffle.Cli.Tui
         /// <returns>The text, or null when canceled.</returns>
         public Task<string?> PromptAsync(string title, string initial)
         {
+            CliGuard.NotNull(title, nameof(title));
+            CliGuard.NotNull(initial, nameof(initial));
             return OnLoopAsync<string?>(() => App.PromptAsync(title, initial));
         }
 
@@ -576,6 +585,8 @@ namespace Waffle.Cli.Tui
         /// <returns>The chosen index, or -1.</returns>
         public Task<int> SelectAsync(string title, string[] options)
         {
+            CliGuard.NotNull(title, nameof(title));
+            CliGuard.NotNull(options, nameof(options));
             return OnLoopAsync<int>(() => App.SelectAsync(title, options));
         }
 
@@ -588,6 +599,9 @@ namespace Waffle.Cli.Tui
         /// <returns>True when confirmed.</returns>
         public Task<bool> ConfirmAsync(string message, string confirmLabel, string cancelLabel)
         {
+            CliGuard.NotNull(message, nameof(message));
+            CliGuard.NotNull(confirmLabel, nameof(confirmLabel));
+            CliGuard.NotNull(cancelLabel, nameof(cancelLabel));
             return OnLoopAsync<bool>(() => App.ConfirmAsync(message, confirmLabel, cancelLabel));
         }
 

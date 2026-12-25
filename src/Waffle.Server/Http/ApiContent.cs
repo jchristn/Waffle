@@ -50,6 +50,7 @@ namespace Waffle.Server.Http
         /// <returns>Content.</returns>
         public static ApiContent From(byte[] body, string contentType)
         {
+            Require.NotNull(contentType, nameof(contentType));
             Require.NotNull(body, nameof(body));
             return new ApiContent(new MemoryStream(body, false), body.LongLength, contentType);
         }

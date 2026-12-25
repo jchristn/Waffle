@@ -103,6 +103,8 @@ namespace Waffle.Cli.Arguments
         /// <returns>Definition.</returns>
         public static OptionDefinition Flag(string name, string help)
         {
+            CliGuard.NotNull(name, nameof(name));
+            CliGuard.NotNull(help, nameof(help));
             return new OptionDefinition { Name = name, Kind = OptionKindEnum.Flag, Help = help };
         }
 
@@ -118,6 +120,10 @@ namespace Waffle.Cli.Arguments
         /// <returns>Definition.</returns>
         public static OptionDefinition Str(string name, string valueName, string help, string defaultText = "", List<string>? allowed = null, bool repeatable = false)
         {
+            CliGuard.NotNull(name, nameof(name));
+            CliGuard.NotNull(valueName, nameof(valueName));
+            CliGuard.NotNull(help, nameof(help));
+            CliGuard.NotNull(defaultText, nameof(defaultText));
             return new OptionDefinition { Name = name, Kind = OptionKindEnum.String, ValueName = valueName, Help = help, DefaultText = defaultText, Allowed = allowed, Repeatable = repeatable };
         }
 
@@ -134,7 +140,12 @@ namespace Waffle.Cli.Arguments
         /// <returns>Definition.</returns>
         public static OptionDefinition Num(string name, OptionKindEnum kind, string valueName, string help, double? min, double? max, string defaultText = "")
         {
+            CliGuard.NotNull(name, nameof(name));
+            CliGuard.NotNull(valueName, nameof(valueName));
+            CliGuard.NotNull(help, nameof(help));
+            CliGuard.NotNull(defaultText, nameof(defaultText));
             if (kind == OptionKindEnum.Flag || kind == OptionKindEnum.String) throw new ArgumentException("Numeric option kinds only.", nameof(kind));
+            if (min > max) throw new ArgumentOutOfRangeException(nameof(min), min, "The lower bound is above the upper bound.");
             return new OptionDefinition { Name = name, Kind = kind, ValueName = valueName, Help = help, Min = min, Max = max, DefaultText = defaultText };
         }
     }

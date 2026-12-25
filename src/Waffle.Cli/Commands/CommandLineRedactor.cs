@@ -21,7 +21,7 @@ namespace Waffle.Cli.Commands
         /// <param name="options">Option table, to find secret options.</param>
         /// <param name="secrets">Secret values to scrub wherever they appear.</param>
         /// <returns>Command line starting with "waffle".</returns>
-        public static string Build(IReadOnlyList<string> args, IEnumerable<OptionDefinition> options, IEnumerable<string> secrets)
+        public static string Build(IReadOnlyList<string> args, IEnumerable<OptionDefinition>? options, IEnumerable<string>? secrets)
         {
             return Build(args, options, secrets, false);
         }
@@ -34,7 +34,7 @@ namespace Waffle.Cli.Commands
         /// <param name="secrets">Secret values to replace wherever they appear.</param>
         /// <param name="redactEndpoints">True to replace the host of every endpoint option with ***.</param>
         /// <returns>Command line.</returns>
-        public static string Build(IReadOnlyList<string> args, IEnumerable<OptionDefinition> options, IEnumerable<string> secrets, bool redactEndpoints)
+        public static string Build(IReadOnlyList<string> args, IEnumerable<OptionDefinition>? options, IEnumerable<string>? secrets, bool redactEndpoints)
         {
             ArgumentNullException.ThrowIfNull(args);
             HashSet<string> secretOptions = new HashSet<string>((options ?? Enumerable.Empty<OptionDefinition>()).Where(o => o.Secret).Select(o => o.Name), StringComparer.Ordinal);

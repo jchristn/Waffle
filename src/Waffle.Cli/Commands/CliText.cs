@@ -31,7 +31,8 @@ namespace Waffle.Cli.Commands
         /// <returns>Message.</returns>
         public static string Sentence(string message)
         {
-            if (String.IsNullOrEmpty(message) || !Char.IsLower(message[0])) return message;
+            CliGuard.NotNull(message, nameof(message));
+            if (message.Length < 1 || !Char.IsLower(message[0])) return message;
             return Char.ToUpperInvariant(message[0]) + message.Substring(1);
         }
 

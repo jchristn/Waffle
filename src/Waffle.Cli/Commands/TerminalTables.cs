@@ -42,6 +42,8 @@ namespace Waffle.Cli.Commands
         /// <returns>Text.</returns>
         public static string Report(CliEnvironment env, ParsedArguments a, string? output, EvaluationReport report)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(a, nameof(a));
             ArgumentNullException.ThrowIfNull(report);
             ConsoleStyle style = Style(env, a, output);
             StringBuilder sb = new StringBuilder();
@@ -60,6 +62,8 @@ namespace Waffle.Cli.Commands
         /// <returns>Text.</returns>
         public static string Comparison(CliEnvironment env, ParsedArguments a, ComparisonReport comparison)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(a, nameof(a));
             ArgumentNullException.ThrowIfNull(comparison);
             ConsoleStyle style = Style(env, a, null);
             StringBuilder sb = new StringBuilder();

@@ -23,6 +23,7 @@ namespace Waffle.Server.Http
         /// <param name="handler">Handler. It returns the response body, an <see cref="ApiContent"/>, an <see cref="ApiStatus"/>, or null for no body.</param>
         public void Bind(string key, Func<ApiCall, Task<object?>> handler)
         {
+            Require.NotNull(key, nameof(key));
             Require.NotNull(handler, nameof(handler));
             if (RouteTable.All.All(r => r.Key != key)) throw new InvalidOperationException("There is no route " + key + ".");
             _Handlers.Add(key, handler);
@@ -36,6 +37,7 @@ namespace Waffle.Server.Http
         /// <param name="handler">Handler.</param>
         public void Bind<T>(string key, Func<ApiCall, Task<T>> handler) where T : class
         {
+            Require.NotNull(key, nameof(key));
             Require.NotNull(handler, nameof(handler));
             Bind(key, async call => (object?)await handler(call).ConfigureAwait(false));
         }
@@ -47,6 +49,7 @@ namespace Waffle.Server.Http
         /// <param name="handler">Handler.</param>
         public void BindEmpty(string key, Func<ApiCall, Task> handler)
         {
+            Require.NotNull(key, nameof(key));
             Require.NotNull(handler, nameof(handler));
             Bind(key, async call =>
             {
@@ -64,6 +67,7 @@ namespace Waffle.Server.Http
         /// <param name="handler">Handler.</param>
         public void BindList<TFilter, TItem>(string path, Func<ApiCall, TFilter, Task<EnumerationResult<TItem>>> handler) where TFilter : class, new() where TItem : class
         {
+            Require.NotNull(path, nameof(path));
             Require.NotNull(handler, nameof(handler));
             Bind("GET " + path, call => handler(call, call.Filter<TFilter>()));
             Bind("POST " + path + "/enumerate", call => handler(call, call.Filter<TFilter>()));

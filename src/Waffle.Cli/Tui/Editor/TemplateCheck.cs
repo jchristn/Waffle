@@ -117,7 +117,7 @@ namespace Waffle.Cli.Tui.Editor
         /// <param name="draft">Draft. Not null.</param>
         /// <param name="text">Template text. Not null.</param>
         /// <param name="fileContent">The suite file's current text, or null when it does not exist.</param>
-        /// <param name="seed">Seed.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
         /// <param name="variant">Variant to preview, 0 or more.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The check.</returns>
@@ -269,7 +269,7 @@ namespace Waffle.Cli.Tui.Editor
         /// <param name="message">Message.</param>
         /// <param name="templateId">The template id, which is not used as a hint.</param>
         /// <returns>Line or 0.</returns>
-        public static int LineOf(string text, string message, string? templateId)
+        public static int LineOf(string? text, string? message, string? templateId)
         {
             if (String.IsNullOrEmpty(text) || String.IsNullOrEmpty(message)) return 0;
             List<string> needles = new List<string>();

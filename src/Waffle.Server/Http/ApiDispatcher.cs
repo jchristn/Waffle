@@ -110,6 +110,7 @@ namespace Waffle.Server.Http
         /// <returns>Task.</returns>
         public Task FailAsync(HttpContextBase http, Exception exception)
         {
+            Require.NotNull(exception, nameof(exception));
             Require.NotNull(http, nameof(http));
             return SendErrorAsync(http, Info(http), Translate(exception, Info(http)));
         }

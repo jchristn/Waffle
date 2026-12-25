@@ -35,7 +35,7 @@ namespace Waffle.Server.Core.Requests
         public List<UploadFile>? Files
         {
             get { return _Files; }
-            set { _Files = Require.NoNulls(value); }
+            set { _Files = Require.NoNullsIfGiven(value); }
         }
     }
 }

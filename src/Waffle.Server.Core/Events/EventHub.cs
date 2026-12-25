@@ -89,6 +89,8 @@ namespace Waffle.Server.Core.Events
         /// <returns>False when the missed events are no longer kept, so the client has to read everything again.</returns>
         public bool Configure(EventSubscription subscription, IReadOnlyCollection<string> runIds, IReadOnlyCollection<string> types, long? afterSequence, string? instanceId)
         {
+            Require.NotNull(runIds, nameof(runIds));
+            Require.NotNull(types, nameof(types));
             Require.NotNull(subscription, nameof(subscription));
             lock (_Lock)
             {

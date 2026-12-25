@@ -21,6 +21,7 @@ namespace Waffle.Cli.Commands
         /// <returns>The full path written, or "stdout".</returns>
         public static async Task<string> WriteAsync(CliEnvironment env, string? path, string text, CancellationToken token)
         {
+            CliGuard.NotNull(text, nameof(text));
             ArgumentNullException.ThrowIfNull(env);
             if (String.IsNullOrEmpty(path) || path == "-")
             {

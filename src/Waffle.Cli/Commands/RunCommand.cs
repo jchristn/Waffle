@@ -303,6 +303,8 @@ namespace Waffle.Cli.Commands
         /// <returns>Descriptions of missed thresholds.</returns>
         public static List<string> CheckFailUnder(EvaluationReport report, Dictionary<string, double> thresholds)
         {
+            CliGuard.NotNull(report, nameof(report));
+            CliGuard.NotNull(thresholds, nameof(thresholds));
             List<string> missed = new List<string>();
             foreach (KeyValuePair<string, double> t in thresholds)
             {

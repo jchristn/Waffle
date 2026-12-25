@@ -128,11 +128,12 @@ namespace Waffle.Cli.Tui.Screens
         /// <param name="shell">Shell. Not null.</param>
         /// <param name="data">Catalog. Not null.</param>
         /// <param name="template">Template. Not null.</param>
-        /// <param name="seed">Seed.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
         /// <param name="variant">Variant, 0 or more.</param>
         /// <returns>Completes when the editor is open (or the case cannot be written as a literal template).</returns>
         public static async Task CopyAsLiteralAsync(WaffleTuiShell shell, CatalogData data, CatalogTemplate template, int seed, int variant)
         {
+            ArgumentOutOfRangeException.ThrowIfNegative(variant);
             ArgumentNullException.ThrowIfNull(shell);
             ArgumentNullException.ThrowIfNull(data);
             ArgumentNullException.ThrowIfNull(template);
@@ -183,6 +184,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>True when generation works under the other id.</returns>
         public static bool GeneratorAcceptsId(WaffleEvaluator evaluator, CatalogData data, CatalogTemplate template, string id)
         {
+            CliGuard.NotNull(id, nameof(id));
             ArgumentNullException.ThrowIfNull(evaluator);
             ArgumentNullException.ThrowIfNull(data);
             ArgumentNullException.ThrowIfNull(template);

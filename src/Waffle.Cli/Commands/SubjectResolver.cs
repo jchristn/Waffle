@@ -78,6 +78,7 @@ namespace Waffle.Cli.Commands
         /// <exception cref="CliUsageException">The file is missing or invalid.</exception>
         public static double? ReadKappa(CliEnvironment env, string? path)
         {
+            CliGuard.NotNull(env, nameof(env));
             if (String.IsNullOrEmpty(path)) return null;
             string full = env.ResolvePath(path);
             if (!File.Exists(full)) throw new WaffleConfigurationException("Judge calibration file not found: " + full);
@@ -136,6 +137,8 @@ namespace Waffle.Cli.Commands
         /// <exception cref="CliUsageException">Invalid judge options.</exception>
         public static SubjectJudge? BuildJudge(CliEnvironment env, ParsedArguments a, string? subjectModel, List<string> secrets)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(a, nameof(a));
             ArgumentNullException.ThrowIfNull(secrets);
             SubjectSpec? judgeSpec = RunOptionsMapper.ToJudgeSpec(a, env.GetEnvironmentVariable);
             if (judgeSpec == null) return null;

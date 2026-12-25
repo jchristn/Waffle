@@ -27,6 +27,7 @@ namespace Waffle.Cli.Console
         /// <returns>Style.</returns>
         public static ConsoleStyle ForStderr(CliEnvironment env, bool noColorFlag)
         {
+            CliGuard.NotNull(env, nameof(env));
             return new ConsoleStyle(!env.StderrRedirected && !env.NoColor && !noColorFlag);
         }
 
@@ -37,6 +38,7 @@ namespace Waffle.Cli.Console
         /// <returns>Styled text.</returns>
         public string Green(string s)
         {
+            CliGuard.NotNull(s, nameof(s));
             return Wrap("32", s);
         }
 
@@ -47,6 +49,7 @@ namespace Waffle.Cli.Console
         /// <returns>Styled text.</returns>
         public string Red(string s)
         {
+            CliGuard.NotNull(s, nameof(s));
             return Wrap("31", s);
         }
 
@@ -57,6 +60,7 @@ namespace Waffle.Cli.Console
         /// <returns>Styled text.</returns>
         public string Yellow(string s)
         {
+            CliGuard.NotNull(s, nameof(s));
             return Wrap("33", s);
         }
 
@@ -67,6 +71,7 @@ namespace Waffle.Cli.Console
         /// <returns>Styled text.</returns>
         public string Bold(string s)
         {
+            CliGuard.NotNull(s, nameof(s));
             return Wrap("1", s);
         }
 
@@ -77,6 +82,7 @@ namespace Waffle.Cli.Console
         /// <returns>Styled text.</returns>
         public string Dim(string s)
         {
+            CliGuard.NotNull(s, nameof(s));
             return Wrap("2", s);
         }
 

@@ -203,6 +203,7 @@ namespace Waffle.Cli.Tui.Services
         /// <returns>Report or null.</returns>
         public EvaluationReport? TryGetCached(string path)
         {
+            CliGuard.NotNull(path, nameof(path));
             lock (_Cache)
             {
                 EvaluationReport? r;
@@ -240,6 +241,7 @@ namespace Waffle.Cli.Tui.Services
         /// <returns>Summaries.</returns>
         public List<ReportSummary> ForModel(string model)
         {
+            CliGuard.NotNull(model, nameof(model));
             return _Items.Where(i => String.Equals(i.Model, model, StringComparison.Ordinal)).OrderBy(i => i.StartedUtc).ToList();
         }
 

@@ -96,9 +96,9 @@ namespace Waffle.Cli.Tui.Widgets
         /// <param name="high">Upper bound or null.</param>
         public ComplianceBar(double? score, double? low, double? high)
         {
-            Score = score;
-            Low = low;
-            High = high;
+            Score = CliGuard.Fraction(score);
+            Low = CliGuard.Fraction(low);
+            High = CliGuard.Fraction(high);
         }
 
         /// <summary>
@@ -113,7 +113,9 @@ namespace Waffle.Cli.Tui.Widgets
         /// <returns>Styled text.</returns>
         public static StyledText ToStyledText(double? score, double? low, double? high, int barWidth, double strong, double weak)
         {
-            StyledText bar = Text.From(TuiText.Bar(score, barWidth));
+            CliGuard.Range(strong, 0, 1, nameof(strong));
+            CliGuard.Range(weak, 0, 1, nameof(weak));
+            StyledText bar = Text.From(TuiText.Bar(score, Math.Clamp(barWidth, 0, 1000)));
             if (score != null)
             {
                 if (score.Value >= strong) bar = bar.Green();

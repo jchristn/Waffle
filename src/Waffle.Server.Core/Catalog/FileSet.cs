@@ -67,7 +67,7 @@ namespace Waffle.Server.Core.Catalog
         public static FileSet FromUpload(IReadOnlyList<UploadFile> files, long maxBytes)
         {
             Require.NotNull(files, nameof(files));
-            FileSet ret = new FileSet(maxBytes);
+            FileSet ret = new FileSet(Require.Range(maxBytes, 1, Int64.MaxValue, nameof(maxBytes)));
             foreach (UploadFile file in files)
             {
                 if (file == null || file.Path == null) throw Invalid("Every file needs a `path`.", null);
@@ -97,7 +97,7 @@ namespace Waffle.Server.Core.Catalog
         public static FileSet FromZip(byte[] archive, long maxBytes)
         {
             Require.NotNull(archive, nameof(archive));
-            FileSet ret = new FileSet(maxBytes);
+            FileSet ret = new FileSet(Require.Range(maxBytes, 1, Int64.MaxValue, nameof(maxBytes)));
             try
             {
                 using ZipArchive zip = new ZipArchive(new MemoryStream(archive, false), ZipArchiveMode.Read);

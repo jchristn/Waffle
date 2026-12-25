@@ -45,6 +45,7 @@ namespace Waffle.Cli.Commands
         /// <returns>Command or null.</returns>
         public static ICliCommand? Find(string name)
         {
+            CliGuard.NotNull(name, nameof(name));
             return All().FirstOrDefault(c => String.Equals(c.Name, name, StringComparison.Ordinal));
         }
     }

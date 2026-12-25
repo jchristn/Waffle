@@ -35,6 +35,7 @@ namespace Waffle.Cli.Arguments
         /// <exception cref="CliUsageException">The arguments are invalid.</exception>
         public static ParsedArguments Parse(IReadOnlyList<string> args, IReadOnlyList<OptionDefinition> options, int maxPositionals)
         {
+            ArgumentOutOfRangeException.ThrowIfNegative(maxPositionals);
             ArgumentNullException.ThrowIfNull(args);
             ArgumentNullException.ThrowIfNull(options);
             Dictionary<string, OptionDefinition> table = new Dictionary<string, OptionDefinition>(StringComparer.Ordinal);

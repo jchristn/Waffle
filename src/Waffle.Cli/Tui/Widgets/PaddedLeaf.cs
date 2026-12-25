@@ -53,6 +53,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// <inheritdoc />
         public bool HandlePaste(string text)
         {
+            CliGuard.NotNull(text, nameof(text));
             return Inner is IPasteTarget target && target.HandlePaste(text);
         }
     }
