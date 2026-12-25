@@ -90,5 +90,30 @@ namespace Waffle.Server.Core.Database
         /// <param name="token">Cancellation token.</param>
         /// <returns>Rows deleted.</returns>
         Task<long> DeleteTelemetryAsync(DateTime utc, CancellationToken token = default);
+
+        /// <summary>
+        /// Release the captured content of a run and mark it as expired. Its report without conversations stays.
+        /// </summary>
+        /// <param name="id">Run.</param>
+        /// <param name="utc">Time of the expiry.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>True unless the run was pinned or deleted meanwhile.</returns>
+        Task<bool> ExpireContentAsync(string id, DateTime utc, CancellationToken token = default);
+
+        /// <summary>
+        /// Delete a run with everything that belongs to it.
+        /// </summary>
+        /// <param name="id">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>False when it is pinned, has not ended or does not exist.</returns>
+        Task<bool> DeleteEndedAsync(string id, CancellationToken token = default);
+
+        /// <summary>
+        /// Replace the fields of a run that its execution fills in. Name, labels, pin, state and attempt stay as they are.
+        /// </summary>
+        /// <param name="run">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>False when it does not exist.</returns>
+        Task<bool> UpdateResultAsync(Run run, CancellationToken token = default);
     }
 }

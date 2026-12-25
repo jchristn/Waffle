@@ -16,6 +16,11 @@ namespace Waffle.Server.Core.Database
             "request_attempts", "model_requests", "tool_calls", "workspace_commands", "file_changes", "harness_events", "turns", "trial_sessions", "run_events", "run_journal"
         };
 
+        /// <summary>
+        /// Columns that change while a run executes, by users or the scheduler.
+        /// </summary>
+        internal static IReadOnlyCollection<string> LiveColumns { get; } = new HashSet<string> { "name", "labels", "pinned", "state", "epoch", "last_sequence", "content_expired_utc" };
+
         internal RunMethods(DatabaseBase database) : base(database, RunTable.Map)
         {
         }
@@ -113,6 +118,42 @@ namespace Waffle.Server.Core.Database
                 }
                 return ret;
             }, token);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> ExpireContentAsync(string id, DateTime utc, CancellationToken token = default)
+        {
+            Require.NotBlank(id, nameof(id));
+            return Database.WriteAsync(async sql =>
+            {
+                if (await sql.ExecuteAsync("UPDATE runs SET content_expired_utc = @p0, updated_utc = @p0 WHERE id = @p1 AND pinned = @p2", utc, id, false).ConfigureAwait(false) < 1) return false;
+                await sql.ExecuteAsync("DELETE FROM payload_references WHERE run_id = @p0 AND field <> 'report'", id).ConfigureAwait(false);
+                return true;
+            }, token);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> DeleteEndedAsync(string id, CancellationToken token = default)
+        {
+            Require.NotBlank(id, nameof(id));
+            SqlConditions conditions = new SqlConditions();
+            conditions.Equal("id", id);
+            conditions.Equal("pinned", false);
+            conditions.In("state", RunStates.Ended);
+            return Database.WriteAsync(async sql =>
+            {
+                if (await sql.ExecuteAsync("DELETE FROM runs" + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) < 1) return false;
+                await sql.ExecuteAsync("DELETE FROM payload_references WHERE run_id = @p0", id).ConfigureAwait(false);
+                return true;
+            }, token);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> UpdateResultAsync(Run run, CancellationToken token = default)
+        {
+            Require.NotNull(run, nameof(run));
+            run.UpdatedUtc = Require.Now();
+            return Database.WriteAsync(sql => TableSql.UpdateAsync(sql, Table, run, LiveColumns), token);
         }
     }
 }

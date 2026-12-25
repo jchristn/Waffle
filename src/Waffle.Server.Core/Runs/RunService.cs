@@ -1,0 +1,505 @@
+namespace Waffle.Server.Core.Runs
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Security.Cryptography;
+    using System.Text.Json;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Cases;
+    using Waffle.Configuration;
+    using Waffle.Exceptions;
+    using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Errors;
+    using Waffle.Server.Core.Events;
+    using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Requests;
+    using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Results;
+    using Waffle.Server.Core.Security;
+    using Waffle.Server.Core.Services;
+    using Waffle.Server.Core.Settings;
+    using Waffle.Subjects;
+
+    /// <summary>
+    /// Plans, starts and controls runs.
+    /// </summary>
+    public sealed class RunService
+    {
+        private readonly IDatabase _Database;
+        private readonly SubjectService _Subjects;
+        private readonly CatalogService _Catalog;
+        private readonly ProfileService _Profiles;
+        private readonly ReportStore _Reports;
+        private readonly ExecutorRouter _Router;
+        private readonly RunScheduler _Scheduler;
+        private readonly ServerSettings _Settings;
+        private readonly AuditService _Audit;
+        private readonly EventHub _Events;
+        private readonly WaffleEvaluator _Evaluator = new WaffleEvaluator();
+
+        /// <summary>
+        /// Instantiate.
+        /// </summary>
+        /// <param name="database">Database.</param>
+        /// <param name="subjects">Subjects.</param>
+        /// <param name="catalog">Catalog.</param>
+        /// <param name="profiles">Profiles.</param>
+        /// <param name="reports">Report store.</param>
+        /// <param name="router">Executor router.</param>
+        /// <param name="scheduler">Scheduler.</param>
+        /// <param name="settings">Settings.</param>
+        /// <param name="audit">Audit log.</param>
+        /// <param name="events">Events.</param>
+        public RunService(IDatabase database, SubjectService subjects, CatalogService catalog, ProfileService profiles, ReportStore reports, ExecutorRouter router, RunScheduler scheduler, ServerSettings settings, AuditService audit, EventHub events)
+        {
+            _Database = Require.NotNull(database, nameof(database));
+            _Subjects = Require.NotNull(subjects, nameof(subjects));
+            _Catalog = Require.NotNull(catalog, nameof(catalog));
+            _Profiles = Require.NotNull(profiles, nameof(profiles));
+            _Reports = Require.NotNull(reports, nameof(reports));
+            _Router = Require.NotNull(router, nameof(router));
+            _Scheduler = Require.NotNull(scheduler, nameof(scheduler));
+            _Settings = Require.NotNull(settings, nameof(settings));
+            _Audit = Require.NotNull(audit, nameof(audit));
+            _Events = Require.NotNull(events, nameof(events));
+        }
+
+        /// <summary>List runs.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="filter">Filter.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page.</returns>
+        public Task<EnumerationResult<Run>> ListAsync(Caller caller, RunFilter filter, CancellationToken token = default)
+        {
+            return _Database.Runs.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
+        }
+
+        /// <summary>Read a run.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Run.</returns>
+        public async Task<Run> ReadAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller));
+            return await _Database.Runs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("run", id);
+        }
+
+        /// <summary>Plan a run. Nothing is sent to the model.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="request">Request.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Plan.</returns>
+        public async Task<RunPlanResponse> PlanAsync(Caller caller, RunRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
+            EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
+            RunPlanResponse ret = new RunPlanResponse
+            {
+                Selection = plan.Dimensions,
+                Settings = ProfileService.Resolve(draft.Profile, draft.Settings),
+                Cases = plan.Cases.Count,
+                ApplicableCases = plan.ApplicableCases,
+                Trials = plan.Trials,
+                EstimatedRequests = plan.EstimatedRequests,
+                EstimatedInputTokens = plan.EstimatedInputTokens,
+                EstimatedOutputTokens = plan.EstimatedOutputTokens,
+                EstimatedCostUsd = plan.EstimatedCostUsd,
+                Warnings = plan.Warnings.Concat(await WarningsAsync(draft, token).ConfigureAwait(false)).ToList(),
+                Executors = await _Router.OptionsAsync(draft.Work, token).ConfigureAwait(false)
+            };
+            int trials = Behavior(draft).Trials ?? 1;
+            ret.Dimensions = plan.Dimensions.Select(d => new RunPlanDimension
+            {
+                Dimension = d,
+                Cases = plan.Cases.Count(c => c.Case.Dimension == d),
+                ApplicableCases = plan.Cases.Count(c => c.Case.Dimension == d && c.Applicable),
+                Trials = plan.Cases.Count(c => c.Case.Dimension == d && c.Applicable) * (long)trials
+            }).ToList();
+            return ret;
+        }
+
+        /// <summary>Create a run and queue it.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="request">Request.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Run.</returns>
+        public Task<RunCreated> CreateAsync(Caller caller, RunRequest request, CancellationToken token = default)
+        {
+            return CreateAsync(caller, request, null, token);
+        }
+
+        /// <summary>Start a run again.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Run.</param>
+        /// <param name="request">Changes.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>New run.</returns>
+        public async Task<RunCreated> CloneAsync(Caller caller, string id, RunCloneRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Run parent = await ReadAsync(caller, id, token).ConfigureAwait(false);
+            if (parent.RequestDocument == null || parent.Source != RunSourceEnum.Server) throw ServerException.InvalidState(ServerJson.EnumText(parent.State), "Only a run that was started here can be cloned.");
+            RunRequest copy = ReadRequest(parent);
+            copy.Name = request.Name;
+            copy.SubjectId = request.SubjectId ?? copy.SubjectId;
+            copy.IdempotencyKey = request.IdempotencyKey;
+            return await CreateAsync(caller.InTenant(parent.TenantId), copy, parent, token).ConfigureAwait(false);
+        }
+
+        /// <summary>Repeat the judging of a run over its stored conversations.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Run.</param>
+        /// <param name="request">Judge.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>New run.</returns>
+        public async Task<RunCreated> ReplayAsync(Caller caller, string id, RunReplayRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Run parent = await ReadAsync(caller, id, token).ConfigureAwait(false);
+            Caller owner = caller.InTenant(parent.TenantId);
+            Judge judge = await JudgeAsync(owner, Input.Text(request.JudgeId, "judgeId", true)!, token).ConfigureAwait(false);
+            Subject subject = await _Subjects.ReadSubjectAsync(owner, judge.SubjectId, token).ConfigureAwait(false);
+            if (!await _Reports.HasTranscriptsAsync(parent, token).ConfigureAwait(false)) throw ServerException.InvalidState(ServerJson.EnumText(parent.State), "The run has no stored conversations.");
+            string hash = Tokens.Hash("replay|" + parent.Id + "|" + judge.Id + "|" + request.Name);
+            Run? first = await RepeatedAsync(owner, request.IdempotencyKey, hash, token).ConfigureAwait(false);
+            if (first != null) return new RunCreated(first, true);
+            RunWork work = new RunWork(parent.TenantId) { JudgeSubject = subject };
+            RunExecutorOption option = await _Router.ChooseAsync(work, token).ConfigureAwait(false);
+            string name = Input.Text(request.Name, "name", false) ?? Cut(parent.Name + " (judged by " + judge.Name + ")");
+            Run run = new Run
+            {
+                TenantId = parent.TenantId, Name = name, Source = RunSourceEnum.Replay, State = Start(option), ParentRunId = parent.Id, JudgeId = judge.Id, SubjectId = parent.SubjectId, SubjectName = parent.SubjectName, SubjectAccess = parent.SubjectAccess,
+                Provider = parent.Provider, Model = parent.Model, Selection = parent.Selection, Seed = parent.Seed, Trials = parent.Trials, CaseCount = parent.CaseCount, TrialCount = parent.TrialCount, CreatedByUserId = caller.User.Id,
+                IdempotencyKey = request.IdempotencyKey, RequestHash = hash, QueuedUtc = Require.Now(), Labels = parent.Labels
+            };
+            return await StoreAsync(owner, run, new List<RunSetting>(), token).ConfigureAwait(false);
+        }
+
+        /// <summary>Change the name or labels.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Run.</param>
+        /// <param name="request">New values.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Run.</returns>
+        public async Task<Run> UpdateAsync(Caller caller, string id, RunUpdateRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
+            run.Name = Input.Keep(request.Name, run.Name, "name");
+            run.Labels = Input.Map(request.Labels, run.Labels, "labels", 256);
+            if (!await _Database.Runs.UpdateDetailsAsync(run, token).ConfigureAwait(false)) throw ServerException.NotFound("run", id);
+            return await ChangedAsync(caller, id, "runUpdated", "run.updated", token).ConfigureAwait(false);
+        }
+
+        /// <summary>Delete a run that has ended.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task DeleteAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
+            if (!await _Database.Runs.DeleteEndedAsync(id, token).ConfigureAwait(false))
+            {
+                run = await ReadAsync(caller, id, token).ConfigureAwait(false);
+                if (run.Pinned) throw new ServerException(ErrorCodes.Pinned, "The run is pinned. Unpin it first.");
+                throw ServerException.InvalidState(ServerJson.EnumText(run.State), "The run has not ended. Cancel it first.");
+            }
+            _Events.Publish("run.deleted", run.TenantId, id, new Dictionary<string, string> { { "id", id } });
+            await _Audit.RecordAsync(caller, "runDeleted", "run", id, run.Name, tenantId: run.TenantId, token: token).ConfigureAwait(false);
+        }
+
+        /// <summary>Keep the content of a run, or let retention delete it again.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Run.</param>
+        /// <param name="pinned">Whether to keep it.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Run.</returns>
+        public async Task<Run> PinAsync(Caller caller, string id, bool pinned, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            await ReadAsync(caller, id, token).ConfigureAwait(false);
+            await _Database.Runs.SetPinnedAsync(id, pinned, token).ConfigureAwait(false);
+            return await ChangedAsync(caller, id, pinned ? "runPinned" : "runUnpinned", "run.updated", token).ConfigureAwait(false);
+        }
+
+        /// <summary>Pause a run.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Run.</returns>
+        public async Task<Run> PauseAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
+            if (await _Database.Runs.TransitionAsync(id, RunStates.Waiting, RunStateEnum.Paused, false, token).ConfigureAwait(false) == null)
+            {
+                if (await _Database.Runs.TransitionAsync(id, new List<RunStateEnum> { RunStateEnum.Running }, RunStateEnum.Pausing, false, token).ConfigureAwait(false) == null) throw Wrong(run, "Only a waiting or running run can be paused.");
+                await _Scheduler.SignalAsync(id).ConfigureAwait(false);
+            }
+            return await ChangedAsync(caller, id, "runPaused", "run.stateChanged", token).ConfigureAwait(false);
+        }
+
+        /// <summary>Continue a run.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Run.</returns>
+        public async Task<Run> ResumeAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
+            if (run.Source == RunSourceEnum.Import) throw Wrong(run, "An imported run cannot be continued.");
+            if (!RunStates.Resumable.Contains(run.State)) throw Wrong(run, "Only a paused, incomplete, failed or cancelled run can be continued.");
+            RunExecutorOption option = await _Router.ChooseAsync(await _Scheduler.WorkAsync(run, token).ConfigureAwait(false), token).ConfigureAwait(false);
+            if (await _Database.Runs.TransitionAsync(id, RunStates.Resumable, Start(option), false, token).ConfigureAwait(false) == null) throw Wrong(await ReadAsync(caller, id, token).ConfigureAwait(false), "The run is already on its way.");
+            Run ret = await ChangedAsync(caller, id, "runResumed", "run.stateChanged", token).ConfigureAwait(false);
+            _Scheduler.Wake();
+            return ret;
+        }
+
+        /// <summary>Stop a run.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Run.</returns>
+        public async Task<Run> CancelAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
+            List<RunStateEnum> idle = new List<RunStateEnum> { RunStateEnum.Queued, RunStateEnum.WaitingForRunner, RunStateEnum.Paused };
+            if (await _Database.Runs.TransitionAsync(id, idle, RunStateEnum.Cancelled, false, token).ConfigureAwait(false) == null)
+            {
+                List<RunStateEnum> busy = new List<RunStateEnum> { RunStateEnum.Running, RunStateEnum.Pausing };
+                if (await _Database.Runs.TransitionAsync(id, busy, RunStateEnum.Cancelling, false, token).ConfigureAwait(false) == null) throw Wrong(run, "The run has already ended or is stopping.");
+                await _Scheduler.SignalAsync(id).ConfigureAwait(false);
+            }
+            return await ChangedAsync(caller, id, "runCancelled", "run.stateChanged", token).ConfigureAwait(false);
+        }
+
+        internal static RunRequest ReadRequest(Run run)
+        {
+            return run.RequestDocument!.Value.Deserialize<RunRequest>(ServerJson.Options) ?? throw new InvalidOperationException("The run " + run.Id + " has no request.");
+        }
+
+        private static RunStateEnum Start(RunExecutorOption option)
+        {
+            return option.Eligible ? RunStateEnum.Queued : RunStateEnum.WaitingForRunner;
+        }
+
+        private static ServerException Wrong(Run run, string message)
+        {
+            return ServerException.InvalidState(ServerJson.EnumText(run.State), message);
+        }
+
+        private static string Cut(string name)
+        {
+            return name.Length > 256 ? name.Substring(0, 256) : name;
+        }
+
+        private static RunSettings Behavior(RunDraft draft)
+        {
+            return RunProfileResolver.Resolve(draft.Profile, draft.Settings, RunStepEnum.Behavior, null).Values;
+        }
+
+        private async Task<Run> ChangedAsync(Caller caller, string id, string audit, string type, CancellationToken token)
+        {
+            Run ret = await ReadAsync(caller, id, token).ConfigureAwait(false);
+            _Events.Publish(type, ret.TenantId, id, ret);
+            await _Audit.RecordAsync(caller, audit, "run", id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            return ret;
+        }
+
+        private async Task<Run?> RepeatedAsync(Caller caller, string? key, string hash, CancellationToken token)
+        {
+            Run? ret = String.IsNullOrEmpty(key) ? null : await _Database.Runs.ReadByIdempotencyKeyAsync(caller.WriteTenantId, key, token).ConfigureAwait(false);
+            if (ret != null && ret.RequestHash != hash) throw new ServerException(ErrorCodes.IdempotencyMismatch, "The idempotency key was used with another request.").With("runId", ret.Id);
+            return ret;
+        }
+
+        private async Task<Judge> JudgeAsync(Caller caller, string id, CancellationToken token)
+        {
+            Judge ret = await _Database.Judges.ReadAsync(TenantScope.For(caller.WriteTenantId), id, token).ConfigureAwait(false) ?? throw ServerException.Invalid("judgeId", "notFound", "There is no such judge.");
+            return ret.Active ? ret : throw ServerException.Invalid("judgeId", "invalid", "The judge " + ret.Name + " is turned off.");
+        }
+
+        private async Task<RunDraft> DraftAsync(Caller caller, RunRequest request, CancellationToken token)
+        {
+            Require.NotNull(request, nameof(request));
+            TenantScope scope = TenantScope.For(caller.WriteTenantId);
+            string subjectId = Input.Text(request.SubjectId, "subjectId", true)!;
+            Subject subject = await _Database.Subjects.ReadAsync(scope, subjectId, token).ConfigureAwait(false) ?? throw ServerException.Invalid("subjectId", "notFound", "There is no such subject.");
+            if (!subject.Active) throw ServerException.Invalid("subjectId", "invalid", "The subject " + subject.Name + " is turned off.");
+            Judge? judge = String.IsNullOrWhiteSpace(request.JudgeId) ? null : await JudgeAsync(caller, request.JudgeId, token).ConfigureAwait(false);
+            Subject? judgeSubject = judge == null ? null : await _Database.Subjects.ReadAsync(scope, judge.SubjectId, token).ConfigureAwait(false);
+            string executor = Input.Text(request.Executor, "executor", false) ?? "automatic";
+            if (executor != "automatic" && executor != "server" && executor != "runner") throw ServerException.Invalid("executor", "invalid", "`executor` must be automatic, server or runner.");
+            Caller inTenant = caller.InTenant(caller.WriteTenantId);
+            string? runnerId = Input.Text(request.RunnerId, "runnerId", false);
+            if (runnerId != null && await _Database.Runners.ReadAsync(scope, runnerId, token).ConfigureAwait(false) == null) throw ServerException.Invalid("runnerId", "notFound", "There is no such runner.");
+            List<Pack> packs = new List<Pack>();
+            foreach (string id in Input.Texts(request.PackIds, new List<string>(), "packIds"))
+            {
+                Pack pack = await _Catalog.ReadPackAsync(inTenant, id, token).ConfigureAwait(false);
+                packs.Add(pack.Valid ? pack : throw ServerException.Invalid("packIds", "invalid", "The pack " + pack.Name + " did not pass validation."));
+            }
+            RunProfile? profile = await _Profiles.FindAsync(inTenant, Input.Text(request.ProfileId, "profileId", false), request.Profile, token).ConfigureAwait(false);
+            List<string> selection = Input.Texts(request.Selection, new List<string>(), "selection", 500);
+            if (selection.Count < 1) selection = profile?.Selection?.ToList() ?? new List<string>();
+            if (selection.Count < 1) selection.Add("all");
+            RunWork work = new RunWork(caller.WriteTenantId) { Subject = subject, JudgeSubject = judgeSubject, HasPacks = packs.Count > 0, Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
+            Input.Map(request.Labels, new Dictionary<string, string>(), "labels", 256);
+            return new RunDraft(request, subject, work)
+            {
+                Judge = judge, JudgeSubject = judgeSubject, Profile = profile, Settings = ProfileService.ParseSettings(request.Settings), Selection = selection, Packs = packs,
+                Suites = await _Catalog.SourcesAsync(inTenant, Input.Texts(request.SuiteIds, new List<string>(), "suiteIds"), token).ConfigureAwait(false)
+            };
+        }
+
+        private async Task<EvaluationPlan> PlanAsync(RunDraft draft, CancellationToken token)
+        {
+            RunSettings s = Behavior(draft);
+            EvaluationRequest request = new EvaluationRequest
+            {
+                // `all` is the server's word for the library's group `full`.
+                Dimensions = draft.Selection.Select(i => i == "all" ? "full" : i).ToList(),
+                Judge = draft.Judge == null ? null : new PlanJudge(),
+                Trials = s.Trials ?? 1,
+                Seed = s.Seed ?? 0,
+                Variants = s.Variants,
+                SuiteSources = draft.Suites
+            };
+            request.Targets.MinPerDimension = s.MinCases ?? request.Targets.MinPerDimension;
+            request.Targets.MinPerSubDimension = s.MinCasesPerSubDimension ?? request.Targets.MinPerSubDimension;
+            request.Targets.MaxVariantsPerTemplate = s.MaxVariantsPerTemplate ?? request.Targets.MaxVariantsPerTemplate;
+            request.MaxContextTokens = s.MaxContextTokens ?? request.MaxContextTokens;
+            request.MaxToolIterations = s.MaxToolIterations ?? request.MaxToolIterations;
+            if (Enum.TryParse(s.ToolMode, true, out ToolModeEnum mode)) request.ToolMode = mode;
+            request.Pricing.InputPerMillionTokens = draft.Subject.InputPricePerMillionTokens;
+            request.Pricing.OutputPerMillionTokens = draft.Subject.OutputPricePerMillionTokens;
+            try
+            {
+                using ISubject? subject = draft.Subject.Access == SubjectAccessEnum.Api ? SubjectFactory.Create(new SubjectSpec { Access = "api", Provider = draft.Subject.Provider ?? "openai", Endpoint = draft.Subject.Endpoint, Model = draft.Subject.Model ?? "", EnableTools = draft.Subject.EnableTools }, name => null, null).Subject : null;
+                request.Subject = subject;
+                return await _Evaluator.PlanAsync(request, token).ConfigureAwait(false);
+            }
+            catch (WaffleConfigurationException e)
+            {
+                throw new ServerException(ErrorCodes.SelectionInvalid, e.Message, null, null, e).Field("selection", "invalid", e.Message);
+            }
+            catch (SuiteValidationException e)
+            {
+                throw new ServerException(ErrorCodes.ValidationFailed, e.Message, null, null, e).Field("suiteIds", "invalid", e.Message);
+            }
+        }
+
+        private async Task<List<string>> WarningsAsync(RunDraft draft, CancellationToken token)
+        {
+            List<string> ret = new List<string>();
+            RunLimits? limits = Behavior(draft).Limits;
+            if (draft.Judge == null) ret.Add("Without a judge, rubric checks are not graded.");
+            if (draft.Judge != null && draft.JudgeSubject?.Id == draft.Subject.Id) ret.Add("The subject judges its own answers.");
+            if (draft.Packs.Count > 0) ret.Add("The estimate leaves out " + draft.Packs.Sum(p => p.TaskCount) + " pack tasks.");
+            if (limits?.MaxCostUsd != null && draft.Subject.InputPricePerMillionTokens == null && draft.Subject.OutputPricePerMillionTokens == null) ret.Add("The cost limit has no effect, because the subject has no prices.");
+            if (await _Database.Payloads.StoredBytesAsync(token).ConfigureAwait(false) >= _Settings.Content.LimitBytes) ret.Add("Content storage is full, so this run records telemetry at the level standard.");
+            return ret;
+        }
+
+        private async Task<RunCreated> CreateAsync(Caller caller, RunRequest request, Run? parent, CancellationToken token)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            string? key = Input.Text(request.IdempotencyKey, "idempotencyKey", false);
+            request.IdempotencyKey = null;
+            string hash = Tokens.Hash((parent?.Id ?? "") + "|" + ServerJson.Serialize(request));
+            Run? first = await RepeatedAsync(caller, key, hash, token).ConfigureAwait(false);
+            if (first != null) return new RunCreated(first, true);
+
+            RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
+            EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
+            RunExecutorOption option = await _Router.ChooseAsync(draft.Work, token).ConfigureAwait(false);
+            RunSettings behavior = Behavior(draft);
+            List<string> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);
+            string? profileId = request.ProfileId ?? parent?.ProfileId;
+            // The run keeps the profile as it is now. A later change must not alter a resumed or cloned run.
+            if (draft.Profile != null)
+            {
+                request.Profile = JsonDocument.Parse(RunProfileJson.Serialize(draft.Profile, false)).RootElement.Clone();
+                request.ProfileId = null;
+            }
+            string level = behavior.TelemetryLevel ?? _Settings.Runs.TelemetryLevel;
+            if (_Settings.Runs.TelemetryLevel != "full" && level == "full") level = _Settings.Runs.TelemetryLevel;
+            if (level == "full" && warnings.Any(w => w.StartsWith("Content storage is full", StringComparison.Ordinal))) level = "standard";
+            Run run = new Run
+            {
+                TenantId = caller.WriteTenantId,
+                Name = Input.Text(request.Name, "name", false) ?? Cut(draft.Subject.Name + " " + String.Join(", ", draft.Selection)),
+                Source = RunSourceEnum.Server,
+                State = Start(option),
+                Executor = draft.Work.Executor,
+                RunnerId = draft.Work.RunnerId,
+                SubjectId = draft.Subject.Id,
+                JudgeId = draft.Judge?.Id,
+                ProfileId = profileId,
+                ParentRunId = parent?.Id,
+                CreatedByUserId = caller.User.Id,
+                IdempotencyKey = key,
+                RequestHash = hash,
+                RequestDocument = ServerJson.ToElement(request),
+                Selection = draft.Selection,
+                SubjectName = draft.Subject.Name,
+                SubjectAccess = ServerJson.EnumText(draft.Subject.Access),
+                Provider = draft.Subject.Access == SubjectAccessEnum.Api ? draft.Subject.Provider : null,
+                Model = draft.Subject.Model,
+                EndpointHost = Uri.TryCreate(draft.Subject.Endpoint, UriKind.Absolute, out Uri? uri) ? uri.Host : null,
+                Harness = draft.Subject.Harness,
+                JudgeModel = draft.JudgeSubject?.Model,
+                Seed = behavior.Seed ?? RandomNumberGenerator.GetInt32(1, Int32.MaxValue),
+                Trials = behavior.Trials ?? 1,
+                DimensionCount = plan.Dimensions.Count,
+                CaseCount = plan.Cases.Count,
+                TrialCount = plan.Trials,
+                NotApplicableCount = plan.Cases.Count - plan.ApplicableCases,
+                MaxTokens = behavior.Limits?.MaxTokens,
+                MaxCostUsd = behavior.Limits?.MaxCostUsd,
+                MaxRequests = behavior.Limits?.MaxRequests,
+                TelemetryLevel = level,
+                CaptureContent = behavior.CaptureContent ?? true,
+                Warnings = warnings,
+                SuiteHashes = plan.Suites.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First().Sha256),
+                Labels = request.Labels ?? new Dictionary<string, string>(),
+                QueuedUtc = Require.Now()
+            };
+            int position = 0;
+            List<RunSetting> settings = ProfileService.Resolve(draft.Profile, draft.Settings).Select(r => new RunSetting { TenantId = run.TenantId, RunId = run.Id, Position = position++, Step = r.Step, Scope = r.Scope, Name = r.Name, Value = r.Name == "seed" && r.Value == null ? run.Seed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : r.Value, Origin = r.Name == "seed" && r.Value == null ? "drawn" : r.Origin }).ToList();
+            return await StoreAsync(caller, run, settings, token).ConfigureAwait(false);
+        }
+
+        private async Task<RunCreated> StoreAsync(Caller caller, Run run, List<RunSetting> settings, CancellationToken token)
+        {
+            WriteBatch batch = new WriteBatch().Add(new List<Run> { run }).Add(settings).Add(run.Labels.Select(l => new RunLabel { TenantId = run.TenantId, RunId = run.Id, Name = l.Key, Value = l.Value }).ToList());
+            try
+            {
+                await _Database.ApplyAsync(batch, token).ConfigureAwait(false);
+            }
+            catch (ServerException e) when (e.Code == ErrorCodes.Conflict && run.IdempotencyKey != null)
+            {
+                // The same request arrived twice at the same moment, and the other one was first.
+                return new RunCreated(await RepeatedAsync(caller, run.IdempotencyKey, run.RequestHash!, token).ConfigureAwait(false) ?? throw new InvalidOperationException("The first run is missing.", e), true);
+            }
+            _Events.Publish("run.created", run.TenantId, run.Id, run);
+            await _Audit.RecordAsync(caller, "runCreated", "run", run.Id, tenantId: run.TenantId, token: token).ConfigureAwait(false);
+            _Scheduler.Wake();
+            return new RunCreated(run, false);
+        }
+    }
+}

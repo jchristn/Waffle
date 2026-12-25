@@ -53,5 +53,21 @@ namespace Waffle.Server.Core.Database
         /// <param name="token">Cancellation token.</param>
         /// <returns>Job or null.</returns>
         Task<Job?> ReadActiveAsync(string purposeKey, CancellationToken token = default);
+
+        /// <summary>
+        /// Queue a failed or cancelled job again, with all its attempts.
+        /// </summary>
+        /// <param name="id">Job.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Job, or null when it is in another state.</returns>
+        Task<Job?> RequeueAsync(string id, CancellationToken token = default);
+
+        /// <summary>
+        /// Delete jobs that ended before a time, and the references to their files.
+        /// </summary>
+        /// <param name="utc">Time.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Number of jobs.</returns>
+        Task<long> DeleteEndedAsync(DateTime utc, CancellationToken token = default);
     }
 }

@@ -113,6 +113,32 @@ namespace Waffle.Server.Core.Database
             return Step(sql => sql.ExecuteAsync("DELETE FROM payload_references WHERE owner_type = @p0 AND owner_id = @p1", ownerType, ownerId));
         }
 
+        /// <summary>
+        /// Insert records, leaving out those that break a unique rule of the table because they are stored already.
+        /// </summary>
+        /// <typeparam name="T">Record type.</typeparam>
+        /// <param name="records">Records.</param>
+        /// <returns>This batch.</returns>
+        public WriteBatch AddNew<T>(IReadOnlyList<T> records) where T : class, IEntity, new()
+        {
+            Require.NotNull(records, nameof(records));
+            if (records.Count > 0) _Steps.Add(sql => TableSql.InsertAsync(sql, TableRegistry.For<T>(), records, " ON CONFLICT DO NOTHING"));
+            return this;
+        }
+
+        /// <summary>
+        /// Replace the fields of a run that its execution fills in. Fields that users and the scheduler change meanwhile,
+        /// such as the name and the state, stay as they are.
+        /// </summary>
+        /// <param name="run">Run.</param>
+        /// <returns>This batch.</returns>
+        public WriteBatch UpdateResult(Run run)
+        {
+            Require.NotNull(run, nameof(run));
+            _Steps.Add(sql => TableSql.UpdateAsync(sql, TableRegistry.For<Run>(), run, RunMethods.LiveColumns));
+            return this;
+        }
+
         internal WriteBatch Step(Func<SqlSession, Task> step)
         {
             _Steps.Add(Require.NotNull(step, nameof(step)));

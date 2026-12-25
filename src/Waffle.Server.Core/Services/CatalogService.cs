@@ -224,20 +224,32 @@ namespace Waffle.Server.Core.Services
         /// <param name="suiteIds">Stored suites.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Sources.</returns>
-        public async Task<List<ISuiteSource>> SourcesAsync(Caller caller, IReadOnlyList<string> suiteIds, CancellationToken token = default)
+        public Task<List<ISuiteSource>> SourcesAsync(Caller caller, IReadOnlyList<string> suiteIds, CancellationToken token = default)
         {
-            Require.NotNull(caller, nameof(caller));
+            return SourcesAsync(Require.NotNull(caller, nameof(caller)).Scope, suiteIds, token);
+        }
+
+        /// <summary>
+        /// Library sources of stored suites, for background work.
+        /// </summary>
+        /// <param name="scope">Tenants to look in.</param>
+        /// <param name="suiteIds">Stored suites.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Sources.</returns>
+        public async Task<List<ISuiteSource>> SourcesAsync(TenantScope scope, IReadOnlyList<string> suiteIds, CancellationToken token = default)
+        {
+            Require.NotNull(scope, nameof(scope));
             Require.NotNull(suiteIds, nameof(suiteIds));
             List<ISuiteSource> ret = new List<ISuiteSource>();
             foreach (string id in suiteIds.Distinct())
             {
-                Suite suite = await ReadSuiteAsync(caller, id, token).ConfigureAwait(false);
+                Suite suite = await _Database.Suites.ReadAsync(scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("suite", id);
                 if (suite.BuiltIn) continue;
                 Dictionary<string, string> files = new Dictionary<string, string>();
                 SuiteFileFilter filter = new SuiteFileFilter { ParentId = id, MaxResults = EnumerationQuery.MaxPageSize };
                 do
                 {
-                    EnumerationResult<SuiteFile> page = await _Database.SuiteFiles.EnumerateAsync(caller.Scope, filter, true, token).ConfigureAwait(false);
+                    EnumerationResult<SuiteFile> page = await _Database.SuiteFiles.EnumerateAsync(scope, filter, true, token).ConfigureAwait(false);
                     foreach (SuiteFile file in page.Objects) files[file.Path] = file.Content ?? "";
                     filter.ContinuationToken = page.ContinuationToken;
                 }

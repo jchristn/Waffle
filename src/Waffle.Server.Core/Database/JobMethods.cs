@@ -83,6 +83,30 @@ namespace Waffle.Server.Core.Database
             return found.FirstOrDefault();
         }
 
+        /// <inheritdoc />
+        public Task<Job?> RequeueAsync(string id, CancellationToken token = default)
+        {
+            Require.NotBlank(id, nameof(id));
+            return Database.WriteAsync(async sql =>
+            {
+                int changed = await sql.ExecuteAsync("UPDATE jobs SET state = @p0, attempts = 0, cancel_requested = @p1, error_code = NULL, error_message = NULL, completed_utc = NULL, progress_done = 0, updated_utc = @p2 WHERE id = @p3 AND state IN (@p4, @p5)",
+                    JobStateEnum.Queued, false, Require.Now(), id, JobStateEnum.Failed, JobStateEnum.Cancelled).ConfigureAwait(false);
+                return changed < 1 ? null : await OneAsync(sql, id).ConfigureAwait(false);
+            }, token);
+        }
+
+        /// <inheritdoc />
+        public Task<long> DeleteEndedAsync(DateTime utc, CancellationToken token = default)
+        {
+            return Database.WriteAsync(async sql =>
+            {
+                object?[] values = new object?[] { JobStateEnum.Completed, JobStateEnum.Failed, JobStateEnum.Cancelled, utc };
+                string ended = " state IN (@p0, @p1, @p2) AND completed_utc < @p3";
+                await sql.ExecuteAsync("DELETE FROM payload_references WHERE owner_type = 'job' AND owner_id IN (SELECT id FROM jobs WHERE" + ended + ")", values).ConfigureAwait(false);
+                return (long)await sql.ExecuteAsync("DELETE FROM jobs WHERE" + ended, values).ConfigureAwait(false);
+            }, token);
+        }
+
         private async Task<Job?> OneAsync(SqlSession sql, string id)
         {
             SqlConditions conditions = new SqlConditions();

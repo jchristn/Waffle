@@ -38,10 +38,10 @@ namespace Waffle.Server.Core.Database
             }
         }
 
-        internal static async Task<bool> UpdateAsync<T>(SqlSession sql, Table<T> table, T row) where T : class, IEntity
+        internal static async Task<bool> UpdateAsync<T>(SqlSession sql, Table<T> table, T row, IReadOnlyCollection<string>? without = null) where T : class, IEntity
         {
             SqlConditions values = new SqlConditions();
-            string set = String.Join(", ", table.Columns.Where(c => c.Name != "id" && c.Name != "tenant_id" && c.Name != "created_utc").Select(c => c.Name + " = " + values.Add(c.Get(row))));
+            string set = String.Join(", ", table.Columns.Where(c => c.Name != "id" && c.Name != "tenant_id" && c.Name != "created_utc" && without?.Contains(c.Name) != true).Select(c => c.Name + " = " + values.Add(c.Get(row))));
             string id = values.Add(row.Id);
             return await sql.ExecuteAsync("UPDATE " + table.Name + " SET " + set + " WHERE id = " + id, values.Values.ToArray()).ConfigureAwait(false) > 0;
         }
