@@ -38,11 +38,11 @@ namespace Waffle.Server.Core.Runs
         /// Create.
         /// </summary>
         /// <param name="execution">Execution whose records are stored.</param>
-        /// <param name="continued">Whether the records continue what an earlier attempt stored, although the execution is the first. Default false.</param>
-        public ServerTelemetrySink(RunExecution execution, bool continued = false)
+        /// <param name="continued">Whether the records continue what an earlier attempt stored. Null, the default, is true for every execution of the run but the first.</param>
+        public ServerTelemetrySink(RunExecution execution, bool? continued = null)
         {
             _Execution = Require.NotNull(execution, nameof(execution));
-            _IsContinued = continued || execution.Run.Epoch > 1;
+            _IsContinued = continued ?? execution.Run.Epoch > 1;
             _CompleteBefore = execution.Run.TelemetryComplete;
             _DroppedBefore = execution.Run.DroppedRecords;
         }

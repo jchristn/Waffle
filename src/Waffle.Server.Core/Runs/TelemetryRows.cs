@@ -148,7 +148,10 @@ namespace Waffle.Server.Core.Runs
         {
             Require.NotNull(batch, nameof(batch));
             foreach (string trial in _Clear) batch.DeleteTrace(trial);
-            batch.Save(_Phases.Values.ToList()).Save(_CaseRows.Values.ToList()).Save(_TrialRows.Values.ToList()).Save(_Sessions.Values.ToList()).Save(_Turns.Values.ToList())
+            batch.Save(_Phases.Values.ToList());
+            if (_IsContinued) batch.AddNew(_CaseRows.Values.ToList());
+            else batch.Save(_CaseRows.Values.ToList());
+            batch.Save(_TrialRows.Values.ToList()).Save(_Sessions.Values.ToList()).Save(_Turns.Values.ToList())
                 .Save(_Requests.Values.ToList()).Save(_Attempts.Values.ToList()).Save(_Calls.Values.ToList()).Save(_Commands.Values.ToList()).Save(_Files.Values.ToList())
                 .Save(_HarnessEvents.Values.ToList()).Save(_Checks.Values.ToList()).Save(_Votes.Values.ToList()).Save(_Samples.Values.ToList());
         }
@@ -251,8 +254,8 @@ namespace Waffle.Server.Core.Runs
         {
             if (String.IsNullOrWhiteSpace(r.CaseId)) return;
             if (!_Cases.TryGetValue(r.CaseId, out CaseTelemetry? known)) _Cases[r.CaseId] = known = r;
-            // The report replaces the row. Until then it names the case, and it is written once so that a resumed run keeps scores.
-            if (!ReferenceEquals(known, r) || _IsContinued) return;
+            // The report replaces the row. Until then it names the case. It is written once, so that a resumed run keeps scores.
+            if (!ReferenceEquals(known, r)) return;
             string id = ResultIds.Case(_Run.Id, r.CaseId);
             _CaseRows[id] = new RunCase
             {
