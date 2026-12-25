@@ -2,7 +2,7 @@
 
 Waffle 0.1.0 is a library and a command line tool that scores how a model or agent behaves. Version 0.2.0 (alpha) adds the evaluation capabilities that today exist only in Armada, a run configuration that reaches every step, telemetry for every request and check, and a server with a dashboard, a REST API and an MCP API.
 
-Status: phases 0 to 2 in progress on `feature/v0.2.0`. Baseline: commit `778e224`, `Waffle.Eval` 0.1.0 on NuGet.org.
+Status: phases 0 to 7 in progress on `feature/v0.2.0`, in parallel. Work that is not merged into that branch has no checked box. Phase 8 starts when the server is merged. Baseline: commit `778e224`, `Waffle.Eval` 0.1.0 on NuGet.org.
 
 ## Contents
 
@@ -904,6 +904,7 @@ Every settable property that can hold an invalid value checks for null and range
 - [x] Turn on package validation against 0.1.0. Renaming one public property in a scratch copy failed the pack, so the check works.
 - [x] Test Watson 8, Voltaic and Radiant together; confirm the runner's WebSocket client under AOT. Chosen: Watson 8.1.2, Voltaic 2.7.0, Radiant 0.1.4, SyslogLogging 2.4.3. A native AOT client connected to Watson with a bearer header, exchanged a 2 MB message, stayed open through keep-alives, saw the server's close reason and reconnected.
 - [ ] Write the profile, telemetry, pack and report 1.1 schemas.
+- [x] Send reasoning effort, sampling and signed reasoning the way current models accept. Found while checking the streaming work: 0.1.0 fails on Claude 4.7 and later when a reasoning effort is set or when such a model is the judge, and on Gemini 3 when a case uses tools. Checked against the providers' documentation and scripted replies, not against the live services.
 - [x] Create `Test.Consumer` against a locally packed package (`scripts/test-consumer.sh`).
 
 Exit: package choices are recorded, and `Test.Consumer` passes against the unchanged library.
