@@ -901,10 +901,10 @@ Every settable property that can hold an invalid value checks for null and range
 
 - [x] Set version 0.2.0 and add the changelog section.
 - [x] Save reports made by the published 0.1.0 package as fixtures, and compare hashes, cases and scores with them.
-- [ ] Turn on package validation against 0.1.0.
+- [x] Turn on package validation against 0.1.0. Renaming one public property in a scratch copy failed the pack, so the check works.
 - [ ] Test Watson 8, Voltaic and Radiant together; confirm the runner's WebSocket client under AOT.
 - [ ] Write the profile, telemetry, pack and report 1.1 schemas.
-- [ ] Create `Test.Consumer` against a locally packed package.
+- [x] Create `Test.Consumer` against a locally packed package (`scripts/test-consumer.sh`).
 
 Exit: package choices are recorded, and `Test.Consumer` passes against the unchanged library.
 
