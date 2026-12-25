@@ -262,6 +262,7 @@ namespace Test.Shared.Server
             List<RunProgress> second = await following.ConfigureAwait(false);
             seen = String.Join("; ", second.Select(p => p.Phase + " " + p.CompletedTrials + "/" + p.TotalTrials + " " + p.ElapsedMs + " requests " + p.Requests + " retries " + p.Retries));
             CoreAssert.True(second[0].TotalTrials == run.TrialCount && second[0].CompletedTrials >= first[^1].CompletedTrials, "it goes on from " + first[^1].CompletedTrials + ": " + seen);
+            CoreAssert.True(second.All(p => p.Requests >= first[^1].Requests && p.Retries >= first[^1].Retries), "usage never falls back below " + first[^1].Requests + " requests and " + first[^1].Retries + " retries: " + seen);
             CoreAssert.True(second[0].ElapsedMs >= first[^1].ElapsedMs + 400, "time counts from the first start, " + first[^1].ElapsedMs + ": " + seen);
             Run done = await WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             CoreAssert.True(second[^1].Phase == "done" && second[^1].CompletedTrials == run.TrialCount && done.Retries > 0 && second[^1].Retries == done.Retries && second[^1].Requests == done.Requests, "the end agrees with the run (" + done.Requests + " requests, " + done.Retries + " retries): " + seen);

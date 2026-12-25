@@ -80,19 +80,21 @@ namespace Waffle.Server.Core.Runs
         private void Publish()
         {
             Models.Run run = _Execution.Run;
+            // The evaluator reads the usage of a resumed run only after planning, but the run knows what it had when it stopped.
+            bool planning = _Last.Phase == EvaluationPhaseEnum.Planning;
             _Execution.Progress(new RunProgress
             {
                 Phase = ServerJson.EnumText(_Last.Phase),
                 // Before the cases are generated, the evaluator does not know what the plan of the run said.
-                TotalTrials = _Last.Phase == EvaluationPhaseEnum.Planning && _Last.TotalTrials < 1 ? run.TrialCount : _Last.TotalTrials,
+                TotalTrials = planning && _Last.TotalTrials < 1 ? run.TrialCount : _Last.TotalTrials,
                 CompletedTrials = _Last.CompletedTrials,
                 ActiveTrials = _Active,
                 Errors = _Last.Errors,
-                InputTokens = _Last.InputTokens,
-                OutputTokens = _Last.OutputTokens,
-                Requests = _Last.Requests,
-                Retries = (_RetriesBefore ?? _Last.Retries) + _Retries,
-                EstimatedCostUsd = _Last.EstimatedCostUsd,
+                InputTokens = planning ? run.InputTokens : _Last.InputTokens,
+                OutputTokens = planning ? run.OutputTokens : _Last.OutputTokens,
+                Requests = planning ? run.Requests : _Last.Requests,
+                Retries = planning ? run.Retries : (_RetriesBefore ?? _Last.Retries) + _Retries,
+                EstimatedCostUsd = planning ? run.EstimatedCostUsd : _Last.EstimatedCostUsd,
                 ElapsedMs = run.StartedUtc == null ? 0 : (Require.Now() - run.StartedUtc.Value).TotalMilliseconds,
                 Message = run.CaptureContent ? _Last.Message : null
             });
