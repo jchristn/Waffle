@@ -10,6 +10,7 @@ namespace Waffle.Subjects.Api
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Subjects;
+    using Waffle.Subjects.Api.Streaming;
 
     /// <summary>
     /// Subject reached through the Gemini generateContent wire format, with function calling. Gemini function calls
@@ -143,12 +144,13 @@ namespace Waffle.Subjects.Api
         public override async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
         {
             ValidateRequest(request);
-            string body = BuildBody(request);
             string model = Options.Model.StartsWith("models/", StringComparison.Ordinal) ? Options.Model.Substring(7) : Options.Model;
-            string url = BaseUrl + "/models/" + Uri.EscapeDataString(model) + ":generateContent";
-            using (JsonDocument doc = await PostJsonAsync(url, body, null, token).ConfigureAwait(false))
+            string url = BaseUrl + "/models/" + Uri.EscapeDataString(model);
+            // The body is the same either way: Gemini streams from another method.
+            string body = BuildBody(request);
+            using (ApiExchange exchange = await ModelCallAsync(request, stream => new ApiCall { Url = url + (stream ? ":streamGenerateContent?alt=sse" : ":generateContent"), Body = body }, () => new GeminiStreamAssembler(), token).ConfigureAwait(false))
             {
-                return Parse(doc.RootElement);
+                return Read(exchange, Parse);
             }
         }
 
@@ -158,7 +160,13 @@ namespace Waffle.Subjects.Api
             ret.ServedModel = ApiJson.GetString(root, "modelVersion");
             JsonElement usage = ApiJson.Get(root, "usageMetadata");
             if (usage.ValueKind == JsonValueKind.Object)
-                ret.Usage = new TokenUsage { InputTokens = ApiJson.GetLong(usage, "promptTokenCount"), OutputTokens = ApiJson.GetLong(usage, "candidatesTokenCount") };
+                ret.Usage = new TokenUsage
+                {
+                    InputTokens = ApiJson.GetLong(usage, "promptTokenCount"),
+                    OutputTokens = ApiJson.GetLong(usage, "candidatesTokenCount"),
+                    CachedInputTokens = ApiJson.GetLongOrNull(usage, "cachedContentTokenCount"),
+                    ReasoningTokens = ApiJson.GetLongOrNull(usage, "thoughtsTokenCount")
+                };
             JsonElement candidates = ApiJson.Get(root, "candidates");
             if (candidates.ValueKind != JsonValueKind.Array || candidates.GetArrayLength() < 1)
                 throw new SubjectException("gemini response has no candidates.", null, false);
@@ -174,6 +182,7 @@ namespace Waffle.Subjects.Api
                     string? text = ApiJson.GetString(part, "text");
                     JsonElement thought = ApiJson.Get(part, "thought");
                     if (text != null && thought.ValueKind != JsonValueKind.True) texts.Add(text);
+                    else if (!String.IsNullOrEmpty(text)) ret.Reasoning = (ret.Reasoning ?? "") + text;
                     JsonElement fc = ApiJson.Get(part, "functionCall");
                     if (fc.ValueKind == JsonValueKind.Object)
                     {

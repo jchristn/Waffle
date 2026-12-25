@@ -1,8 +1,11 @@
 namespace Test.Shared
 {
     using System.Collections.Generic;
+    using Test.Shared.Compat;
+    using Test.Shared.Configuration;
     using Test.Shared.Core;
     using Test.Shared.Fixes;
+    using Test.Shared.Hosting;
     using Test.Shared.KnownFlaw;
     using Touchstone.Core;
 
@@ -31,7 +34,10 @@ namespace Test.Shared
                 KnownFlawTests.Suite(),
                 CiGateTests.Suite(),
                 UserTestingLibTests.Suite(),
-                SourceGuardTests.Suite()
+                SourceGuardTests.Suite(),
+                CompatTests.Suite(),
+                GuardTests.Suite(),
+                LimiterTests.Suite()
             };
         }
     }

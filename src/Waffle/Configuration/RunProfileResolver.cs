@@ -1,0 +1,113 @@
+namespace Waffle.Configuration
+{
+    using System;
+    using System.Collections.Generic;
+
+    /// <summary>
+    /// Works out which value of each setting applies at a place in a run. Order, from strongest: the narrowest scope
+    /// given, the step, the run, the built-in default. Thread safe.
+    /// </summary>
+    public static class RunProfileResolver
+    {
+        /// <summary>
+        /// Resolve the settings of a step at a scope.
+        /// </summary>
+        /// <param name="profile">Profile, or null for the defaults.</param>
+        /// <param name="explicitRun">Values given on the request or command line, or null. They replace the profile's
+        /// run and step values, and leave narrower overrides in place.</param>
+        /// <param name="step">Step.</param>
+        /// <param name="scopes">Scopes from widest to narrowest, or null.</param>
+        /// <returns>Values and origins.</returns>
+        public static ResolvedSettings Resolve(RunProfile? profile, RunSettings? explicitRun, RunStepEnum step, IReadOnlyList<SettingScopeRef>? scopes)
+        {
+            Guard.Defined(step, nameof(step));
+            ResolvedSettings ret = new ResolvedSettings();
+            StepProfile? stepProfile = null;
+            if (profile != null) profile.Steps.TryGetValue(step, out stepProfile);
+            string stepName = StepName(step);
+            foreach (RunSettingDescriptor d in RunSettingCatalog.All)
+            {
+                if (!Uses(d, step)) continue;
+                object? value = BuiltInDefaults.Value(d);
+                SettingOrigin origin = new SettingOrigin();
+                if (profile != null) Take(d, profile.Defaults, SettingScopeEnum.Run, null, ref value, ref origin);
+                if (stepProfile != null) Take(d, stepProfile.Settings, SettingScopeEnum.Step, stepName, ref value, ref origin);
+                if (explicitRun != null) Take(d, explicitRun, SettingScopeEnum.Run, null, ref value, ref origin);
+                if (stepProfile != null && scopes != null)
+                {
+                    foreach (SettingScopeRef s in scopes)
+                    {
+                        if (s == null) throw new ArgumentException("scopes must not contain null.", nameof(scopes));
+                        RunSettings? narrower = stepProfile.Find(s.Scope, s.Name);
+                        if (narrower != null) Take(d, narrower, s.Scope, s.Name, ref value, ref origin);
+                    }
+                }
+                if (value != null) d.Set(ret.Values, value);
+                ret.Origins[d.Name] = origin;
+            }
+            return ret;
+        }
+
+        /// <summary>
+        /// The scopes of a behavior case or its judging, from widest to narrowest.
+        /// </summary>
+        /// <param name="dimension">Dimension id.</param>
+        /// <param name="subDimension">Sub-dimension id.</param>
+        /// <param name="template">Template id.</param>
+        /// <returns>Scopes.</returns>
+        public static List<SettingScopeRef> CaseScopes(string dimension, string subDimension, string template)
+        {
+            return new List<SettingScopeRef>
+            {
+                new SettingScopeRef(SettingScopeEnum.Dimension, dimension),
+                new SettingScopeRef(SettingScopeEnum.SubDimension, subDimension),
+                new SettingScopeRef(SettingScopeEnum.Template, template)
+            };
+        }
+
+        /// <summary>
+        /// The scopes of a pack task, from widest to narrowest.
+        /// </summary>
+        /// <param name="pack">Pack id.</param>
+        /// <param name="task">Task id within the pack, or null for the pack itself.</param>
+        /// <returns>Scopes.</returns>
+        public static List<SettingScopeRef> TaskScopes(string pack, string? task)
+        {
+            ArgumentNullException.ThrowIfNull(pack);
+            List<SettingScopeRef> ret = new List<SettingScopeRef> { new SettingScopeRef(SettingScopeEnum.Pack, pack) };
+            if (task != null) ret.Add(new SettingScopeRef(SettingScopeEnum.Task, pack + "/" + task));
+            return ret;
+        }
+
+        /// <summary>
+        /// JSON name of a step.
+        /// </summary>
+        /// <param name="step">Step.</param>
+        /// <returns>Name, for example behavior.</returns>
+        public static string StepName(RunStepEnum step)
+        {
+            return step.ToString().ToLowerInvariant();
+        }
+
+        /// <summary>
+        /// Whether a step uses a setting.
+        /// </summary>
+        /// <param name="descriptor">Setting. Not null.</param>
+        /// <param name="step">Step.</param>
+        /// <returns>True when it does.</returns>
+        public static bool Uses(RunSettingDescriptor descriptor, RunStepEnum step)
+        {
+            ArgumentNullException.ThrowIfNull(descriptor);
+            foreach (RunStepEnum s in descriptor.Steps) if (s == step) return true;
+            return false;
+        }
+
+        private static void Take(RunSettingDescriptor d, RunSettings from, SettingScopeEnum scope, string? name, ref object? value, ref SettingOrigin origin)
+        {
+            object? given = d.Get(from);
+            if (given == null) return;
+            value = given is List<int> list ? new List<int>(list) : given;
+            origin = new SettingOrigin { Scope = scope, Name = name };
+        }
+    }
+}

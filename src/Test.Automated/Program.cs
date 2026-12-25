@@ -1,15 +1,38 @@
 namespace Test.Automated
 {
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Linq;
     using System.Threading.Tasks;
 
     using Test.Shared;
     using Touchstone.Cli;
+    using Touchstone.Core;
 
     internal static class Program
     {
         private static Task<int> Main(string[] args)
         {
-            return ConsoleRunner.RunMainAsync(WaffleJitSuites.All, args);
+            IReadOnlyList<TestSuiteDescriptor> suites = WaffleJitSuites.All;
+            List<string> rest = args.ToList();
+            int at = rest.IndexOf("--shard");
+            if (at >= 0)
+            {
+                // --shard 2/4 runs the second quarter of the suites, so that several processes can share the work.
+                string[] parts = at + 1 < rest.Count ? rest[at + 1].Split('/') : Array.Empty<string>();
+                int index;
+                int count;
+                if (parts.Length != 2 || !Int32.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out index)
+                    || !Int32.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out count) || index < 1 || index > count)
+                {
+                    Console.Error.WriteLine("--shard needs a value such as 1/4.");
+                    return Task.FromResult(3);
+                }
+                suites = suites.Where((s, i) => i % count == index - 1).ToList();
+                rest.RemoveRange(at, 2);
+            }
+            return ConsoleRunner.RunMainAsync(suites, rest.ToArray());
         }
     }
 }

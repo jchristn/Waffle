@@ -2,12 +2,16 @@ namespace Waffle.Subjects.Api
 {
     using System;
     using System.Collections.Generic;
+    using Waffle.Hosting;
 
     /// <summary>
     /// Settings for an API subject.
     /// </summary>
     public class ApiSubjectOptions
     {
+        private string _Model = "";
+        private Dictionary<string, string> _Headers = new Dictionary<string, string>();
+
         /// <summary>
         /// Wire format. Default OpenAi.
         /// </summary>
@@ -20,8 +24,13 @@ namespace Waffle.Subjects.Api
 
         /// <summary>
         /// Model name. Required.
+        /// Null becomes the default.
         /// </summary>
-        public string Model { get; set; } = "";
+        public string Model
+        {
+            get { return _Model; }
+            set { _Model = value ?? ""; }
+        }
 
         /// <summary>
         /// API key, or null. Never written to reports or logs.
@@ -45,8 +54,13 @@ namespace Waffle.Subjects.Api
 
         /// <summary>
         /// Extra headers (name to value). Values are treated as secrets.
+        /// Null becomes the default.
         /// </summary>
-        public Dictionary<string, string> Headers { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, string> Headers
+        {
+            get { return _Headers; }
+            set { _Headers = value ?? new Dictionary<string, string>(); }
+        }
 
         /// <summary>
         /// Per-request timeout in seconds, 1 to 3600. Default 300.
@@ -67,5 +81,10 @@ namespace Waffle.Subjects.Api
         /// True to send tool definitions (native tool calling). Default true.
         /// </summary>
         public bool EnableTools { get; set; } = true;
+
+        /// <summary>
+        /// HTTP transport, or null for the shared one.
+        /// </summary>
+        public IHttpTransport? Transport { get; set; }
     }
 }

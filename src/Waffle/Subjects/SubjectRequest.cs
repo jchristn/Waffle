@@ -8,6 +8,14 @@ namespace Waffle.Subjects
     /// </summary>
     public class SubjectRequest
     {
+        private List<ChatMessage> _Messages = new List<ChatMessage>();
+        private List<ToolDefinition> _Tools = new List<ToolDefinition>();
+        private SamplingSettings _Sampling = new SamplingSettings();
+        private StreamingModeEnum _Streaming = StreamingModeEnum.Off;
+        private int? _AttemptTimeoutSeconds = null;
+        private int? _FirstOutputTimeoutSeconds = null;
+        private int? _IdleTimeoutSeconds = null;
+
         /// <summary>
         /// System prompt, or null.
         /// </summary>
@@ -15,17 +23,76 @@ namespace Waffle.Subjects
 
         /// <summary>
         /// Conversation so far, excluding the system prompt.
+        /// Null becomes the default.
         /// </summary>
-        public List<ChatMessage> Messages { get; set; } = new List<ChatMessage>();
+        public List<ChatMessage> Messages
+        {
+            get { return _Messages; }
+            set { _Messages = value ?? new List<ChatMessage>(); }
+        }
 
         /// <summary>
         /// Tools on offer. Empty for text cases.
+        /// Null becomes the default.
         /// </summary>
-        public List<ToolDefinition> Tools { get; set; } = new List<ToolDefinition>();
+        public List<ToolDefinition> Tools
+        {
+            get { return _Tools; }
+            set { _Tools = value ?? new List<ToolDefinition>(); }
+        }
 
         /// <summary>
         /// Sampling settings.
+        /// Null becomes the default.
         /// </summary>
-        public SamplingSettings Sampling { get; set; } = new SamplingSettings();
+        public SamplingSettings Sampling
+        {
+            get { return _Sampling; }
+            set { _Sampling = value ?? new SamplingSettings(); }
+        }
+
+        /// <summary>
+        /// Whether to ask for a streamed response. Subjects that cannot stream ignore it.
+        /// </summary>
+        public StreamingModeEnum Streaming
+        {
+            get { return _Streaming; }
+            set { _Streaming = Guard.Defined(value); }
+        }
+
+        /// <summary>
+        /// Longest the request may take in seconds, or null for the subject's own timeout.
+        /// Minimum 1, maximum 7200.
+        /// </summary>
+        public int? AttemptTimeoutSeconds
+        {
+            get { return _AttemptTimeoutSeconds; }
+            set { _AttemptTimeoutSeconds = Guard.Range(value, 1, 7200); }
+        }
+
+        /// <summary>
+        /// Longest wait for the first output of a streamed response in seconds, or null.
+        /// Minimum 1, maximum 7200.
+        /// </summary>
+        public int? FirstOutputTimeoutSeconds
+        {
+            get { return _FirstOutputTimeoutSeconds; }
+            set { _FirstOutputTimeoutSeconds = Guard.Range(value, 1, 7200); }
+        }
+
+        /// <summary>
+        /// Longest silence after the first output of a streamed response in seconds, or null.
+        /// Minimum 1, maximum 7200.
+        /// </summary>
+        public int? IdleTimeoutSeconds
+        {
+            get { return _IdleTimeoutSeconds; }
+            set { _IdleTimeoutSeconds = Guard.Range(value, 1, 7200); }
+        }
+
+        /// <summary>
+        /// Whether to keep request and response bodies in SubjectResponse.Exchange.
+        /// </summary>
+        public bool CaptureContent { get; set; } = false;
     }
 }

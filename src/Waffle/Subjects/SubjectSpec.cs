@@ -1,21 +1,45 @@
 namespace Waffle.Subjects
 {
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
+    using Waffle.Hosting;
 
     /// <summary>
     /// A serializable description of how to reach a model, without secrets: used by the CLI, the TUI and saved profiles. Secrets are referenced by environment variable name.
     /// </summary>
     public class SubjectSpec
     {
+        private string _Access = "api";
+        private string _Provider = "openai";
+        private string _Model = "";
+        private string _Auth = "default";
+        private List<string> _Headers = new List<string>();
+        private List<string> _HeaderEnv = new List<string>();
+        private List<string> _HarnessArgs = new List<string>();
+        private List<string> _HarnessEnv = new List<string>();
+        private List<string> _CommandArgs = new List<string>();
+        private string _CommandInput = "stdin";
+        private string _CommandOutput = "text";
+
         /// <summary>
         /// api, harness or command. Default api.
+        /// Null becomes the default.
         /// </summary>
-        public string Access { get; set; } = "api";
+        public string Access
+        {
+            get { return _Access; }
+            set { _Access = value ?? "api"; }
+        }
 
         /// <summary>
         /// openai, anthropic or gemini. Default openai.
+        /// Null becomes the default.
         /// </summary>
-        public string Provider { get; set; } = "openai";
+        public string Provider
+        {
+            get { return _Provider; }
+            set { _Provider = value ?? "openai"; }
+        }
 
         /// <summary>
         /// Base URL, or null for the provider default.
@@ -24,8 +48,13 @@ namespace Waffle.Subjects
 
         /// <summary>
         /// Model name.
+        /// Null becomes the default.
         /// </summary>
-        public string Model { get; set; } = "";
+        public string Model
+        {
+            get { return _Model; }
+            set { _Model = value ?? ""; }
+        }
 
         /// <summary>
         /// Environment variable holding the API key.
@@ -39,8 +68,13 @@ namespace Waffle.Subjects
 
         /// <summary>
         /// default, bearer, header, query or none.
+        /// Null becomes the default.
         /// </summary>
-        public string Auth { get; set; } = "default";
+        public string Auth
+        {
+            get { return _Auth; }
+            set { _Auth = value ?? "default"; }
+        }
 
         /// <summary>
         /// Header name for header auth.
@@ -49,13 +83,23 @@ namespace Waffle.Subjects
 
         /// <summary>
         /// Extra headers as "Name: value" (literal values, not saved in profiles).
+        /// Null becomes the default.
         /// </summary>
-        public List<string> Headers { get; set; } = new List<string>();
+        public List<string> Headers
+        {
+            get { return _Headers; }
+            set { _Headers = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Extra headers as "Name=ENV_VAR".
+        /// Null becomes the default.
         /// </summary>
-        public List<string> HeaderEnv { get; set; } = new List<string>();
+        public List<string> HeaderEnv
+        {
+            get { return _HeaderEnv; }
+            set { _HeaderEnv = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Per-request timeout in seconds. Default 300.
@@ -74,8 +118,13 @@ namespace Waffle.Subjects
 
         /// <summary>
         /// Extra harness arguments.
+        /// Null becomes the default.
         /// </summary>
-        public List<string> HarnessArgs { get; set; } = new List<string>();
+        public List<string> HarnessArgs
+        {
+            get { return _HarnessArgs; }
+            set { _HarnessArgs = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Harness config folder.
@@ -89,8 +138,13 @@ namespace Waffle.Subjects
 
         /// <summary>
         /// Harness environment as "NAME=ENV_VAR".
+        /// Null becomes the default.
         /// </summary>
-        public List<string> HarnessEnv { get; set; } = new List<string>();
+        public List<string> HarnessEnv
+        {
+            get { return _HarnessEnv; }
+            set { _HarnessEnv = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Harness episode timeout in seconds. Default 900.
@@ -104,18 +158,33 @@ namespace Waffle.Subjects
 
         /// <summary>
         /// Command arguments.
+        /// Null becomes the default.
         /// </summary>
-        public List<string> CommandArgs { get; set; } = new List<string>();
+        public List<string> CommandArgs
+        {
+            get { return _CommandArgs; }
+            set { _CommandArgs = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// stdin, file or arg.
+        /// Null becomes the default.
         /// </summary>
-        public string CommandInput { get; set; } = "stdin";
+        public string CommandInput
+        {
+            get { return _CommandInput; }
+            set { _CommandInput = value ?? "stdin"; }
+        }
 
         /// <summary>
         /// text or json.
+        /// Null becomes the default.
         /// </summary>
-        public string CommandOutput { get; set; } = "text";
+        public string CommandOutput
+        {
+            get { return _CommandOutput; }
+            set { _CommandOutput = value ?? "text"; }
+        }
 
         /// <summary>
         /// Dotted path into JSON output.
@@ -126,6 +195,12 @@ namespace Waffle.Subjects
         /// False to never offer tools (tool mode off).
         /// </summary>
         public bool EnableTools { get; set; } = true;
+
+        /// <summary>
+        /// HTTP transport for API access, or null for the shared one. Not serialized.
+        /// </summary>
+        [JsonIgnore]
+        public IHttpTransport? Transport { get; set; }
 
         /// <summary>
         /// A copy that shares no lists with this spec.

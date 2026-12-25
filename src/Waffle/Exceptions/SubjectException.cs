@@ -1,6 +1,7 @@
 namespace Waffle.Exceptions
 {
     using System;
+    using Waffle.Subjects;
 
     /// <summary>
     /// Thrown when a subject (or judge) request fails. Transient failures are retried by the scheduler.
@@ -21,6 +22,16 @@ namespace Waffle.Exceptions
         /// Delay the server asked for before retrying (Retry-After), or null.
         /// </summary>
         public TimeSpan? RetryAfter { get; }
+
+        /// <summary>
+        /// Why the request failed.
+        /// </summary>
+        public SubjectFailureEnum Failure { get; set; } = SubjectFailureEnum.Unknown;
+
+        /// <summary>
+        /// Measurements of the failed attempt, or null when the subject does not measure.
+        /// </summary>
+        public SubjectExchange? Exchange { get; set; }
 
         /// <summary>
         /// Instantiate the exception.

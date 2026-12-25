@@ -111,6 +111,7 @@ namespace Waffle.Subjects
             o.AuthHeader = spec.AuthHeader;
             o.TimeoutSeconds = spec.TimeoutSeconds;
             o.EnableTools = spec.EnableTools;
+            o.Transport = spec.Transport;
             if (o.AuthMode == AuthModeEnum.Header && String.IsNullOrWhiteSpace(spec.AuthHeader))
                 throw new WaffleConfigurationException("Header authentication needs an auth header name.");
 

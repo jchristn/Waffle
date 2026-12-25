@@ -10,11 +10,12 @@ namespace Waffle.Subjects.Api
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Subjects;
+    using Waffle.Subjects.Api.Streaming;
 
     /// <summary>
     /// Subject reached through the Anthropic Messages wire format. Tool results are sent as tool_result blocks in a
     /// user message; a reasoning effort enables extended thinking with a token budget (low 1024, medium 4096,
-    /// high 16000). Responses are not streamed. Thread safe.
+    /// high 16000). Thread safe.
     /// </summary>
     public class AnthropicSubject : ApiSubjectBase
     {
@@ -36,6 +37,18 @@ namespace Waffle.Subjects.Api
         /// <returns>JSON body.</returns>
         /// <exception cref="ArgumentNullException">Request is null.</exception>
         public string BuildBody(SubjectRequest request)
+        {
+            return BuildBody(request, false);
+        }
+
+        /// <summary>
+        /// Build the JSON request body for a request.
+        /// </summary>
+        /// <param name="request">Request. Not null.</param>
+        /// <param name="stream">Whether to ask for a streamed response.</param>
+        /// <returns>JSON body.</returns>
+        /// <exception cref="ArgumentNullException">Request is null.</exception>
+        public string BuildBody(SubjectRequest request, bool stream)
         {
             ValidateRequest(request);
             SamplingSettings s = request.Sampling ?? new SamplingSettings();
@@ -135,6 +148,7 @@ namespace Waffle.Subjects.Api
                 if (s.Temperature != null) body["temperature"] = s.Temperature.Value;
                 if (s.TopP != null) body["top_p"] = s.TopP.Value;
             }
+            if (stream) body["stream"] = true;
             return body.ToJsonString();
         }
 
@@ -148,14 +162,9 @@ namespace Waffle.Subjects.Api
         public override async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
         {
             ValidateRequest(request);
-            string body = BuildBody(request);
-            Dictionary<string, string> headers = new Dictionary<string, string>
+            using (ApiExchange exchange = await ModelCallAsync(request, stream => new ApiCall { Url = BaseUrl + "/messages", Body = BuildBody(request, stream) }, () => new AnthropicStreamAssembler(), token).ConfigureAwait(false))
             {
-                { "anthropic-version", Options.AnthropicVersion ?? "2023-06-01" }
-            };
-            using (JsonDocument doc = await PostJsonAsync(BaseUrl + "/messages", body, headers, token).ConfigureAwait(false))
-            {
-                return Parse(doc.RootElement);
+                return Read(exchange, Parse);
             }
         }
 
@@ -177,7 +186,13 @@ namespace Waffle.Subjects.Api
             ret.FinishReason = ApiJson.GetString(root, "stop_reason");
             JsonElement usage = ApiJson.Get(root, "usage");
             if (usage.ValueKind == JsonValueKind.Object)
-                ret.Usage = new TokenUsage { InputTokens = ApiJson.GetLong(usage, "input_tokens"), OutputTokens = ApiJson.GetLong(usage, "output_tokens") };
+                ret.Usage = new TokenUsage
+                {
+                    InputTokens = ApiJson.GetLong(usage, "input_tokens"),
+                    OutputTokens = ApiJson.GetLong(usage, "output_tokens"),
+                    CachedInputTokens = ApiJson.GetLongOrNull(usage, "cache_read_input_tokens"),
+                    CacheWriteTokens = ApiJson.GetLongOrNull(usage, "cache_creation_input_tokens")
+                };
             JsonElement content = ApiJson.Get(root, "content");
             if (content.ValueKind != JsonValueKind.Array)
                 throw new SubjectException("anthropic response has no content array.", null, false);
@@ -189,6 +204,11 @@ namespace Waffle.Subjects.Api
                 if (type == "text")
                 {
                     texts.Add(ApiJson.GetString(block, "text") ?? "");
+                }
+                else if (type == "thinking")
+                {
+                    string? thinking = ApiJson.GetString(block, "thinking");
+                    if (!String.IsNullOrEmpty(thinking)) ret.Reasoning = (ret.Reasoning ?? "") + thinking;
                 }
                 else if (type == "tool_use")
                 {

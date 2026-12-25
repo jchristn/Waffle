@@ -11,15 +11,14 @@ namespace Waffle.Subjects.Api
     using System.Threading.Tasks;
     using Waffle.Cases;
     using Waffle.Subjects;
+    using Waffle.Subjects.Api.Streaming;
 
     /// <summary>
     /// Subject reached through the OpenAI Chat Completions wire format (OpenAI, Ollama, vLLM, LM Studio, llama.cpp server, OpenRouter, Azure).
-    /// Responses are not streamed. Thread safe.
+    /// Thread safe.
     /// </summary>
     public class OpenAiCompatibleSubject : ApiSubjectBase
     {
-        private static readonly HttpClient _ProbeHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-
         /// <summary>
         /// Instantiate the subject.
         /// </summary>
@@ -38,6 +37,18 @@ namespace Waffle.Subjects.Api
         /// <returns>JSON body.</returns>
         /// <exception cref="ArgumentNullException">Request is null.</exception>
         public string BuildBody(SubjectRequest request)
+        {
+            return BuildBody(request, false);
+        }
+
+        /// <summary>
+        /// Build the JSON request body for a request.
+        /// </summary>
+        /// <param name="request">Request. Not null.</param>
+        /// <param name="stream">Whether to ask for a streamed response.</param>
+        /// <returns>JSON body.</returns>
+        /// <exception cref="ArgumentNullException">Request is null.</exception>
+        public string BuildBody(SubjectRequest request, bool stream)
         {
             ValidateRequest(request);
             JsonObject body = new JsonObject();
@@ -126,7 +137,14 @@ namespace Waffle.Subjects.Api
             if (s.MaxTokens != null) body["max_tokens"] = s.MaxTokens.Value;
             if (s.Seed != null) body["seed"] = s.Seed.Value;
             if (!String.IsNullOrEmpty(s.ReasoningEffort)) body["reasoning_effort"] = s.ReasoningEffort;
-            body["stream"] = false;
+            body["stream"] = stream;
+            if (stream)
+            {
+                // Without this the usage of a streamed response is not reported.
+                JsonObject options = new JsonObject();
+                options["include_usage"] = true;
+                body["stream_options"] = options;
+            }
             return body.ToJsonString();
         }
 
@@ -134,10 +152,9 @@ namespace Waffle.Subjects.Api
         public override async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
         {
             ValidateRequest(request);
-            string body = BuildBody(request);
-            using (JsonDocument doc = await PostJsonAsync(BaseUrl + "/chat/completions", body, null, token).ConfigureAwait(false))
+            using (ApiExchange exchange = await ModelCallAsync(request, stream => new ApiCall { Url = BaseUrl + "/chat/completions", Body = BuildBody(request, stream) }, () => new OpenAiStreamAssembler(), token).ConfigureAwait(false))
             {
-                return Parse(doc.RootElement);
+                return Read(exchange, Parse);
             }
         }
 
@@ -154,11 +171,16 @@ namespace Waffle.Subjects.Api
                 string showUrl = baseUri.GetLeftPart(UriPartial.Authority) + "/api/show";
                 JsonObject req = new JsonObject();
                 req["model"] = Options.Model;
+                using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
                 using (StringContent content = new StringContent(req.ToJsonString(), new UTF8Encoding(false), "application/json"))
-                using (HttpResponseMessage resp = await _ProbeHttp.PostAsync(showUrl, content, token).ConfigureAwait(false))
                 {
-                    if (!resp.IsSuccessStatusCode) return null;
-                    string text = await resp.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                    timeout.CancelAfter(TimeSpan.FromSeconds(10));
+                    string text;
+                    using (HttpResponseMessage resp = await Http.PostAsync(showUrl, content, timeout.Token).ConfigureAwait(false))
+                    {
+                        if (!resp.IsSuccessStatusCode) return null;
+                        text = await resp.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+                    }
                     using (JsonDocument doc = JsonDocument.Parse(text))
                     {
                         JsonElement info = ApiJson.Get(doc.RootElement, "model_info");
@@ -201,7 +223,13 @@ namespace Waffle.Subjects.Api
             ret.ServedModel = ApiJson.GetString(root, "model");
             JsonElement usage = ApiJson.Get(root, "usage");
             if (usage.ValueKind == JsonValueKind.Object)
-                ret.Usage = new TokenUsage { InputTokens = ApiJson.GetLong(usage, "prompt_tokens"), OutputTokens = ApiJson.GetLong(usage, "completion_tokens") };
+                ret.Usage = new TokenUsage
+                {
+                    InputTokens = ApiJson.GetLong(usage, "prompt_tokens"),
+                    OutputTokens = ApiJson.GetLong(usage, "completion_tokens"),
+                    CachedInputTokens = ApiJson.GetLongOrNull(ApiJson.Get(usage, "prompt_tokens_details"), "cached_tokens"),
+                    ReasoningTokens = ApiJson.GetLongOrNull(ApiJson.Get(usage, "completion_tokens_details"), "reasoning_tokens")
+                };
 
             JsonElement choices = ApiJson.Get(root, "choices");
             if (choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() < 1)
@@ -210,6 +238,7 @@ namespace Waffle.Subjects.Api
             ret.FinishReason = ApiJson.GetString(choice, "finish_reason");
             JsonElement message = ApiJson.Get(choice, "message");
             ret.Content = ApiJson.GetString(message, "content") ?? "";
+            ret.Reasoning = ApiJson.GetString(message, "reasoning_content") ?? ApiJson.GetString(message, "reasoning");
             JsonElement calls = ApiJson.Get(message, "tool_calls");
             if (calls.ValueKind == JsonValueKind.Array)
             {

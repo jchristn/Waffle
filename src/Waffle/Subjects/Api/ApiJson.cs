@@ -40,6 +40,19 @@ namespace Waffle.Subjects.Api
         }
 
         /// <summary>
+        /// Read an integer property.
+        /// </summary>
+        /// <param name="element">Object.</param>
+        /// <param name="name">Property name.</param>
+        /// <returns>Value, or null when it is missing or not an integer.</returns>
+        public static long? GetLongOrNull(JsonElement element, string name)
+        {
+            JsonElement value = Get(element, name);
+            long ret;
+            return value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out ret) ? ret : (long?)null;
+        }
+
+        /// <summary>
         /// Get a child property of an object, or an undefined element.
         /// </summary>
         /// <param name="element">Object element.</param>

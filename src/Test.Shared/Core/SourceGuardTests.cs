@@ -72,12 +72,46 @@ namespace Test.Shared.Core
                     if (bad.Count > 0) throw new InvalidOperationException("Usings outside the namespace: " + String.Join(", ", bad.Take(20)));
                     return Task.CompletedTask;
                 }, null, skip),
+                new TestCaseDescriptor(_Suite, "GuardedProperties", "Properties in src/Waffle check for null and range; the 0.1.0 exceptions only shrink", ct =>
+                {
+                    HashSet<string> known = new HashSet<string>(File.ReadAllLines(Path.Combine(root!, "src", "Test.Shared", "Data", "unguarded-properties.txt")).Where(l => l.Length > 0), StringComparer.Ordinal);
+                    HashSet<string> found = UnguardedProperties(Path.Combine(root!, "src", "Waffle"));
+                    List<string> added = found.Except(known).OrderBy(f => f, StringComparer.Ordinal).ToList();
+                    List<string> stale = known.Except(found).OrderBy(f => f, StringComparer.Ordinal).ToList();
+                    if (added.Count > 0) throw new InvalidOperationException("Use a backing field with a null, range or clamp check (Guard): " + String.Join(", ", added.Take(20)));
+                    if (stale.Count > 0) throw new InvalidOperationException("Now guarded; remove from Data/unguarded-properties.txt: " + String.Join(", ", stale.Take(20)));
+                    return Task.CompletedTask;
+                }, null, skip),
                 new TestCaseDescriptor(_Suite, "NoGetHashCodeForSeeds", "Generators and hashing never use string.GetHashCode", ct =>
                 {
                     Scan(Path.Combine(root!, "src", "Waffle"), "*.cs", (file, line, text) => text.Contains(".GetHashCode()", StringComparison.Ordinal) ? "GetHashCode" : null);
                     return Task.CompletedTask;
                 }, null, skip)
             });
+        }
+
+        private static HashSet<string> UnguardedProperties(string dir)
+        {
+            // Numbers need a range and non-nullable references need a null check. Booleans, dates, enums and optional
+            // references have no invalid value that a setter could catch.
+            Regex property = new Regex(@"^\s+(?:public|internal|protected)(?: static| virtual| override| required)* ([\w<>?,\. \[\]]+?) (\w+) \{ get; set; \}", RegexOptions.CultureInvariant);
+            string[] numbers = new string[] { "int", "long", "double", "decimal", "float", "short", "byte", "TimeSpan" };
+            HashSet<string> ret = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            {
+                string rel = Path.GetRelativePath(dir, file).Replace('\\', '/');
+                if (rel.StartsWith("bin/", StringComparison.Ordinal) || rel.StartsWith("obj/", StringComparison.Ordinal)) continue;
+                foreach (string line in File.ReadAllLines(file))
+                {
+                    Match m = property.Match(line);
+                    if (!m.Success) continue;
+                    string type = m.Groups[1].Value;
+                    bool number = numbers.Contains(type.TrimEnd('?'));
+                    if (!number && (type.EndsWith('?') || type == "bool" || type == "DateTime" || type.EndsWith("Enum", StringComparison.Ordinal))) continue;
+                    ret.Add(rel + ":" + m.Groups[2].Value);
+                }
+            }
+            return ret;
         }
 
         private static IEnumerable<string> SourceFiles(string root, string pattern)

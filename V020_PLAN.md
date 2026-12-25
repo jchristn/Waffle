@@ -2,7 +2,7 @@
 
 Waffle 0.1.0 is a library and a command line tool that scores how a model or agent behaves. Version 0.2.0 (alpha) adds the evaluation capabilities that today exist only in Armada, a run configuration that reaches every step, telemetry for every request and check, and a server with a dashboard, a REST API and an MCP API.
 
-Status: planned, nothing implemented. Baseline: commit `778e224`, `Waffle.Eval` 0.1.0 on NuGet.org.
+Status: phases 0 to 2 in progress on `feature/v0.2.0`. Baseline: commit `778e224`, `Waffle.Eval` 0.1.0 on NuGet.org.
 
 ## Contents
 
@@ -893,10 +893,15 @@ A simulated user session follows `SIMULATED_USER_TESTING.md` before release, cov
 
 Each phase ends with a warning-free build, passing tests and documentation for what it added. Check a box only when its exit test has run.
 
+Every settable property that can hold an invalid value checks for null and range in its setter. Configuration out of range throws; measurements and reported counts are clamped. The `GuardedProperties` source guard fails on a new unguarded property. Properties shipped unguarded in 0.1.0 are listed in `src/Test.Shared/Data/unguarded-properties.txt`.
+
+- [ ] Guard the properties on that list until it is empty (536 at the start).
+
 ### Phase 0: foundations
 
 - [ ] Set version 0.2.0 and add the changelog section.
-- [ ] Turn on package validation against 0.1.0 and save 0.1.0 reports as fixtures.
+- [x] Save reports made by the published 0.1.0 package as fixtures, and compare hashes, cases and scores with them.
+- [ ] Turn on package validation against 0.1.0.
 - [ ] Test Watson 8, Voltaic and Radiant together; confirm the runner's WebSocket client under AOT.
 - [ ] Write the profile, telemetry, pack and report 1.1 schemas.
 - [ ] Create `Test.Consumer` against a locally packed package.
