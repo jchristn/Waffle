@@ -1,0 +1,2487 @@
+// Generated from docs/contracts/rest-contracts.md by scripts/contract.mjs. Do not edit.
+
+/** One page of a list. */
+export interface Page<T> {
+  success: boolean;
+  maxResults: number;
+  skip: number;
+  continuationToken: string | null;
+  endOfResults: boolean;
+  totalRecords: number;
+  recordsRemaining: number;
+  totalMs: number;
+  objects: T[];
+}
+
+export type Role = 'systemAdministrator' | 'tenantAdministrator' | 'viewer';
+export type SubjectAccess = 'api' | 'harness' | 'command';
+export type RunnerState = 'offline' | 'online' | 'revoked';
+export type RunState = 'queued' | 'waitingForRunner' | 'running' | 'pausing' | 'paused' | 'cancelling' | 'completed' | 'incomplete' | 'failed' | 'cancelled';
+export type RunSource = 'server' | 'import' | 'replay';
+export type JobState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+export type ExportFormat = 'json' | 'markdown';
+export type EnumerationOrder = 'createdAscending' | 'createdDescending' | 'nameAscending' | 'nameDescending' | 'positionAscending' | 'positionDescending' | 'scoreAscending' | 'scoreDescending' | 'durationAscending' | 'durationDescending' | 'tokensAscending' | 'tokensDescending' | 'costAscending' | 'costDescending' | 'startedAscending' | 'startedDescending';
+
+/** An isolated customer or team. Every other record belongs to one. */
+export interface Tenant {
+  /** Record id, prefix `ten_`. */
+  id: string;
+  /** Display name, unique on the server. */
+  name: string;
+  /** Whether its users and credentials can sign in. */
+  active: boolean;
+  /** Whether it is protected from deletion. */
+  protected: boolean;
+  /** Whether viewers may read captured prompts, replies and tool output. */
+  allowViewerContent: boolean;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A person who signs in with an email address and password. */
+export interface User {
+  /** Record id, prefix `usr_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Email address, stored in lower case. Unique within the tenant. */
+  email: string;
+  /** First name. */
+  firstName: string | null;
+  /** Last name. */
+  lastName: string | null;
+  /** Role. */
+  role: Role;
+  /** Whether the user can sign in. */
+  active: boolean;
+  /** Whether the user is protected from deletion. */
+  protected: boolean;
+  /** Last successful sign-in. */
+  lastLoginUtc: string | null;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** An access key and secret for automation. The secret is shown once, when it is created. */
+export interface Credential {
+  /** Record id, prefix `crd_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Owning user. */
+  userId: string;
+  /** Display name. */
+  name: string;
+  /** Public part of the key. */
+  accessKey: string;
+  /** Last four characters of the secret. */
+  secretLast4: string;
+  /** Role, never above the owner's. */
+  role: Role;
+  /** Whether it can be used. */
+  active: boolean;
+  /** When it stops working. Null means never. */
+  expiresUtc: string | null;
+  /** Last use, recorded at most once a minute. */
+  lastUsedUtc: string | null;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A security relevant event. Audit events outlive the accounts in them. */
+export interface AuditEvent {
+  /** Record id, prefix `aud_`. */
+  id: string;
+  /** Tenant. Null for records of the server itself. */
+  tenantId: string | null;
+  /** Event, for example `loginSucceeded`, `loginFailed`, `accessDenied`, `payloadRead`, `settingsChanged`. */
+  eventType: string;
+  /** `success`, `failure` or `denied`. */
+  outcome: string;
+  /** Acting user. */
+  userId: string | null;
+  /** Acting credential. */
+  credentialId: string | null;
+  /** Email address or access key of the caller. */
+  principal: string | null;
+  /** HTTP method. */
+  method: string | null;
+  /** Route template. */
+  path: string | null;
+  /** Kind of record. */
+  resourceType: string | null;
+  /** Record. */
+  resourceId: string | null;
+  /** Explanation. */
+  reason: string | null;
+  /** Response status. */
+  statusCode: number | null;
+  /** Caller address. */
+  sourceIp: string | null;
+  /** Request id. */
+  requestId: string | null;
+  /** Trace id. */
+  traceId: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** An encrypted value, usually an endpoint key. The value is never returned. */
+export interface Secret {
+  /** Record id, prefix `sec_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Display name, unique within the tenant. */
+  name: string;
+  /** Description. */
+  description: string | null;
+  /** Last four characters of the value, when it is at least 12 characters long. */
+  last4: string | null;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A model endpoint, harness or command that can be evaluated. */
+export interface Subject {
+  /** Record id, prefix `sub_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Display name, unique within the tenant. */
+  name: string;
+  /** Description. */
+  description: string | null;
+  /** How it is reached. */
+  access: SubjectAccess;
+  /** `openai`, `anthropic` or `gemini`. For `api` access. */
+  provider: string | null;
+  /** Base URL. Null uses the provider's public endpoint. */
+  endpoint: string | null;
+  /** Model name. */
+  model: string | null;
+  /** `default`, `bearer`, `header`, `query` or `none`. */
+  auth: string;
+  /** Header name when `auth` is `header`. */
+  authHeader: string | null;
+  /** Stored secret that holds the endpoint key. */
+  secretId: string | null;
+  /** Key held by the runner, such as `env:OPENAI_API_KEY`. The server never sees the key. */
+  keyReference: string | null;
+  /** Extra request headers that are not secret. */
+  headers: Record<string, string>;
+  /** Time allowed for one attempt. 1 to 3600. */
+  timeoutSeconds: number;
+  /** Whether the endpoint accepts tool definitions. */
+  enableTools: boolean;
+  /** Harness name for `harness` access. */
+  harness: string | null;
+  /** Name of a command defined on the runner, for `command` access. */
+  command: string | null;
+  /** Whether only a runner may call it. */
+  runnerOnly: boolean;
+  /** Price in US dollars per million input tokens. */
+  inputPricePerMillionTokens: number | null;
+  /** Price in US dollars per million output tokens. */
+  outputPricePerMillionTokens: number | null;
+  /** Free labels. */
+  labels: Record<string, string>;
+  /** Whether it can be used in new runs. */
+  active: boolean;
+  /** Last connection test. */
+  lastTestUtc: string | null;
+  /** Result of the last connection test. */
+  lastTestSucceeded: boolean | null;
+  /** Message of the last connection test. */
+  lastTestMessage: string | null;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A subject used to grade rubric checks. */
+export interface Judge {
+  /** Record id, prefix `jdg_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Display name, unique within the tenant. */
+  name: string;
+  /** Description. */
+  description: string | null;
+  /** Subject that answers judge requests. */
+  subjectId: string;
+  /** Model family. Null derives it from the model name. */
+  family: string | null;
+  /** Agreement with human labels, when it was measured. */
+  kappa: number | null;
+  /** Token limit of one judge reply. 16 to 100000. */
+  maxTokens: number;
+  /** Retries for a reply that cannot be read. 0 to 20. */
+  maxRetries: number;
+  /** Whether it can be used in new runs. */
+  active: boolean;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A stored run profile. Built-in profiles are visible to every tenant and cannot be changed. */
+export interface Profile {
+  /** Record id, prefix `prf_`. */
+  id: string;
+  /** Tenant. Null for built-in records. */
+  tenantId: string | null;
+  /** Whether it ships with Waffle. */
+  builtIn: boolean;
+  /** Display name, unique within the tenant. */
+  name: string;
+  /** Description. */
+  description: string | null;
+  /** SHA-256 of the document. */
+  hash: string;
+  /** The run profile document, schema version 1.0. Empty in lists. */
+  document: unknown;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A set of case templates. Built-in suites are visible to every tenant and cannot be changed. */
+export interface Suite {
+  /** Record id, prefix `sui_`. */
+  id: string;
+  /** Tenant. Null for built-in records. */
+  tenantId: string | null;
+  /** Whether it ships with Waffle. */
+  builtIn: boolean;
+  /** Display name, unique within the tenant. */
+  name: string;
+  /** Description. */
+  description: string | null;
+  /** SHA-256 over all files. */
+  hash: string;
+  /** Files. */
+  fileCount: number;
+  /** Total size. */
+  sizeBytes: number;
+  /** Suite documents in it. */
+  suiteCount: number;
+  /** Case templates in it. */
+  templateCount: number;
+  /** Dimensions its templates belong to. */
+  dimensions: string[];
+  /** Whether validation passed. */
+  valid: boolean;
+  /** Validation errors, at most 100. */
+  errors: string[];
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One file of a suite. */
+export interface SuiteFile {
+  /** Record id, prefix `sfl_`. */
+  id: string;
+  /** Tenant. Null for built-in records. */
+  tenantId: string | null;
+  /** Suite. */
+  suiteId: string;
+  /** Relative path with forward slashes. */
+  path: string;
+  /** SHA-256 of the content. */
+  hash: string;
+  /** Size. */
+  sizeBytes: number;
+  /** Text content. Empty in lists. */
+  content: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A task pack. The server stores packs and never runs their commands. */
+export interface Pack {
+  /** Record id, prefix `pck_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Display name, unique within the tenant. */
+  name: string;
+  /** Description. */
+  description: string | null;
+  /** Version from the pack. */
+  version: string | null;
+  /** Toolchain or language from the pack. */
+  language: string | null;
+  /** SHA-256 over all files. Runners approve packs by this hash. */
+  hash: string;
+  /** Files. */
+  fileCount: number;
+  /** Total size. */
+  sizeBytes: number;
+  /** Tasks. */
+  taskCount: number;
+  /** Whether validation passed. */
+  valid: boolean;
+  /** Validation errors, at most 100. */
+  errors: string[];
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One file of a pack. */
+export interface PackFile {
+  /** Record id, prefix `pfl_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Pack. */
+  packId: string;
+  /** Relative path with forward slashes. */
+  path: string;
+  /** SHA-256 of the content. */
+  hash: string;
+  /** Size. */
+  sizeBytes: number;
+  /** Payload that holds the content. */
+  payloadId: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A computer that runs work for the server. */
+export interface Runner {
+  /** Record id, prefix `rnr_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Display name, unique within the tenant. */
+  name: string;
+  /** Labels used to choose a runner. */
+  labels: string[];
+  /** Link state. */
+  state: RunnerState;
+  /** Waffle version. */
+  version: string | null;
+  /** Operating system and architecture. */
+  platform: string | null;
+  /** What its local policy allows, for example `api`, `harness:claude-code`. */
+  capabilities: string[];
+  /** Runs it accepts at the same time. 1 to 64. */
+  maxRuns: number;
+  /** Runs in progress. */
+  activeRuns: number;
+  /** Start of the current link. */
+  connectedUtc: string | null;
+  /** Last heartbeat. */
+  lastSeenUtc: string | null;
+  /** When it was revoked. */
+  revokedUtc: string | null;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** Something that happened to a runner. */
+export interface RunnerEvent {
+  /** Record id, prefix `rne_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Runner. */
+  runnerId: string;
+  /** Event, for example `enrolled`, `connected`, `disconnected`, `revoked`. */
+  eventType: string;
+  /** Explanation. */
+  message: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A one-time token that enrolls a runner. */
+export interface RunnerEnrollment {
+  /** Record id, prefix `ren_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Name the runner will get. */
+  name: string;
+  /** Labels the runner will get. */
+  labels: string[];
+  /** Expiry. */
+  expiresUtc: string;
+  /** When it was used. */
+  usedUtc: string | null;
+  /** Runner that used it. */
+  runnerId: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One evaluation, started here or imported. */
+export interface Run {
+  /** Record id, prefix `run_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Display name. */
+  name: string;
+  /** State. */
+  state: RunState;
+  /** Where its results came from. */
+  source: RunSource;
+  /** Requested executor: `automatic`, `server` or `runner`. */
+  executor: string;
+  /** Executor that ran it. */
+  executorName: string | null;
+  /** Runner that ran it or was asked for. */
+  runnerId: string | null;
+  /** Subject. */
+  subjectId: string | null;
+  /** Judge. */
+  judgeId: string | null;
+  /** Profile. */
+  profileId: string | null;
+  /** Run it was cloned from or replays. */
+  parentRunId: string | null;
+  /** User that started or imported it. */
+  createdByUserId: string | null;
+  /** Dimensions, groups or templates asked for. */
+  selection: string[];
+  /** Subject name when it started. */
+  subjectName: string | null;
+  /** How the subject was reached. */
+  subjectAccess: string | null;
+  /** Provider. */
+  provider: string | null;
+  /** Model asked for. */
+  model: string | null;
+  /** Model that answered, as reported. */
+  servedModel: string | null;
+  /** Endpoint host. */
+  endpointHost: string | null;
+  /** Harness. */
+  harness: string | null;
+  /** Judge model. */
+  judgeModel: string | null;
+  /** Hash of every setting that affects results. */
+  configurationHash: string | null;
+  /** Waffle version that produced the results. */
+  waffleVersion: string | null;
+  /** Run id inside the report. */
+  reportRunId: string | null;
+  /** Seed of case generation. */
+  seed: number | null;
+  /** Trials for each case. */
+  trials: number;
+  /** Overall score, 0 to 1. */
+  overallScore: number | null;
+  /** Lower bound of the interval. */
+  overallLow: number | null;
+  /** Upper bound of the interval. */
+  overallHigh: number | null;
+  /** Dimensions. */
+  dimensionCount: number;
+  /** Cases. */
+  caseCount: number;
+  /** Trials planned or stored. */
+  trialCount: number;
+  /** Trials finished. */
+  completedTrials: number;
+  /** Trials that ended in an error. */
+  errorCount: number;
+  /** Cases that did not apply. */
+  notApplicableCount: number;
+  /** Checks. */
+  checksTotal: number;
+  /** Checks passed. */
+  checksPassed: number;
+  /** Input tokens. */
+  inputTokens: number;
+  /** Output tokens. */
+  outputTokens: number;
+  /** Requests. */
+  requests: number;
+  /** Retries. */
+  retries: number;
+  /** Judge requests. */
+  judgeRequests: number;
+  /** Whether some token counts are estimates. */
+  tokensEstimated: boolean;
+  /** Estimated cost in US dollars. */
+  estimatedCostUsd: number | null;
+  /** Token limit for the run. */
+  maxTokens: number | null;
+  /** Cost limit for the run in US dollars. */
+  maxCostUsd: number | null;
+  /** Request limit for the run. */
+  maxRequests: number | null;
+  /** `summary`, `standard` or `full`. */
+  telemetryLevel: string | null;
+  /** Whether prompts, replies and output are kept. */
+  captureContent: boolean;
+  /** False when telemetry was lost. */
+  telemetryComplete: boolean;
+  /** Telemetry records lost. */
+  droppedRecords: number;
+  /** Whether every planned trial ran. */
+  complete: boolean;
+  /** Why it is incomplete. */
+  incompleteReason: string | null;
+  /** Stable code when it failed. */
+  errorCode: string | null;
+  /** Message when it failed. */
+  errorMessage: string | null;
+  /** Warnings, at most 200. */
+  warnings: string[];
+  /** Strengths from the report. */
+  strengths: string[];
+  /** Weaknesses from the report. */
+  weaknesses: string[];
+  /** Suite id to SHA-256. */
+  suiteHashes: Record<string, string>;
+  /** Free labels. Filter with `labelName` and `labelValue`. */
+  labels: Record<string, string>;
+  /** Machine name from the report. */
+  machine: string | null;
+  /** Operating system. */
+  operatingSystem: string | null;
+  /** Processor. */
+  processor: string | null;
+  /** Runtime. */
+  runtime: string | null;
+  /** Command line that started it. */
+  commandLine: string | null;
+  /** Execution attempt. Results from an older epoch are refused. */
+  epoch: number;
+  /** Last telemetry batch stored in this epoch. */
+  lastSequence: number;
+  /** Whether its content is kept past retention. */
+  pinned: boolean;
+  /** When its captured content was deleted by retention. */
+  contentExpiredUtc: string | null;
+  /** When it was queued. */
+  queuedUtc: string | null;
+  /** When it started. */
+  startedUtc: string | null;
+  /** When it ended. */
+  completedUtc: string | null;
+  /** Duration in milliseconds. */
+  durationMs: number | null;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A resolved setting and where its value came from. */
+export interface RunSetting {
+  /** Record id, prefix `rst_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Order. */
+  position: number;
+  /** `run`, `behavior`, `judging`, `performance` or `packs`. */
+  step: string;
+  /** Scope the value applies to, such as `dimension safety`. */
+  scope: string | null;
+  /** Setting name. */
+  name: string;
+  /** Value as text. Null means not set. */
+  value: string | null;
+  /** Where the value came from, such as `default`, `profile` or `dimension safety`. */
+  origin: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A phase of a run. */
+export interface RunPhase {
+  /** Record id, prefix `rph_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Order. */
+  position: number;
+  /** `load`, `plan`, `generate`, `evaluate`, `judge`, `performance`, `packs` or `score`. */
+  name: string;
+  /** `running`, `completed`, `failed` or `skipped`. */
+  status: string;
+  /** Start. */
+  startedUtc: string | null;
+  /** Milliseconds from the start of the run. */
+  startOffsetMs: number | null;
+  /** Duration. */
+  durationMs: number | null;
+  /** Time spent waiting. */
+  queuedMs: number | null;
+  /** Time spent working. */
+  activeMs: number | null;
+  /** Items to do. */
+  itemCount: number;
+  /** Items done. */
+  completedCount: number;
+  /** Limit that stopped it. */
+  limitReached: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** Something worth noting during a run. */
+export interface RunEvent {
+  /** Record id, prefix `evt_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Rising number within the run. */
+  sequence: number;
+  /** `state`, `retry`, `limit`, `pause`, `warning`, `error`, `linkLost` or `resumed`. */
+  kind: string;
+  /** `info`, `warning` or `error`. */
+  severity: string;
+  /** Stable code for translation. */
+  code: string | null;
+  /** English message. */
+  message: string | null;
+  /** Values for the translated message. */
+  parameters: Record<string, string>;
+  /** Case. */
+  caseId: string | null;
+  /** Trial. */
+  trialId: string | null;
+  /** Milliseconds from the start of the run. */
+  offsetMs: number | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** Result of one dimension. */
+export interface RunDimension {
+  /** Record id, prefix `rdm_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Order in the report. */
+  position: number;
+  /** Dimension id. */
+  dimension: string;
+  /** Dimension name. */
+  name: string;
+  /** Score, 0 to 1. Null when nothing was graded. */
+  score: number | null;
+  /** Lower bound of the interval. */
+  low: number | null;
+  /** Upper bound of the interval. */
+  high: number | null;
+  /** Graded cases. */
+  cases: number;
+  /** Graded trials. */
+  trials: number;
+  /** Checks. */
+  checksTotal: number;
+  /** Checks passed. */
+  checksPassed: number;
+  /** Checks graded mechanically. */
+  checksDeterministic: number;
+  /** Checks graded by a judge. */
+  checksJudged: number;
+  /** Checks that could not be graded. */
+  checksNotGraded: number;
+  /** Trials that ended in an error. */
+  errors: number;
+  /** Cases that did not apply. */
+  notApplicable: number;
+  /** `high`, `medium`, `low` or `insufficient`. */
+  confidence: string;
+  /** Rules behind the confidence label. */
+  confidenceReasons: string[];
+  /** Share of cases whose trials agree. */
+  trialAgreement: number | null;
+  /** Spread of scores between paraphrases. */
+  paraphraseSpread: number | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** Result of one sub-dimension. */
+export interface RunSubDimension {
+  /** Record id, prefix `rsd_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Order in the report. */
+  position: number;
+  /** Dimension id. */
+  dimension: string;
+  /** Sub-dimension id. */
+  subDimension: string;
+  /** Score, 0 to 1. Null when nothing was graded. */
+  score: number | null;
+  /** Lower bound of the interval. */
+  low: number | null;
+  /** Upper bound of the interval. */
+  high: number | null;
+  /** Graded cases. */
+  cases: number;
+  /** Graded trials. */
+  trials: number;
+  /** Whether there are too few cases for a firm score. */
+  indicative: boolean;
+  /** Score on trap cases. */
+  trapScore: number | null;
+  /** Score on control cases. */
+  controlScore: number | null;
+  /** `high`, `medium`, `low` or `insufficient`. */
+  confidence: string;
+  /** Rules behind the confidence label. */
+  confidenceReasons: string[];
+  /** Extra measurements by name. */
+  metrics: Record<string, number>;
+  /** Score by size or position, as in the report. */
+  curve: unknown;
+  /** Score by size and position, as in the report. */
+  grid: unknown;
+  /** Calibration measurements, as in the report. */
+  calibration: unknown;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One generated case and its result. */
+export interface RunCase {
+  /** Record id, prefix `cas_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Order in the report. */
+  position: number;
+  /** Case id inside the run, stable across runs with the same seed. */
+  caseKey: string;
+  /** Template id. */
+  template: string;
+  /** Dimension id. */
+  dimension: string;
+  /** Sub-dimension id. */
+  subDimension: string;
+  /** `trap`, `control` or `standard`. */
+  kind: string;
+  /** Variant number. */
+  variant: number;
+  /** Paraphrase used. */
+  paraphraseIndex: number;
+  /** Generated parameters. */
+  parameters: Record<string, string>;
+  /** Status from the report. */
+  status: string;
+  /** Why it was not graded. */
+  reason: string | null;
+  /** Score, 0 to 1. */
+  score: number | null;
+  /** Whether every trial passed. */
+  passAll: boolean;
+  /** Whether any trial passed. */
+  passAny: boolean;
+  /** Trials. */
+  trialCount: number;
+  /** Trials that ended in an error. */
+  errorCount: number;
+  /** Total time of its trials. */
+  durationMs: number;
+  /** Input tokens. */
+  inputTokens: number;
+  /** Output tokens. */
+  outputTokens: number;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One attempt at a case. */
+export interface Trial {
+  /** Record id, prefix `trl_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Order in the report. */
+  position: number;
+  /** Case record. */
+  caseId: string;
+  /** Case id inside the run. */
+  caseKey: string;
+  /** Template id. */
+  template: string;
+  /** Dimension id. */
+  dimension: string;
+  /** Sub-dimension id. */
+  subDimension: string;
+  /** Trial number, from 1. */
+  trial: number;
+  /** `graded`, `error`, `notApplicable` or `notRun`. */
+  status: string;
+  /** Score, 0 to 1. */
+  score: number;
+  /** Start. */
+  startedUtc: string | null;
+  /** Milliseconds from the start of the run. */
+  startOffsetMs: number | null;
+  /** Duration. */
+  durationMs: number;
+  /** Time waiting to start. */
+  queueMs: number | null;
+  /** Time waiting for the model. */
+  modelMs: number | null;
+  /** Time in tools. */
+  toolMs: number | null;
+  /** Time grading. */
+  gradingMs: number | null;
+  /** Input tokens. */
+  inputTokens: number;
+  /** Output tokens. */
+  outputTokens: number;
+  /** Input tokens read from a cache. */
+  cachedInputTokens: number | null;
+  /** Input tokens written to a cache. */
+  cacheWriteTokens: number | null;
+  /** Reasoning tokens. */
+  reasoningTokens: number | null;
+  /** Requests. */
+  requests: number;
+  /** Retries. */
+  retries: number;
+  /** Error message. */
+  error: string | null;
+  /** Kind of error. */
+  errorClass: string | null;
+  /** Why the trial ended. */
+  stopReason: string | null;
+  /** Checks. */
+  checksTotal: number;
+  /** Checks passed. */
+  checksPassed: number;
+  /** Whether its conversation was kept. */
+  hasTranscript: boolean;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One graded check of a trial. */
+export interface Check {
+  /** Record id, prefix `chk_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Order in the report. */
+  position: number;
+  /** Trial. */
+  trialId: string;
+  /** Case record. */
+  caseId: string;
+  /** Template id. */
+  template: string;
+  /** Dimension id. */
+  dimension: string;
+  /** Sub-dimension id. */
+  subDimension: string;
+  /** Check id. */
+  checkKey: string;
+  /** `passed`, `failed` or `notGraded`. */
+  status: string;
+  /** Grader that decided it. */
+  grader: string;
+  /** Whether a judge decided it. */
+  judged: boolean;
+  /** Whether it is required to pass. */
+  required: boolean;
+  /** Group it is scored in. */
+  groupName: string | null;
+  /** Confidence stated by the subject. */
+  confidence: number | null;
+  /** Whether the subject answered. */
+  answered: boolean | null;
+  /** Why it passed or failed. Withheld from callers who may not read content. */
+  evidence: string | null;
+  /** Expected value. Withheld from callers who may not read content. */
+  expected: string | null;
+  /** Observed value. Withheld from callers who may not read content. */
+  observed: string | null;
+  /** Grading time. */
+  durationMs: number | null;
+  /** Whether content fields were removed for this caller. */
+  contentWithheld: boolean;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One verdict of a judge. */
+export interface JudgeVote {
+  /** Record id, prefix `jvt_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Trial. */
+  trialId: string;
+  /** Check it was asked about. */
+  checkId: string | null;
+  /** Vote number, from 1. */
+  voteNumber: number;
+  /** Judge model. */
+  judgeModel: string | null;
+  /** Verdict. */
+  passed: boolean | null;
+  /** Confidence of the judge. */
+  confidence: number | null;
+  /** Reason given. Withheld from callers who may not read content. */
+  evidence: string | null;
+  /** Model request that carried it. */
+  requestId: string | null;
+  /** Prompt. */
+  promptPayloadId: string | null;
+  /** Raw reply. */
+  replyPayloadId: string | null;
+  /** Attempts needed. */
+  attempts: number;
+  /** Replies that could not be read. */
+  parseFailures: number;
+  /** Share of votes that agree with the result. */
+  agreement: number | null;
+  /** Whether content fields were removed for this caller. */
+  contentWithheld: boolean;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** Result of a pack task. */
+export interface TaskResult {
+  /** Record id, prefix `tsk_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Stored pack. */
+  packId: string | null;
+  /** Pack. */
+  packName: string;
+  /** Pack content hash. */
+  packHash: string | null;
+  /** Task id. */
+  task: string;
+  /** Trial number, from 1. */
+  trial: number;
+  /** `passed`, `failed`, `couldNotRun` or `notGraded`. */
+  outcome: string;
+  /** Score, 0 to 1. */
+  score: number | null;
+  /** Explanation. */
+  reason: string | null;
+  /** Duration. */
+  durationMs: number | null;
+  /** Trial that holds its trace. */
+  trialId: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One timed request. */
+export interface PerformanceSample {
+  /** Record id, prefix `psm_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Order. */
+  position: number;
+  /** `latency`, `throughput`, `inputScaling`, `concurrency` or `contextWindow`. */
+  probe: string;
+  /** Workload. */
+  workload: string | null;
+  /** Whether it is a warm-up, left out of the statistics. */
+  warmup: boolean;
+  /** Requests at the same time. */
+  concurrency: number;
+  /** Input size asked for. */
+  targetInputTokens: number | null;
+  /** Input tokens. */
+  inputTokens: number | null;
+  /** Output tokens. */
+  outputTokens: number | null;
+  /** `reported` or `estimated`. */
+  tokensSource: string | null;
+  /** Time to response headers. */
+  headersMs: number | null;
+  /** Time to first byte. */
+  firstByteMs: number | null;
+  /** Time to first output. */
+  firstOutputMs: number | null;
+  /** Time to last output. */
+  lastOutputMs: number | null;
+  /** Total time. */
+  totalMs: number | null;
+  /** Output rate after first output. */
+  outputTokensPerSecond: number | null;
+  /** Output rate over the whole request. */
+  endToEndTokensPerSecond: number | null;
+  /** `succeeded` or `failed`. */
+  status: string;
+  /** Error message. */
+  error: string | null;
+  /** Reasons for missing fields. */
+  missing: Record<string, string>;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** Statistics of one measurement. */
+export interface PerformanceSummary {
+  /** Record id, prefix `psu_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Order. */
+  position: number;
+  /** Probe. */
+  probe: string;
+  /** Workload. */
+  workload: string | null;
+  /** Measurement. */
+  metric: string;
+  /** Unit. */
+  unit: string | null;
+  /** Requests at the same time. */
+  concurrency: number;
+  /** Samples, without warm-up. */
+  sampleCount: number;
+  /** Failed samples. */
+  failureCount: number;
+  /** Minimum. */
+  minimum: number | null;
+  /** Median. */
+  median: number | null;
+  /** Mean. */
+  mean: number | null;
+  /** Maximum. */
+  maximum: number | null;
+  /** Standard deviation. */
+  standardDeviation: number | null;
+  /** 95th percentile. Null below 20 samples. */
+  p95: number | null;
+  /** 99th percentile. Null below 100 samples. */
+  p99: number | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A conversation within a trial. */
+export interface TrialSession {
+  /** Record id, prefix `tss_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Trial. */
+  trialId: string;
+  /** Order within the trial, from 0. */
+  sessionIndex: number;
+  /** Messages. */
+  messageCount: number;
+  /** Turns. */
+  turnCount: number;
+  /** Tool calls. */
+  toolCallCount: number;
+  /** Tool calls that could not be read. */
+  malformedCalls: number;
+  /** Whether the tool loop hit its limit. */
+  iterationLimitReached: boolean;
+  /** Conversation as JSON. */
+  transcriptPayloadId: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One user turn and the reply to it. */
+export interface Turn {
+  /** Record id, prefix `trn_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Trial. */
+  trialId: string;
+  /** Session. */
+  sessionId: string;
+  /** Order within the session, from 0. */
+  turnIndex: number;
+  /** Characters of the message. */
+  inputChars: number;
+  /** Characters of the reply. */
+  outputChars: number;
+  /** Tool steps. */
+  toolSteps: number;
+  /** Milliseconds from the start of the run. */
+  startOffsetMs: number | null;
+  /** Duration. */
+  durationMs: number | null;
+  /** Time waiting for the model. */
+  modelMs: number | null;
+  /** Time in tools. */
+  toolMs: number | null;
+  /** Whether the tool loop hit its limit. */
+  iterationLimitReached: boolean;
+  /** Message. */
+  inputPayloadId: string | null;
+  /** Reply. */
+  outputPayloadId: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One logical request to a model, including its retries. */
+export interface ModelRequest {
+  /** Record id, prefix `mrq_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Trial. */
+  trialId: string | null;
+  /** Turn. */
+  turnId: string | null;
+  /** Check, for a judge request. */
+  checkId: string | null;
+  /** `subject`, `judge`, `performance` or `workspace`. */
+  purpose: string;
+  /** Provider. */
+  provider: string | null;
+  /** Model asked for. */
+  requestedModel: string | null;
+  /** Model that answered. */
+  servedModel: string | null;
+  /** Endpoint host. */
+  endpointHost: string | null;
+  /** `auto`, `on` or `off`. */
+  streamingMode: string | null;
+  /** Whether the reply was streamed. */
+  streamed: boolean | null;
+  /** Messages sent. */
+  messageCount: number;
+  /** Tool definitions sent. */
+  toolDefinitionCount: number;
+  /** Size of the tool definitions. */
+  toolDefinitionBytes: number;
+  /** Estimated input tokens. */
+  estimatedInputTokens: number | null;
+  /** Sampling settings sent. */
+  sampling: Record<string, string>;
+  /** Milliseconds from the start of the run. */
+  startOffsetMs: number | null;
+  /** Duration with retries. */
+  durationMs: number | null;
+  /** Attempts. */
+  attempts: number;
+  /** `succeeded` or `failed`. */
+  status: string;
+  /** Why the model stopped. */
+  finishReason: string | null;
+  /** Input tokens. */
+  inputTokens: number | null;
+  /** Output tokens. */
+  outputTokens: number | null;
+  /** Input tokens read from a cache. */
+  cachedInputTokens: number | null;
+  /** Input tokens written to a cache. */
+  cacheWriteTokens: number | null;
+  /** Reasoning tokens. */
+  reasoningTokens: number | null;
+  /** `reported` or `estimated`. */
+  tokensSource: string | null;
+  /** Cost in US dollars. */
+  costUsd: number | null;
+  /** Kind of error. */
+  errorClass: string | null;
+  /** Request body. */
+  requestPayloadId: string | null;
+  /** Response body. */
+  responsePayloadId: string | null;
+  /** Reasons for missing fields. */
+  missing: Record<string, string>;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One HTTP attempt of a model request. */
+export interface RequestAttempt {
+  /** Record id, prefix `att_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Model request. */
+  requestId: string;
+  /** Trial. */
+  trialId: string | null;
+  /** Attempt number, from 1. */
+  number: number;
+  /** Milliseconds from the start of the run. */
+  startOffsetMs: number | null;
+  /** Time waiting for a concurrency slot. */
+  limiterWaitMs: number | null;
+  /** Time waiting for the rate limit. */
+  rateLimitWaitMs: number | null;
+  /** Whether a new connection was opened. */
+  connectionOpened: boolean | null;
+  /** Name lookup. */
+  dnsMs: number | null;
+  /** TCP connection. */
+  connectMs: number | null;
+  /** TLS handshake. */
+  tlsMs: number | null;
+  /** Time to response headers. */
+  headersMs: number | null;
+  /** Time to first byte. */
+  firstByteMs: number | null;
+  /** Time to first reasoning. */
+  firstReasoningMs: number | null;
+  /** Time to first text. */
+  firstTextMs: number | null;
+  /** Time to first tool call. */
+  firstToolCallMs: number | null;
+  /** Time to first output. */
+  firstOutputMs: number | null;
+  /** Time to last output. */
+  lastOutputMs: number | null;
+  /** Total time. */
+  totalMs: number | null;
+  /** Median gap between outputs. */
+  gapMedianMs: number | null;
+  /** 95th percentile gap between outputs. */
+  gapP95Ms: number | null;
+  /** Longest gap between outputs. */
+  gapMaxMs: number | null;
+  /** Streamed parts. */
+  outputParts: number | null;
+  /** Bytes sent. */
+  requestBytes: number | null;
+  /** Bytes received. */
+  responseBytes: number | null;
+  /** HTTP version. */
+  httpVersion: string | null;
+  /** HTTP status. */
+  statusCode: number | null;
+  /** Allowed response headers. */
+  responseHeaders: Record<string, string>;
+  /** Provider request id. */
+  providerRequestId: string | null;
+  /** Kind of error. */
+  errorClass: string | null;
+  /** Error message. */
+  error: string | null;
+  /** `retried`, `gaveUp` or `notRetryable`. */
+  retryDecision: string | null;
+  /** Delay before the next attempt. */
+  retryDelayMs: number | null;
+  /** Why the model stopped. */
+  finishReason: string | null;
+  /** Request body. */
+  requestPayloadId: string | null;
+  /** Response body. */
+  responsePayloadId: string | null;
+  /** Reasons for missing fields. */
+  missing: Record<string, string>;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One tool call. */
+export interface ToolCallRecord {
+  /** Record id, prefix `tcl_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Trial. */
+  trialId: string;
+  /** Session. */
+  sessionId: string | null;
+  /** Turn within the session, from 0. */
+  turnIndex: number;
+  /** Step within the turn. */
+  step: number;
+  /** Order within the trial. */
+  position: number;
+  /** Tool. */
+  name: string;
+  /** First 500 characters of the arguments. Withheld from callers who may not read content. */
+  argumentsPreview: string | null;
+  /** First 500 characters of the result. Withheld from callers who may not read content. */
+  resultPreview: string | null;
+  /** Arguments. */
+  argumentsPayloadId: string | null;
+  /** Result. */
+  resultPayloadId: string | null;
+  /** Size of the result. */
+  resultBytes: number;
+  /** Whether it failed. */
+  isError: boolean;
+  /** Whether its arguments could not be read. */
+  malformed: boolean;
+  /** Exit code. */
+  exitCode: number | null;
+  /** Milliseconds from the start of the run. */
+  startOffsetMs: number | null;
+  /** Duration. */
+  durationMs: number | null;
+  /** Earlier identical calls in the trial. */
+  repeatedCount: number;
+  /** Whether content fields were removed for this caller. */
+  contentWithheld: boolean;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One command run in a workspace. */
+export interface WorkspaceCommand {
+  /** Record id, prefix `wcm_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Trial. */
+  trialId: string | null;
+  /** Order within the trial. */
+  position: number;
+  /** Executable. */
+  executable: string;
+  /** Arguments. Withheld from callers who may not read content. */
+  arguments: string[];
+  /** Relative working directory. */
+  workingDirectory: string | null;
+  /** Names of environment variables that were set. */
+  environmentNames: string[];
+  /** Exit code. */
+  exitCode: number | null;
+  /** Milliseconds from the start of the run. */
+  startOffsetMs: number | null;
+  /** Duration. */
+  durationMs: number | null;
+  /** Processor time. */
+  cpuMs: number | null;
+  /** Peak memory. */
+  peakMemoryBytes: number | null;
+  /** Whether it was stopped by its time limit. */
+  timedOut: boolean;
+  /** Whether its output was cut. */
+  truncated: boolean;
+  /** Size of standard output. */
+  stdoutBytes: number;
+  /** Size of standard error. */
+  stderrBytes: number;
+  /** Standard output. */
+  stdoutPayloadId: string | null;
+  /** Standard error. */
+  stderrPayloadId: string | null;
+  /** Whether content fields were removed for this caller. */
+  contentWithheld: boolean;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One file changed in a workspace. */
+export interface FileChange {
+  /** Record id, prefix `fch_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Trial. */
+  trialId: string;
+  /** Session. */
+  sessionId: string | null;
+  /** Order within the trial. */
+  position: number;
+  /** Relative path. */
+  path: string;
+  /** `created`, `modified` or `deleted`. */
+  operation: string;
+  /** Size before. */
+  sizeBefore: number | null;
+  /** Size after. */
+  sizeAfter: number | null;
+  /** SHA-256 before. */
+  hashBefore: string | null;
+  /** SHA-256 after. */
+  hashAfter: string | null;
+  /** Lines before. */
+  linesBefore: number | null;
+  /** Lines after. */
+  linesAfter: number | null;
+  /** Whether it starts with a byte order mark. */
+  byteOrderMark: boolean | null;
+  /** `lf`, `crlf`, `mixed` or `none`. */
+  lineEndings: string | null;
+  /** Content before. */
+  beforePayloadId: string | null;
+  /** Content after. */
+  afterPayloadId: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One event reported by a harness. */
+export interface HarnessEvent {
+  /** Record id, prefix `hev_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Run. */
+  runId: string;
+  /** Trial. */
+  trialId: string;
+  /** Order within the trial. */
+  sequence: number;
+  /** Event type. */
+  eventType: string;
+  /** Milliseconds from the start of the trial. */
+  offsetMs: number | null;
+  /** Event as received. */
+  payloadId: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** Captured content, stored compressed on disk under its hash. */
+export interface Payload {
+  /** Record id, prefix `pay_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** SHA-256 of the content. */
+  hash: string;
+  /** Size. */
+  sizeBytes: number;
+  /** Size on disk. */
+  storedBytes: number;
+  /** Media type. */
+  contentType: string;
+  /** `content`, `report` or `export`. */
+  sensitivity: string;
+  /** When retention deleted the content. The hash and size remain. */
+  expiredUtc: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A run that others are compared with. */
+export interface Baseline {
+  /** Record id, prefix `bas_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Display name, unique within the tenant. */
+  name: string;
+  /** Description. */
+  description: string | null;
+  /** Run. */
+  runId: string;
+  /** Subject of the run. */
+  subjectId: string | null;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** A stored comparison of two runs. */
+export interface Comparison {
+  /** Record id, prefix `cmp_`. */
+  id: string;
+  /** Tenant. */
+  tenantId: string;
+  /** Display name. */
+  name: string;
+  /** Run compared with. */
+  baselineRunId: string;
+  /** Run under test. */
+  candidateRunId: string;
+  /** Baseline it was made from. */
+  baselineId: string | null;
+  /** Largest drop that is not a regression. */
+  tolerance: number;
+  /** Whether a dimension regressed. */
+  regression: boolean;
+  /** Result from the report. */
+  result: string;
+  /** Warnings, such as settings that differ. */
+  warnings: string[];
+  /** Comparison report. Empty in lists. */
+  report: unknown;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** Background work. */
+export interface Job {
+  /** Record id, prefix `job_`. */
+  id: string;
+  /** Tenant. Null for records of the server itself. */
+  tenantId: string | null;
+  /** `import`, `export` or `retention`. */
+  kind: string;
+  /** State. */
+  state: JobState;
+  /** Units done. */
+  progressDone: number;
+  /** Units in total. */
+  progressTotal: number | null;
+  /** Attempts so far. */
+  attempts: number;
+  /** Attempts allowed. 1 to 100. */
+  maxAttempts: number;
+  /** Whether cancellation was asked for. */
+  cancelRequested: boolean;
+  /** Run it produced or works on. */
+  runId: string | null;
+  /** Download name of the file it produced. */
+  fileName: string | null;
+  /** Stable code when it failed. */
+  errorCode: string | null;
+  /** Message when it failed. */
+  errorMessage: string | null;
+  /** User that asked for it. */
+  createdByUserId: string | null;
+  /** Start. */
+  startedUtc: string | null;
+  /** End. */
+  completedUtc: string | null;
+  /** Last change. */
+  updatedUtc: string;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** One HTTP request to this server. Secrets are redacted. */
+export interface RequestHistoryEntry {
+  /** Record id, prefix `rqh_`. */
+  id: string;
+  /** Tenant. Null for records of the server itself. */
+  tenantId: string | null;
+  /** Caller. */
+  userId: string | null;
+  /** Credential used. */
+  credentialId: string | null;
+  /** Email address or access key of the caller. */
+  principal: string | null;
+  /** HTTP method. */
+  method: string;
+  /** Route template. */
+  path: string;
+  /** Path and query as received. */
+  url: string;
+  /** Response status. */
+  statusCode: number;
+  /** Duration. */
+  durationMs: number;
+  /** Caller address. */
+  sourceIp: string | null;
+  /** Request id. */
+  requestId: string | null;
+  /** Trace id. */
+  traceId: string | null;
+  /** Request headers. Empty in lists. */
+  requestHeaders: Record<string, string>;
+  /** Request body, possibly cut. Empty in lists. */
+  requestBody: string | null;
+  /** Size of the request body. */
+  requestBodyBytes: number;
+  /** Whether the request body was cut. */
+  requestBodyTruncated: boolean;
+  /** Response headers. Empty in lists. */
+  responseHeaders: Record<string, string>;
+  /** Response body, possibly cut. Empty in lists. */
+  responseBody: string | null;
+  /** Size of the response body. */
+  responseBodyBytes: number;
+  /** Whether the response body was cut. */
+  responseBodyTruncated: boolean;
+  /** When the response was sent. */
+  completedUtc: string | null;
+  /** When the record was created. */
+  createdUtc: string;
+}
+
+/** Sign-in request. */
+export interface LoginRequest {
+  /** Email address. Required. At most 256 characters. */
+  email?: string | null;
+  /** Password. Required. At most 1024 characters. */
+  password?: string | null;
+  /** Tenant. Needed only when the same email address and password exist in several tenants. At most 64 characters. */
+  tenantId?: string | null;
+}
+
+/** A new session. */
+export interface LoginResponse {
+  /** Session token. Send it as `Authorization: Bearer <token>`. */
+  token: string;
+  /** Expiry. */
+  expiresUtc: string;
+  /** User. */
+  user: User;
+  /** Tenant. */
+  tenant: Tenant;
+}
+
+/** The caller. */
+export interface IdentityResponse {
+  /** User. */
+  user: User;
+  /** Tenant. */
+  tenant: Tenant;
+  /** Effective role. A credential may have a lower role than its owner. */
+  role: Role;
+  /** Credential used, or null for a session. */
+  credentialId: string | null;
+  /** Session used, or null for a credential. */
+  sessionId: string | null;
+  /** When the session or credential expires. */
+  expiresUtc: string | null;
+  /** Whether the caller may read captured content. */
+  canReadContent: boolean;
+}
+
+/** Password change of the caller. */
+export interface PasswordChangeRequest {
+  /** Current password. Required. At most 1024 characters. */
+  currentPassword?: string | null;
+  /** New password, 8 to 1024 characters. Required. At most 1024 characters. */
+  newPassword?: string | null;
+}
+
+/** Tenant to create or change. */
+export interface TenantRequest {
+  /** Display name. Required to create. At most 128 characters. */
+  name?: string | null;
+  /** Whether its users can sign in. */
+  active?: boolean | null;
+  /** Whether viewers may read captured content. */
+  allowViewerContent?: boolean | null;
+}
+
+/** User to create or change. */
+export interface UserRequest {
+  /** Email address. Required to create. At most 256 characters. */
+  email?: string | null;
+  /** Password, 8 to 1024 characters. Required to create. At most 1024 characters. */
+  password?: string | null;
+  /** First name. At most 128 characters. */
+  firstName?: string | null;
+  /** Last name. At most 128 characters. */
+  lastName?: string | null;
+  /** Role, never above the caller's. Default `viewer`. */
+  role?: Role | null;
+  /** Whether the user can sign in. */
+  active?: boolean | null;
+}
+
+/** Credential to create or change. */
+export interface CredentialRequest {
+  /** Owning user. Default: the caller. Ignored in an update. At most 64 characters. */
+  userId?: string | null;
+  /** Display name. Required to create. At most 128 characters. */
+  name?: string | null;
+  /** Role, never above the owner's. Default `viewer`. */
+  role?: Role | null;
+  /** Whether it can be used. */
+  active?: boolean | null;
+  /** When it stops working. Must be in the future. */
+  expiresUtc?: string | null;
+}
+
+/** A new credential with its secret, which is shown only here. */
+export interface CredentialCreatedResponse {
+  /** Credential. */
+  credential: Credential;
+  /** Secret. Send it as `x-secret-key` beside `x-access-key`, or as `Authorization: Bearer <accessKey>:<secretKey>`. */
+  secretKey: string;
+}
+
+/** Secret to create or change. */
+export interface SecretRequest {
+  /** Display name. Required to create. At most 128 characters. */
+  name?: string | null;
+  /** Description. At most 1024 characters. */
+  description?: string | null;
+  /** Value. Required to create. Omit it in an update to keep the stored value. At most 65536 characters. */
+  value?: string | null;
+}
+
+/** Subject to create or change. */
+export interface SubjectRequest {
+  /** Display name. Required to create. At most 128 characters. */
+  name?: string | null;
+  /** Description. At most 1024 characters. */
+  description?: string | null;
+  /** How it is reached. Default `api`. */
+  access?: SubjectAccess | null;
+  /** `openai`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. */
+  provider?: string | null;
+  /** Base URL, http or https. Link-local and metadata addresses are refused. At most 2048 characters. */
+  endpoint?: string | null;
+  /** Model name. Required for `api` access. At most 256 characters. */
+  model?: string | null;
+  /** `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. */
+  auth?: string | null;
+  /** Header name when `auth` is `header`. At most 128 characters. */
+  authHeader?: string | null;
+  /** Stored secret of the same tenant. An empty string removes it. At most 64 characters. */
+  secretId?: string | null;
+  /** Key held by the runner, such as `env:NAME`. Needs `runnerOnly`. At most 256 characters. */
+  keyReference?: string | null;
+  /** Extra headers, at most 32. Headers that carry keys are refused; use a secret. */
+  headers?: Record<string, string> | null;
+  /** Time allowed for one attempt. 1 to 3600. */
+  timeoutSeconds?: number | null;
+  /** Whether the endpoint accepts tool definitions. */
+  enableTools?: boolean | null;
+  /** Harness name. Required for `harness` access. At most 64 characters. */
+  harness?: string | null;
+  /** Command name. Required for `command` access. At most 128 characters. */
+  command?: string | null;
+  /** Whether only a runner may call it. Always true for `harness` and `command`. */
+  runnerOnly?: boolean | null;
+  /** Price in US dollars. 0 to 1000000. */
+  inputPricePerMillionTokens?: number | null;
+  /** Price in US dollars. 0 to 1000000. */
+  outputPricePerMillionTokens?: number | null;
+  /** Free labels, at most 32. */
+  labels?: Record<string, string> | null;
+  /** Whether it can be used in new runs. */
+  active?: boolean | null;
+}
+
+/** Result of a connection test. */
+export interface SubjectTestResponse {
+  /** Whether the subject answered. */
+  succeeded: boolean;
+  /** What happened. */
+  message: string;
+  /** Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid` or `runnerRequired`. */
+  errorCode: string | null;
+  /** Model that answered. */
+  servedModel: string | null;
+  /** First 200 characters of the reply. */
+  reply: string | null;
+  /** Duration. */
+  durationMs: number;
+  /** Warnings, such as an address that points to the server itself. */
+  warnings: string[];
+}
+
+/** A model offered by an endpoint. */
+export interface ModelInfo {
+  /** Model name. */
+  id: string;
+}
+
+/** Judge to create or change. */
+export interface JudgeRequestBody {
+  /** Display name. Required to create. At most 128 characters. */
+  name?: string | null;
+  /** Description. At most 1024 characters. */
+  description?: string | null;
+  /** Subject of the same tenant with `api` access. Required to create. At most 64 characters. */
+  subjectId?: string | null;
+  /** Model family. At most 64 characters. */
+  family?: string | null;
+  /** Agreement with human labels. */
+  kappa?: number | null;
+  /** Token limit of one reply. 16 to 100000. */
+  maxTokens?: number | null;
+  /** Retries for a reply that cannot be read. 0 to 20. */
+  maxRetries?: number | null;
+  /** Whether it can be used in new runs. */
+  active?: boolean | null;
+}
+
+/** A dimension Waffle measures. */
+export interface DimensionInfo {
+  /** Dimension id. */
+  id: string;
+  /** Name. */
+  name: string;
+  /** What it measures. */
+  description: string;
+  /** Whether it is scored from stated confidence. */
+  calibrationScored: boolean;
+  /** Selection groups that contain it. */
+  groups: string[];
+  /** Built-in templates. */
+  templateCount: number;
+}
+
+/** A case template. */
+export interface TemplateInfo {
+  /** Template id. */
+  id: string;
+  /** Dimension id. */
+  dimension: string;
+  /** Sub-dimension id. */
+  subDimension: string;
+  /** `trap`, `control` or `standard`. */
+  kind: string;
+  /** Suite id. */
+  suite: string;
+  /** Suite version. */
+  suiteVersion: number;
+  /** Where it was loaded from. */
+  source: string;
+  /** Description. */
+  description: string | null;
+  /** Capabilities the subject needs. */
+  requires: string[];
+  /** Generator, for generated cases. */
+  generator: string | null;
+  /** Graders. */
+  graders: string[];
+}
+
+/** Cases to preview. */
+export interface TemplatePreviewRequest {
+  /** Seed. Default 1. */
+  seed?: number | null;
+  /** Variants to generate. 1 to 20. */
+  variants?: number | null;
+  /** Stored suites to load beside the built-in ones, at most 32. */
+  suiteIds?: string[] | null;
+}
+
+/** Generated cases of a template. */
+export interface TemplatePreviewResponse {
+  /** Template id. */
+  templateId: string;
+  /** Seed used. */
+  seed: number | null;
+  /** Cases, at most 20. */
+  cases: TemplatePreviewCase[];
+}
+
+/** One generated case. */
+export interface TemplatePreviewCase {
+  /** Case id. */
+  caseId: string;
+  /** Variant. */
+  variant: number;
+  /** System prompt. */
+  system: string | null;
+  /** User messages in order. */
+  prompts: string[];
+  /** Generated parameters. */
+  parameters: Record<string, string>;
+  /** Reference reply. */
+  reference: string | null;
+}
+
+/** A grader. */
+export interface GraderInfo {
+  /** Grader id. */
+  id: string;
+  /** `mechanical` or `judged`. */
+  kind: string;
+}
+
+/** A recorded field. */
+export interface TelemetryField {
+  /** Field name as returned by this API. */
+  name: string;
+  /** Kind of record. */
+  recordKind: string;
+  /** `text`, `integer`, `number`, `boolean`, `time`, `list`, `map` or `json`. */
+  type: string;
+  /** Unit. */
+  unit: string | null;
+  /** Description. */
+  description: string;
+  /** `content` when it may hold private text, otherwise `none`. */
+  sensitivity: string;
+}
+
+/** Profile to create or change. */
+export interface ProfileRequest {
+  /** Display name. Default: the name in the document. At most 128 characters. */
+  name?: string | null;
+  /** Description. At most 1024 characters. */
+  description?: string | null;
+  /** Run profile document, schema version 1.0. Required to create. */
+  document?: unknown;
+}
+
+/** Settings to resolve. */
+export interface ProfileResolveRequest {
+  /** Stored profile. At most 64 characters. */
+  profileId?: string | null;
+  /** Run profile document, instead of `profileId`. */
+  document?: unknown;
+  /** Explicit run settings that replace the profile's run-level values. */
+  settings?: unknown;
+  /** Dimension to resolve for. At most 128 characters. */
+  dimension?: string | null;
+  /** Sub-dimension to resolve for. At most 128 characters. */
+  subDimension?: string | null;
+  /** Template to resolve for. At most 256 characters. */
+  template?: string | null;
+}
+
+/** A setting with its value and origin. */
+export interface ResolvedSetting {
+  /** `behavior`, `judging`, `performance` or `packs`. */
+  step: string;
+  /** Scope it was resolved for. Null means the whole step. */
+  scope: string | null;
+  /** Setting name. */
+  name: string;
+  /** Group. */
+  group: string;
+  /** Value as text. Null means not set. */
+  value: string | null;
+  /** Where the value came from. */
+  origin: string;
+  /** Unit. */
+  unit: string | null;
+  /** Whether it can change scores. */
+  affectsResults: boolean;
+}
+
+/** Resolved settings. */
+export interface ProfileResolveResponse {
+  /** Settings of every step, at most 1,000. */
+  settings: ResolvedSetting[];
+}
+
+/** Result of a validation. */
+export interface ValidationResponse {
+  /** Whether it is valid. */
+  valid: boolean;
+  /** Errors, at most 100. */
+  errors: string[];
+  /** Warnings, at most 100. */
+  warnings: string[];
+  /** Templates, tasks or settings found. */
+  itemCount: number;
+}
+
+/** A file in an upload. */
+export interface UploadFile {
+  /** Relative path with forward slashes. Required. At most 512 characters. */
+  path: string | null;
+  /** Text content, or base64 when `encoding` is `base64`. Required. */
+  content: string | null;
+  /** `text` (default) or `base64`. At most 16 characters. */
+  encoding: string | null;
+}
+
+/** Suite to create or change. */
+export interface SuiteRequest {
+  /** Display name. Required to create. At most 128 characters. */
+  name?: string | null;
+  /** Description. At most 1024 characters. */
+  description?: string | null;
+  /** All files of the suite. Required to create. In an update they replace every stored file. */
+  files?: UploadFile[] | null;
+}
+
+/** Pack to create or change. */
+export interface PackRequest {
+  /** Display name. Default: the name in `waffle-pack.json`. At most 128 characters. */
+  name?: string | null;
+  /** Description. At most 1024 characters. */
+  description?: string | null;
+  /** All files of the pack, with `waffle-pack.json` at the top. Required to create. In an update they replace every stored file. */
+  files?: UploadFile[] | null;
+}
+
+/** Run to plan or start. */
+export interface RunRequest {
+  /** Display name. Default: made from the subject and selection. At most 256 characters. */
+  name?: string | null;
+  /** Subject. Required. At most 64 characters. */
+  subjectId?: string | null;
+  /** Judge. At most 64 characters. */
+  judgeId?: string | null;
+  /** Profile. Default: built-in limits and defaults only. At most 64 characters. */
+  profileId?: string | null;
+  /** Run profile document, instead of `profileId`. */
+  profile?: unknown;
+  /** Explicit run settings, for example `{ "trials": 5, "limits": { "maxCostUsd": 2 } }`. */
+  settings?: unknown;
+  /** Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. */
+  selection?: string[] | null;
+  /** Stored suites to load beside the built-in ones, at most 32. */
+  suiteIds?: string[] | null;
+  /** Packs to run, at most 32. They need a runner. */
+  packIds?: string[] | null;
+  /** `automatic` (default), `server` or `runner`. At most 16 characters. */
+  executor?: string | null;
+  /** Runner to use. At most 64 characters. */
+  runnerId?: string | null;
+  /** Labels a runner must have, at most 32. */
+  runnerLabels?: string[] | null;
+  /** Free labels, at most 32. */
+  labels?: Record<string, string> | null;
+  /** Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. */
+  idempotencyKey?: string | null;
+}
+
+/** Change to a run. */
+export interface RunUpdateRequest {
+  /** Display name. At most 256 characters. */
+  name?: string | null;
+  /** Replaces every label, at most 32. */
+  labels?: Record<string, string> | null;
+}
+
+/** Start a run again. */
+export interface RunCloneRequest {
+  /** Display name of the new run. At most 256 characters. */
+  name?: string | null;
+  /** Different subject. At most 64 characters. */
+  subjectId?: string | null;
+  /** As in `RunRequest`. At most 128 characters. */
+  idempotencyKey?: string | null;
+}
+
+/** Repeat judging over stored transcripts. */
+export interface RunReplayRequest {
+  /** Judge. Required. At most 64 characters. */
+  judgeId?: string | null;
+  /** Display name of the new run. At most 256 characters. */
+  name?: string | null;
+  /** As in `RunRequest`. At most 128 characters. */
+  idempotencyKey?: string | null;
+}
+
+/** Planned size of one dimension. */
+export interface RunPlanDimension {
+  /** Dimension id. */
+  dimension: string;
+  /** Cases. */
+  cases: number;
+  /** Cases the subject can run. */
+  applicableCases: number;
+  /** Trials. */
+  trials: number;
+}
+
+/** An executor and whether it can do the run. */
+export interface RunExecutorOption {
+  /** `server` or `runner`. */
+  executor: string;
+  /** Runner. */
+  runnerId: string | null;
+  /** Name. */
+  name: string;
+  /** Whether it can run it now. */
+  eligible: boolean;
+  /** Why not. */
+  reason: string | null;
+}
+
+/** What a run would do. */
+export interface RunPlanResponse {
+  /** Selected dimensions. */
+  selection: string[];
+  /** Resolved settings, at most 1,000. */
+  settings: ResolvedSetting[];
+  /** Size by dimension. */
+  dimensions: RunPlanDimension[];
+  /** Cases. */
+  cases: number;
+  /** Cases the subject can run. */
+  applicableCases: number;
+  /** Trials. */
+  trials: number;
+  /** Estimated requests. */
+  estimatedRequests: number;
+  /** Estimated input tokens. */
+  estimatedInputTokens: number;
+  /** Estimated output tokens. */
+  estimatedOutputTokens: number;
+  /** Estimated cost, when the subject has prices. */
+  estimatedCostUsd: number | null;
+  /** Warnings. */
+  warnings: string[];
+  /** Executors, at most 100. */
+  executors: RunExecutorOption[];
+}
+
+/** Usage of a run. */
+export interface RunUsage {
+  /** Input tokens. */
+  inputTokens: number;
+  /** Output tokens. */
+  outputTokens: number;
+  /** Requests. */
+  requests: number;
+  /** Retries. */
+  retries: number;
+  /** Judge requests. */
+  judgeRequests: number;
+  /** Whether some counts are estimates. */
+  tokensEstimated: boolean;
+  /** Estimated cost in US dollars. */
+  estimatedCostUsd: number | null;
+  /** Usage of trials by dimension, at most 100. */
+  byDimension: UsageGroup[];
+  /** Usage of trials by template, the 100 largest. */
+  byTemplate: UsageGroup[];
+  /** Usage of model requests by purpose. Empty when requests were not recorded. */
+  byPurpose: UsageGroup[];
+}
+
+/** Usage of one group. */
+export interface UsageGroup {
+  /** Dimension, template, purpose, model or day. */
+  key: string;
+  /** Runs. */
+  runs: number;
+  /** Trials. */
+  trials: number;
+  /** Requests. */
+  requests: number;
+  /** Input tokens. */
+  inputTokens: number;
+  /** Output tokens. */
+  outputTokens: number;
+  /** Estimated cost in US dollars. */
+  costUsd: number | null;
+}
+
+/** A bar on the timeline of a trial. */
+export interface TimelineItem {
+  /** Record id. */
+  id: string;
+  /** Record it belongs to. */
+  parentId: string | null;
+  /** `turn`, `request`, `attempt`, `toolCall`, `command`, `check` or `judgeVote`. */
+  kind: string;
+  /** Label. */
+  name: string | null;
+  /** Status. */
+  status: string | null;
+  /** Milliseconds from the start of the run. Null when it was not recorded. */
+  startOffsetMs: number | null;
+  /** Duration. */
+  durationMs: number | null;
+  /** Order within its kind. */
+  position: number;
+}
+
+/** Baseline to create or change. */
+export interface BaselineRequest {
+  /** Display name. Required to create. At most 128 characters. */
+  name?: string | null;
+  /** Description. At most 1024 characters. */
+  description?: string | null;
+  /** Run with results. Required to create. At most 64 characters. */
+  runId?: string | null;
+}
+
+/** Comparison to create or rename. */
+export interface ComparisonRequest {
+  /** Display name. At most 256 characters. */
+  name?: string | null;
+  /** Run compared with. Required to create unless `baselineId` is given. At most 64 characters. */
+  baselineRunId?: string | null;
+  /** Baseline, instead of `baselineRunId`. At most 64 characters. */
+  baselineId?: string | null;
+  /** Run under test. Required to create. At most 64 characters. */
+  candidateRunId?: string | null;
+  /** Largest drop that is not a regression. Default 0.05. */
+  tolerance?: number | null;
+}
+
+/** Score of a dimension in one run. */
+export interface ScorePoint {
+  /** Run. */
+  runId: string;
+  /** Run name. */
+  runName: string;
+  /** Subject. */
+  subjectId: string | null;
+  /** Model. */
+  model: string | null;
+  /** Dimension id, or `overall`. */
+  dimension: string;
+  /** Score. */
+  score: number | null;
+  /** Lower bound. */
+  low: number | null;
+  /** Upper bound. */
+  high: number | null;
+  /** Graded cases. */
+  cases: number;
+  /** Start of the run. */
+  atUtc: string;
+}
+
+/** Latency of a group of requests or trials. */
+export interface LatencyGroup {
+  /** Model. */
+  key: string;
+  /** `attempts` when attempt timing was recorded, otherwise `trials`. */
+  source: string;
+  /** Measurements. */
+  count: number;
+  /** Minimum. */
+  minimumMs: number | null;
+  /** Median. */
+  medianMs: number | null;
+  /** Mean. */
+  meanMs: number | null;
+  /** 95th percentile. Null below 20 measurements. */
+  p95Ms: number | null;
+  /** Maximum. */
+  maximumMs: number | null;
+}
+
+/** Errors of one kind. */
+export interface ErrorGroup {
+  /** Kind of error. */
+  errorClass: string;
+  /** Model. */
+  model: string | null;
+  /** Trials. */
+  count: number;
+  /** Runs. */
+  runs: number;
+  /** Most recent. */
+  lastUtc: string | null;
+  /** One error message. */
+  example: string | null;
+}
+
+/** Runs to export. */
+export interface ExportRequest {
+  /** Runs, 1 to 100. Required. */
+  runIds?: string[] | null;
+  /** Format. Default `json`. More than one run gives a zip file. */
+  format?: ExportFormat | null;
+  /** Whether to include conversations. Default true. Needs the right to read content. */
+  includeTranscripts?: boolean | null;
+}
+
+/** Runner to enroll. */
+export interface RunnerEnrollmentRequest {
+  /** Runner name. Required. At most 128 characters. */
+  name?: string | null;
+  /** Labels, at most 32. */
+  labels?: string[] | null;
+  /** Lifetime of the token. Default 60. 1 to 1440. */
+  expiresMinutes?: number | null;
+}
+
+/** A one-time token, shown only here. */
+export interface RunnerEnrollmentResponse {
+  /** Enrollment. */
+  enrollment: RunnerEnrollment;
+  /** Token for `waffle runner enroll`. */
+  token: string;
+}
+
+/** Requests in one time bucket. */
+export interface RequestHistoryBucket {
+  /** Start. */
+  bucketStartUtc: string;
+  /** End. */
+  bucketEndUtc: string;
+  /** Responses below 400. */
+  successCount: number;
+  /** Responses of 400 and above. */
+  failureCount: number;
+  /** Mean duration. */
+  averageDurationMs: number;
+}
+
+/** Requests over time. */
+export interface RequestHistorySummary {
+  /** Requests. */
+  totalCount: number;
+  /** Responses below 400. */
+  totalSuccess: number;
+  /** Responses of 400 and above. */
+  totalFailure: number;
+  /** Mean duration. */
+  averageDurationMs: number;
+  /** Every bucket of the range, at most 1,000. */
+  buckets: RequestHistoryBucket[];
+}
+
+/** Result of a bulk deletion. */
+export interface DeletedResponse {
+  /** Records deleted. */
+  deletedCount: number;
+}
+
+/** Health of the server. */
+export interface HealthResponse {
+  /** `healthy`, `ready` or `notReady`. */
+  status: string;
+  /** Check name to `ok` or a stable code. */
+  checks: Record<string, string>;
+}
+
+/** About the server. */
+export interface ServerInfo {
+  /** `Waffle`. */
+  product: string;
+  /** Version. */
+  version: string;
+  /** Commit. */
+  commit: string | null;
+  /** Runtime. */
+  runtime: string;
+  /** Operating system. */
+  operatingSystem: string;
+  /** Changes at every start. Event sequence numbers belong to one instance. */
+  instanceId: string;
+  /** Start. */
+  startedUtc: string;
+  /** `sqlite` or `postgresql`. */
+  databaseType: string;
+  /** Database schema version. */
+  schemaVersion: number;
+  /** Whether the built-in development keys are in use. */
+  developmentKeys: boolean;
+  /** Whether the server itself can run evaluations. */
+  serverExecutorAvailable: boolean;
+  /** Runs in progress that the caller may see. */
+  activeRuns: number;
+  /** Runs waiting that the caller may see. */
+  queuedRuns: number;
+  /** Stored content. Zero unless the caller is a system administrator. */
+  contentBytes: number;
+  /** Content storage limit. */
+  contentLimitBytes: number;
+  /** Whether content storage passed its warning level. */
+  contentWarning: boolean;
+  /** Largest page. */
+  maxPageSize: number;
+}
+
+/** A server setting. */
+export interface SettingInfo {
+  /** Setting name, for example `runs.maxActive`. */
+  name: string;
+  /** Group. */
+  group: string;
+  /** `text`, `integer`, `number`, `boolean` or `list`. */
+  type: string;
+  /** Description. */
+  description: string;
+  /** Current value as text; lists are separated by commas. Always null for a secret. */
+  value: string | null;
+  /** Default as text. */
+  defaultValue: string | null;
+  /** Minimum. */
+  minimum: number | null;
+  /** Maximum. */
+  maximum: number | null;
+  /** Allowed values. Empty when any value of the type is allowed. */
+  allowedValues: string[];
+  /** Whether the value is secret. */
+  secret: boolean;
+  /** Whether a value is set. */
+  isSet: boolean;
+  /** `live` or `restart`. */
+  applies: string;
+  /** Variable that overrides it. */
+  environmentVariable: string;
+  /** Whether the environment sets it now. An overridden setting cannot be changed here. */
+  overridden: boolean;
+  /** Whether the saved value waits for a restart. */
+  pendingRestart: boolean;
+}
+
+/** Every server setting. */
+export interface SettingsResponse {
+  /** Settings, a fixed list of fewer than 100. */
+  settings: SettingInfo[];
+  /** Whether a saved change waits for a restart. */
+  restartRequired: boolean;
+}
+
+/** Settings to change. */
+export interface SettingsUpdateRequest {
+  /** Setting name to new value as text. Null restores the default. Send a secret only to replace it. */
+  values?: Record<string, string> | null;
+}
+
+/** A problem with one field. */
+export interface FieldError {
+  /** Field in camel case, or a JSON path. */
+  field: string;
+  /** Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown` or `notFound`. */
+  code: string;
+  /** English message. */
+  message: string;
+}
+
+/** Every error has this shape. */
+export interface ErrorResponse {
+  /** Stable code. */
+  code: string;
+  /** English message. */
+  message: string;
+  /** Values for a translated message. */
+  parameters: Record<string, string>;
+  /** Field errors, at most 100. */
+  fields: FieldError[];
+  /** Request id, also in the `x-request-id` header. */
+  requestId: string | null;
+  /** Trace id. */
+  traceId: string | null;
+}
