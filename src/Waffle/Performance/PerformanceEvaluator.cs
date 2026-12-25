@@ -52,7 +52,7 @@ namespace Waffle.Performance
             run.Run(r => { if (given.Recorder == null) r.Seed = seed; });
             try
             {
-                using (PerformanceRunner runner = new PerformanceRunner(given, plan, seed, run, progress, token))
+                using (PerformanceRunner runner = new PerformanceRunner(given, plan, seed, run, progress ?? given.Progress, token))
                 {
                     PerformanceResult result = await runner.RunAsync().ConfigureAwait(false);
                     if (given.Recorder == null) run.Run(r => r.ServedModel ??= result.ServedModel);

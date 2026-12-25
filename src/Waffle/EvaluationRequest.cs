@@ -413,6 +413,13 @@ namespace Waffle
         public PackStepRequest? Packs { get; set; }
 
         /// <summary>
+        /// Whether MaxTokensTotal, MaxCostUsd and MaxRequests hold for the whole run. When true, the performance and packs
+        /// steps get what the cases left over, and a step with nothing left does not run. When false, which is the
+        /// default, each step has limits of its own. Limits that a run profile gives in its defaults count like those of the request.
+        /// </summary>
+        public bool LimitsCoverSteps { get; set; } = false;
+
+        /// <summary>
         /// Why the host leaves out a performance or packs step that the run profile turns on, by step, for example because
         /// nobody allowed the commands of the packs. The step then does not run, and the report gives the reason in a
         /// warning. Reasons read like "it needs an agent", without a full stop. Default empty.

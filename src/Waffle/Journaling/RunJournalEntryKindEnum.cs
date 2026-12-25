@@ -33,6 +33,12 @@ namespace Waffle.Journaling
         /// <summary>
         /// The run ended and its report was built. A run that ended before every trial had finished can still be resumed.
         /// </summary>
-        Ended
+        Ended,
+
+        /// <summary>
+        /// The performance step ended. A complete result is not measured again when the run is resumed. Of an incomplete one
+        /// the entry holds only what it used, which still counts toward the limits.
+        /// </summary>
+        Performance
     }
 }

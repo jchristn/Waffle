@@ -8,6 +8,7 @@ namespace Waffle.Journaling
     using System.Threading.Tasks;
     using Waffle.Exceptions;
     using Waffle.Execution;
+    using Waffle.Performance;
     using Waffle.Reporting;
 
     /// <summary>
@@ -84,6 +85,14 @@ namespace Waffle.Journaling
         internal Task EndedAsync(string? reason, bool byErrors)
         {
             return AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Ended, Reason = reason, EndedByErrors = byErrors ? true : null });
+        }
+
+        internal Task PerformanceAsync(PerformanceResult result)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            // What an incomplete step measured is measured again, but it was paid for.
+            PerformanceResult kept = result.Complete ? result : new PerformanceResult { RunId = result.RunId, StartedUtc = result.StartedUtc, DurationMs = result.DurationMs, Model = result.Model, Seed = result.Seed, Usage = result.Usage };
+            return AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Performance, Performance = kept });
         }
 
         private async Task AppendAsync(RunJournalEntry entry)

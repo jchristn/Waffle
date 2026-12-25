@@ -19,6 +19,7 @@ namespace Waffle.Performance
         private IReadOnlyDictionary<string, string> _Labels = new Dictionary<string, string>(StringComparer.Ordinal);
         private List<string> _SecretValues = new List<string>();
         private TimeoutSuggestionSettings _TimeoutSuggestions = new TimeoutSuggestionSettings();
+        private int? _MaxConcurrency = null;
         private int _StopAfterFailures = 3;
         private double _MinimumRateWindowMs = 10;
         private LimiterScopeEnum _LimiterScope = LimiterScopeEnum.Request;
@@ -154,6 +155,24 @@ namespace Waffle.Performance
             get { return _StopAfterFailures; }
             set { _StopAfterFailures = Guard.Setting(value, 0, 10000); }
         }
+
+        /// <summary>
+        /// Most simultaneous requests the host allows, or null (the default) for no limit. A workload that needs more is
+        /// skipped, and the result says so: with fewer requests it would measure something else.
+        /// Minimum 1, maximum 1024.
+        /// </summary>
+        public int? MaxConcurrency
+        {
+            get { return _MaxConcurrency; }
+            set { _MaxConcurrency = Guard.Setting(value, 1, 1024); }
+        }
+
+        /// <summary>
+        /// Receives progress when the measurement is a step of an evaluation, or null (the default). Called after each
+        /// attempt, from several threads with simultaneous requests. A progress given to PerformanceEvaluator.RunAsync is
+        /// used instead.
+        /// </summary>
+        public IProgress<PerformanceProgress>? Progress { get; set; }
 
         /// <summary>
         /// Shortest time between first and last output that gives an output rate. Below it the endpoint sent its answer at

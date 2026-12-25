@@ -7,6 +7,7 @@ namespace Waffle.Execution
     using System.Threading.Tasks;
     using Waffle.Configuration;
     using Waffle.Exceptions;
+    using Waffle.Journaling;
     using Waffle.Packs;
     using Waffle.Performance;
     using Waffle.Reporting;
@@ -22,9 +23,21 @@ namespace Waffle.Execution
         private readonly EvaluationRequest _Request;
         private readonly RunRecorder _Recorded;
         private readonly string _RunId;
+        private readonly JournalRecorder _Journal;
+        private readonly JournalHistory? _History;
 
-        internal RunSteps(EvaluationRequest request, RunRecorder recorded, string runId)
+        /// <summary>
+        /// Create.
+        /// </summary>
+        /// <param name="request">Request of the run.</param>
+        /// <param name="recorded">Records of the run.</param>
+        /// <param name="runId">Run id.</param>
+        /// <param name="journal">Receives the end of the performance step.</param>
+        /// <param name="history">Journal of a resumed run, or null.</param>
+        internal RunSteps(EvaluationRequest request, RunRecorder recorded, string runId, JournalRecorder journal, JournalHistory? history)
         {
+            _Journal = Guard.NotNull(journal, nameof(journal));
+            _History = history;
             _Request = Guard.NotNull(request, nameof(request));
             _Recorded = Guard.NotNull(recorded, nameof(recorded));
             _RunId = Guard.NotBlank(runId, nameof(runId));
@@ -40,9 +53,9 @@ namespace Waffle.Execution
         {
             ArgumentNullException.ThrowIfNull(report);
             if (Wanted(RunStepEnum.Performance, _Request.Performance != null, "EvaluationRequest.Performance", stopped, report))
-                await GuardAsync("performance", report, async () => report.Performance = await PerformanceAsync(token).ConfigureAwait(false)).ConfigureAwait(false);
+                await GuardAsync("performance", report, () => PerformanceAsync(report, token)).ConfigureAwait(false);
             if (Wanted(RunStepEnum.Packs, _Request.Packs != null, "EvaluationRequest.Packs", stopped, report))
-                await GuardAsync("packs", report, async () => report.Packs = await PacksAsync(token).ConfigureAwait(false)).ConfigureAwait(false);
+                await GuardAsync("packs", report, () => PacksAsync(report, token)).ConfigureAwait(false);
         }
 
         private bool Wanted(RunStepEnum step, bool given, string property, string? stopped, EvaluationReport report)
@@ -92,8 +105,14 @@ namespace Waffle.Execution
             }
         }
 
-        private Task<PerformanceResult> PerformanceAsync(CancellationToken token)
+        private async Task PerformanceAsync(EvaluationReport report, CancellationToken token)
         {
+            // Measured before the run was interrupted, and paid for.
+            if (_History?.Performance != null)
+            {
+                report.Performance = _History.Performance;
+                return;
+            }
             PerformanceRequest r = _Request.Performance!.Copy();
             r.Subject ??= _Request.Subject;
             r.Profile ??= _Request.Profile;
@@ -111,20 +130,53 @@ namespace Waffle.Execution
             r.Telemetry = _Request.Telemetry;
             r.TelemetrySink = _Request.TelemetrySink;
             r.Recorder = _Recorded.Recorder;
-            return new PerformanceEvaluator().RunAsync(r, null, token);
+            PerformanceUsage earlier = _History?.PerformanceUsed ?? new PerformanceUsage();
+            StepBudget left = new StepBudget(RunProfileResolver.Resolve(r.Profile, r.Settings, RunStepEnum.Performance, null).Values.Limits).Without(earlier.InputTokens + earlier.OutputTokens, earlier.CostUsd, earlier.Requests);
+            if (_Request.LimitsCoverSteps) left.AtMost(LeftOfRun(report, earlier));
+            if (left.Spent)
+            {
+                Warn(report, ReportMessages.StepSkipped("performance", ReportMessageCodes.BudgetReached));
+                return;
+            }
+            r.Settings = TelemetrySetup.ExplicitCopy(r.Settings, null, null);
+            r.Settings.Limits = left.Limits;
+            PerformanceResult result = await new PerformanceEvaluator().RunAsync(r, null, token).ConfigureAwait(false);
+            report.Performance = result;
+            await _Journal.PerformanceAsync(result).ConfigureAwait(false);
+            if (!result.Complete) Warn(report, ReportMessages.StepIncomplete("performance", String.Join("; ", result.IncompleteReasons)));
         }
 
-        private Task<PackEvaluation> PacksAsync(CancellationToken token)
+        // The limits of the whole run, without what its cases and earlier steps used.
+        private StepBudget LeftOfRun(EvaluationReport report, PerformanceUsage measured)
+        {
+            RunLimits given = _Request.ExplicitSettings(RunStepEnum.Behavior).Limits ?? new RunLimits();
+            RunLimits? profile = _Request.Profile?.Defaults.Limits;
+            StepBudget ret = new StepBudget(new RunLimits { MaxTokens = given.MaxTokens ?? profile?.MaxTokens, MaxCostUsd = given.MaxCostUsd ?? profile?.MaxCostUsd, MaxRequests = given.MaxRequests ?? profile?.MaxRequests });
+            return ret.Without(report.Usage.InputTokens + report.Usage.OutputTokens, report.Usage.EstimatedCostUsd, report.Usage.Requests).Without(measured.InputTokens + measured.OutputTokens, measured.CostUsd, measured.Requests);
+        }
+
+        private async Task PacksAsync(EvaluationReport report, CancellationToken token)
         {
             PackStepRequest step = _Request.Packs!;
             IEpisodeSubject? subject = step.Subject ?? _Request.Subject as IEpisodeSubject;
             if (subject == null) throw new WaffleConfigurationException("the subject of the run cannot do pack tasks; give PackStepRequest.Subject.");
+            RunLimits? limits = step.Limits;
+            if (_Request.LimitsCoverSteps)
+            {
+                StepBudget left = new StepBudget(step.Limits ?? RunProfileResolver.Resolve(_Request.Profile, null, RunStepEnum.Packs, null).Values.Limits).AtMost(LeftOfRun(report, Measured(report)));
+                if (left.Spent)
+                {
+                    Warn(report, ReportMessages.StepSkipped("packs", ReportMessageCodes.BudgetReached));
+                    return;
+                }
+                limits = left.Limits;
+            }
             PackEvaluationRequest r = new PackEvaluationRequest
             {
                 Packs = step.Packs,
                 Tasks = step.Tasks,
                 Profile = _Request.Profile,
-                Settings = step.Limits == null ? null : new RunSettings { Limits = step.Limits },
+                Settings = limits == null ? null : new RunSettings { Limits = limits },
                 Workspaces = step.Workspaces,
                 Sampling = _Request.Sampling,
                 Pricing = _Request.Pricing.InputPerMillionTokens == null && _Request.Pricing.OutputPerMillionTokens == null ? null : _Request.Pricing,
@@ -142,7 +194,15 @@ namespace Waffle.Execution
                 Recorder = _Recorded.Recorder
             };
             TaskPackEvaluator evaluator = new TaskPackEvaluator { AllowCommands = step.AllowCommands, Judge = step.Judge ?? _Request.Judge };
-            return evaluator.EvaluatePacksAsync(r, subject, token);
+            report.Packs = await evaluator.EvaluatePacksAsync(r, subject, token).ConfigureAwait(false);
+        }
+
+        // What the performance step used in this and in earlier attempts of the run.
+        private PerformanceUsage Measured(EvaluationReport report)
+        {
+            PerformanceUsage before = _History?.PerformanceUsed ?? new PerformanceUsage();
+            PerformanceUsage now = report.Performance?.Usage ?? new PerformanceUsage();
+            return new PerformanceUsage { Requests = before.Requests + now.Requests, InputTokens = before.InputTokens + now.InputTokens, OutputTokens = before.OutputTokens + now.OutputTokens, CostUsd = before.CostUsd == null && now.CostUsd == null ? null : (before.CostUsd ?? 0) + (now.CostUsd ?? 0) };
         }
 
         private List<string> Secrets(List<string> own)

@@ -241,5 +241,9 @@ string json = PerformanceJson.Serialize(result);
   URL are never written.
 - `TelemetrySink` receives a record of every sample, request and attempt. The command writes them with `--trace <file>`. See
   [Telemetry](TELEMETRY.md).
-- `EvaluationRequest.Performance` runs the same measurements after the cases of an evaluation.
+- `EvaluationRequest.Performance` runs the same measurements after the cases of an evaluation. `Progress` receives their
+  progress there.
+- `MaxConcurrency` is the most simultaneous requests your application allows. Workloads that need more are skipped, and the
+  result says so.
+- `PerformanceContent.Remove` takes error texts and bodies out of a result, and `RemoveBodies` only the bodies.
 - `PerformanceMath` and `TimeoutAdvisor` can be used alone.

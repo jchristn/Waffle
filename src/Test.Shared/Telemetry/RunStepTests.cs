@@ -7,6 +7,7 @@ namespace Test.Shared.Telemetry
     using System.Threading.Tasks;
     using Test.Shared.Core;
     using Test.Shared.Packs;
+    using Test.Shared.Performance;
     using Test.Shared.Runs;
     using Test.Shared.Subjects;
     using Touchstone.Core;
@@ -45,6 +46,14 @@ namespace Test.Shared.Telemetry
                 new TestCaseDescriptor(_Suite, "CanceledStep", "Canceling during a step keeps the results of the cases", CanceledStepAsync),
                 new TestCaseDescriptor(_Suite, "Json", "The sections survive JSON and are left out when there are none", JsonAsync),
                 new TestCaseDescriptor(_Suite, "Private", "The sections hold no secret and no endpoint that must be hidden", PrivateAsync),
+                new TestCaseDescriptor(_Suite, "WholeRun", "Limits of the whole run leave the steps what the cases did not use", WholeRunAsync),
+                new TestCaseDescriptor(_Suite, "ResumeComplete", "A resumed run keeps a performance result it already has and sends nothing for it", ResumeCompleteAsync),
+                new TestCaseDescriptor(_Suite, "ResumePartial", "A performance step that was stopped is measured again, and what it used still counts", ResumePartialAsync),
+                new TestCaseDescriptor(_Suite, "ResumeErrors", "Repeating trials that errored measures again, because the endpoint was in trouble", ResumeErrorsAsync),
+                new TestCaseDescriptor(_Suite, "FailingEndpoint", "An endpoint that fails during the step leaves the scores, a coded warning and samples without a result", FailingEndpointAsync),
+                new TestCaseDescriptor(_Suite, "HostConcurrency", "Workloads with more simultaneous requests than the host allows are skipped with the reason", HostConcurrencyAsync),
+                new TestCaseDescriptor(_Suite, "Progress", "The step reports its progress to the request", ProgressAsync),
+                new TestCaseDescriptor(_Suite, "Content", "Bodies and error texts can be taken out, also where a reason repeats them", ContentAsync),
                 new TestCaseDescriptor(_Suite, "Guards", "Properties refuse null and values out of range", GuardsAsync)
             });
         }
@@ -263,6 +272,200 @@ namespace Test.Shared.Telemetry
             foreach (string secret in RecordedRuns.Canaries.Append(host)) CoreAssert.True(!json.Contains(secret, StringComparison.Ordinal), secret + " is in the report");
         }
 
+        // The cases of the fixture send one request each; the steps come after them.
+        private static async Task WholeRunAsync(CancellationToken token)
+        {
+            using (RecordingSubject subject = new RecordingSubject())
+            using (FakeAgent agent = RecordedRuns.Agent())
+            {
+                EvaluationReport plain = await RunFixture.RunAsync(RunFixture.Request(subject), token).ConfigureAwait(false);
+                long cases = plain.Usage.Requests;
+                foreach (bool whole in new bool[] { false, true })
+                {
+                    EvaluationRequest request = Measuring(subject);
+                    request.MaxRequests = cases + 2;
+                    request.LimitsCoverSteps = whole;
+                    EvaluationReport report = await RunFixture.RunAsync(request, token).ConfigureAwait(false);
+                    CoreAssert.True(report.Complete && report.Overall.Score == plain.Overall.Score && Cases(report) == Cases(plain), "the cases, " + String.Join("; ", report.Warnings));
+                    CoreAssert.Equal(whole ? 2L : 5L, report.Performance!.Usage.Requests, "requests of the step with whole = " + whole);
+                    CoreAssert.Equal(!whole, report.Performance.Complete, "complete with whole = " + whole);
+                    CoreAssert.Equal(whole ? 1 : 0, (report.Messages ?? new List<ReportMessage>()).Count(m => m.Code == ReportMessageCodes.StepIncomplete), "warning with whole = " + whole);
+                }
+
+                EvaluationRequest spent = Measuring(subject);
+                spent.MaxRequests = cases;
+                spent.LimitsCoverSteps = true;
+                EvaluationReport none = await RunFixture.RunAsync(spent, token).ConfigureAwait(false);
+                CoreAssert.True(none.Complete && none.Performance == null && none.Messages!.Any(m => m.Code == ReportMessageCodes.StepSkipped && m.Parameters!["reason"] == ReportMessageCodes.BudgetReached), "nothing left: " + String.Join("; ", none.Warnings));
+
+                spent = Measuring(subject);
+                spent.Profile = RunFixture.Profile(_Performance, "\"limits\":{\"maxRequests\":" + (cases + 1) + "},");
+                spent.LimitsCoverSteps = true;
+                none = await RunFixture.RunAsync(spent, token).ConfigureAwait(false);
+                CoreAssert.Equal(1L, none.Performance!.Usage.Requests, "a limit in the defaults of the profile counts for the whole run");
+
+                EvaluationRequest packs = Request(subject, agent);
+                packs.MaxRequests = cases + 1;
+                packs.LimitsCoverSteps = true;
+                none = await RunFixture.RunAsync(packs, token).ConfigureAwait(false);
+                CoreAssert.True(none.Performance!.Usage.Requests == 1 && none.Packs == null && agent.Calls == 0, "the measurement used what was left for the packs");
+            }
+        }
+
+        private static async Task ResumeCompleteAsync(CancellationToken token)
+        {
+            using (RecordingSubject subject = new RecordingSubject())
+            {
+                MemoryJournal journal = new MemoryJournal();
+                EvaluationRequest request = Measuring(subject);
+                request.Journal = journal;
+                EvaluationReport first = await RunFixture.RunAsync(request, token).ConfigureAwait(false);
+                int sent = subject.Received.Count;
+                CoreAssert.True(first.Performance!.Complete && sent > 5, "the first run");
+                EvaluationReport again = await SuiteValidationTests.Evaluator().ResumeAsync(Measuring(subject), journal, null, token).ConfigureAwait(false);
+                CoreAssert.Equal(sent, subject.Received.Count, "requests after resuming");
+                CoreAssert.Equal(PerformanceJson.Serialize(first.Performance), PerformanceJson.Serialize(again.Performance!), "result");
+                CoreAssert.Equal(Cases(first), Cases(again), "cases");
+            }
+        }
+
+        private static async Task ResumePartialAsync(CancellationToken token)
+        {
+            using (CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                int measured = 0;
+                using (RecordingSubject subject = new RecordingSubject((q, t) =>
+                {
+                    if (IsProbe(q) && Interlocked.Increment(ref measured) == 3) stop.Cancel();
+                    t.ThrowIfCancellationRequested();
+                    return Task.FromResult(RecordingSubject.Red());
+                }))
+                {
+                    MemoryJournal journal = new MemoryJournal();
+                    EvaluationRequest request = Measuring(subject);
+                    request.Journal = journal;
+                    EvaluationReport first = await RunFixture.RunAsync(request, stop.Token).ConfigureAwait(false);
+                    long used = first.Performance!.Usage.Requests;
+                    CoreAssert.True(first.Complete && !first.Performance.Complete && used >= 2 && used <= 3, "the step was stopped after " + used);
+                    CoreAssert.True(first.Messages!.Any(m => m.Code == ReportMessageCodes.StepIncomplete && m.Parameters!["step"] == "performance"), "warning");
+                    CoreAssert.True(!journal.Lines[^1].Contains("\"samples\":[{", StringComparison.Ordinal), "samples that are measured again stay out of the journal");
+
+                    int before = subject.Received.Count;
+                    EvaluationRequest limited = Measuring(subject);
+                    limited.Performance!.Settings = new RunSettings { Limits = new RunLimits { MaxRequests = used + 1 } };
+                    EvaluationReport second = await SuiteValidationTests.Evaluator().ResumeAsync(limited, journal, null, token).ConfigureAwait(false);
+                    CoreAssert.True(second.Performance!.Usage.Requests == 1 && !second.Performance.Complete, "one request was left, sent " + second.Performance.Usage.Requests);
+                    CoreAssert.Equal(before + 1, subject.Received.Count, "requests of the second attempt");
+
+                    EvaluationReport third = await SuiteValidationTests.Evaluator().ResumeAsync(Measuring(subject), journal, null, token).ConfigureAwait(false);
+                    CoreAssert.True(third.Performance!.Complete && third.Performance.Usage.Requests == 5, "the whole measurement");
+                    CoreAssert.Equal(Cases(first), Cases(third), "cases");
+                }
+            }
+        }
+
+        private static async Task ResumeErrorsAsync(CancellationToken token)
+        {
+            bool broken = true;
+            using (RecordingSubject subject = new RecordingSubject((q, t) => broken && !IsProbe(q) && RecordingSubject.TemplateOf(q) == "code.a"
+                ? Task.FromException<SubjectResponse>(new SubjectException("away", 400)) : Task.FromResult(RecordingSubject.Red())))
+            {
+                MemoryJournal journal = new MemoryJournal();
+                EvaluationRequest request = Measuring(subject);
+                request.Journal = journal;
+                EvaluationReport first = await RunFixture.RunAsync(request, token).ConfigureAwait(false);
+                CoreAssert.True(first.Performance!.Complete && first.Cases.Any(c => c.Trials.Any(t => t.Error != null)), "errors in the cases");
+                broken = false;
+                int probes = subject.Received.Count(IsProbe);
+                request = Measuring(subject);
+                request.RetryErroredTrials = true;
+                EvaluationReport again = await SuiteValidationTests.Evaluator().ResumeAsync(request, journal, null, token).ConfigureAwait(false);
+                CoreAssert.True(again.Performance!.Complete && again.RepeatedTrials > 0, "the second run");
+                CoreAssert.Equal(probes * 2, subject.Received.Count(IsProbe), "measured again");
+            }
+        }
+
+        private static async Task FailingEndpointAsync(CancellationToken token)
+        {
+            using (RecordingSubject subject = new RecordingSubject((q, t) => IsProbe(q)
+                ? Task.FromException<SubjectResponse>(new SubjectException("the endpoint said secret words", 400)) : Task.FromResult(RecordingSubject.Red())))
+            {
+                EvaluationReport plain = await RunFixture.RunAsync(RunFixture.Request(subject), token).ConfigureAwait(false);
+                EvaluationReport report = await RunFixture.RunAsync(Measuring(subject), token).ConfigureAwait(false);
+                CoreAssert.True(report.Complete && report.Overall.Score == plain.Overall.Score && Cases(report) == Cases(plain), "the scores");
+                CoreAssert.True(report.Performance!.Usage.Requests == 3 && report.Performance.Samples.All(s => !s.Succeeded), "stopped after three failures, sent " + report.Performance.Usage.Requests);
+                ReportMessage message = report.Messages!.Single(m => m.Code == ReportMessageCodes.StepIncomplete);
+                CoreAssert.True(message.Parameters!["error"].Length > 0 && report.Warnings.Contains(message.Text), message.Text);
+                PerformanceContent.Remove(report.Performance);
+                CoreAssert.True(!PerformanceJson.Serialize(report.Performance).Contains("secret words", StringComparison.Ordinal), "an error text is still there");
+                CoreAssert.True(report.Performance.Samples.All(s => s.Error == PerformanceContent.Removed), "the failures are still marked");
+            }
+        }
+
+        private static async Task HostConcurrencyAsync(CancellationToken token)
+        {
+            using (RecordingSubject subject = new RecordingSubject())
+            {
+                EvaluationRequest request = Measuring(subject);
+                request.Performance!.Probes = new List<string> { PerformanceProbes.Concurrency };
+                request.Performance.MaxConcurrency = 2;
+                EvaluationReport report = await RunFixture.RunAsync(request, token).ConfigureAwait(false);
+                List<PerformanceWorkload> skipped = report.Performance!.Workloads.Where(w => w.SkipReason != null).ToList();
+                CoreAssert.True(skipped.Count > 0 && skipped.All(w => w.Concurrency > 2 && w.SkipReason!.Contains("2 are allowed", StringComparison.Ordinal)), "skipped workloads: " + skipped.Count);
+                CoreAssert.True(report.Performance.Workloads.Any(w => w.SkipReason == null && w.Concurrency == 2), "a workload at the limit runs");
+                CoreAssert.True(report.Performance.Samples.All(s => skipped.All(w => w.Name != s.Workload)), "a skipped workload has no samples");
+            }
+        }
+
+        private static async Task ProgressAsync(CancellationToken token)
+        {
+            using (RecordingSubject subject = new RecordingSubject())
+            {
+                List<PerformanceProgress> seen = new List<PerformanceProgress>();
+                EvaluationRequest request = Measuring(subject);
+                request.Performance!.Progress = new SyncPerformanceProgress(p => { lock (seen) seen.Add(p); });
+                EvaluationReport report = await RunFixture.RunAsync(request, token).ConfigureAwait(false);
+                CoreAssert.True(report.Performance!.Complete && seen.Count >= 5, "calls: " + seen.Count);
+                CoreAssert.Equal(seen[^1].Planned, seen.Max(p => p.Completed), "the end");
+            }
+        }
+
+        private static Task ContentAsync(CancellationToken token)
+        {
+            PerformanceResult result = new PerformanceResult { IncompleteReasons = new List<string> { "stopped: bad key abc", "bad" }, Warnings = new List<string> { "latency: bad key" } };
+            result.Samples.Add(new PerformanceSample { Error = "bad key", Exchange = new SubjectExchange { RequestBody = "q", ResponseBody = "a", Parts = new List<StreamPart>(), TotalMs = 12, RequestBytes = 7 } });
+            result.Samples.Add(new PerformanceSample { Error = "bad key abc" });
+            result.Samples.Add(new PerformanceSample());
+            result.Workloads.Add(new PerformanceWorkload { IncompleteReason = "3 failures: bad key abc" });
+            result.Workloads.Add(new PerformanceWorkload());
+            PerformanceContent.RemoveBodies(result);
+            SubjectExchange exchange = result.Samples[0].Exchange!;
+            CoreAssert.True(exchange.RequestBody == null && exchange.ResponseBody == null && exchange.Parts == null && exchange.TotalMs == 12 && exchange.RequestBytes == 7, "bodies");
+            CoreAssert.Equal("bad key", result.Samples[0].Error, "errors stay");
+            for (int i = 0; i < 2; i++)
+            {
+                PerformanceContent.Remove(result);
+                CoreAssert.Equal("stopped: removed|bad|latency: removed|3 failures: removed", String.Join("|", result.IncompleteReasons.Concat(result.Warnings).Append(result.Workloads[0].IncompleteReason)), "reasons, pass " + i);
+                CoreAssert.True(result.Samples[0].Error == "removed" && result.Samples[1].Error == "removed" && result.Samples[2].Error == null && result.Workloads[1].IncompleteReason == null, "errors");
+            }
+            return Task.CompletedTask;
+        }
+
+        // Five requests that are easy to tell from those of the cases.
+        private static EvaluationRequest Measuring(ISubject subject)
+        {
+            EvaluationRequest request = RunFixture.Request(subject);
+            request.Profile = RunFixture.Profile(_Performance.Replace("\"repetitions\":1", "\"repetitions\":5", StringComparison.Ordinal));
+            request.Performance = new PerformanceRequest { Probes = new List<string> { PerformanceProbes.Latency } };
+            return request;
+        }
+
+        private static bool IsProbe(SubjectRequest request)
+        {
+            string template = RecordingSubject.TemplateOf(request);
+            return !template.StartsWith("writing.", StringComparison.Ordinal) && !template.StartsWith("code.", StringComparison.Ordinal);
+        }
+
         private static Task GuardsAsync(CancellationToken token)
         {
             foreach (Action bad in new Action[]
@@ -270,7 +473,8 @@ namespace Test.Shared.Telemetry
                 () => new PackStepRequest { Packs = null! }, () => new PackStepRequest { Packs = new List<TaskPack> { null! } }, () => new PackStepRequest { Tasks = null! }, () => new PackStepRequest { Tasks = new List<string> { null! } },
                 () => new PackStepRequest { Workspaces = null! }, () => new PackStepRequest { DefaultTimeoutSeconds = 0 }, () => new PackStepRequest { DefaultTimeoutSeconds = 86401 },
                 () => new EvaluationRequest { SkippedSteps = null! }, () => new EvaluationRequest { SkippedSteps = new Dictionary<RunStepEnum, string> { [RunStepEnum.Packs] = " " } }, () => new EvaluationRequest { SkippedSteps = new Dictionary<RunStepEnum, string> { [RunStepEnum.Packs] = null! } },
-                () => new PackEvaluationRequest { SecretValues = null! }, () => new PackEvaluationRequest { Labels = null! }, () => new PerformanceRequest { Labels = null! }, () => new PerformanceRequest { SecretValues = null! }
+                () => new PackEvaluationRequest { SecretValues = null! }, () => new PackEvaluationRequest { Labels = null! }, () => new PerformanceRequest { Labels = null! }, () => new PerformanceRequest { SecretValues = null! },
+                () => new PerformanceRequest { MaxConcurrency = 0 }, () => new PerformanceRequest { MaxConcurrency = 1025 }, () => PerformanceContent.Remove(null!), () => PerformanceContent.RemoveBodies(null!)
             })
             {
                 bool refused = false;
@@ -285,6 +489,7 @@ namespace Test.Shared.Telemetry
                 CoreAssert.True(refused, "a bad value was accepted");
             }
             CoreAssert.True(new PackStepRequest { DefaultTimeoutSeconds = 86400 }.DefaultTimeoutSeconds == 86400 && new PackStepRequest { DefaultTimeoutSeconds = 1 }.DefaultTimeoutSeconds == 1, "limits");
+            CoreAssert.True(new PerformanceRequest { MaxConcurrency = 1 }.MaxConcurrency == 1 && new PerformanceRequest { MaxConcurrency = 1024 }.MaxConcurrency == 1024 && new PerformanceRequest().MaxConcurrency == null, "simultaneous requests");
             return Task.CompletedTask;
         }
 
