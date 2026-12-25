@@ -36,6 +36,7 @@ namespace Test.Shared.Server
                     ret.Add(RunnerApiTests.Suite(kind));
                     ret.Add(RunnerLinkApiTests.Suite(kind));
                     ret.Add(RunnerRunApiTests.Suite(kind));
+                    ret.Add(RunnerTraceApiTests.Suite(kind));
                 }
                 return ret;
             }

@@ -64,25 +64,25 @@ namespace Test.Shared.Server
             return new ServerOptions { RunnerLink = new RunnerLinkSettings { Away = TimeSpan.FromSeconds(1.5), Handshake = TimeSpan.FromSeconds(1), Recheck = TimeSpan.FromSeconds(0.3), Cancel = TimeSpan.FromSeconds(5), Request = TimeSpan.FromSeconds(10) } };
         }
 
-        private static async Task<RunnerCredential> EnrollAsync(ServerHost host, CancellationToken ct)
+        internal static async Task<RunnerCredential> EnrollAsync(ServerHost host, CancellationToken ct)
         {
             return await RunnerApiTests.EnrollAsync(host, await RunnerApiTests.TokenAsync(host, "raw " + Guid.NewGuid().ToString("N"), ct).ConfigureAwait(false), ct).ConfigureAwait(false);
         }
 
-        private static async Task<Run> CreateAsync(ServerHost host, string runnerId, CancellationToken ct, object? settings = null)
+        internal static async Task<Run> CreateAsync(ServerHost host, string runnerId, CancellationToken ct, object? settings = null)
         {
             string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "raw " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m", runnerOnly = true, inputPricePerMillionTokens = 1.5, outputPricePerMillionTokens = 2.5 }, ct).ConfigureAwait(false);
             return (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty" }, runnerId, settings = settings ?? new { trials = 1, variants = 1 } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
         }
 
-        private static async Task<RunnerRunOffer> TakeAsync(RawRunner link, CancellationToken ct)
+        internal static async Task<RunnerRunOffer> TakeAsync(RawRunner link, CancellationToken ct)
         {
             RunnerRunOffer offer = await link.ReceiveAsync<RunnerRunOffer>(ct).ConfigureAwait(false);
             await link.SendAsync(new RunnerRunAccepted { CorrelationId = offer.CorrelationId, RunId = offer.RunId, LeaseEpoch = offer.LeaseEpoch }, ct).ConfigureAwait(false);
             return offer;
         }
 
-        private static RunnerTelemetryBatch Batch(RunnerRunOffer offer, long sequence, params RunnerRecord[] records)
+        internal static RunnerTelemetryBatch Batch(RunnerRunOffer offer, long sequence, params RunnerRecord[] records)
         {
             return new RunnerTelemetryBatch { RunId = offer.RunId, LeaseEpoch = offer.LeaseEpoch, Sequence = sequence, DeliveryId = offer.RunId + ":" + offer.LeaseEpoch + ":" + sequence, Records = records.ToList() };
         }
@@ -138,18 +138,18 @@ namespace Test.Shared.Server
             }
         }
 
-        private static RunnerRunCompleted End(RunnerRunOffer offer, long sequence, int attempt = 1, RunnerRunOutcomeEnum outcome = RunnerRunOutcomeEnum.Completed)
+        internal static RunnerRunCompleted End(RunnerRunOffer offer, long sequence, int attempt = 1, RunnerRunOutcomeEnum outcome = RunnerRunOutcomeEnum.Completed)
         {
             return new RunnerRunCompleted { RunId = offer.RunId, LeaseEpoch = offer.LeaseEpoch, Sequence = sequence, DeliveryId = offer.RunId + ":" + offer.LeaseEpoch + ":" + sequence, Outcome = outcome, Attempt = attempt, HasReport = true, StartedUtc = DateTime.UtcNow, FinishedUtc = DateTime.UtcNow };
         }
 
-        private static async Task<RunnerRecord> ReportAsync(Func<Task<byte[]>> make, int attempt)
+        internal static async Task<RunnerRecord> ReportAsync(Func<Task<byte[]>> make, int attempt)
         {
             using JsonDocument document = JsonDocument.Parse(await make().ConfigureAwait(false));
             return new RunnerRecord { Attempt = attempt, Sequence = 100, Kind = "report", Data = document.RootElement.Clone() };
         }
 
-        private static async Task<RunnerTelemetryAck> DeliverAsync(RawRunner link, RunnerMessage message, CancellationToken ct)
+        internal static async Task<RunnerTelemetryAck> DeliverAsync(RawRunner link, RunnerMessage message, CancellationToken ct)
         {
             await link.SendAsync(message, ct).ConfigureAwait(false);
             return await link.ReceiveAsync<RunnerTelemetryAck>(ct).ConfigureAwait(false);
@@ -380,7 +380,7 @@ namespace Test.Shared.Server
             CoreAssert.True(action == RunnerInstructionEnum.Discard, "a run whose results are stored may go: " + action);
         }
 
-        private static RunnerRunStateMessage State(RunnerRunOffer offer, long sequence, RunnerRunStateEnum state)
+        internal static RunnerRunStateMessage State(RunnerRunOffer offer, long sequence, RunnerRunStateEnum state)
         {
             return new RunnerRunStateMessage { RunId = offer.RunId, LeaseEpoch = offer.LeaseEpoch, Sequence = sequence, DeliveryId = offer.RunId + ":" + offer.LeaseEpoch + ":" + sequence, State = state, Attempt = 1, AtUtc = DateTime.UtcNow };
         }
@@ -445,7 +445,7 @@ namespace Test.Shared.Server
             }
         }
 
-        private static async Task<List<RunnerRecord>> TraceRecordsAsync(int attempt)
+        internal static async Task<List<RunnerRecord>> TraceRecordsAsync(int attempt)
         {
             MemoryTelemetrySink sink = new MemoryTelemetrySink();
             await TelemetryScript.RunAsync(new TelemetryOptions { Level = TelemetryLevelEnum.Full, CaptureContent = true, Transcripts = TranscriptRetentionEnum.All }, sink, note: TracingExecutor.Note).ConfigureAwait(false);
