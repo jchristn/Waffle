@@ -423,7 +423,8 @@ namespace Waffle.Performance
                 AttemptTimeoutSeconds = v.AttemptTimeoutSeconds,
                 FirstOutputTimeoutSeconds = v.FirstOutputTimeoutSeconds,
                 IdleTimeoutSeconds = v.IdleTimeoutSeconds,
-                CaptureContent = v.CaptureContent ?? v.TelemetryLevel == "full"
+                CaptureContent = v.CaptureContent ?? v.TelemetryLevel == "full",
+                Context = new RequestContext { Purpose = RequestPurposeEnum.Performance, Warmup = s.Warmup, RunId = _Request.RunId, CaseKey = RequestContext.KeyOf(_Request.RunId, w.Name), Trial = s.Iteration, Labels = _Request.Labels }
             };
         }
 

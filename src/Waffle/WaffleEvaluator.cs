@@ -821,6 +821,7 @@ namespace Waffle
             RunState state = context.State;
             TrialResult result = new TrialResult { Trial = trial, Status = TrialStatusEnum.NotRun };
             TrialOutcome outcome = new TrialOutcome();
+            settings = settings.WithContext(new RequestContext { RunId = context.RunId, CaseKey = RequestContext.KeyOf(context.RunId, testCase.CaseId), Trial = trial, Labels = request.Labels });
             TrialMeasurement m = new TrialMeasurement { RunId = context.RunId, CaseId = testCase.CaseId, Template = testCase.TemplateId, Dimension = testCase.Dimension, SubDimension = testCase.SubDimension, Trial = trial, Result = result };
             List<AttemptMeasurement> judging = new List<AttemptMeasurement>();
             List<SemaphoreSlim> held = new List<SemaphoreSlim>();
@@ -880,6 +881,7 @@ namespace Waffle
                         {
                             JudgePanel panel = context.Throttle.Panel(template);
                             panel.AttemptEnded = judging.Add;
+                            panel.Origin = settings.Context;
                             result.Checks = await TrialGrader.GradeWithPanelAsync(testCase, outcome.Transcript, Graders, Checkers, context.Phrases, panel, context.Warnings, token).ConfigureAwait(false);
                         }
                         finally

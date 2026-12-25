@@ -1,5 +1,6 @@
 namespace Waffle.Subjects
 {
+    using Waffle.Hosting;
     using Waffle.Workspaces;
 
     /// <summary>
@@ -46,6 +47,12 @@ namespace Waffle.Subjects
             get { return _Workspace; }
             set { _Workspace = value; }
         }
+
+        /// <summary>
+        /// Where the episode belongs, for the host's own subject, or null (the default) when nobody said. Never pass it on to the
+        /// model or agent.
+        /// </summary>
+        public RequestContext? Context { get; set; }
 
         /// <summary>
         /// True to continue the previous episode in the same sandbox (multi-turn), when the adapter supports it.

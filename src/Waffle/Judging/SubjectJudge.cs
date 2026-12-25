@@ -88,7 +88,8 @@ namespace Waffle.Judging
             {
                 System = JudgePrompts.System,
                 Messages = new List<ChatMessage> { new ChatMessage { Role = MessageRoleEnum.User, Content = JudgePrompts.Build(request) } },
-                Sampling = sampling
+                Sampling = sampling,
+                Context = (request.Origin ?? new RequestContext()).ForJudge()
             };
             policy?.Apply(sr);
 

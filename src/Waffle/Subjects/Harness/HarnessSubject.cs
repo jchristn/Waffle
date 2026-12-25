@@ -159,7 +159,8 @@ namespace Waffle.Subjects.Harness
                     Prompt = last != null ? last.Content : "",
                     System = request.System,
                     SandboxDirectory = sandbox.Directory,
-                    Sampling = request.Sampling ?? new SamplingSettings()
+                    Sampling = request.Sampling ?? new SamplingSettings(),
+                    Context = request.Context
                 };
                 EpisodeResult result = await RunEpisodeAsync(ep, token).ConfigureAwait(false);
                 return new SubjectResponse

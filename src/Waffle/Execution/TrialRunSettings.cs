@@ -1,5 +1,6 @@
 namespace Waffle.Execution
 {
+    using Waffle.Hosting;
     using Waffle.Subjects;
 
     /// <summary>
@@ -50,13 +51,28 @@ namespace Waffle.Execution
         public RequestPolicy? Policy { get; set; }
 
         /// <summary>
+        /// Context for every request of the trial, or null (the default).
+        /// </summary>
+        public RequestContext? Context { get; set; }
+
+        /// <summary>
+        /// A copy of these settings for one trial.
+        /// </summary>
+        internal TrialRunSettings WithContext(RequestContext context)
+        {
+            TrialRunSettings ret = WithMaxToolIterations(MaxToolIterations);
+            ret.Context = Guard.NotNull(context, nameof(context));
+            return ret;
+        }
+
+        /// <summary>
         /// A copy of these settings with a different tool loop limit.
         /// </summary>
         /// <param name="maxToolIterations">Tool loop limit.</param>
         /// <returns>New settings.</returns>
         public TrialRunSettings WithMaxToolIterations(int maxToolIterations)
         {
-            return new TrialRunSettings { Sampling = Sampling, MaxToolIterations = maxToolIterations, SandboxRoot = SandboxRoot, KeepSandboxes = KeepSandboxes, ToolsEnabled = ToolsEnabled, Policy = Policy };
+            return new TrialRunSettings { Sampling = Sampling, MaxToolIterations = maxToolIterations, SandboxRoot = SandboxRoot, KeepSandboxes = KeepSandboxes, ToolsEnabled = ToolsEnabled, Policy = Policy, Context = Context };
         }
     }
 }

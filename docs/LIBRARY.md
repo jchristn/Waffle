@@ -541,7 +541,25 @@ namespace Example
 `Capabilities` decides which cases can run: set `MultiTurn`, `SimulatedTools` (the subject handles tool definitions
 and returns tool calls), `SandboxTools` and `TokenUsage` truthfully. Without token usage, Waffle estimates tokens at
 four characters per token. When the reported input leaves out cached tokens, set `InputIncludesCached` to false; when the
-output leaves out reasoning, set `OutputIncludesReasoning` to false. Performance results then add them. `Info.Access` should be `AccessKindEnum.Custom`.
+output leaves out reasoning, set `OutputIncludesReasoning` to false. Performance results then add them. `Info.Access`
+should be `AccessKindEnum.Custom`.
+
+#### Where a request belongs
+
+`SubjectRequest.Context` and `EpisodeRequest.Context` tell a host's own subject what a request is for, so that it can
+label, route and log it:
+
+| Member | Meaning |
+|---|---|
+| `Purpose`, `Warmup` | `Subject`, `Judge` or `Performance`, and whether a performance request is a warm-up. |
+| `RunId`, `Labels` | From the evaluation, performance or pack request. |
+| `CaseKey` | Same for every request of a case. `RequestContext.KeyOf(report.RunId, case.CaseId)` gives it for the cases of a report, with `pack/task` or a workload name for the other two. |
+| `Trial` | As the result numbers it: from 1 in an evaluation, from 0 in a pack run, and the iteration from 0 for performance. |
+
+It never holds an expected answer, a check, or a suite, template or case id. A case id names its template and can tell a
+trap from its control, which is why there is only a key. Even so it is meant for the host. Do not pass it on to the model
+or agent, for example in a prompt, a header or a variable, and do not answer differently because of it: a subject that
+does so measures something else. The built-in subjects send none of it. It is null when the caller sends requests itself.
 
 ### Agent harnesses
 

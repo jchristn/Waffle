@@ -2,6 +2,7 @@ namespace Waffle.Judging
 {
     using System;
     using Waffle.Execution;
+    using Waffle.Hosting;
 
     /// <summary>
     /// One criterion for the judge to grade.
@@ -65,6 +66,12 @@ namespace Waffle.Judging
         /// judge should take a place from Policy.Pacer around each of its requests.
         /// </summary>
         public RequestPolicy? Policy { get; set; }
+
+        /// <summary>
+        /// Context of the request whose outcome is judged, or null (the default). The judge's own requests carry it with the
+        /// purpose Judge.
+        /// </summary>
+        public RequestContext? Origin { get; set; }
 
         /// <summary>
         /// Called with the measurement of each attempt, or null.

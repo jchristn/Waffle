@@ -109,7 +109,8 @@ namespace Waffle.Execution
                         System = session.System,
                         Messages = new List<ChatMessage>(history),
                         Tools = host != null ? host.Definitions : new List<ToolDefinition>(),
-                        Sampling = settings.Sampling
+                        Sampling = settings.Sampling,
+                        Context = settings.Context
                     };
                     settings.Policy?.Apply(request);
                     counters.At(counters.Session, turnIndex, step);
@@ -206,7 +207,8 @@ namespace Waffle.Execution
                         SandboxDirectory = sandbox.Directory,
                         Resume = turnIndex > 0,
                         AttemptTimeoutSeconds = settings.Policy?.AttemptTimeoutSeconds,
-                        Sampling = settings.Sampling
+                        Sampling = settings.Sampling,
+                        Context = settings.Context
                     };
                     counters.At(counters.Session, turnIndex, 0);
                     EpisodeResult result = await gateway.RunEpisodeAsync(subject, req, counters, settings.Policy, token).ConfigureAwait(false);

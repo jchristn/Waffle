@@ -8,6 +8,7 @@ namespace Waffle.Packs
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Exceptions;
+    using Waffle.Hosting;
     using Waffle.Judging;
     using Waffle.Subjects;
     using Waffle.Workspaces;
@@ -229,7 +230,7 @@ namespace Waffle.Packs
         /// <exception cref="OperationCanceledException">Canceled; the workspace is restored first.</exception>
         public Task<TaskResult> GradeTaskAsync(TaskPack pack, string taskId, IWorkspace workspace, string finalOutput, CancellationToken token)
         {
-            return GradeAsync(pack, taskId, workspace, finalOutput, true, token);
+            return GradeAsync(pack, taskId, workspace, finalOutput, true, null, token);
         }
 
         /// <summary>
@@ -256,7 +257,7 @@ namespace Waffle.Packs
                 result.Reason = "the grader needs the workspace with the work, not only the final message";
                 result.Summary = "needs a workspace";
             }
-            else if (!Lacks(task, result)) await GradeMessageAsync(pack, task, finalOutput ?? "", result, token).ConfigureAwait(false);
+            else if (!Lacks(task, result)) await GradeMessageAsync(pack, task, finalOutput ?? "", null, result, token).ConfigureAwait(false);
             result.GradingMs = watch.ElapsedMilliseconds;
             return result;
         }
@@ -280,7 +281,7 @@ namespace Waffle.Packs
             return new PackRun(this, request, subject).RunAsync(token);
         }
 
-        internal async Task<TaskResult> GradeAsync(TaskPack pack, string taskId, IWorkspace workspace, string? finalOutput, bool probe, CancellationToken token)
+        internal async Task<TaskResult> GradeAsync(TaskPack pack, string taskId, IWorkspace workspace, string? finalOutput, bool probe, RequestContext? origin, CancellationToken token)
         {
             PackTask task = Find(pack, taskId);
             ArgumentNullException.ThrowIfNull(workspace);
@@ -314,7 +315,7 @@ namespace Waffle.Packs
                         await ByteComparisonTaskGrader.GradeAsync(pack, task, workspace, result, token).ConfigureAwait(false);
                         break;
                     default:
-                        await GradeMessageAsync(pack, task, output, result, token).ConfigureAwait(false);
+                        await GradeMessageAsync(pack, task, output, origin, result, token).ConfigureAwait(false);
                         break;
                 }
             }
@@ -369,11 +370,11 @@ namespace Waffle.Packs
             return true;
         }
 
-        private async Task GradeMessageAsync(TaskPack pack, PackTask task, string output, TaskResult result, CancellationToken token)
+        private async Task GradeMessageAsync(TaskPack pack, PackTask task, string output, RequestContext? origin, TaskResult result, CancellationToken token)
         {
             PackGrader g = task.Grader;
             if (g.Type == PackGraderTypeEnum.SeededSet) SeededSetTaskGrader.Grade(g, pack.Manifest.Verdicts, g.VerdictReader == null ? null : _VerdictReaders[g.VerdictReader], output, result);
-            else await RubricTaskGrader.GradeAsync(pack, task, output, g.OutputSchemaName == null ? null : _OutputSchemas[g.OutputSchemaName], Judge, result, token).ConfigureAwait(false);
+            else await RubricTaskGrader.GradeAsync(pack, task, output, g.OutputSchemaName == null ? null : _OutputSchemas[g.OutputSchemaName], Judge, origin, result, token).ConfigureAwait(false);
         }
 
         internal static string Unreachable(string message)
@@ -536,7 +537,7 @@ namespace Waffle.Packs
                 string output = "";
                 if (reference && task.Reference?.Overlay != null) await CopyAsync(pack, task.Reference.Overlay, workspace, token).ConfigureAwait(false);
                 if (reference && task.Reference?.Output != null) output = PackText.Decode(pack.ReadFile(task.Reference.Output));
-                return await GradeAsync(pack, task.Id, workspace, output, false, token).ConfigureAwait(false);
+                return await GradeAsync(pack, task.Id, workspace, output, false, null, token).ConfigureAwait(false);
             }
         }
     }

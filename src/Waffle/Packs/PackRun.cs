@@ -204,7 +204,7 @@ namespace Waffle.Packs
                     held.Add(slot);
                 }
                 if (IsStopped()) return;
-                TaskResult? result = await AttemptsAsync(unit, run).ConfigureAwait(false);
+                TaskResult? result = await AttemptsAsync(unit, trial, run).ConfigureAwait(false);
                 if (result == null) return;
                 result.Pack = unit.Pack.Id;
                 result.Task = unit.Task.Id;
@@ -226,8 +226,9 @@ namespace Waffle.Packs
             }
         }
 
-        private async Task<TaskResult?> AttemptsAsync(PackRunUnit unit, CancellationToken run)
+        private async Task<TaskResult?> AttemptsAsync(PackRunUnit unit, int trial, CancellationToken run)
         {
+            RequestContext context = new RequestContext { RunId = _Request.RunId, CaseKey = RequestContext.KeyOf(_Request.RunId, unit.Pack.Id + "/" + unit.Task.Id), Trial = trial, Labels = _Request.Labels };
             TaskResult usage = new TaskResult();
             using (TrialClock clock = new TrialClock(unit.TimeoutSeconds))
             {
@@ -276,11 +277,11 @@ namespace Waffle.Packs
                                 // Waiting for a place and for the rate limit is not the subject's time.
                                 clock.Resume();
                                 watch.Start();
-                                episode = await EpisodeAsync(unit, prepared, workspace, clock.Token, run).ConfigureAwait(false);
+                                episode = await EpisodeAsync(unit, prepared, workspace, context, clock.Token, run).ConfigureAwait(false);
                                 usage.SubjectMs += watch.ElapsedMilliseconds;
                                 Count(usage, prepared, episode, room);
                             }
-                            return await GradeAsync(unit, workspace, before, episode, usage, run).ConfigureAwait(false);
+                            return await GradeAsync(unit, workspace, before, context, episode, usage, run).ConfigureAwait(false);
                         }
                         catch (WorkspaceUnavailableException ex)
                         {
@@ -359,9 +360,9 @@ namespace Waffle.Packs
             return null;
         }
 
-        private async Task<EpisodeResult> EpisodeAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, CancellationToken trialTime, CancellationToken run)
+        private async Task<EpisodeResult> EpisodeAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, RequestContext context, CancellationToken trialTime, CancellationToken run)
         {
-            EpisodeRequest request = new EpisodeRequest { Prompt = prepared.Prompt, System = prepared.System, Workspace = workspace, SandboxDirectory = workspace.LocalPath ?? "", Sampling = _Request.Sampling };
+            EpisodeRequest request = new EpisodeRequest { Prompt = prepared.Prompt, System = prepared.System, Workspace = workspace, SandboxDirectory = workspace.LocalPath ?? "", Sampling = _Request.Sampling, Context = context };
             using (CancellationTokenSource attemptTime = new CancellationTokenSource())
             using (CancellationTokenSource all = CancellationTokenSource.CreateLinkedTokenSource(run, trialTime, attemptTime.Token))
             {
@@ -390,7 +391,7 @@ namespace Waffle.Packs
             if (_Budget.Exceeded) Stop("the token or cost limit was reached");
         }
 
-        private async Task<TaskResult> GradeAsync(PackRunUnit unit, IWorkspace workspace, WorkspaceSnapshot? before, EpisodeResult episode, TaskResult usage, CancellationToken run)
+        private async Task<TaskResult> GradeAsync(PackRunUnit unit, IWorkspace workspace, WorkspaceSnapshot? before, RequestContext context, EpisodeResult episode, TaskResult usage, CancellationToken run)
         {
             List<PackFileChange> changes = new List<PackFileChange>();
             string? problem = null;
@@ -407,7 +408,7 @@ namespace Waffle.Packs
             {
                 problem = "changes could not be listed: " + ex.Message;
             }
-            TaskResult ret = await _Evaluator.GradeAsync(unit.Pack, unit.Task.Id, workspace, episode.FinalMessage, false, run).ConfigureAwait(false);
+            TaskResult ret = await _Evaluator.GradeAsync(unit.Pack, unit.Task.Id, workspace, episode.FinalMessage, false, context, run).ConfigureAwait(false);
             ret.Changes = changes;
             if (problem != null) ret.Reason = ret.Reason.Length > 0 ? ret.Reason + "; " + problem : problem;
             CopyUsage(usage, ret);

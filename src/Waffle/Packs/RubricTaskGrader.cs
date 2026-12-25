@@ -8,6 +8,7 @@ namespace Waffle.Packs
     using System.Threading.Tasks;
     using Waffle.Exceptions;
     using Waffle.Graders;
+    using Waffle.Hosting;
     using Waffle.Judging;
 
     /// <summary>
@@ -18,7 +19,7 @@ namespace Waffle.Packs
     {
         private const int _JudgedChars = 65536;
 
-        internal static async Task GradeAsync(TaskPack pack, PackTask task, string output, IPackOutputSchema? schema, IJudge? judge, TaskResult result, CancellationToken token)
+        internal static async Task GradeAsync(TaskPack pack, PackTask task, string output, IPackOutputSchema? schema, IJudge? judge, RequestContext? origin, TaskResult result, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(pack);
             ArgumentNullException.ThrowIfNull(task);
@@ -70,7 +71,8 @@ namespace Waffle.Packs
             {
                 Criterion = PackText.Decode(pack.ReadFile(task.Grader.Rubric ?? "")),
                 Context = TaskPrompt.Build(pack, task),
-                Response = PackOutput.Head(output, _JudgedChars)
+                Response = PackOutput.Head(output, _JudgedChars),
+                Origin = origin
             };
             try
             {
