@@ -11,6 +11,8 @@ artifacts/
 
 # Test and run output
 results/
+# Source folders named Results also match on case-insensitive file systems.
+!src/**/Results/
 .run/
 TestResults/
 results-*.json
