@@ -211,6 +211,16 @@ namespace Test.Shared.Server
             long requests = (await ListAsync<Run>(host.Viewer, "runs", ct).ConfigureAwait(false)).Objects.Sum(r => r.Requests);
             foreach (string by in new string[] { "", "?groupBy=model", "?groupBy=day" }) CoreAssert.Equal(requests, (await ListAsync<UsageGroup>(host.Viewer, "analytics/usage" + by, ct).ConfigureAwait(false)).Objects.Sum(g => g.Requests), "requests " + by);
             (await host.Viewer.GetAsync("/api/v1/analytics/usage?groupBy=moon", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "groupBy");
+            foreach (decimal?[] price in new decimal?[][] { new decimal?[] { 1.5m, 100 }, new decimal?[] { null, 200 }, new decimal?[] { null, 0 }, new decimal?[] { 0m, 100 } })
+                await host.Server.Services.Database.Runs.CreateAsync(new Run { TenantId = host.Admin.TenantId, Name = "priced", State = RunStateEnum.Failed, Model = "partly-priced", InputTokens = (long)price[1]!.Value, EstimatedCostUsd = price[0] }, ct).ConfigureAwait(false);
+            await host.Server.Services.Database.Runs.CreateAsync(new Run { TenantId = host.Admin.TenantId, Name = "free", State = RunStateEnum.Failed, Model = "without-prices", OutputTokens = 5 }, ct).ConfigureAwait(false);
+            foreach (string by in new string[] { "model", "day" })
+            {
+                UsageGroup partly = (await ListAsync<UsageGroup>(host.Viewer, "analytics/usage?groupBy=" + by + "&model=partly-priced", ct).ConfigureAwait(false)).Objects.Single();
+                CoreAssert.True(partly.Runs == 4 && partly.CostUsd == 1.5m && partly.PricedRuns == 2 && partly.UnpricedRuns == 1, "a run without tokens is not one without prices, by " + by);
+                UsageGroup none = (await ListAsync<UsageGroup>(host.Viewer, "analytics/usage?groupBy=" + by + "&model=without-prices", ct).ConfigureAwait(false)).Objects.Single();
+                CoreAssert.True(none.CostUsd == null && none.PricedRuns == 0 && none.UnpricedRuns == 1, "an unknown cost is not 0, by " + by);
+            }
             CoreAssert.Equal(0L, (await ListAsync<ScorePoint>(host.Viewer, "analytics/scores?createdAfterUtc=2099-01-01T00:00:00Z", ct).ConfigureAwait(false)).TotalRecords, "a range without runs");
         }
 

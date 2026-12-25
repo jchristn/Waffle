@@ -202,7 +202,7 @@ function analytics(kind: 'scores' | 'latency' | 'usage' | 'errors', c: Call): Re
     const groups = new Map<string, Row[]>();
     for (const r of runs.filter((x) => Number(x.requests) > 0)) { const k = by === 'day' ? String(r.createdUtc).slice(0, 10) : String(r[by] ?? ''); groups.set(k, [...(groups.get(k) ?? []), r]); }
     const sum = (l: Row[], k: string) => l.reduce((a, r) => a + Number(r[k] ?? 0), 0);
-    return page([...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, l]) => ({ key, runs: l.length, trials: sum(l, 'completedTrials'), requests: sum(l, 'requests'), inputTokens: sum(l, 'inputTokens'), outputTokens: sum(l, 'outputTokens'), costUsd: l.some((r) => r.estimatedCostUsd !== null) ? sum(l, 'estimatedCostUsd') : null })), c);
+    return page([...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, l]) => ({ key, runs: l.length, trials: sum(l, 'completedTrials'), requests: sum(l, 'requests'), inputTokens: sum(l, 'inputTokens'), outputTokens: sum(l, 'outputTokens'), costUsd: l.some((r) => r.estimatedCostUsd !== null) ? sum(l, 'estimatedCostUsd') : null, pricedRuns: l.filter((r) => r.estimatedCostUsd !== null).length, unpricedRuns: l.filter((r) => r.estimatedCostUsd === null).length })), c);
   }
   const groups = new Map<string, Row[]>();
   for (const t of store.all('Trial').filter((x) => x.errorClass && byId.has(String(x.runId)) && (!dimension || x.dimension === dimension))) { const k = `${t.errorClass}|${byId.get(String(t.runId))!.model}`; groups.set(k, [...(groups.get(k) ?? []), t]); }
@@ -212,7 +212,7 @@ function analytics(kind: 'scores' | 'latency' | 'usage' | 'errors', c: Call): Re
 function usageOf(run: Row): Record<string, unknown> {
   const requests = store.all('ModelRequest').filter((r) => r.runId === run.id);
   const trials = new Map(store.all('Trial').filter((t) => t.runId === run.id).map((t) => [t.id, t]));
-  const by = (key: (r: Row) => string) => { const g = new Map<string, Row[]>(); for (const r of requests) g.set(key(r), [...(g.get(key(r)) ?? []), r]); return [...g].map(([k, l]) => ({ key: k, runs: 1, trials: new Set(l.map((r) => r.trialId)).size, requests: l.length, inputTokens: l.reduce((a, r) => a + Number(r.inputTokens), 0), outputTokens: l.reduce((a, r) => a + Number(r.outputTokens), 0), costUsd: l[0]!.costUsd === null ? null : l.reduce((a, r) => a + Number(r.costUsd), 0) })); };
+  const by = (key: (r: Row) => string) => { const g = new Map<string, Row[]>(); for (const r of requests) g.set(key(r), [...(g.get(key(r)) ?? []), r]); return [...g].map(([k, l]) => ({ key: k, runs: 1, trials: new Set(l.map((r) => r.trialId)).size, requests: l.length, inputTokens: l.reduce((a, r) => a + Number(r.inputTokens), 0), outputTokens: l.reduce((a, r) => a + Number(r.outputTokens), 0), costUsd: l[0]!.costUsd === null ? null : l.reduce((a, r) => a + Number(r.costUsd), 0), pricedRuns: 0, unpricedRuns: 0 })); };
   return { ...Object.fromEntries(['inputTokens', 'outputTokens', 'requests', 'retries', 'judgeRequests', 'tokensEstimated', 'estimatedCostUsd'].map((k) => [k, run[k]])), byDimension: by((r) => String(trials.get(String(r.trialId))?.dimension ?? '')), byTemplate: by((r) => String(trials.get(String(r.trialId))?.template ?? '')), byPurpose: by((r) => String(r.purpose)) };
 }
 

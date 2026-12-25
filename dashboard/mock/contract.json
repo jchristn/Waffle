@@ -6071,7 +6071,19 @@
      "name": "costUsd",
      "type": "number",
      "nullable": true,
-     "text": "Estimated cost in US dollars."
+     "text": "Estimated cost in US dollars of the runs with prices. Null when none has a known cost."
+    },
+    {
+     "name": "pricedRuns",
+     "type": "integer",
+     "nullable": false,
+     "text": "Runs with a known cost, which `costUsd` adds up. Always 0 by dimension and template."
+    },
+    {
+     "name": "unpricedRuns",
+     "type": "integer",
+     "nullable": false,
+     "text": "Runs that used tokens but have no cost, because their subject has no prices. `costUsd` leaves them out. Always 0 by dimension and template."
     }
    ]
   },

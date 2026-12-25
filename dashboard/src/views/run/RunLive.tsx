@@ -75,7 +75,7 @@ export function Live({ run }: { run: Run }) {
         <Tile label={label('field', 'requests')} value={p.requests === 0 && p.outputTokens > 0 ? '-' : formatCompact(p.requests)} note={p.requests === 0 && p.outputTokens > 0 ? t('missing.notRecorded') : undefined} to={`/runs/${run.id}/requests`} />
         <Tile label={t('newRun.tokens')} value={formatCompact(p.inputTokens + p.outputTokens)} />
         <Tile label={t('live.rate')} value={rate === null ? '-' : formatRate(rate)} />
-        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(p.estimatedCostUsd)} />
+        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(p.estimatedCostUsd)} note={p.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
         <Tile label={t('live.elapsed')} value={formatDuration(p.elapsedMs)} />
       </div>
       <div className="grid-2">

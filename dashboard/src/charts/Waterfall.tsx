@@ -46,6 +46,8 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
   const span = range.to - range.from;
   const at = (ms: number) => ((ms - range.from) / span) * 100;
   const [axis, axisWidth] = useWidth(480);
+  // The rows are narrower than the frame when it has a scroll bar. The axis has to be as wide as the rows.
+  const [body, bodyWidth] = useWidth(0);
   // Labels such as "3 min, 20 sec" need room on a phone.
   const ticks = spacedTicks(niceTicks(0, span, 5).filter((v) => v <= span), (v) => (v / span) * axisWidth, 88);
   const kinds = [...new Set(bars.map((b) => b.kind))];
@@ -90,9 +92,9 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
       <ul className="legend">{kinds.map((k) => <li key={k}><span className="key-box" style={{ background: KIND_COLOR[k] ?? 'var(--series-8)' }} aria-hidden="true" />{label('kind', k)}</li>)}</ul>
       {bars.length === 0 ? <p className="chart-none muted">{t('chart.noData')}</p> : (
         <>
-          {placed.length > 0 && <div className="wf-row wf-axis" aria-hidden="true"><span /><span ref={axis} className="wf-track" dir="ltr">{ticks.map((v, i) => <span key={v} className="wf-tick" style={{ left: `${(v / span) * 100}%`, transform: i === 0 ? 'none' : undefined }}>{formatDuration(range.from - whole.from + v)}</span>)}</span></div>}
+          {placed.length > 0 && <div className="wf-row wf-axis" aria-hidden="true" style={bodyWidth > 0 ? { width: bodyWidth } : undefined}><span /><span ref={axis} className="wf-track" dir="ltr">{ticks.map((v, i) => <span key={v} className="wf-tick" style={{ left: `${(v / span) * 100}%`, transform: i === 0 ? 'none' : undefined }}>{formatDuration(range.from - whole.from + v)}</span>)}</span></div>}
           <div ref={box} className="wf-body" style={{ maxHeight }} tabIndex={0} role="listbox" aria-label={title} aria-activedescendant={selected ? `wf-${selected}` : undefined} onScroll={(e) => setTop(e.currentTarget.scrollTop)} onKeyDown={key}>
-            <div style={{ height: bars.length * ROW, position: 'relative' }}>
+            <div ref={body} style={{ height: bars.length * ROW, position: 'relative' }}>
               {bars.slice(first, last).map((b, i) => {
                 const text = `${label('kind', b.kind)}: ${b.name}, ${b.start === null ? t('missing.notRecorded') : `${formatDuration(b.start - whole.from)} + ${b.duration === null ? t('missing.notRecorded') : formatDuration(b.duration)}`}`;
                 const visible = b.start !== null && b.start <= range.to && b.start + (b.duration ?? 0) >= range.from;

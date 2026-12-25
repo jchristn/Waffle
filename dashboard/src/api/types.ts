@@ -2204,8 +2204,12 @@ export interface UsageGroup {
   inputTokens: number;
   /** Output tokens. */
   outputTokens: number;
-  /** Estimated cost in US dollars. */
+  /** Estimated cost in US dollars of the runs with prices. Null when none has a known cost. */
   costUsd: number | null;
+  /** Runs with a known cost, which `costUsd` adds up. Always 0 by dimension and template. */
+  pricedRuns: number;
+  /** Runs that used tokens but have no cost, because their subject has no prices. `costUsd` leaves them out. Always 0 by dimension and template. */
+  unpricedRuns: number;
 }
 
 /** A bar on the timeline of a trial. */

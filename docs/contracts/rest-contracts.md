@@ -1965,7 +1965,9 @@ Usage of one group.
 | `requests` | integer | no | Requests. |
 | `inputTokens` | integer | no | Input tokens. |
 | `outputTokens` | integer | no | Output tokens. |
-| `costUsd` | number | yes | Estimated cost in US dollars. |
+| `costUsd` | number | yes | Estimated cost in US dollars of the runs with prices. Null when none has a known cost. |
+| `pricedRuns` | integer | no | Runs with a known cost, which `costUsd` adds up. Always 0 by dimension and template. |
+| `unpricedRuns` | integer | no | Runs that used tokens but have no cost, because their subject has no prices. `costUsd` leaves them out. Always 0 by dimension and template. |
 
 ### TimelineItem
 
