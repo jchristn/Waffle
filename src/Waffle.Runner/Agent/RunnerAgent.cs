@@ -603,7 +603,7 @@ namespace Waffle.Runner.Agent
                     Offer = RunnerRunFile.WithoutKeys(offer),
                     NeedsSecret = RunnerRunFile.HasLiteralKey(offer),
                     Limits = new RunnerPolicyChecker(policy, _Environment).Limits(offer),
-                    Seed = offer.Settings.Seed ?? RandomNumberGenerator.GetInt32(1, Int32.MaxValue)
+                    Seed = offer.Settings.Seed ?? RunnerProfileReader.Seed(RunnerProfileReader.Read(offer)) ?? RandomNumberGenerator.GetInt32(1, Int32.MaxValue)
                 };
                 run = new RunnerRun(folder, file, new RunnerSpool(Path.Combine(folder, "spool"), offer.RunId, offer.LeaseEpoch, _Budget, _Secrets));
                 run.Save();

@@ -7,7 +7,7 @@ namespace Waffle.Runner.Protocol
     using Waffle.Subjects;
 
     /// <summary>
-    /// What to run. A missing field takes the default of EvaluationRequest.
+    /// What to run. A missing field takes the value of the run profile, then the default of EvaluationRequest.
     /// </summary>
     public class RunnerRunSettings : IRunnerValidated
     {
@@ -30,6 +30,21 @@ namespace Waffle.Runner.Protocol
         private int? _MaxToolIterations = null;
         private double? _MaxErrorRate = null;
         private int? _StopAfterIdenticalErrors = null;
+        private int? _MinCases = null;
+        private int? _MinCasesPerSubDimension = null;
+        private int? _MaxVariantsPerTemplate = null;
+        private int? _AttemptTimeoutSeconds = null;
+        private int? _FirstOutputTimeoutSeconds = null;
+        private int? _IdleTimeoutSeconds = null;
+        private int? _TrialTimeoutSeconds = null;
+        private int? _StepTimeoutSeconds = null;
+        private int? _RunTimeoutSeconds = null;
+        private int? _PauseBetweenTrialsMs = null;
+        private int? _Votes = null;
+        private string? _OnTrialTimeout = null;
+        private string? _VotePolicy = null;
+        private StreamingModeEnum? _Streaming = null;
+        private long? _MaxRequests = null;
         private long? _MaxTokensTotal = null;
         private decimal? _MaxCostUsd = null;
         private decimal? _InputPerMillionTokens = null;
@@ -227,6 +242,157 @@ namespace Waffle.Runner.Protocol
         {
             get { return _StopAfterIdenticalErrors; }
             set { _StopAfterIdenticalErrors = RunnerGuard.Range(value, 0, 1000); }
+        }
+
+        /// <summary>
+        /// Distinct applicable cases wanted per dimension.
+        /// Limits: 1 to 5000.
+        /// </summary>
+        public int? MinCases
+        {
+            get { return _MinCases; }
+            set { _MinCases = RunnerGuard.Range(value, 1, 5000); }
+        }
+
+        /// <summary>
+        /// Distinct applicable cases wanted per sub-dimension.
+        /// Limits: 0 to 1000.
+        /// </summary>
+        public int? MinCasesPerSubDimension
+        {
+            get { return _MinCasesPerSubDimension; }
+            set { _MinCasesPerSubDimension = RunnerGuard.Range(value, 0, 1000); }
+        }
+
+        /// <summary>
+        /// Most variants a template may be asked for while reaching a target.
+        /// Limits: 1 to 10000.
+        /// </summary>
+        public int? MaxVariantsPerTemplate
+        {
+            get { return _MaxVariantsPerTemplate; }
+            set { _MaxVariantsPerTemplate = RunnerGuard.Range(value, 1, 10000); }
+        }
+
+        /// <summary>
+        /// Longest one request may take.
+        /// Limits: 1 to 7200.
+        /// </summary>
+        public int? AttemptTimeoutSeconds
+        {
+            get { return _AttemptTimeoutSeconds; }
+            set { _AttemptTimeoutSeconds = RunnerGuard.Range(value, 1, 7200); }
+        }
+
+        /// <summary>
+        /// Longest wait for the first output of a streamed response.
+        /// Limits: 1 to 7200.
+        /// </summary>
+        public int? FirstOutputTimeoutSeconds
+        {
+            get { return _FirstOutputTimeoutSeconds; }
+            set { _FirstOutputTimeoutSeconds = RunnerGuard.Range(value, 1, 7200); }
+        }
+
+        /// <summary>
+        /// Longest silence between two parts of a streamed response.
+        /// Limits: 1 to 7200.
+        /// </summary>
+        public int? IdleTimeoutSeconds
+        {
+            get { return _IdleTimeoutSeconds; }
+            set { _IdleTimeoutSeconds = RunnerGuard.Range(value, 1, 7200); }
+        }
+
+        /// <summary>
+        /// Longest one trial may take, including tool calls and retries.
+        /// Limits: 1 to 86400.
+        /// </summary>
+        public int? TrialTimeoutSeconds
+        {
+            get { return _TrialTimeoutSeconds; }
+            set { _TrialTimeoutSeconds = RunnerGuard.Range(value, 1, 86400); }
+        }
+
+        /// <summary>
+        /// Longest a step may take.
+        /// Limits: 1 to 604800.
+        /// </summary>
+        public int? StepTimeoutSeconds
+        {
+            get { return _StepTimeoutSeconds; }
+            set { _StepTimeoutSeconds = RunnerGuard.Range(value, 1, 604800); }
+        }
+
+        /// <summary>
+        /// Longest the run may take. The limit of the runner holds as well.
+        /// Limits: 1 to 604800.
+        /// </summary>
+        public int? RunTimeoutSeconds
+        {
+            get { return _RunTimeoutSeconds; }
+            set { _RunTimeoutSeconds = RunnerGuard.Range(value, 1, 604800); }
+        }
+
+        /// <summary>
+        /// Wait after each trial.
+        /// Limits: 0 to 600000.
+        /// </summary>
+        public int? PauseBetweenTrialsMs
+        {
+            get { return _PauseBetweenTrialsMs; }
+            set { _PauseBetweenTrialsMs = RunnerGuard.Range(value, 0, 600000); }
+        }
+
+        /// <summary>
+        /// Independent verdicts for each judged check. Odd.
+        /// Limits: 1 to 15, odd.
+        /// </summary>
+        public int? Votes
+        {
+            get { return _Votes; }
+            set { _Votes = value == null || value.Value % 2 == 1 ? RunnerGuard.Range(value, 1, 15) : throw new ArgumentOutOfRangeException(nameof(Votes), "Votes must be odd."); }
+        }
+
+        /// <summary>
+        /// What a trial that reaches its time limit becomes.
+        /// Values: error, fail.
+        /// </summary>
+        public string? OnTrialTimeout
+        {
+            get { return _OnTrialTimeout; }
+            set { _OnTrialTimeout = RunnerGuard.OptionalOneOf(value, "error", "fail"); }
+        }
+
+        /// <summary>
+        /// How votes become one verdict.
+        /// Values: majority, unanimous.
+        /// </summary>
+        public string? VotePolicy
+        {
+            get { return _VotePolicy; }
+            set { _VotePolicy = RunnerGuard.OptionalOneOf(value, "majority", "unanimous"); }
+        }
+
+        /// <summary>
+        /// Whether streamed responses are asked for, which first-output times need.
+        /// Values: off, auto, on; default off.
+        /// </summary>
+        [JsonConverter(typeof(RunnerEnumConverter<StreamingModeEnum>))]
+        public StreamingModeEnum? Streaming
+        {
+            get { return _Streaming; }
+            set { _Streaming = value == null ? null : RunnerGuard.Defined(value.Value); }
+        }
+
+        /// <summary>
+        /// Most requests in total, retries included.
+        /// Limits: 1 to 9000000000000000.
+        /// </summary>
+        public long? MaxRequests
+        {
+            get { return _MaxRequests; }
+            set { _MaxRequests = RunnerGuard.Range(value, 1L, 9000000000000000L); }
         }
 
         /// <summary>

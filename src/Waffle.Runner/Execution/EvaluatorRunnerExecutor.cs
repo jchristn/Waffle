@@ -9,6 +9,7 @@ namespace Waffle.Runner.Execution
     using System.Linq;
     using System.Text;
     using System.Text.Json;
+    using System.Text.Json.Nodes;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Cases;
@@ -186,6 +187,12 @@ namespace Waffle.Runner.Execution
             string? twice = ret.GroupBy(p => p.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).FirstOrDefault();
             if (twice != null) throw new WaffleConfigurationException("Two packs of the offer have the id '" + twice + "'.");
             return ret;
+        }
+
+        // The offer is stored with other white space than it came with.
+        private static string Canonical(JsonElement? json)
+        {
+            return json == null ? "" : JsonNode.Parse(json.Value.GetRawText())?.ToJsonString() ?? "";
         }
 
         private static string TrialKey(string start, string caseId, int trial)
@@ -395,19 +402,25 @@ namespace Waffle.Runner.Execution
             RunnerRunSettings given = context.Offer.Settings;
             RunSettings settings = new RunSettings
             {
+                AttemptTimeoutSeconds = given.AttemptTimeoutSeconds,
+                TrialTimeoutSeconds = given.TrialTimeoutSeconds,
+                StepTimeoutSeconds = given.StepTimeoutSeconds,
+                RunTimeoutSeconds = given.RunTimeoutSeconds,
+                PauseBetweenTrialsMs = given.PauseBetweenTrialsMs,
                 Concurrency = Math.Min(given.Concurrency ?? RunnerProfileReader.Concurrency(behavior.Profile, RunStepEnum.Packs) ?? 4, context.Limits.Concurrency),
                 Trials = given.Trials,
                 MaxRetries = given.MaxRetries,
                 RetryBaseDelayMs = given.RetryBaseDelayMs,
                 RequestsPerMinute = given.RequestsPerMinute
             };
-            if (given.MaxTokensTotal != null || given.MaxCostUsd != null)
+            if (given.MaxTokensTotal != null || given.MaxCostUsd != null || given.MaxRequests != null)
             {
                 // The limits hold for the whole run.
                 long? tokens = given.MaxTokensTotal - (report == null ? 0 : report.Usage.InputTokens + report.Usage.OutputTokens);
                 decimal? cost = given.MaxCostUsd - (report?.Usage.EstimatedCostUsd ?? 0);
-                if (tokens < 1 || cost <= 0) return new PackEvaluation { Complete = false, StopReason = "the token or cost limit was reached" };
-                settings.Limits = new RunLimits { MaxTokens = tokens, MaxCostUsd = cost };
+                long? requests = given.MaxRequests - (report?.Usage.Requests ?? 0);
+                if (tokens < 1 || cost <= 0 || requests < 1) return new PackEvaluation { Complete = false, StopReason = "a token, cost or request limit of the run was reached" };
+                settings.Limits = new RunLimits { MaxTokens = tokens, MaxCostUsd = cost, MaxRequests = requests };
             }
 
             using (ISubject subject = Build(context.Subject, context, behavior.SecretValues))
@@ -415,7 +428,7 @@ namespace Waffle.Runner.Execution
             using (RunnerCommandAgent? command = subject is IEpisodeSubject ? null : new RunnerCommandAgent(subject))
             {
                 IEpisodeSubject agent = subject as IEpisodeSubject ?? command!;
-                string identity = String.Join(",", packs.Select(p => p.ContentHash)) + " " + JsonSerializer.Serialize(given, RunnerJsonContext.Default.RunnerRunSettings) + " " + (context.Offer.Profile?.GetRawText() ?? "");
+                string identity = String.Join(",", packs.Select(p => p.ContentHash)) + " " + JsonSerializer.Serialize(given, RunnerJsonContext.Default.RunnerRunSettings) + " " + Canonical(context.Offer.Profile);
                 RunnerPackJournal journal = new RunnerPackJournal(journals.PacksPath, identity, context.Secrets);
                 List<TaskResult> finished;
                 try

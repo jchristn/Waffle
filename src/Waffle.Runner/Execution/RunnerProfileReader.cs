@@ -83,6 +83,19 @@ namespace Waffle.Runner.Execution
         }
 
         /// <summary>
+        /// The seed of the generated cases that a profile gives.
+        /// </summary>
+        /// <param name="profile">Profile, or null.</param>
+        /// <returns>The seed, or null when the profile does not say.</returns>
+        public static int? Seed(RunProfile? profile)
+        {
+            if (profile == null) return null;
+            StepProfile? given;
+            profile.Steps.TryGetValue(RunStepEnum.Behavior, out given);
+            return given?.Settings.Seed ?? profile.Defaults.Seed;
+        }
+
+        /// <summary>
         /// Whether a step runs.
         /// </summary>
         /// <param name="profile">Profile, or null.</param>
