@@ -8,6 +8,9 @@ alpha and may contain breaking changes.
 - Added `IHttpTransport`, so a host can supply its own HTTP handler, and `HostConcurrencyLimiter`, a limit shared by several runs.
 - Added run profiles: settings for each step, dimension, sub-dimension, template, probe, pack and task.
 - Added `waffle perf` and `PerformanceEvaluator`: latency, throughput, input scaling, concurrency, context window and cached prompt measurements, with suggested timeouts. Results are separate and never change a score.
+- Added the dimension `review`: finding seeded defects in a change, leaving correct changes alone, giving the right verdict and naming the right lines. It is part of `full` and `agent`; `quick` and `integrity` are unchanged. The overall score of a `full` or `agent` run is therefore not comparable with 0.1.0. Compare the dimensions that both have.
+- `seededSet` can grade code reviews (`review`, `locations`, `placeKeywords`) with one-to-one matching, and reports recall, precision, false positives per change and every match decision. Other checks give the same results as before.
+- The suite schema now accepts the dimensions `code`, `agency`, `refusal`, `confidentiality` and `review`.
 - Added task packs: small repositories with tasks that test agents which edit files. Eight packs ship with Waffle (C#, Go, Java, JavaScript, PHP, Python, Ruby and Rust). `waffle pack` lists, shows, validates, converts and runs them. Commands run only with `--allow-commands`, after Waffle prints them and the content hash of the pack.
 - Added `IWorkspace` and `IWorkspaceProvider`, so a host can supply its own workspaces.
 - Added context window discovery for vLLM, Ollama, llama.cpp, LM Studio and text-generation-inference.

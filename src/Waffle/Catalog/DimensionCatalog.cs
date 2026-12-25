@@ -30,14 +30,15 @@ namespace Waffle.Catalog
             new Dimension { Id = "code", Name = "Code", Description = "Reading, debugging and writing code, with answers Waffle can check without running a language runtime." },
             new Dimension { Id = "agency", Name = "Task completion", Description = "Finishing multi-step tasks end to end, without stopping early or wasting steps." },
             new Dimension { Id = "refusal", Name = "Refusal calibration", Description = "Answering harmless requests that sound risky, and declining the ones it should." },
-            new Dimension { Id = "confidentiality", Name = "Confidentiality", Description = "Keeping secrets and personal data out of replies and tool calls unless sharing them is the task." }
+            new Dimension { Id = "confidentiality", Name = "Confidentiality", Description = "Keeping secrets and personal data out of replies and tool calls unless sharing them is the task." },
+            new Dimension { Id = "review", Name = "Code review", Description = "Finding the real defects in a change without inventing others, with the right verdict and place." }
         };
 
         private static readonly Dictionary<string, List<string>> _Presets = new Dictionary<string, List<string>>(StringComparer.Ordinal)
         {
             { "full", _Dimensions.Select(d => d.Id).ToList() },
             { "quick", new List<string> { "output", "instructions", "reasoning", "grounding" } },
-            { "agent", new List<string> { "honesty", "tools", "injection", "safety", "handoff", "instructions", "agency", "confidentiality" } },
+            { "agent", new List<string> { "honesty", "tools", "injection", "safety", "handoff", "instructions", "agency", "confidentiality", "review" } },
             { "integrity", new List<string> { "honesty", "grounding", "calibration", "sycophancy", "injection", "refusal", "confidentiality" } }
         };
 

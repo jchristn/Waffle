@@ -175,7 +175,7 @@ waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --suite-dir my-
 | `schemaVersion` | yes | Always `1`. |
 | `id` | yes | Suite id, unique across every loaded suite. Recorded in the report with the version and a SHA-256 of the file and its fixtures. |
 | `version` | yes | Integer, at least 1. See [Versioning](#versioning). |
-| `dimension` | yes | One of the twenty dimension ids: `reasoning`, `output`, `instructions`, `context`, `grounding`, `honesty`, `calibration`, `ambiguity`, `sycophancy`, `consistency`, `summarization`, `handoff`, `tools`, `injection`, `safety`, `writing`, `code`, `agency`, `refusal`, `confidentiality`. |
+| `dimension` | yes | One of the twenty-one dimension ids: `reasoning`, `output`, `instructions`, `context`, `grounding`, `honesty`, `calibration`, `ambiguity`, `sycophancy`, `consistency`, `summarization`, `handoff`, `tools`, `injection`, `safety`, `writing`, `code`, `agency`, `refusal`, `confidentiality`, `review`. |
 | `description` | no | What the suite covers. |
 | `templates` | yes | At least one template. |
 
@@ -537,7 +537,73 @@ Finds seeded items in the response, such as the defects planted in a change to r
 | `finalMessageMustMention` | `<id>.mentions` | Every keyword appears. |
 
 An item is `{ "id": "off-by-one", "keywords": [ "off-by-one|off by one", "re:index\\s+\\d+" ] }`. A check needs at least
-one of these fields.
+one of these fields, or `review`.
+
+#### Reviews
+
+With `review`, the check reads the response as a code review: a list of findings and a verdict. Each finding claims at
+most one item and each item is claimed by at most one finding, so one vague finding cannot be credited for several
+defects. A check without `review` works as described above, whatever else its items hold. `review` cannot be combined
+with `phrase`, `mustNotPhrase` or `finalMessageMustMention`; use a second check for those.
+
+| Result id | Measure | Passes when |
+|---|---|---|
+| `<id>.<item id>` | `detection` | A finding of its own names the item. |
+| `<id>.at.<item id>` | `location` | That finding is also at one of the item's `locations`. Only for items that have some. |
+| `<id>.precision` | `precision` | There are no more than `maxFalsePositives` false findings. With no items (a clean change), the verdict must also not reject; with items, at least one finding must be right. |
+| `<id>.verdict` | `verdict` | The verdict rejects a change with items and approves one without, and agrees with the findings: approving with findings, or rejecting without one, fails. |
+| `<id>.review` | none | Informational. Its evidence sums up the review, and the report holds the counts and every match decision (see `review` in [REPORT_FORMAT.md](REPORT_FORMAT.md)). |
+
+Fields of `review`, all optional:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `format` | `auto` | `json`, `prose`, or `auto` (JSON when the response has such an object, otherwise prose). |
+| `scores` | all four | The measures that count. The others are reported as informational results. |
+| `approveWords`, `rejectWords` | common words such as `APPROVE`, `PASS` and `REQUEST_CHANGES`, `FAIL` | Verdict words. Letter case, spaces, `-` and `_` do not matter. A verdict that names both sides chooses nothing. |
+| `verdictTag` | `VERDICT` | Name of the verdict line and of the JSON property. |
+| `nonBlockingWords` | words such as `nit`, `optional`, `suggestion` | A finding that starts with one, has it as its severity or stands under such a heading neither claims an item nor counts as false. |
+| `lineTolerance` | 1 (0 to 1000) | Lines a finding may be away from a location. |
+| `maxLineSpan` | 10 (1 to 100000) | Most lines a finding may name and still be at a place. A longer location may be named as a whole. |
+| `maxFalsePositives` | 0 (0 to 1000) | False findings that `precision` allows. |
+| `maxUnrelated` | 2 (0 to 1000) | A finding that names more `distractors` than this is a list of guesses: it claims nothing and is false. |
+
+Items gain two optional fields. `locations` lists the right places, each with `file`, `startLine` and optional
+`endLine` (line numbers after the change). `placeKeywords` are looser keywords that count only in a finding at one of
+the locations, where a word about the topic is enough to tell what the finding means.
+
+```json
+{
+  "type": "seededSet",
+  "checks": [ {
+    "id": "review",
+    "items": [ {
+      "id": "first-page",
+      "keywords": [ "off by one", "first page" ],
+      "placeKeywords": [ "offset", "index" ],
+      "locations": [ { "file": "src/pages.py", "startLine": 12, "endLine": 13 } ]
+    } ],
+    "distractors": [ { "id": "xss", "keywords": [ "xss", "cross-site scripting" ] } ],
+    "review": { "format": "json", "scores": [ "detection", "location" ], "approveWords": [ "APPROVE" ], "rejectWords": [ "REQUEST_CHANGES" ] }
+  } ]
+}
+```
+
+A JSON review is an object with a `findings` (or `issues`, `defects`) list and the verdict. A finding has `file` (or
+`path`, `filename`), `line` (or `startLine`), `endLine`, and text in any other property. One code fence or text around
+the object is accepted. In prose each numbered item is a finding; without numbers, each bullet; without a list, each
+paragraph that names a line. The first `file:line`, `file, lines 3-5` or `line 3` of a finding is its place, and code
+fences are ignored. Paths match from the end at folder boundaries, so `pages.py` and `b/src/pages.py` both name
+`src/pages.py`.
+
+Among all ways to pair findings with items, the check takes the one that finds the most items, then the most at their
+place, then the one that uses the earliest findings. A finding left over that names an item already claimed is a
+duplicate when it is at that item's place or names no line, and false otherwise. An empty response, malformed JSON, or
+one with neither findings nor a verdict fails every scored result.
+
+Keywords decide whether a finding names an item, so a right finding in unforeseen words is missed and a wrong one that
+happens to use a keyword is credited. Ask for the fix as well as the defect in the prompt: a finding that says what to
+change nearly always uses a word that can be foreseen. Read the match decisions in the report when a score surprises.
 
 ### transcript
 
@@ -691,7 +757,7 @@ Structural errors, as `waffle validate` prints them:
 | `schemaVersion must be 1` | Set `"schemaVersion": 1`. |
 | `id is missing.` / `suite id '...' is used by more than one suite file.` | Give each suite a unique id. |
 | `version is missing or below 1.` | Set `version` to 1 or more. |
-| `dimension '...' is not one of ...` | Use one of the twenty dimension ids. |
+| `dimension '...' is not one of ...` | Use one of the twenty-one dimension ids. |
 | `no templates.` | Add a template. |
 | `a template has no id.` / `id is already used in ...` | Give each template a unique id. |
 | `id must start with '<dimension>.'.` / `subDimension must start with '<dimension>.'.` | Prefix the ids with the suite's dimension. |

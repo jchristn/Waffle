@@ -45,13 +45,13 @@ namespace Test.Shared.Cli
                 Case("FullExpandsToEvery", "full expands to every dimension", ct =>
                 {
                     Selection sel = Select("full");
-                    CliHarness.Assert(sel.Dimensions.Count == 20, "Expected 20 dimensions, got " + sel.Dimensions.Count + ".");
+                    CliHarness.Assert(sel.Dimensions.Count == 21, "Expected 21 dimensions, got " + sel.Dimensions.Count + ".");
                     return Task.CompletedTask;
                 }),
                 Case("FullMinusWriting", "full,-writing excludes writing", ct =>
                 {
                     Selection sel = Select("full,-writing");
-                    CliHarness.Assert(sel.Dimensions.Count == 19 && !sel.Dimensions.Contains("writing"), "Expected writing excluded.");
+                    CliHarness.Assert(sel.Dimensions.Count == 20 && !sel.Dimensions.Contains("writing"), "Expected writing excluded.");
                     return Task.CompletedTask;
                 }),
                 Case("SubDimensionSelection", "Sub-dimension selection selects only that sub-dimension", ct =>

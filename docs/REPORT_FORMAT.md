@@ -63,7 +63,7 @@ The JSON follows `schemas/waffle-report-1.0.schema.json` (JSON Schema draft 2020
 (`parameter`, `points` with `x`, `compliance`, `trials`, `fullyCompliant`; `knee`; `threshold`), `grid`
 (`rowParameter`, `columnParameter`, `cells` with `row`, `column`, `compliance`, `trials`), `calibration` (`items`,
 `accuracy`, `brier`, `brierSkill`, `ece`, `overconfidenceRate`, `auroc`) and `metrics` (named rates such as
-`flipRate`).
+`flipRate`, or `recall`, `precision`, `locationRate` and `falsePositivesPerChange` for reviews).
 
 ### Case and trial
 
@@ -74,6 +74,14 @@ A case has `caseId`, `template`, `dimension`, `subDimension`, `kind` (`trap`, `c
 A trial has `trial` (one-based), `status`, `score`, `durationMs`, `usage`, `requests`, `retries`, `error`, `checks`
 and `transcriptRef`. A check has `id`, `status`, `evidence`, `gradedBy`, `judged`, `required`, `group`, and for
 calibration checks `confidence` and `answered`.
+
+The summary result of a graded review (`<id>.review`) also has `review`; other checks leave the field out. It holds
+`seeded`, `found`, `placed` (defects whose place is graded), `located`, `findings` (without the ones marked as not
+blocking), `falsePositives`, `duplicates`, `recall` and `precision` (null with nothing to divide by), `verdict` (as
+written), `approves` (true, false, or null when unclear), `problem` (why the response is not a review, or null) and
+`decisions`. A decision has `finding` (position in the response from 1, null for a missed defect), `decision`
+(`Matched`, `MatchedElsewhere`: right defect at the wrong place, `Duplicate`, `FalsePositive`, `NonBlocking` or
+`Missed`), `item`, `text`, `file`, `startLine`, `endLine` and `reason`.
 
 ### Transcripts
 

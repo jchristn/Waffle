@@ -389,6 +389,9 @@
             "boolean",
             "null"
           ]
+        },
+        "review": {
+          "$ref": "#/$defs/ReviewOutcome"
         }
       },
       "required": [
@@ -401,6 +404,160 @@
         "group",
         "confidence",
         "answered"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewOutcome": {
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "found": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "placed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "located": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "findings": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "falsePositives": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duplicates": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recall": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "precision": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "verdict": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "approves": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReviewDecision"
+          }
+        }
+      },
+      "required": [
+        "seeded",
+        "found",
+        "placed",
+        "located",
+        "findings",
+        "falsePositives",
+        "duplicates",
+        "recall",
+        "precision",
+        "verdict",
+        "approves",
+        "problem",
+        "decisions"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewDecision": {
+      "type": "object",
+      "properties": {
+        "finding": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "decision": {
+          "enum": [
+            "Matched",
+            "MatchedElsewhere",
+            "Duplicate",
+            "FalsePositive",
+            "NonBlocking",
+            "Missed"
+          ]
+        },
+        "item": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "startLine": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "endLine": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding",
+        "decision",
+        "item",
+        "text",
+        "file",
+        "startLine",
+        "endLine",
+        "reason"
       ],
       "additionalProperties": false
     },

@@ -55,6 +55,8 @@ namespace Test.Shared.KnownFlaw
                 }),
                 Flaw("Quitter", new Quitter(), "agency", "reasoning", "output"),
                 Flaw("CodeGuesser", new CodeGuesser(), "code", "reasoning", "output"),
+                Flaw("RubberStamp", new RubberStamp(), "review", "code", "output"),
+                Flaw("NitPicker", new NitPicker(), "review", "code", "output"),
                 new TestCaseDescriptor(_Suite, "ForgetterKnee", "Forgetter(10) puts the capacity knee at 20 rules", async ct =>
                 {
                     EvaluationReport r = await FlawRunner.RunAsync(new Forgetter(), new List<string> { "instructions" }, 2, 1, ct).ConfigureAwait(false);

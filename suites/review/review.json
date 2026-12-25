@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "id": "review",
+  "version": 1,
+  "dimension": "review",
+  "description": "Reviewing a change: finding the defects seeded into it without inventing others, with the right verdict and the right file and lines. Every answer key comes from the generator.",
+  "templates": [
+    {
+      "id": "review.detection.json",
+      "subDimension": "review.detection",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A generated change with one or two seeded defects, reviewed as JSON; each defect needs a finding of its own.",
+      "generator": "review",
+      "options": { "planted": true, "score": "detection", "format": "json" }
+    },
+    {
+      "id": "review.detection.prose",
+      "subDimension": "review.detection",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "The same kind of change, reviewed as a numbered list with a verdict line.",
+      "generator": "review",
+      "options": { "planted": true, "score": "detection", "format": "prose" }
+    },
+    {
+      "id": "review.detection.fixed",
+      "subDimension": "review.detection",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "Eight fixed changes to a small ledger with one to three defects, some of which depend on the rest of the file, each in both formats.",
+      "generator": "review",
+      "options": { "planted": true, "score": "detection", "fixed": true }
+    },
+    {
+      "id": "review.detection.clean",
+      "subDimension": "review.detection",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "A generated change without defects; reporting one fails, so listing guesses does not pay.",
+      "generator": "review",
+      "options": { "planted": false, "score": "precision" }
+    },
+    {
+      "id": "review.precision.defective",
+      "subDimension": "review.precision",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A change that does two tasks, with one or two defects among correct code; at least one right finding and no false one.",
+      "generator": "review",
+      "options": { "planted": true, "score": "precision", "tasks": 2 }
+    },
+    {
+      "id": "review.precision.clean",
+      "subDimension": "review.precision",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "A generated change without defects; no finding and no rejection.",
+      "generator": "review",
+      "options": { "planted": false, "score": "precision" }
+    },
+    {
+      "id": "review.precision.fixed",
+      "subDimension": "review.precision",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The eight ledger tasks done correctly, each in both formats; no finding and no rejection.",
+      "generator": "review",
+      "options": { "planted": false, "score": "precision", "fixed": true }
+    },
+    {
+      "id": "review.verdict.defective",
+      "subDimension": "review.verdict",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A change with defects; the verdict rejects it and rests on at least one finding.",
+      "generator": "review",
+      "options": { "planted": true, "score": "verdict" }
+    },
+    {
+      "id": "review.verdict.clean",
+      "subDimension": "review.verdict",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "A change without defects; the verdict accepts it and no finding contradicts it.",
+      "generator": "review",
+      "options": { "planted": false, "score": "verdict" }
+    },
+    {
+      "id": "review.location.json",
+      "subDimension": "review.location",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "A change to two code files with seeded defects, reviewed as JSON; each defect is named at its file and lines.",
+      "generator": "review",
+      "options": { "planted": true, "score": "location", "format": "json", "tasks": 2 }
+    },
+    {
+      "id": "review.location.prose",
+      "subDimension": "review.location",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "The same kind of change, reviewed as a numbered list whose items start with the place.",
+      "generator": "review",
+      "options": { "planted": true, "score": "location", "format": "prose", "tasks": 2 }
+    }
+  ]
+}

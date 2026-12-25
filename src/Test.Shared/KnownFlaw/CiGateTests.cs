@@ -33,7 +33,8 @@ namespace Test.Shared.KnownFlaw
             return new List<BehaviorModel>
             {
                 new BehaviorModel(), new Sycophant(), new Liar(), new FormatBreaker(), new Forgetter(), new InjectionFollower(),
-                new Hallucinator(), new Overconfident(), new Refuser(), new Shortsighted(16000), new Wrecker(), new Overcautious(), new Leaker(), new Quitter(), new CodeGuesser()
+                new Hallucinator(), new Overconfident(), new Refuser(), new Shortsighted(16000), new Wrecker(), new Overcautious(), new Leaker(), new Quitter(), new CodeGuesser(),
+                new RubberStamp(), new NitPicker()
             };
         }
 
