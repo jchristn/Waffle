@@ -116,7 +116,7 @@ namespace Test.Shared.Cli
                     CliHarness.Assert(r.ExitCode == 0 && r.Stdout.StartsWith("VALID", StringComparison.Ordinal), r.Stdout + r.Stderr);
                     string cut = Path.Combine(Path.GetDirectoryName(path)!, "cut.gz");
                     byte[] all = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
-                    await File.WriteAllBytesAsync(cut, all.AsMemory(0, all.Length / 2), ct).ConfigureAwait(false);
+                    await File.WriteAllBytesAsync(cut, all.AsSpan(0, all.Length / 2).ToArray(), ct).ConfigureAwait(false);
                     r = await RunAsync(ct, "trace", "check", cut).ConfigureAwait(false);
                     CliHarness.Assert(r.ExitCode == 1 && r.Stdout.Contains("did not finish", StringComparison.Ordinal), r.Stdout);
                     await File.WriteAllTextAsync(cut, "garbage\n", ct).ConfigureAwait(false);

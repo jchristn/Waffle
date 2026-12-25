@@ -322,7 +322,7 @@ namespace Test.Shared.Telemetry
                 string cut = Path.Combine(folder, "cut.gz");
                 for (int length = 0; length < all.Length; length += Math.Max(1, all.Length / 97))
                 {
-                    await File.WriteAllBytesAsync(cut, all.AsMemory(0, length), token).ConfigureAwait(false);
+                    await File.WriteAllBytesAsync(cut, all.AsSpan(0, length).ToArray(), token).ConfigureAwait(false);
                     using (TraceReader reader = TraceReader.Open(cut))
                     {
                         List<string> part = new List<string>();
@@ -366,7 +366,7 @@ namespace Test.Shared.Telemetry
                 string path = Path.Combine(folder, "a.trace.jsonl.gz");
                 await TelemetryScript.RunAsync(new TelemetryOptions { BatchSize = 30 }, new JsonLinesTelemetrySink(path)).ConfigureAwait(false);
                 byte[] all = await File.ReadAllBytesAsync(path, token).ConfigureAwait(false);
-                await File.WriteAllBytesAsync(path, all.AsMemory(0, all.Length * 2 / 3), token).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(path, all.AsSpan(0, all.Length * 2 / 3).ToArray(), token).ConfigureAwait(false);
                 int before = (await TelemetryAssert.ReadAsync(path, true, token).ConfigureAwait(false)).Count;
                 MemoryTelemetrySink memory = new MemoryTelemetrySink();
                 await TelemetryScript.RunAsync(new TelemetryOptions { Part = 1 }, new FanOutTelemetrySink(new ITelemetrySink[] { memory, new JsonLinesTelemetrySink(path, true) })).ConfigureAwait(false);
