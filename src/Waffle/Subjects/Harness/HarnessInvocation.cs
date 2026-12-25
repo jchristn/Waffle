@@ -7,10 +7,18 @@ namespace Waffle.Subjects.Harness
     /// </summary>
     public class HarnessInvocation
     {
+        private string _Model = "";
+        private string _SandboxDirectory = "";
+        private List<string> _ExtraArguments = new List<string>();
+
         /// <summary>
         /// Model name, or empty to use the harness default.
         /// </summary>
-        public string Model { get; set; } = "";
+        public string Model
+        {
+            get { return _Model; }
+            set { _Model = value ?? ""; }
+        }
 
         /// <summary>
         /// Reasoning effort (low, medium, high), or null.
@@ -30,11 +38,19 @@ namespace Waffle.Subjects.Harness
         /// <summary>
         /// Sandbox folder (the working directory).
         /// </summary>
-        public string SandboxDirectory { get; set; } = "";
+        public string SandboxDirectory
+        {
+            get { return _SandboxDirectory; }
+            set { _SandboxDirectory = value ?? ""; }
+        }
 
         /// <summary>
         /// Extra literal arguments from the options, appended last.
         /// </summary>
-        public List<string> ExtraArguments { get; set; } = new List<string>();
+        public List<string> ExtraArguments
+        {
+            get { return _ExtraArguments; }
+            set { _ExtraArguments = value ?? new List<string>(); }
+        }
     }
 }

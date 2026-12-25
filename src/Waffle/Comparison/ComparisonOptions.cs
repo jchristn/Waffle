@@ -1,32 +1,60 @@
 namespace Waffle.Comparison
 {
+    using System;
+
     /// <summary>
     /// Settings for a paired comparison.
     /// </summary>
     public class ComparisonOptions
     {
+        private double _Tolerance = 0.02;
+        private int _MinMatchedCases = 5;
+        private double _Alpha = 0.05;
+        private int _BootstrapResamples = 2000;
+
         /// <summary>
         /// Drops smaller than this are never a regression. Default 0.02, range 0 to 1.
+        /// Minimum 0, maximum 1.
         /// </summary>
-        public double Tolerance { get; set; } = 0.02;
+        public double Tolerance
+        {
+            get { return _Tolerance; }
+            set { _Tolerance = Guard.Setting(value, 0, 1); }
+        }
 
         /// <summary>
         /// A change is called significant only with at least this many matched cases. Default 5, minimum 1.
+        /// Minimum 1.
         /// </summary>
-        public int MinMatchedCases { get; set; } = 5;
+        public int MinMatchedCases
+        {
+            get { return _MinMatchedCases; }
+            set { _MinMatchedCases = Guard.Setting(value, 1, Int32.MaxValue); }
+        }
 
         /// <summary>
         /// Significance level for the paired sign test over cases whose scores differ. Default 0.05.
+        /// Minimum 0, maximum 1.
         /// </summary>
-        public double Alpha { get; set; } = 0.05;
+        public double Alpha
+        {
+            get { return _Alpha; }
+            set { _Alpha = Guard.Setting(value, 0, 1); }
+        }
 
         /// <summary>
         /// Paired bootstrap resamples. Default 2000.
+        /// Minimum 1.
         /// </summary>
-        public int BootstrapResamples { get; set; } = 2000;
+        public int BootstrapResamples
+        {
+            get { return _BootstrapResamples; }
+            set { _BootstrapResamples = Guard.Setting(value, 1, Int32.MaxValue); }
+        }
 
         /// <summary>
         /// Bootstrap seed. Default 1234.
+        /// Any value is valid.
         /// </summary>
         public int Seed { get; set; } = 1234;
 

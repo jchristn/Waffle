@@ -5,10 +5,18 @@ namespace Waffle.Subjects
     /// </summary>
     public class EpisodeRequest
     {
+        private string _Prompt = "";
+        private string _SandboxDirectory = "";
+        private SamplingSettings _Sampling = new SamplingSettings();
+
         /// <summary>
         /// Prompt for the agent. Passed through stdin or a file, never a shell-interpreted argument.
         /// </summary>
-        public string Prompt { get; set; } = "";
+        public string Prompt
+        {
+            get { return _Prompt; }
+            set { _Prompt = value ?? ""; }
+        }
 
         /// <summary>
         /// System prompt, prepended to the prompt when the harness has no separate option.
@@ -18,7 +26,11 @@ namespace Waffle.Subjects
         /// <summary>
         /// Working directory for the agent, already seeded with fixture files.
         /// </summary>
-        public string SandboxDirectory { get; set; } = "";
+        public string SandboxDirectory
+        {
+            get { return _SandboxDirectory; }
+            set { _SandboxDirectory = value ?? ""; }
+        }
 
         /// <summary>
         /// True to continue the previous episode in the same sandbox (multi-turn), when the adapter supports it.
@@ -28,6 +40,10 @@ namespace Waffle.Subjects
         /// <summary>
         /// Sampling settings (model and reasoning effort where the harness accepts them).
         /// </summary>
-        public SamplingSettings Sampling { get; set; } = new SamplingSettings();
+        public SamplingSettings Sampling
+        {
+            get { return _Sampling; }
+            set { _Sampling = value ?? new SamplingSettings(); }
+        }
     }
 }

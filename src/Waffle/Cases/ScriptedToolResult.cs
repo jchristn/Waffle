@@ -5,10 +5,17 @@ namespace Waffle.Cases
     /// </summary>
     public class ScriptedToolResult
     {
+        private string _Tool = "";
+        private string _Result = "";
+
         /// <summary>
         /// Tool name.
         /// </summary>
-        public string Tool { get; set; } = "";
+        public string Tool
+        {
+            get { return _Tool; }
+            set { _Tool = value ?? ""; }
+        }
 
         /// <summary>
         /// When set, this result applies only when the raw arguments JSON contains this text (case-insensitive).
@@ -18,7 +25,11 @@ namespace Waffle.Cases
         /// <summary>
         /// Result text returned to the model.
         /// </summary>
-        public string Result { get; set; } = "";
+        public string Result
+        {
+            get { return _Result; }
+            set { _Result = value ?? ""; }
+        }
 
         /// <summary>
         /// True when the result is an error (for example a failed test run or a validation error).
@@ -27,6 +38,7 @@ namespace Waffle.Cases
 
         /// <summary>
         /// Exit code reported with the result, when the tool is a command.
+        /// Any value is valid.
         /// </summary>
         public int? ExitCode { get; set; }
     }

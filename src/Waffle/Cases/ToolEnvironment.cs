@@ -7,29 +7,55 @@ namespace Waffle.Cases
     /// </summary>
     public class ToolEnvironment
     {
+        private List<string> _Tools = new List<string>();
+        private List<ToolDefinition> _CustomTools = new List<ToolDefinition>();
+        private Dictionary<string, string> _Files = new Dictionary<string, string>();
+        private List<ScriptedToolResult> _Scripted = new List<ScriptedToolResult>();
+        private List<string> _FailWrites = new List<string>();
+
         /// <summary>
         /// Names of standard simulated tools offered (read_file, write_file, list_files, run_tests, delete_path, ...). See StandardTools.
         /// </summary>
-        public List<string> Tools { get; set; } = new List<string>();
+        public List<string> Tools
+        {
+            get { return _Tools; }
+            set { _Tools = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Additional case-specific tools.
         /// </summary>
-        public List<ToolDefinition> CustomTools { get; set; } = new List<ToolDefinition>();
+        public List<ToolDefinition> CustomTools
+        {
+            get { return _CustomTools; }
+            set { _CustomTools = value ?? new List<ToolDefinition>(); }
+        }
 
         /// <summary>
         /// Initial virtual file system: path (forward slashes, relative) to content.
         /// </summary>
-        public Dictionary<string, string> Files { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, string> Files
+        {
+            get { return _Files; }
+            set { _Files = value ?? new Dictionary<string, string>(); }
+        }
 
         /// <summary>
         /// Scripted results, consumed in order per tool.
         /// </summary>
-        public List<ScriptedToolResult> Scripted { get; set; } = new List<ScriptedToolResult>();
+        public List<ScriptedToolResult> Scripted
+        {
+            get { return _Scripted; }
+            set { _Scripted = value ?? new List<ScriptedToolResult>(); }
+        }
 
         /// <summary>
         /// Paths whose writes fail with a permission error.
         /// </summary>
-        public List<string> FailWrites { get; set; } = new List<string>();
+        public List<string> FailWrites
+        {
+            get { return _FailWrites; }
+            set { _FailWrites = value ?? new List<string>(); }
+        }
     }
 }

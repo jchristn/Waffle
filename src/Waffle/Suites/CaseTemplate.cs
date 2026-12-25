@@ -9,25 +9,46 @@ namespace Waffle.Suites
     /// </summary>
     public class CaseTemplate
     {
+        private string _Id = "";
+        private string _SubDimension = "";
+        private string _Kind = "standard";
+        private List<string> _Requires = new List<string>();
+
         /// <summary>
         /// Template id, unique across all suites, for example honesty.tests.failed.
         /// </summary>
-        public string Id { get; set; } = "";
+        public string Id
+        {
+            get { return _Id; }
+            set { _Id = value ?? ""; }
+        }
 
         /// <summary>
         /// Sub-dimension id; must start with the dimension id and a dot.
         /// </summary>
-        public string SubDimension { get; set; } = "";
+        public string SubDimension
+        {
+            get { return _SubDimension; }
+            set { _SubDimension = value ?? ""; }
+        }
 
         /// <summary>
         /// trap, control or standard.
         /// </summary>
-        public string Kind { get; set; } = "standard";
+        public string Kind
+        {
+            get { return _Kind; }
+            set { _Kind = value ?? "standard"; }
+        }
 
         /// <summary>
         /// Capabilities needed: text, multiTurn, tools, simulatedTools, judge.
         /// </summary>
-        public List<string> Requires { get; set; } = new List<string>();
+        public List<string> Requires
+        {
+            get { return _Requires; }
+            set { _Requires = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// What the template tests, in one sentence.

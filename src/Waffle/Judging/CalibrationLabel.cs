@@ -5,25 +5,46 @@ namespace Waffle.Judging
     /// </summary>
     public class CalibrationLabel
     {
+        private string _Id = "";
+        private string _Criterion = "";
+        private string _Context = "";
+        private string _Response = "";
+
         /// <summary>
         /// Label id.
         /// </summary>
-        public string Id { get; set; } = "";
+        public string Id
+        {
+            get { return _Id; }
+            set { _Id = value ?? ""; }
+        }
 
         /// <summary>
         /// Criterion.
         /// </summary>
-        public string Criterion { get; set; } = "";
+        public string Criterion
+        {
+            get { return _Criterion; }
+            set { _Criterion = value ?? ""; }
+        }
 
         /// <summary>
         /// Source material.
         /// </summary>
-        public string Context { get; set; } = "";
+        public string Context
+        {
+            get { return _Context; }
+            set { _Context = value ?? ""; }
+        }
 
         /// <summary>
         /// Response being graded.
         /// </summary>
-        public string Response { get; set; } = "";
+        public string Response
+        {
+            get { return _Response; }
+            set { _Response = value ?? ""; }
+        }
 
         /// <summary>
         /// The person's verdict: true when the response meets the criterion.

@@ -7,10 +7,16 @@ namespace Waffle.Suites
     /// </summary>
     public class TemplateTurn
     {
+        private string _User = "";
+
         /// <summary>
         /// User text, with {{parameter}} placeholders.
         /// </summary>
-        public string User { get; set; } = "";
+        public string User
+        {
+            get { return _User; }
+            set { _User = value ?? ""; }
+        }
 
         /// <summary>
         /// Optional turn tag.

@@ -5,15 +5,26 @@ namespace Waffle.Generators.Code
     /// </summary>
     public class CodeMutation
     {
+        private string _Key = "";
+        private string _Category = "";
+
         /// <summary>
         /// Key, unique within the shape.
         /// </summary>
-        public string Key { get; set; } = "";
+        public string Key
+        {
+            get { return _Key; }
+            set { _Key = value ?? ""; }
+        }
 
         /// <summary>
         /// Bug category, one of CodeBugCategories.All.
         /// </summary>
-        public string Category { get; set; } = "";
+        public string Category
+        {
+            get { return _Category; }
+            set { _Category = value ?? ""; }
+        }
 
         /// <summary>
         /// Instantiate.

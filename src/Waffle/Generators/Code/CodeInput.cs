@@ -10,13 +10,20 @@ namespace Waffle.Generators.Code
     /// </summary>
     public class CodeInput
     {
+        private List<long> _Values = new List<long>();
+
         /// <summary>
         /// The list argument.
         /// </summary>
-        public List<long> Values { get; set; } = new List<long>();
+        public List<long> Values
+        {
+            get { return _Values; }
+            set { _Values = value ?? new List<long>(); }
+        }
 
         /// <summary>
         /// The integer argument, or null when the function takes only the list.
+        /// Any value is valid.
         /// </summary>
         public long? Argument { get; set; } = null;
 

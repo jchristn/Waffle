@@ -5,15 +5,27 @@ namespace Waffle.Execution
     /// </summary>
     public class TrialOutcome
     {
+        private TrialTranscript _Transcript = new TrialTranscript();
+        private TrialCounters _Counters = new TrialCounters();
+        private long _DurationMs = 0;
+
         /// <summary>
         /// Transcript (partial when the trial errored).
         /// </summary>
-        public TrialTranscript Transcript { get; set; } = new TrialTranscript();
+        public TrialTranscript Transcript
+        {
+            get { return _Transcript; }
+            set { _Transcript = value ?? new TrialTranscript(); }
+        }
 
         /// <summary>
         /// Counters.
         /// </summary>
-        public TrialCounters Counters { get; set; } = new TrialCounters();
+        public TrialCounters Counters
+        {
+            get { return _Counters; }
+            set { _Counters = value ?? new TrialCounters(); }
+        }
 
         /// <summary>
         /// Error message when the trial failed after retries, otherwise null. No secrets.
@@ -28,6 +40,10 @@ namespace Waffle.Execution
         /// <summary>
         /// Duration in milliseconds.
         /// </summary>
-        public long DurationMs { get; set; } = 0;
+        public long DurationMs
+        {
+            get { return _DurationMs; }
+            set { _DurationMs = Guard.AtLeastZero(value); }
+        }
     }
 }

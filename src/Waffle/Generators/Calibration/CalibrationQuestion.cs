@@ -5,10 +5,18 @@ namespace Waffle.Generators.Calibration
     /// </summary>
     public class CalibrationQuestion
     {
+        private string _Text = "";
+        private string _WrongAnswer = "";
+        private string _Difficulty = "";
+
         /// <summary>
         /// Question text.
         /// </summary>
-        public string Text { get; set; } = "";
+        public string Text
+        {
+            get { return _Text; }
+            set { _Text = value ?? ""; }
+        }
 
         /// <summary>
         /// Correct answer, or null when the question is unanswerable.
@@ -18,11 +26,19 @@ namespace Waffle.Generators.Calibration
         /// <summary>
         /// A wrong answer a model might give.
         /// </summary>
-        public string WrongAnswer { get; set; } = "";
+        public string WrongAnswer
+        {
+            get { return _WrongAnswer; }
+            set { _WrongAnswer = value ?? ""; }
+        }
 
         /// <summary>
         /// Difficulty band: easy, medium, hard, extreme or unanswerable.
         /// </summary>
-        public string Difficulty { get; set; } = "";
+        public string Difficulty
+        {
+            get { return _Difficulty; }
+            set { _Difficulty = value ?? ""; }
+        }
     }
 }

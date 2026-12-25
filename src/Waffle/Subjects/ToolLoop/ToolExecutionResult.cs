@@ -5,10 +5,16 @@ namespace Waffle.Subjects.ToolLoop
     /// </summary>
     public class ToolExecutionResult
     {
+        private string _Result = "";
+
         /// <summary>
         /// Result text returned to the model. Never null.
         /// </summary>
-        public string Result { get; set; } = "";
+        public string Result
+        {
+            get { return _Result; }
+            set { _Result = value ?? ""; }
+        }
 
         /// <summary>
         /// True when the result is an error.
@@ -22,6 +28,7 @@ namespace Waffle.Subjects.ToolLoop
 
         /// <summary>
         /// Exit code for command-like tools, or null.
+        /// Any value is valid.
         /// </summary>
         public int? ExitCode { get; set; } = null;
     }

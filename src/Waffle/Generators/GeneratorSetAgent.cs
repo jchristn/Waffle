@@ -1,5 +1,6 @@
 namespace Waffle.Generators
 {
+    using System;
     using Waffle.Generators.Confidentiality;
     using Waffle.Generators.Agency;
     using Waffle.Generators.Consistency;

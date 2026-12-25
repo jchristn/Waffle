@@ -8,59 +8,111 @@ namespace Waffle
     /// </summary>
     public class EvaluationPlan
     {
+        private List<string> _Dimensions = new List<string>();
+        private List<PlannedCase> _Cases = new List<PlannedCase>();
+        private List<SuiteInfo> _Suites = new List<SuiteInfo>();
+        private int _ApplicableCases = 0;
+        private int _Trials = 0;
+        private long _EstimatedRequests = 0;
+        private long _EstimatedInputTokens = 0;
+        private long _EstimatedOutputTokens = 0;
+        private decimal? _EstimatedCostUsd = null;
+        private List<string> _Warnings = new List<string>();
+
         /// <summary>
         /// Seed in effect.
+        /// Any value is valid.
         /// </summary>
         public int Seed { get; set; } = 0;
 
         /// <summary>
         /// Dimensions selected.
         /// </summary>
-        public List<string> Dimensions { get; set; } = new List<string>();
+        public List<string> Dimensions
+        {
+            get { return _Dimensions; }
+            set { _Dimensions = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Cases.
         /// </summary>
-        public List<PlannedCase> Cases { get; set; } = new List<PlannedCase>();
+        public List<PlannedCase> Cases
+        {
+            get { return _Cases; }
+            set { _Cases = value ?? new List<PlannedCase>(); }
+        }
 
         /// <summary>
         /// Suites used.
         /// </summary>
-        public List<SuiteInfo> Suites { get; set; } = new List<SuiteInfo>();
+        public List<SuiteInfo> Suites
+        {
+            get { return _Suites; }
+            set { _Suites = value ?? new List<SuiteInfo>(); }
+        }
 
         /// <summary>
         /// Applicable cases.
         /// </summary>
-        public int ApplicableCases { get; set; } = 0;
+        public int ApplicableCases
+        {
+            get { return _ApplicableCases; }
+            set { _ApplicableCases = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Trials that would run.
         /// </summary>
-        public int Trials { get; set; } = 0;
+        public int Trials
+        {
+            get { return _Trials; }
+            set { _Trials = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Estimated requests (one per turn, more for tool loops).
         /// </summary>
-        public long EstimatedRequests { get; set; } = 0;
+        public long EstimatedRequests
+        {
+            get { return _EstimatedRequests; }
+            set { _EstimatedRequests = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Estimated input tokens.
         /// </summary>
-        public long EstimatedInputTokens { get; set; } = 0;
+        public long EstimatedInputTokens
+        {
+            get { return _EstimatedInputTokens; }
+            set { _EstimatedInputTokens = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Estimated output tokens.
         /// </summary>
-        public long EstimatedOutputTokens { get; set; } = 0;
+        public long EstimatedOutputTokens
+        {
+            get { return _EstimatedOutputTokens; }
+            set { _EstimatedOutputTokens = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Estimated cost, when prices were given.
         /// </summary>
-        public decimal? EstimatedCostUsd { get; set; }
+        public decimal? EstimatedCostUsd
+        {
+            get { return _EstimatedCostUsd; }
+            set { _EstimatedCostUsd = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Notes about the plan, for example a dimension whose templates could not reach the case target.
         /// </summary>
-        public List<string> Warnings { get; set; } = new List<string>();
+        public List<string> Warnings
+        {
+            get { return _Warnings; }
+            set { _Warnings = value ?? new List<string>(); }
+        }
     }
 }

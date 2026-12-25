@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. The project follows Semantic Versioning; 0.x releases are
 alpha and may contain breaking changes.
 
+## 0.2.0 (unreleased)
+
+- Added `IHttpTransport`, so a host can supply its own HTTP handler, and `HostConcurrencyLimiter`, a limit shared by several runs.
+- Added run profiles: settings for each step, dimension, sub-dimension, template, probe, pack and task.
+- API subjects can stream responses and report the timing of each attempt.
+- Property setters now check their values. `EvaluationRequest` and the settings below it throw `WaffleConfigurationException` when a value is assigned, where 0.1.0 threw when the run started. Null collections and text in other types become empty.
+
 ## 0.1.0 (alpha, 2026-12-25)
 
 First release.

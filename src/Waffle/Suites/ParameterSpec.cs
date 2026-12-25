@@ -14,11 +14,13 @@ namespace Waffle.Suites
 
         /// <summary>
         /// Draw an integer from Min to Max inclusive.
+        /// Any value is valid.
         /// </summary>
         public int? Min { get; set; }
 
         /// <summary>
         /// Upper bound for Min.
+        /// Any value is valid.
         /// </summary>
         public int? Max { get; set; }
     }

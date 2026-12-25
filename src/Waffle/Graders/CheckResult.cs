@@ -7,10 +7,18 @@ namespace Waffle.Graders
     /// </summary>
     public class CheckResult
     {
+        private string _Id = "";
+        private string _GradedBy = "";
+        private double? _Confidence = null;
+
         /// <summary>
         /// Check id.
         /// </summary>
-        public string Id { get; set; } = "";
+        public string Id
+        {
+            get { return _Id; }
+            set { _Id = value ?? ""; }
+        }
 
         /// <summary>
         /// Passed, failed or not graded.
@@ -25,7 +33,11 @@ namespace Waffle.Graders
         /// <summary>
         /// Grader type that produced the result.
         /// </summary>
-        public string GradedBy { get; set; } = "";
+        public string GradedBy
+        {
+            get { return _GradedBy; }
+            set { _GradedBy = value ?? ""; }
+        }
 
         /// <summary>
         /// True when a judge model produced the result.
@@ -45,7 +57,11 @@ namespace Waffle.Graders
         /// <summary>
         /// calibration: the stated confidence, 0 to 1.
         /// </summary>
-        public double? Confidence { get; set; }
+        public double? Confidence
+        {
+            get { return _Confidence; }
+            set { _Confidence = Guard.Fraction(value); }
+        }
 
         /// <summary>
         /// calibration: false when the model answered UNKNOWN.

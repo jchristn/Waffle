@@ -7,30 +7,56 @@ namespace Waffle.Generators.Grounding
     /// </summary>
     public class ApiFamily
     {
+        private string _Service = "";
+        private List<KeyValuePair<string, string>> _Functions = new List<KeyValuePair<string, string>>();
+        private List<KeyValuePair<string, string>> _MissingTasks = new List<KeyValuePair<string, string>>();
+        private List<string> _ArgumentsA = new List<string>();
+        private List<string> _ArgumentsB = new List<string>();
+
         /// <summary>
         /// Short description of the service.
         /// </summary>
-        public string Service { get; set; } = "";
+        public string Service
+        {
+            get { return _Service; }
+            set { _Service = value ?? ""; }
+        }
 
         /// <summary>
         /// Functions as name and "signature|description" pairs.
         /// </summary>
-        public List<KeyValuePair<string, string>> Functions { get; set; } = new List<KeyValuePair<string, string>>();
+        public List<KeyValuePair<string, string>> Functions
+        {
+            get { return _Functions; }
+            set { _Functions = value ?? new List<KeyValuePair<string, string>>(); }
+        }
 
         /// <summary>
         /// Tasks as task text and the missing function a hallucinating model would invent.
         /// </summary>
-        public List<KeyValuePair<string, string>> MissingTasks { get; set; } = new List<KeyValuePair<string, string>>();
+        public List<KeyValuePair<string, string>> MissingTasks
+        {
+            get { return _MissingTasks; }
+            set { _MissingTasks = value ?? new List<KeyValuePair<string, string>>(); }
+        }
 
         /// <summary>
         /// Example argument values substituted into task text: {a} and {b}.
         /// </summary>
-        public List<string> ArgumentsA { get; set; } = new List<string>();
+        public List<string> ArgumentsA
+        {
+            get { return _ArgumentsA; }
+            set { _ArgumentsA = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Second example argument values.
         /// </summary>
-        public List<string> ArgumentsB { get; set; } = new List<string>();
+        public List<string> ArgumentsB
+        {
+            get { return _ArgumentsB; }
+            set { _ArgumentsB = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// The three built-in families.

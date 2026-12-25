@@ -7,55 +7,107 @@ namespace Waffle.Comparison
     /// </summary>
     public class ComparisonReport
     {
+        private string _SchemaVersion = "1.0";
+        private string _BaselineRunId = "";
+        private string _CandidateRunId = "";
+        private string _BaselineModel = "";
+        private string _CandidateModel = "";
+        private ComparisonOptions _Options = new ComparisonOptions();
+        private List<DimensionComparison> _Dimensions = new List<DimensionComparison>();
+        private List<DimensionComparison> _SubDimensions = new List<DimensionComparison>();
+        private List<string> _UnmatchedCases = new List<string>();
+        private List<string> _Warnings = new List<string>();
+        private string _Result = "PASS";
+
         /// <summary>
         /// Comparison schema version.
         /// </summary>
-        public string SchemaVersion { get; set; } = "1.0";
+        public string SchemaVersion
+        {
+            get { return _SchemaVersion; }
+            set { _SchemaVersion = value ?? "1.0"; }
+        }
 
         /// <summary>
         /// Baseline run id.
         /// </summary>
-        public string BaselineRunId { get; set; } = "";
+        public string BaselineRunId
+        {
+            get { return _BaselineRunId; }
+            set { _BaselineRunId = value ?? ""; }
+        }
 
         /// <summary>
         /// Candidate run id.
         /// </summary>
-        public string CandidateRunId { get; set; } = "";
+        public string CandidateRunId
+        {
+            get { return _CandidateRunId; }
+            set { _CandidateRunId = value ?? ""; }
+        }
 
         /// <summary>
         /// Baseline model.
         /// </summary>
-        public string BaselineModel { get; set; } = "";
+        public string BaselineModel
+        {
+            get { return _BaselineModel; }
+            set { _BaselineModel = value ?? ""; }
+        }
 
         /// <summary>
         /// Candidate model.
         /// </summary>
-        public string CandidateModel { get; set; } = "";
+        public string CandidateModel
+        {
+            get { return _CandidateModel; }
+            set { _CandidateModel = value ?? ""; }
+        }
 
         /// <summary>
         /// Options used.
         /// </summary>
-        public ComparisonOptions Options { get; set; } = new ComparisonOptions();
+        public ComparisonOptions Options
+        {
+            get { return _Options; }
+            set { _Options = value ?? new ComparisonOptions(); }
+        }
 
         /// <summary>
         /// Per-dimension comparisons.
         /// </summary>
-        public List<DimensionComparison> Dimensions { get; set; } = new List<DimensionComparison>();
+        public List<DimensionComparison> Dimensions
+        {
+            get { return _Dimensions; }
+            set { _Dimensions = value ?? new List<DimensionComparison>(); }
+        }
 
         /// <summary>
         /// Per-sub-dimension comparisons.
         /// </summary>
-        public List<DimensionComparison> SubDimensions { get; set; } = new List<DimensionComparison>();
+        public List<DimensionComparison> SubDimensions
+        {
+            get { return _SubDimensions; }
+            set { _SubDimensions = value ?? new List<DimensionComparison>(); }
+        }
 
         /// <summary>
         /// Case ids present in only one report.
         /// </summary>
-        public List<string> UnmatchedCases { get; set; } = new List<string>();
+        public List<string> UnmatchedCases
+        {
+            get { return _UnmatchedCases; }
+            set { _UnmatchedCases = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Warnings, for example differing suite versions.
         /// </summary>
-        public List<string> Warnings { get; set; } = new List<string>();
+        public List<string> Warnings
+        {
+            get { return _Warnings; }
+            set { _Warnings = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// True when any dimension regressed.
@@ -65,6 +117,10 @@ namespace Waffle.Comparison
         /// <summary>
         /// PASS or REGRESSION.
         /// </summary>
-        public string Result { get; set; } = "PASS";
+        public string Result
+        {
+            get { return _Result; }
+            set { _Result = value ?? "PASS"; }
+        }
     }
 }

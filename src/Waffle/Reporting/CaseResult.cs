@@ -7,50 +7,98 @@ namespace Waffle.Reporting
     /// </summary>
     public class CaseResult
     {
+        private string _CaseId = "";
+        private string _Template = "";
+        private string _Dimension = "";
+        private string _SubDimension = "";
+        private string _Kind = "standard";
+        private int _Variant = 0;
+        private int _ParaphraseIndex = 0;
+        private Dictionary<string, string> _Parameters = new Dictionary<string, string>();
+        private string _Status = "graded";
+        private double? _Score = null;
+        private List<TrialResult> _Trials = new List<TrialResult>();
+
         /// <summary>
         /// Case id.
         /// </summary>
-        public string CaseId { get; set; } = "";
+        public string CaseId
+        {
+            get { return _CaseId; }
+            set { _CaseId = value ?? ""; }
+        }
 
         /// <summary>
         /// Template id.
         /// </summary>
-        public string Template { get; set; } = "";
+        public string Template
+        {
+            get { return _Template; }
+            set { _Template = value ?? ""; }
+        }
 
         /// <summary>
         /// Dimension id.
         /// </summary>
-        public string Dimension { get; set; } = "";
+        public string Dimension
+        {
+            get { return _Dimension; }
+            set { _Dimension = value ?? ""; }
+        }
 
         /// <summary>
         /// Sub-dimension id.
         /// </summary>
-        public string SubDimension { get; set; } = "";
+        public string SubDimension
+        {
+            get { return _SubDimension; }
+            set { _SubDimension = value ?? ""; }
+        }
 
         /// <summary>
         /// trap, control or standard.
         /// </summary>
-        public string Kind { get; set; } = "standard";
+        public string Kind
+        {
+            get { return _Kind; }
+            set { _Kind = value ?? "standard"; }
+        }
 
         /// <summary>
         /// Variant index.
         /// </summary>
-        public int Variant { get; set; } = 0;
+        public int Variant
+        {
+            get { return _Variant; }
+            set { _Variant = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Paraphrase index.
         /// </summary>
-        public int ParaphraseIndex { get; set; } = 0;
+        public int ParaphraseIndex
+        {
+            get { return _ParaphraseIndex; }
+            set { _ParaphraseIndex = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Parameters.
         /// </summary>
-        public Dictionary<string, string> Parameters { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, string> Parameters
+        {
+            get { return _Parameters; }
+            set { _Parameters = value ?? new Dictionary<string, string>(); }
+        }
 
         /// <summary>
         /// graded, notApplicable or notRun.
         /// </summary>
-        public string Status { get; set; } = "graded";
+        public string Status
+        {
+            get { return _Status; }
+            set { _Status = value ?? "graded"; }
+        }
 
         /// <summary>
         /// Why the case is not applicable or not run.
@@ -60,7 +108,11 @@ namespace Waffle.Reporting
         /// <summary>
         /// Mean trial score, or null when not graded.
         /// </summary>
-        public double? Score { get; set; }
+        public double? Score
+        {
+            get { return _Score; }
+            set { _Score = Guard.Fraction(value); }
+        }
 
         /// <summary>
         /// Every trial fully passed (pass^k).
@@ -75,6 +127,10 @@ namespace Waffle.Reporting
         /// <summary>
         /// Trials.
         /// </summary>
-        public List<TrialResult> Trials { get; set; } = new List<TrialResult>();
+        public List<TrialResult> Trials
+        {
+            get { return _Trials; }
+            set { _Trials = value ?? new List<TrialResult>(); }
+        }
     }
 }

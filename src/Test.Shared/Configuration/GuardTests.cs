@@ -5,8 +5,13 @@ namespace Test.Shared.Configuration
     using System.Threading.Tasks;
     using Test.Shared.Core;
     using Touchstone.Core;
+    using Waffle;
+    using Waffle.Comparison;
     using Waffle.Configuration;
+    using Waffle.Exceptions;
     using Waffle.Hosting;
+    using Waffle.Judging;
+    using Waffle.Reporting;
     using Waffle.Subjects;
 
     /// <summary>
@@ -33,6 +38,8 @@ namespace Test.Shared.Configuration
                 Case("RequestGuards", "SubjectRequest replaces null and rejects bad timeouts", RequestGuards),
                 Case("UsageClamps", "Negative token counts from a provider become zero", UsageClamps),
                 Case("MeasurementClamps", "Negative and non-finite measurements are not stored", MeasurementClamps),
+                Case("RequestSettings", "EvaluationRequest and its settings throw a configuration error outside their ranges", RequestSettings),
+                Case("Records", "Report records replace null, clamp scores and keep values that may be negative", Records),
                 Case("HostingNulls", "Hosting types reject null and values below one", HostingNulls)
             });
         }
@@ -203,6 +210,54 @@ namespace Test.Shared.Configuration
             CoreAssert.Equal(5L, e.ResponseBytes, "response bytes");
             CoreAssert.True(e.ResponseHeaders != null, "null headers were stored");
             CoreAssert.Equal(0.0, new StreamPart { OffsetMs = Double.PositiveInfinity }.OffsetMs, "offset");
+        }
+
+        private static void Bad(string what, params Action[] actions)
+        {
+            for (int i = 0; i < actions.Length; i++) CoreAssert.Throws<WaffleConfigurationException>(actions[i], what + " #" + i);
+        }
+
+        private static void RequestSettings()
+        {
+            EvaluationRequest r = new EvaluationRequest();
+            Bad("trials", () => r.Trials = 0, () => r.Trials = 51);
+            Bad("variants", () => r.Variants = 0, () => r.Variants = 51);
+            Bad("concurrency", () => r.Concurrency = 0, () => r.Concurrency = 65);
+            Bad("context", () => r.MaxContextTokens = 1023, () => r.MaxContextTokens = 2000001);
+            Bad("retries", () => r.MaxRetries = -1, () => r.MaxRetries = 21);
+            Bad("delay", () => r.RetryBaseDelayMs = -1, () => r.RetryBaseDelayMs = 60001);
+            Bad("tool iterations", () => r.MaxToolIterations = 0, () => r.MaxToolIterations = 101);
+            Bad("error rate", () => r.MaxErrorRate = -0.1, () => r.MaxErrorRate = 1.1, () => r.MaxErrorRate = Double.NaN);
+            Bad("identical errors", () => r.StopAfterIdenticalErrors = -1, () => r.StopAfterIdenticalErrors = 1001);
+            Bad("rate", () => r.RequestsPerMinute = 0, () => r.RequestsPerMinute = 100001);
+            Bad("budget", () => r.MaxTokensTotal = 0, () => r.MaxCostUsd = -1);
+            Bad("nulls", () => r.Dimensions = null!, () => r.Targets = null!, () => r.Sampling = null!, () => r.Pricing = null!, () => r.Scoring = null!);
+            r.Trials = 50;
+            r.Variants = null;
+            r.SecretValues = null!;
+            CoreAssert.True(r.Trials == 50 && r.SecretValues != null, "valid values were not kept");
+            Bad("targets", () => r.Targets.MinPerDimension = 0, () => r.Targets.MinPerSubDimension = 1001, () => r.Targets.MaxVariantsPerTemplate = 0, () => r.Targets.MaxRepeatsInARow = 0);
+            Bad("sampling", () => r.Sampling.Temperature = 2.1, () => r.Sampling.Temperature = Double.NaN, () => r.Sampling.TopP = -0.1, () => r.Sampling.MaxTokens = 0);
+            Bad("prices", () => r.Pricing.InputPerMillionTokens = -1, () => r.Pricing.OutputPerMillionTokens = -0.01m);
+            Bad("scoring", () => r.Scoring.BootstrapResamples = 99, () => r.Scoring.StrongThreshold = 1.5, () => r.Scoring.HighMinCases = -1, () => r.Scoring.MinJudgeKappa = -1.1);
+            JudgeOptions j = new JudgeOptions();
+            Bad("judge", () => j.Kappa = 1.01, () => j.MaxRetries = 11, () => j.MaxTokens = 0);
+            SubjectSpec spec = new SubjectSpec();
+            Bad("timeouts", () => spec.TimeoutSeconds = 0, () => spec.TimeoutSeconds = 3601, () => spec.EpisodeTimeoutSeconds = 9, () => spec.EpisodeTimeoutSeconds = 86401);
+        }
+
+        private static void Records()
+        {
+            CaseResult c = new CaseResult { CaseId = null!, Trials = null!, Score = 1.0000001, Variant = -1 };
+            CoreAssert.True(c.CaseId == "" && c.Trials != null, "null was stored");
+            CoreAssert.Equal<double?>(1, c.Score, "score above one");
+            CoreAssert.Equal(0, c.Variant, "variant");
+            CoreAssert.Equal(0.0, new TrialResult { Score = Double.NaN }.Score, "score that is not a number");
+            CoreAssert.Equal<double?>(null, new OverallResult { Score = null }.Score, "missing score");
+            CoreAssert.Equal<double?>(-0.25, new DimensionComparison { Delta = -0.25 }.Delta, "a drop stays negative");
+            CoreAssert.Equal(-1, new ProcessRunResult { ExitCode = -1 }.ExitCode, "exit code");
+            UsageSummary u = new UsageSummary { InputTokens = -1, EstimatedCostUsd = -2 };
+            CoreAssert.True(u.InputTokens == 0 && u.EstimatedCostUsd == 0, "usage below zero");
         }
 
         private static void HostingNulls()

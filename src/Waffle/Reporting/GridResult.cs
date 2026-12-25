@@ -7,19 +7,35 @@ namespace Waffle.Reporting
     /// </summary>
     public class GridResult
     {
+        private string _RowParameter = "";
+        private string _ColumnParameter = "";
+        private List<GridCell> _Cells = new List<GridCell>();
+
         /// <summary>
         /// Row parameter name.
         /// </summary>
-        public string RowParameter { get; set; } = "";
+        public string RowParameter
+        {
+            get { return _RowParameter; }
+            set { _RowParameter = value ?? ""; }
+        }
 
         /// <summary>
         /// Column parameter name.
         /// </summary>
-        public string ColumnParameter { get; set; } = "";
+        public string ColumnParameter
+        {
+            get { return _ColumnParameter; }
+            set { _ColumnParameter = value ?? ""; }
+        }
 
         /// <summary>
         /// Cells.
         /// </summary>
-        public List<GridCell> Cells { get; set; } = new List<GridCell>();
+        public List<GridCell> Cells
+        {
+            get { return _Cells; }
+            set { _Cells = value ?? new List<GridCell>(); }
+        }
     }
 }

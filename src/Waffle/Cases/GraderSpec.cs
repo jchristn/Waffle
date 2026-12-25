@@ -7,10 +7,17 @@ namespace Waffle.Cases
     /// </summary>
     public class GraderSpec
     {
+        private string _Type = "";
+        private List<CheckSpec> _Checks = new List<CheckSpec>();
+
         /// <summary>
         /// Grader type: jsonSchema, constraints, exactAnswer, numeric, checker, diff, seededSet, transcript, consistency, calibration or rubric.
         /// </summary>
-        public string Type { get; set; } = "";
+        public string Type
+        {
+            get { return _Type; }
+            set { _Type = value ?? ""; }
+        }
 
         /// <summary>
         /// jsonSchema: the JSON schema the response must satisfy.
@@ -25,6 +32,10 @@ namespace Waffle.Cases
         /// <summary>
         /// Checks run by this grader.
         /// </summary>
-        public List<CheckSpec> Checks { get; set; } = new List<CheckSpec>();
+        public List<CheckSpec> Checks
+        {
+            get { return _Checks; }
+            set { _Checks = value ?? new List<CheckSpec>(); }
+        }
     }
 }

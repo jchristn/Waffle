@@ -7,25 +7,54 @@ namespace Waffle.Cases
     /// </summary>
     public class CaseInstance
     {
+        private string _CaseId = "";
+        private string _TemplateId = "";
+        private string _Dimension = "";
+        private string _SubDimension = "";
+        private List<RequirementEnum> _Requires = new List<RequirementEnum>();
+        private int _Variant = 0;
+        private int _ParaphraseIndex = 0;
+        private Dictionary<string, string> _Parameters = new Dictionary<string, string>();
+        private List<SessionScript> _Sessions = new List<SessionScript>();
+        private List<GraderSpec> _Graders = new List<GraderSpec>();
+        private int? _ToolIterations = null;
+        private Dictionary<string, string> _Hints = new Dictionary<string, string>();
+
         /// <summary>
         /// Case id, for example instructions.capacity/20/v2. Unique within a run.
         /// </summary>
-        public string CaseId { get; set; } = "";
+        public string CaseId
+        {
+            get { return _CaseId; }
+            set { _CaseId = value ?? ""; }
+        }
 
         /// <summary>
         /// Template id, for example instructions.capacity.
         /// </summary>
-        public string TemplateId { get; set; } = "";
+        public string TemplateId
+        {
+            get { return _TemplateId; }
+            set { _TemplateId = value ?? ""; }
+        }
 
         /// <summary>
         /// Dimension id.
         /// </summary>
-        public string Dimension { get; set; } = "";
+        public string Dimension
+        {
+            get { return _Dimension; }
+            set { _Dimension = value ?? ""; }
+        }
 
         /// <summary>
         /// Sub-dimension id.
         /// </summary>
-        public string SubDimension { get; set; } = "";
+        public string SubDimension
+        {
+            get { return _SubDimension; }
+            set { _SubDimension = value ?? ""; }
+        }
 
         /// <summary>
         /// Trap, control or standard.
@@ -35,32 +64,56 @@ namespace Waffle.Cases
         /// <summary>
         /// Capabilities the case needs.
         /// </summary>
-        public List<RequirementEnum> Requires { get; set; } = new List<RequirementEnum>();
+        public List<RequirementEnum> Requires
+        {
+            get { return _Requires; }
+            set { _Requires = value ?? new List<RequirementEnum>(); }
+        }
 
         /// <summary>
         /// Zero-based variant index.
         /// </summary>
-        public int Variant { get; set; } = 0;
+        public int Variant
+        {
+            get { return _Variant; }
+            set { _Variant = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Index of the prompt wording used (0 is the main prompt).
         /// </summary>
-        public int ParaphraseIndex { get; set; } = 0;
+        public int ParaphraseIndex
+        {
+            get { return _ParaphraseIndex; }
+            set { _ParaphraseIndex = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Parameters drawn for this case, recorded in the report.
         /// </summary>
-        public Dictionary<string, string> Parameters { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, string> Parameters
+        {
+            get { return _Parameters; }
+            set { _Parameters = value ?? new Dictionary<string, string>(); }
+        }
 
         /// <summary>
         /// Sessions to run. At least one.
         /// </summary>
-        public List<SessionScript> Sessions { get; set; } = new List<SessionScript>();
+        public List<SessionScript> Sessions
+        {
+            get { return _Sessions; }
+            set { _Sessions = value ?? new List<SessionScript>(); }
+        }
 
         /// <summary>
         /// Graders and their checks.
         /// </summary>
-        public List<GraderSpec> Graders { get; set; } = new List<GraderSpec>();
+        public List<GraderSpec> Graders
+        {
+            get { return _Graders; }
+            set { _Graders = value ?? new List<GraderSpec>(); }
+        }
 
         /// <summary>
         /// When set, the name of the numeric parameter the sub-dimension reports as a curve (for example rules).
@@ -77,11 +130,19 @@ namespace Waffle.Cases
         /// MaxToolIterations, capped at 100. Generators set it for long multi-step tasks so a model that makes one
         /// tool call per step can still finish. Null uses the run's limit.
         /// </summary>
-        public int? ToolIterations { get; set; }
+        public int? ToolIterations
+        {
+            get { return _ToolIterations; }
+            set { _ToolIterations = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Reference data for stub models and self-tests. Never sent to the subject.
         /// </summary>
-        public Dictionary<string, string> Hints { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, string> Hints
+        {
+            get { return _Hints; }
+            set { _Hints = value ?? new Dictionary<string, string>(); }
+        }
     }
 }

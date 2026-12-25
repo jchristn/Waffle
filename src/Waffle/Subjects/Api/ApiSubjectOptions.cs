@@ -9,6 +9,9 @@ namespace Waffle.Subjects.Api
     /// </summary>
     public class ApiSubjectOptions
     {
+        private int _TimeoutSeconds = 300;
+        private int _DefaultMaxTokens = 4096;
+
         private string _Model = "";
         private Dictionary<string, string> _Headers = new Dictionary<string, string>();
 
@@ -64,8 +67,13 @@ namespace Waffle.Subjects.Api
 
         /// <summary>
         /// Per-request timeout in seconds, 1 to 3600. Default 300.
+        /// Minimum 1, maximum 3600.
         /// </summary>
-        public int TimeoutSeconds { get; set; } = 300;
+        public int TimeoutSeconds
+        {
+            get { return _TimeoutSeconds; }
+            set { _TimeoutSeconds = Guard.Setting(value, 1, 3600); }
+        }
 
         /// <summary>
         /// anthropic-version header. Default 2023-06-01.
@@ -74,8 +82,13 @@ namespace Waffle.Subjects.Api
 
         /// <summary>
         /// max_tokens sent to Anthropic when the sampling settings leave it null. Default 4096.
+        /// Minimum 1.
         /// </summary>
-        public int DefaultMaxTokens { get; set; } = 4096;
+        public int DefaultMaxTokens
+        {
+            get { return _DefaultMaxTokens; }
+            set { _DefaultMaxTokens = Guard.Setting(value, 1, Int32.MaxValue); }
+        }
 
         /// <summary>
         /// True to send tool definitions (native tool calling). Default true.

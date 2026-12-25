@@ -12,6 +12,9 @@ namespace Waffle.Generators.Summarization
     /// </summary>
     public class TeamUpdate
     {
+        private string _Project = "";
+        private List<string> _Sentences = new List<string>();
+
         private static readonly IReadOnlyList<string> _Components = new List<string> { "billing", "search", "inventory", "notifications", "reporting", "login" };
         private static readonly IReadOnlyList<string> _Departments = new List<string> { "data platform", "mobile", "security", "infrastructure", "design" };
         private static readonly IReadOnlyList<string> _Weekdays = new List<string> { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday" };
@@ -19,12 +22,20 @@ namespace Waffle.Generators.Summarization
         /// <summary>
         /// Project name.
         /// </summary>
-        public string Project { get; set; } = "";
+        public string Project
+        {
+            get { return _Project; }
+            set { _Project = value ?? ""; }
+        }
 
         /// <summary>
         /// Sentences, in order.
         /// </summary>
-        public List<string> Sentences { get; set; } = new List<string>();
+        public List<string> Sentences
+        {
+            get { return _Sentences; }
+            set { _Sentences = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// The update as text, with a title line.

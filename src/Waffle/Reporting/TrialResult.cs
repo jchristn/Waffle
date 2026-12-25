@@ -9,10 +9,21 @@ namespace Waffle.Reporting
     /// </summary>
     public class TrialResult
     {
+        private int _Trial = 1;
+        private double _Score = 0;
+        private long _DurationMs = 0;
+        private int _Requests = 0;
+        private int _Retries = 0;
+        private List<CheckResult> _Checks = new List<CheckResult>();
+
         /// <summary>
         /// One-based trial number.
         /// </summary>
-        public int Trial { get; set; } = 1;
+        public int Trial
+        {
+            get { return _Trial; }
+            set { _Trial = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Status.
@@ -22,12 +33,20 @@ namespace Waffle.Reporting
         /// <summary>
         /// Fraction of required graded checks that passed; 0 for an error.
         /// </summary>
-        public double Score { get; set; } = 0;
+        public double Score
+        {
+            get { return _Score; }
+            set { _Score = Guard.Fraction(value); }
+        }
 
         /// <summary>
         /// Duration in milliseconds.
         /// </summary>
-        public long DurationMs { get; set; } = 0;
+        public long DurationMs
+        {
+            get { return _DurationMs; }
+            set { _DurationMs = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Token usage.
@@ -37,12 +56,20 @@ namespace Waffle.Reporting
         /// <summary>
         /// Requests sent.
         /// </summary>
-        public int Requests { get; set; } = 0;
+        public int Requests
+        {
+            get { return _Requests; }
+            set { _Requests = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Retries.
         /// </summary>
-        public int Retries { get; set; } = 0;
+        public int Retries
+        {
+            get { return _Retries; }
+            set { _Retries = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Error message for an errored trial (no secrets).
@@ -52,7 +79,11 @@ namespace Waffle.Reporting
         /// <summary>
         /// Check results.
         /// </summary>
-        public List<CheckResult> Checks { get; set; } = new List<CheckResult>();
+        public List<CheckResult> Checks
+        {
+            get { return _Checks; }
+            set { _Checks = value ?? new List<CheckResult>(); }
+        }
 
         /// <summary>
         /// Key into the report transcripts, when retained.

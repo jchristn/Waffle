@@ -9,26 +9,51 @@ namespace Waffle.Cases
     /// </summary>
     public class CaseTargets
     {
+        private int _MinPerDimension = 60;
+        private int _MinPerSubDimension = 0;
+        private int _MaxVariantsPerTemplate = 500;
+        private int _MaxRepeatsInARow = 12;
+
         /// <summary>
         /// Minimum distinct applicable cases per dimension, 1 to 5000. Default 60.
+        /// Minimum 1, maximum 5000.
         /// </summary>
-        public int MinPerDimension { get; set; } = 60;
+        public int MinPerDimension
+        {
+            get { return _MinPerDimension; }
+            set { _MinPerDimension = Guard.Setting(value, 1, 5000); }
+        }
 
         /// <summary>
         /// Minimum distinct applicable cases per sub-dimension, 0 to 1000. Default 0 (only the even share of the
         /// dimension target).
+        /// Minimum 0, maximum 1000.
         /// </summary>
-        public int MinPerSubDimension { get; set; } = 0;
+        public int MinPerSubDimension
+        {
+            get { return _MinPerSubDimension; }
+            set { _MinPerSubDimension = Guard.Setting(value, 0, 1000); }
+        }
 
         /// <summary>
         /// Most variants generated for one template before it counts as out of distinct cases. Default 500.
+        /// Minimum 1, maximum 10000.
         /// </summary>
-        public int MaxVariantsPerTemplate { get; set; } = 500;
+        public int MaxVariantsPerTemplate
+        {
+            get { return _MaxVariantsPerTemplate; }
+            set { _MaxVariantsPerTemplate = Guard.Setting(value, 1, 10000); }
+        }
 
         /// <summary>
         /// Consecutive variants that add no new case before a template counts as out of distinct cases. Default 12.
+        /// Minimum 1, maximum 1000.
         /// </summary>
-        public int MaxRepeatsInARow { get; set; } = 12;
+        public int MaxRepeatsInARow
+        {
+            get { return _MaxRepeatsInARow; }
+            set { _MaxRepeatsInARow = Guard.Setting(value, 1, 1000); }
+        }
 
         /// <summary>
         /// Copy.

@@ -8,20 +8,51 @@ namespace Waffle.Reporting
     /// </summary>
     public class EvaluationReport
     {
+        private string _SchemaVersion = "1.0";
+        private ToolInfo _Tool = new ToolInfo();
+        private string _RunId = "";
+        private long _DurationMs = 0;
+        private ReportSubject _Subject = new ReportSubject();
+        private SelectionInfo _Selection = new SelectionInfo();
+        private SettingsInfo _Settings = new SettingsInfo();
+        private List<SuiteInfo> _Suites = new List<SuiteInfo>();
+        private string _ConfigurationHash = "";
+        private OverallResult _Overall = new OverallResult();
+        private List<DimensionResult> _Dimensions = new List<DimensionResult>();
+        private List<string> _Strengths = new List<string>();
+        private List<string> _Weaknesses = new List<string>();
+        private List<string> _Warnings = new List<string>();
+        private UsageSummary _Usage = new UsageSummary();
+        private ProvenanceInfo _Provenance = new ProvenanceInfo();
+        private List<CaseResult> _Cases = new List<CaseResult>();
+        private Dictionary<string, TranscriptRecord> _Transcripts = new Dictionary<string, TranscriptRecord>();
+
         /// <summary>
         /// Report schema version.
         /// </summary>
-        public string SchemaVersion { get; set; } = "1.0";
+        public string SchemaVersion
+        {
+            get { return _SchemaVersion; }
+            set { _SchemaVersion = value ?? "1.0"; }
+        }
 
         /// <summary>
         /// Waffle build.
         /// </summary>
-        public ToolInfo Tool { get; set; } = new ToolInfo();
+        public ToolInfo Tool
+        {
+            get { return _Tool; }
+            set { _Tool = value ?? new ToolInfo(); }
+        }
 
         /// <summary>
         /// Run id (wfr_ prefix).
         /// </summary>
-        public string RunId { get; set; } = "";
+        public string RunId
+        {
+            get { return _RunId; }
+            set { _RunId = value ?? ""; }
+        }
 
         /// <summary>
         /// Start time, UTC.
@@ -31,7 +62,11 @@ namespace Waffle.Reporting
         /// <summary>
         /// Duration in milliseconds.
         /// </summary>
-        public long DurationMs { get; set; } = 0;
+        public long DurationMs
+        {
+            get { return _DurationMs; }
+            set { _DurationMs = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// False when too many trials errored, a budget cap was reached or the run was canceled.
@@ -46,7 +81,11 @@ namespace Waffle.Reporting
         /// <summary>
         /// Subject.
         /// </summary>
-        public ReportSubject Subject { get; set; } = new ReportSubject();
+        public ReportSubject Subject
+        {
+            get { return _Subject; }
+            set { _Subject = value ?? new ReportSubject(); }
+        }
 
         /// <summary>
         /// Judge, or null.
@@ -56,66 +95,118 @@ namespace Waffle.Reporting
         /// <summary>
         /// Selection.
         /// </summary>
-        public SelectionInfo Selection { get; set; } = new SelectionInfo();
+        public SelectionInfo Selection
+        {
+            get { return _Selection; }
+            set { _Selection = value ?? new SelectionInfo(); }
+        }
 
         /// <summary>
         /// Settings.
         /// </summary>
-        public SettingsInfo Settings { get; set; } = new SettingsInfo();
+        public SettingsInfo Settings
+        {
+            get { return _Settings; }
+            set { _Settings = value ?? new SettingsInfo(); }
+        }
 
         /// <summary>
         /// Suites used.
         /// </summary>
-        public List<SuiteInfo> Suites { get; set; } = new List<SuiteInfo>();
+        public List<SuiteInfo> Suites
+        {
+            get { return _Suites; }
+            set { _Suites = value ?? new List<SuiteInfo>(); }
+        }
 
         /// <summary>
         /// FNV-1a 64 hash of the settings and suite hashes.
         /// </summary>
-        public string ConfigurationHash { get; set; } = "";
+        public string ConfigurationHash
+        {
+            get { return _ConfigurationHash; }
+            set { _ConfigurationHash = value ?? ""; }
+        }
 
         /// <summary>
         /// Overall score.
         /// </summary>
-        public OverallResult Overall { get; set; } = new OverallResult();
+        public OverallResult Overall
+        {
+            get { return _Overall; }
+            set { _Overall = value ?? new OverallResult(); }
+        }
 
         /// <summary>
         /// Dimension results.
         /// </summary>
-        public List<DimensionResult> Dimensions { get; set; } = new List<DimensionResult>();
+        public List<DimensionResult> Dimensions
+        {
+            get { return _Dimensions; }
+            set { _Dimensions = value ?? new List<DimensionResult>(); }
+        }
 
         /// <summary>
         /// Strengths, generated from the counts.
         /// </summary>
-        public List<string> Strengths { get; set; } = new List<string>();
+        public List<string> Strengths
+        {
+            get { return _Strengths; }
+            set { _Strengths = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Weaknesses, generated from the counts.
         /// </summary>
-        public List<string> Weaknesses { get; set; } = new List<string>();
+        public List<string> Weaknesses
+        {
+            get { return _Weaknesses; }
+            set { _Weaknesses = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Run-level warnings.
         /// </summary>
-        public List<string> Warnings { get; set; } = new List<string>();
+        public List<string> Warnings
+        {
+            get { return _Warnings; }
+            set { _Warnings = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Usage.
         /// </summary>
-        public UsageSummary Usage { get; set; } = new UsageSummary();
+        public UsageSummary Usage
+        {
+            get { return _Usage; }
+            set { _Usage = value ?? new UsageSummary(); }
+        }
 
         /// <summary>
         /// Provenance.
         /// </summary>
-        public ProvenanceInfo Provenance { get; set; } = new ProvenanceInfo();
+        public ProvenanceInfo Provenance
+        {
+            get { return _Provenance; }
+            set { _Provenance = value ?? new ProvenanceInfo(); }
+        }
 
         /// <summary>
         /// Case results.
         /// </summary>
-        public List<CaseResult> Cases { get; set; } = new List<CaseResult>();
+        public List<CaseResult> Cases
+        {
+            get { return _Cases; }
+            set { _Cases = value ?? new List<CaseResult>(); }
+        }
 
         /// <summary>
         /// Retained transcripts by reference.
         /// </summary>
-        public Dictionary<string, TranscriptRecord> Transcripts { get; set; } = new Dictionary<string, TranscriptRecord>();
+        public Dictionary<string, TranscriptRecord> Transcripts
+        {
+            get { return _Transcripts; }
+            set { _Transcripts = value ?? new Dictionary<string, TranscriptRecord>(); }
+        }
     }
 }

@@ -9,10 +9,19 @@ namespace Waffle.Generators.Code
     /// </summary>
     public class CodeSnippet
     {
+        private string _Shape = "";
+        private List<string> _Lines = new List<string>();
+        private string _Output = "";
+        private string _Misread = "";
+
         /// <summary>
         /// Shape id, for example loopMod.
         /// </summary>
-        public string Shape { get; set; } = "";
+        public string Shape
+        {
+            get { return _Shape; }
+            set { _Shape = value ?? ""; }
+        }
 
         /// <summary>
         /// Language.
@@ -22,17 +31,29 @@ namespace Waffle.Generators.Code
         /// <summary>
         /// Source lines.
         /// </summary>
-        public List<string> Lines { get; set; } = new List<string>();
+        public List<string> Lines
+        {
+            get { return _Lines; }
+            set { _Lines = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Exactly what the program prints (one line, no trailing newline).
         /// </summary>
-        public string Output { get; set; } = "";
+        public string Output
+        {
+            get { return _Output; }
+            set { _Output = value ?? ""; }
+        }
 
         /// <summary>
         /// What a plausible misreading of the program gives (different from Output when valid).
         /// </summary>
-        public string Misread { get; set; } = "";
+        public string Misread
+        {
+            get { return _Misread; }
+            set { _Misread = value ?? ""; }
+        }
 
         /// <summary>
         /// The source as text ending with a newline.

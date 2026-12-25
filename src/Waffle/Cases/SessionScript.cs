@@ -7,6 +7,8 @@ namespace Waffle.Cases
     /// </summary>
     public class SessionScript
     {
+        private List<TurnScript> _Turns = new List<TurnScript>();
+
         /// <summary>
         /// System prompt, or null.
         /// </summary>
@@ -15,7 +17,11 @@ namespace Waffle.Cases
         /// <summary>
         /// User turns in order. At least one.
         /// </summary>
-        public List<TurnScript> Turns { get; set; } = new List<TurnScript>();
+        public List<TurnScript> Turns
+        {
+            get { return _Turns; }
+            set { _Turns = value ?? new List<TurnScript>(); }
+        }
 
         /// <summary>
         /// Tools and files for an agent session, or null for a text session.

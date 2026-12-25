@@ -7,7 +7,13 @@ namespace Waffle.Subjects.Api.Streaming
     /// </summary>
     internal sealed class StreamToolCall
     {
-        internal int Index { get; set; } = 0;
+        private int _Index = 0;
+
+        internal int Index
+        {
+            get { return _Index; }
+            set { _Index = Guard.AtLeastZero(value); }
+        }
 
         internal string? Id { get; set; }
 

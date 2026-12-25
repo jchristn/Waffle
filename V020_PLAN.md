@@ -893,13 +893,13 @@ A simulated user session follows `SIMULATED_USER_TESTING.md` before release, cov
 
 Each phase ends with a warning-free build, passing tests and documentation for what it added. Check a box only when its exit test has run.
 
-Every settable property that can hold an invalid value checks for null and range in its setter. Configuration out of range throws; measurements and reported counts are clamped. The `GuardedProperties` source guard fails on a new unguarded property. Properties shipped unguarded in 0.1.0 are listed in `src/Test.Shared/Data/unguarded-properties.txt`.
+Every settable property that can hold an invalid value checks for null and range in its setter. Configuration out of range throws; measurements and reported counts are clamped. The `GuardedProperties` source guard fails on a new unguarded property. It allows no exceptions; a number that may take any value says so in its documentation.
 
-- [ ] Guard the properties on that list until it is empty (536 at the start).
+- [x] Guard the 536 properties that 0.1.0 shipped without checks.
 
 ### Phase 0: foundations
 
-- [ ] Set version 0.2.0 and add the changelog section.
+- [x] Set version 0.2.0 and add the changelog section.
 - [x] Save reports made by the published 0.1.0 package as fixtures, and compare hashes, cases and scores with them.
 - [ ] Turn on package validation against 0.1.0.
 - [ ] Test Watson 8, Voltaic and Radiant together; confirm the runner's WebSocket client under AOT.

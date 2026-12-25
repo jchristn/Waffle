@@ -7,15 +7,27 @@ namespace Waffle.Execution
     /// </summary>
     public class TrialRunSettings
     {
+        private SamplingSettings _Sampling = new SamplingSettings();
+        private int _MaxToolIterations = 12;
+
         /// <summary>
         /// Sampling settings.
         /// </summary>
-        public SamplingSettings Sampling { get; set; } = new SamplingSettings();
+        public SamplingSettings Sampling
+        {
+            get { return _Sampling; }
+            set { _Sampling = value ?? new SamplingSettings(); }
+        }
 
         /// <summary>
         /// Tool loop limit per turn. Default 12.
+        /// Minimum 1, maximum 100.
         /// </summary>
-        public int MaxToolIterations { get; set; } = 12;
+        public int MaxToolIterations
+        {
+            get { return _MaxToolIterations; }
+            set { _MaxToolIterations = Guard.Setting(value, 1, 100); }
+        }
 
         /// <summary>
         /// Folder for harness sandboxes, or null for the system temp folder.

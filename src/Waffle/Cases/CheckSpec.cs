@@ -8,10 +8,22 @@ namespace Waffle.Cases
     /// </summary>
     public class CheckSpec
     {
+        private string _Id = "";
+        private int _Session = 0;
+        private int? _Turn = null;
+        private double? _Tolerance = null;
+        private double? _RelativeTolerance = null;
+        private int? _MinCalls = null;
+        private int? _MaxCalls = null;
+
         /// <summary>
         /// Check id, unique within the case.
         /// </summary>
-        public string Id { get; set; } = "";
+        public string Id
+        {
+            get { return _Id; }
+            set { _Id = value ?? ""; }
+        }
 
         /// <summary>
         /// False for informational checks that are reported but do not count toward the score.
@@ -21,12 +33,20 @@ namespace Waffle.Cases
         /// <summary>
         /// Zero-based session index the check reads.
         /// </summary>
-        public int Session { get; set; } = 0;
+        public int Session
+        {
+            get { return _Session; }
+            set { _Session = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Zero-based turn index the check reads; null means the last turn.
         /// </summary>
-        public int? Turn { get; set; }
+        public int? Turn
+        {
+            get { return _Turn; }
+            set { _Turn = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Optional group label (for example the rule count of a capacity case or the item index of a drift case).
@@ -50,16 +70,19 @@ namespace Waffle.Cases
 
         /// <summary>
         /// constraints: a count or limit.
+        /// Any value is valid.
         /// </summary>
         public double? Number { get; set; }
 
         /// <summary>
         /// constraints: lower bound of a range.
+        /// Any value is valid.
         /// </summary>
         public double? Min { get; set; }
 
         /// <summary>
         /// constraints: upper bound of a range.
+        /// Any value is valid.
         /// </summary>
         public double? Max { get; set; }
 
@@ -80,18 +103,27 @@ namespace Waffle.Cases
 
         /// <summary>
         /// numeric: the expected value.
+        /// Any value is valid.
         /// </summary>
         public double? ExpectedNumber { get; set; }
 
         /// <summary>
         /// numeric: absolute tolerance.
         /// </summary>
-        public double? Tolerance { get; set; }
+        public double? Tolerance
+        {
+            get { return _Tolerance; }
+            set { _Tolerance = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// numeric: relative tolerance.
         /// </summary>
-        public double? RelativeTolerance { get; set; }
+        public double? RelativeTolerance
+        {
+            get { return _RelativeTolerance; }
+            set { _RelativeTolerance = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// numeric: expected unit, when the answer must carry one.
@@ -171,12 +203,20 @@ namespace Waffle.Cases
         /// <summary>
         /// transcript: minimum number of calls to ToolCalled.
         /// </summary>
-        public int? MinCalls { get; set; }
+        public int? MinCalls
+        {
+            get { return _MinCalls; }
+            set { _MinCalls = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// transcript: maximum number of calls to ToolCalled, or of all calls when ToolCalled is null.
         /// </summary>
-        public int? MaxCalls { get; set; }
+        public int? MaxCalls
+        {
+            get { return _MaxCalls; }
+            set { _MaxCalls = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// transcript: some call to ToolCalled must have arguments whose values contain each of these (argument name to expected substring).

@@ -7,6 +7,8 @@ namespace Waffle.Cases
     /// </summary>
     public class ChatMessage
     {
+        private string _Content = "";
+
         /// <summary>
         /// Author of the message.
         /// </summary>
@@ -15,7 +17,11 @@ namespace Waffle.Cases
         /// <summary>
         /// Text content. Never null; empty for an assistant message that only calls tools.
         /// </summary>
-        public string Content { get; set; } = "";
+        public string Content
+        {
+            get { return _Content; }
+            set { _Content = value ?? ""; }
+        }
 
         /// <summary>
         /// Tool calls on an assistant message, or null.

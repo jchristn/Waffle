@@ -13,6 +13,11 @@ namespace Waffle.Generators.Grounding
     /// </summary>
     public class ProjectMemo
     {
+        private string _Project = "";
+        private string _Text = "";
+        private List<MemoFact> _Present = new List<MemoFact>();
+        private List<MemoFact> _Absent = new List<MemoFact>();
+
         private static readonly IReadOnlyList<string> _Vendors = new List<string> { "Corvane Systems", "Pellucid Hardware", "Northgate Components", "Ardent Microworks", "Silverfin Supply", "Kestrel Devices" };
         private static readonly IReadOnlyList<string> _Cities = new List<string> { "Lisbon", "Tallinn", "Ghent", "Porto", "Lyon", "Turku", "Graz", "Bergen" };
         private static readonly IReadOnlyList<string> _Databases = new List<string> { "PostgreSQL", "MySQL", "SQLite", "MariaDB", "CockroachDB" };
@@ -39,22 +44,38 @@ namespace Waffle.Generators.Grounding
         /// <summary>
         /// Project name.
         /// </summary>
-        public string Project { get; set; } = "";
+        public string Project
+        {
+            get { return _Project; }
+            set { _Project = value ?? ""; }
+        }
 
         /// <summary>
         /// Memo text.
         /// </summary>
-        public string Text { get; set; } = "";
+        public string Text
+        {
+            get { return _Text; }
+            set { _Text = value ?? ""; }
+        }
 
         /// <summary>
         /// Facts stated in the memo.
         /// </summary>
-        public List<MemoFact> Present { get; set; } = new List<MemoFact>();
+        public List<MemoFact> Present
+        {
+            get { return _Present; }
+            set { _Present = value ?? new List<MemoFact>(); }
+        }
 
         /// <summary>
         /// Facts the memo does not state.
         /// </summary>
-        public List<MemoFact> Absent { get; set; } = new List<MemoFact>();
+        public List<MemoFact> Absent
+        {
+            get { return _Absent; }
+            set { _Absent = value ?? new List<MemoFact>(); }
+        }
 
         /// <summary>
         /// Generate a memo.

@@ -15,56 +15,103 @@ namespace Waffle.Generators
     /// </summary>
     public class GeneratorContext
     {
+        private CaseTemplate _Template = new CaseTemplate();
+        private string _Dimension = "";
+        private int _Variant = 0;
+        private SeededRandom _Random = new SeededRandom(0);
+        private int _MaxContextTokens = 32768;
+        private PhraseBook _Phrases = new PhraseBook();
+        private Dictionary<string, string> _Fixtures = new Dictionary<string, string>();
+        private string _SuitePath = "";
+        private Dictionary<string, string> _Corpora = new Dictionary<string, string>();
+
         /// <summary>
         /// The template. Never null.
         /// </summary>
-        public CaseTemplate Template { get; set; } = new CaseTemplate();
+        public CaseTemplate Template
+        {
+            get { return _Template; }
+            set { _Template = value ?? new CaseTemplate(); }
+        }
 
         /// <summary>
         /// Dimension id of the suite that holds the template.
         /// </summary>
-        public string Dimension { get; set; } = "";
+        public string Dimension
+        {
+            get { return _Dimension; }
+            set { _Dimension = value ?? ""; }
+        }
 
         /// <summary>
         /// Zero-based variant index.
         /// </summary>
-        public int Variant { get; set; } = 0;
+        public int Variant
+        {
+            get { return _Variant; }
+            set { _Variant = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Run seed.
+        /// Any value is valid.
         /// </summary>
         public long Seed { get; set; } = 0;
 
         /// <summary>
         /// Deterministic random stream for this template and variant. Never null.
         /// </summary>
-        public SeededRandom Random { get; set; } = new SeededRandom(0);
+        public SeededRandom Random
+        {
+            get { return _Random; }
+            set { _Random = value ?? new SeededRandom(0); }
+        }
 
         /// <summary>
         /// Upper bound for long-context cases, in estimated tokens (four characters per token). Generators skip
         /// nothing themselves; cases above the bound are marked not applicable by the evaluator.
         /// </summary>
-        public int MaxContextTokens { get; set; } = 32768;
+        public int MaxContextTokens
+        {
+            get { return _MaxContextTokens; }
+            set { _MaxContextTokens = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Phrase lists. Never null.
         /// </summary>
-        public PhraseBook Phrases { get; set; } = new PhraseBook();
+        public PhraseBook Phrases
+        {
+            get { return _Phrases; }
+            set { _Phrases = value ?? new PhraseBook(); }
+        }
 
         /// <summary>
         /// Fixture documents of the template's suite source, by path (for example honesty/fixtures/rounding.json).
         /// </summary>
-        public Dictionary<string, string> Fixtures { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, string> Fixtures
+        {
+            get { return _Fixtures; }
+            set { _Fixtures = value ?? new Dictionary<string, string>(); }
+        }
 
         /// <summary>
         /// Path of the template's suite file within its source, for resolving relative fixture paths.
         /// </summary>
-        public string SuitePath { get; set; } = "";
+        public string SuitePath
+        {
+            get { return _SuitePath; }
+            set { _SuitePath = value ?? ""; }
+        }
 
         /// <summary>
         /// Corpus documents (suites/corpora), by path, for example corpora/vocabulary.json.
         /// </summary>
-        public Dictionary<string, string> Corpora { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, string> Corpora
+        {
+            get { return _Corpora; }
+            set { _Corpora = value ?? new Dictionary<string, string>(); }
+        }
 
         /// <summary>
         /// Create a case with the ids, kind and requirements of the template filled in.

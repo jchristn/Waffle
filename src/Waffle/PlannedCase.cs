@@ -7,10 +7,17 @@ namespace Waffle
     /// </summary>
     public class PlannedCase
     {
+        private CaseInstance _Case = new CaseInstance();
+        private int _EstimatedInputTokens = 0;
+
         /// <summary>
         /// The case.
         /// </summary>
-        public CaseInstance Case { get; set; } = new CaseInstance();
+        public CaseInstance Case
+        {
+            get { return _Case; }
+            set { _Case = value ?? new CaseInstance(); }
+        }
 
         /// <summary>
         /// False when the subject lacks a needed capability or the case exceeds the context limit.
@@ -25,6 +32,10 @@ namespace Waffle
         /// <summary>
         /// Estimated input tokens per trial (four characters per token).
         /// </summary>
-        public int EstimatedInputTokens { get; set; } = 0;
+        public int EstimatedInputTokens
+        {
+            get { return _EstimatedInputTokens; }
+            set { _EstimatedInputTokens = Guard.AtLeastZero(value); }
+        }
     }
 }

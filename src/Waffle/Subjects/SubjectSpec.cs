@@ -9,6 +9,9 @@ namespace Waffle.Subjects
     /// </summary>
     public class SubjectSpec
     {
+        private int _TimeoutSeconds = 300;
+        private int _EpisodeTimeoutSeconds = 900;
+
         private string _Access = "api";
         private string _Provider = "openai";
         private string _Model = "";
@@ -103,8 +106,13 @@ namespace Waffle.Subjects
 
         /// <summary>
         /// Per-request timeout in seconds. Default 300.
+        /// Minimum 1, maximum 3600.
         /// </summary>
-        public int TimeoutSeconds { get; set; } = 300;
+        public int TimeoutSeconds
+        {
+            get { return _TimeoutSeconds; }
+            set { _TimeoutSeconds = Guard.Setting(value, 1, 3600); }
+        }
 
         /// <summary>
         /// Harness adapter name.
@@ -148,8 +156,13 @@ namespace Waffle.Subjects
 
         /// <summary>
         /// Harness episode timeout in seconds. Default 900.
+        /// Minimum 10, maximum 86400.
         /// </summary>
-        public int EpisodeTimeoutSeconds { get; set; } = 900;
+        public int EpisodeTimeoutSeconds
+        {
+            get { return _EpisodeTimeoutSeconds; }
+            set { _EpisodeTimeoutSeconds = Guard.Setting(value, 10, 86400); }
+        }
 
         /// <summary>
         /// Command executable.

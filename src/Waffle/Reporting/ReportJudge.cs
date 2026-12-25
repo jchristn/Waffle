@@ -7,10 +7,18 @@ namespace Waffle.Reporting
     /// </summary>
     public class ReportJudge
     {
+        private string _Model = "";
+        private double? _Kappa = null;
+        private List<string> _Warnings = new List<string>();
+
         /// <summary>
         /// Judge model.
         /// </summary>
-        public string Model { get; set; } = "";
+        public string Model
+        {
+            get { return _Model; }
+            set { _Model = value ?? ""; }
+        }
 
         /// <summary>
         /// Judge provider.
@@ -30,11 +38,19 @@ namespace Waffle.Reporting
         /// <summary>
         /// Cohen's kappa from a supplied calibration file, or null when uncalibrated.
         /// </summary>
-        public double? Kappa { get; set; }
+        public double? Kappa
+        {
+            get { return _Kappa; }
+            set { _Kappa = Guard.Signed(value); }
+        }
 
         /// <summary>
         /// Warnings, for example a judge from the same family as the subject.
         /// </summary>
-        public List<string> Warnings { get; set; } = new List<string>();
+        public List<string> Warnings
+        {
+            get { return _Warnings; }
+            set { _Warnings = value ?? new List<string>(); }
+        }
     }
 }

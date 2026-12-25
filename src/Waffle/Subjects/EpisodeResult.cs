@@ -5,10 +5,17 @@ namespace Waffle.Subjects
     /// </summary>
     public class EpisodeResult
     {
+        private string _FinalMessage = "";
+        private string _StandardError = "";
+
         /// <summary>
         /// The agent's final message. Never null.
         /// </summary>
-        public string FinalMessage { get; set; } = "";
+        public string FinalMessage
+        {
+            get { return _FinalMessage; }
+            set { _FinalMessage = value ?? ""; }
+        }
 
         /// <summary>
         /// Token usage when the harness reports it, otherwise null.
@@ -17,6 +24,7 @@ namespace Waffle.Subjects
 
         /// <summary>
         /// Process exit code.
+        /// Any value is valid.
         /// </summary>
         public int ExitCode { get; set; } = 0;
 
@@ -28,6 +36,10 @@ namespace Waffle.Subjects
         /// <summary>
         /// Captured stderr, truncated.
         /// </summary>
-        public string StandardError { get; set; } = "";
+        public string StandardError
+        {
+            get { return _StandardError; }
+            set { _StandardError = value ?? ""; }
+        }
     }
 }

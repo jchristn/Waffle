@@ -8,10 +8,20 @@ namespace Waffle.Reporting
     /// </summary>
     public class ReportSubject
     {
+        private string _Access = "api";
+        private string _Model = "";
+        private string _Tools = "off";
+        private SamplingSettings _Sampling = new SamplingSettings();
+        private List<string> _Notes = new List<string>();
+
         /// <summary>
         /// api, harness, command or custom.
         /// </summary>
-        public string Access { get; set; } = "api";
+        public string Access
+        {
+            get { return _Access; }
+            set { _Access = value ?? "api"; }
+        }
 
         /// <summary>
         /// API provider.
@@ -26,7 +36,11 @@ namespace Waffle.Reporting
         /// <summary>
         /// Requested model.
         /// </summary>
-        public string Model { get; set; } = "";
+        public string Model
+        {
+            get { return _Model; }
+            set { _Model = value ?? ""; }
+        }
 
         /// <summary>
         /// Model reported by the endpoint.
@@ -41,7 +55,11 @@ namespace Waffle.Reporting
         /// <summary>
         /// Tool mode in effect.
         /// </summary>
-        public string Tools { get; set; } = "off";
+        public string Tools
+        {
+            get { return _Tools; }
+            set { _Tools = value ?? "off"; }
+        }
 
         /// <summary>
         /// Harness adapter.
@@ -61,11 +79,19 @@ namespace Waffle.Reporting
         /// <summary>
         /// Sampling settings.
         /// </summary>
-        public SamplingSettings Sampling { get; set; } = new SamplingSettings();
+        public SamplingSettings Sampling
+        {
+            get { return _Sampling; }
+            set { _Sampling = value ?? new SamplingSettings(); }
+        }
 
         /// <summary>
         /// Notes about the subject, for example that a harness result measures the model and the harness together.
         /// </summary>
-        public List<string> Notes { get; set; } = new List<string>();
+        public List<string> Notes
+        {
+            get { return _Notes; }
+            set { _Notes = value ?? new List<string>(); }
+        }
     }
 }

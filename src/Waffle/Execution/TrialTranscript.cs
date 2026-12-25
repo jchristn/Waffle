@@ -7,9 +7,15 @@ namespace Waffle.Execution
     /// </summary>
     public class TrialTranscript
     {
+        private List<SessionTranscript> _Sessions = new List<SessionTranscript>();
+
         /// <summary>
         /// One transcript per session of the case.
         /// </summary>
-        public List<SessionTranscript> Sessions { get; set; } = new List<SessionTranscript>();
+        public List<SessionTranscript> Sessions
+        {
+            get { return _Sessions; }
+            set { _Sessions = value ?? new List<SessionTranscript>(); }
+        }
     }
 }

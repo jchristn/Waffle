@@ -11,11 +11,13 @@ namespace Waffle.Generators.Code
     {
         /// <summary>
         /// The integer value, or null.
+        /// Any value is valid.
         /// </summary>
         public long? Integer { get; set; } = null;
 
         /// <summary>
         /// The floating-point value, or null.
+        /// Any value is valid.
         /// </summary>
         public double? Real { get; set; } = null;
 

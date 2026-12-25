@@ -7,24 +7,45 @@ namespace Waffle.Cases
     /// </summary>
     public class CaseGeneration
     {
+        private List<CaseInstance> _Cases = new List<CaseInstance>();
+        private List<string> _Warnings = new List<string>();
+        private Dictionary<string, int> _VariantsPerTemplate = new Dictionary<string, int>();
+        private Dictionary<string, int> _RepeatsSkipped = new Dictionary<string, int>();
+
         /// <summary>
         /// Cases in suite and template order, variants ascending.
         /// </summary>
-        public List<CaseInstance> Cases { get; set; } = new List<CaseInstance>();
+        public List<CaseInstance> Cases
+        {
+            get { return _Cases; }
+            set { _Cases = value ?? new List<CaseInstance>(); }
+        }
 
         /// <summary>
         /// One line per dimension or sub-dimension below its target.
         /// </summary>
-        public List<string> Warnings { get; set; } = new List<string>();
+        public List<string> Warnings
+        {
+            get { return _Warnings; }
+            set { _Warnings = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Variants generated per template id.
         /// </summary>
-        public Dictionary<string, int> VariantsPerTemplate { get; set; } = new Dictionary<string, int>();
+        public Dictionary<string, int> VariantsPerTemplate
+        {
+            get { return _VariantsPerTemplate; }
+            set { _VariantsPerTemplate = value ?? new Dictionary<string, int>(); }
+        }
 
         /// <summary>
         /// Repeated cases skipped per template id.
         /// </summary>
-        public Dictionary<string, int> RepeatsSkipped { get; set; } = new Dictionary<string, int>();
+        public Dictionary<string, int> RepeatsSkipped
+        {
+            get { return _RepeatsSkipped; }
+            set { _RepeatsSkipped = value ?? new Dictionary<string, int>(); }
+        }
     }
 }

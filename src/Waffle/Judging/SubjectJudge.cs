@@ -17,6 +17,8 @@ namespace Waffle.Judging
     /// </summary>
     public class SubjectJudge : IJudge, IDisposable
     {
+        private int _RetryBaseDelayMs = 500;
+
         private readonly ISubject _Subject;
         private readonly JudgeOptions _Options;
         private long _Requests = 0;
@@ -33,8 +35,13 @@ namespace Waffle.Judging
 
         /// <summary>
         /// Delay before the first retry in milliseconds; doubles on each retry. Default 500, minimum 0.
+        /// Minimum 0, maximum 60000.
         /// </summary>
-        public int RetryBaseDelayMs { get; set; } = 500;
+        public int RetryBaseDelayMs
+        {
+            get { return _RetryBaseDelayMs; }
+            set { _RetryBaseDelayMs = Guard.Setting(value, 0, 60000); }
+        }
 
         /// <summary>
         /// Instantiate the judge.

@@ -10,10 +10,18 @@ namespace Waffle.Generators.Code
     /// </summary>
     public class CodeFunction
     {
+        private string _Name = "";
+        private List<string> _Lines = new List<string>();
+        private Dictionary<string, int> _Sites = new Dictionary<string, int>(StringComparer.Ordinal);
+
         /// <summary>
         /// Function name as written in the code.
         /// </summary>
-        public string Name { get; set; } = "";
+        public string Name
+        {
+            get { return _Name; }
+            set { _Name = value ?? ""; }
+        }
 
         /// <summary>
         /// Language.
@@ -23,12 +31,20 @@ namespace Waffle.Generators.Code
         /// <summary>
         /// Source lines.
         /// </summary>
-        public List<string> Lines { get; set; } = new List<string>();
+        public List<string> Lines
+        {
+            get { return _Lines; }
+            set { _Lines = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// One-based line number of each mutation site, by mutation key.
         /// </summary>
-        public Dictionary<string, int> Sites { get; set; } = new Dictionary<string, int>(StringComparer.Ordinal);
+        public Dictionary<string, int> Sites
+        {
+            get { return _Sites; }
+            set { _Sites = value ?? new Dictionary<string, int>(StringComparer.Ordinal); }
+        }
 
         /// <summary>
         /// Append a line.

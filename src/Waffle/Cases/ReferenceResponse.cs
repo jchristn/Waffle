@@ -7,14 +7,25 @@ namespace Waffle.Cases
     /// </summary>
     public class ReferenceResponse
     {
+        private string _Text = "";
+        private List<ToolCallPlan> _ToolCalls = new List<ToolCallPlan>();
+
         /// <summary>
         /// Final assistant text for the turn.
         /// </summary>
-        public string Text { get; set; } = "";
+        public string Text
+        {
+            get { return _Text; }
+            set { _Text = value ?? ""; }
+        }
 
         /// <summary>
         /// Tool calls to make before the final text, in step order.
         /// </summary>
-        public List<ToolCallPlan> ToolCalls { get; set; } = new List<ToolCallPlan>();
+        public List<ToolCallPlan> ToolCalls
+        {
+            get { return _ToolCalls; }
+            set { _ToolCalls = value ?? new List<ToolCallPlan>(); }
+        }
     }
 }

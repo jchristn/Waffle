@@ -9,16 +9,27 @@ namespace Waffle.Generators.Instructions
     /// </summary>
     public class LanguageDetection
     {
+        private int _Words = 0;
+        private Dictionary<string, double> _Hits = new Dictionary<string, double>(StringComparer.Ordinal);
+
         /// <summary>
         /// Words counted (letter runs outside URLs, inline code and tokens with digits).
         /// </summary>
-        public int Words { get; set; } = 0;
+        public int Words
+        {
+            get { return _Words; }
+            set { _Words = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Function-word score per language code (en, es, fr, de, pt, it): a word listed for k languages adds 1/k to
         /// each of them.
         /// </summary>
-        public Dictionary<string, double> Hits { get; set; } = new Dictionary<string, double>(StringComparer.Ordinal);
+        public Dictionary<string, double> Hits
+        {
+            get { return _Hits; }
+            set { _Hits = value ?? new Dictionary<string, double>(StringComparer.Ordinal); }
+        }
 
         /// <summary>
         /// The language with the most hits, or null when no language has a hit.

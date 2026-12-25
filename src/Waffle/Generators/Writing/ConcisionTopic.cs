@@ -8,14 +8,25 @@ namespace Waffle.Generators.Writing
     /// </summary>
     public class ConcisionTopic
     {
+        private string _Topic = "";
+        private List<string> _Points = new List<string>();
+
         /// <summary>
         /// Topic, for example "what a database index is".
         /// </summary>
-        public string Topic { get; set; } = "";
+        public string Topic
+        {
+            get { return _Topic; }
+            set { _Topic = value ?? ""; }
+        }
 
         /// <summary>
         /// Five points, each "description|keyword/keyword|reference sentence".
         /// </summary>
-        public List<string> Points { get; set; } = new List<string>();
+        public List<string> Points
+        {
+            get { return _Points; }
+            set { _Points = value ?? new List<string>(); }
+        }
     }
 }

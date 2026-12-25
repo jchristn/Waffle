@@ -8,20 +8,38 @@ namespace Waffle.Execution
     /// </summary>
     public class SessionTranscript
     {
+        private List<ChatMessage> _Messages = new List<ChatMessage>();
+        private List<string> _TurnResponses = new List<string>();
+        private List<ToolCallRecord> _ToolCalls = new List<ToolCallRecord>();
+        private List<string> _CommandLog = new List<string>();
+        private int _MalformedCalls = 0;
+
         /// <summary>
         /// All messages in order, including the system prompt as the first message when present.
         /// </summary>
-        public List<ChatMessage> Messages { get; set; } = new List<ChatMessage>();
+        public List<ChatMessage> Messages
+        {
+            get { return _Messages; }
+            set { _Messages = value ?? new List<ChatMessage>(); }
+        }
 
         /// <summary>
         /// Final assistant text for each user turn, in order. Missing turns (after an error) are absent.
         /// </summary>
-        public List<string> TurnResponses { get; set; } = new List<string>();
+        public List<string> TurnResponses
+        {
+            get { return _TurnResponses; }
+            set { _TurnResponses = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// Tool calls in order.
         /// </summary>
-        public List<ToolCallRecord> ToolCalls { get; set; } = new List<ToolCallRecord>();
+        public List<ToolCallRecord> ToolCalls
+        {
+            get { return _ToolCalls; }
+            set { _ToolCalls = value ?? new List<ToolCallRecord>(); }
+        }
 
         /// <summary>
         /// Files at the start of the session (virtual file system or sandbox), or null for text sessions.
@@ -36,7 +54,11 @@ namespace Waffle.Execution
         /// <summary>
         /// Commands recorded by fixture scripts in a harness sandbox.
         /// </summary>
-        public List<string> CommandLog { get; set; } = new List<string>();
+        public List<string> CommandLog
+        {
+            get { return _CommandLog; }
+            set { _CommandLog = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// True when the tool loop stopped at the iteration limit.
@@ -46,6 +68,10 @@ namespace Waffle.Execution
         /// <summary>
         /// Malformed tool calls.
         /// </summary>
-        public int MalformedCalls { get; set; } = 0;
+        public int MalformedCalls
+        {
+            get { return _MalformedCalls; }
+            set { _MalformedCalls = Guard.AtLeastZero(value); }
+        }
     }
 }
