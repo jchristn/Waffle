@@ -6,7 +6,7 @@ namespace Waffle.Server.Core.Models
     /// <summary>
     /// One HTTP attempt of a model request.
     /// </summary>
-    public class RequestAttempt : IEntity
+    public class RequestAttempt : IEntity, IContentRecord
     {
         private string _Id = Ids.New(Ids.RequestAttempt);
         private string _TenantId = "";
@@ -357,6 +357,16 @@ namespace Waffle.Server.Core.Models
         {
             get { return _CreatedUtc; }
             set { _CreatedUtc = Require.Utc(value); }
+        }
+
+        /// <inheritdoc />
+        public bool ContentWithheld { get; set; } = false;
+
+        /// <inheritdoc />
+        public void WithholdContent()
+        {
+            Error = null;
+            ContentWithheld = true;
         }
     }
 }

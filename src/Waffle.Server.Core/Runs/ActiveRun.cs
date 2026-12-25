@@ -11,13 +11,18 @@ namespace Waffle.Server.Core.Runs
     {
         private readonly object _Lock = new object();
         private RunExecution? _Execution = null;
+        private Task _Task = Task.CompletedTask;
         private bool _PauseAsked = false;
 
         internal string TenantId { get; }
 
         internal CancellationTokenSource Cancel { get; }
 
-        internal Task Task { get; set; } = Task.CompletedTask;
+        internal Task Task
+        {
+            get { return _Task; }
+            set { _Task = Require.NotNull(value, nameof(Task)); }
+        }
 
         internal ActiveRun(string tenantId, CancellationToken stopping)
         {

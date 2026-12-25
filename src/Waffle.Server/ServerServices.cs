@@ -9,18 +9,27 @@ namespace Waffle.Server
     using Waffle.Server.Core;
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Endpoints;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Events;
+    using Waffle.Server.Core.Jobs;
+    using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Results;
+    using Waffle.Server.Core.Runs;
     using Waffle.Server.Core.Security;
     using Waffle.Server.Core.Services;
     using Waffle.Server.Core.Settings;
+    using Waffle.Server.Core.Transfer;
 
     /// <summary>
     /// Every service of one server, wired together. Holds no static state, so several servers can run in one process.
     /// </summary>
     public sealed class ServerServices : IAsyncDisposable
     {
+        private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
+        private readonly GuardedTransport _Transport;
+        private Task _Sweeping = Task.CompletedTask;
         private volatile bool _Stopping = false;
 
         /// <summary>Settings.</summary>
@@ -56,6 +65,54 @@ namespace Waffle.Server
         /// <summary>Request history.</summary>
         public RequestHistoryService History { get; }
 
+        /// <summary>Checks addresses of model endpoints.</summary>
+        public EndpointGuard Guard { get; }
+
+        /// <summary>Transport for model requests, which checks every address and redirect.</summary>
+        public GuardedTransport Transport
+        {
+            get { return _Transport; }
+        }
+
+        /// <summary>Subjects, judges and secrets.</summary>
+        public SubjectService Subjects { get; }
+
+        /// <summary>Dimensions, templates, suites and packs.</summary>
+        public CatalogService Catalog { get; }
+
+        /// <summary>Profiles.</summary>
+        public ProfileService Profiles { get; }
+
+        /// <summary>Reads stored content.</summary>
+        public ContentService Contents { get; }
+
+        /// <summary>Stores and reads reports.</summary>
+        public ReportStore Reports { get; }
+
+        /// <summary>Background jobs.</summary>
+        public JobService Jobs { get; }
+
+        /// <summary>Imports and exports.</summary>
+        public TransferService Transfer { get; }
+
+        /// <summary>Results and traces.</summary>
+        public ResultService Results { get; }
+
+        /// <summary>Baselines, comparisons and trends.</summary>
+        public AnalysisService Analysis { get; }
+
+        /// <summary>Runners.</summary>
+        public RunnerService Runners { get; }
+
+        /// <summary>Chooses who does a run.</summary>
+        public ExecutorRouter Router { get; }
+
+        /// <summary>Starts waiting runs.</summary>
+        public RunScheduler Scheduler { get; }
+
+        /// <summary>Runs.</summary>
+        public RunService Runs { get; }
+
         /// <summary>
         /// Whether the server is stopping and takes no more work.
         /// </summary>
@@ -84,6 +141,25 @@ namespace Waffle.Server
             Auth = new AuthService(Database, current.Security, new LoginLimiter(current.Security), Audit);
             Identity = new IdentityService(Database, current.Security, Audit, Content);
             History = new RequestHistoryService(Database, Logging);
+            ChangeLog changes = new ChangeLog(Audit, Events);
+            Guard = new EndpointGuard(current.Security, options.Resolve);
+            _Transport = new GuardedTransport(Guard);
+            Subjects = new SubjectService(Database, Protector, Guard, _Transport, changes);
+            Catalog = new CatalogService(Database, Content, current.Rest, changes);
+            Profiles = new ProfileService(Database, changes);
+            Contents = new ContentService(Database, Content, Audit);
+            Reports = new ReportStore(Database, Content, Contents);
+            Results = new ResultService(Database, Reports, Audit);
+            Analysis = new AnalysisService(Database, Reports, changes);
+            Runners = new RunnerService(Database, changes);
+            Jobs = new JobService(Database, Events, Metrics, Logging);
+            Jobs.Register(new RetentionJob(Database, Content, current.Retention, Logging));
+            Jobs.Register(new ImportJob(Database, Content, Reports, Events));
+            Jobs.Register(new ExportJob(Database, Content, Reports));
+            Transfer = new TransferService(Database, Content, Contents, Jobs, Audit, current.Rest);
+            Router = new ExecutorRouter(current.Runs, options.Executors.Select(create => create(this)).ToList());
+            Scheduler = new RunScheduler(Database, Content, Reports, Catalog, Router, current.Runs, Events, Metrics, Logging);
+            Runs = new RunService(Database, Subjects, Catalog, Profiles, Reports, Router, Scheduler, current, Audit, Events);
         }
 
         /// <summary>
@@ -102,10 +178,14 @@ namespace Waffle.Server
         /// </summary>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        public Task StartAsync(CancellationToken token = default)
+        public async Task StartAsync(CancellationToken token = default)
         {
+            await Catalog.SeedAsync(token).ConfigureAwait(false);
+            await Profiles.SeedAsync(token).ConfigureAwait(false);
             History.Start();
-            return Task.CompletedTask;
+            Jobs.Start();
+            await Scheduler.StartAsync(token).ConfigureAwait(false);
+            _Sweeping = Task.Run(SweepAsync, CancellationToken.None);
         }
 
         /// <summary>
@@ -114,13 +194,19 @@ namespace Waffle.Server
         /// <returns>Task.</returns>
         public async Task StopAsync()
         {
+            await _Stop.CancelAsync().ConfigureAwait(false);
+            await _Sweeping.ConfigureAwait(false);
+            await Scheduler.StopAsync().ConfigureAwait(false);
+            await Jobs.StopAsync().ConfigureAwait(false);
             await History.StopAsync().ConfigureAwait(false);
         }
 
         /// <inheritdoc />
         public async ValueTask DisposeAsync()
         {
+            _Transport.Dispose();
             await Database.DisposeAsync().ConfigureAwait(false);
+            _Stop.Dispose();
             Metrics.Dispose();
             await Logging.DisposeAsync().ConfigureAwait(false);
         }
@@ -171,6 +257,7 @@ namespace Waffle.Server
                 StartedUtc = server.StartedUtc,
                 DatabaseType = ServerJson.EnumText(Database.Type),
                 SchemaVersion = Database.SchemaVersion,
+                ServerExecutorAvailable = Router.ServerAvailable,
                 DevelopmentKeys = Protector.UsesDevelopmentKey,
                 ActiveRuns = (int)await Database.Runs.CountAsync(caller.Scope, RunStates.Active, token).ConfigureAwait(false),
                 QueuedRuns = (int)await Database.Runs.CountAsync(caller.Scope, RunStates.Waiting, token).ConfigureAwait(false),
@@ -179,6 +266,27 @@ namespace Waffle.Server
                 ContentWarning = stored > content.LimitBytes / 100 * content.WarnPercent,
                 MaxPageSize = Core.Requests.EnumerationQuery.MaxPageSize
             };
+        }
+
+        private async Task SweepAsync()
+        {
+            while (!_Stop.IsCancellationRequested)
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(Settings.Current.Retention.SweepMinutes), _Stop.Token).ConfigureAwait(false);
+                    await Jobs.EnqueueAsync(new Job { Kind = "retention", PurposeKey = "retention" }, _Stop.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (_Stop.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception e)
+                {
+                    // The next sweep tries again.
+                    Logging.Error("[Retention] " + e.Message);
+                }
+            }
         }
 
         /// <summary>

@@ -14,6 +14,11 @@ namespace Waffle.Server.Core.Database
     public interface IEntityMethods<T> where T : class, IEntity, new()
     {
         /// <summary>
+        /// Whether a search looks into fields that some callers may not read.
+        /// </summary>
+        bool SearchesContent { get; }
+
+        /// <summary>
         /// Store a record.
         /// </summary>
         /// <param name="record">Record.</param>

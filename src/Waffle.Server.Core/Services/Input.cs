@@ -55,7 +55,7 @@ namespace Waffle.Server.Core.Services
             foreach (KeyValuePair<string, string> item in value)
             {
                 if (String.IsNullOrWhiteSpace(item.Key) || item.Key.Length > 128) throw ServerException.Invalid(field, "invalid", "Names in `" + field + "` must have 1 to 128 characters.");
-                if (item.Value.Length > maxValue) throw ServerException.Invalid(field, "tooLong", "A value in `" + field + "` is too long.");
+                if (item.Value == null || item.Value.Length > maxValue) throw ServerException.Invalid(field, "tooLong", "A value in `" + field + "` is missing or too long.");
             }
             return value;
         }

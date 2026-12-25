@@ -15,6 +15,12 @@ namespace Waffle.Server.Core.Database
 
         protected Table<T> Table { get; }
 
+        /// <inheritdoc />
+        public bool SearchesContent
+        {
+            get { return Table.SearchesContent; }
+        }
+
         internal EntityMethods(DatabaseBase database, Table<T> table)
         {
             Database = Require.NotNull(database, nameof(database));

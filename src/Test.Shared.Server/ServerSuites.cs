@@ -24,6 +24,7 @@ namespace Test.Shared.Server
                 {
                     ret.Add(DatabaseTests.Suite(kind));
                     ret.Add(IdentityApiTests.Suite(kind));
+                    ret.Add(AccessApiTests.Suite(kind));
                 }
                 return ret;
             }

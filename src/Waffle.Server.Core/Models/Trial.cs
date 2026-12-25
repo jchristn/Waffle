@@ -5,7 +5,7 @@ namespace Waffle.Server.Core.Models
     /// <summary>
     /// One attempt at a case.
     /// </summary>
-    public class Trial : IEntity
+    public class Trial : IEntity, IContentRecord
     {
         private string _Id = Ids.New(Ids.Trial);
         private string _TenantId = "";
@@ -316,6 +316,16 @@ namespace Waffle.Server.Core.Models
         {
             get { return _CreatedUtc; }
             set { _CreatedUtc = Require.Utc(value); }
+        }
+
+        /// <inheritdoc />
+        public bool ContentWithheld { get; set; } = false;
+
+        /// <inheritdoc />
+        public void WithholdContent()
+        {
+            Error = null;
+            ContentWithheld = true;
         }
     }
 }

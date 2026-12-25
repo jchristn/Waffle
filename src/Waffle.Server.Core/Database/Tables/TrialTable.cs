@@ -44,6 +44,7 @@ namespace Waffle.Server.Core.Database.Tables
         })
         {
             Search = new List<string> { "case_key", "template", "error" },
+            SearchesContent = true,
             Parent = "run_id",
             Sorts = new Dictionary<SortKeyEnum, SortColumn>
             {

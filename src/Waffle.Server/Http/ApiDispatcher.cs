@@ -183,7 +183,7 @@ namespace Waffle.Server.Http
             if (route.Path.StartsWith("/api/", StringComparison.Ordinal)) Record(http, route, info, caller, started, watch.Elapsed.TotalMilliseconds, body, sent, sentBytes);
         }
 
-        private static RequestInfo Info(HttpContextBase http)
+        internal static RequestInfo Info(HttpContextBase http)
         {
             return http.Metadata is Dictionary<string, object> data && data.TryGetValue(_InfoKey, out object? info) ? (RequestInfo)info : new RequestInfo { RequestId = Guid.NewGuid().ToString("N") };
         }

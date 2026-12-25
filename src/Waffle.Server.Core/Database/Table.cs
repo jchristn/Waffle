@@ -17,6 +17,8 @@ namespace Waffle.Server.Core.Database
 
         internal List<Column<T>> Columns { get; }
 
+        internal bool SearchesContent { get; set; } = false;
+
         internal List<string> Search
         {
             get { return _Search; }

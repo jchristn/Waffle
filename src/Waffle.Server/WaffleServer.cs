@@ -14,6 +14,7 @@ namespace Waffle.Server
     using Waffle.Server.Core;
     using Waffle.Server.Core.Security;
     using Waffle.Server.Core.Settings;
+    using Waffle.Server.Events;
     using Waffle.Server.Http;
     using Waffle.Server.Routes;
     using WatsonWebserver;
@@ -29,6 +30,7 @@ namespace Waffle.Server
         private readonly CancellationTokenSource _Stopping = new CancellationTokenSource();
         private readonly TaskCompletionSource<bool> _StopAsked = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly ApiDispatcher _Dispatcher;
+        private readonly EventSocket _EventSocket;
         private readonly HandlerMap _Handlers = new HandlerMap();
         private Webserver? _Listener = null;
         private PrometheusScrapeCollector? _HttpMetrics = null;
@@ -77,8 +79,10 @@ namespace Waffle.Server
         /// <param name="options">Parts to add or replace, or null.</param>
         public WaffleServer(SettingsManager settings, ServerOptions? options = null)
         {
-            Services = new ServerServices(settings, options ?? new ServerOptions());
+            ServerOptions parts = options ?? new ServerOptions();
+            Services = new ServerServices(settings, parts);
             _Dispatcher = new ApiDispatcher(Services, _Stopping.Token);
+            _EventSocket = new EventSocket(Services, parts, ApiDispatcher.Info, _Stopping.Token);
             string version = typeof(WaffleServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
             int plus = version.IndexOf('+', StringComparison.Ordinal);
             Version = plus < 0 ? version : version.Substring(0, plus);
@@ -181,6 +185,9 @@ namespace Waffle.Server
             SystemRoutes.Bind(_Handlers, this);
             IdentityRoutes.Bind(_Handlers, Services);
             HistoryRoutes.Bind(_Handlers, Services);
+            CatalogRoutes.Bind(_Handlers, Services);
+            RunRoutes.Bind(_Handlers, Services);
+            ResultRoutes.Bind(_Handlers, Services);
         }
 
         private void Listen(RestSettings rest)
@@ -225,11 +232,14 @@ namespace Waffle.Server
             foreach (ApiRoute route in RouteTable.All)
             {
                 Func<ApiCall, Task<object?>>? handler = _Handlers.Find(route);
-                if (handler == null) continue;
+                // The listener answers this one itself.
+                if (route.Path == "/openapi.json") continue;
+                if (handler == null) throw new InvalidOperationException("Nothing handles " + route.Key + ".");
                 WatsonWebserver.Core.HttpMethod method = Enum.Parse<WatsonWebserver.Core.HttpMethod>(route.Method);
                 if (route.Path.Contains('{', StringComparison.Ordinal)) ret.Routes.PreAuthentication.Parameter.Add(method, route.Path, http => _Dispatcher.HandleAsync(http, route, handler), null, default, null, OpenApiDescriber.Describe(route));
                 else ret.Routes.PreAuthentication.Static.Add(method, route.Path, http => _Dispatcher.HandleAsync(http, route, handler), null, default, null, OpenApiDescriber.Describe(route));
             }
+            ret.WebSocket(EventSocket.Path, _EventSocket.HandleAsync);
             OpenApiSettings openApi = OpenApiDescriber.Settings(Version);
             WatsonWebserver.Core.OpenApi.WebserverExtensions.UseOpenApi(ret, openApi);
             return ret;

@@ -33,6 +33,7 @@ namespace Waffle.Server.Core.Database.Tables
         })
         {
             Search = new List<string> { "check_key", "evidence" },
+            SearchesContent = true,
             Parent = "run_id",
             Sorts = new Dictionary<SortKeyEnum, SortColumn>
             {

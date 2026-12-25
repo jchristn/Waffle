@@ -120,7 +120,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(filter, nameof(filter));
             bool hidden = !caller.CanReadContent && typeof(IContentRecord).IsAssignableFrom(typeof(T));
             // A search that matches hidden text would reveal it one guess at a time.
-            if (hidden && filter.Search != null) throw new ServerException(ErrorCodes.ContentForbidden, "Your tenant does not let viewers search captured content.");
+            if (hidden && filter.Search != null && table.SearchesContent) throw new ServerException(ErrorCodes.ContentForbidden, "Your tenant does not let viewers search captured content.");
             EnumerationResult<T> ret = await table.EnumerateAsync(scope, filter, false, token).ConfigureAwait(false);
             if (hidden) foreach (T record in ret.Objects) ((IContentRecord)record).WithholdContent();
             return ret;

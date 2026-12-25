@@ -989,12 +989,13 @@ One attempt at a case.
 | `reasoningTokens` | integer | yes | Reasoning tokens. |
 | `requests` | integer | no | Requests. |
 | `retries` | integer | no | Retries. |
-| `error` | string | yes | Error message. |
+| `error` | string | yes | Error message. Withheld from callers who may not read content. |
 | `errorClass` | string | yes | Kind of error. |
 | `stopReason` | string | yes | Why the trial ended. |
 | `checksTotal` | integer | no | Checks. |
 | `checksPassed` | integer | no | Checks passed. |
 | `hasTranscript` | boolean | no | Whether its conversation was kept. |
+| `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
 | `createdUtc` | time | no | When the record was created. |
 
 `TrialFilter`: `caseId`, `caseKey`, `template`, `dimension`, `subDimension`, `status`, `minScore`, `maxScore`, `errorClass`, `hasTranscript`. Sorts by `created`, `position`, `score`, `duration`, `tokens`; default `positionAscending`. `search` covers `caseKey`, `template`, `error`.
@@ -1107,8 +1108,9 @@ One timed request.
 | `outputTokensPerSecond` | number | yes | Output rate after first output. |
 | `endToEndTokensPerSecond` | number | yes | Output rate over the whole request. |
 | `status` | string | no | `succeeded` or `failed`. |
-| `error` | string | yes | Error message. |
+| `error` | string | yes | Error message. Withheld from callers who may not read content. |
 | `missing` | map of string | no | Reasons for missing fields. |
+| `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
 | `createdUtc` | time | no | When the record was created. |
 
 `PerformanceSampleFilter`: `probe`, `workload`, `warmup`, `status`. Sorts by `created`, `position`, `duration`; default `positionAscending`.
@@ -1270,13 +1272,14 @@ One HTTP attempt of a model request.
 | `responseHeaders` | map of string | no | Allowed response headers. |
 | `providerRequestId` | string | yes | Provider request id. |
 | `errorClass` | string | yes | Kind of error. |
-| `error` | string | yes | Error message. |
+| `error` | string | yes | Error message. Withheld from callers who may not read content. |
 | `retryDecision` | string | yes | `retried`, `gaveUp` or `notRetryable`. |
 | `retryDelayMs` | number | yes | Delay before the next attempt. |
 | `finishReason` | string | yes | Why the model stopped. |
 | `requestPayloadId` | string | yes | Request body. |
 | `responsePayloadId` | string | yes | Response body. |
 | `missing` | map of string | no | Reasons for missing fields. |
+| `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
 | `createdUtc` | time | no | When the record was created. |
 
 `RequestAttemptFilter`: `requestId`, `trialId`, `statusCode`, `errorClass`. Sorts by `created`, `position`, `duration`; default `positionAscending`.
