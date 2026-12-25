@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. The project follows Semantic Versioning; 0.x releases are
 alpha and may contain breaking changes.
 
-## 0.1.0 (alpha, unreleased)
+## 0.1.0 (alpha, 2026-12-25)
 
 First release.
 
@@ -20,7 +20,8 @@ First release.
 - JSON reports that follow `schemas/waffle-report-1.0.schema.json`, and Markdown reports.
 - `waffle` CLI with `run`, `list`, `check`, `validate`, `compare`, `report`, `replay`, `judge calibrate`, `view`,
   `tui` and `profile`, and a TUIKit terminal UI.
-- `Waffle.Eval` library with the same capabilities, AOT compatible.
+- `Waffle.Eval` library with the same capabilities, AOT compatible, published on NuGet for net8.0 and net10.0 with a
+  symbols package (`.snupkg`).
 - Runs are sized by cases: each depth generates at least 40 (quick), 60 (standard) or 120 (thorough, with 30 per
   sub-dimension) distinct applicable cases per dimension, spread evenly over sub-dimensions and templates, so every
   dimension has enough cases for a `High` confidence label. Repeated cases are skipped and shortfalls are reported.

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Waffle logo" width="200" />
+  <img src="https://raw.githubusercontent.com/jchristn/Waffle/main/assets/logo.png" alt="Waffle logo" width="200" />
 </p>
 
 <h1 align="center">Waffle</h1>
@@ -39,17 +39,14 @@ Version 0.1.0 (alpha). Waffle is alpha software: options, report fields and scor
 
 ## Install
 
-Waffle needs .NET 8 or .NET 10, except for the native binaries, which need nothing.
+Waffle needs .NET 8 or .NET 10.
 
 | What | How |
 |---|---|
 | The `waffle` CLI from a clone of this repository | `./scripts/macos/install.sh` (or `linux`, `wsl2`, `wsl`; `scripts\windows\install.bat` on Windows). See below. |
-| The `waffle` CLI as a .NET tool from NuGet | `dotnet tool install -g Waffle.Eval.Cli` |
-| The `waffle` CLI as a native binary | Download `waffle-<rid>` from GitHub Releases, for example `waffle-osx-arm64`, `waffle-linux-x64` or `waffle-win-x64.exe`. Builds exist for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` and `osx-arm64`. |
-| The library | `dotnet add package Waffle.Eval` |
+| The library, from [NuGet](https://www.nuget.org/packages/Waffle.Eval) | `dotnet add package Waffle.Eval` |
 
-On Linux and macOS, mark a downloaded binary as executable (`chmod +x waffle-osx-arm64`) and rename it to `waffle` or
-put a link to it on your PATH.
+The CLI is not on NuGet yet and there are no prebuilt native binaries yet; install it from source as described below.
 
 ### Install from source with the scripts
 
@@ -112,7 +109,7 @@ waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 \
 
 Ollama needs no API key. For a hosted provider, put the key in an environment variable and name it with
 `--api-key-env`, for example `--provider anthropic --api-key-env ANTHROPIC_API_KEY`. See
-[docs/SUBJECTS.md](docs/SUBJECTS.md).
+[docs/SUBJECTS.md](https://github.com/jchristn/Waffle/blob/main/docs/SUBJECTS.md).
 
 ## Reading the report
 
@@ -161,7 +158,7 @@ redacted command line, suite versions and hashes).
 Exit codes: 0 for a complete run, 1 for an error or a missed `--fail-under` threshold, 2 for bad usage, 3 for an
 incomplete run (too many errors or a budget cap reached; reports are still written), 130 when canceled.
 
-More: [docs/REPORT_FORMAT.md](docs/REPORT_FORMAT.md) for every field, [docs/SCORING.md](docs/SCORING.md) for how scores,
+More: [docs/REPORT_FORMAT.md](https://github.com/jchristn/Waffle/blob/main/docs/REPORT_FORMAT.md) for every field, [docs/SCORING.md](https://github.com/jchristn/Waffle/blob/main/docs/SCORING.md) for how scores,
 intervals and labels are computed.
 
 ## Dimensions and presets
@@ -198,7 +195,7 @@ intervals and labels are computed.
 
 `--dimensions` takes a comma-separated list of presets, dimensions, sub-dimensions and template ids. A leading `-`
 excludes: `--dimensions full,-writing`. `waffle list dimensions` and `waffle list cases` show what is available.
-[docs/DIMENSIONS.md](docs/DIMENSIONS.md) describes every case template.
+[docs/DIMENSIONS.md](https://github.com/jchristn/Waffle/blob/main/docs/DIMENSIONS.md) describes every case template.
 
 ## CLI quick start
 
@@ -226,8 +223,8 @@ waffle compare --baseline prod-baseline.json --candidate new.json
 ```
 
 Other commands: `list`, `check`, `validate`, `report`, `replay`, `judge calibrate`, `view`, `tui` and `profile`.
-Running `waffle` with no arguments on an interactive terminal opens the terminal UI. See [docs/CLI.md](docs/CLI.md)
-and [docs/TUI.md](docs/TUI.md).
+Running `waffle` with no arguments on an interactive terminal opens the terminal UI. See [docs/CLI.md](https://github.com/jchristn/Waffle/blob/main/docs/CLI.md)
+and [docs/TUI.md](https://github.com/jchristn/Waffle/blob/main/docs/TUI.md).
 
 ## Terminal UI
 
@@ -235,52 +232,52 @@ and [docs/TUI.md](docs/TUI.md).
 discover models, start evaluations of one or several models with a shared seed, watch runs that keep going in the
 background, browse and compare reports, rank models on a leaderboard, follow a model's scores over time, and look
 inside the catalog of dimensions and templates, and write your own templates in a built-in editor that checks them as
-you type. A sidebar, menus (F10), a command palette (Ctrl+K) and key help (F1) reach every screen. See [docs/TUI.md](docs/TUI.md).
+you type. A sidebar, menus (F10), a command palette (Ctrl+K) and key help (F1) reach every screen. See [docs/TUI.md](https://github.com/jchristn/Waffle/blob/main/docs/TUI.md).
 
 The screenshots below come from two real quick-preset runs against local Ollama models (`gemma3:4b` and
 `qwen3-vl:8b`, `--depth quick`, seed 2026; 2 of the 29 `qwen3-vl:8b` trials errored, above the 5% limit, so its report is marked incomplete).
 These runs were made before depths were sized by case counts, when quick depth gave a few cases per dimension, so
 most results are labeled `Low` confidence and the comparison finds no significant difference: that is the point of
 showing the counts. Every depth now generates at least 40 cases per dimension (see
-[SCORING.md](docs/SCORING.md#case-targets)).
+[SCORING.md](https://github.com/jchristn/Waffle/blob/main/docs/SCORING.md#case-targets)).
 
 Dashboard: figures, the leaderboard top, recent reports and the weakest dimensions.
 
-![Dashboard screen](assets/screenshots/home.svg)
+![Dashboard screen](https://raw.githubusercontent.com/jchristn/Waffle/main/assets/screenshots/home.svg)
 
 Leaderboard: the latest report of each model, ranked, with a heat map of models by dimension.
 
-![Leaderboard screen](assets/screenshots/leaderboard.svg)
+![Leaderboard screen](https://raw.githubusercontent.com/jchristn/Waffle/main/assets/screenshots/leaderboard.svg)
 
 Reports: every report in the results folder, with a filter, sorting, marks and actions.
 
-![Reports screen](assets/screenshots/reports.svg)
+![Reports screen](https://raw.githubusercontent.com/jchristn/Waffle/main/assets/screenshots/reports.svg)
 
 A report: compliance per dimension with its interval and confidence label.
 
-![Report screen](assets/screenshots/report.svg)
+![Report screen](https://raw.githubusercontent.com/jchristn/Waffle/main/assets/screenshots/report.svg)
 
 A dimension: sub-dimensions and cases, worst first, with the checks that failed.
 
-![Dimension screen](assets/screenshots/dimension.svg)
+![Dimension screen](https://raw.githubusercontent.com/jchristn/Waffle/main/assets/screenshots/dimension.svg)
 
 A case: every check with its evidence, plus the conversation, tool calls and diff.
 
-![Case screen](assets/screenshots/case.svg)
+![Case screen](https://raw.githubusercontent.com/jchristn/Waffle/main/assets/screenshots/case.svg)
 
 A comparison: paired deltas with intervals. With six reasoning cases, a drop of 0.58 is not yet significant.
 
-![Compare screen](assets/screenshots/compare.svg)
+![Compare screen](https://raw.githubusercontent.com/jchristn/Waffle/main/assets/screenshots/compare.svg)
 
 Templates: the catalog, with a preview of the exact case a run with the same seed would send and whether the
 reference response passes its own checks.
 
-![Templates screen](assets/screenshots/templates.svg)
+![Templates screen](https://raw.githubusercontent.com/jchristn/Waffle/main/assets/screenshots/templates.svg)
 
 The template editor: a new template, checked as you type the way `waffle validate` checks it, with the preview of its
 case. Saving writes only this template into its suite file and can raise the suite version.
 
-![Template editor](assets/screenshots/editor.svg)
+![Template editor](https://raw.githubusercontent.com/jchristn/Waffle/main/assets/screenshots/editor.svg)
 
 ## Library quick start
 
@@ -335,7 +332,7 @@ namespace Example
 
 The library has the same capabilities as the CLI: planning, running, comparing, replaying, validating suites and
 calibrating a judge, plus extension points for subjects, graders, checkers and suite sources. See
-[docs/LIBRARY.md](docs/LIBRARY.md).
+[docs/LIBRARY.md](https://github.com/jchristn/Waffle/blob/main/docs/LIBRARY.md).
 
 ## AOT support
 
@@ -346,7 +343,7 @@ calibrating a judge, plus extension points for subjects, graders, checkers and s
   macOS.
 - The CLI and TUI test suites live in `Test.Shared.Cli` and run under JIT only. A native AOT test binary cannot
   reference the CLI executable, so those suites run in `Test.Automated` (and `Test.Xunit3`) instead.
-- The native `waffle-<rid>` binaries are the CLI published with `PublishAot`. TUIKit, the terminal UI library, publishes
+- The CLI can be published as a native binary with `PublishAot`. TUIKit, the terminal UI library, publishes
   with 0 AOT warnings.
 
 ## Building and testing from source
@@ -378,19 +375,19 @@ the same tests under xUnit.
 
 | Document | Content |
 |---|---|
-| [docs/CLI.md](docs/CLI.md) | Every command, option and exit code. |
-| [docs/TUI.md](docs/TUI.md) | The terminal UI: screens and keys. |
-| [docs/SUBJECTS.md](docs/SUBJECTS.md) | API, harness and command subjects, authentication, secrets, capabilities and retries. |
-| [docs/DIMENSIONS.md](docs/DIMENSIONS.md) | The twenty dimensions and their case templates. |
-| [docs/SCORING.md](docs/SCORING.md) | Scores, intervals, confidence labels, stability, curves and comparison. |
-| [docs/JUDGING.md](docs/JUDGING.md) | When a judge is used, model families and calibration. |
-| [docs/REPORT_FORMAT.md](docs/REPORT_FORMAT.md) | The JSON and Markdown reports. |
-| [docs/CASE_FORMAT.md](docs/CASE_FORMAT.md) | Writing suite files, graders and checks, and loading your own suites. |
-| [docs/LIBRARY.md](docs/LIBRARY.md) | The `Waffle.Eval` library API and extension points. |
-| [schemas/waffle-suite-1.0.schema.json](schemas/waffle-suite-1.0.schema.json) | JSON schema for suite files. |
-| [schemas/waffle-report-1.0.schema.json](schemas/waffle-report-1.0.schema.json) | JSON schema for reports. |
-| [CHANGELOG.md](CHANGELOG.md) | Release notes. |
+| [docs/CLI.md](https://github.com/jchristn/Waffle/blob/main/docs/CLI.md) | Every command, option and exit code. |
+| [docs/TUI.md](https://github.com/jchristn/Waffle/blob/main/docs/TUI.md) | The terminal UI: screens and keys. |
+| [docs/SUBJECTS.md](https://github.com/jchristn/Waffle/blob/main/docs/SUBJECTS.md) | API, harness and command subjects, authentication, secrets, capabilities and retries. |
+| [docs/DIMENSIONS.md](https://github.com/jchristn/Waffle/blob/main/docs/DIMENSIONS.md) | The twenty dimensions and their case templates. |
+| [docs/SCORING.md](https://github.com/jchristn/Waffle/blob/main/docs/SCORING.md) | Scores, intervals, confidence labels, stability, curves and comparison. |
+| [docs/JUDGING.md](https://github.com/jchristn/Waffle/blob/main/docs/JUDGING.md) | When a judge is used, model families and calibration. |
+| [docs/REPORT_FORMAT.md](https://github.com/jchristn/Waffle/blob/main/docs/REPORT_FORMAT.md) | The JSON and Markdown reports. |
+| [docs/CASE_FORMAT.md](https://github.com/jchristn/Waffle/blob/main/docs/CASE_FORMAT.md) | Writing suite files, graders and checks, and loading your own suites. |
+| [docs/LIBRARY.md](https://github.com/jchristn/Waffle/blob/main/docs/LIBRARY.md) | The `Waffle.Eval` library API and extension points. |
+| [schemas/waffle-suite-1.0.schema.json](https://github.com/jchristn/Waffle/blob/main/schemas/waffle-suite-1.0.schema.json) | JSON schema for suite files. |
+| [schemas/waffle-report-1.0.schema.json](https://github.com/jchristn/Waffle/blob/main/schemas/waffle-report-1.0.schema.json) | JSON schema for reports. |
+| [CHANGELOG.md](https://github.com/jchristn/Waffle/blob/main/CHANGELOG.md) | Release notes. |
 
 ## License
 
-MIT. See [LICENSE.md](LICENSE.md).
+MIT. See [LICENSE.md](https://github.com/jchristn/Waffle/blob/main/LICENSE.md).
