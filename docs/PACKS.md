@@ -167,7 +167,8 @@ await using (workspace)
 }
 ```
 
-Use `EvaluatePacksAsync` when Waffle should run the agent too, and `ValidatePackAsync` in a pack's own tests.
+Use `EvaluatePacksAsync` when Waffle should run the agent too (its request takes a limiter, a lease
+scope and a shared budget like the other evaluators, see [Library](LIBRARY.md#run-profiles-limits-and-journals)), and `ValidatePackAsync` in a pack's own tests.
 Implement `IWorkspaceProvider` and `IWorkspace` to work on another computer. `AllowCommands` is false by default, and
 grading a task that runs commands then throws `CommandsNotAllowedException`.
 

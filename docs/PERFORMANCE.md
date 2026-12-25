@@ -70,7 +70,9 @@ the workload stops. When nothing has succeeded at all by then, the whole measure
 **Alone on the host.** With an `IConcurrencyLimiter`, each request holds an exclusive lease, so no other work of the
 same process runs on that host while it is timed. A workload with several clients holds one exclusive lease for all of
 them. Time spent waiting for a lease or a rate limit is stored as `waitMs` and is in no latency. Work that other
-programs send to the host is not seen.
+programs send to the host is not seen. With `LimiterScope` `Run` one exclusive lease covers the whole measurement, so other
+work cannot run between two requests either. When the limiter says that it could not honor an exclusive lease, the result
+has a warning.
 
 ## What the times mean
 

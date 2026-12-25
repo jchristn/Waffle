@@ -190,8 +190,11 @@ namespace Waffle
                 }
                 // Counted before the first one starts: a trial may finish before the next is even started.
                 context.Queued(pending.Count);
-                List<Task> tasks = pending.Select(start => start()).ToList();
-                await Task.WhenAll(tasks).ConfigureAwait(false);
+                using (IDisposable? lease = await LeaseAsync(throttle, pending.Count, sendCts.Token).ConfigureAwait(false))
+                {
+                    List<Task> tasks = pending.Select(start => start()).ToList();
+                    await Task.WhenAll(tasks).ConfigureAwait(false);
+                }
                 state.RunTimedOut = runLimit.IsCancellationRequested;
                 state.StepTimedOut = stepLimit.IsCancellationRequested;
             }
@@ -797,6 +800,20 @@ namespace Waffle
         #endregion
 
         #region Private-Methods
+
+        private static async Task<IDisposable?> LeaseAsync(RunThrottle throttle, int trials, CancellationToken token)
+        {
+            if (trials < 1) return null;
+            try
+            {
+                return await throttle.RunLeaseAsync(token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                // The trials see the same token, so none of them runs and the report says why.
+                return null;
+            }
+        }
 
         private async Task RunOneAsync(TrialContext context, CaseInstance testCase, int trial, TemplateSettings template, TrialRunSettings settings, CancellationToken token)
         {

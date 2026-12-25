@@ -145,7 +145,7 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `StepTimeoutSeconds`, `RunTimeoutSeconds` | null | When reached, the run stops and is marked incomplete. |
 | `MaxRequests` | null | Request budget, retries included. |
 | `PauseBetweenTrialsMs` | 0 | Pause before a trial's place goes to the next. |
-| `Limiter` | null | `IConcurrencyLimiter` shared by runs in the same host. |
+| `Limiter`, `LimiterScope` | null, `Request` | `IConcurrencyLimiter` shared by runs in the same host, and whether a lease covers one request or the whole run. |
 | `TokenBudget` | null | `ITokenBudget` shared by several evaluators, see [Budgets](#budgets). |
 | `Journal` | null | `IRunJournal` that makes the run resumable. |
 | `RunId`, `Labels` | drawn, empty | An id of your own, and names and values for the report. |
@@ -185,6 +185,22 @@ first.Limiter = limiter;
 second.Limiter = limiter;
 await Task.WhenAll(evaluator.RunAsync(first, null, token), evaluator.RunAsync(second, null, token)).ConfigureAwait(false);
 ```
+
+With `LimiterScope = LimiterScopeEnum.Run` the run asks once and holds that lease from its first request until its last
+trial is graded. Use it when no other work may come in between, for example on a computer that has to load each model.
+`EvaluationRequest`, `PerformanceRequest` and `PackEvaluationRequest` have the same property.
+
+- The lease is for the subject's host. It covers the judge too: nothing inside the run asks the limiter again, so a run
+  cannot block itself at a limit of 1. Do not hold a lease of the same limiter yourself while you start a run.
+- The run still sends up to `Concurrency` requests at a time inside its lease.
+- `ConcurrencyRequest.Scope` tells the limiter that the lease may last long.
+- Waiting for the lease counts toward `StepTimeoutSeconds` and `RunTimeoutSeconds`. A run with nothing to send does not
+  ask.
+
+`ConcurrencyRequest.Exclusive` asks for a host without other work. Performance measurements set it. A limiter that cannot
+promise this grants a normal lease and says so: its lease implements `IConcurrencyLease` and returns false from
+`Exclusive`, for example `new ConcurrencyLease(release, false)`. The measurement then has a warning. `HostConcurrencyLimiter`
+always honors it.
 
 ### Budgets
 

@@ -41,6 +41,17 @@ namespace Waffle.Execution
             _JudgeRate = shared ? _SubjectRate : new RateLimiter(configuration.Judging.RequestsPerMinute);
         }
 
+        /// <summary>
+        /// The lease of the whole run, or null when each request takes its own.
+        /// </summary>
+        internal async Task<IDisposable?> RunLeaseAsync(CancellationToken token)
+        {
+            if (_Request.Limiter == null || _Request.LimiterScope != LimiterScopeEnum.Run) return null;
+            ConcurrencyRequest place = Place(SubjectHost(), RequestPurposeEnum.Subject);
+            place.Scope = LimiterScopeEnum.Run;
+            return await _Request.Limiter.AcquireAsync(place, token).ConfigureAwait(false);
+        }
+
         internal async Task<List<SemaphoreSlim>> EnterAsync(TemplateSettings template, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(template);
@@ -71,9 +82,8 @@ namespace Waffle.Execution
         internal TrialRunSettings RunSettings(TemplateSettings template)
         {
             ArgumentNullException.ThrowIfNull(template);
-            SubjectInfo info = _Request.Subject!.Info;
             RequestPolicy policy = Policy(template.Behavior);
-            policy.Pacer = Pacer(RunStepEnum.Behavior, template, _SubjectRate, RequestPurposeEnum.Subject, ConcurrencyRequest.HostOf(info.Endpoint, info.Provider ?? info.Harness ?? info.Command ?? info.Model));
+            policy.Pacer = Pacer(RunStepEnum.Behavior, template, _SubjectRate, RequestPurposeEnum.Subject, SubjectHost());
             return new TrialRunSettings
             {
                 Sampling = SettingText.Sampling(template.Behavior),
@@ -142,7 +152,18 @@ namespace Waffle.Execution
                 }
             }
             rates.Add(widest);
-            return new RequestPacer(rates, _Request.Limiter, new ConcurrencyRequest { Host = host, Purpose = purpose, RunId = _RunId, Labels = new Dictionary<string, string>(_Request.Labels, StringComparer.Ordinal) });
+            return new RequestPacer(rates, _Request.LimiterScope == LimiterScopeEnum.Run ? null : _Request.Limiter, Place(host, purpose));
+        }
+
+        private ConcurrencyRequest Place(string host, RequestPurposeEnum purpose)
+        {
+            return new ConcurrencyRequest { Host = host, Purpose = purpose, RunId = _RunId, Labels = new Dictionary<string, string>(_Request.Labels, StringComparer.Ordinal) };
+        }
+
+        private string SubjectHost()
+        {
+            SubjectInfo info = _Request.Subject!.Info;
+            return ConcurrencyRequest.HostOf(info.Endpoint, info.Provider ?? info.Harness ?? info.Command ?? info.Model);
         }
 
         private List<SemaphoreSlim> Gates(TemplateSettings template)

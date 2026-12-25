@@ -47,7 +47,7 @@ namespace Waffle.Packs
             {
                 RunSettings step = RunProfileResolver.Resolve(_Request.Profile, _Request.Settings, RunStepEnum.Packs, null).Values;
                 List<PackRunUnit> units = Plan(step);
-                _Budget = new RunBudget(new List<BudgetCap> { new BudgetCap("", new RunLimits { MaxTokens = step.Limits?.MaxTokens, MaxCostUsd = step.Limits?.MaxCostUsd }) }, _Request.Pricing, _Request.TokenBudget, new TokenBudgetRequest());
+                _Budget = new RunBudget(new List<BudgetCap> { new BudgetCap("", new RunLimits { MaxTokens = step.Limits?.MaxTokens, MaxCostUsd = step.Limits?.MaxCostUsd }) }, _Request.Pricing, _Request.TokenBudget, new TokenBudgetRequest { RunId = _Request.RunId, Labels = _Request.Labels });
                 if (step.Limits?.MaxCostUsd != null && _Request.Pricing == null) _Result.Warnings.Add("limits.maxCostUsd has no effect without prices");
                 _MaxRequests = step.Limits?.MaxRequests ?? Int64.MaxValue;
                 _Result.PlannedTrials = units.Sum(u => u.Results.Length);
@@ -57,13 +57,20 @@ namespace Waffle.Packs
                 using (CancellationTokenSource run = CancellationTokenSource.CreateLinkedTokenSource(token, deadline.Token))
                 {
                     if (seconds < Int32.MaxValue) deadline.CancelAfter(TimeSpan.FromSeconds(seconds));
-                    List<Task> trials = new List<Task>();
                     int rounds = units.Count < 1 ? 0 : units.Max(u => u.Results.Length);
-                    for (int trial = 0; trial < rounds; trial++)
-                        foreach (PackRunUnit unit in units) if (trial < unit.Results.Length) trials.Add(TrialAsync(unit, trial, deadline.Token, run.Token, token));
                     try
                     {
-                        await Task.WhenAll(trials).ConfigureAwait(false);
+                        using (IDisposable? lease = rounds > 0 && _Request.LimiterScope == LimiterScopeEnum.Run ? await LeaseAsync(LimiterScopeEnum.Run, _Request.Labels, run.Token).ConfigureAwait(false) : null)
+                        {
+                            List<Task> trials = new List<Task>();
+                            for (int trial = 0; trial < rounds; trial++)
+                                foreach (PackRunUnit unit in units) if (trial < unit.Results.Length) trials.Add(TrialAsync(unit, trial, deadline.Token, run.Token, token));
+                            await Task.WhenAll(trials).ConfigureAwait(false);
+                        }
+                    }
+                    catch (OperationCanceledException) when (deadline.IsCancellationRequested && !token.IsCancellationRequested)
+                    {
+                        // The time ran out while the run waited for its lease.
                     }
                     catch (OperationCanceledException)
                     {
@@ -282,12 +289,17 @@ namespace Waffle.Packs
 
         private async Task<IDisposable?> PlaceAsync(PackRunUnit unit, CancellationToken run)
         {
+            if (_Request.LimiterScope == LimiterScopeEnum.Run) return null;
+            Dictionary<string, string> labels = new Dictionary<string, string>(_Request.Labels, StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> l in unit.Task.Labels) labels[l.Key] = l.Value;
+            return await LeaseAsync(LimiterScopeEnum.Request, labels, run).ConfigureAwait(false);
+        }
+
+        private async Task<IDisposable?> LeaseAsync(LimiterScopeEnum scope, IReadOnlyDictionary<string, string> labels, CancellationToken run)
+        {
             if (_Request.Limiter == null) return null;
-            return await _Request.Limiter.AcquireAsync(new ConcurrencyRequest
-            {
-                Host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Harness ?? "subject"),
-                Labels = unit.Task.Labels
-            }, run).ConfigureAwait(false);
+            string host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Harness ?? "subject");
+            return await _Request.Limiter.AcquireAsync(new ConcurrencyRequest { Host = host, RunId = _Request.RunId, Scope = scope, Labels = labels }, run).ConfigureAwait(false);
         }
 
         private async Task<BudgetReservation?> StartAsync(PreparedTask prepared, CancellationToken run)

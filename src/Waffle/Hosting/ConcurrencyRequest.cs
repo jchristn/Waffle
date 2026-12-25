@@ -10,6 +10,7 @@ namespace Waffle.Hosting
     {
         private string _Host = "";
         private RequestPurposeEnum _Purpose = RequestPurposeEnum.Subject;
+        private LimiterScopeEnum _Scope = LimiterScopeEnum.Request;
         private IReadOnlyDictionary<string, string> _Labels = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>
@@ -37,9 +38,20 @@ namespace Waffle.Hosting
         public string? RunId { get; set; }
 
         /// <summary>
-        /// True to run alone on the host, for measurements that other traffic would distort.
+        /// True to run alone on the host, for measurements that other traffic would distort. A limiter without exclusive
+        /// places grants a normal one and says so with IConcurrencyLease.Exclusive.
         /// </summary>
         public bool Exclusive { get; set; } = false;
+
+        /// <summary>
+        /// What the lease will cover: one request (the default) or a whole run, which can take hours.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public LimiterScopeEnum Scope
+        {
+            get { return _Scope; }
+            set { _Scope = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Labels given on the evaluation request.

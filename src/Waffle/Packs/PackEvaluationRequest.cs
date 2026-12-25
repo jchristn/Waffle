@@ -17,6 +17,8 @@ namespace Waffle.Packs
         private IWorkspaceProvider _Workspaces = new LocalWorkspaceProvider();
         private SamplingSettings _Sampling = new SamplingSettings();
         private int _DefaultTimeoutSeconds = 3600;
+        private LimiterScopeEnum _LimiterScope = LimiterScopeEnum.Request;
+        private IReadOnlyDictionary<string, string> _Labels = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>
         /// Packs to run. Never null.
@@ -79,6 +81,17 @@ namespace Waffle.Packs
         public IConcurrencyLimiter? Limiter { get; set; }
 
         /// <summary>
+        /// What one lease of Limiter covers. Request (the default): one episode of the agent. Run: the
+        /// whole run, so that no other work of the limiter gets in between; the limiter is then asked once.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public LimiterScopeEnum LimiterScope
+        {
+            get { return _LimiterScope; }
+            set { _LimiterScope = Guard.Defined(value); }
+        }
+
+        /// <summary>
         /// Budget shared with other evaluators, or null (the default). It is asked before every episode, in
         /// addition to the limits of this request,and told the real use afterwards. Judge requests are
         /// not counted.
@@ -99,5 +112,20 @@ namespace Waffle.Packs
         /// Told about each finished trial, or null.
         /// </summary>
         public IProgress<TaskResult>? Progress { get; set; }
+
+        /// <summary>
+        /// Id of the run, used in its records and given to the limiter. Null, the default, makes one when records are kept.
+        /// Any value is valid.
+        /// </summary>
+        public string? RunId { get; set; }
+
+        /// <summary>
+        /// Labels of the run, given to the limiter below those of the task and written into the records. Never null. Default empty.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> Labels
+        {
+            get { return _Labels; }
+            set { _Labels = Guard.NotNull(value); }
+        }
     }
 }

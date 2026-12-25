@@ -44,6 +44,7 @@ namespace Waffle.Performance
         private string? _StopReason = null;
         private string? _ServedModel = null;
         private bool _AnySuccess = false;
+        private int _NotAlone = 0;
 
         internal PerformanceRunner(PerformanceRequest request, PerformancePlan plan, int seed, IProgress<PerformanceProgress>? progress, CancellationToken token)
         {
@@ -86,6 +87,21 @@ namespace Waffle.Performance
 
         internal async Task<PerformanceResult> RunAsync()
         {
+            if (_Request.LimiterScope != LimiterScopeEnum.Run) return await MeasureAsync().ConfigureAwait(false);
+            IDisposable? lease = null;
+            try
+            {
+                lease = await AcquireAsync(true).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (Stopped())
+            {
+                // Nothing is sent then, and the result says why.
+            }
+            using (lease) return await MeasureAsync().ConfigureAwait(false);
+        }
+
+        private async Task<PerformanceResult> MeasureAsync()
+        {
             PerformanceResult result = new PerformanceResult
             {
                 RunId = _Request.RunId,
@@ -117,6 +133,7 @@ namespace Waffle.Performance
             result.Usage = _Budget.Usage();
             result.DurationMs = Now();
             ResultWriter.Conclude(result, _StopReason, _Request.TimeoutSuggestions);
+            if (Volatile.Read(ref _NotAlone) == 1) result.Warnings.Add("The limiter could not keep other work off the host, so the times may include waiting for it.");
             return result;
         }
 
@@ -186,11 +203,18 @@ namespace Waffle.Performance
             }
         }
 
-        private async Task<IDisposable?> LeaseAsync(bool exclusive)
+        private Task<IDisposable?> LeaseAsync(bool exclusive)
+        {
+            return _Request.LimiterScope == LimiterScopeEnum.Run ? Task.FromResult<IDisposable?>(null) : AcquireAsync(exclusive);
+        }
+
+        private async Task<IDisposable?> AcquireAsync(bool exclusive)
         {
             if (_Request.Limiter == null) return null;
-            ConcurrencyRequest r = new ConcurrencyRequest { Host = _Host, Purpose = RequestPurposeEnum.Performance, RunId = _Request.RunId, Exclusive = exclusive, Labels = _Request.Labels };
-            return await _Request.Limiter.AcquireAsync(r, _Linked.Token).ConfigureAwait(false);
+            ConcurrencyRequest r = new ConcurrencyRequest { Host = _Host, Purpose = RequestPurposeEnum.Performance, RunId = _Request.RunId, Exclusive = exclusive, Scope = _Request.LimiterScope, Labels = _Request.Labels };
+            IDisposable lease = await _Request.Limiter.AcquireAsync(r, _Linked.Token).ConfigureAwait(false);
+            if (exclusive && (lease as IConcurrencyLease)?.Exclusive == false) Interlocked.Exchange(ref _NotAlone, 1);
+            return lease;
         }
 
         private RateLimiter Rate(PlannedWorkload w)

@@ -50,6 +50,7 @@ namespace Test.Shared
                 JournalTests.Suite(),
                 ReportSettingsTests.Suite(),
                 LimiterTests.Suite(),
+                LimiterScopeTests.Suite(),
                 StreamingTests.Suite(),
                 ReasoningTests.Suite(),
                 SandboxLinkTests.Suite(),

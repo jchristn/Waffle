@@ -352,7 +352,7 @@ namespace Test.Shared.Packs
                         most[k] = Math.Max(most.GetValueOrDefault(k), running[k]);
                     }
                 }
-                await Task.Delay(30, t).ConfigureAwait(false);
+                await Task.Delay(100, t).ConfigureAwait(false);
                 lock (running) foreach (string k in keys) running[k]--;
                 return "";
             });

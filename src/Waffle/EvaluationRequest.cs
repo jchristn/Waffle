@@ -62,6 +62,7 @@ namespace Waffle
         private string? _OnTrialTimeout = null;
         private int? _PauseBetweenTrialsMs = null;
         private long? _MaxRequests = null;
+        private LimiterScopeEnum _LimiterScope = LimiterScopeEnum.Request;
 
         /// <summary>
         /// The model under test. Required.
@@ -339,6 +340,17 @@ namespace Waffle
         /// disposed by Waffle.
         /// </summary>
         public IConcurrencyLimiter? Limiter { get; set; }
+
+        /// <summary>
+        /// What one lease of Limiter covers. Request (the default): one attempt of the subject or the judge. Run: the
+        /// whole run, so that no other work of the limiter gets in between; the limiter is then asked once.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public LimiterScopeEnum LimiterScope
+        {
+            get { return _LimiterScope; }
+            set { _LimiterScope = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Budget shared with other evaluators, or null (the default). It is asked before every request to the subject, in
