@@ -37,7 +37,8 @@ namespace Test.Shared
                 SourceGuardTests.Suite(),
                 CompatTests.Suite(),
                 GuardTests.Suite(),
-                LimiterTests.Suite()
+                LimiterTests.Suite(),
+                StreamingTests.Suite()
             };
         }
     }
