@@ -90,7 +90,7 @@ namespace Test.Shared.Server
         public static TestSuiteDescriptor Suite(TestDatabaseEnum kind)
         {
             SampleWorld? world = null;
-            ApiSuite suite = new ApiSuite("ServerMcpTools", "MCP tools", kind) { Options = () => new ServerOptions { Executors = { services => new ScriptedExecutor() } } };
+            ApiSuite suite = new ApiSuite("ServerMcpTools", "MCP tools", kind) { Options = () => new ServerOptions { Executors = new List<Func<ServerServices, Waffle.Server.Core.Runs.IRunExecutor>> { services => new ScriptedExecutor() } } };
             suite.Add("World", "One of everything can be created", async (host, ct) =>
             {
                 world = await SampleWorld.CreateAsync(host, ct).ConfigureAwait(false);

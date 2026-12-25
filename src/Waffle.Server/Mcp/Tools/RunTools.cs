@@ -48,7 +48,7 @@ namespace Waffle.Server.Mcp.Tools
                 Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.ProfileInvalid, ErrorCodes.SelectionInvalid }
             };
             yield return new McpTool(_Group, "waffle_start_run", "Start a run", RoleEnum.TenantAdministrator,
-                "Starts an evaluation and returns at once with its run id. It sends many requests to the model and can cost money, so it needs a limit: give maxTokens or maxCostUsd, or a profile that sets one. maxCostUsd only counts when the subject has prices. Plan the run first and get the user's agreement to the estimate. Give an idempotencyKey so that a repeated call returns the first run instead of starting another. Follow the run with waffle_get_run.",
+                "Starts an evaluation and returns at once with its run id. It sends many requests to the model and can cost money, so it needs a limit: give maxTokens or maxCostUsd, or a profile that sets one. maxCostUsd needs a subject with prices. Plan the run first and get the user's agreement to the estimate. Give an idempotencyKey so that a repeated call returns the first run instead of starting another. Follow the run with waffle_get_run.",
                 Request().Append(McpParameter.Text("idempotencyKey", "Your own text that names this request. Repeating the call with the same key and arguments returns the first run.", 128)).ToList(), StartAsync)
             {
                 Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.ProfileInvalid, ErrorCodes.SelectionInvalid, ErrorCodes.IdempotencyMismatch, ErrorCodes.NoExecutor }, Changes = true, CallsModel = true
@@ -105,7 +105,7 @@ namespace Waffle.Server.Mcp.Tools
                 McpParameter.Number("maxCostUsd", "Stop when the run has cost this many US dollars. Needs a subject with prices.", 0.000001m, 1000000000m),
                 McpParameter.Json("settings", "Run settings that replace those of the profile, such as {\"trials\": 1, \"minCases\": 5}. waffle_resolve_profile lists the names."),
                 McpParameter.Texts("suiteIds", "Stored suites to use beside the built-in ones.", 32, 64),
-                McpParameter.Texts("packIds", "Task packs to run. They need a runner.", 32, 64),
+                McpParameter.Texts("packIds", "Task packs to run. They need a runner, the server does not run them.", 32, 64),
                 McpParameter.Choice("executor", "Where to run it.", new string[] { "automatic", "server", "runner" }, "automatic"),
                 McpParameter.Id("runnerId", "Runner to use.", false),
                 McpParameter.Texts("runnerLabels", "Labels a runner must have.", 32, 64),
@@ -139,7 +139,7 @@ namespace Waffle.Server.Mcp.Tools
             if (!Limited(plan))
             {
                 ServerException error = new ServerException(ErrorCodes.ValidationFailed, "This run has no limit that can stop it, so it was not started. It would use about " + (plan.EstimatedInputTokens + plan.EstimatedOutputTokens) + " tokens in " + plan.EstimatedRequests + " requests.");
-                string rule = "Give `maxTokens`, such as " + Suggested(plan) + (plan.EstimatedCostUsd == null ? ". `maxCostUsd` has no effect here, because the subject has no prices." : ", or `maxCostUsd`.");
+                string rule = "Give `maxTokens`, such as " + Suggested(plan) + (plan.EstimatedCostUsd == null ? ". `maxCostUsd` cannot be used here, because the subject has no prices." : ", or `maxCostUsd`.");
                 throw error.Field("maxTokens", "required", rule).With("estimatedTokens", (plan.EstimatedInputTokens + plan.EstimatedOutputTokens).ToString(System.Globalization.CultureInfo.InvariantCulture)).With("estimatedCostUsd", plan.EstimatedCostUsd?.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
             RunCreated created = await call.Services.Runs.CreateAsync(call.Caller, Read(call), call.Token).ConfigureAwait(false);

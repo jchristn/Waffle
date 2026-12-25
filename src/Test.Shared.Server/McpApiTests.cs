@@ -40,7 +40,7 @@ namespace Test.Shared.Server
         public static TestSuiteDescriptor Suite(TestDatabaseEnum kind)
         {
             ScriptedExecutor executor = new ScriptedExecutor();
-            ApiSuite suite = new ApiSuite("ServerMcpApi", "MCP endpoint", kind) { Options = () => new ServerOptions { Executors = { services => executor } } };
+            ApiSuite suite = new ApiSuite("ServerMcpApi", "MCP endpoint", kind) { Options = () => new ServerOptions { Executors = new List<Func<ServerServices, Waffle.Server.Core.Runs.IRunExecutor>> { services => executor } } };
             suite.Settings["WAFFLE_REQUEST_HISTORY_ENABLED"] = "true";
             suite.Settings["WAFFLE_REST_MAX_BODY_BYTES"] = "200000";
             suite.Add("Connect", "A client gets the name, version, instructions, capabilities and resources", ConnectAsync);
@@ -312,7 +312,7 @@ namespace Test.Shared.Server
             long before = await RunsAsync(host, ct).ConfigureAwait(false);
             List<object> refused = new List<object>
             {
-                new { subjectId = priced, selection }, new { subjectId = priced, selection, profileId = open }, new { subjectId = free, selection, maxCostUsd = 5 },
+                new { subjectId = priced, selection }, new { subjectId = priced, selection, profileId = open },
                 new { subjectId = priced, selection, settings = new { limits = new { maxRequests = 5 } } }
             };
             foreach (object request in refused)
@@ -321,6 +321,7 @@ namespace Test.Shared.Server
                 CoreAssert.True(Int64.Parse(reply.Json.GetProperty("parameters").GetProperty("estimatedTokens").GetString()!, System.Globalization.CultureInfo.InvariantCulture) > 0, "the refusal holds the estimate");
             }
             (await admin.CallAsync("waffle_start_run", new { subjectId = priced, selection, maxTokens = 10, settings = new { limits = new { maxTokens = 20 } } }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, "maxTokens");
+            foreach (string tool in new string[] { "waffle_start_run", "waffle_plan_run" }) (await admin.CallAsync(tool, new { subjectId = free, selection, maxCostUsd = 5 }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, "maxCostUsd", "invalid");
             (await admin.CallAsync("waffle_start_run", new { subjectId = priced, selection, maxTokens = 10, settings = new { limits = 3 } }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, "settings");
             (await admin.CallAsync("waffle_start_run", new { subjectId = priced, selection, maxTokens = 10, settings = new { nonsense = 3 } }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ProfileInvalid);
             (await admin.CallAsync("waffle_start_run", new { subjectId = priced, selection = new string[] { "nonsense" }, maxTokens = 10 }, ct).ConfigureAwait(false)).Fails(ErrorCodes.SelectionInvalid);

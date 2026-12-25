@@ -382,6 +382,10 @@ namespace Waffle.Server.Core.Runs
 
         private async Task<EvaluationPlan> PlanAsync(RunDraft draft, CancellationToken token)
         {
+            if (Behavior(draft).Limits?.MaxCostUsd != null && draft.Subject.InputPricePerMillionTokens == null && draft.Subject.OutputPricePerMillionTokens == null)
+            {
+                throw ServerException.Invalid("maxCostUsd", "invalid", "A cost limit needs prices. Set inputPricePerMillionTokens and outputPricePerMillionTokens of the subject, or limit the tokens with `maxTokens`.");
+            }
             EvaluationRequest request;
             try
             {
@@ -406,11 +410,9 @@ namespace Waffle.Server.Core.Runs
         private async Task<List<string>> WarningsAsync(RunDraft draft, CancellationToken token)
         {
             List<string> ret = new List<string>();
-            RunLimits? limits = Behavior(draft).Limits;
             if (draft.Judge == null) ret.Add("Without a judge, rubric checks are not graded.");
             if (draft.Judge != null && draft.JudgeSubject?.Id == draft.Subject.Id) ret.Add("The subject judges its own answers.");
             if (draft.Packs.Count > 0) ret.Add("The estimate leaves out " + draft.Packs.Sum(p => p.TaskCount) + " pack tasks.");
-            if (limits?.MaxCostUsd != null && draft.Subject.InputPricePerMillionTokens == null && draft.Subject.OutputPricePerMillionTokens == null) ret.Add("The cost limit has no effect, because the subject has no prices.");
             if (await _Database.Payloads.StoredBytesAsync(token).ConfigureAwait(false) >= _Settings.Content.LimitBytes) ret.Add("Content storage is full, so this run records telemetry at the level standard.");
             return ret;
         }
