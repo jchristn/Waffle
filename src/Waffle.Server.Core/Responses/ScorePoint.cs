@@ -1,0 +1,101 @@
+namespace Waffle.Server.Core.Responses
+{
+    using System;
+
+    /// <summary>
+    /// Score of a dimension in one run.
+    /// </summary>
+    public class ScorePoint
+    {
+        private string _RunId = "";
+        private string _RunName = "";
+        private string _Dimension = "";
+        private double? _Score = null;
+        private double? _Low = null;
+        private double? _High = null;
+        private int _Cases = 0;
+        private DateTime _AtUtc = Require.Now();
+
+        /// <summary>
+        /// Run.
+        /// </summary>
+        public string RunId
+        {
+            get { return _RunId; }
+            set { _RunId = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Run name.
+        /// </summary>
+        public string RunName
+        {
+            get { return _RunName; }
+            set { _RunName = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Subject.
+        /// </summary>
+        public string? SubjectId { get; set; }
+
+        /// <summary>
+        /// Model.
+        /// </summary>
+        public string? Model { get; set; }
+
+        /// <summary>
+        /// Dimension id, or <c>overall</c>.
+        /// </summary>
+        public string Dimension
+        {
+            get { return _Dimension; }
+            set { _Dimension = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Score.
+        /// </summary>
+        public double? Score
+        {
+            get { return _Score; }
+            set { _Score = Require.Fraction(value); }
+        }
+
+        /// <summary>
+        /// Lower bound.
+        /// </summary>
+        public double? Low
+        {
+            get { return _Low; }
+            set { _Low = Require.Fraction(value); }
+        }
+
+        /// <summary>
+        /// Upper bound.
+        /// </summary>
+        public double? High
+        {
+            get { return _High; }
+            set { _High = Require.Fraction(value); }
+        }
+
+        /// <summary>
+        /// Graded cases.
+        /// </summary>
+        public int Cases
+        {
+            get { return _Cases; }
+            set { _Cases = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Start of the run.
+        /// </summary>
+        public DateTime AtUtc
+        {
+            get { return _AtUtc; }
+            set { _AtUtc = Require.Utc(value); }
+        }
+    }
+}

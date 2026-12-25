@@ -1,0 +1,79 @@
+namespace Waffle.Server.Core.Responses
+{
+    /// <summary>
+    /// Usage of one group.
+    /// </summary>
+    public class UsageGroup
+    {
+        private string _Key = "";
+        private long _Runs = 0;
+        private long _Trials = 0;
+        private long _Requests = 0;
+        private long _InputTokens = 0;
+        private long _OutputTokens = 0;
+        private decimal? _CostUsd = null;
+
+        /// <summary>
+        /// Dimension, template, purpose, model or day.
+        /// </summary>
+        public string Key
+        {
+            get { return _Key; }
+            set { _Key = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Runs.
+        /// </summary>
+        public long Runs
+        {
+            get { return _Runs; }
+            set { _Runs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Trials.
+        /// </summary>
+        public long Trials
+        {
+            get { return _Trials; }
+            set { _Trials = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Requests.
+        /// </summary>
+        public long Requests
+        {
+            get { return _Requests; }
+            set { _Requests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens.
+        /// </summary>
+        public long InputTokens
+        {
+            get { return _InputTokens; }
+            set { _InputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens.
+        /// </summary>
+        public long OutputTokens
+        {
+            get { return _OutputTokens; }
+            set { _OutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost in US dollars.
+        /// </summary>
+        public decimal? CostUsd
+        {
+            get { return _CostUsd; }
+            set { _CostUsd = Require.Money(value); }
+        }
+    }
+}

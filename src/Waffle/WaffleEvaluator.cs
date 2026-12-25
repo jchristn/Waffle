@@ -103,7 +103,7 @@ namespace Waffle
         /// <summary>
         /// Continue a run that stopped before it was complete. Trials the journal holds are not run again, and their tokens and
         /// requests count toward the limits once. The scores equal those of an uninterrupted run with the same responses. Time
-        /// limits start again.
+        /// limits start again. With RetryErroredTrials, trials that ended with an error run again.
         /// </summary>
         /// <param name="request">The request of the run. Subject and settings must match the journal; keys, limits on tokens,
         /// cost, requests and time, concurrency and retries may differ. Seed may be left out. Journal and RunId are not used.
@@ -241,11 +241,18 @@ namespace Waffle
                 warnings.Add("No trial ran: every selected case was not applicable to this subject. See the not-applicable reasons.");
 
             Report(progress, state.Snapshot(EvaluationPhaseEnum.Scoring, budget, null));
-            await recorder.NoteAsync(RunJournalEntryKindEnum.Ended, incomplete).ConfigureAwait(false);
+            await recorder.EndedAsync(incomplete, incomplete != null && EndedByErrors(state, token)).ConfigureAwait(false);
             EvaluationReport report = await recorded.PhaseAsync(TelemetryPhaseEnum.Score,
                 () => Task.FromResult(BuildReport(request, config, subject, loaded, cases, state, seed, started, runId, gateway, warnings)), r => r.Dimensions.Count).ConfigureAwait(false);
             // Judge requests from before an interruption, on top of what the judge objects counted.
             if (history != null) report.Usage.JudgeRequests += Math.Max(0, history.JudgeRequests - judgeRequestsBefore);
+            if (history != null && history.RepeatedTrials > 0)
+            {
+                report.RepeatedTrials = history.RepeatedTrials;
+                report.Usage.Requests += history.RepeatedRequests;
+                report.Usage.Retries += history.RepeatedRetries;
+                report.Warnings.Add("Resuming repeated " + history.RepeatedTrials.ToString(CultureInfo.InvariantCulture) + " trial(s) that had ended with an error. Their extra attempts can raise the scores. Usage and cost include the first attempts.");
+            }
             AddJudgeWarning(report);
             string? stopped = token.IsCancellationRequested ? "the run was canceled" : state.RunTimedOut ? "the run reached its time limit" : state.BudgetExceeded ? "the run reached a limit on requests, tokens or cost" : null;
             using (CancellationTokenSource rest = Limit(config.Behavior.RunTimeoutSeconds, sw.Elapsed))
@@ -1039,7 +1046,7 @@ namespace Waffle
             List<string> differences = history.Differences(plan);
             if (differences.Count > 0)
                 throw new WaffleConfigurationException("Run " + runId + " cannot be resumed with this request: " + String.Join("; ", differences) + ".");
-            await recorder.NoteAsync(RunJournalEntryKindEnum.Resumed, null).ConfigureAwait(false);
+            await recorder.ResumedAsync(request.RetryErroredTrials ? history.RepeatErrors() : 0).ConfigureAwait(false);
         }
 
         private static void Restore(JournalHistory history, EvaluationRequest request, List<CaseInstance> cases, RunState state, RequestGateway gateway)
@@ -1058,6 +1065,12 @@ namespace Waffle
             if (history.ServedModel != null) gateway.NoteServedModel(history.ServedModel);
             if (history.TokensEstimated) gateway.NoteEstimated();
             if (gateway.Budget.Restore(history.InputTokens, history.OutputTokens, history.Requests)) gateway.OnBudgetExceeded?.Invoke();
+        }
+
+        // Only for a run that IncompleteReason found incomplete: none of the reasons it checks first applies.
+        private static bool EndedByErrors(RunState state, CancellationToken token)
+        {
+            return !token.IsCancellationRequested && !((state.RunTimedOut || state.StepTimedOut) && state.Remaining > 0) && !state.BudgetExceeded;
         }
 
         private static string? IncompleteReason(RunConfiguration config, RunState state, RunBudget budget, CancellationToken token)

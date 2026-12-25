@@ -367,7 +367,13 @@ limits, and the scores are those of an uninterrupted run. A trial that was under
 waffle resume                                     # list the unfinished runs
 waffle resume 20261225-182936-m-04ce717e          # by name, or by path
 waffle resume run.jsonl --max-tokens-total 9000000
+waffle resume run.jsonl --retry-errors            # after the endpoint came back
 ```
+
+A trial that ended with an error is finished too: it counts as failed and is not sent again. When errors ended the run
+(it stopped after identical errors, or passed `--max-error-rate`), `--retry-errors` runs those trials again. It is off by
+default, because the extra attempts can raise the scores. The report counts them in `repeatedTrials` and has a warning,
+and usage includes the first attempts. Graded trials and trials that ran out of their own time are never repeated.
 
 The options of the first run are in the journal, with their paths in full, so a run can be resumed from any folder. An
 option you give replaces the stored one. Limits, time limits, concurrency, retries, output and trace options may change. Anything that

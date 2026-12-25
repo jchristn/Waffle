@@ -1,0 +1,106 @@
+namespace Waffle.Server.Core.Responses
+{
+    using System.Collections.Generic;
+
+    /// <summary>
+    /// Usage of a run.
+    /// </summary>
+    public class RunUsage
+    {
+        private long _InputTokens = 0;
+        private long _OutputTokens = 0;
+        private long _Requests = 0;
+        private long _Retries = 0;
+        private long _JudgeRequests = 0;
+        private decimal? _EstimatedCostUsd = null;
+        private List<UsageGroup> _ByDimension = new List<UsageGroup>();
+        private List<UsageGroup> _ByTemplate = new List<UsageGroup>();
+        private List<UsageGroup> _ByPurpose = new List<UsageGroup>();
+
+        /// <summary>
+        /// Input tokens.
+        /// </summary>
+        public long InputTokens
+        {
+            get { return _InputTokens; }
+            set { _InputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens.
+        /// </summary>
+        public long OutputTokens
+        {
+            get { return _OutputTokens; }
+            set { _OutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Requests.
+        /// </summary>
+        public long Requests
+        {
+            get { return _Requests; }
+            set { _Requests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Retries.
+        /// </summary>
+        public long Retries
+        {
+            get { return _Retries; }
+            set { _Retries = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Judge requests.
+        /// </summary>
+        public long JudgeRequests
+        {
+            get { return _JudgeRequests; }
+            set { _JudgeRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Whether some counts are estimates.
+        /// </summary>
+        public bool TokensEstimated { get; set; } = false;
+
+        /// <summary>
+        /// Estimated cost in US dollars.
+        /// </summary>
+        public decimal? EstimatedCostUsd
+        {
+            get { return _EstimatedCostUsd; }
+            set { _EstimatedCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Usage of trials by dimension, at most 100.
+        /// </summary>
+        public List<UsageGroup> ByDimension
+        {
+            get { return _ByDimension; }
+            set { _ByDimension = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Usage of trials by template, the 100 largest.
+        /// </summary>
+        public List<UsageGroup> ByTemplate
+        {
+            get { return _ByTemplate; }
+            set { _ByTemplate = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Usage of model requests by purpose. Empty when requests were not recorded.
+        /// </summary>
+        public List<UsageGroup> ByPurpose
+        {
+            get { return _ByPurpose; }
+            set { _ByPurpose = Require.NoNulls(value); }
+        }
+    }
+}

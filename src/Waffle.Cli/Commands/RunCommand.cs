@@ -177,6 +177,7 @@ namespace Waffle.Cli.Commands
                     EvaluationReport report;
                     try
                     {
+                        request.RetryErroredTrials = resume != null && a.GetFlag("--retry-errors");
                         report = resume != null ? await evaluator.ResumeAsync(request, resume, printer, token).ConfigureAwait(false) : await evaluator.RunAsync(request, printer, token).ConfigureAwait(false);
                     }
                     catch (WaffleConfigurationException e)
@@ -200,7 +201,12 @@ namespace Waffle.Cli.Commands
                         string path = journal.Path;
                         if (!report.Complete)
                         {
-                            if (!quiet && File.Exists(path)) await env.Stderr.WriteLineAsync("Continue this run with: waffle resume " + (path.Contains(' ', StringComparison.Ordinal) ? "\"" + path + "\"" : path)).ConfigureAwait(false);
+                            if (!quiet && File.Exists(path))
+                            {
+                                await env.Stderr.WriteLineAsync("Continue this run with: waffle resume " + (path.Contains(' ', StringComparison.Ordinal) ? "\"" + path + "\"" : path)).ConfigureAwait(false);
+                                string? hint = await JournalFiles.RetryHintAsync(journal).ConfigureAwait(false);
+                                if (hint != null) await env.Stderr.WriteLineAsync(hint).ConfigureAwait(false);
+                            }
                         }
                         else if (resume != null ? JournalFiles.IsDefault(env, path) : !a.Has("--journal"))
                         {

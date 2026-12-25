@@ -25,6 +25,23 @@ namespace Waffle.Journaling
 
         internal int Resumes { get; private set; } = 0;
 
+        // Errored trials that were given another attempt, over every resume.
+        internal int RepeatedTrials { get; private set; } = 0;
+
+        // What the first attempts of those trials sent. The report counts requests by trial and would lose them.
+        internal long RepeatedRequests { get; private set; } = 0;
+
+        internal long RepeatedRetries { get; private set; } = 0;
+
+        // Whether the last thing that happened is that errors ended the run.
+        internal bool EndedByErrors { get; private set; } = false;
+
+        // Errored trials that another attempt could change. One that ran out of its own time says something about the model.
+        internal int RepeatableTrials
+        {
+            get { return Finished.Values.Count(Repeatable); }
+        }
+
         internal bool TokensEstimated { get; private set; } = false;
 
         internal string? ServedModel { get; private set; }
@@ -59,11 +76,36 @@ namespace Waffle.Journaling
                         break;
                     case RunJournalEntryKindEnum.Resumed:
                         Resumes++;
+                        EndedByErrors = false;
+                        // Decided by an earlier resume. If that one was interrupted, the trials it did not reach still run.
+                        if (e.RepeatedTrials != null) RepeatErrors();
+                        break;
+                    case RunJournalEntryKindEnum.Ended:
+                        EndedByErrors = e.EndedByErrors == true;
                         break;
                     default:
                         break;
                 }
             }
+        }
+
+        // Forget errored trials, so that they run again. Their requests and tokens stay counted.
+        internal int RepeatErrors()
+        {
+            List<string> keys = Finished.Where(f => Repeatable(f.Value)).Select(f => f.Key).ToList();
+            foreach (string key in keys)
+            {
+                RepeatedRequests += Finished[key].Result!.Requests;
+                RepeatedRetries += Finished[key].Result!.Retries;
+                Finished.Remove(key);
+            }
+            RepeatedTrials += keys.Count;
+            return keys.Count;
+        }
+
+        private static bool Repeatable(RunJournalEntry entry)
+        {
+            return entry.Result!.Status == TrialStatusEnum.Error && !entry.Result.TimedOut;
         }
 
         internal static string Key(string caseId, int trial)

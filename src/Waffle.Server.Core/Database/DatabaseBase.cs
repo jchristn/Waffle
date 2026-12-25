@@ -1,0 +1,265 @@
+namespace Waffle.Server.Core.Database
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Data.Common;
+    using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Errors;
+    using Waffle.Server.Core.Models;
+
+    internal abstract class DatabaseBase : IDatabase
+    {
+        private int _SchemaVersion = 0;
+
+        public abstract DatabaseTypeEnum Type { get; }
+
+        public int SchemaVersion
+        {
+            get { return _SchemaVersion; }
+        }
+
+        public IEntityMethods<Tenant> Tenants { get; }
+
+        public IUserMethods Users { get; }
+
+        public ICredentialMethods Credentials { get; }
+
+        public ISessionMethods Sessions { get; }
+
+        public IEntityMethods<AuditEvent> AuditEvents { get; }
+
+        public IEntityMethods<Secret> Secrets { get; }
+
+        public IEntityMethods<Subject> Subjects { get; }
+
+        public IEntityMethods<Judge> Judges { get; }
+
+        public IEntityMethods<Profile> Profiles { get; }
+
+        public IEntityMethods<Suite> Suites { get; }
+
+        public IEntityMethods<SuiteFile> SuiteFiles { get; }
+
+        public IEntityMethods<Pack> Packs { get; }
+
+        public IEntityMethods<PackFile> PackFiles { get; }
+
+        public IEntityMethods<Runner> Runners { get; }
+
+        public IEntityMethods<RunnerEvent> RunnerEvents { get; }
+
+        public IEntityMethods<RunnerEnrollment> RunnerEnrollments { get; }
+
+        public IRunMethods Runs { get; }
+
+        public IEntityMethods<RunSetting> RunSettings { get; }
+
+        public IEntityMethods<RunPhase> RunPhases { get; }
+
+        public IEntityMethods<RunEvent> RunEvents { get; }
+
+        public IEntityMethods<RunJournalEntry> RunJournal { get; }
+
+        public IEntityMethods<RunLabel> RunLabels { get; }
+
+        public IEntityMethods<RunDimension> RunDimensions { get; }
+
+        public IEntityMethods<RunSubDimension> RunSubDimensions { get; }
+
+        public IEntityMethods<RunCase> RunCases { get; }
+
+        public IEntityMethods<Trial> Trials { get; }
+
+        public IEntityMethods<Check> Checks { get; }
+
+        public IEntityMethods<JudgeVote> JudgeVotes { get; }
+
+        public IEntityMethods<TaskResult> TaskResults { get; }
+
+        public IEntityMethods<PerformanceSample> PerformanceSamples { get; }
+
+        public IEntityMethods<PerformanceSummary> PerformanceSummaries { get; }
+
+        public IEntityMethods<TrialSession> TrialSessions { get; }
+
+        public IEntityMethods<Turn> Turns { get; }
+
+        public IEntityMethods<ModelRequest> ModelRequests { get; }
+
+        public IEntityMethods<RequestAttempt> RequestAttempts { get; }
+
+        public IEntityMethods<ToolCallRecord> ToolCalls { get; }
+
+        public IEntityMethods<WorkspaceCommand> WorkspaceCommands { get; }
+
+        public IEntityMethods<FileChange> FileChanges { get; }
+
+        public IEntityMethods<HarnessEvent> HarnessEvents { get; }
+
+        public IPayloadMethods Payloads { get; }
+
+        public IEntityMethods<PayloadReference> PayloadReferences { get; }
+
+        public IEntityMethods<Baseline> Baselines { get; }
+
+        public IEntityMethods<Comparison> Comparisons { get; }
+
+        public IJobMethods Jobs { get; }
+
+        public IRequestHistoryMethods RequestHistory { get; }
+
+        public IAnalyticsMethods Analytics { get; }
+
+        internal abstract SqlDialect Dialect { get; }
+
+        protected abstract IReadOnlyList<Migration> Migrations { get; }
+
+        protected abstract string MigrationTable { get; }
+
+        protected DatabaseBase()
+        {
+            Tenants = new EntityMethods<Tenant>(this, Tables.TenantTable.Map);
+            Users = new UserMethods(this);
+            Credentials = new CredentialMethods(this);
+            Sessions = new SessionMethods(this);
+            AuditEvents = new EntityMethods<AuditEvent>(this, Tables.AuditEventTable.Map);
+            Secrets = new EntityMethods<Secret>(this, Tables.SecretTable.Map);
+            Subjects = new EntityMethods<Subject>(this, Tables.SubjectTable.Map);
+            Judges = new EntityMethods<Judge>(this, Tables.JudgeTable.Map);
+            Profiles = new EntityMethods<Profile>(this, Tables.ProfileTable.Map);
+            Suites = new EntityMethods<Suite>(this, Tables.SuiteTable.Map);
+            SuiteFiles = new EntityMethods<SuiteFile>(this, Tables.SuiteFileTable.Map);
+            Packs = new EntityMethods<Pack>(this, Tables.PackTable.Map);
+            PackFiles = new EntityMethods<PackFile>(this, Tables.PackFileTable.Map);
+            Runners = new EntityMethods<Runner>(this, Tables.RunnerTable.Map);
+            RunnerEvents = new EntityMethods<RunnerEvent>(this, Tables.RunnerEventTable.Map);
+            RunnerEnrollments = new EntityMethods<RunnerEnrollment>(this, Tables.RunnerEnrollmentTable.Map);
+            Runs = new RunMethods(this);
+            RunSettings = new EntityMethods<RunSetting>(this, Tables.RunSettingTable.Map);
+            RunPhases = new EntityMethods<RunPhase>(this, Tables.RunPhaseTable.Map);
+            RunEvents = new EntityMethods<RunEvent>(this, Tables.RunEventTable.Map);
+            RunJournal = new EntityMethods<RunJournalEntry>(this, Tables.RunJournalEntryTable.Map);
+            RunLabels = new EntityMethods<RunLabel>(this, Tables.RunLabelTable.Map);
+            RunDimensions = new EntityMethods<RunDimension>(this, Tables.RunDimensionTable.Map);
+            RunSubDimensions = new EntityMethods<RunSubDimension>(this, Tables.RunSubDimensionTable.Map);
+            RunCases = new EntityMethods<RunCase>(this, Tables.RunCaseTable.Map);
+            Trials = new EntityMethods<Trial>(this, Tables.TrialTable.Map);
+            Checks = new EntityMethods<Check>(this, Tables.CheckTable.Map);
+            JudgeVotes = new EntityMethods<JudgeVote>(this, Tables.JudgeVoteTable.Map);
+            TaskResults = new EntityMethods<TaskResult>(this, Tables.TaskResultTable.Map);
+            PerformanceSamples = new EntityMethods<PerformanceSample>(this, Tables.PerformanceSampleTable.Map);
+            PerformanceSummaries = new EntityMethods<PerformanceSummary>(this, Tables.PerformanceSummaryTable.Map);
+            TrialSessions = new EntityMethods<TrialSession>(this, Tables.TrialSessionTable.Map);
+            Turns = new EntityMethods<Turn>(this, Tables.TurnTable.Map);
+            ModelRequests = new EntityMethods<ModelRequest>(this, Tables.ModelRequestTable.Map);
+            RequestAttempts = new EntityMethods<RequestAttempt>(this, Tables.RequestAttemptTable.Map);
+            ToolCalls = new EntityMethods<ToolCallRecord>(this, Tables.ToolCallRecordTable.Map);
+            WorkspaceCommands = new EntityMethods<WorkspaceCommand>(this, Tables.WorkspaceCommandTable.Map);
+            FileChanges = new EntityMethods<FileChange>(this, Tables.FileChangeTable.Map);
+            HarnessEvents = new EntityMethods<HarnessEvent>(this, Tables.HarnessEventTable.Map);
+            Payloads = new PayloadMethods(this);
+            PayloadReferences = new EntityMethods<PayloadReference>(this, Tables.PayloadReferenceTable.Map);
+            Baselines = new EntityMethods<Baseline>(this, Tables.BaselineTable.Map);
+            Comparisons = new EntityMethods<Comparison>(this, Tables.ComparisonTable.Map);
+            Jobs = new JobMethods(this);
+            RequestHistory = new RequestHistoryMethods(this);
+            Analytics = new AnalyticsMethods(this);
+        }
+
+        public async Task InitializeAsync(CancellationToken token = default)
+        {
+            await PrepareAsync(token).ConfigureAwait(false);
+            await WriteAsync(async sql =>
+            {
+                await LockSchemaAsync(sql).ConfigureAwait(false);
+                await sql.ExecuteAsync(MigrationTable).ConfigureAwait(false);
+                List<int> applied = await sql.QueryAsync("SELECT version FROM schema_migrations ORDER BY version", Array.Empty<object?>(), r => r.Int(0)).ConfigureAwait(false);
+                int known = Migrations.Max(m => m.Version);
+                if (applied.Count > 0 && applied.Max() > known) throw new InvalidOperationException("The database has schema version " + applied.Max() + ", but this server knows only version " + known + ". Use a newer server.");
+                foreach (Migration migration in Migrations.OrderBy(m => m.Version).Where(m => !applied.Contains(m.Version)))
+                {
+                    foreach (string statement in migration.Statements) await sql.ExecuteAsync(statement).ConfigureAwait(false);
+                    await sql.ExecuteAsync("INSERT INTO schema_migrations (version, name, applied_utc) VALUES (@p0, @p1, @p2)", migration.Version, migration.Name, Require.Now()).ConfigureAwait(false);
+                }
+                _SchemaVersion = known;
+                return true;
+            }, token).ConfigureAwait(false);
+        }
+
+        public async Task<bool> PingAsync(CancellationToken token = default)
+        {
+            try
+            {
+                return await ReadAsync(sql => sql.ScalarAsync("SELECT 1", Array.Empty<object?>()), token).ConfigureAwait(false) == 1;
+            }
+            catch (ServerException e) when (e.Code == ErrorCodes.DatabaseUnavailable)
+            {
+                return false;
+            }
+        }
+
+        public Task<BatchOutcomeEnum> ApplyAsync(WriteBatch batch, CancellationToken token = default)
+        {
+            Require.NotNull(batch, nameof(batch));
+            return WriteAsync(batch.RunAsync, token);
+        }
+
+        public abstract ValueTask DisposeAsync();
+
+        internal async Task<TResult> ReadAsync<TResult>(Func<SqlSession, Task<TResult>> work, CancellationToken token)
+        {
+            try
+            {
+                using DbConnection connection = await OpenAsync(token).ConfigureAwait(false);
+                return await work(new SqlSession(connection, null, Dialect, token)).ConfigureAwait(false);
+            }
+            catch (DbException e)
+            {
+                throw Translate(e, token);
+            }
+        }
+
+        internal async Task<TResult> WriteAsync<TResult>(Func<SqlSession, Task<TResult>> work, CancellationToken token)
+        {
+            await EnterWriteAsync(token).ConfigureAwait(false);
+            try
+            {
+                using DbConnection connection = await OpenAsync(token).ConfigureAwait(false);
+                using DbTransaction transaction = await connection.BeginTransactionAsync(token).ConfigureAwait(false);
+                TResult ret = await work(new SqlSession(connection, transaction, Dialect, token)).ConfigureAwait(false);
+                await transaction.CommitAsync(token).ConfigureAwait(false);
+                return ret;
+            }
+            catch (DbException e)
+            {
+                throw Translate(e, token);
+            }
+            finally
+            {
+                ExitWrite();
+            }
+        }
+
+        protected abstract Task<DbConnection> OpenAsync(CancellationToken token);
+
+        protected abstract Task PrepareAsync(CancellationToken token);
+
+        protected abstract Task LockSchemaAsync(SqlSession sql);
+
+        protected abstract Task EnterWriteAsync(CancellationToken token);
+
+        protected abstract void ExitWrite();
+
+        private Exception Translate(DbException exception, CancellationToken token)
+        {
+            if (token.IsCancellationRequested) return new OperationCanceledException("The database call was cancelled.", exception, token);
+            if (Dialect.IsUniqueViolation(exception)) return new ServerException(ErrorCodes.Conflict, "Another record already has this name or key.", null, null, exception);
+            if (Dialect.IsForeignKeyViolation(exception)) return new ServerException(ErrorCodes.Conflict, "A record this one refers to does not exist.", null, null, exception);
+            if (Dialect.IsUnavailable(exception)) return new ServerException(ErrorCodes.DatabaseUnavailable, "The database cannot be reached.", null, 5, exception);
+            return new InvalidOperationException("The database refused a statement: " + exception.Message, exception);
+        }
+    }
+}

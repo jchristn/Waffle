@@ -75,6 +75,17 @@ namespace Waffle.Journaling
             return AppendAsync(new RunJournalEntry { Kind = Guard.Defined(kind, nameof(kind)), Reason = reason });
         }
 
+        internal Task ResumedAsync(int repeatedTrials)
+        {
+            Guard.Range(repeatedTrials, 0, Int32.MaxValue, nameof(repeatedTrials));
+            return AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Resumed, RepeatedTrials = repeatedTrials > 0 ? repeatedTrials : null });
+        }
+
+        internal Task EndedAsync(string? reason, bool byErrors)
+        {
+            return AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Ended, Reason = reason, EndedByErrors = byErrors ? true : null });
+        }
+
         private async Task AppendAsync(RunJournalEntry entry)
         {
             if (!Active) return;

@@ -57,6 +57,7 @@ namespace Test.Shared.Telemetry
                 new TestCaseDescriptor(_Suite, "Steps", "Performance and pack steps are phases of the same run", StepsAsync),
                 new TestCaseDescriptor(_Suite, "Resumed", "The parts of a resumed run share no ids and together hold every trial once", ResumedAsync),
                 new TestCaseDescriptor(_Suite, "Parts", "A run resumed several times records only the trials of each part, under ids of that part", PartsAsync),
+                new TestCaseDescriptor(_Suite, "Repeated", "An errored trial that runs again gets a new record, its first attempt stays, and other trials are not recorded again", RepeatedAsync),
                 new TestCaseDescriptor(_Suite, "Limits", "Limits that stop a run or a trial are events", LimitsAsync),
                 new TestCaseDescriptor(_Suite, "ProfileLevel", "The profile sets the level, and the request replaces it", ProfileLevelAsync),
                 new TestCaseDescriptor(_Suite, "ScopedContent", "Content is kept for the dimensions and steps that ask for it", ScopedContentAsync),
@@ -505,6 +506,48 @@ namespace Test.Shared.Telemetry
             }
             CoreAssert.True(report!.Complete && finished.Count == report.Cases.Sum(c => c.Trials.Count), "every trial finished in one part: " + finished.Count);
             CoreAssert.Equal(3, interrupted, "trials that ran again");
+        }
+
+        private static async Task RepeatedAsync(CancellationToken token)
+        {
+            foreach (bool repeat in new[] { false, true })
+            {
+                MemoryJournal journal = new MemoryJournal();
+                List<List<TelemetryRecord>> parts = new List<List<TelemetryRecord>>();
+                EvaluationReport? report = null;
+                // The endpoint is away for one template in the first two parts, and back in the third.
+                for (int part = 0; part < 3; part++)
+                {
+                    bool away = part < 2;
+                    MemoryTelemetrySink sink = new MemoryTelemetrySink();
+                    using (RecordingSubject subject = new RecordingSubject((r, t) => away && RecordingSubject.TemplateOf(r) == "writing.a" ? throw new SubjectException("away", 400) : Task.FromResult(RecordingSubject.Red())))
+                    {
+                        EvaluationRequest request = RunFixture.Request(subject);
+                        request.RunId = "run-repeated";
+                        request.MaxErrorRate = 0;
+                        request.RetryErroredTrials = repeat;
+                        request.TelemetrySink = sink;
+                        if (part == 0) request.Journal = journal;
+                        report = part == 0 ? await RunFixture.RunAsync(request, token).ConfigureAwait(false) : await SuiteValidationTests.Evaluator().ResumeAsync(request, journal, null, token).ConfigureAwait(false);
+                    }
+                    TelemetryAssert.Tree(sink.Records());
+                    parts.Add(sink.Records());
+                }
+                List<List<TrialTelemetry>> trials = parts.Select(p => TelemetryAssert.Final<TrialTelemetry>(p)).ToList();
+                CoreAssert.Equal("Error", String.Join(",", trials[0].Where(t => t.CaseId!.StartsWith("writing.a", StringComparison.Ordinal)).Select(t => t.Outcome).Distinct()), "first attempts");
+                int errored = trials[0].Count(t => t.Status == TelemetryStatusEnum.Error);
+                CoreAssert.True(errored > 0 && errored < trials[0].Count, "errored trials " + errored);
+                CoreAssert.Equal(repeat ? errored : 0, trials[1].Count, "trials of the second part");
+                CoreAssert.Equal(repeat ? errored : 0, trials[2].Count, "trials of the third part");
+                CoreAssert.True(trials[1].All(t => t.Status == TelemetryStatusEnum.Error) && trials[2].All(t => t.Status == TelemetryStatusEnum.Ok), "how the later attempts ended");
+                List<string> ids = parts.SelectMany(p => p.Where(r => !(r is RunTelemetry)).Select(r => r.Id).Distinct()).ToList();
+                CoreAssert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count(), "an id was used in two parts");
+                CoreAssert.Equal(report!.Complete, repeat, "complete");
+                if (!repeat) continue;
+                string Trials(IEnumerable<TrialTelemetry> list) => String.Join(",", list.Select(t => t.CaseId + "#" + t.Trial).Order(StringComparer.Ordinal));
+                CoreAssert.Equal(Trials(trials[0].Where(t => t.Status == TelemetryStatusEnum.Error)), Trials(trials[2]), "the errored trials and no others");
+                CoreAssert.Equal((int?)(2 * errored), report.RepeatedTrials, "the report counts them");
+            }
         }
 
         private static async Task LimitsAsync(CancellationToken token)

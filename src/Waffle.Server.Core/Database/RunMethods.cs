@@ -1,0 +1,159 @@
+namespace Waffle.Server.Core.Database
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Server.Core.Database.Tables;
+    using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Models;
+
+    internal sealed class RunMethods : EntityMethods<Run>, IRunMethods
+    {
+        private static readonly string[] _TelemetryTables = new string[]
+        {
+            "request_attempts", "model_requests", "tool_calls", "workspace_commands", "file_changes", "harness_events", "turns", "trial_sessions", "run_events", "run_journal"
+        };
+
+        /// <summary>
+        /// Columns that change while a run executes, by users or the scheduler.
+        /// </summary>
+        internal static IReadOnlyCollection<string> LiveColumns { get; } = new HashSet<string> { "name", "labels", "pinned", "state", "epoch", "last_sequence", "content_expired_utc" };
+
+        internal RunMethods(DatabaseBase database) : base(database, RunTable.Map)
+        {
+        }
+
+        public Task<Run?> ReadByIdempotencyKeyAsync(string tenantId, string key, CancellationToken token = default)
+        {
+            Require.NotBlank(key, nameof(key));
+            return FirstAsync(TenantScope.For(tenantId), "idempotency_key", key, token);
+        }
+
+        public Task<Run?> ReadByReportHashAsync(string tenantId, string reportHash, CancellationToken token = default)
+        {
+            Require.NotBlank(reportHash, nameof(reportHash));
+            return FirstAsync(TenantScope.For(tenantId), "report_hash", reportHash, token);
+        }
+
+        public Task<List<Run>> ReadByStatesAsync(IReadOnlyCollection<RunStateEnum> states, CancellationToken token = default)
+        {
+            Require.NotNull(states, nameof(states));
+            SqlConditions conditions = new SqlConditions();
+            conditions.In("state", states);
+            return Database.ReadAsync(sql => TableSql.SelectAsync(sql, Table, conditions, " ORDER BY created_utc, id LIMIT 1000", true), token);
+        }
+
+        public Task<long> CountAsync(TenantScope scope, IReadOnlyCollection<RunStateEnum> states, CancellationToken token = default)
+        {
+            Require.NotNull(states, nameof(states));
+            SqlConditions conditions = new SqlConditions();
+            conditions.Tenant(Table.Mode, scope);
+            conditions.In("state", states);
+            return Database.ReadAsync(sql => sql.ScalarAsync("SELECT COUNT(*) FROM runs" + conditions.Where, conditions.Values), token);
+        }
+
+        public Task<Run?> TransitionAsync(string id, IReadOnlyCollection<RunStateEnum> from, RunStateEnum to, bool newEpoch = false, CancellationToken token = default)
+        {
+            Require.NotBlank(id, nameof(id));
+            Require.NotNull(from, nameof(from));
+            SqlConditions conditions = new SqlConditions();
+            string set = "state = " + conditions.Add(Require.Defined(to, nameof(to))) + ", updated_utc = " + conditions.Add(Require.Now());
+            if (newEpoch) set += ", epoch = epoch + 1, last_sequence = 0";
+            conditions.Equal("id", id);
+            conditions.In("state", from);
+            return Database.WriteAsync(async sql =>
+            {
+                if (await sql.ExecuteAsync("UPDATE runs SET " + set + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) < 1) return null;
+                SqlConditions read = new SqlConditions();
+                read.Equal("id", id);
+                return (await TableSql.SelectAsync(sql, Table, read, "", true).ConfigureAwait(false)).FirstOrDefault();
+            }, token);
+        }
+
+        public Task<bool> UpdateDetailsAsync(Run run, CancellationToken token = default)
+        {
+            Require.NotNull(run, nameof(run));
+            return Database.WriteAsync(async sql =>
+            {
+                if (await sql.ExecuteAsync("UPDATE runs SET name = @p0, labels = @p1, updated_utc = @p2 WHERE id = @p3", run.Name, run.Labels, Require.Now(), run.Id).ConfigureAwait(false) < 1) return false;
+                await sql.ExecuteAsync("DELETE FROM run_labels WHERE run_id = @p0", run.Id).ConfigureAwait(false);
+                await TableSql.InsertAsync(sql, RunLabelTable.Map, run.Labels.Select(l => new RunLabel { TenantId = run.TenantId, RunId = run.Id, Name = l.Key, Value = l.Value }).ToList()).ConfigureAwait(false);
+                return true;
+            }, token);
+        }
+
+        public async Task<bool> SetPinnedAsync(string id, bool pinned, CancellationToken token = default)
+        {
+            Require.NotBlank(id, nameof(id));
+            return await Database.WriteAsync(sql => sql.ExecuteAsync("UPDATE runs SET pinned = @p0, updated_utc = @p1 WHERE id = @p2", pinned, Require.Now(), id), token).ConfigureAwait(false) > 0;
+        }
+
+        public Task<List<Run>> ReadContentExpiredAsync(DateTime utc, CancellationToken token = default)
+        {
+            SqlConditions conditions = new SqlConditions();
+            conditions.Equal("pinned", false);
+            conditions.Raw("content_expired_utc IS NULL");
+            conditions.In("state", RunStates.Ended);
+            // An imported run may have ended long ago, but its content is new here.
+            conditions.Below("created_utc", utc);
+            conditions.Raw("(completed_utc IS NULL OR completed_utc < " + conditions.Add(utc) + ")");
+            return Database.ReadAsync(sql => TableSql.SelectAsync(sql, Table, conditions, " ORDER BY created_utc, id LIMIT 1000", true), token);
+        }
+
+        public Task<long> DeleteTelemetryAsync(DateTime utc, CancellationToken token = default)
+        {
+            return Database.WriteAsync(async sql =>
+            {
+                long ret = 0;
+                foreach (string table in _TelemetryTables)
+                {
+                    SqlConditions conditions = new SqlConditions();
+                    conditions.Equal("pinned", false);
+                    conditions.In("state", RunStates.Ended);
+                    conditions.Below("created_utc", utc);
+                    conditions.Raw("(completed_utc IS NULL OR completed_utc < " + conditions.Add(utc) + ")");
+                    ret += await sql.ExecuteAsync("DELETE FROM " + table + " WHERE run_id IN (SELECT id FROM runs" + conditions.Where + ")", conditions.Values.ToArray()).ConfigureAwait(false);
+                }
+                return ret;
+            }, token);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> ExpireContentAsync(string id, DateTime utc, CancellationToken token = default)
+        {
+            Require.NotBlank(id, nameof(id));
+            return Database.WriteAsync(async sql =>
+            {
+                if (await sql.ExecuteAsync("UPDATE runs SET content_expired_utc = @p0, updated_utc = @p0 WHERE id = @p1 AND pinned = @p2", utc, id, false).ConfigureAwait(false) < 1) return false;
+                await sql.ExecuteAsync("DELETE FROM payload_references WHERE run_id = @p0 AND field <> 'report'", id).ConfigureAwait(false);
+                return true;
+            }, token);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> DeleteEndedAsync(string id, CancellationToken token = default)
+        {
+            Require.NotBlank(id, nameof(id));
+            SqlConditions conditions = new SqlConditions();
+            conditions.Equal("id", id);
+            conditions.Equal("pinned", false);
+            conditions.In("state", RunStates.Ended);
+            return Database.WriteAsync(async sql =>
+            {
+                if (await sql.ExecuteAsync("DELETE FROM runs" + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) < 1) return false;
+                await sql.ExecuteAsync("DELETE FROM payload_references WHERE run_id = @p0", id).ConfigureAwait(false);
+                return true;
+            }, token);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> UpdateResultAsync(Run run, CancellationToken token = default)
+        {
+            Require.NotNull(run, nameof(run));
+            run.UpdatedUtc = Require.Now();
+            return Database.WriteAsync(sql => TableSql.UpdateAsync(sql, Table, run, LiveColumns), token);
+        }
+    }
+}

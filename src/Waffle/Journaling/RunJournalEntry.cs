@@ -14,6 +14,7 @@ namespace Waffle.Journaling
         private long? _InputTokens = null;
         private long? _OutputTokens = null;
         private int? _JudgeRequests = null;
+        private int? _RepeatedTrials = null;
 
         /// <summary>
         /// Kind.
@@ -103,5 +104,20 @@ namespace Waffle.Journaling
         /// Why tool cases do not apply, or why the run ended incomplete.
         /// </summary>
         public string? Reason { get; set; }
+
+        /// <summary>
+        /// For Resumed: errored trials that run again from here on, or null when none do. Negative values become 0.
+        /// Default null. Minimum 0.
+        /// </summary>
+        public int? RepeatedTrials
+        {
+            get { return _RepeatedTrials; }
+            set { _RepeatedTrials = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// For Ended: true when the run stopped after identical errors or passed its maximum error rate. Null otherwise.
+        /// </summary>
+        public bool? EndedByErrors { get; set; }
     }
 }

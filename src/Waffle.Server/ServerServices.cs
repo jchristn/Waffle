@@ -1,0 +1,300 @@
+namespace Waffle.Server
+{
+    using System;
+    using System.Linq;
+    using System.Runtime.InteropServices;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using SyslogLogging;
+    using Waffle.Server.Core;
+    using Waffle.Server.Core.Content;
+    using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Endpoints;
+    using Waffle.Server.Core.Errors;
+    using Waffle.Server.Core.Events;
+    using Waffle.Server.Core.Jobs;
+    using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Results;
+    using Waffle.Server.Core.Runs;
+    using Waffle.Server.Core.Security;
+    using Waffle.Server.Core.Services;
+    using Waffle.Server.Core.Settings;
+    using Waffle.Server.Core.Transfer;
+
+    /// <summary>
+    /// Every service of one server, wired together. Holds no static state, so several servers can run in one process.
+    /// </summary>
+    public sealed class ServerServices : IAsyncDisposable
+    {
+        private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
+        private readonly GuardedTransport _Transport;
+        private Task _Sweeping = Task.CompletedTask;
+        private volatile bool _Stopping = false;
+
+        /// <summary>Settings.</summary>
+        public SettingsManager Settings { get; }
+
+        /// <summary>Log.</summary>
+        public LoggingModule Logging { get; }
+
+        /// <summary>Database.</summary>
+        public IDatabase Database { get; }
+
+        /// <summary>Content store.</summary>
+        public ContentStore Content { get; }
+
+        /// <summary>Events.</summary>
+        public EventHub Events { get; }
+
+        /// <summary>Metrics.</summary>
+        public ServerMetrics Metrics { get; }
+
+        /// <summary>Encryption of stored secrets.</summary>
+        public SecretProtector Protector { get; }
+
+        /// <summary>Audit log.</summary>
+        public AuditService Audit { get; }
+
+        /// <summary>Sign-in.</summary>
+        public AuthService Auth { get; }
+
+        /// <summary>Tenants, users and credentials.</summary>
+        public IdentityService Identity { get; }
+
+        /// <summary>Request history.</summary>
+        public RequestHistoryService History { get; }
+
+        /// <summary>Checks addresses of model endpoints.</summary>
+        public EndpointGuard Guard { get; }
+
+        /// <summary>Transport for model requests, which checks every address and redirect.</summary>
+        public GuardedTransport Transport
+        {
+            get { return _Transport; }
+        }
+
+        /// <summary>Subjects, judges and secrets.</summary>
+        public SubjectService Subjects { get; }
+
+        /// <summary>Dimensions, templates, suites and packs.</summary>
+        public CatalogService Catalog { get; }
+
+        /// <summary>Profiles.</summary>
+        public ProfileService Profiles { get; }
+
+        /// <summary>Reads stored content.</summary>
+        public ContentService Contents { get; }
+
+        /// <summary>Stores and reads reports.</summary>
+        public ReportStore Reports { get; }
+
+        /// <summary>Background jobs.</summary>
+        public JobService Jobs { get; }
+
+        /// <summary>Imports and exports.</summary>
+        public TransferService Transfer { get; }
+
+        /// <summary>Results and traces.</summary>
+        public ResultService Results { get; }
+
+        /// <summary>Baselines, comparisons and trends.</summary>
+        public AnalysisService Analysis { get; }
+
+        /// <summary>Runners.</summary>
+        public RunnerService Runners { get; }
+
+        /// <summary>Chooses who does a run.</summary>
+        public ExecutorRouter Router { get; }
+
+        /// <summary>Starts waiting runs.</summary>
+        public RunScheduler Scheduler { get; }
+
+        /// <summary>Runs.</summary>
+        public RunService Runs { get; }
+
+        /// <summary>
+        /// Whether the server is stopping and takes no more work.
+        /// </summary>
+        public bool IsStopping
+        {
+            get { return _Stopping; }
+        }
+
+        /// <summary>
+        /// Instantiate.
+        /// </summary>
+        /// <param name="settings">Settings.</param>
+        /// <param name="options">Parts a host may replace.</param>
+        public ServerServices(SettingsManager settings, ServerOptions options)
+        {
+            Settings = Require.NotNull(settings, nameof(settings));
+            Require.NotNull(options, nameof(options));
+            ServerSettings current = settings.Current;
+            Protector = new SecretProtector(current.Security.MasterKey, current.Security.PreviousMasterKey);
+            Logging = LogFactory.Create(current.Logging);
+            Database = current.Database.Type == "postgresql" ? DatabaseFactory.Postgresql(ConnectionStrings.Postgresql(current.Database)) : DatabaseFactory.Sqlite(current.Database.Filename);
+            Content = new ContentStore(current.Content.Directory);
+            Events = new EventHub();
+            Metrics = new ServerMetrics(Events.InstanceId);
+            Audit = new AuditService(Database, Logging);
+            Auth = new AuthService(Database, current.Security, new LoginLimiter(current.Security), Audit);
+            Identity = new IdentityService(Database, current.Security, Audit, Content);
+            History = new RequestHistoryService(Database, Logging);
+            ChangeLog changes = new ChangeLog(Audit, Events);
+            Guard = new EndpointGuard(current.Security, options.Resolve);
+            _Transport = new GuardedTransport(Guard);
+            Subjects = new SubjectService(Database, Protector, Guard, _Transport, changes);
+            Catalog = new CatalogService(Database, Content, current.Rest, changes);
+            Profiles = new ProfileService(Database, changes);
+            Contents = new ContentService(Database, Content, Audit);
+            Reports = new ReportStore(Database, Content, Contents);
+            Results = new ResultService(Database, Reports, Audit);
+            Analysis = new AnalysisService(Database, Reports, changes);
+            Runners = new RunnerService(Database, changes);
+            Jobs = new JobService(Database, Events, Metrics, Logging);
+            Jobs.Register(new RetentionJob(Database, Content, current.Retention, Logging));
+            Jobs.Register(new ImportJob(Database, Content, Reports, Events));
+            Jobs.Register(new ExportJob(Database, Content, Reports));
+            Transfer = new TransferService(Database, Content, Contents, Jobs, Audit, current.Rest);
+            Router = new ExecutorRouter(current.Runs, options.Executors.Select(create => create(this)).ToList());
+            Scheduler = new RunScheduler(Database, Content, Reports, Catalog, Router, current.Runs, Events, Metrics, Logging);
+            Runs = new RunService(Database, Subjects, Catalog, Profiles, Reports, Router, Scheduler, current, Audit, Events);
+        }
+
+        /// <summary>
+        /// Whether pages from an origin may call the server.
+        /// </summary>
+        /// <param name="origin">Origin header.</param>
+        /// <returns>True when allowed.</returns>
+        public bool IsOriginAllowed(string origin)
+        {
+            Require.NotNull(origin, nameof(origin));
+            return Settings.Current.Rest.CorsOrigins.Any(o => o == "*" || String.Equals(o.TrimEnd('/'), origin, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Start background work.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task StartAsync(CancellationToken token = default)
+        {
+            await Catalog.SeedAsync(token).ConfigureAwait(false);
+            await Profiles.SeedAsync(token).ConfigureAwait(false);
+            History.Start();
+            Jobs.Start();
+            await Scheduler.StartAsync(token).ConfigureAwait(false);
+            _Sweeping = Task.Run(SweepAsync, CancellationToken.None);
+        }
+
+        /// <summary>
+        /// Stop background work after storing what is queued.
+        /// </summary>
+        /// <returns>Task.</returns>
+        public async Task StopAsync()
+        {
+            await _Stop.CancelAsync().ConfigureAwait(false);
+            await _Sweeping.ConfigureAwait(false);
+            await Scheduler.StopAsync().ConfigureAwait(false);
+            await Jobs.StopAsync().ConfigureAwait(false);
+            await History.StopAsync().ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public async ValueTask DisposeAsync()
+        {
+            _Transport.Dispose();
+            await Database.DisposeAsync().ConfigureAwait(false);
+            _Stop.Dispose();
+            Metrics.Dispose();
+            await Logging.DisposeAsync().ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Pass changed settings to parts that keep their own copy.
+        /// </summary>
+        public void ApplySettings()
+        {
+            Logging.Settings.MinimumSeverity = LogFactory.Level(Settings.Current.Logging.Level);
+        }
+
+        /// <summary>
+        /// Check whether the server can take work.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Status <c>ready</c> or <c>notReady</c> with each check.</returns>
+        public async Task<HealthResponse> CheckAsync(CancellationToken token = default)
+        {
+            HealthResponse ret = new HealthResponse();
+            ret.Checks["database"] = await Database.PingAsync(token).ConfigureAwait(false) ? "ok" : ErrorCodes.DatabaseUnavailable;
+            ret.Checks["server"] = IsStopping ? ErrorCodes.ShuttingDown : "ok";
+            ret.Status = ret.Checks.Values.All(v => v == "ok") ? "ready" : "notReady";
+            return ret;
+        }
+
+        /// <summary>
+        /// Describe the server.
+        /// </summary>
+        /// <param name="server">Server.</param>
+        /// <param name="caller">Caller.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Server info.</returns>
+        public async Task<ServerInfo> InfoAsync(WaffleServer server, Caller caller, CancellationToken token = default)
+        {
+            Require.NotNull(server, nameof(server));
+            Require.NotNull(caller, nameof(caller));
+            ContentSettings content = Settings.Current.Content;
+            long stored = await Database.Payloads.StoredBytesAsync(token).ConfigureAwait(false);
+            return new ServerInfo
+            {
+                Product = "Waffle",
+                Version = server.Version,
+                Commit = server.Commit,
+                Runtime = RuntimeInformation.FrameworkDescription,
+                OperatingSystem = RuntimeInformation.OSDescription,
+                InstanceId = Events.InstanceId,
+                StartedUtc = server.StartedUtc,
+                DatabaseType = ServerJson.EnumText(Database.Type),
+                SchemaVersion = Database.SchemaVersion,
+                ServerExecutorAvailable = Router.ServerAvailable,
+                DevelopmentKeys = Protector.UsesDevelopmentKey,
+                ActiveRuns = (int)await Database.Runs.CountAsync(caller.Scope, RunStates.Active, token).ConfigureAwait(false),
+                QueuedRuns = (int)await Database.Runs.CountAsync(caller.Scope, RunStates.Waiting, token).ConfigureAwait(false),
+                ContentBytes = caller.IsSystemAdministrator ? stored : 0,
+                ContentLimitBytes = content.LimitBytes,
+                ContentWarning = stored > content.LimitBytes / 100 * content.WarnPercent,
+                MaxPageSize = Core.Requests.EnumerationQuery.MaxPageSize
+            };
+        }
+
+        private async Task SweepAsync()
+        {
+            while (!_Stop.IsCancellationRequested)
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(Settings.Current.Retention.SweepMinutes), _Stop.Token).ConfigureAwait(false);
+                    await Jobs.EnqueueAsync(new Job { Kind = "retention", PurposeKey = "retention" }, _Stop.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (_Stop.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception e)
+                {
+                    // The next sweep tries again.
+                    Logging.Error("[Retention] " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Take no more work.
+        /// </summary>
+        public void BeginStop()
+        {
+            _Stopping = true;
+        }
+    }
+}
