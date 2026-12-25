@@ -117,7 +117,7 @@ namespace Waffle.Cli.Commands
             string? once = a.GetString("--token") ?? env.GetEnvironmentVariable("WAFFLE_RUNNER_TOKEN");
             if (String.IsNullOrWhiteSpace(once)) throw new CliUsageException("--token <token> is required. The server shows it when you add a runner. WAFFLE_RUNNER_TOKEN works too.");
             once = once.Trim();
-            if (once.Length < 16 || once.Length > 4096 || once.Any(c => c <= ' ' || c > '~')) throw new CliUsageException("The token is not complete. Copy it again from the server.");
+            if (once.Length > 512 || once.Any(c => c <= ' ' || c > '~')) throw new CliUsageException("The token is not complete. Copy it again from the server.");
             string name = a.GetString("--name") ?? Environment.MachineName;
             if (name.Trim().Length < 1 || name.Length > 128 || name.Any(Char.IsControl)) throw new CliUsageException("--name must have 1 to 128 characters.");
             List<string>? labels = Labels(a);

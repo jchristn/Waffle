@@ -1,5 +1,7 @@
 namespace Waffle.Runner.Protocol
 {
+    using System.Collections.Generic;
+
     /// <summary>
     /// Error codes of the runner protocol. A newer server or runner can send other codes.
     /// </summary>
@@ -159,5 +161,18 @@ namespace Waffle.Runner.Protocol
         /// An unexpected error. The runner log has the details.
         /// </summary>
         public const string InternalError = "internalError";
+
+        /// <summary>
+        /// Every code of this version.
+        /// </summary>
+        public static IReadOnlyList<string> All { get; } = new List<string>
+        {
+            InvalidMessage, UnknownType, MessageTooLarge, HandshakeRequired, HandshakeTimeout, VersionMismatch,
+            CredentialInvalid, CredentialRevoked, TokenInvalid, AtCapacity, Stopping, StaleLease,
+            AlreadyFinished, UnknownRun, Unsupported, EndpointNotAllowed, KeyNotAllowed, KeyMissing,
+            HarnessNotAllowed, CommandNotAllowed, PackNotAllowed, PackChanged, PolicyUnreadable, InvalidConfiguration,
+            SubjectFailed, Timeout, TimeLimit, TooManyRestarts, LeaseLost, Busy,
+            InternalError
+        };
     }
 }

@@ -116,7 +116,11 @@ namespace Waffle.Runner.Spool
                 string json = RunnerProtocol.Serialize(message);
                 if (message is not RunnerTelemetryBatch) json = _Secrets.ScrubJson(json);
 
-                if (_Active == null || _Segments[_ActiveFirst] >= _SegmentBytes) StartSegment(message.Sequence);
+                if (_Active == null || _Segments[_ActiveFirst] >= _SegmentBytes)
+                {
+                    try { StartSegment(message.Sequence); }
+                    catch (UnauthorizedAccessException ex) { throw new IOException("Could not write to " + _Folder + ": " + ex.Message, ex); }
+                }
                 byte[] line = Encoding.UTF8.GetBytes(Header(message.Sequence, json) + json + "\n");
                 int header = Encoding.UTF8.GetByteCount(Header(message.Sequence, json));
                 long offset = _Segments[_ActiveFirst];

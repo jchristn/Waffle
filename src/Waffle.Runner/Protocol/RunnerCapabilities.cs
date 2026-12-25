@@ -1,5 +1,7 @@
 namespace Waffle.Runner.Protocol
 {
+    using System.Collections.Generic;
+
     /// <summary>
     /// Capability flags in the handshake.
     /// </summary>
@@ -49,5 +51,14 @@ namespace Waffle.Runner.Protocol
         /// After a restart the runner continues a run from its journal. Without it, the run starts over.
         /// </summary>
         public const string Resume = "resume";
+
+        /// <summary>
+        /// Every capability of this version.
+        /// </summary>
+        public static IReadOnlyList<string> All { get; } = new List<string>
+        {
+            Api, Harness, Command, Packs, Performance, Profiles,
+            Suites, Judge, Resume
+        };
     }
 }

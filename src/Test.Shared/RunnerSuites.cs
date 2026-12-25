@@ -17,6 +17,8 @@ namespace Test.Shared
         {
             return new List<TestSuiteDescriptor>
             {
+                RunnerProtocolTests.Suite(),
+                RunnerSpoolTests.Suite(),
                 RunnerAgentTests.Suite()
             };
         }
