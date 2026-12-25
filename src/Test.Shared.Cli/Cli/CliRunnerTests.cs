@@ -39,6 +39,7 @@ namespace Test.Shared.Cli
                 new TestCaseDescriptor(_Suite, "Enroll", "Enroll stores the credential, prints no secret and is not repeated by accident", EnrollAsync),
                 new TestCaseDescriptor(_Suite, "EnrollInsecure", "Enroll refuses http to another computer unless allowed", EnrollInsecureAsync),
                 new TestCaseDescriptor(_Suite, "AllowDeny", "Allow and deny edit the policy of every kind", AllowDenyAsync),
+                new TestCaseDescriptor(_Suite, "AllowPack", "Allowing a pack shows its commands plainly, and an invalid pack is refused", AllowPackAsync),
                 new TestCaseDescriptor(_Suite, "AllowErrors", "Mistakes in allow and deny change nothing", AllowErrorsAsync),
                 new TestCaseDescriptor(_Suite, "Status", "Status as text and JSON, enrolled or not", StatusAsync),
                 new TestCaseDescriptor(_Suite, "DryRun", "A dry run shows the service file, writes nothing and copies no keys", DryRunAsync),
@@ -160,6 +161,25 @@ namespace Test.Shared.Cli
                 }
                 p = store.Load();
                 CliHarness.Assert(p.Harnesses.Count + p.Commands.Count + p.Packs.Count + p.Keys.Count + p.Endpoints.Count == 0, "everything is denied");
+            });
+        }
+
+        private static Task AllowPackAsync(CancellationToken ct)
+        {
+            return InFolderAsync(async (dir, run) =>
+            {
+                RunnerPolicyStore store = new RunnerPolicyStore(Path.Combine(dir, "runner"));
+                string file = Path.Combine(dir, "pack");
+                new Test.Shared.Packs.PackBuilder().Task("t", "{'type':'command','commands':[" + Test.Shared.Packs.PackBuilder.Sh("echo one@").Replace("@", "\\u001b[2J\\u202e", StringComparison.Ordinal) + "]}").Save(file);
+                CliRunResult allowed = await run(new string[] { "allow", "pack", "./pack" }).ConfigureAwait(false);
+                CliHarness.ExpectExit(allowed, 0);
+                CliHarness.Assert(allowed.Stdout.Contains("echo one\\u001b[2J\\u202e", StringComparison.Ordinal) && !allowed.Stdout.Contains('\u001b') && !allowed.Stdout.Contains('\u202e'), "the commands are shown plainly: " + allowed.Stdout);
+                string rule = store.Load().Packs.Single().Sha256;
+                string manifest = Directory.EnumerateFiles(file, "*.json", SearchOption.AllDirectories).OrderBy(n => n.Length).First();
+                File.WriteAllText(manifest, "{ damaged");
+                CliRunResult refused = await run(new string[] { "allow", "pack", "./pack" }).ConfigureAwait(false);
+                CliHarness.Assert(refused.ExitCode != 0 && refused.Stderr.StartsWith("Error: ", StringComparison.Ordinal), "an invalid pack: " + refused.ExitCode + " " + refused.Stderr);
+                CliHarness.Assert(store.Load().Packs.Single().Sha256 == rule, "the policy did not change");
             });
         }
 

@@ -2,6 +2,7 @@ namespace Waffle.Cli.Commands
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Threading;
@@ -118,10 +119,11 @@ namespace Waffle.Cli.Commands
                 + (commands.Count < 1 ? " It runs no commands." : " It runs these commands as you:" + String.Concat(commands.Select(c => Environment.NewLine + "  " + Plain(c))));
         }
 
-        // A pack from elsewhere must not move the cursor of the person who reads what it does.
+        // A pack from elsewhere must not move the cursor of the person who reads what it does, or show its text in another
+        // order. Such characters are written as their numbers.
         private static string Plain(string text)
         {
-            return String.Concat(text.Select(c => Char.IsControl(c) ? ' ' : c));
+            return String.Concat(text.Select(c => Char.IsControl(c) || Char.GetUnicodeCategory(c) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator ? "\\u" + ((int)c).ToString("x4", CultureInfo.InvariantCulture) : c.ToString()));
         }
 
         private static string DenyPack(CliEnvironment env, RunnerPolicy policy, string name)
