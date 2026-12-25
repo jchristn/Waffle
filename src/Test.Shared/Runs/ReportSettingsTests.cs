@@ -225,7 +225,33 @@ namespace Test.Shared.Runs
             })
                 CoreAssert.True(m.Value[0] != null && Math.Abs(m.Value[0]!.Value - m.Value[1]!.Value) < 1e-12, m.Key + ": " + m.Value[0] + " and " + m.Value[1]);
             CoreAssert.True(new CalibrationItem { Weight = -1 }.Weight == 0, "weights are clamped");
+
+            // The scorer: repeating the trials of one case changes nothing.
+            double once = Brier(1, 1) ?? Double.NaN;
+            CoreAssert.True(Math.Abs(once - Brier(4, 1)!.Value) < 1e-12, "four trials of one case weigh as much as one: " + once + " and " + Brier(4, 1));
+            CoreAssert.True(Math.Abs(once - Brier(3, 3)!.Value) < 1e-12, "even trials");
             return Task.CompletedTask;
+        }
+
+        private static double? Brier(int sureTrials, int unsureTrials)
+        {
+            ScoringInput input = new ScoringInput();
+            input.Settings.BootstrapResamples = 100;
+            input.Cases.Add(Answered("c1", sureTrials, 0.9, true));
+            input.Cases.Add(Answered("c2", unsureTrials, 0.7, false));
+            return ReportScorer.Score(input).Dimensions.Single().SubDimensions.Single().Calibration!.Brier;
+        }
+
+        private static CaseResult Answered(string id, int trials, double confidence, bool right)
+        {
+            CaseResult c = new CaseResult { CaseId = id, Template = "calibration.t", Dimension = "calibration", SubDimension = "calibration.s", Status = "graded" };
+            for (int i = 1; i <= trials; i++)
+            {
+                TrialResult t = new TrialResult { Trial = i, Status = TrialStatusEnum.Graded, Score = right ? 1 : 0 };
+                t.Checks.Add(new Waffle.Graders.CheckResult { Id = "answer", Required = true, Answered = true, Confidence = confidence, Status = right ? Waffle.Graders.CheckStatusEnum.Passed : Waffle.Graders.CheckStatusEnum.Failed });
+                c.Trials.Add(t);
+            }
+            return c;
         }
 
         private static Task GuardsAsync(CancellationToken token)

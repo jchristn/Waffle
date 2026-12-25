@@ -99,6 +99,18 @@ namespace Test.Shared.Runs
             });
             EvaluationReport r = await RunFixture.RunAsync(RunFixture.Request(s, "\"behavior\":{\"variants\":6,\"concurrency\":2,\"templates\":{\"writing.a\":{\"concurrency\":1},\"writing.b\":{\"enabled\":false}}}"), token).ConfigureAwait(false);
             CoreAssert.True(r.Complete && RunFixture.Trials(r, "writing.a").All(t => t.Status == TrialStatusEnum.Graded), "all trials graded: " + r.IncompleteReason);
+
+            // The same between a template and its dimension: queued writing.a trials must not hold the places of writing.
+            TaskCompletionSource second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            int b = 0;
+            s = new RecordingSubject(async (q, t) =>
+            {
+                if (RecordingSubject.TemplateOf(q) == "writing.a") await second.Task.WaitAsync(TimeSpan.FromSeconds(20), t).ConfigureAwait(false);
+                else if (RecordingSubject.TemplateOf(q) == "writing.b" && Interlocked.Increment(ref b) == 6) second.TrySetResult();
+                return RecordingSubject.Red();
+            });
+            r = await RunFixture.RunAsync(RunFixture.Request(s, "\"behavior\":{\"variants\":6,\"concurrency\":20,\"dimensions\":{\"writing\":{\"concurrency\":2}},\"templates\":{\"writing.a\":{\"concurrency\":1}}}"), token).ConfigureAwait(false);
+            CoreAssert.True(r.Complete && RunFixture.Trials(r, "writing.a").All(t => t.Status == TrialStatusEnum.Graded), "the template does not hold its dimension's places: " + r.IncompleteReason);
         }
 
         private static async Task NoDeadlockAsync(CancellationToken token)
