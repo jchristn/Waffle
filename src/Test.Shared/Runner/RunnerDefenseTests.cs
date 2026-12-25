@@ -390,7 +390,7 @@ namespace Test.Shared.Runner
             {
                 string key = "1:trial:a case/with \u00e9 and spaces#0";
                 StringBuilder large = new StringBuilder();
-                for (int i = 0; i < 90000; i++) large.Append(Waffle.Hashing.Fnv1a.Hex64(i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                for (int i = 0; i < 200000; i++) large.Append(Waffle.Hashing.Fnv1a.Hex64(i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 using (RunnerSpool spool = Open(folder))
                 using (RunnerRecordWriter writer = Writer(spool, 1))
                 {
@@ -442,7 +442,7 @@ namespace Test.Shared.Runner
                     CoreAssert.Equal("PRIVATE answer", records[0].Data!.Value.GetProperty("finalText").GetString(), "content");
                     RunnerTelemetrySink other = new RunnerTelemetrySink(writer, 2);
                     await other.WriteAsync(new TelemetryRecord[] { trial }, ct).ConfigureAwait(false);
-                    CoreAssert.Equal(3, (int)writer.Records, "a run that started over sends its own");
+                    CoreAssert.Equal(3, (int)writer.Records, "another attempt sends its own");
                     await Packs.PackAssert.ThrowsAsync<ArgumentNullException>(() => sink.WriteAsync(null!, ct), "null").ConfigureAwait(false);
                     await Packs.PackAssert.ThrowsAsync<OperationCanceledException>(() => sink.WriteAsync(new TelemetryRecord[] { trial }, new CancellationToken(true)), "cancelled").ConfigureAwait(false);
                 }
@@ -452,6 +452,10 @@ namespace Test.Shared.Runner
                     await new RunnerTelemetrySink(writer, 1).WriteAsync(new TelemetryRecord[] { turn, trial }, ct).ConfigureAwait(false);
                     writer.Flush();
                     string text = spool.ReadAfter(0)!;
+                    RunnerRunContext context = new RunnerRunContext { Offer = RunnerFixture.Offer("r1"), Attempt = 3, Limits = new RunnerRunLimits { TelemetryLevel = RunnerTelemetryLevelEnum.Standard } };
+                    context.Offer.CaptureContent = false;
+                    TelemetryOptions options = EvaluatorRunnerExecutor.Telemetry(context, new string[] { "a-secret" });
+                    CoreAssert.Equal("Standard False 2 a-secret", options.Level + " " + options.CaptureContent + " " + options.Part + " " + options.SecretValues.Single(), "options of the library");
                     CoreAssert.True(!text.Contains("PRIVATE", StringComparison.Ordinal), "content without capture: " + text);
                     System.Text.Json.JsonElement data = ((RunnerTelemetryBatch)RunnerProtocol.Deserialize(text)).Records[0].Data!.Value;
                     CoreAssert.Equal(3, data.GetProperty("missing").EnumerateObject().Count(), "the fields that are missing: " + data.GetProperty("missing"));
@@ -461,7 +465,7 @@ namespace Test.Shared.Runner
                 }
                 CoreAssert.Throws<ArgumentNullException>(() => new RunnerTelemetrySink(null!, 1), "null writer");
                 using (RunnerSpool spool = Open(Path.Combine(folder, "none")))
-                using (RunnerRecordWriter writer = Writer(spool, 1)) CoreAssert.Throws<ArgumentOutOfRangeException>(() => new RunnerTelemetrySink(writer, 0), "start 0");
+                using (RunnerRecordWriter writer = Writer(spool, 1)) CoreAssert.Throws<ArgumentOutOfRangeException>(() => new RunnerTelemetrySink(writer, 0), "attempt 0");
             });
         }
     }

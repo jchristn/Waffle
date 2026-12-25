@@ -29,13 +29,13 @@ namespace Waffle.Runner.Execution
         /// Instantiate.
         /// </summary>
         /// <param name="records">Receives the records. Not null.</param>
-        /// <param name="start">Which start of the run the records belong to, at least 1. A run that starts over sends its records again.</param>
+        /// <param name="attempt">Attempt of the run, 1 to 1000000. Records of different attempts are different records.</param>
         /// <exception cref="ArgumentNullException">Records is null.</exception>
-        /// <exception cref="ArgumentOutOfRangeException">Start is out of range.</exception>
-        public RunnerTelemetrySink(IRunnerRecordWriter records, int start)
+        /// <exception cref="ArgumentOutOfRangeException">Attempt is out of range.</exception>
+        public RunnerTelemetrySink(IRunnerRecordWriter records, int attempt)
         {
             _Records = RunnerGuard.NotNull(records, nameof(records));
-            _Prefix = RunnerGuard.Range(start, 1, 1000000, nameof(start)).ToString(CultureInfo.InvariantCulture) + ":telemetry:";
+            _Prefix = RunnerGuard.Range(attempt, 1, 1000000, nameof(attempt)).ToString(CultureInfo.InvariantCulture) + ":telemetry:";
         }
 
         /// <inheritdoc />

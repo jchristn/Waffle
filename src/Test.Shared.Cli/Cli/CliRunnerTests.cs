@@ -9,9 +9,11 @@ namespace Test.Shared.Cli
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Runner;
+    using Test.Shared.Stub;
     using Test.Shared.Subjects;
     using Touchstone.Core;
     using Waffle.Cli;
+    using Waffle.Reporting;
     using Waffle.Runner.Agent;
     using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
@@ -41,6 +43,7 @@ namespace Test.Shared.Cli
                 new TestCaseDescriptor(_Suite, "Status", "Status as text and JSON, enrolled or not", StatusAsync),
                 new TestCaseDescriptor(_Suite, "DryRun", "A dry run shows the service file, writes nothing and copies no keys", DryRunAsync),
                 new TestCaseDescriptor(_Suite, "Killed", "The real process is killed during a run, starts again and finishes it", KilledAsync),
+                new TestCaseDescriptor(_Suite, "KilledResumes", "A real process that is killed twice continues with the same score and hash, repeats no finished trial and delivers each record once", KilledResumesAsync),
                 new TestCaseDescriptor(_Suite, "Terminated", "SIGTERM stops the real process cleanly and keeps the run", TerminatedAsync, null, noKill)
             });
         }
@@ -279,6 +282,77 @@ namespace Test.Shared.Cli
                     {
                         second.Kill();
                         await second.WaitForExitAsync(ct).ConfigureAwait(false);
+                    }
+                }
+            }
+        }
+
+        private static string Scores(EvaluationReport report)
+        {
+            return report.ConfigurationHash + " " + report.Overall.Score + "\n" + String.Join("\n", report.Cases.OrderBy(c => c.CaseId, StringComparer.Ordinal).Select(c => c.CaseId + " " + c.Score + " " + String.Join(",", c.Trials.Select(t => t.Status + ":" + t.Score))));
+        }
+
+        private static EvaluationReport Report(RunnerFixture f, string runId)
+        {
+            return JsonReportWriter.Deserialize(f.Server.Records(runId).Single(r => r.Kind == "report").Data!.Value.GetRawText());
+        }
+
+        private static List<string> Trials(RunnerFixture f, string runId)
+        {
+            return f.Server.Records(runId).Where(r => r.Kind == "trial").Select(r => r.Data!.Value.GetProperty("caseId").GetString() + "#" + r.Data!.Value.GetProperty("trial").GetInt32()).ToList();
+        }
+
+        private static async Task KilledResumesAsync(CancellationToken ct)
+        {
+            using (StubModelServer model = new StubModelServer(r => new StubReply { Content = r.LastUserText.Length % 3 == 0 ? "yes" : r.LastUserText, DelayMs = 60 }))
+            using (RunnerFixture f = new RunnerFixture())
+            {
+                RunnerRunOffer offer = RunnerFixture.Offer("r1");
+                offer.Subject.Endpoint = model.OpenAiEndpoint.AbsoluteUri;
+                offer.Subject.Model = "stub-model-a";
+                offer.Settings = new RunnerRunSettings { Dimensions = new List<string> { "output", "reasoning" }, Variants = 1, Trials = 2, Seed = 5, Concurrency = 2, MaxRetries = 0 };
+                int[] wanted = new int[] { 6, 20 };
+                foreach (int trials in wanted)
+                {
+                    int heartbeats = f.Server.Messages.OfType<RunnerHeartbeat>().Count();
+                    using (Process p = Start(f.Folder))
+                    {
+                        try
+                        {
+                            await RunnerFixture.UntilAsync(() => f.Server.Messages.OfType<RunnerHeartbeat>().Count() > heartbeats, "the process connects").ConfigureAwait(false);
+                            if (trials == wanted[0]) await f.SendAsync(offer).ConfigureAwait(false);
+                            await RunnerFixture.UntilAsync(() => Trials(f, "r1").Count >= trials, trials + " trials").ConfigureAwait(false);
+                        }
+                        finally
+                        {
+                            p.Kill();
+                            await p.WaitForExitAsync(ct).ConfigureAwait(false);
+                        }
+                    }
+                    CliHarness.Assert(f.Server.End("r1") == null, "the run was interrupted");
+                }
+                using (Process last = Start(f.Folder))
+                {
+                    try
+                    {
+                        RunnerRunCompleted end = await f.EndAsync("r1").ConfigureAwait(false);
+                        CliHarness.Assert(end.Outcome == RunnerRunOutcomeEnum.Completed && end.Attempt == 3 && end.TelemetryComplete, end.Outcome + " attempt " + end.Attempt + " " + end.Reason);
+                        int requests = model.Requests.Count;
+                        offer.RunId = "whole";
+                        await f.SendAsync(offer).ConfigureAwait(false);
+                        await f.EndAsync("whole").ConfigureAwait(false);
+                        int whole = model.Requests.Count - requests;
+                        CliHarness.Assert(Scores(Report(f, "r1")) == Scores(Report(f, "whole")), "the scores or the hash differ from an uninterrupted run");
+                        List<string> trials = Trials(f, "r1");
+                        CliHarness.Assert(trials.Distinct().Count() == trials.Count && trials.OrderBy(t => t, StringComparer.Ordinal).SequenceEqual(Trials(f, "whole").OrderBy(t => t, StringComparer.Ordinal)), "each record arrives once: " + trials.Count + ", " + trials.Distinct().Count());
+                        // Each kill interrupts at most two trials, and a trial of these suites has at most a few requests.
+                        CliHarness.Assert(requests >= whole && requests <= whole + 8, "requests: " + requests + " instead of " + whole);
+                        f.NoViolations();
+                    }
+                    finally
+                    {
+                        last.Kill();
+                        await last.WaitForExitAsync(ct).ConfigureAwait(false);
                     }
                 }
             }

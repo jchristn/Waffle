@@ -25,6 +25,7 @@ namespace Waffle.Runner.Execution
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
     using Waffle.Workspaces;
 
     /// <summary>
@@ -135,6 +136,27 @@ namespace Waffle.Runner.Execution
                 Reason = found.Valid ? found.Complete ? null : "Some tasks were not checked, because they need a judge." : "The pack has problems.",
                 Tasks = loaded.Manifest.Tasks.Count,
                 Problems = found.Problems.Select(p => Line(p.ToString())).Where(p => p.Length > 0).Take(200).ToList()
+            };
+        }
+
+        /// <summary>
+        /// Telemetry options of an attempt: never more than the limits and the offer allow, with ids that no other attempt uses.
+        /// </summary>
+        /// <param name="context">Context. Not null.</param>
+        /// <param name="secrets">Keys in use, which are removed from every record. Not null.</param>
+        /// <returns>Options.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static TelemetryOptions Telemetry(RunnerRunContext context, IEnumerable<string> secrets)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            ArgumentNullException.ThrowIfNull(secrets);
+            return new TelemetryOptions
+            {
+                Level = Enum.Parse<TelemetryLevelEnum>(context.Limits.TelemetryLevel.ToString()),
+                CaptureContent = context.Offer.CaptureContent,
+                SecretValues = new List<string>(secrets),
+                RedactEndpoint = context.Offer.Settings.RedactEndpoint,
+                Part = context.Attempt - 1
             };
         }
 
@@ -334,7 +356,8 @@ namespace Waffle.Runner.Execution
             {
                 request.Subject = subject;
                 request.Judge = judge;
-                // TELEMETRY: when EvaluationRequest has Telemetry and TelemetrySink, set both here, see docs/RUNNER.md.
+                // Connect the telemetry of the library here once EvaluationRequest has Telemetry and TelemetrySink:
+                // if (context.Records != null) { request.Telemetry = Telemetry(context, request.SecretValues); request.TelemetrySink = new RunnerTelemetrySink(context.Records, context.Attempt); }
                 EvaluationReport? report = null;
                 if (RunnerJournalFiles.HasLine(journals.TrialsPath))
                 {

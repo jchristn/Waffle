@@ -42,6 +42,7 @@ namespace Waffle.Runner.Execution
         /// <inheritdoc />
         public Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(request);
             return _Command.SendAsync(request, token);
         }
 

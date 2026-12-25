@@ -101,6 +101,9 @@ waffle runner allow harness claude-code
 waffle runner allow harness codex --harness-path /opt/codex --harness-clean-env --harness-env OPENAI_API_KEY=CODEX_KEY
 ```
 
+Someone who can start runs on the server can also write the tasks of the harness. Allowing one therefore lets them do on
+this computer what the harness can do. Allow it only when you trust them, or limit the harness with its own options.
+
 The options are those of `waffle run`. The server chooses the harness by name and the model. It cannot set the program,
 its arguments or its environment. A harness runs with your account in a temporary folder, but nothing stops it from
 reading other files you can read. Use a separate account or a virtual machine if that matters.

@@ -281,8 +281,10 @@ namespace Test.Shared.Runner
                     CoreAssert.Equal("Completed 2", end.Outcome + " " + most, "most requests at a time");
                 }
                 // A long run ends at the owner's limit even though the profile allows days.
+                await f.StopAsync().ConfigureAwait(false);
                 f.Timings.MinuteLength = TimeSpan.FromMilliseconds(300);
                 f.Policy(p => p.MaxRunMinutes = 1);
+                await f.StartAsync().ConfigureAwait(false);
                 RunnerRunOffer longer = Offer("long", model);
                 longer.Profile = Json("{\"schemaVersion\":\"1.0\",\"name\":\"x\",\"defaults\":{\"trials\":50,\"runTimeoutSeconds\":604800}}");
                 await f.SendAsync(longer).ConfigureAwait(false);
@@ -328,7 +330,7 @@ namespace Test.Shared.Runner
                 CoreAssert.True(f.Server.End("r1") == null, "interrupted");
                 await f.StartAsync().ConfigureAwait(false);
                 RunnerRunCompleted end = await f.EndAsync("r1").ConfigureAwait(false);
-                CoreAssert.Equal("Completed 2 True", end.Outcome + " " + end.Attempt + " " + end.TelemetryComplete, "end: " + end.Reason);
+                CoreAssert.Equal("Completed 2 True True", end.Outcome + " " + end.Attempt + " " + end.TelemetryComplete + " " + end.HasReport, "end: " + end.Reason + "; log: " + String.Join(" | ", f.Log.Lines) + "; kinds " + String.Join(",", f.Server.Records("r1").Select(r => r.Attempt + r.Kind)));
                 CoreAssert.Equal(Scores(Report(f, "whole")), Scores(Report(f, "r1")), "hash and scores");
                 List<string> trials = TrialKeys(f, "r1");
                 CoreAssert.Equal(Report(f, "r1").Cases.Sum(c => c.Trials.Count) + " " + trials.Count, trials.Distinct().Count() + " " + trials.Count, "one record for each trial");
