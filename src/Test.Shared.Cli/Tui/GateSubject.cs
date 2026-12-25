@@ -13,6 +13,7 @@ namespace Test.Shared.Tui
     {
         private readonly TaskCompletionSource<bool> _Gate;
         private int _Calls = 0;
+        private int _Free = 0;
 
         /// <inheritdoc />
         public SubjectInfo Info { get; } = new SubjectInfo();
@@ -43,9 +44,13 @@ namespace Test.Shared.Tui
         }
 
         /// <summary>
-        /// Requests answered before the gate matters. Default 0.
+        /// Requests answered before the gate matters. Default 0, minimum 0.
         /// </summary>
-        public int Free { get; set; } = 0;
+        public int Free
+        {
+            get { return _Free; }
+            set { _Free = Math.Max(0, value); }
+        }
 
         /// <inheritdoc />
         public async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)

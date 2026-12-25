@@ -2,6 +2,7 @@ namespace Test.Shared.Configuration
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Text.Json;
@@ -9,6 +10,7 @@ namespace Test.Shared.Configuration
     using System.Threading.Tasks;
     using Test.Shared.Core;
     using Touchstone.Core;
+    using Waffle;
     using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Reporting;
@@ -45,6 +47,7 @@ namespace Test.Shared.Configuration
                 Case("ResolvedTable", "Rows hold the value, its origin and what it replaces, and the narrowest row is found", ResolvedTable),
                 Case("Shipped", "Every shipped profile parses, has its file's name and a description, and matches the schema", Shipped),
                 Case("ShippedDepths", "The quick, standard and thorough profiles equal the depths of the same name", ShippedDepths),
+                new TestCaseDescriptor(_Suite, "Documentation", "docs/RUN_PROFILES.md has every setting with its range, default and scopes, and its example plans", DocumentationAsync),
                 Case("SchemaMatchesCatalog", "The JSON schema lists the same settings, places, ranges and choices as the catalog", SchemaMatchesCatalog),
                 new TestCaseDescriptor(_Suite, "Files", "Profile files are read, and a missing or invalid file is a configuration error", FilesAsync)
             });
@@ -550,6 +553,29 @@ namespace Test.Shared.Configuration
                 return ex;
             }
             throw new InvalidOperationException(what + ": expected WaffleConfigurationException.");
+        }
+
+        private static async Task DocumentationAsync(CancellationToken token)
+        {
+            string text = File.ReadAllText(Path.Combine(RepoPaths.FindRoot()!, "docs", "RUN_PROFILES.md")).Replace("\r", "", StringComparison.Ordinal);
+            List<string> rows = text.Split('\n').Where(l => l.StartsWith("| `", StringComparison.Ordinal)).ToList();
+            CultureInfo c = CultureInfo.InvariantCulture;
+            foreach (RunSettingDescriptor d in RunSettingCatalog.All)
+            {
+                string[] cells = rows.Single(r => r.StartsWith("| `" + d.Name + "` |", StringComparison.Ordinal)).Split('|').Select(x => x.Trim()).ToArray();
+                string values = d.AllowedValues.Count > 0 ? String.Join(", ", d.AllowedValues.Select(v => "`" + v + "`")) : d.Type == SettingValueTypeEnum.Boolean ? "true or false" : d.Minimum == null ? "text"
+                    : d.Minimum == Int32.MinValue ? "any whole number" : (d.Type == SettingValueTypeEnum.IntegerList ? "list of " : "") + d.Minimum.Value.ToString("0", c) + " to " + d.Maximum!.Value.ToString("0", c);
+                CoreAssert.Equal(values, cells[2], d.Name + " values");
+                CoreAssert.Equal(d.DefaultText ?? "none", cells[3], d.Name + " default");
+                CoreAssert.Equal(d.Steps.Count == 4 ? "all" : String.Join(", ", d.Steps.Select(RunProfileResolver.StepName)), cells[4], d.Name + " steps");
+                CoreAssert.Equal(String.Join(", ", d.Scopes.Select(ResolvedSettingTable.ScopeName)), cells[5], d.Name + " scopes");
+                CoreAssert.Equal(d.AffectsResults ? "yes" : "no", cells[6], d.Name + " result");
+                CoreAssert.Equal(d.Description, cells[7], d.Name + " description");
+            }
+            int start = text.IndexOf("```json\n", StringComparison.Ordinal) + 8;
+            RunProfile example = RunProfileJson.Parse(text.Substring(start, text.IndexOf("```", start, StringComparison.Ordinal) - start));
+            EvaluationPlan plan = await new WaffleEvaluator().PlanAsync(new EvaluationRequest { Profile = example }, token).ConfigureAwait(false);
+            CoreAssert.True(plan.ApplicableCases > 0, "the example plans cases");
         }
     }
 }

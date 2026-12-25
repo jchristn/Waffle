@@ -110,6 +110,9 @@ in ascending order, where compliance falls below `CapacityThreshold` (0.9).
 A template that names two `gridParameters` (for example context length and needle depth) gets a grid with the mean
 trial score per cell, ordered numerically where the values are numbers.
 
+With a different number of trials per case, each point and cell is the mean of its case means, so a case with more
+trials does not weigh more.
+
 ## Calibration metrics
 
 Items are calibration checks where the model answered (not UNKNOWN) and stated a confidence `c` in 0..1; `y` is 1

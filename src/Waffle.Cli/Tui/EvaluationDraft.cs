@@ -15,6 +15,8 @@ namespace Waffle.Cli.Tui
     /// </summary>
     public class EvaluationDraft
     {
+        private string _RunProfileName = "";
+
         /// <summary>
         /// api, harness or command. Default api.
         /// </summary>
@@ -126,9 +128,14 @@ namespace Waffle.Cli.Tui
         public int? Seed { get; set; } = null;
 
         /// <summary>
-        /// File or name of the run profile, as typed, or empty for none.
+        /// File or name of the run profile, as typed, or empty for none. Default empty. Not null.
         /// </summary>
-        public string RunProfileName { get; set; } = "";
+        /// <exception cref="ArgumentNullException">Value is null.</exception>
+        public string RunProfileName
+        {
+            get { return _RunProfileName; }
+            set { _RunProfileName = value ?? throw new ArgumentNullException(nameof(RunProfileName)); }
+        }
 
         /// <summary>
         /// The loaded run profile, or null. With one, the depth and the concurrency of the draft are not used, and the

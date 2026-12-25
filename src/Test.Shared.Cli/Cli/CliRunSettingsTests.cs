@@ -322,6 +322,13 @@ namespace Test.Shared.Cli
             string journal = await InterruptAsync(dir, 3, token, "--api-key", "sk-hidden-1", "--header", "X-Key: hidden-2", "--label", "about sk-hidden-1").ConfigureAwait(false);
             string text = await File.ReadAllTextAsync(journal, token).ConfigureAwait(false);
             CliHarness.Assert(!text.Contains("hidden", StringComparison.Ordinal), "no secret in the journal");
+            // The secret options are left out even when nobody listed their values.
+            using (FileRunJournal unused = new FileRunJournal(Path.Combine(dir, "unused.jsonl")))
+            {
+                JournalFiles.Store(new CliEnvironment { ConfigDirectory = dir }, unused, RunOptionsMapper.ParseRun(new[] { "--model", "m", "--api-key", "k-9", "--header", "A: b-9" }), "m", new List<string>(), new Dictionary<string, string>());
+                string stored = String.Join(" ", unused.HostData.Values);
+                CliHarness.Assert(!stored.Contains("k-9", StringComparison.Ordinal) && !stored.Contains("b-9", StringComparison.Ordinal) && unused.HostData[JournalFiles.LeftOutKey] == "--api-key,--header", stored);
+            }
             CliRunResult missing = await InAsync(dir, new CliSubjectSource(), token, "resume", journal).ConfigureAwait(false);
             CliHarness.ExpectExit(missing, 2);
             Has(missing.Stderr, "--api-key", "--header", "--label");
@@ -333,7 +340,7 @@ namespace Test.Shared.Cli
         private static async Task ResumeChangedAsync(CancellationToken token)
         {
             string dir = await SmallAsync(token).ConfigureAwait(false);
-            string journal = await InterruptAsync(dir, 3, token).ConfigureAwait(false);
+            string journal = await InterruptAsync(dir, 3, token, "--label", "first").ConfigureAwait(false);
             EchoSubject s = new EchoSubject("m");
             CliRunResult r = await InAsync(dir, new CliSubjectSource { Subject = s }, token, "resume", journal, "--trials", "4", "--temperature", "0.5").ConfigureAwait(false);
             CliHarness.ExpectExit(r, 2);
@@ -347,7 +354,9 @@ namespace Test.Shared.Cli
             r = await InAsync(dir, new CliSubjectSource(), token, "resume", journal, "--max-requests", "4").ConfigureAwait(false);
             CliHarness.ExpectExit(r, 3);
             CliHarness.Assert(File.Exists(journal), "an incomplete run keeps its journal");
-            CliHarness.ExpectExit(await InAsync(dir, new CliSubjectSource(), token, "resume", journal, "--concurrency", "8", "--max-requests", "1000").ConfigureAwait(false), 0);
+            r = await InAsync(dir, new CliSubjectSource(), token, "resume", journal, "--concurrency", "8", "--max-requests", "1000", "--label", "second").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, 0);
+            CliHarness.Assert(JsonReportWriter.Deserialize(r.Stdout).Settings.Label == "second", "an option given now replaces the stored one");
         }
 
         private static async Task ResumeListAsync(CancellationToken token)

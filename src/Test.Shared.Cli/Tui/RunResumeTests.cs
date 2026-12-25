@@ -168,6 +168,15 @@ namespace Test.Shared.Tui
         public static Task DraftRunProfile(CancellationToken token)
         {
             EvaluationDraft d = Small("m", 5);
+            try
+            {
+                d.RunProfileName = null!;
+                throw new InvalidOperationException("A null run profile name must be refused.");
+            }
+            catch (ArgumentNullException)
+            {
+                TuiAssert.True(d.RunProfileName == "small", "The name stays.");
+            }
             TuiAssert.True(!RunProfileJson.HasValues(WithoutSeed(d.ToRequest())) && !d.ToRequest().DimensionsGiven, "The profile alone decides.");
             TuiAssert.True(!d.ToArguments(null).Has("--depth") && !d.ToArguments(null).Has("--dimensions") && d.ToArguments(null).GetString("--run-profile") == "small", "Arguments with a profile.");
             d.Selection = new List<string> { "code", "-code.sql" };

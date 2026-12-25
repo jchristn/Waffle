@@ -28,14 +28,18 @@ options are checked against the ranges listed below; a value out of range exits 
 10. [judge calibrate](#judge-calibrate)
 11. [view and tui](#view-and-tui)
 12. [profile](#profile)
-13. [Files and environment variables](#files-and-environment-variables)
-14. [Examples](#examples)
+13. [resume](#resume)
+14. [run-profile](#run-profile)
+15. [Files and environment variables](#files-and-environment-variables)
+16. [Examples](#examples)
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
 | `waffle run` | Evaluate a subject. Writes the JSON report to stdout (or `--output`), progress to stderr. |
+| `waffle resume [<journal>]` | Continue an interrupted run from its journal; without one, list the unfinished runs. |
+| `waffle run-profile list\|show\|validate\|resolve` | Run profiles: settings files for `waffle run --run-profile`. |
 | `waffle list dimensions` | Dimensions, sub-dimensions, presets, and which access kinds each needs. |
 | `waffle list cases [--dimensions ...]` | Case templates with their graders and access needs. |
 | `waffle list harnesses` | Built-in harness adapters and whether each executable is found on PATH. |
@@ -57,7 +61,7 @@ options are checked against the ranges listed below; a value out of range exits 
 | 0 | Run complete; no `--fail-under` threshold missed; `compare` found no regression. |
 | 1 | Error (including a report, profile or calibration file that does not exist), a `--fail-under` threshold missed, or a regression found by `compare`. |
 | 2 | Unknown command or bad usage. The error, the command's usage line and a pointer to `--help` go to stderr. |
-| 3 | Incomplete run: too many errors or a budget cap reached. Reports are still written. |
+| 3 | Incomplete run: too many errors, or a budget cap or time limit reached. Reports are still written. |
 | 130 | Canceled with Ctrl+C. A partial report is written and marked incomplete. |
 
 The first Ctrl+C cancels the run gracefully: trials in flight finish or stop, and the partial report is written. A
@@ -117,6 +121,23 @@ These options are shared by `run`, `check` and `profile save`.
 | `--max-tokens <n>` | provider default | Maximum output tokens per response, at least 1. |
 | `--reasoning-effort <level>` | provider default | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`, where the provider supports it. |
 | `--max-context <tokens>` | 32768, or detected | Upper bound for long-context cases, 1024 to 2000000. Longer cases are `NotApplicable`. When it is not given and the subject is an OpenAI-compatible endpoint on this machine (127.0.0.1, ::1 or localhost, for example Ollama), a real run asks the server for the model's context window (Ollama's `/api/show`) and uses it, printing the value on stderr; otherwise, and on every `--dry-run`, the limit is 32768. |
+
+### Run profile, time and journal
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--run-profile <file or name>` | none | Settings file, see [Run profiles](RUN_PROFILES.md). Options you give replace its run and step values; its values for a dimension, sub-dimension or template still apply. |
+| `--streaming off\|on\|auto` | `off` | Stream responses. `auto` streams where the provider supports it. |
+| `--attempt-timeout <seconds>` | `--timeout` | Limit for one request, 1 to 7200, for the subject and the judge. |
+| `--first-output-timeout <seconds>` | none | Limit until the first output of a streamed response, 1 to 7200. |
+| `--idle-timeout <seconds>` | none | Limit between two pieces of a streamed response, 1 to 7200. |
+| `--trial-timeout <seconds>` | none | Limit for one trial, 1 to 86400. Waiting for a place does not count. |
+| `--on-trial-timeout error\|fail` | `error` | Count a trial that reaches its limit as an error, or as failed. |
+| `--run-timeout <seconds>` | none | Limit for the whole run, 1 to 604800. The run stops and is incomplete (exit 3). |
+| `--pause <ms>` | `0` | Pause between trials, 0 to 600000. |
+| `--journal <file>` | a file in the configuration folder | Journal for [resume](#resume). A file you name is kept after the run. |
+| `--no-journal` | off | Keep no journal; an interrupted run cannot be resumed. |
+| `--tag <name=value>` | none | A name and value kept in the report, repeatable. |
 
 ### Limits and budget
 
@@ -323,11 +344,48 @@ on save, with a note. Use a profile with `run --profile <name>` or `check --prof
 command line override the profile. Names may contain letters, digits, dots, dashes and underscores. `profile save`
 over an existing name replaces it and says so; `profile list` with no profiles says where it looked.
 
+## resume
+
+```
+waffle resume [<journal>] [options that differ from the first run]
+```
+
+Every run keeps a journal: its plan, each finished trial and each request's usage. When a run is canceled, crashes or
+reaches a limit, `waffle resume` continues it. Finished trials are not sent again, earlier usage counts toward the
+limits, and the scores are those of an uninterrupted run. A trial that was under way starts again.
+
+```bash
+waffle resume                                     # list the unfinished runs
+waffle resume 20261225-182936-m-04ce717e          # by name, or by path
+waffle resume run.jsonl --max-tokens-total 9000000
+```
+
+The options of the first run are in the journal, with their paths in full, so a run can be resumed from any folder. An
+option you give replaces the stored one. Limits, time limits, concurrency, retries and output may change. Anything that
+changes the result (model, seed, trials, sampling, suites, the run profile, the Waffle version) is refused, and the
+message names the difference.
+
+Journals are in `journals` in the configuration folder and are deleted when the run is complete. They hold the
+transcripts the run retains, and only the owner can read them (on Windows, the folder's rights apply). API keys and
+header values are never stored: give `--api-key` or `--header` again, or use `--api-key-env` from the start. An option
+that contains a secret is left out too. `--redact-endpoint` applies to the report; the journal needs the endpoint.
+
+## run-profile
+
+```
+waffle run-profile list | show <file or name> | validate <file or name> | resolve <file or name> [run options]
+```
+
+`list` shows your own profiles and those that come with Waffle. `show` prints the JSON. `validate` prints each problem
+on a line and exits 1 when there is one. `resolve` prints the settings a run would use and where each comes from;
+`--all` includes defaults, `--format json` prints JSON. See [Run profiles](RUN_PROFILES.md).
+
 ## Files and environment variables
 
 | Item | Meaning |
 |---|---|
 | `profiles.json`, `settings.json` | In the config folder: `%APPDATA%\waffle` on Windows, `$XDG_CONFIG_HOME/waffle` or `~/.config/waffle` elsewhere. |
+| `run-profiles/`, `journals/` | In the config folder: your own run profiles, and the journals of unfinished runs. |
 | `WAFFLE_CONFIG_DIR` | Overrides the config folder. |
 | `WAFFLE_API_KEY` | Fallback subject key when neither `--api-key` nor `--api-key-env` is given. |
 | `WAFFLE_JUDGE_API_KEY` | Fallback judge key when `--judge-api-key-env` is not given. |
