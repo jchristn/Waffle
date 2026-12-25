@@ -971,7 +971,7 @@ One attempt at a case.
 | `template` | string | no | Template id. |
 | `dimension` | string | no | Dimension id. |
 | `subDimension` | string | no | Sub-dimension id. |
-| `trial` | integer | no | Trial number, from 1. |
+| `trialNumber` | integer | no | Trial number, from 1. |
 | `status` | string | no | `graded`, `error`, `notApplicable` or `notRun`. |
 | `score` | number | no | Score, 0 to 1. |
 | `startedUtc` | time | yes | Start. |
@@ -1070,7 +1070,7 @@ Result of a pack task.
 | `packName` | string | no | Pack. |
 | `packHash` | string | yes | Pack content hash. |
 | `task` | string | no | Task id. |
-| `trial` | integer | no | Trial number, from 1. |
+| `trialNumber` | integer | no | Trial number, from 1. |
 | `outcome` | string | no | `passed`, `failed`, `couldNotRun` or `notGraded`. |
 | `score` | number | yes | Score, 0 to 1. |
 | `reason` | string | yes | Explanation. |

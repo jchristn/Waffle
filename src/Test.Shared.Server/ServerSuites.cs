@@ -1,0 +1,55 @@
+namespace Test.Shared.Server
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Test.Shared.Server.Support;
+    using Touchstone.Core;
+
+    /// <summary>
+    /// Every server suite. Suites that need a database exist once for each database.
+    /// </summary>
+    public static class ServerSuites
+    {
+        /// <summary>
+        /// All suites, with fresh descriptors on each access.
+        /// </summary>
+        public static IReadOnlyList<TestSuiteDescriptor> All
+        {
+            get
+            {
+                List<TestSuiteDescriptor> ret = new List<TestSuiteDescriptor>();
+                foreach (TestDatabaseEnum kind in new TestDatabaseEnum[] { TestDatabaseEnum.Sqlite, TestDatabaseEnum.Postgresql })
+                {
+                    ret.Add(DatabaseTests.Suite(kind));
+                }
+                return ret;
+            }
+        }
+
+        /// <summary>
+        /// A test case.
+        /// </summary>
+        /// <param name="suite">Suite id.</param>
+        /// <param name="id">Case id.</param>
+        /// <param name="name">What it proves.</param>
+        /// <param name="run">Test.</param>
+        /// <param name="skip">Reason to skip it, or null.</param>
+        /// <returns>Case.</returns>
+        internal static TestCaseDescriptor Case(string suite, string id, string name, Func<CancellationToken, Task> run, string? skip = null)
+        {
+            return new TestCaseDescriptor(suite, id, name, run, null, skip);
+        }
+
+        /// <summary>
+        /// Why suites for a database cannot run here.
+        /// </summary>
+        /// <param name="kind">Database.</param>
+        /// <returns>Reason or null.</returns>
+        internal static string? Skip(TestDatabaseEnum kind)
+        {
+            return kind == TestDatabaseEnum.Postgresql ? PostgresContainer.SkipReason : null;
+        }
+    }
+}

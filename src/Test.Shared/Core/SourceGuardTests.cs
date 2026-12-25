@@ -72,9 +72,10 @@ namespace Test.Shared.Core
                     if (bad.Count > 0) throw new InvalidOperationException("Usings outside the namespace: " + String.Join(", ", bad.Take(20)));
                     return Task.CompletedTask;
                 }, null, skip),
-                new TestCaseDescriptor(_Suite, "GuardedProperties", "Every property in src/Waffle checks for null and range", ct =>
+                new TestCaseDescriptor(_Suite, "GuardedProperties", "Every property in src/Waffle and the server checks for null and range", ct =>
                 {
-                    List<string> found = UnguardedProperties(Path.Combine(root!, "src", "Waffle")).OrderBy(f => f, StringComparer.Ordinal).ToList();
+                    List<string> found = new string[] { "Waffle", "Waffle.Server.Core", "Waffle.Server" }.Select(p => Path.Combine(root!, "src", p)).Where(Directory.Exists)
+                        .SelectMany(UnguardedProperties).OrderBy(f => f, StringComparer.Ordinal).ToList();
                     if (found.Count > 0) throw new InvalidOperationException("Use a backing field with a null, range or clamp check (Guard): " + String.Join(", ", found.Take(20)));
                     return Task.CompletedTask;
                 }, null, skip),

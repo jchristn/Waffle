@@ -15,6 +15,9 @@ namespace Test.Automated
         private static Task<int> Main(string[] args)
         {
             IReadOnlyList<TestSuiteDescriptor> suites = WaffleJitSuites.All;
+#if NET10_0_OR_GREATER
+            suites = suites.Concat(Test.Shared.Server.ServerSuites.All).ToList();
+#endif
             List<string> rest = args.ToList();
             int at = rest.IndexOf("--shard");
             if (at >= 0)
