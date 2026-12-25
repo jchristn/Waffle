@@ -60,7 +60,7 @@ namespace Test.Shared.Server.Docs
             { "waffle_pause_run", "The result is the error `invalidState` when the run already ended, or `validationFailed` when it was not started." },
             { "waffle_resume_run", "The result is the error `invalidState` unless the run is paused or ended early, or `validationFailed` when it was not started." },
             { "waffle_cancel_run", "The result is the error `invalidState` when the run already ended, or `validationFailed` when it was not started." },
-            { "waffle_get_request", "The result is the error `notFound` when the server has no recorded model requests, which is usual for now." },
+            { "waffle_get_request", "The result is the error `notFound` when the server has no recorded model requests, which happens when no model answered or every run used the telemetry level `summary`." },
             { "waffle_get_payload", "The result is the error `notFound` when no content was captured." },
             { "waffle_compare_runs", "The result is the error `comparisonInvalid` when both ids name the same run, which happens when no model answered in `Start here`." },
             { "waffle_get_comparison", "The result is the error `validationFailed` when the request before it made no comparison." }

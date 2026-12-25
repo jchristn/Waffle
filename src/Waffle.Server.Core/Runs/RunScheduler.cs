@@ -415,7 +415,7 @@ namespace Waffle.Server.Core.Runs
                 WriteBatch batch = execution.LastBatch();
                 // A completed run cannot be continued, and its journal repeats what the report holds.
                 if (state == RunStateEnum.Completed) batch.DeleteChildren<RunJournalEntry>(run.Id);
-                BatchOutcomeEnum result = await _Reports.StoreAsync(stored, outcome.Report, json, false, batch, outcome.Timings).ConfigureAwait(false);
+                BatchOutcomeEnum result = await _Reports.StoreAsync(stored, outcome.Report, json, false, batch).ConfigureAwait(false);
                 if (result != BatchOutcomeEnum.Applied) return;
                 _Events.Publish("run.results", run.TenantId, run.Id, new Dictionary<string, object> { { "id", run.Id }, { "kinds", new List<string> { "dimensions", "subdimensions", "cases", "trials", "checks", "report" } } });
             }

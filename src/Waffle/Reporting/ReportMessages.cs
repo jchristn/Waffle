@@ -150,6 +150,38 @@ namespace Waffle.Reporting
             return new ReportMessage(ReportMessageCodes.GraderFailed, caseId + ": grader '" + grader + "' failed: " + error).With("case", caseId).With("grader", grader).With("error", error);
         }
 
+        internal static ReportMessage StepNotEnabled(string step, string property)
+        {
+            return new ReportMessage(ReportMessageCodes.StepNotEnabled, "The " + step + " step did not run: " + property + " was given, but the run profile does not turn the step on.").With("step", step).With("property", property);
+        }
+
+        internal static ReportMessage StepNotGiven(string step, string property)
+        {
+            return new ReportMessage(ReportMessageCodes.StepNotGiven, "The " + step + " step of the run profile did not run: " + property + " was not given.").With("step", step).With("property", property);
+        }
+
+        internal static ReportMessage StepSkipped(string step, string reason)
+        {
+            string why = reason == ReportMessageCodes.Canceled ? "the run was canceled" : reason == ReportMessageCodes.RunTimeLimit ? "the run reached its time limit" : "the run reached a limit on requests, tokens or cost";
+            return new ReportMessage(ReportMessageCodes.StepSkipped, "The " + step + " step did not run: " + why + ".").With("step", step).With("reason", reason);
+        }
+
+        internal static ReportMessage StepStopped(string step)
+        {
+            return new ReportMessage(ReportMessageCodes.StepStopped, "The " + step + " step was stopped before it ended, so it has no result.").With("step", step);
+        }
+
+        internal static ReportMessage StepFailed(string step, string error)
+        {
+            return new ReportMessage(ReportMessageCodes.StepFailed, "The " + step + " step failed: " + error).With("step", step).With("error", error);
+        }
+
+        internal static ReportMessage TelemetryIncomplete(long records, long contents)
+        {
+            return new ReportMessage(ReportMessageCodes.TelemetryIncomplete, "Telemetry is incomplete: " + records.ToString(CultureInfo.InvariantCulture) + " record(s) lost, " + contents.ToString(CultureInfo.InvariantCulture) + " record(s) without their content. Scores are not affected.")
+                .With("records", records).With("contents", contents);
+        }
+
         // The usage text of the budget is long and depends on which limits are set, so the budget gives it with its values.
         internal static ReportMessage BudgetReached(string usage, IReadOnlyDictionary<string, string> values)
         {

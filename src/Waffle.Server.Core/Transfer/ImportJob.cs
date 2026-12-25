@@ -90,7 +90,7 @@ namespace Waffle.Server.Core.Transfer
                     CompletedUtc = started.AddMilliseconds(Math.Clamp(report.DurationMs, 0, 315360000000)),
                     DurationMs = report.DurationMs
                 };
-                await _Reports.StoreAsync(run, report, json, true, null, null, token).ConfigureAwait(false);
+                await _Reports.StoreAsync(run, report, json, true, null, token).ConfigureAwait(false);
                 context.Job.RunId = run.Id;
                 context.Progress(report.Cases.Count, report.Cases.Count);
                 _Events.Publish("run.created", tenantId, run.Id, run);

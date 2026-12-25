@@ -24,6 +24,7 @@ namespace Waffle
     using Waffle.Scoring;
     using Waffle.Subjects;
     using Waffle.Suites;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Entry point: runs an EvaluationRequest and returns an EvaluationReport. Safe to share across threads; each
@@ -129,14 +130,34 @@ namespace Waffle
             ISubject subject = request.Subject!;
             DateTime started = history?.Plan.StartedUtc ?? DateTime.UtcNow;
             string runId = history?.Plan.RunId ?? request.RunId ?? "wfr_" + _Ids.Generate();
+            RunRecorder recorded = new RunRecorder(request, runId, history == null ? 0 : history.Resumes + 1);
+            try
+            {
+                return await RunRecordedAsync(request, history, journal, subject, started, runId, recorded, progress, token).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                recorded.Fail(ex);
+                throw;
+            }
+            finally
+            {
+                await recorded.Recorder.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<EvaluationReport> RunRecordedAsync(EvaluationRequest request, JournalHistory? history, IRunJournal? journal, ISubject subject, DateTime started, string runId, RunRecorder recorded,
+            IProgress<EvaluationProgress>? progress, CancellationToken token)
+        {
             System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
 
             // A resumed run already knows how many trials it has and how many ended.
             Report(progress, new EvaluationProgress { Phase = EvaluationPhaseEnum.Planning, TotalTrials = history?.Plan.Trials ?? 0, CompletedTrials = history == null ? 0 : history.Finished.Count - (request.RetryErroredTrials ? history.RepeatableTrials : 0) });
-            LoadedSuites loaded = await LoadSuitesAsync(request, token).ConfigureAwait(false);
-            RunConfiguration config = new RunConfiguration(request, loaded, true);
+            LoadedSuites loaded = await recorded.PhaseAsync(TelemetryPhaseEnum.Load, () => LoadSuitesAsync(request, token), l => l.Suites.Count).ConfigureAwait(false);
+            RunConfiguration config = await recorded.PhaseAsync(TelemetryPhaseEnum.Plan, () => Task.FromResult(new RunConfiguration(request, loaded, true)), c => c.Selection.Templates.Count).ConfigureAwait(false);
             int seed = config.Behavior.Seed ?? history?.Plan.Seed ?? DrawSeed();
-            CaseGeneration generation = Generate(loaded, config, request, seed);
+            recorded.Configured(config, seed);
+            CaseGeneration generation = await recorded.PhaseAsync(TelemetryPhaseEnum.Generate, () => Task.FromResult(Generate(loaded, config, request, seed)), g => g.Cases.Count).ConfigureAwait(false);
             List<CaseInstance> cases = generation.Cases;
 
             Dictionary<string, string?> notApplicable = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -160,18 +181,23 @@ namespace Waffle
                 gateway.OnBudgetExceeded = () =>
                 {
                     state.BudgetExceeded = true;
+                    recorded.Budget(budget);
                     try { runCts.Cancel(); } catch (ObjectDisposedException) { }
                 };
                 state.OnStop = () =>
                 {
+                    recorded.Limit("stopAfterIdenticalErrors", state.StoppedReason ?? "stopped early", null);
                     try { runCts.Cancel(); } catch (ObjectDisposedException) { }
                 };
                 if (history != null) Restore(history, request, cases, state, gateway);
 
                 Report(progress, state.Snapshot(EvaluationPhaseEnum.Running, budget, null));
-                TrialContext context = new TrialContext(request, config, throttle, gateway, loaded.Phrases, state, recorder, warnings, progress, runId);
+                TrialContext context = new TrialContext(request, config, throttle, gateway, loaded.Phrases, state, recorder, warnings, progress, runId, recorded);
                 Dictionary<string, TrialRunSettings> settings = new Dictionary<string, TrialRunSettings>(StringComparer.Ordinal);
                 List<Func<Task>> pending = new List<Func<Task>>();
+                Dictionary<string, int> left = new Dictionary<string, int>(StringComparer.Ordinal);
+                Dictionary<string, TelemetryScope<CaseTelemetry>> caseScopes = new Dictionary<string, TelemetryScope<CaseTelemetry>>(StringComparer.Ordinal);
+                long votes = 0;
                 foreach (CaseInstance c in cases)
                 {
                     if (state.NotApplicable[c.CaseId] != null) continue;
@@ -183,16 +209,28 @@ namespace Waffle
                         if (history != null && history.Finished.ContainsKey(JournalHistory.Key(c.CaseId, t))) continue;
                         CaseInstance testCase = c;
                         int trial = t;
-                        pending.Add(() => RunOneAsync(context, testCase, trial, template, runSettings, runCts.Token));
+                        left[c.CaseId] = left.GetValueOrDefault(c.CaseId) + 1;
+                        if (template.Judge != null) votes += (long)c.Graders.Where(g => g.Type == "rubric").Sum(g => g.Checks.Count) * (template.Judging.Votes ?? 1);
+                        pending.Add(() => RunOneAsync(context, caseScopes[testCase.CaseId], testCase, trial, template, runSettings, runCts.Token));
                     }
                 }
                 // Counted before the first one starts: a trial may finish before the next is even started.
                 context.Queued(pending.Count);
+                recorded.Resumed(history?.Finished.Count ?? 0, pending.Count);
+                recorded.BeginTrials(pending.Count, votes, config.JudgeConfigured);
+                caseScopes = recorded.Cases(generation, state.NotApplicable, left, c => config.For(c.TemplateId).Trials, c => settings[c.TemplateId].Policy?.Telemetry);
                 List<Task> tasks = pending.Select(start => start()).ToList();
                 await Task.WhenAll(tasks).ConfigureAwait(false);
                 state.RunTimedOut = runLimit.IsCancellationRequested;
                 state.StepTimedOut = stepLimit.IsCancellationRequested;
             }
+
+            ReportMessage? incomplete = IncompleteReason(config, state, budget, token);
+            if (state.RunTimedOut && state.Remaining > 0) recorded.Limit("runTimeoutSeconds", incomplete?.Text ?? "the run reached its time limit", null);
+            if (state.StepTimedOut && state.Remaining > 0) recorded.Limit("stepTimeoutSeconds", incomplete?.Text ?? "the behavior step reached its time limit", null);
+            TelemetryStatusEnum ended = incomplete == null ? TelemetryStatusEnum.Ok : state.Remaining < 1 ? TelemetryStatusEnum.Failed
+                : !token.IsCancellationRequested && (state.RunTimedOut || state.StepTimedOut) ? TelemetryStatusEnum.TimedOut : TelemetryStatusEnum.Canceled;
+            recorded.EndTrials(ended);
 
             if (state.ToolsUnsupportedReason != null)
             {
@@ -203,9 +241,9 @@ namespace Waffle
                 MessageLog.Add(warnings, ReportMessages.NothingApplicable());
 
             Report(progress, state.Snapshot(EvaluationPhaseEnum.Scoring, budget, null));
-            ReportMessage? incomplete = IncompleteReason(config, state, budget, token);
             await recorder.EndedAsync(incomplete?.Text, incomplete != null && EndedByErrors(state, token)).ConfigureAwait(false);
-            EvaluationReport report = BuildReport(request, config, subject, loaded, cases, state, seed, started, runId, gateway, warnings);
+            EvaluationReport report = await recorded.PhaseAsync(TelemetryPhaseEnum.Score,
+                () => Task.FromResult(BuildReport(request, config, subject, loaded, cases, state, seed, started, runId, gateway, warnings)), r => r.Dimensions.Count).ConfigureAwait(false);
             // Judge requests from before an interruption, on top of what the judge objects counted.
             if (history != null) report.Usage.JudgeRequests += Math.Max(0, history.JudgeRequests - judgeRequestsBefore);
             if (history != null && history.RepeatedTrials > 0)
@@ -216,6 +254,10 @@ namespace Waffle
                 Warn(report, ReportMessages.TrialsRepeated(history.RepeatedTrials));
             }
             AddJudgeWarning(report);
+            string? stopped = token.IsCancellationRequested ? ReportMessageCodes.Canceled : state.RunTimedOut ? ReportMessageCodes.RunTimeLimit : state.BudgetExceeded ? ReportMessageCodes.BudgetReached : null;
+            using (CancellationTokenSource rest = Limit(config.Behavior.RunTimeoutSeconds, sw.Elapsed))
+            using (CancellationTokenSource steps = CancellationTokenSource.CreateLinkedTokenSource(token, rest.Token))
+                await new RunSteps(request, recorded, runId).RunAsync(report, stopped, steps.Token).ConfigureAwait(false);
             sw.Stop();
             report.DurationMs = sw.ElapsedMilliseconds;
             report.Complete = incomplete == null;
@@ -224,6 +266,7 @@ namespace Waffle
 
             List<string> secrets = request.SecretValues.Where(s => !String.IsNullOrEmpty(s)).ToList();
             if (secrets.Count > 0) report = ReportRedactor.ScrubSecrets(report, secrets);
+            await recorded.EndAsync(report, ended).ConfigureAwait(false);
             Report(progress, state.Snapshot(EvaluationPhaseEnum.Done, budget, null));
             return report;
         }
@@ -652,6 +695,7 @@ namespace Waffle
             foreach (TemplateGrowth g in all)
             {
                 ret.Cases.AddRange(g.Cases);
+                foreach (KeyValuePair<string, double> ms in g.GeneratorMs) ret.GeneratorMs[ms.Key] = ms.Value;
                 ret.VariantsPerTemplate[g.Ref.Template.Id] = g.NextVariant;
                 if (g.Repeats > 0) ret.RepeatsSkipped[g.Ref.Template.Id] = g.Repeats;
             }
@@ -701,7 +745,10 @@ namespace Waffle
         {
             int v = g.NextVariant++;
             int added = 0;
-            foreach (CaseInstance c in GenerateVariant(loaded, g.Ref, v, seed, targets.MaxContextTokens(g.Ref.Template.Id), ids))
+            long began = System.Diagnostics.Stopwatch.GetTimestamp();
+            List<CaseInstance> generated = GenerateVariant(loaded, g.Ref, v, seed, targets.MaxContextTokens(g.Ref.Template.Id), ids);
+            double share = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds / Math.Max(1, generated.Count);
+            foreach (CaseInstance c in generated)
             {
                 if (!g.Fixed && !g.Keys.Add(CaseKey(c)))
                 {
@@ -710,6 +757,7 @@ namespace Waffle
                     continue;
                 }
                 g.Cases.Add(c);
+                g.GeneratorMs[c.CaseId] = share;
                 if (counted(c)) g.Counted++;
                 added++;
             }
@@ -805,7 +853,7 @@ namespace Waffle
 
         #region Private-Methods
 
-        private async Task RunOneAsync(TrialContext context, CaseInstance testCase, int trial, TemplateSettings template, TrialRunSettings settings, CancellationToken token)
+        private async Task RunOneAsync(TrialContext context, TelemetryScope<CaseTelemetry> caseScope, CaseInstance testCase, int trial, TemplateSettings template, TrialRunSettings settings, CancellationToken token)
         {
             EvaluationRequest request = context.Request;
             RunState state = context.State;
@@ -815,6 +863,8 @@ namespace Waffle
             List<AttemptMeasurement> judging = new List<AttemptMeasurement>();
             List<SemaphoreSlim> held = new List<SemaphoreSlim>();
             bool sent = false;
+            string? skipped = null;
+            using TelemetryScope<TrialTelemetry> recorded = caseScope.Begin(new TrialTelemetry { Trial = trial });
             try
             {
                 long queued = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -825,14 +875,18 @@ namespace Waffle
                 finally
                 {
                     context.Dequeued();
+                    m.PlaceWaitMs = System.Diagnostics.Stopwatch.GetElapsedTime(queued).TotalMilliseconds;
+                    recorded.AddStage(TelemetryStageEnum.Queued, m.PlaceWaitMs);
+                    context.Telemetry.Trials.Waited(m.PlaceWaitMs);
+                    context.Telemetry.Trials.Enter();
                 }
-                m.PlaceWaitMs = System.Diagnostics.Stopwatch.GetElapsedTime(queued).TotalMilliseconds;
                 m.StartedUtc = DateTime.UtcNow;
                 if (token.IsCancellationRequested) return;
                 bool usesTools = settings.ToolsEnabled && testCase.Sessions.Any(x => x.Tools != null);
                 string? toolsReason = state.ToolsUnsupportedReason;
                 if (usesTools && toolsReason != null)
                 {
+                    skipped = toolsReason;
                     state.MarkNotApplicable(testCase, toolsReason);
                     return;
                 }
@@ -853,6 +907,7 @@ namespace Waffle
                 {
                     state.ToolsUnsupportedReason = "needs tool calling, which this model does not support (" + outcome.Error + "); run with --tools off to skip tool cases without sending them";
                     await context.Recorder.NoteAsync(RunJournalEntryKindEnum.ToolsUnsupported, state.ToolsUnsupportedReason).ConfigureAwait(false);
+                    skipped = state.ToolsUnsupportedReason;
                     state.MarkNotApplicable(testCase, state.ToolsUnsupportedReason!);
                     return;
                 }
@@ -878,11 +933,13 @@ namespace Waffle
                         {
                             JudgePanel panel = context.Throttle.Panel(template);
                             panel.AttemptEnded = judging.Add;
+                            panel.Meter = context.Telemetry.Votes;
                             result.Checks = await TrialGrader.GradeWithPanelAsync(testCase, outcome.Transcript, Graders, Checkers, context.Phrases, panel, context.Warnings, token).ConfigureAwait(false);
                         }
                         finally
                         {
                             m.GradingMs = System.Diagnostics.Stopwatch.GetElapsedTime(grading).TotalMilliseconds;
+                            recorded.AddStage(TelemetryStageEnum.Grading, m.GradingMs);
                         }
                     }
                     result.Score = TrialGrader.Score(result.Checks);
@@ -905,6 +962,8 @@ namespace Waffle
                     if (failed != null) message = testCase.CaseId + " trial " + trial + ": failed " + failed.Id;
                 }
                 bool finished = result.Status != TrialStatusEnum.NotRun;
+                context.Telemetry.Trials.Leave();
+                context.Telemetry.Trials.Done(TrialRecorder.End(recorded, result, skipped, template, outcome.Transcript));
                 if (finished)
                     await context.Recorder.TrialAsync(testCase.CaseId, result, RunState.Retain(result, outcome.Transcript, request.Transcripts) ? outcome.Transcript : null, judging.Count).ConfigureAwait(false);
                 state.Complete(testCase, result, sent ? outcome.Transcript : null, request.Transcripts);
@@ -962,6 +1021,7 @@ namespace Waffle
             if (pause < 1 || context.Waiting < 1) return;
             try
             {
+                context.Telemetry.Paused(pause);
                 await Task.Delay(pause, token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)

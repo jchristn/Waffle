@@ -121,7 +121,21 @@ namespace Waffle.Subjects.Harness
             long output = ApiJson.GetLong(usage, "output_tokens");
             if (output == 0) output = ApiJson.GetLong(usage, "outputTokens") + ApiJson.GetLong(usage, "completion_tokens");
             if (input == 0 && output == 0) return null;
-            return new TokenUsage { InputTokens = input, OutputTokens = output };
+            return new TokenUsage
+            {
+                InputTokens = input,
+                OutputTokens = output,
+                CachedInputTokens = Stated(usage, "cache_read_input_tokens", "cached_input_tokens"),
+                CacheWriteTokens = Stated(usage, "cache_creation_input_tokens"),
+                ReasoningTokens = Stated(usage, "reasoning_output_tokens", "reasoning_tokens")
+            };
+        }
+
+        private static long? Stated(JsonElement usage, params string[] names)
+        {
+            foreach (string name in names)
+                if (ApiJson.Get(usage, name).ValueKind == JsonValueKind.Number) return ApiJson.GetLong(usage, name);
+            return null;
         }
 
         /// <summary>

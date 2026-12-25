@@ -84,10 +84,9 @@ namespace Waffle.Server.Core.Results
         /// <param name="json">The report as it was received.</param>
         /// <param name="create">Whether the run is new.</param>
         /// <param name="batch">Batch to add to, or null for a new one.</param>
-        /// <param name="timings">What was measured of trials, by row id, or null.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>What happened to the batch.</returns>
-        public async Task<BatchOutcomeEnum> StoreAsync(Run run, EvaluationReport report, byte[] json, bool create, WriteBatch? batch = null, IReadOnlyDictionary<string, TrialTiming>? timings = null, CancellationToken token = default)
+        public async Task<BatchOutcomeEnum> StoreAsync(Run run, EvaluationReport report, byte[] json, bool create, WriteBatch? batch = null, CancellationToken token = default)
         {
             Require.NotNull(run, nameof(run));
             Require.NotNull(report, nameof(report));
@@ -112,7 +111,7 @@ namespace Waffle.Server.Core.Results
             else batch.UpdateResult(run);
             if (create) batch.Add(Settings(run, report));
             AddDimensions(batch, run, report);
-            await AddCasesAsync(batch, payloads, run, report, timed, timings ?? new Dictionary<string, TrialTiming>(), stored, token).ConfigureAwait(false);
+            await AddCasesAsync(batch, payloads, run, report, timed, stored, token).ConfigureAwait(false);
             payloads.AddTo(batch);
             return await _Database.ApplyAsync(batch, token).ConfigureAwait(false);
         }
@@ -292,7 +291,7 @@ namespace Waffle.Server.Core.Results
             return ret;
         }
 
-        private static async Task AddCasesAsync(WriteBatch batch, PayloadBatch payloads, Run run, EvaluationReport report, Dictionary<string, Trial> timed, IReadOnlyDictionary<string, TrialTiming> timings, StoredTrace stored, CancellationToken token)
+        private static async Task AddCasesAsync(WriteBatch batch, PayloadBatch payloads, Run run, EvaluationReport report, Dictionary<string, Trial> timed, StoredTrace stored, CancellationToken token)
         {
             List<RunCase> cases = new List<RunCase>();
             List<Trial> trials = new List<Trial>();
@@ -329,14 +328,6 @@ namespace Waffle.Server.Core.Results
                     trial.Requests = t.Requests;
                     trial.Retries = t.Retries;
                     trial.Error = t.Error;
-                    if (timings.TryGetValue(id, out TrialTiming? timing))
-                    {
-                        trial.StartedUtc ??= timing.StartedUtc;
-                        trial.StartOffsetMs ??= timing.StartOffsetMs;
-                        trial.QueueMs ??= timing.QueueMs;
-                        trial.GradingMs ??= timing.GradingMs;
-                        trial.ErrorClass ??= timing.ErrorClass;
-                    }
                     trial.ErrorClass = t.Status == TrialStatusEnum.Error ? trial.ErrorClass ?? "unknown" : null;
                     trial.ChecksTotal = t.Checks.Count;
                     trial.ChecksPassed = t.Checks.Count(k => k.Status == CheckStatusEnum.Passed);

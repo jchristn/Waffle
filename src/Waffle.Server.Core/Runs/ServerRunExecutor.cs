@@ -1,16 +1,13 @@
 namespace Waffle.Server.Core.Runs
 {
     using System;
-    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using SyslogLogging;
-    using Waffle.Execution;
     using Waffle.Graders;
-    using Waffle.Hosting;
     using Waffle.Journaling;
     using Waffle.Judging;
     using Waffle.Reporting;
@@ -18,10 +15,10 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
-    using Waffle.Server.Core.Results;
     using Waffle.Server.Core.Services;
     using Waffle.Server.Core.Settings;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
     using RunJournalEntry = Waffle.Journaling.RunJournalEntry;
 
     /// <summary>
@@ -122,6 +119,25 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
+        /// How a run is recorded.
+        /// </summary>
+        /// <param name="run">Run.</param>
+        /// <returns>Options.</returns>
+        internal static TelemetryOptions Telemetry(Run run)
+        {
+            Require.NotNull(run, nameof(run));
+            return new TelemetryOptions
+            {
+                Level = Enum.TryParse<TelemetryLevelEnum>(run.TelemetryLevel, true, out TelemetryLevelEnum level) && Enum.IsDefined(level) ? level : TelemetryLevelEnum.Standard,
+                // Null keeps what the level says: all content at full, that of failed trials at standard.
+                CaptureContent = run.CaptureContent ? null : false,
+                Transcripts = Retention(run),
+                // Each start of the run is a part, so that its records get ids of their own.
+                Part = Math.Max(0, run.Epoch - 1)
+            };
+        }
+
+        /// <summary>
         /// Remove texts that can quote a prompt or a reply.
         /// </summary>
         /// <param name="trial">Trial.</param>
@@ -177,7 +193,6 @@ namespace Waffle.Server.Core.Runs
             });
             WaffleEvaluator evaluator = new WaffleEvaluator();
             EvaluatorProgress progress = new EvaluatorProgress(execution, gate.EndTrial, () => stop.IsCancellationRequested);
-            ConcurrentDictionary<string, TrialTiming> timings = new ConcurrentDictionary<string, TrialTiming>();
             evaluator.Events.TrialStarted = e =>
             {
                 gate.BeginTrial();
@@ -189,12 +204,9 @@ namespace Waffle.Server.Core.Runs
                 events.Add("retry", "warning", Describe(RunMessageCodes.RequestRetried, run.CaptureContent ? e.Message : "A request was sent again.", e, run.CaptureContent), e.CaseId, e.Trial);
             };
             evaluator.Events.Error = e => events.Add("error", "error", Describe(RunMessageCodes.TrialFailed, e.CaseId + " trial " + e.Trial + (run.CaptureContent ? ": " + e.Message : ""), e, run.CaptureContent), e.CaseId, e.Trial);
-            evaluator.Events.TrialMeasured = m =>
-            {
-                progress.TrialEnded();
-                if (m.Result.Status != TrialStatusEnum.NotRun) timings[ResultIds.Trial(run.Id, m.CaseId, m.Trial)] = Timing(run, m);
-            };
-            // TELEMETRY: set request.TelemetrySink = new ServerTelemetrySink(execution) and request.Telemetry (level, captureContent and transcripts of the run; Part = run.Epoch - 1) here.
+            evaluator.Events.TrialMeasured = m => progress.TrialEnded();
+            request.TelemetrySink = new ServerTelemetrySink(execution);
+            request.Telemetry = Telemetry(run);
             try
             {
                 List<RunJournalEntry> entries = await journal.ReadAsync(token).ConfigureAwait(false);
@@ -223,7 +235,7 @@ namespace Waffle.Server.Core.Runs
                     report.Messages?.RemoveAll(m => m.Code == ReportMessageCodes.Canceled);
                     report.IncompleteReason = null;
                 }
-                return new RunOutcome(state, report) { Timings = timings };
+                return new RunOutcome(state, report);
             }
             finally
             {
@@ -259,15 +271,6 @@ namespace Waffle.Server.Core.Runs
         {
             // A warning without a code is shown as it is.
             return messages.Find(m => m.Text == text) ?? new RunMessage { Text = text ?? "" };
-        }
-
-        private static TrialTiming Timing(Run run, TrialMeasurement m)
-        {
-            return new TrialTiming
-            {
-                StartedUtc = m.StartedUtc, StartOffsetMs = run.StartedUtc == null ? 0 : (m.StartedUtc - run.StartedUtc.Value).TotalMilliseconds, QueueMs = m.PlaceWaitMs, GradingMs = m.GradingMs,
-                ErrorClass = m.Result.Status != TrialStatusEnum.Error ? null : ServerJson.EnumText(m.TimedOut ? SubjectFailureEnum.Timeout : m.Attempts.LastOrDefault(a => a.Purpose == RequestPurposeEnum.Subject)?.Failure ?? SubjectFailureEnum.Unknown)
-            };
         }
 
         private async Task<IJudge> JudgeAsync(RunJudge judge, string? model, List<string> secrets, List<IDisposable> owned, CancellationToken token)

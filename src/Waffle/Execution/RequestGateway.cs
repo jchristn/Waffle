@@ -11,6 +11,7 @@ namespace Waffle.Execution
     using Waffle.Hashing;
     using Waffle.Hosting;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Sends requests to the subject with rate limiting, retries with exponential backoff and jitter, usage
@@ -122,7 +123,8 @@ namespace Waffle.Execution
         {
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(counters);
-            return AttemptAsync(t => _Subject.SendAsync(request, t), (response, m) =>
+            request.CaptureContent |= TelemetryScope.Current.WantsBodies;
+            return RequestAsync(t => _Subject.SendAsync(request, t), (response, m) =>
             {
                 m.Exchange = response.Exchange;
                 m.FinishReason = response.FinishReason;
@@ -136,7 +138,7 @@ namespace Waffle.Execution
                 m.InputTokens = EstimateTokens(request);
                 m.OutputTokens = EstimateTokens(response.Content) + response.ToolCalls.Sum(c => EstimateTokens(c.ArgumentsJson) + 4);
                 m.TokensEstimated = true;
-            }, counters, policy, token);
+            }, (response, a) => RequestMapper.Succeeded(a, response), RequestMapper.From(request, _Subject.Info, RequestPurposeEnum.Subject), counters, policy, token);
         }
 
         /// <summary>
@@ -169,7 +171,7 @@ namespace Waffle.Execution
             ArgumentNullException.ThrowIfNull(subject);
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(counters);
-            return AttemptAsync(t => subject.RunEpisodeAsync(request, t), (result, m) =>
+            return RequestAsync(t => EpisodeRecorder.RunAsync(subject, request, t), (result, m) =>
             {
                 m.ServedModel = result.ServedModel;
                 if (result.Usage != null)
@@ -181,7 +183,7 @@ namespace Waffle.Execution
                 m.InputTokens = EstimateTokens(request.Prompt) + EstimateTokens(request.System);
                 m.OutputTokens = EstimateTokens(result.FinalMessage);
                 m.TokensEstimated = true;
-            }, counters, policy, token);
+            }, (result, a) => RequestMapper.EpisodeSucceeded(a, result), RequestMapper.From(request, subject.Info), counters, policy, token);
         }
 
         /// <summary>
@@ -212,7 +214,25 @@ namespace Waffle.Execution
             return n;
         }
 
-        private async Task<T> AttemptAsync<T>(Func<CancellationToken, Task<T>> send, Action<T, AttemptMeasurement> read, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
+        private async Task<T> RequestAsync<T>(Func<CancellationToken, Task<T>> send, Action<T, AttemptMeasurement> read, Action<T, AttemptTelemetry> describe, RequestTelemetry request, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
+        {
+            using (TelemetryScope<RequestTelemetry> sent = TelemetryScope.Current.Begin(request))
+            {
+                try
+                {
+                    T ret = await AttemptAsync(send, read, describe, counters, policy, token).ConfigureAwait(false);
+                    sent.End();
+                    return ret;
+                }
+                catch (Exception ex)
+                {
+                    sent.Fail(ex);
+                    throw;
+                }
+            }
+        }
+
+        private async Task<T> AttemptAsync<T>(Func<CancellationToken, Task<T>> send, Action<T, AttemptMeasurement> read, Action<T, AttemptTelemetry> describe, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
         {
             int maxRetries = policy?.MaxRetries ?? _MaxRetries;
             int attempt = 0;
@@ -222,6 +242,8 @@ namespace Waffle.Execution
                 AttemptMeasurement m = new AttemptMeasurement { Purpose = RequestPurposeEnum.Subject, Session = counters.Session, Turn = counters.Turn, Round = counters.Round, Number = attempt + 1 };
                 SubjectException? failure = null;
                 T? result = default;
+                bool retry = false;
+                TimeSpan delay = TimeSpan.Zero;
                 using (IDisposable? place = await AdmitAsync(m, counters, policy, token).ConfigureAwait(false))
                 {
                     if (!_Budget.TryRequest())
@@ -230,26 +252,37 @@ namespace Waffle.Execution
                         throw new OperationCanceledException("The request limit is used up.");
                     }
                     counters.Requests++;
-                    m.StartedUtc = DateTime.UtcNow;
-                    long start = Stopwatch.GetTimestamp();
-                    try
+                    using (TelemetryScope<AttemptTelemetry> tried = TelemetryScope.Current.Begin(AttemptRecorder.Start(m)))
                     {
-                        result = await AttemptLimit.RunAsync(send, _Subject.Capabilities, policy?.AttemptTimeoutSeconds, token).ConfigureAwait(false);
-                        read(result, m);
+                        m.StartedUtc = DateTime.UtcNow;
+                        long start = Stopwatch.GetTimestamp();
+                        try
+                        {
+                            result = await AttemptLimit.RunAsync(send, _Subject.Capabilities, policy?.AttemptTimeoutSeconds, token).ConfigureAwait(false);
+                            read(result, m);
+                        }
+                        catch (SubjectException ex)
+                        {
+                            failure = ex;
+                            m.Error = ex.Message;
+                            m.Failure = ex.Failure;
+                            m.Exchange = ex.Exchange;
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            m.Canceled = true;
+                            m.Error = "canceled";
+                        }
+                        m.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                        if (failure != null && failure.IsTransient && attempt < maxRetries && !token.IsCancellationRequested)
+                        {
+                            retry = true;
+                            delay = BackoffDelay(attempt + 1, policy?.RetryBaseDelayMs ?? _BaseDelayMs, failure.RetryAfter);
+                            m.RetryDelayMs = delay.TotalMilliseconds;
+                        }
+                        if (failure == null && !m.Canceled) describe(result!, tried.Record);
+                        AttemptRecorder.Finish(tried, m, failure, retry);
                     }
-                    catch (SubjectException ex)
-                    {
-                        failure = ex;
-                        m.Error = ex.Message;
-                        m.Failure = ex.Failure;
-                        m.Exchange = ex.Exchange;
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        m.Canceled = true;
-                        m.Error = "canceled";
-                    }
-                    m.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 }
                 if (m.Canceled)
                 {
@@ -271,22 +304,21 @@ namespace Waffle.Execution
                     if (_Budget.Add(m.InputTokens, m.OutputTokens)) OnBudgetExceeded?.Invoke();
                     return result!;
                 }
-                if (!failure.IsTransient || attempt >= maxRetries || token.IsCancellationRequested)
-                {
-                    await counters.RecordAsync(m).ConfigureAwait(false);
-                    ExceptionDispatchInfo.Throw(failure);
-                }
+                await RecordFailureAsync(counters, m, retry).ConfigureAwait(false);
+                if (!retry) ExceptionDispatchInfo.Throw(failure);
                 attempt++;
-                counters.Retries++;
                 _Budget.AddRetries(1);
-                TimeSpan delay = BackoffDelay(attempt, policy?.RetryBaseDelayMs ?? _BaseDelayMs, failure.RetryAfter);
-                m.RetryDelayMs = delay.TotalMilliseconds;
-                await counters.RecordAsync(m).ConfigureAwait(false);
                 string message = "retry " + attempt + " of " + maxRetries + " after " + failure.Message;
                 OnRetry?.Invoke(message);
                 counters.Retrying?.Invoke(new TrialEvent { Message = message, Attempt = attempt, MaxRetries = maxRetries, Error = failure.Message, Failure = m.Failure });
                 if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
             }
+        }
+
+        private static async Task RecordFailureAsync(TrialCounters counters, AttemptMeasurement m, bool retry)
+        {
+            if (retry) counters.Retries++;
+            await counters.RecordAsync(m).ConfigureAwait(false);
         }
 
         private async Task<IDisposable?> AdmitAsync(AttemptMeasurement m, TrialCounters counters, RequestPolicy? policy, CancellationToken token)

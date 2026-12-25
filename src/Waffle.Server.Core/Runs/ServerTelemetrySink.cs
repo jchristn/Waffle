@@ -23,6 +23,7 @@ namespace Waffle.Server.Core.Runs
         private readonly Dictionary<string, TelemetryTrial> _Trials = new Dictionary<string, TelemetryTrial>();
         private readonly Dictionary<string, CaseTelemetry> _Cases = new Dictionary<string, CaseTelemetry>();
 
+        private readonly Dictionary<string, RunTelemetry> _Runs = new Dictionary<string, RunTelemetry>(StringComparer.Ordinal);
         private readonly List<string> _Ended = new List<string>();
         private long _LastSequence = -1;
         private string? _LastId = null;
@@ -74,11 +75,12 @@ namespace Waffle.Server.Core.Runs
             _Ended.AddRange(rows.Ended);
             _LastSequence = records[0].Sequence;
             _LastId = records[0].Id;
+            // Task packs end with a record of their own. By id, because a batch can come again.
+            foreach (RunTelemetry run in records.OfType<RunTelemetry>().Where(r => r.Status != TelemetryStatusEnum.Running)) _Runs[run.Id] = run;
+            if (_Runs.Count < 1) return;
             // Earlier attempts of the run count too.
-            RunTelemetry? run = records.OfType<RunTelemetry>().LastOrDefault(r => r.Status != TelemetryStatusEnum.Running);
-            if (run == null) return;
-            _Execution.Run.TelemetryComplete = _CompleteBefore && (run.TelemetryComplete ?? true);
-            _Execution.Run.DroppedRecords = _DroppedBefore + Math.Max(0, run.DroppedRecords ?? 0);
+            _Execution.Run.TelemetryComplete = _CompleteBefore && _Runs.Values.All(r => r.TelemetryComplete ?? true);
+            _Execution.Run.DroppedRecords = _DroppedBefore + _Runs.Values.Sum(r => Math.Max(0, r.DroppedRecords ?? 0));
         }
 
         /// <summary>

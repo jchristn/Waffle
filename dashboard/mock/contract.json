@@ -1763,7 +1763,7 @@
      "name": "status",
      "type": "string",
      "nullable": false,
-     "text": "`running`, `completed`, `failed` or `skipped`."
+     "text": "`running`, `completed`, `failed`, `skipped` or `cancelled`."
     },
     {
      "name": "startedUtc",
@@ -2996,7 +2996,7 @@
      "name": "status",
      "type": "string",
      "nullable": false,
-     "text": "`succeeded` or `failed`."
+     "text": "`succeeded`, `failed` or `cancelled`."
     },
     {
      "name": "error",
@@ -3460,7 +3460,7 @@
      "name": "status",
      "type": "string",
      "nullable": false,
-     "text": "`succeeded` or `failed`."
+     "text": "`succeeded`, `failed` or `cancelled`."
     },
     {
      "name": "finishReason",

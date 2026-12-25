@@ -9,8 +9,8 @@ namespace Waffle.Telemetry
     /// </summary>
     public class TelemetryOptions
     {
-        private TelemetryLevelEnum _Level = TelemetryLevelEnum.Standard;
-        private TranscriptRetentionEnum _Transcripts = TranscriptRetentionEnum.Failed;
+        private TelemetryLevelEnum? _Level = null;
+        private TranscriptRetentionEnum? _Transcripts = null;
         private List<string> _SecretValues = new List<string>();
         private PricingSettings _Pricing = new PricingSettings();
         private int _QueueCapacity = 100000;
@@ -29,7 +29,7 @@ namespace Waffle.Telemetry
         /// </summary>
         public TelemetryLevelEnum Level
         {
-            get { return _Level; }
+            get { return _Level ?? TelemetryLevelEnum.Standard; }
             set { _Level = Guard.Defined(value); }
         }
 
@@ -46,7 +46,7 @@ namespace Waffle.Telemetry
         /// </summary>
         public TranscriptRetentionEnum Transcripts
         {
-            get { return _Transcripts; }
+            get { return _Transcripts ?? TranscriptRetentionEnum.Failed; }
             set { _Transcripts = Guard.Defined(value); }
         }
 
@@ -180,6 +180,16 @@ namespace Waffle.Telemetry
         public bool WantsBodies
         {
             get { return CaptureContent != false && (Level == TelemetryLevelEnum.Full || (Level == TelemetryLevelEnum.Standard && CaptureContent == true)); }
+        }
+
+        internal TelemetryLevelEnum? GivenLevel
+        {
+            get { return _Level; }
+        }
+
+        internal TranscriptRetentionEnum? GivenTranscripts
+        {
+            get { return _Transcripts; }
         }
 
         internal TelemetryOptions Copy()

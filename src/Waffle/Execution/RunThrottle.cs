@@ -9,6 +9,7 @@ namespace Waffle.Execution
     using Waffle.Judging;
     using Waffle.Reporting;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// The places and request rates of one run. Every scope that gives concurrency or requestsPerMinute has its own limit;
@@ -111,7 +112,7 @@ namespace Waffle.Execution
             return row != null && row.Value != null && row.Origin == ResolvedSettingTable.ScopeName(SettingScopeEnum.Run);
         }
 
-        private static RequestPolicy Policy(RunSettings settings)
+        private RequestPolicy Policy(RunSettings settings)
         {
             return new RequestPolicy
             {
@@ -121,7 +122,8 @@ namespace Waffle.Execution
                 FirstOutputTimeoutSeconds = settings.FirstOutputTimeoutSeconds,
                 IdleTimeoutSeconds = settings.IdleTimeoutSeconds,
                 Streaming = SettingText.Streaming(settings.Streaming),
-                CaptureContent = settings.CaptureContent ?? false
+                CaptureContent = settings.CaptureContent ?? false,
+                Telemetry = TelemetrySetup.Policy(settings, _Request.Telemetry?.GivenTranscripts ?? _Request.Transcripts)
             };
         }
 

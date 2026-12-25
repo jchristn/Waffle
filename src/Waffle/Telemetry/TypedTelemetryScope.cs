@@ -14,7 +14,7 @@ namespace Waffle.Telemetry
             get { return (T)base.Record; }
         }
 
-        internal TelemetryScope(TelemetryRecorder? recorder, TelemetryScope? parent, T record) : base(recorder, parent, record)
+        internal TelemetryScope(TelemetryRecorder? recorder, TelemetryScope? parent, T record, TelemetryPolicy? policy = null) : base(recorder, parent, record, policy)
         {
         }
     }

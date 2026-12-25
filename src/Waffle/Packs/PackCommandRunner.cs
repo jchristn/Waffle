@@ -78,7 +78,7 @@ namespace Waffle.Packs
             WorkspaceCommandResult result;
             try
             {
-                result = await workspace.RunAsync(run, token).ConfigureAwait(false);
+                result = await PackRecorder.RunAsync(workspace, run, token).ConfigureAwait(false);
             }
             catch (WorkspacePathException ex)
             {

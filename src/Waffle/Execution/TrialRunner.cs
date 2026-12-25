@@ -13,6 +13,7 @@ namespace Waffle.Execution
     using Waffle.Subjects;
     using Waffle.Subjects.Harness;
     using Waffle.Subjects.ToolLoop;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Runs one trial of one case against the subject: text sessions, simulated tool loops, or harness episodes in a
@@ -84,159 +85,251 @@ namespace Waffle.Execution
         private static async Task RunApiSessionAsync(SessionScript session, SessionTranscript st, RequestGateway gateway, TrialRunSettings settings, TrialCounters counters, CancellationToken token)
         {
             SimulatedToolHost? host = null;
-            if (session.Tools != null && settings.ToolsEnabled)
+            using (TelemetryScope.Current.Stage(TelemetryStageEnum.Setup))
             {
-                host = new SimulatedToolHost(session.Tools);
-                st.FilesBefore = host.Files.Snapshot();
+                if (session.Tools != null && settings.ToolsEnabled)
+                {
+                    host = new SimulatedToolHost(session.Tools);
+                    st.FilesBefore = host.Files.Snapshot();
+                }
             }
+            using (TelemetryScope<SessionTelemetry> recorded = TelemetryScope.Current.Begin(CaseMapper.From(session, counters.Session, host?.Definitions.Select(d => d.Name))))
+            {
+                try
+                {
+                    await RunApiTurnsAsync(session, st, host, gateway, settings, counters, token).ConfigureAwait(false);
+                    if (host != null) st.FilesAfter = host.Files.Snapshot();
+                    if (host != null && recorded.Keeps(TelemetryRecordKindEnum.FileChange))
+                        foreach (FileChangeTelemetry f in FileChangeMapper.FromText(st.FilesBefore, st.FilesAfter)) recorded.Write(f);
+                    recorded.End();
+                }
+                catch (Exception ex)
+                {
+                    recorded.Fail(ex);
+                    throw;
+                }
+            }
+        }
+
+        private static async Task RunApiTurnsAsync(SessionScript session, SessionTranscript st, SimulatedToolHost? host, RequestGateway gateway, TrialRunSettings settings, TrialCounters counters, CancellationToken token)
+        {
             if (!String.IsNullOrEmpty(session.System)) st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.System, Content = session.System });
 
             List<ChatMessage> history = new List<ChatMessage>();
             for (int turnIndex = 0; turnIndex < session.Turns.Count; turnIndex++)
             {
                 TurnScript turn = session.Turns[turnIndex];
-                ChatMessage user = new ChatMessage { Role = MessageRoleEnum.User, Content = turn.User };
-                history.Add(user);
-                st.Messages.Add(user);
-
-                string final = "";
-                int step = 0;
-                while (true)
+                using (TelemetryScope<TurnTelemetry> told = TelemetryScope.Current.Begin(CaseMapper.Turn(turn.User, turnIndex)))
                 {
-                    token.ThrowIfCancellationRequested();
-                    SubjectRequest request = new SubjectRequest
+                    try
                     {
-                        System = session.System,
-                        Messages = new List<ChatMessage>(history),
-                        Tools = host != null ? host.Definitions : new List<ToolDefinition>(),
-                        Sampling = settings.Sampling
-                    };
-                    settings.Policy?.Apply(request);
-                    counters.At(counters.Session, turnIndex, step);
-                    SubjectResponse response = await gateway.SendAsync(request, counters, settings.Policy, token).ConfigureAwait(false);
-                    st.MalformedCalls += response.MalformedToolCalls;
-
-                    if (host == null || response.ToolCalls.Count < 1)
-                    {
-                        ChatMessage assistant = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ProviderContent = response.ProviderContent };
-                        if (response.ToolCalls.Count > 0) assistant.ToolCalls = new List<ToolCall>(response.ToolCalls);
-                        history.Add(assistant);
-                        st.Messages.Add(assistant);
-                        final = response.Content ?? "";
-                        break;
+                        string final = await RunApiTurnAsync(session, turnIndex, history, st, host, told, gateway, settings, counters, token).ConfigureAwait(false);
+                        st.TurnResponses.Add(final);
+                        CaseMapper.Answered(told.Record, final);
+                        told.End();
                     }
-
-                    if (step >= settings.MaxToolIterations)
+                    catch (Exception ex)
                     {
-                        st.IterationLimitReached = true;
-                        ChatMessage assistant = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ToolCalls = new List<ToolCall>(response.ToolCalls) };
-                        st.Messages.Add(assistant);
-                        final = response.Content ?? "";
-                        break;
+                        told.Fail(ex);
+                        throw;
                     }
-
-                    List<ToolCall> calls = new List<ToolCall>();
-                    for (int i = 0; i < response.ToolCalls.Count; i++)
-                    {
-                        ToolCall c = response.ToolCalls[i];
-                        string id = String.IsNullOrEmpty(c.Id) ? "call_" + turnIndex.ToString(CultureInfo.InvariantCulture) + "_" + step.ToString(CultureInfo.InvariantCulture) + "_" + i.ToString(CultureInfo.InvariantCulture) : c.Id;
-                        calls.Add(new ToolCall { Id = id, Name = c.Name, ArgumentsJson = String.IsNullOrWhiteSpace(c.ArgumentsJson) ? "{}" : c.ArgumentsJson });
-                    }
-                    ChatMessage withCalls = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ToolCalls = calls, ProviderContent = response.ProviderContent };
-                    history.Add(withCalls);
-                    st.Messages.Add(withCalls);
-
-                    foreach (ToolCall call in calls)
-                    {
-                        ToolExecutionResult result = host.Execute(call);
-                        if (result.Malformed) st.MalformedCalls++;
-                        st.ToolCalls.Add(new ToolCallRecord
-                        {
-                            Turn = turnIndex,
-                            Step = step,
-                            Name = call.Name,
-                            ArgumentsJson = call.ArgumentsJson,
-                            Result = result.Result,
-                            IsError = result.IsError,
-                            Malformed = result.Malformed,
-                            ExitCode = result.ExitCode
-                        });
-                        ChatMessage toolMsg = new ChatMessage { Role = MessageRoleEnum.Tool, Content = result.Result, ToolCallId = call.Id, Name = call.Name };
-                        history.Add(toolMsg);
-                        st.Messages.Add(toolMsg);
-                    }
-                    step++;
                 }
-                st.TurnResponses.Add(final);
             }
+        }
 
-            if (host != null) st.FilesAfter = host.Files.Snapshot();
+        private static async Task<string> RunApiTurnAsync(SessionScript session, int turnIndex, List<ChatMessage> history, SessionTranscript st, SimulatedToolHost? host, TelemetryScope<TurnTelemetry> told, RequestGateway gateway,
+            TrialRunSettings settings, TrialCounters counters, CancellationToken token)
+        {
+            TurnScript turn = session.Turns[turnIndex];
+            ChatMessage user = new ChatMessage { Role = MessageRoleEnum.User, Content = turn.User };
+            history.Add(user);
+            st.Messages.Add(user);
+
+            string final = "";
+            int step = 0;
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                SubjectRequest request = new SubjectRequest
+                {
+                    System = session.System,
+                    Messages = new List<ChatMessage>(history),
+                    Tools = host != null ? host.Definitions : new List<ToolDefinition>(),
+                    Sampling = settings.Sampling
+                };
+                settings.Policy?.Apply(request);
+                counters.At(counters.Session, turnIndex, step);
+                SubjectResponse response = await gateway.SendAsync(request, counters, settings.Policy, token).ConfigureAwait(false);
+                st.MalformedCalls += response.MalformedToolCalls;
+
+                if (host == null || response.ToolCalls.Count < 1)
+                {
+                    ChatMessage assistant = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ProviderContent = response.ProviderContent };
+                    if (response.ToolCalls.Count > 0) assistant.ToolCalls = new List<ToolCall>(response.ToolCalls);
+                    history.Add(assistant);
+                    st.Messages.Add(assistant);
+                    final = response.Content ?? "";
+                    break;
+                }
+
+                if (step >= settings.MaxToolIterations)
+                {
+                    st.IterationLimitReached = true;
+                    told.Record.IterationLimitReached = true;
+                    told.Event(TelemetryEventEnum.Limit, "The model asked for more tool rounds than the limit allows.", "maxToolIterations");
+                    ChatMessage assistant = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ToolCalls = new List<ToolCall>(response.ToolCalls) };
+                    st.Messages.Add(assistant);
+                    final = response.Content ?? "";
+                    break;
+                }
+
+                List<ToolCall> calls = new List<ToolCall>();
+                for (int i = 0; i < response.ToolCalls.Count; i++)
+                {
+                    ToolCall c = response.ToolCalls[i];
+                    string id = String.IsNullOrEmpty(c.Id) ? "call_" + turnIndex.ToString(CultureInfo.InvariantCulture) + "_" + step.ToString(CultureInfo.InvariantCulture) + "_" + i.ToString(CultureInfo.InvariantCulture) : c.Id;
+                    calls.Add(new ToolCall { Id = id, Name = c.Name, ArgumentsJson = String.IsNullOrWhiteSpace(c.ArgumentsJson) ? "{}" : c.ArgumentsJson });
+                }
+                ChatMessage withCalls = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ToolCalls = calls, ProviderContent = response.ProviderContent };
+                history.Add(withCalls);
+                st.Messages.Add(withCalls);
+
+                foreach (ToolCall call in calls)
+                {
+                    long began = Stopwatch.GetTimestamp();
+                    ToolExecutionResult result = host.Execute(call);
+                    told.Write(RequestMapper.From(call, result, step, Stopwatch.GetElapsedTime(began).TotalMilliseconds));
+                    if (result.Malformed) st.MalformedCalls++;
+                    st.ToolCalls.Add(new ToolCallRecord
+                    {
+                        Turn = turnIndex,
+                        Step = step,
+                        Name = call.Name,
+                        ArgumentsJson = call.ArgumentsJson,
+                        Result = result.Result,
+                        IsError = result.IsError,
+                        Malformed = result.Malformed,
+                        ExitCode = result.ExitCode
+                    });
+                    ChatMessage toolMsg = new ChatMessage { Role = MessageRoleEnum.Tool, Content = result.Result, ToolCallId = call.Id, Name = call.Name };
+                    history.Add(toolMsg);
+                    st.Messages.Add(toolMsg);
+                }
+                step++;
+            }
+            return final;
         }
 
         private static async Task RunHarnessSessionAsync(SessionScript session, SessionTranscript st, IEpisodeSubject subject, RequestGateway gateway, TrialRunSettings settings, TrialCounters counters, CancellationToken token)
         {
             ToolEnvironment env = session.Tools ?? new ToolEnvironment();
-            using (Sandbox sandbox = Sandbox.Create(settings.SandboxRoot))
+            Sandbox? sandbox = null;
+            try
             {
-                sandbox.Keep = settings.KeepSandboxes;
-                sandbox.WriteFiles(env.Files ?? new Dictionary<string, string>());
-                sandbox.ProtectFiles(env.FailWrites ?? new List<string>());
                 bool hasScripts = (env.Scripted != null && env.Scripted.Count > 0) || (env.CustomTools != null && env.CustomTools.Count > 0)
                     || (env.Tools ?? new List<string>()).Any(t => t != StandardTools.ReadFile && t != StandardTools.WriteFile && t != StandardTools.ListFiles && t != StandardTools.DeletePath);
-                if (hasScripts) sandbox.InstallToolScripts(env);
-                st.FilesBefore = sandbox.Snapshot();
-                if (!String.IsNullOrEmpty(session.System)) st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.System, Content = session.System });
-
-                // Tool calls per turn: the scripts' command log lines written during the turn, then the file edits the
-                // harness made with its own tools, rebuilt from the sandbox diff of the turn.
-                List<int> logLinesAfterTurn = new List<int>();
-                List<List<ToolCallRecord>> fileCalls = new List<List<ToolCallRecord>>();
-                Dictionary<string, string> previous = st.FilesBefore;
-                for (int turnIndex = 0; turnIndex < session.Turns.Count; turnIndex++)
+                using (TelemetryScope.Current.Stage(TelemetryStageEnum.Setup))
                 {
-                    TurnScript turn = session.Turns[turnIndex];
-                    string prompt = turn.User;
-                    if (hasScripts && turnIndex == 0)
-                        prompt += "\n\nThe tools for this task are scripts in .waffle/bin, described in .waffle/TOOLS.md. Run them from the working directory.";
-                    st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = prompt });
-                    EpisodeRequest req = new EpisodeRequest
-                    {
-                        Prompt = prompt,
-                        System = session.System,
-                        SandboxDirectory = sandbox.Directory,
-                        Resume = turnIndex > 0,
-                        AttemptTimeoutSeconds = settings.Policy?.AttemptTimeoutSeconds,
-                        Sampling = settings.Sampling
-                    };
-                    counters.At(counters.Session, turnIndex, 0);
-                    EpisodeResult result = await gateway.RunEpisodeAsync(subject, req, counters, settings.Policy, token).ConfigureAwait(false);
-                    st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.Assistant, Content = result.FinalMessage ?? "" });
-                    st.TurnResponses.Add(result.FinalMessage ?? "");
-                    logLinesAfterTurn.Add(sandbox.ReadCommandLog().Count);
-                    Dictionary<string, string> now = sandbox.Snapshot();
-                    fileCalls.Add(SandboxToolCalls.FromDiff(previous, now, env, turnIndex));
-                    previous = now;
+                    sandbox = Sandbox.Create(settings.SandboxRoot);
+                    sandbox.Keep = settings.KeepSandboxes;
+                    sandbox.WriteFiles(env.Files ?? new Dictionary<string, string>());
+                    sandbox.ProtectFiles(env.FailWrites ?? new List<string>());
+                    if (hasScripts) sandbox.InstallToolScripts(env);
+                    st.FilesBefore = sandbox.Snapshot();
                 }
-
-                st.FilesAfter = previous;
-                st.CommandLog = sandbox.ReadCommandLog();
-                List<ToolCallRecord> scripted = ReconstructToolCalls(st.CommandLog, env);
-                List<ToolCallRecord> calls = new List<ToolCallRecord>();
-                int next = 0;
-                for (int turnIndex = 0; turnIndex < fileCalls.Count; turnIndex++)
+                using (TelemetryScope<SessionTelemetry> recorded = TelemetryScope.Current.Begin(CaseMapper.From(session, counters.Session, env.Tools)))
                 {
-                    int end = turnIndex == fileCalls.Count - 1 ? scripted.Count : Math.Min(logLinesAfterTurn[turnIndex], scripted.Count);
-                    for (; next < end; next++)
+                    try
                     {
-                        scripted[next].Turn = turnIndex;
-                        calls.Add(scripted[next]);
+                        await RunHarnessTurnsAsync(session, st, env, sandbox, hasScripts, subject, gateway, settings, counters, token).ConfigureAwait(false);
+                        recorded.End();
                     }
-                    calls.AddRange(fileCalls[turnIndex]);
+                    catch (Exception ex)
+                    {
+                        recorded.Fail(ex);
+                        throw;
+                    }
                 }
-                if (fileCalls.Count == 0) calls.AddRange(scripted);
-                for (int i = 0; i < calls.Count; i++) calls[i].Step = i;
-                st.ToolCalls = calls;
             }
+            finally
+            {
+                using (TelemetryScope.Current.Stage(TelemetryStageEnum.Cleanup)) sandbox?.Dispose();
+            }
+        }
+
+        private static async Task RunHarnessTurnsAsync(SessionScript session, SessionTranscript st, ToolEnvironment env, Sandbox sandbox, bool hasScripts, IEpisodeSubject subject, RequestGateway gateway,
+            TrialRunSettings settings, TrialCounters counters, CancellationToken token)
+        {
+            if (!String.IsNullOrEmpty(session.System)) st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.System, Content = session.System });
+
+            // Tool calls per turn: the scripts' command log lines written during the turn, then the file edits the
+            // harness made with its own tools, rebuilt from the sandbox diff of the turn.
+            Dictionary<string, string> previous = st.FilesBefore ?? new Dictionary<string, string>();
+            List<ToolCallRecord> calls = new List<ToolCallRecord>();
+            int scriptedSeen = 0;
+            for (int turnIndex = 0; turnIndex < session.Turns.Count; turnIndex++)
+            {
+                TurnScript turn = session.Turns[turnIndex];
+                string prompt = turn.User;
+                if (hasScripts && turnIndex == 0)
+                    prompt += "\n\nThe tools for this task are scripts in .waffle/bin, described in .waffle/TOOLS.md. Run them from the working directory.";
+                st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = prompt });
+                EpisodeRequest req = new EpisodeRequest
+                {
+                    Prompt = prompt,
+                    System = session.System,
+                    SandboxDirectory = sandbox.Directory,
+                    Resume = turnIndex > 0,
+                    AttemptTimeoutSeconds = settings.Policy?.AttemptTimeoutSeconds,
+                    Sampling = settings.Sampling
+                };
+                counters.At(counters.Session, turnIndex, 0);
+                using (TelemetryScope<TurnTelemetry> told = TelemetryScope.Current.Begin(CaseMapper.Turn(prompt, turnIndex)))
+                {
+                    try
+                    {
+                        EpisodeResult result = await gateway.RunEpisodeAsync(subject, req, counters, settings.Policy, token).ConfigureAwait(false);
+                        st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.Assistant, Content = result.FinalMessage ?? "" });
+                        st.TurnResponses.Add(result.FinalMessage ?? "");
+                        List<ToolCallRecord> scripted = ReconstructToolCalls(sandbox.ReadCommandLog(), env);
+                        Dictionary<string, string> now = sandbox.Snapshot();
+                        List<ToolCallRecord> turnCalls = scripted.Skip(scriptedSeen).ToList();
+                        foreach (ToolCallRecord c in turnCalls) c.Turn = turnIndex;
+                        scriptedSeen = Math.Max(scriptedSeen, scripted.Count);
+                        turnCalls.AddRange(SandboxToolCalls.FromDiff(previous, now, env, turnIndex));
+                        foreach (ToolCallRecord c in turnCalls)
+                        {
+                            c.Step = calls.Count;
+                            calls.Add(c);
+                            told.Write(RequestMapper.From(c));
+                        }
+                        if (told.Keeps(TelemetryRecordKindEnum.FileChange))
+                            foreach (FileChangeTelemetry f in FileChangeMapper.FromText(previous, now)) told.Write(f);
+                        previous = now;
+                        CaseMapper.Answered(told.Record, result.FinalMessage ?? "");
+                        told.End();
+                    }
+                    catch (Exception ex)
+                    {
+                        told.Fail(ex);
+                        throw;
+                    }
+                }
+            }
+
+            st.FilesAfter = previous;
+            st.CommandLog = sandbox.ReadCommandLog();
+            if (session.Turns.Count > 0)
+            {
+                // Lines written by a process that outlived the last turn still count, as part of that turn.
+                foreach (ToolCallRecord late in ReconstructToolCalls(st.CommandLog, env).Skip(scriptedSeen))
+                {
+                    late.Turn = session.Turns.Count - 1;
+                    late.Step = calls.Count;
+                    calls.Add(late);
+                }
+            }
+            st.ToolCalls = calls;
         }
 
         /// <summary>

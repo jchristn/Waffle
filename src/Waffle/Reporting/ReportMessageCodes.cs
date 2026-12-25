@@ -138,6 +138,36 @@ namespace Waffle.Reporting
         public const string GraderFailed = "graderFailed";
 
         /// <summary>
+        /// Warning: a step has its input, but the profile does not turn it on.
+        /// </summary>
+        public const string StepNotEnabled = "stepNotEnabled";
+
+        /// <summary>
+        /// Warning: the profile turns a step on that has no input.
+        /// </summary>
+        public const string StepNotGiven = "stepNotGiven";
+
+        /// <summary>
+        /// Warning: a step did not run because the run had stopped.
+        /// </summary>
+        public const string StepSkipped = "stepSkipped";
+
+        /// <summary>
+        /// Warning: a step was stopped before it ended.
+        /// </summary>
+        public const string StepStopped = "stepStopped";
+
+        /// <summary>
+        /// Warning: a step failed.
+        /// </summary>
+        public const string StepFailed = "stepFailed";
+
+        /// <summary>
+        /// Warning: telemetry was lost.
+        /// </summary>
+        public const string TelemetryIncomplete = "telemetryIncomplete";
+
+        /// <summary>
         /// Every code.
         /// </summary>
         public static IReadOnlyList<string> All { get; } = new List<string>
@@ -146,7 +176,7 @@ namespace Waffle.Reporting
             Strong, Weak, WeakFrom, ToolsUnsupported, NothingApplicable, NothingEnabled,
             TrialsRepeated, JudgeFailed, TokensEstimated, SuiteMissing, SuiteChanged, Replayed,
             SubDimensionShort, DimensionShort, DimensionEmpty, JudgesMissing, SamplingUnsupported, JournalFailed,
-            GraderUnknown, GraderFailed
+            GraderUnknown, GraderFailed, StepNotEnabled, StepNotGiven, StepSkipped, StepStopped, StepFailed, TelemetryIncomplete
         };
     }
 }

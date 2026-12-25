@@ -829,7 +829,7 @@ A phase of a run.
 | `runId` | string | no | Run. |
 | `position` | integer | no | Order. |
 | `name` | string | no | `load`, `plan`, `generate`, `evaluate`, `judge`, `performance`, `packs` or `score`. |
-| `status` | string | no | `running`, `completed`, `failed` or `skipped`. |
+| `status` | string | no | `running`, `completed`, `failed`, `skipped` or `cancelled`. |
 | `startedUtc` | time | yes | Start. |
 | `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
 | `durationMs` | number | yes | Duration. |
@@ -1108,7 +1108,7 @@ One timed request.
 | `totalMs` | number | yes | Total time. |
 | `outputTokensPerSecond` | number | yes | Output rate after first output. |
 | `endToEndTokensPerSecond` | number | yes | Output rate over the whole request. |
-| `status` | string | no | `succeeded` or `failed`. |
+| `status` | string | no | `succeeded`, `failed` or `cancelled`. |
 | `error` | string | yes | Error message. Withheld from callers who may not read content. |
 | `missing` | map of string | no | Reasons for missing fields. |
 | `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
@@ -1218,7 +1218,7 @@ One logical request to a model, including its retries.
 | `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
 | `durationMs` | number | yes | Duration with retries. |
 | `attempts` | integer | no | Attempts. |
-| `status` | string | no | `succeeded` or `failed`. |
+| `status` | string | no | `succeeded`, `failed` or `cancelled`. |
 | `finishReason` | string | yes | Why the model stopped. |
 | `inputTokens` | integer | yes | Input tokens. |
 | `outputTokens` | integer | yes | Output tokens. |
