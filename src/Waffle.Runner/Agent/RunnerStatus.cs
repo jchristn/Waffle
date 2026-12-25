@@ -12,6 +12,8 @@ namespace Waffle.Runner.Agent
     public class RunnerStatus
     {
         private int _ProcessId = 0;
+        private RunnerLinkStateEnum _Link = RunnerLinkStateEnum.Stopped;
+        private double? _ClockDifferenceSeconds = null;
         private string _WaffleVersion = "";
         private string _Server = "";
         private string _RunnerId = "";
@@ -66,7 +68,11 @@ namespace Waffle.Runner.Agent
         /// State of the link.
         /// </summary>
         [JsonConverter(typeof(RunnerEnumConverter<RunnerLinkStateEnum>))]
-        public RunnerLinkStateEnum Link { get; set; } = RunnerLinkStateEnum.Stopped;
+        public RunnerLinkStateEnum Link
+        {
+            get { return _Link; }
+            set { _Link = RunnerGuard.Defined(value); }
+        }
 
         /// <summary>
         /// Error code of the last failure, or null.
@@ -116,9 +122,13 @@ namespace Waffle.Runner.Agent
         }
 
         /// <summary>
-        /// Server clock less runner clock, or null when no server answered. Any value is valid.
+        /// Server clock less runner clock, or null when no server answered. Any finite value is valid; another one becomes null.
         /// </summary>
-        public double? ClockDifferenceSeconds { get; set; }
+        public double? ClockDifferenceSeconds
+        {
+            get { return _ClockDifferenceSeconds; }
+            set { _ClockDifferenceSeconds = value == null || Double.IsFinite(value.Value) ? value : null; }
+        }
 
         /// <summary>
         /// Bytes of unsent messages.

@@ -210,7 +210,7 @@ namespace Waffle.Runner.Link
                         RunnerHandshake handshake = _Handler.BuildHandshake();
                         // This link counts only once it is accepted, so every link before it was a connection.
                         handshake.Reconnects = (int)Math.Min(Interlocked.Read(ref _Opened), Int32.MaxValue);
-                        await SendAsync(socket, _Secrets.ScrubJson(RunnerProtocol.Serialize(handshake)), limit.Token).ConfigureAwait(false);
+                        await SendAsync(socket, _Secrets.ScrubMessage(RunnerProtocol.Serialize(handshake)), limit.Token).ConfigureAwait(false);
                         RunnerFrame frame = await ReceiveAsync(socket, limit.Token).ConfigureAwait(false);
                         if (frame.End != null) return await CloseAsync(socket, frame.End).ConfigureAwait(false);
                         RunnerHandshakeAck? answer = frame.Unreadable ? null : RunnerProtocol.Deserialize(frame.Text) as RunnerHandshakeAck;
@@ -460,7 +460,7 @@ namespace Waffle.Runner.Link
                         RunnerMessage? message;
                         string? text;
                         // Answers and heartbeats go before telemetry, so a long queue does not make the link look dead.
-                        if (control.Reader.TryRead(out message)) text = _Secrets.ScrubJson(RunnerProtocol.Serialize(message));
+                        if (control.Reader.TryRead(out message)) text = _Secrets.ScrubMessage(RunnerProtocol.Serialize(message));
                         else text = _Handler.NextSequenced();
                         if (text == null) break;
                         await SendAsync(socket, text, abort).ConfigureAwait(false);

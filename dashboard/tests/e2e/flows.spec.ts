@@ -1,0 +1,268 @@
+import fs from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { accessibility, go, settled, signIn, watch } from './support.ts';
+
+// These tests change the data of one mock server. A file runs in one worker, in order.
+const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
+const submit = (page: Page) => page.locator('.modal button[type=submit].btn-primary, .modal .modal-foot .btn-primary').last();
+async function rowAction(page: Page, row: string, action: string): Promise<void> {
+  await page.locator('table.data tbody tr', { hasText: row }).first().locator('.cell-actions button').first().click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
+test('sign-in shows the default account, explains problems and signs in', async ({ page }) => {
+  await page.goto('/runs?size=10');
+  await expect(page.getByTestId('default-sign-in')).toContainText('admin@waffle / password');
+  expect(await accessibility(page)).toEqual([]);
+  await page.locator('button[type=submit]').click();
+  await expect(field(page, 'email')).toHaveAttribute('aria-invalid', 'true');
+  await field(page, 'email').fill('not an address');
+  await field(page, 'password').fill('x');
+  await page.locator('button[type=submit]').click();
+  await expect(field(page, 'email')).toHaveAttribute('aria-invalid', 'true');
+  await field(page, 'email').fill('admin@waffle');
+  await field(page, 'password').fill('wrong password');
+  await page.locator('button[type=submit]').click();
+  await expect(page.locator('.notice, .form-summary, [role=alert]').first()).toBeVisible();
+  await expect(field(page, 'password')).toBeVisible();
+  await page.locator('#login-language').selectOption('es');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await page.locator('#login-language').selectOption('en');
+  await page.getByTestId('default-sign-in').getByRole('button').click();
+  await page.locator('button[type=submit].btn-primary').click();
+  // The address asked for is kept, and nothing asks for another password.
+  await expect(page).toHaveURL(/\/runs\?size=10/);
+  await expect(page.locator('header .chip[title="Live"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(field(page, 'password')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('waffle.token'))).toBeNull();
+});
+
+test('a new user reaches a first run without changing the password', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page, { as: 'research', wizard: true });
+  await page.goto('/home');
+  const wizard = page.getByRole('dialog', { name: 'Setup' });
+  await expect(wizard).toBeVisible();
+  await expect(page.getByTestId('wizard-skip')).toHaveText('Skip and keep the password');
+  expect(await accessibility(page)).toEqual([]);
+  await page.getByTestId('wizard-skip').click();
+  await wizard.getByRole('button', { name: 'Save endpoint' }).click();
+  await expect(field(page, 'name')).toHaveAttribute('aria-invalid', 'true');
+  await field(page, 'name').fill('First model');
+  await field(page, 'endpoint').fill('http://user:pass@127.0.0.1/v1');
+  await field(page, 'model').fill('model-1');
+  await wizard.getByRole('button', { name: 'Save endpoint' }).click();
+  await expect(field(page, 'endpoint')).toHaveAttribute('aria-invalid', 'true');
+  await field(page, 'endpoint').fill('http://127.0.0.1:11434/v1');
+  await page.locator('#wizard-key').fill('sk-test');
+  await wizard.getByRole('button', { name: 'Save endpoint' }).click();
+  await wizard.getByRole('button', { name: 'Test connection' }).click();
+  await wizard.getByRole('button', { name: 'Continue' }).click();
+  await wizard.getByRole('button', { name: 'Start the run' }).click();
+  await expect(page).toHaveURL(/\/runs\/[^/]+\/live$/);
+  await expect(page.locator('#main .tiles')).toBeVisible();
+  await go(page, '/home');
+  await expect(wizard).toHaveCount(0);
+  expect(problems).toEqual([]);
+  // The password still works.
+  expect((await page.request.post('/api/v1/auth/login', { data: { email: 'research@waffle', password: 'password' } })).ok()).toBe(true);
+});
+
+test('every step of the wizard can be skipped, and it can be opened again', async ({ page }) => {
+  await signIn(page, { as: 'research', wizard: true });
+  await page.goto('/home');
+  const wizard = page.getByRole('dialog', { name: 'Setup' });
+  // The tenant has a subject by now, so the wizard opens from the menu.
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  for (let i = 0; i < 3; i += 1) await page.getByTestId('wizard-skip').click();
+  await wizard.getByRole('button', { name: 'Finish' }).click();
+  await expect(wizard).toHaveCount(0);
+});
+
+test('a run is planned, reviewed, started, paused, resumed and cancelled', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await go(page, '/runs/new');
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  await expect(field(page, 'subjectId')).toHaveAttribute('aria-invalid', 'true');
+  const choices = await field(page, 'subjectId').locator('option').allInnerTexts();
+  await field(page, 'subjectId').selectOption({ label: choices.find((c) => /small/i.test(c))! });
+  await field(page, 'name').fill('Flow run');
+  await page.locator('.segmented button').first().click();
+  const trials = field(page, 'trials');
+  await trials.fill('51');
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  await expect(page.getByText('Enter a value from 1 to 50.').first()).toBeVisible();
+  await trials.fill('2');
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  await expect(page.locator('#main .tiles')).toBeVisible();
+  await expect(page.locator('table.data tr', { hasText: 'Trials per case' }).first()).toContainText(/2 trialsRun/);
+  expect(await accessibility(page)).toEqual([]);
+  // Pressing Start twice gives one run.
+  const started: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/v1/runs')) started.push(r.postData() ?? ''); });
+  await page.getByRole('button', { name: 'Start run' }).dblclick();
+  await expect(page).toHaveURL(/\/runs\/[^/]+\/live$/);
+  expect(new Set(started.map((s) => (JSON.parse(s) as { idempotencyKey: string }).idempotencyKey)).size).toBe(1);
+  const done = async () => Number(await page.locator('#main [role=progressbar]').first().getAttribute('aria-valuenow'));
+  const first = await done();
+  await expect.poll(done, { timeout: 15000 }).toBeGreaterThan(first);
+  await page.locator('.page-actions').getByRole('button', { name: 'Pause' }).click();
+  await expect(page.locator('.page-head')).toContainText('Paused');
+  // Progress arrives in batches, so the last one can come a moment after the state.
+  await page.waitForTimeout(600);
+  const paused = await done();
+  await page.waitForTimeout(2500);
+  expect(await done()).toBe(paused);
+  await page.locator('.page-actions').getByRole('button', { name: 'Resume' }).click();
+  await expect(page.locator('.page-head')).toContainText('Running');
+  await page.locator('.page-actions').getByRole('button', { name: 'Cancel run' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel run' }).click();
+  await expect(page.locator('.page-head')).toContainText('Cancelled');
+  expect(problems).toEqual([]);
+});
+
+test('an incomplete run continues and says how many trials run again', async ({ page }) => {
+  await signIn(page);
+  let state = '';
+  await page.route('**/api/v1/runs/*/resume', async (r) => { const answer = await r.fetch(); const run = (await answer.json()) as Record<string, unknown>; state = String(run.state); await r.fulfill({ response: answer, json: { ...run, trialsToRepeat: 7 } }); });
+  await go(page, '/runs');
+  await rowAction(page, 'Medium cloud model, stopped', 'Resume');
+  await expect(page.locator('.toast')).toContainText('run again: 7');
+  expect(state).toBe('running');
+});
+
+test('the score is explained down to one check', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs/run_1008/overview');
+  await page.getByRole('button', { name: /explain/i }).first().click();
+  const dialog = page.getByRole('dialog').first();
+  for (let level = 0; level < 4; level += 1) await dialog.locator('.explain-level').last().locator('.explain-input').first().click();
+  await expect(dialog.locator('.explain-check').first()).toBeVisible();
+  expect(await accessibility(page)).toEqual([]);
+});
+
+test('a subject is created, checked, edited and deleted', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/subjects');
+  await page.locator('.page-actions .btn-primary').click();
+  await submit(page).click();
+  await expect(field(page, 'name')).toHaveAttribute('aria-invalid', 'true');
+  await field(page, 'name').fill('Flow subject');
+  await field(page, 'endpoint').fill('http://127.0.0.1:9/v1');
+  await field(page, 'model').fill('m');
+  await field(page, 'timeoutSeconds').fill('3601');
+  await submit(page).click();
+  await expect(page.getByText('Enter a value from 1 to 3,600.').first()).toBeVisible();
+  await field(page, 'timeoutSeconds').fill('3600');
+  await submit(page).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await rowAction(page, 'Flow subject', 'Edit');
+  await field(page, 'name').fill('Flow subject two');
+  await submit(page).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await rowAction(page, 'Flow subject two', 'Delete');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('table.data')).toContainText('Flow subject two');
+  await rowAction(page, 'Flow subject two', 'Delete');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('table.data')).not.toContainText('Flow subject two');
+});
+
+test('a new access key is shown once', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/credentials');
+  await page.locator('.page-actions .btn-primary').click();
+  await field(page, 'name').fill('Flow key');
+  const user = field(page, 'userId');
+  if (await user.count()) await user.selectOption({ index: 1 });
+  await submit(page).click();
+  const once = page.getByRole('dialog').last();
+  await expect(once.locator('code, input[readonly], pre').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(once).toBeVisible();
+  await once.locator('.modal-foot button').last().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.reload();
+  await settled(page);
+  await expect(page.locator('table.data')).toContainText('Flow key');
+});
+
+test('a report that is not a Waffle report is refused with a reason', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs');
+  await page.getByRole('button', { name: /import/i }).first().click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('not json') });
+  await submit(page).click();
+  await expect(page.locator('.modal .notice, .modal .field-error, .modal [role=alert], .toast').first()).toBeVisible();
+});
+
+test('an export can be downloaded', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/jobs');
+  const waiting = page.waitForEvent('download');
+  await rowAction(page, 'run_1008.json', 'Download');
+  const file = await (await waiting).path();
+  expect(fs.statSync(file).size).toBeGreaterThan(0);
+});
+
+test('the MCP explorer lists tools, checks arguments and calls one', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/mcp-explorer');
+  await page.locator('.side-list .nav-item').first().click();
+  await page.locator('#mcp-args').fill('[1]');
+  await page.getByRole('button', { name: 'Call' }).click();
+  await expect(page.locator('#mcp-args')).toHaveAttribute('aria-invalid', 'true');
+  await page.locator('#mcp-args').fill('{}');
+  await page.getByRole('button', { name: 'Call' }).click();
+  await expect(page.locator('#main')).toContainText('Response');
+});
+
+test('the API explorer sends a call and never stores a secret', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/api-explorer');
+  await page.locator('.side-list input').fill('auth/me');
+  await page.locator('.side-list button').filter({ hasText: '/auth/me' }).first().click();
+  await page.locator('#main button[type=submit]').first().click();
+  await expect(page.locator('#main')).toContainText('admin@waffle');
+  const stored = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k !== 'waffle.token').map(([, v]) => v).join(' '));
+  const token = await page.evaluate(() => localStorage.getItem('waffle.token'));
+  expect(stored).not.toContain(token!);
+});
+
+test('a server setting is checked, saved and applied by a restart', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/settings');
+  const port = page.locator('.field', { hasText: 'rest.port' }).locator('input');
+  await port.fill('70000');
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(port).toHaveAttribute('aria-invalid', 'true');
+  await port.fill('8850');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#main .notice').first()).toContainText(/restart/i);
+  await page.reload();
+  await expect(port).toHaveValue('8850');
+  await go(page, '/server');
+  const restart = page.getByRole('button', { name: /restart/i }).first();
+  await restart.click();
+  await page.getByRole('alertdialog').getByRole('button', { name: /restart/i }).click();
+  await expect(page.locator('body')).toContainText('The server is back.', { timeout: 20000 });
+  await expect(page.locator('header .chip[title="Live"]')).toBeVisible({ timeout: 20000 });
+  // Nothing is left that needs a restart.
+  await go(page, '/settings');
+  await expect(port).toHaveValue('8850');
+  await expect(page.locator('#main .notice', { hasText: /restart/i })).toHaveCount(0);
+});
+
+test('request history is deleted only after a question', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/request-history');
+  await page.locator('.page-actions .btn-danger').click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('table.data tbody tr').nth(3)).toBeVisible();
+  await page.locator('.page-actions .btn-danger').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('.toast')).toContainText(/deleted/i);
+});

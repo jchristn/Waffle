@@ -6,6 +6,7 @@ namespace Test.Shared.Runner
     using System.IO;
     using System.Linq;
     using System.Text;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -42,8 +43,89 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "Budget", "The budget follows the files and orders what is dropped", BudgetAsync),
                 new TestCaseDescriptor(_Suite, "Concurrency", "Parallel writers and a reader see every message once", ConcurrencyAsync),
                 new TestCaseDescriptor(_Suite, "Private", "Spool files are readable by their owner only", PrivateAsync),
-                new TestCaseDescriptor(_Suite, "Writer", "The record writer batches, splits, removes secrets and counts what it drops", WriterAsync)
+                new TestCaseDescriptor(_Suite, "Writer", "The record writer batches, splits, removes secrets and counts what it drops", WriterAsync),
+                new TestCaseDescriptor(_Suite, "EscapedText", "Text in any language arrives whole, however it is escaped", EscapedTextAsync),
+                new TestCaseDescriptor(_Suite, "QueuedCounts", "Records waiting in memory count toward the disk limit", QueuedCountsAsync)
             });
+        }
+
+        private static Task EscapedTextAsync(CancellationToken ct)
+        {
+            return InFolderAsync(folder =>
+            {
+                RunnerSpoolBudget budget = new RunnerSpoolBudget(1000000000);
+                string[] letters = new string[] { "a", "<", "\u00e9", "\u4e2d", "\u0639", "\ud83d\ude00", "\\\"", "\\u0001" };
+                int[] sizes = new int[] { 1000, 60000, 500000 };
+                using (RunnerSpool spool = Open(folder, budget))
+                using (RunnerRecordWriter writer = new RunnerRecordWriter(spool, budget, new RunnerSecrets(), new MemoryRunnerLog(), 1, true, TimeSpan.FromHours(1), () => { }))
+                {
+                    List<string> sent = new List<string>();
+                    foreach (int size in sizes)
+                    {
+                        foreach (string letter in letters)
+                        {
+                            string text = String.Concat(Enumerable.Repeat(letter, size / letter.Length));
+                            for (int i = 0; i < 1500000 / size && i < 40; i++)
+                            {
+                                writer.Write("trial", "{\"text\":\"" + text + "\"}", null);
+                                sent.Add(text);
+                            }
+                        }
+                        writer.Flush();
+                    }
+                    CoreAssert.Equal(0L, writer.DroppedRecords, "nothing is lost");
+                    RunnerRecordAssembler assembler = new RunnerRecordAssembler();
+                    List<string> got = new List<string>();
+                    foreach (RunnerRecord part in All(spool).Select(t => (RunnerTelemetryBatch)RunnerProtocol.Deserialize(t)).SelectMany(b => b.Records))
+                    {
+                        RunnerRecord? whole = assembler.Add(part);
+                        if (whole != null) got.Add(whole.Data!.Value.GetProperty("text").GetString()!);
+                    }
+                    CoreAssert.Equal(sent.Count, got.Count, "records");
+                    for (int i = 0; i < sent.Count; i++)
+                        CoreAssert.True(got[i] == JsonDocument.Parse("\"" + sent[i] + "\"").RootElement.GetString(), "text of record " + i);
+                }
+                return Task.CompletedTask;
+            });
+        }
+
+        private static async Task QueuedCountsAsync(CancellationToken ct)
+        {
+            await Task.CompletedTask.ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            string folder = Path.Combine(Path.GetTempPath(), "waffle-spool-queued-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                RunnerSpoolBudget budget = new RunnerSpoolBudget(4000000);
+                string content = "{\"content\":\"" + new string('\u00e9', 50000) + "\"}";
+                using (RunnerSpool spool = Open(folder, budget))
+                {
+                    // Two runs share the limit, and neither has written anything when the limit is reached.
+                    using (RunnerRecordWriter one = new RunnerRecordWriter(spool, budget, new RunnerSecrets(), new MemoryRunnerLog(), 1, true, TimeSpan.FromHours(1), () => { }))
+                    using (RunnerRecordWriter two = new RunnerRecordWriter(spool, budget, new RunnerSecrets(), new MemoryRunnerLog(), 2, true, TimeSpan.FromHours(1), () => { }))
+                    {
+                        for (int i = 0; i < 100; i++)
+                        {
+                            one.Write("trial", content, "{}");
+                            two.Write("trial", content, "{}");
+                        }
+                        one.Flush();
+                        two.Flush();
+                        CoreAssert.True(budget.Bytes > 1000000 && budget.Bytes <= 4000000, "the limit holds: " + budget.Bytes);
+                        CoreAssert.True(one.DroppedContent > 0 && two.DroppedContent > 0, "content was dropped and counted");
+                        CoreAssert.Equal(0L, one.DroppedRecords + two.DroppedRecords, "the records stay");
+                    }
+                    // Nothing stays reserved after the queues are written.
+                    long free = 4000000L * 8 / 10 - budget.Bytes;
+                    CoreAssert.Equal(RunnerSpoolRoomEnum.Plenty, budget.RoomFor(free - 1), "room after writing");
+                    using (RunnerRecordWriter lost = new RunnerRecordWriter(spool, budget, new RunnerSecrets(), new MemoryRunnerLog(), 3, true, TimeSpan.FromHours(1), () => { })) lost.Write("trial", "{\"a\":1}", null);
+                    CoreAssert.Equal(RunnerSpoolRoomEnum.Plenty, budget.RoomFor(Math.Max(0, 4000000L * 8 / 10 - budget.Bytes - 1)), "a disposed queue frees its room");
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
         }
 
         private static RunnerSpool Open(string folder, RunnerSpoolBudget? budget = null, long segment = 1048576)

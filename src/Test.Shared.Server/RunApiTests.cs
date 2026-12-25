@@ -231,6 +231,8 @@ namespace Test.Shared.Server
         {
             Run run = await StartAsync(host.Admin, "wait restart", ct).ConfigureAwait(false);
             await WaitAsync(host.Admin, run.Id, RunStateEnum.Running, ct).ConfigureAwait(false);
+            // A run is in the state Running a moment before its executor gets it.
+            await ExecutionAsync(executor, run.Id, 1, ct).ConfigureAwait(false);
             await host.RestartAsync(ct).ConfigureAwait(false);
             RunExecution second = await ExecutionAsync(executor, run.Id, 2, ct).ConfigureAwait(false);
             CoreAssert.True(second.Run.Epoch == 2 && second.Settings!.Seed == run.Seed, "the second attempt has the same seed");
@@ -309,7 +311,11 @@ namespace Test.Shared.Server
         {
             IDatabase db = host.Server.Services.Database;
             Run run = await db.Runs.CreateAsync(new Run { TenantId = host.Admin.TenantId, Name = "orphan", State = RunStateEnum.Queued, RequestDocument = JsonDocument.Parse("{\"subjectId\":\"sub_gone\"}").RootElement.Clone() }, ct).ConfigureAwait(false);
+            using EventClient client = await EventClient.ConnectAsync(host, host.Admin.Headers, ct).ConfigureAwait(false);
+            await client.NextAsync("welcome", ct).ConfigureAwait(false);
             host.Server.Services.Scheduler.Wake();
+            JsonElement change = await client.NextAsync("run.stateChanged", ct).ConfigureAwait(false);
+            CoreAssert.True(change.GetRawText().Contains("\"errorCode\":\"subjectInvalid\"", StringComparison.Ordinal), "the event that a run failed names the reason: " + change.GetRawText());
             CoreAssert.Equal("subjectInvalid", (await WaitAsync(host.Admin, run.Id, RunStateEnum.Failed, ct).ConfigureAwait(false)).ErrorCode, "reason");
         }
 

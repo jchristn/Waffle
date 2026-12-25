@@ -374,9 +374,10 @@ namespace Test.Shared.Runner
                 before.Ended(processes[2].Id);
                 // The second id was used again by another program since: its start time differs.
                 string file = Path.Combine(folder, "processes.json");
-                string text = File.ReadAllText(file);
-                string started = System.Text.RegularExpressions.Regex.Matches(text, "\"startedUtc\": \"([^\"]+)\"").Select(m => m.Groups[1].Value).ElementAt(text.IndexOf("\"id\": " + processes[0].Id + ",", StringComparison.Ordinal) < text.IndexOf("\"id\": " + processes[1].Id + ",", StringComparison.Ordinal) ? 1 : 0);
-                File.WriteAllText(file, text.Replace(started, "2001-01-01T00:00:00Z", StringComparison.Ordinal));
+                // Linux counts start times in steps of 10 ms, so two entries can have equal times: change one entry, not a text.
+                System.Text.Json.Nodes.JsonArray entries = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!.AsArray();
+                entries.Single(e => (int)e!["id"]! == processes[1].Id)!["startedUtc"] = "2001-01-01T00:00:00Z";
+                File.WriteAllText(file, entries.ToJsonString());
                 CoreAssert.Equal(1, new RunnerProcessLedger(folder, new MemoryRunnerLog()).StopLeftovers(), "stopped");
                 CoreAssert.True(processes[0].WaitForExit(10000), "the leftover is stopped");
                 await Task.Delay(200, ct).ConfigureAwait(false);

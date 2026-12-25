@@ -4,6 +4,7 @@ namespace Test.Automated
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
+    using System.Threading;
     using System.Threading.Tasks;
 
     using Test.Shared;
@@ -12,10 +13,16 @@ namespace Test.Automated
 
     internal static class Program
     {
-        private static Task<int> Main(string[] args)
+        private static async Task<int> Main(string[] args)
         {
             IReadOnlyList<TestSuiteDescriptor> suites = WaffleJitSuites.All;
 #if NET10_0_OR_GREATER
+            if (args.Length == 2 && args[0] == "--example-model")
+            {
+                // Serves the model of the Postman collection for scripts/test-postman.sh.
+                await Test.Shared.Server.Docs.ExampleModel.ServeAsync(args[1], Console.In, Console.Out, CancellationToken.None).ConfigureAwait(false);
+                return 0;
+            }
             suites = suites.Concat(Test.Shared.Server.ServerSuites.All).ToList();
 #endif
             List<string> rest = args.ToList();
@@ -30,12 +37,12 @@ namespace Test.Automated
                     || !Int32.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out count) || index < 1 || index > count)
                 {
                     Console.Error.WriteLine("--shard needs a value such as 1/4.");
-                    return Task.FromResult(3);
+                    return 3;
                 }
                 suites = suites.Where((s, i) => i % count == index - 1).ToList();
                 rest.RemoveRange(at, 2);
             }
-            return ConsoleRunner.RunMainAsync(suites, rest.ToArray());
+            return await ConsoleRunner.RunMainAsync(suites, rest.ToArray()).ConfigureAwait(false);
         }
     }
 }

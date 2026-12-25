@@ -885,9 +885,7 @@ namespace Test.Shared.Runner
             using (RunnerFixture f = new RunnerFixture())
             {
                 string pack = Path.Combine(f.Folder, "pack");
-                Directory.CreateDirectory(pack);
-                File.WriteAllText(Path.Combine(pack, "a.txt"), "one");
-                string hash = RunnerPackHash.Compute(pack);
+                string hash = new Packs.PackBuilder().Task("t", "{'type':'command','commands':[{'executable':'x'}]}").Save(pack);
                 f.Policy(p => p.Packs = new List<RunnerPackRule> { new RunnerPackRule { Name = "p", Path = pack, Sha256 = hash } });
                 f.Executor!.Models = Enumerable.Range(0, 1200).Select(i => "m" + i).Append("bad\nname").ToList();
                 await f.StartAsync().ConfigureAwait(false);
@@ -900,10 +898,13 @@ namespace Test.Shared.Runner
                 await f.SendAsync(new RunnerPackValidateRequest { CorrelationId = "p1", Pack = new RunnerPackRef { Name = "p", Sha256 = hash } }).ConfigureAwait(false);
                 RunnerPackValidateResult valid = await f.ReceivedAsync<RunnerPackValidateResult>().ConfigureAwait(false);
                 CoreAssert.Equal("p1 True 3", valid.CorrelationId + " " + valid.Success + " " + valid.Tasks, "pack");
-                File.WriteAllText(Path.Combine(pack, "a.txt"), "two");
+                File.WriteAllText(Path.Combine(pack, "fixture", "value.txt"), "two");
                 await f.SendAsync(new RunnerPackValidateRequest { CorrelationId = "p2", Pack = new RunnerPackRef { Name = "p", Sha256 = hash } }).ConfigureAwait(false);
                 CoreAssert.Equal(RunnerErrorCodes.PackChanged, (await f.ReceivedAsync<RunnerPackValidateResult>(r => r.CorrelationId == "p2").ConfigureAwait(false)).Code, "a changed pack");
                 f.Policy(p => p.Endpoints = new List<string>());
+                // The runner connects again to tell the server about the new policy. A request sent on the old link would be lost.
+                await RunnerFixture.UntilAsync(() => f.Server.Messages.FindLastIndex(m => m is RunnerHandshake h && !h.Capabilities.Contains(RunnerCapabilities.Api)) is int at && at >= 0
+                    && f.Server.Messages.Skip(at).OfType<RunnerHeartbeat>().Any(), "the runner reports its new policy").ConfigureAwait(false);
                 await f.SendAsync(new RunnerSubjectTestRequest { CorrelationId = "t2", Subject = RunnerFixture.Offer("x").Subject }).ConfigureAwait(false);
                 CoreAssert.Equal(RunnerErrorCodes.EndpointNotAllowed, (await f.ReceivedAsync<RunnerSubjectTestResult>(r => r.CorrelationId == "t2").ConfigureAwait(false)).Code, "tests obey the policy");
             }

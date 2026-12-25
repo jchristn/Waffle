@@ -2,6 +2,7 @@ namespace Test.Shared.Packs
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
     using System.Linq;
     using System.Text;
     using Waffle.Packs;
@@ -96,6 +97,24 @@ namespace Test.Shared.Packs
         public string Manifest()
         {
             return Json("{'schemaVersion':'1.0','id':'" + Id + "','name':'Small','version':3," + Extra + "'fixture':{'path':'fixture'},'tasks':[" + String.Join(",", Tasks) + "]}");
+        }
+
+        /// <summary>
+        /// Write the pack to a new or existing folder.
+        /// </summary>
+        /// <param name="folder">Folder. Not null.</param>
+        /// <returns>The content hash as the runner writes it.</returns>
+        public string Save(string folder)
+        {
+            ArgumentNullException.ThrowIfNull(folder);
+            foreach (KeyValuePair<string, byte[]> file in Files)
+            {
+                string path = Path.Combine(folder, file.Key);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, file.Value);
+            }
+            File.WriteAllText(Path.Combine(folder, TaskPack.ManifestFileName), Manifest());
+            return Valid().ContentHash.Substring("sha256:".Length);
         }
 
         /// <summary>

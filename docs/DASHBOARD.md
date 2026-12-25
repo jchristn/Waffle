@@ -1,0 +1,124 @@
+# Dashboard
+
+The web console of Waffle. It is a single page application in `dashboard/`, written in React 19 and strict TypeScript and
+built with Vite. It uses only the public REST API and the event socket of `Waffle.Server`, so everything it does can also be
+done with the API.
+
+## Start it
+
+Node.js 22 or later is needed.
+
+```sh
+cd dashboard
+npm ci
+npm run dev                                        # http://127.0.0.1:8841, API at http://127.0.0.1:8840
+WAFFLE_API_URL=http://host:port npm run dev        # another server
+npm run dev:mock                                   # no server needed: starts the mock API and the dashboard
+```
+
+A new server has the account `admin@waffle` with the password `password`. The sign-in page shows it. Changing the password is
+never required: it is the first step of the setup wizard and can be skipped like every other step.
+
+## Pages
+
+| Group | Pages |
+|---|---|
+| Evaluate | `/home`, `/runs/new`, `/runs`, `/compare`, `/baselines` |
+| Configure | `/subjects`, `/judges`, `/secrets`, `/profiles`, `/suites`, `/packs`, `/runners` |
+| Analyze | `/analytics/quality`, `/analytics/performance`, `/analytics/usage`, `/analytics/errors`, `/telemetry` |
+| System | `/request-history`, `/api-explorer`, `/mcp-explorer`, `/jobs`, `/settings`, `/server`, `/tenants`, `/users`, `/credentials`, `/audit` |
+
+A run has 13 tabs, each with its own address: `/runs/<id>` for the overview, and `/live`, `/cases`, `/timeline`, `/requests`,
+`/tools`, `/performance`, `/tasks`, `/judge`, `/usage`, `/configuration`, `/environment` and `/raw`. One trial is at
+`/runs/<id>/trials/<trial>`, with the conversation next to its timeline.
+
+Three roles exist. A viewer reads. A tenant administrator also starts runs and changes records of the tenant. A system
+administrator also manages tenants, server settings and restarts. Pages and buttons that a role cannot use are left out, and
+the server checks the same rules again.
+
+Things that hold on every page:
+
+- Filters, order and page number are in the address, so a link shows the same rows. Values in a link are checked like typed ones.
+- Chosen columns, page size, colors and language are kept in the browser.
+- A value that does not exist is shown as `-` with its reason: not recorded, not applicable, or hidden from the role.
+- Text from models is only ever shown as text. Characters that hide or reorder text are shown as codes such as `<U+202E>`.
+- Scores are the values stored by the server. "Explain this score" shows each level of the calculation down to one check.
+- Changes arrive over the event socket. After a lost connection the page asks for what it missed.
+
+`public/config.json` lists links to other services for the home page. Only `http` and `https` addresses are used. Replace the file
+in a deployment, no build is needed.
+
+## Structure
+
+| Folder | Content |
+|---|---|
+| `src/api` | `client.ts` is the only place that calls `fetch`. `waffle.ts` names every call, `events.ts` holds the event socket, `mcp.ts` a small MCP client. `types.ts` and `records.ts` are generated from the contract. |
+| `src/components` | Shared parts: tables, forms, dialogs, inspectors, code and diff viewers. |
+| `src/charts` | Charts, drawn as SVG by hand. Each has a table with the same values. |
+| `src/views` | One file for each page. |
+| `src/config` | Navigation, run settings, kinds of records. |
+| `src/i18n` | Languages, formatters and catalogs. See [I18N.md](I18N.md). |
+| `mock` | The mock API. Development and tests only. |
+| `scripts` | Checks, generators and `shots.mjs`, which takes pictures of pages. |
+
+There is no component library, chart library or state library.
+
+### When the contract changes
+
+```sh
+npm run contract          # write src/api/types.ts, src/api/records.ts and mock/contract.json from docs/contracts/rest-contracts.md
+npm run contract:check    # fail when they differ from the contract
+npm run check
+```
+
+A new field needs a name in `src/i18n/locales/en.json` (`field.<name>`). A test fails until it has one. A test also compares
+`src/config/runSettings.ts` with `RunSettingCatalog.cs`, and `mock/telemetry-catalog.json` with the inspectors.
+
+## The mock API
+
+`mock/server.ts` plays the contract from memory with repeatable data. All accounts have the password `password`.
+
+| Account | Role |
+|---|---|
+| `admin@waffle` | System administrator |
+| `team@waffle` | Tenant administrator |
+| `viewer@waffle` | Viewer |
+| `research@waffle` | Tenant administrator of an empty tenant, where the setup wizard opens |
+
+Production code never imports it. `npm run build` ends with `scripts/check-dist.mjs`, which fails when mock code is in the output.
+
+## Tests
+
+```sh
+npm run check                     # types, lint, texts and unit tests
+npm run build                     # needed before the browser tests
+npx playwright install chromium   # once
+npm run test:e2e                  # browser tests against the mock API, on ports 18841 and 18842
+```
+
+The browser tests open every page at 1280, 768 and 390 pixels in both themes. A page fails when it is wider than the screen,
+breaks a WCAG 2.2 A or AA rule that axe can check, logs an error, or calls another host. Key pages are also opened in English, Spanish,
+Japanese, Arabic and both pseudo-locales. The flows sign in, finish the wizard without changing the password, and plan, start,
+pause, resume and cancel a run.
+
+Pictures to look at:
+
+```sh
+WIDTH=390 THEME=dark LANGUAGE=ar node scripts/shots.mjs <folder> http://127.0.0.1:8841 /home /runs
+```
+
+## Deploy it
+
+`npm run build` writes static files to `dashboard/dist`. The page expects the API on its own origin, so a web server must pass on
+`/api/` (with WebSocket upgrade), `/mcp`, `/openapi.json`, `/health` and `/ready`, and answer every other unknown address with
+`index.html`. `/api-explorer` and `/mcp-explorer` are pages, so match the API paths exactly.
+
+The image does this with nginx, as a user without root rights:
+
+```sh
+docker build -t waffle-dashboard dashboard
+docker run -p 127.0.0.1:8841:8080 -e WAFFLE_SERVER_URL=http://waffle-server:8840 waffle-dashboard
+```
+
+Pass on the `Host` header with its port. The server compares it with `Origin` and refuses the event socket otherwise.
+The server limits the size of uploads with `rest.maxUploadBytes`; nginx sets no limit of its own.

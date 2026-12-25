@@ -961,7 +961,8 @@ At this point Armada can replace its battery grading.
 - [ ] Performance probes and task packs on the server.
 - [x] REST, OpenAPI and WebSocket events.
 - [ ] Live telemetry of runs, once the evaluator emits it.
-- [ ] MCP tools, `REST_API.md`, `MCP_API.md` and the Postman collection.
+- [x] MCP tools, `REST_API.md`, `MCP_API.md` and the Postman collection.
+- [ ] Check the MCP client setup instructions against each client's current documentation.
 
 Exit: Newman completes the "Start here" flow, and an MCP client plans, starts and explains a run.
 
@@ -970,17 +971,20 @@ Exit: Newman completes the "Start here" flow, and an MCP client plans, starts an
 - [x] Protocol, enrollment, policy, spool, leases and reconnect, tested with a fake server.
 - [ ] The same against the real server.
 - [x] API, harness and command execution.
-- [ ] Pack execution, run profiles, and resuming a run after the runner restarts.
+- [x] Pack execution, run profiles, and resuming a run after the runner restarts.
+- [ ] Telemetry from runs and packs on a runner.
 - [ ] Service installation on macOS, Linux and Windows. The code and files are tested with a fake command runner; no real service has been installed.
 
 Exit: the server stops during a run, the runner finishes it, and all records arrive once after restart. The same API run gives equal scores on the server and runner with the stub model.
 
 ### Phase 7: dashboard
 
-- [ ] Shell, i18n foundation, shared components, login, setup and all routes. New strings use translation keys from the first page onward.
-- [ ] Live run, trial inspector, timeline, score explanation, analytics and comparison.
-- [ ] Translations for all 12 languages, with the glossary and `docs/I18N.md`.
-- [ ] Visual and accessibility checks, including Arabic, Chinese, Japanese and Hindi text.
+- [x] Shell, i18n foundation, shared components, login, setup and all routes. New strings use translation keys from the first page onward.
+- [x] Live run, trial inspector, timeline, score explanation, analytics and comparison.
+- [x] Translations for all 12 languages, with the glossary and `docs/I18N.md`.
+- [x] Visual and accessibility checks, including Arabic, Chinese, Japanese and Hindi text.
+- [ ] Have speakers review the 11 translations. All are marked unreviewed.
+- [ ] Pass over every page against the final server, with runners and packs.
 
 Exit: the catalog coverage test passes, no translation key is missing in any language, and a new user completes a first run using only the browser.
 
