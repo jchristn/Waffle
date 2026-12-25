@@ -96,6 +96,8 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 400 | `selectionInvalid` | A selected dimension, group or template does not exist. |
 | 400 | `comparisonInvalid` | The two runs cannot be compared. |
 | 400 | `reportInvalid` | The file is not a Waffle report. |
+| 400 | `tokenInvalid` | The enrollment token is unknown, used or expired. |
+| 400 | `versionMismatch` | The runner speaks another major version of the protocol. |
 | 403 | `roleTooHigh` | The role is above the caller's, or above the owner's for a credential. |
 | 403 | `contentForbidden` | The caller may not read captured content. |
 | 404 | `notFound` | No such record in this tenant. |
@@ -107,7 +109,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 409 | `pinned` | The run is pinned. |
 | 409 | `idempotencyMismatch` | The key was used with a different request. |
 | 409 | `settingOverridden` | The environment sets this value. |
-| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why. |
+| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported` or `settingsUnsupported`. A runner that is `offline` or `atCapacity` is waited for. |
 | 410 | `contentExpired` | Retention deleted the content. |
 
 ## Events
@@ -169,7 +171,11 @@ Every other message is an event:
 
 Close codes: 4401 the session or credential is not valid or was revoked, 4403 the `Origin` is not allowed, 4408 no authentication in time, 1001 the server is stopping. The server checks the session again every 30 seconds.
 
-`GET /api/v1/runners/connect` is the runner link. Its messages are defined with the runner.
+`GET /api/v1/runners/connect` is the runner link. [RUNNER_PROTOCOL.md](../RUNNER_PROTOCOL.md) defines its messages.
+
+The reports of a runner run become results when the run ends. Until then its progress and events are live. A run that a runner took continues on that runner: when the runner is away for 60 minutes, the run is `waitingForRunner` until it comes back. Continuing a run that had ended starts it again from the beginning on a runner.
+
+The `errorCode` of a run that a runner refused or could not finish is a code of the runner protocol, such as `endpointNotAllowed`, and `errorMessage` has the command that would allow the work.
 
 ## Routes
 
@@ -377,6 +383,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/runners/{id}` | viewer |  | 200 `Runner` | `notFound` | Read a runner. |
 | GET | `/api/v1/runners/{id}/events` | viewer | query `RunnerEventFilter` | 200 `EnumerationResult<RunnerEvent>` | `notFound` | List events of a runner. |
 | POST | `/api/v1/runner-enrollments` | tenantAdministrator | `RunnerEnrollmentRequest` | 201 `RunnerEnrollmentResponse` | `validationFailed`, `conflict` | Create a one-time enrollment token. |
+| POST | `/api/v1/runner-enrollments/redeem` | anonymous | `RunnerRedeemRequest` | 201 `RunnerRedeemResponse` | `validationFailed`, `tokenInvalid`, `versionMismatch`, `conflict` | Exchange a one-time token for the credential of a new runner. `waffle runner enroll` does this. |
 | POST | `/api/v1/runners/{id}/revoke` | tenantAdministrator |  | 200 `Runner` | `notFound`, `invalidState` | Revoke the credential of a runner. |
 
 ### History
@@ -2077,6 +2084,30 @@ A one-time token, shown only here.
 |---|---|---|---|
 | `enrollment` | `RunnerEnrollment` | no | Enrollment. |
 | `token` | string | no | Token for `waffle runner enroll`. |
+
+### RunnerRedeemRequest
+
+What a runner says about itself when it enrolls.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `token` | string | yes | One-time token. Required. At most 512 characters. |
+| `name` | string | yes | Name the runner proposes. The name of the enrollment wins. At most 128 characters. |
+| `protocolVersion` | string | yes | Protocol version, `major.minor`. Required. At most 16 characters. |
+| `waffleVersion` | string | yes | Waffle version of the runner. At most 64 characters. |
+| `platform` | string | yes | Operating system. At most 256 characters. |
+| `architecture` | string | yes | Processor architecture. At most 32 characters. |
+| `labels` | string[] | yes | Labels, at most 64. Used when the enrollment has none. |
+
+### RunnerRedeemResponse
+
+The new runner. The credential is shown only here.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `runnerId` | string | no | Runner. |
+| `name` | string | no | Name of the runner. |
+| `credential` | string | no | Secret for the runner link. |
 
 ### RequestHistoryBucket
 

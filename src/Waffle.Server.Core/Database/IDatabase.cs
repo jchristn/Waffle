@@ -99,7 +99,7 @@ namespace Waffle.Server.Core.Database
         /// <summary>
         /// Storage of runner enrollments.
         /// </summary>
-        IEntityMethods<RunnerEnrollment> RunnerEnrollments { get; }
+        IRunnerEnrollmentMethods RunnerEnrollments { get; }
 
         /// <summary>
         /// Storage of runs.
