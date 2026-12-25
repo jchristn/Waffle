@@ -130,7 +130,8 @@ namespace Test.Shared.Core
 
         private static List<string> UnguardedProperties(string[] lines)
         {
-            // Numbers need a range and non-nullable references need a null check. Booleans, dates, enums, structs and optional
+            // Numbers need a range and non-nullable references need a null check. Enums must refuse numbers that are no
+            // member. Booleans, dates, structs and optional
             // references have no invalid value that a setter could catch. A number that may be anything, such as an exit
             // code, says "Any value is valid." in its documentation. Private setters belong to the code of the type itself.
             Regex property = new Regex(@"^\s+(?:public|internal|protected)(?: static| virtual| override| required)* ([\w<>?,\. \[\]]+?) (\w+)( \{ get; (?:internal |protected )?(?:set|init); \}.*)?$", RegexOptions.CultureInvariant);
@@ -152,7 +153,7 @@ namespace Test.Shared.Core
                 if (!m.Success) continue;
                 string type = m.Groups[1].Value;
                 bool number = _Numbers.Contains(type.TrimEnd('?'));
-                bool free = anyValue || (!number && (type.EndsWith('?') || type == "bool" || type == "DateTime" || type == "CellStyle" || type.EndsWith("Enum", StringComparison.Ordinal)));
+                bool free = anyValue || (!number && (type.EndsWith('?') || type == "bool" || type == "DateTime" || type == "CellStyle"));
                 // Without an accessor on the same line, the setter follows.
                 open = free || m.Groups[3].Success ? "" : m.Groups[2].Value;
                 if (!free && m.Groups[3].Success) ret.Add(m.Groups[2].Value);
