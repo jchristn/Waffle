@@ -112,6 +112,17 @@ namespace Waffle.Server.Core.Services
         }
 
         /// <summary>
+        /// Return the same caller with another request, for one action inside a request that does several.
+        /// </summary>
+        /// <param name="request">Request.</param>
+        /// <returns>Caller.</returns>
+        public Caller WithRequest(RequestInfo request)
+        {
+            // A caller without a tenant of its own keeps seeing every tenant.
+            return new Caller(User, Tenant, Role, Session, Credential, request, Scope.TenantId);
+        }
+
+        /// <summary>
         /// Throw unless the caller has a role or a higher one.
         /// </summary>
         /// <param name="role">Lowest role.</param>

@@ -1,0 +1,151 @@
+namespace Waffle.Server.Mcp.Tools
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Text.Json;
+    using System.Text.Json.Nodes;
+    using System.Threading.Tasks;
+    using Waffle.Server.Core;
+    using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Errors;
+    using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Requests;
+    using Waffle.Server.Core.Responses;
+
+    /// <summary>
+    /// Tools that compare runs and explain scores.
+    /// </summary>
+    internal static class AnalysisTools
+    {
+        /// <summary>
+        /// Fields that describe a check.
+        /// </summary>
+        public static IReadOnlyList<string> CheckFields { get; } = new List<string> { "id", "trialId", "caseId", "checkKey", "status", "grader", "judged", "required", "evidence", "expected", "observed", "confidence", "contentWithheld" };
+
+        private const string _Group = "Analysis";
+        private static readonly string[] _Header = new string[] { "id", "name", "baselineRunId", "candidateRunId", "baselineId", "tolerance", "regression", "result", "createdUtc" };
+
+        /// <summary>
+        /// Every tool of the group.
+        /// </summary>
+        /// <returns>Tools.</returns>
+        public static IEnumerable<McpTool> All()
+        {
+            yield return new McpTool(_Group, "waffle_compare_runs", "Compare two runs", RoleEnum.TenantAdministrator,
+                "Compares the cases two runs share, stores the comparison and returns it: the change of each dimension with its interval, and whether it is a regression. A dimension regressed when its score fell by more than the tolerance and the change is significant. Sends nothing to a model.",
+                new List<McpParameter>
+                {
+                    McpParameter.Id("baselineRunId", "Run to compare with. Give this or baselineId.", false),
+                    McpParameter.Id("baselineId", "Stored baseline to compare with, instead of baselineRunId.", false),
+                    McpParameter.Id("candidateRunId", "Run under test."),
+                    McpParameter.Number("tolerance", "Largest fall of a score that is not a regression.", 0, 1, 0.05m),
+                    McpParameter.Text("name", "Name of the comparison. Default: made from both runs.", 256)
+                }, async call =>
+                {
+                    Comparison item = await call.Services.Analysis.CreateComparisonAsync(call.Caller, call.To<ComparisonRequest>(), call.Token).ConfigureAwait(false);
+                    JsonObject ret = Describe(item);
+                    ret["dimensions"] = Rows(item, "dimensions");
+                    ret["nextStep"] = "waffle_get_comparison with this id returns the sub-dimensions or the cases only one run has.";
+                    return ret;
+                })
+            {
+                Changes = true, Errors = new List<string> { ErrorCodes.ComparisonInvalid }
+            };
+            yield return new McpTool(_Group, "waffle_get_comparison", "Get a comparison", RoleEnum.Viewer,
+                "Returns a stored comparison with one part of its details: the change of each dimension, the change of each sub-dimension, or the keys of cases that only one run has.",
+                new List<McpParameter>
+                {
+                    McpParameter.Id("comparisonId", "Comparison, from waffle_compare_runs."),
+                    McpParameter.Choice("part", "Part to return.", new string[] { "dimensions", "subDimensions", "unmatchedCases" }, "dimensions")
+                }.Concat(McpLists.Paging()).ToList(), async call =>
+                {
+                    Comparison item = await call.Services.Analysis.ReadComparisonAsync(call.Caller, call.Id("comparisonId"), call.Token).ConfigureAwait(false);
+                    string part = call.Text("part")!;
+                    // A page holds records, so a case key becomes one.
+                    List<JsonObject> rows = Rows(item, part).Select(n => n as JsonObject ?? new JsonObject { ["caseKey"] = n?.DeepClone() }).ToList();
+                    EnumerationResult<JsonObject> page = McpShape.PageOf(rows, call);
+                    JsonObject ret = Describe(item);
+                    ret["part"] = part;
+                    ret["page"] = McpShape.Page(page, rows.Count < 1 ? Array.Empty<string>() : rows[0].Select(p => p.Key).ToList(), null);
+                    return ret;
+                })
+            {
+                IsList = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidContinuationToken }
+            };
+            yield return new McpTool(_Group, "waffle_explain_score", "Explain a score", RoleEnum.Viewer,
+                "Explains how a run got its score. Without a dimension it shows how the overall score is made up, lowest dimension first. With a dimension it shows the sub-dimensions, why the confidence label is not higher, the cases that lost most and the failed checks with their evidence.",
+                new List<McpParameter>
+                {
+                    McpParameter.Id("runId", "Run, from waffle_enumerate_runs."),
+                    McpParameter.Text("dimension", "Dimension id, such as instructions. Default: explain the overall score.", 128),
+                    McpParameter.Whole("maxExamples", "Most cases and most failed checks to show.", 1, 20, 5)
+                }, ExplainAsync)
+            {
+                HasContent = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidState }
+            };
+        }
+
+        private static JsonObject Describe(Comparison item)
+        {
+            JsonObject ret = McpShape.Small(McpShape.Object(item), _Header);
+            ret["warnings"] = McpShape.First(item.Warnings, 20);
+            ret["dimensionCount"] = Rows(item, "dimensions").Count;
+            ret["subDimensionCount"] = Rows(item, "subDimensions").Count;
+            ret["unmatchedCaseCount"] = Rows(item, "unmatchedCases").Count;
+            return ret;
+        }
+
+        private static JsonArray Rows(Comparison item, string name)
+        {
+            if (item.Report == null || !item.Report.Value.TryGetProperty(name, out JsonElement rows) || rows.ValueKind != JsonValueKind.Array) return new JsonArray();
+            return JsonArray.Create(rows) ?? new JsonArray();
+        }
+
+        private static async Task<JsonObject> ExplainAsync(McpCall call)
+        {
+            ServerServices services = call.Services;
+            Run run = await services.Runs.ReadAsync(call.Caller, call.Id("runId"), call.Token).ConfigureAwait(false);
+            EnumerationResult<RunDimension> found = await services.Results.ListAsync(call.Caller, services.Database.RunDimensions, run.Id, new RunDimensionFilter { MaxResults = McpLists.MaxPage, Ordering = EnumerationOrderEnum.ScoreAscending }, call.Token).ConfigureAwait(false);
+            if (found.Objects.Count < 1) throw ServerException.InvalidState(ServerJson.EnumText(run.State), "The run has no scores yet.");
+            string? id = call.Text("dimension");
+            if (id == null)
+            {
+                return new JsonObject
+                {
+                    ["runId"] = run.Id,
+                    ["overallScore"] = run.OverallScore,
+                    ["overallLow"] = run.OverallLow,
+                    ["overallHigh"] = run.OverallHigh,
+                    ["how"] = "The overall score is the plain mean of the dimension scores. A dimension without a score is left out. The interval is a 95% bootstrap interval over the cases.",
+                    ["dimensions"] = McpShape.Small(found.Objects, ResultTools.DimensionFields),
+                    ["strengths"] = McpShape.First(run.Strengths, 10),
+                    ["weaknesses"] = McpShape.First(run.Weaknesses, 10),
+                    ["incompleteReason"] = run.IncompleteReason,
+                    ["nextStep"] = "Call it again with a dimension to see its sub-dimensions, weakest cases and failed checks."
+                };
+            }
+            RunDimension dimension = found.Objects.FirstOrDefault(d => d.Dimension == id) ?? throw ServerException.NotFound("dimension in this run", id).With("available", String.Join(", ", found.Objects.Select(d => d.Dimension).OrderBy(d => d, StringComparer.Ordinal)));
+            int max = (int)call.Whole("maxExamples");
+            EnumerationResult<RunSubDimension> parts = await services.Results.ListAsync(call.Caller, services.Database.RunSubDimensions, run.Id, new RunSubDimensionFilter { Dimension = id, MaxResults = McpLists.MaxPage, Ordering = EnumerationOrderEnum.ScoreAscending }, call.Token).ConfigureAwait(false);
+            EnumerationResult<RunCase> cases = await services.Results.ListAsync(call.Caller, services.Database.RunCases, run.Id, new RunCaseFilter { Dimension = id, PassAll = false, MaxScore = 1, MaxResults = max, Ordering = EnumerationOrderEnum.ScoreAscending }, call.Token).ConfigureAwait(false);
+            EnumerationResult<Check> checks = await services.Results.ListAsync(call.Caller, services.Database.Checks, run.Id, new CheckFilter { Dimension = id, Status = "failed", MaxResults = max }, call.Token).ConfigureAwait(false);
+            bool calibration = parts.Objects.Any(p => p.Calibration != null);
+            return new JsonObject
+            {
+                ["runId"] = run.Id,
+                ["dimension"] = McpShape.Small(McpShape.Object(dimension), ResultTools.DimensionFields),
+                ["how"] = "The dimension score is the plain mean of its sub-dimension scores. "
+                    + (calibration ? "A sub-dimension with calibration measurements is scored by the Brier skill of the stated confidence, not by the share of right answers. " : "A sub-dimension score is the mean of its trap, control and standard case groups. ")
+                    + "A case scores the mean of its trials, a trial the share of its required checks that passed. A trial that ended in an error scores 0. A check that could not be graded does not count.",
+                ["confidenceReasons"] = McpShape.First(dimension.ConfidenceReasons, 20),
+                ["subDimensions"] = McpShape.Small(parts.Objects, new List<string> { "subDimension", "score", "low", "high", "cases", "trials", "indicative", "trapScore", "controlScore", "confidence", "metrics" }),
+                ["weakestCases"] = McpShape.Small(cases.Objects, ResultTools.CaseFields),
+                ["casesNotPassed"] = cases.TotalRecords,
+                ["failedChecks"] = McpShape.Small(checks.Objects, CheckFields),
+                ["failedCheckCount"] = checks.TotalRecords,
+                ["nextStep"] = "waffle_enumerate_cases with this dimension and ordering scoreAscending lists more cases. waffle_get_trial shows every check of a trial."
+            };
+        }
+    }
+}

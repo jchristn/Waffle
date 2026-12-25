@@ -37,6 +37,15 @@ namespace Test.Shared.Server.Support
         }
 
         /// <summary>
+        /// Small report of a model that refuses almost everything, for the Postman collection.
+        /// </summary>
+        /// <returns>JSON.</returns>
+        public static Task<byte[]> SmallAsync()
+        {
+            return MakeAsync("small", new Refuser(), new List<string> { "ambiguity" }, 1, 1);
+        }
+
+        /// <summary>
         /// Report that shares no case with the others.
         /// </summary>
         /// <returns>JSON.</returns>
@@ -55,16 +64,16 @@ namespace Test.Shared.Server.Support
             return JsonReportWriter.Deserialize(Encoding.UTF8.GetString(json));
         }
 
-        private static Task<byte[]> MakeAsync(string name, BehaviorModel model, List<string> dimensions, int variants)
+        private static Task<byte[]> MakeAsync(string name, BehaviorModel model, List<string> dimensions, int variants, int trials = 2)
         {
             // A report that takes seconds to make is made once and shared, because no test changes it.
-            return _Made.GetOrAdd(name, _ => new Lazy<Task<byte[]>>(() => EvaluateAsync(model, dimensions, variants))).Value;
+            return _Made.GetOrAdd(name, _ => new Lazy<Task<byte[]>>(() => EvaluateAsync(model, dimensions, variants, trials))).Value;
         }
 
-        private static async Task<byte[]> EvaluateAsync(BehaviorModel model, List<string> dimensions, int variants)
+        private static async Task<byte[]> EvaluateAsync(BehaviorModel model, List<string> dimensions, int variants, int trials)
         {
             WaffleEvaluator evaluator = new WaffleEvaluator();
-            EvaluationRequest request = FlawRunner.Request(dimensions, variants, 2);
+            EvaluationRequest request = FlawRunner.Request(dimensions, variants, trials);
             request.Transcripts = TranscriptRetentionEnum.All;
             EvaluationPlan plan = await evaluator.PlanAsync(request, CancellationToken.None).ConfigureAwait(false);
             using BehaviorSubject subject = new BehaviorSubject(model, plan.Cases.Select(c => c.Case));

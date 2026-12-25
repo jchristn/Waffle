@@ -49,6 +49,7 @@ namespace Waffle.Runner.Spool
         private readonly HashSet<string> _Waiting = new HashSet<string>(StringComparer.Ordinal);
         private List<KeyValuePair<RunnerRecord, string?>> _Queue = new List<KeyValuePair<RunnerRecord, string?>>();
         private long _QueuedChars = 0;
+        private long _QueuedBytes = 0;
         private long _Sequence = 0;
         private long _DroppedRecords = 0;
         private long _DroppedContent = 0;
@@ -150,12 +151,15 @@ namespace Waffle.Runner.Spool
             lock (_FlushLock)
             {
                 List<KeyValuePair<RunnerRecord, string?>> records;
+                long queued;
                 lock (_Lock)
                 {
                     if (_Queue.Count < 1) return;
                     records = _Queue;
                     _Queue = new List<KeyValuePair<RunnerRecord, string?>>();
                     _QueuedChars = 0;
+                    queued = _QueuedBytes;
+                    _QueuedBytes = 0;
                 }
                 List<RunnerRecord> batch = new List<RunnerRecord>();
                 List<string> keys = new List<string>();
@@ -164,8 +168,8 @@ namespace Waffle.Runner.Spool
                 {
                     foreach (RunnerRecord part in RunnerRecordAssembler.Split(record.Key, _MaxInlineBytes))
                     {
-                        // Characters can take up to three bytes, so leave room below the message limit.
-                        long length = part.Chunk == null ? Encoding.UTF8.GetByteCount(part.Data!.Value.GetRawText()) : part.Chunk.Content.Length;
+                        // The size as it is written, so that a batch stays below the message limit in every language.
+                        long length = part.Chunk == null ? RunnerProtocol.SizeOf(part.Data!.Value) : part.Chunk.Content.Length;
                         if (batch.Count > 0 && (batch.Count >= 500 || size + length > _MaxBatchChars))
                         {
                             Append(batch, keys);
@@ -180,6 +184,8 @@ namespace Waffle.Runner.Spool
                     if (record.Value != null) keys.Add(record.Value);
                 }
                 if (batch.Count > 0) Append(batch, keys);
+                // Released only now, when the spool counts them, so that they are never missing from the total.
+                _Budget.Queue(-queued);
             }
             _Written();
         }
@@ -204,6 +210,8 @@ namespace Waffle.Runner.Spool
             {
                 if (_Disposed) return;
                 _Disposed = true;
+                _Budget.Queue(-_QueuedBytes);
+                _QueuedBytes = 0;
             }
             _Stop.Cancel();
         }
@@ -215,16 +223,20 @@ namespace Waffle.Runner.Spool
             if (kind == ReportKind || kind == PacksKind) throw new ArgumentException("The runner writes the " + kind + " record itself.", nameof(kind));
             string text = _CaptureContent || jsonWithoutContent == null ? json : jsonWithoutContent;
             bool hurry;
-            RunnerSpoolRoomEnum room = _Budget.RoomFor(text.Length);
             lock (_Lock)
             {
                 if (_Disposed) return false;
                 if (key != null && (_Waiting.Contains(key) || _Spool.HasKey(key))) return false;
                 _Sequence++;
+                JsonElement data = Parse(text);
+                long bytes = RunnerProtocol.SizeOf(data);
+                RunnerSpoolRoomEnum room = _Budget.RoomFor(bytes);
                 bool reduced = false;
                 if (room == RunnerSpoolRoomEnum.NoContent && _CaptureContent && jsonWithoutContent != null)
                 {
                     text = jsonWithoutContent;
+                    data = Parse(text);
+                    bytes = RunnerProtocol.SizeOf(data);
                     reduced = true;
                     _DroppedContent++;
                 }
@@ -233,10 +245,13 @@ namespace Waffle.Runner.Spool
                     if (_DroppedRecords++ == 0) _Log.Write(RunnerLogLevelEnum.Warning, "Records are being dropped, because too many wait to be sent.");
                     return true;
                 }
-                RunnerRecord record = new RunnerRecord { Attempt = _Attempt, Sequence = _Sequence, Kind = kind, Data = Parse(text), ContentDropped = reduced };
+                RunnerRecord record = new RunnerRecord { Attempt = _Attempt, Sequence = _Sequence, Kind = kind, Data = data, ContentDropped = reduced };
                 _Queue.Add(new KeyValuePair<RunnerRecord, string?>(record, key));
                 if (key != null) _Waiting.Add(key);
                 _QueuedChars += text.Length;
+                // Records waiting in memory will need room on disk, so they count toward the limit already.
+                _QueuedBytes += bytes;
+                _Budget.Queue(bytes);
                 hurry = _QueuedChars >= _FlushChars;
             }
             if (hurry) Hurry();
@@ -255,7 +270,7 @@ namespace Waffle.Runner.Spool
             Flush();
             List<RunnerRecord> parts = RunnerRecordAssembler.Split(record, _MaxInlineBytes);
             long size = 0;
-            foreach (RunnerRecord p in parts) size += p.Chunk == null ? json.Length : p.Chunk.Content.Length;
+            foreach (RunnerRecord p in parts) size += p.Chunk == null ? RunnerProtocol.SizeOf(p.Data!.Value) : p.Chunk.Content.Length;
             if (_Budget.RoomFor(size) == RunnerSpoolRoomEnum.Full)
             {
                 lock (_Lock) _DroppedRecords++;

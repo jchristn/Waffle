@@ -12,6 +12,7 @@ namespace Waffle.Server.Events
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Events;
     using Waffle.Server.Core.Services;
+    using Waffle.Server.Http;
     using WatsonWebserver.Core;
     using WatsonWebserver.Core.WebSockets;
 
@@ -60,7 +61,7 @@ namespace Waffle.Server.Events
             try
             {
                 string? origin = http.Request.RetrieveHeaderValue("origin");
-                if (!String.IsNullOrEmpty(origin) && !IsSameHost(origin, http) && !_Services.IsOriginAllowed(origin))
+                if (!String.IsNullOrEmpty(origin) && !ApiDispatcher.IsSameHost(origin, http) && !_Services.IsOriginAllowed(origin))
                 {
                     await CloseAsync(session, _OriginRefused, "origin not allowed").ConfigureAwait(false);
                     return;
@@ -83,12 +84,6 @@ namespace Waffle.Server.Events
             {
                 Interlocked.Decrement(ref _Active);
             }
-        }
-
-        private static bool IsSameHost(string origin, HttpContextBase http)
-        {
-            string? host = http.Request.RetrieveHeaderValue("host");
-            return host != null && Uri.TryCreate(origin, UriKind.Absolute, out Uri? uri) && String.Equals(uri.Authority, host, StringComparison.OrdinalIgnoreCase);
         }
 
         private static async Task CloseAsync(WebSocketSession session, int code, string reason)

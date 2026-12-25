@@ -1,0 +1,126 @@
+import { ApiClient } from './client.ts';
+import type { Query } from './query.ts';
+import type * as T from './types.ts';
+
+const V1 = '/api/v1';
+
+/** Lists at the top level, by path. */
+export interface Lists {
+  tenants: T.Tenant; users: T.User; credentials: T.Credential; 'audit-events': T.AuditEvent; subjects: T.Subject; judges: T.Judge; secrets: T.Secret;
+  dimensions: T.DimensionInfo; templates: T.TemplateInfo; graders: T.GraderInfo; 'telemetry/catalog': T.TelemetryField; suites: T.Suite; packs: T.Pack; profiles: T.Profile;
+  runs: T.Run; baselines: T.Baseline; comparisons: T.Comparison; jobs: T.Job; runners: T.Runner; 'request-history': T.RequestHistoryEntry;
+  'telemetry/requests': T.ModelRequest; 'telemetry/tool-calls': T.ToolCallRecord; 'telemetry/commands': T.WorkspaceCommand; 'telemetry/checks': T.Check;
+  'analytics/scores': T.ScorePoint; 'analytics/latency': T.LatencyGroup; 'analytics/usage': T.UsageGroup; 'analytics/errors': T.ErrorGroup;
+}
+
+/** Lists that belong to a run. */
+export interface RunLists {
+  settings: T.RunSetting; phases: T.RunPhase; events: T.RunEvent; dimensions: T.RunDimension; subdimensions: T.RunSubDimension; cases: T.RunCase; trials: T.Trial; checks: T.Check;
+  performance: T.PerformanceSummary; 'performance/samples': T.PerformanceSample; tasks: T.TaskResult; requests: T.ModelRequest; attempts: T.RequestAttempt; 'tool-calls': T.ToolCallRecord;
+  commands: T.WorkspaceCommand; 'file-changes': T.FileChange; 'judge-votes': T.JudgeVote; sessions: T.TrialSession; turns: T.Turn; 'harness-events': T.HarnessEvent;
+}
+
+/** Records that can be created, changed and deleted, with their request type. */
+export interface Editable {
+  tenants: T.TenantRequest; users: T.UserRequest; credentials: T.CredentialRequest; subjects: T.SubjectRequest; judges: T.JudgeRequestBody; secrets: T.SecretRequest;
+  suites: T.SuiteRequest; packs: T.PackRequest; profiles: T.ProfileRequest; baselines: T.BaselineRequest; comparisons: T.ComparisonRequest;
+}
+
+export type RunAction = 'pause' | 'resume' | 'cancel';
+
+/** Lists whose records are shared by every tenant, or that are not records at all. They take no tenant. */
+const UNSCOPED: ReadonlySet<string> = new Set(['tenants', 'dimensions', 'templates', 'graders', 'telemetry/catalog']);
+
+const id = encodeURIComponent;
+
+/** Named calls for every route the pages use. Pages never build an address themselves. */
+export class WaffleApi {
+  readonly http: ApiClient;
+  /** Tenant chosen by a system administrator. Empty means every tenant in lists, and the own tenant when creating. */
+  tenantId = '';
+
+  constructor(http: ApiClient) {
+    this.http = http;
+  }
+
+  private scoped(kind: string, query?: Query): Query | undefined {
+    return this.tenantId && !UNSCOPED.has(kind) ? { ...query, tenantId: this.tenantId } : query;
+  }
+
+  login(body: T.LoginRequest): Promise<T.LoginResponse> { return this.http.post(`${V1}/auth/login`, body); }
+  logout(): Promise<void> { return this.http.post(`${V1}/auth/logout`); }
+  me(signal?: AbortSignal): Promise<T.IdentityResponse> { return this.http.get(`${V1}/auth/me`, undefined, signal); }
+  changePassword(body: T.PasswordChangeRequest): Promise<void> { return this.http.post(`${V1}/auth/password`, body); }
+
+  list<K extends keyof Lists>(kind: K, query?: Query, signal?: AbortSignal): Promise<T.Page<Lists[K]>> { return this.http.get(`${V1}/${kind}`, this.scoped(kind, query), signal); }
+  get<K extends keyof Lists>(kind: K, key: string, signal?: AbortSignal): Promise<Lists[K]> { return this.http.get(`${V1}/${kind}/${id(key)}`, undefined, signal); }
+  create<K extends keyof Editable>(kind: K, body: Editable[K]): Promise<K extends 'credentials' ? T.CredentialCreatedResponse : Lists[K]> { return this.http.post(`${V1}/${kind}`, body, { query: this.scoped(kind) }); }
+  update<K extends keyof Editable>(kind: K, key: string, body: Editable[K]): Promise<Lists[K]> { return this.http.json('PUT', `${V1}/${kind}/${id(key)}`, { body }); }
+  remove(kind: keyof Editable | 'runs' | 'request-history', key: string): Promise<void> { return this.http.json('DELETE', `${V1}/${kind}/${id(key)}`); }
+
+  serverInfo(signal?: AbortSignal): Promise<T.ServerInfo> { return this.http.get(`${V1}/server/info`, undefined, signal); }
+  health(signal?: AbortSignal): Promise<T.HealthResponse> { return this.http.get('/health', undefined, signal); }
+  /** Whether the server can take work. It answers 503 with the same body when it cannot. */
+  async ready(signal?: AbortSignal): Promise<T.HealthResponse> { return (await (await this.http.raw({ method: 'GET', path: '/ready', signal })).json()) as T.HealthResponse; }
+  settings(signal?: AbortSignal): Promise<T.SettingsResponse> { return this.http.get(`${V1}/settings`, undefined, signal); }
+  saveSettings(values: Record<string, string | null>): Promise<T.SettingsResponse> { return this.http.json('PUT', `${V1}/settings`, { body: { values } }); }
+  restart(): Promise<T.HealthResponse> { return this.http.post(`${V1}/server/restart`); }
+
+  testSubject(key: string): Promise<T.SubjectTestResponse> { return this.http.post(`${V1}/subjects/${id(key)}/test`); }
+  subjectModels(key: string, signal?: AbortSignal): Promise<T.Page<T.ModelInfo>> { return this.http.get(`${V1}/subjects/${id(key)}/models`, { maxResults: 1000 }, signal); }
+  previewTemplate(key: string, body: T.TemplatePreviewRequest): Promise<T.TemplatePreviewResponse> { return this.http.post(`${V1}/templates/${id(key)}/preview`, body); }
+  upload(kind: 'suites' | 'packs', file: Blob, name: string, description: string): Promise<T.Suite | T.Pack> {
+    return this.http.json('POST', `${V1}/${kind}/upload`, { raw: new Blob([file], { type: 'application/zip' }), query: this.scoped(kind, { name, description }) });
+  }
+  validateStored(kind: 'suites' | 'packs', key: string): Promise<T.ValidationResponse> { return this.http.post(`${V1}/${kind}/${id(key)}/validate`); }
+  files<K extends 'suites' | 'packs'>(kind: K, key: string, query?: Query, signal?: AbortSignal): Promise<T.Page<K extends 'suites' ? T.SuiteFile : T.PackFile>> { return this.http.get(`${V1}/${kind}/${id(key)}/files`, query, signal); }
+  suiteFile(key: string, fileId: string, signal?: AbortSignal): Promise<T.SuiteFile> { return this.http.get(`${V1}/suites/${id(key)}/files/${id(fileId)}`, undefined, signal); }
+  packFile(key: string, fileId: string, signal?: AbortSignal): Promise<Blob> { return this.http.blob(`${V1}/packs/${id(key)}/files/${id(fileId)}`, { signal }); }
+  validateProfile(body: T.ProfileRequest): Promise<T.ValidationResponse> { return this.http.post(`${V1}/profiles/validate`, body); }
+  resolveProfile(body: T.ProfileResolveRequest, signal?: AbortSignal): Promise<T.ProfileResolveResponse> { return this.http.post(`${V1}/profiles/resolve`, body, { signal }); }
+
+  planRun(body: T.RunRequest, signal?: AbortSignal): Promise<T.RunPlanResponse> { return this.http.post(`${V1}/runs/plan`, body, { signal }); }
+  startRun(body: T.RunRequest): Promise<T.Run> { return this.http.post(`${V1}/runs`, body, { query: this.scoped('runs') }); }
+  updateRun(key: string, body: T.RunUpdateRequest): Promise<T.Run> { return this.http.json('PATCH', `${V1}/runs/${id(key)}`, { body }); }
+  runAction(key: string, action: RunAction): Promise<T.Run> { return this.http.post(`${V1}/runs/${id(key)}/${action}`); }
+  cloneRun(key: string, body: T.RunCloneRequest): Promise<T.Run> { return this.http.post(`${V1}/runs/${id(key)}/clone`, body); }
+  replayRun(key: string, body: T.RunReplayRequest): Promise<T.Run> { return this.http.post(`${V1}/runs/${id(key)}/replay`, body); }
+  pinRun(key: string, pinned: boolean): Promise<T.Run> { return this.http.json(pinned ? 'POST' : 'DELETE', `${V1}/runs/${id(key)}/pin`); }
+  runList<K extends keyof RunLists>(key: string, kind: K, query?: Query, signal?: AbortSignal): Promise<T.Page<RunLists[K]>> { return this.http.get(`${V1}/runs/${id(key)}/${kind}`, query, signal); }
+  runReport(key: string, signal?: AbortSignal): Promise<Record<string, unknown>> { return this.http.get(`${V1}/runs/${id(key)}/report`, undefined, signal); }
+  runUsage(key: string, signal?: AbortSignal): Promise<T.RunUsage> { return this.http.get(`${V1}/runs/${id(key)}/usage`, undefined, signal); }
+  case(key: string, signal?: AbortSignal): Promise<T.RunCase> { return this.http.get(`${V1}/cases/${id(key)}`, undefined, signal); }
+  trial(key: string, signal?: AbortSignal): Promise<T.Trial> { return this.http.get(`${V1}/trials/${id(key)}`, undefined, signal); }
+  timeline(key: string, query?: Query, signal?: AbortSignal): Promise<T.Page<T.TimelineItem>> { return this.http.get(`${V1}/trials/${id(key)}/timeline`, query, signal); }
+  payload(key: string, signal?: AbortSignal): Promise<T.Payload> { return this.http.get(`${V1}/payloads/${id(key)}`, undefined, signal); }
+  payloadContent(key: string, signal?: AbortSignal): Promise<Blob> { return this.http.blob(`${V1}/payloads/${id(key)}/content`, { signal }); }
+
+  importReport(file: Blob, name: string): Promise<T.Job> { return this.http.json('POST', `${V1}/imports`, { raw: new Blob([file], { type: 'application/json' }), query: this.scoped('imports', { name }) }); }
+  exportRuns(body: T.ExportRequest): Promise<T.Job> { return this.http.post(`${V1}/exports`, body); }
+  exportContent(jobId: string): Promise<Blob> { return this.http.blob(`${V1}/exports/${id(jobId)}/content`); }
+  jobAction(key: string, action: 'cancel' | 'retry'): Promise<T.Job> { return this.http.post(`${V1}/jobs/${id(key)}/${action}`); }
+
+  runnerEvents(key: string, query?: Query, signal?: AbortSignal): Promise<T.Page<T.RunnerEvent>> { return this.http.get(`${V1}/runners/${id(key)}/events`, query, signal); }
+  enrollRunner(body: T.RunnerEnrollmentRequest): Promise<T.RunnerEnrollmentResponse> { return this.http.post(`${V1}/runner-enrollments`, body, { query: this.scoped('runners') }); }
+  revokeRunner(key: string): Promise<T.Runner> { return this.http.post(`${V1}/runners/${id(key)}/revoke`); }
+
+  historySummary(query: Query, signal?: AbortSignal): Promise<T.RequestHistorySummary> { return this.http.get(`${V1}/request-history/summary`, query, signal); }
+  deleteHistory(query: Query): Promise<T.DeletedResponse> { return this.http.json('DELETE', `${V1}/request-history`, { query: this.scoped('request-history', query) }); }
+
+  openApi(signal?: AbortSignal): Promise<Record<string, unknown>> { return this.http.get('/openapi.json', undefined, signal); }
+  /** Links to Grafana and other tools, written by the container at start. */
+  siteConfig(signal?: AbortSignal): Promise<unknown> { return this.http.get('/config.json', undefined, signal); }
+}
+
+/** Read every page of a list, up to `limit` records. For data a chart needs as a whole. */
+export async function readAll<R>(load: (query: Query) => Promise<T.Page<R>>, limit: number): Promise<{ objects: R[]; total: number }> {
+  const objects: R[] = [];
+  let total = 0;
+  for (let skip = 0; skip < limit; skip += 1000) {
+    const page = await load({ maxResults: Math.min(1000, limit - skip), skip });
+    objects.push(...page.objects);
+    total = page.totalRecords;
+    if (page.endOfResults || page.objects.length === 0) break;
+  }
+  return { objects, total };
+}

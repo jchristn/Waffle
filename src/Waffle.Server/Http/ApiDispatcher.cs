@@ -17,6 +17,7 @@ namespace Waffle.Server.Http
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Security;
     using Waffle.Server.Core.Services;
+    using Waffle.Server.Mcp;
     using WatsonWebserver.Core;
 
     /// <summary>
@@ -84,7 +85,7 @@ namespace Waffle.Server.Http
             Require.NotNull(http, nameof(http));
             if (http.Response.Headers["x-request-id"] == null) Prepare(http);
             http.Response.Headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS";
-            http.Response.Headers["Access-Control-Allow-Headers"] = "authorization, content-type, x-token, x-access-key, x-secret-key, x-request-id, traceparent, tracestate, idempotency-key";
+            http.Response.Headers["Access-Control-Allow-Headers"] = "authorization, content-type, x-token, x-access-key, x-secret-key, x-request-id, traceparent, tracestate, idempotency-key, mcp-session-id, mcp-protocol-version, mcp-method, mcp-name, last-event-id";
             http.Response.Headers["Access-Control-Max-Age"] = "600";
             http.Response.StatusCode = 204;
             await http.Response.Send(http.Token).ConfigureAwait(false);
@@ -147,6 +148,12 @@ namespace Waffle.Server.Http
                     sentBytes = content.Length;
                     await SendContentAsync(http, route, content, source.Token).ConfigureAwait(false);
                 }
+                else if (result is McpReply reply)
+                {
+                    // Its body can hold captured content, so the request history keeps only the size.
+                    sentBytes = reply.Body.LongLength;
+                    await SendReplyAsync(http, reply, source.Token).ConfigureAwait(false);
+                }
                 else
                 {
                     int status = result is ApiStatus other ? other.Status : route.Status;
@@ -180,12 +187,24 @@ namespace Waffle.Server.Http
                 Interlocked.Decrement(ref _Active);
             }
             _Services.Metrics.Request(route.Method, route.Path, http.Response.StatusCode, watch.Elapsed.TotalSeconds);
-            if (route.Path.StartsWith("/api/", StringComparison.Ordinal)) Record(http, route, info, caller, started, watch.Elapsed.TotalMilliseconds, body, sent, sentBytes);
+            if (route.Path.StartsWith("/api/", StringComparison.Ordinal) || route.Path == McpEndpoint.Path) Record(http, route, info, caller, started, watch.Elapsed.TotalMilliseconds, body, sent, sentBytes);
         }
 
         internal static RequestInfo Info(HttpContextBase http)
         {
             return http.Metadata is Dictionary<string, object> data && data.TryGetValue(_InfoKey, out object? info) ? (RequestInfo)info : new RequestInfo { RequestId = Guid.NewGuid().ToString("N") };
+        }
+
+        /// <summary>
+        /// Whether a browser origin is this server itself.
+        /// </summary>
+        /// <param name="origin">Value of the header.</param>
+        /// <param name="http">Request.</param>
+        /// <returns>True when host and port are the same.</returns>
+        internal static bool IsSameHost(string origin, HttpContextBase http)
+        {
+            string? host = http.Request.RetrieveHeaderValue("host");
+            return host != null && Uri.TryCreate(origin, UriKind.Absolute, out Uri? uri) && String.Equals(uri.Authority, host, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string? Short(string? value, int max)
@@ -217,7 +236,7 @@ namespace Waffle.Server.Http
             if (String.IsNullOrEmpty(origin) || !_Services.IsOriginAllowed(origin)) return;
             http.Response.Headers["Access-Control-Allow-Origin"] = origin;
             http.Response.Headers["Vary"] = "Origin";
-            http.Response.Headers["Access-Control-Expose-Headers"] = "x-request-id, retry-after, x-total-bytes, content-disposition";
+            http.Response.Headers["Access-Control-Expose-Headers"] = "x-request-id, retry-after, x-total-bytes, content-disposition, mcp-session-id";
         }
 
         private async Task<Caller> AuthorizeAsync(HttpContextBase http, ApiRoute route, RequestInfo info, Dictionary<string, string> query, CancellationToken token)
@@ -263,7 +282,7 @@ namespace Waffle.Server.Http
             }
         }
 
-        private ServerException Translate(Exception exception, RequestInfo info)
+        internal ServerException Translate(Exception exception, RequestInfo info)
         {
             if (exception is AggregateException aggregate && aggregate.InnerException != null) exception = aggregate.InnerException;
             if (exception is ServerException known) return known;
@@ -312,6 +331,16 @@ namespace Waffle.Server.Http
                 if (content.Length < 1) await http.Response.Send(token).ConfigureAwait(false);
                 else await http.Response.Send(content.Length, content.Body, token).ConfigureAwait(false);
             }
+        }
+
+        private static async Task SendReplyAsync(HttpContextBase http, McpReply reply, CancellationToken token)
+        {
+            http.Response.StatusCode = reply.Status;
+            http.Response.Headers["Cache-Control"] = "no-store";
+            foreach (KeyValuePair<string, string> header in reply.Headers) http.Response.Headers[header.Key] = header.Value;
+            if (reply.ContentType != null) http.Response.ContentType = reply.ContentType;
+            if (reply.Body.Length < 1) await http.Response.Send(token).ConfigureAwait(false);
+            else await http.Response.Send(reply.Body, token).ConfigureAwait(false);
         }
 
         private void Record(HttpContextBase http, ApiRoute route, RequestInfo info, Caller? caller, DateTime started, double durationMs, byte[] body, string? sent, long sentBytes)

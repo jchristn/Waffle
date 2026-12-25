@@ -1,0 +1,106 @@
+import { ApiError, errorFrom, isAbort } from './errors.ts';
+import { queryString, type Query } from './query.ts';
+
+export interface RequestOptions {
+  query?: Query;
+  body?: unknown;
+  /** Sent as is, for uploads. */
+  raw?: Blob;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+}
+
+export interface RawRequest {
+  method: string;
+  path: string;
+  headers?: Record<string, string>;
+  body?: string;
+  signal?: AbortSignal;
+}
+
+/** The only place in the dashboard that calls `fetch`. */
+export class ApiClient {
+  private token: string | null;
+  private readonly locale: () => string;
+  private readonly onUnauthorized: () => void;
+
+  constructor(token: string | null, locale: () => string, onUnauthorized: () => void) {
+    this.token = token;
+    this.locale = locale;
+    this.onUnauthorized = onUnauthorized;
+  }
+
+  setToken(token: string | null): void {
+    this.token = token;
+  }
+
+  getToken(): string | null {
+    return this.token;
+  }
+
+  private headers(extra: Record<string, string> = {}): Record<string, string> {
+    const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': this.locale(), ...extra };
+    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    return headers;
+  }
+
+  /** Send a request and return the raw response. Used by the explorers and downloads. */
+  async raw(request: RawRequest): Promise<Response> {
+    // Only same-origin paths. The session token must never go to another host.
+    if (!request.path.startsWith('/') || request.path.startsWith('//')) throw new ApiError(0, 'invalidPath', request.path);
+    try {
+      return await fetch(request.path, { method: request.method, headers: this.headers(request.headers), body: request.body, signal: request.signal, redirect: 'error' });
+    } catch (error) {
+      if (isAbort(error)) throw error;
+      throw new ApiError(0, 'unreachable', error instanceof Error ? error.message : '');
+    }
+  }
+
+  private async send(method: string, path: string, options: RequestOptions): Promise<Response> {
+    const extra: Record<string, string> = { ...options.headers };
+    if (options.raw) extra['Content-Type'] = options.raw.type || 'application/octet-stream';
+    else if (options.body !== undefined) extra['Content-Type'] = 'application/json';
+    let response: Response;
+    try {
+      response = await fetch(`${path}${queryString(options.query)}`, {
+        method,
+        headers: this.headers(extra),
+        body: options.raw ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
+        signal: options.signal,
+      });
+    } catch (error) {
+      if (isAbort(error)) throw error;
+      throw new ApiError(0, 'unreachable', error instanceof Error ? error.message : '');
+    }
+    if (!response.ok) {
+      const body: unknown = await response.json().catch(() => null);
+      if (response.status === 401 && this.token) this.onUnauthorized();
+      throw errorFrom(response.status, body, response.headers.get('x-request-id'));
+    }
+    return response;
+  }
+
+  async json<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+    const response = await this.send(method, path, options);
+    if (response.status === 204) return undefined as T;
+    const text = await response.text();
+    if (text === '') return undefined as T;
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new ApiError(response.status, 'invalidResponse', '');
+    }
+  }
+
+  async blob(path: string, options: RequestOptions = {}): Promise<Blob> {
+    return (await this.send('GET', path, options)).blob();
+  }
+
+  get<T>(path: string, query?: Query, signal?: AbortSignal): Promise<T> {
+    return this.json<T>('GET', path, { query, signal });
+  }
+
+  post<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
+    return this.json<T>('POST', path, { ...options, body });
+  }
+}

@@ -1,0 +1,29 @@
+import i18next from '../i18n/index.ts';
+import { labelFor } from '../i18n/useText.ts';
+import type { ApiError, FieldProblem } from '../api/errors.ts';
+
+function translated(code: string, parameters: Record<string, string | number>): string | null {
+  if (!code) return null;
+  const camel = code.charAt(0).toLowerCase() + code.slice(1);
+  const key = `error.${camel}`;
+  return i18next.exists(key) ? i18next.t(key, parameters) : null;
+}
+
+/** Why an executor cannot take a run. Some reasons are also error codes of the runner, with the same text. */
+export function reasonText(reason: string): string {
+  return i18next.exists(`executorReason.${reason}`) ? labelFor('executorReason', reason) : translated(reason, {}) ?? labelFor('executorReason', reason);
+}
+
+/** The server sends a stable code. Text comes from the catalog, and the server's English only when the code is new. */
+export function errorText(error: ApiError): string {
+  if (error.code === 'noExecutor' && typeof error.parameters.reason === 'string') return `${i18next.t('error.noExecutor')} ${reasonText(error.parameters.reason)}`;
+  return translated(error.code, error.parameters) ?? (error.message || i18next.t('error.unexpected'));
+}
+
+export function fieldErrorText(problem: FieldProblem): string {
+  const key = `validation.${problem.code}`;
+  const known: Record<string, string> = { required: 'validation.required', unknown: 'validation.option', notFound: 'error.notFound' };
+  // Codes such as `outOfRange` carry no limits, and the server's message names them.
+  const direct = known[problem.code];
+  return direct ? i18next.t(direct) : problem.message || (i18next.exists(key) ? i18next.t(key) : i18next.t('error.validationFailed'));
+}

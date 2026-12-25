@@ -1,0 +1,58 @@
+import { useCallback, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { choiceFilter, columnsFor, numberFilter, searchFilter, textFilter, timeFilters, withCell, yesNoFilter } from '../components/columns.tsx';
+import DataTable from '../components/DataTable.tsx';
+import Icon from '../components/Icon.tsx';
+import PageHeader from '../components/PageHeader.tsx';
+import UploadDialog from '../components/UploadDialog.tsx';
+import type { Run, RunState } from '../api/types.ts';
+import { useFeedback } from '../context/FeedbackContext.tsx';
+import { useSession } from '../context/SessionContext.tsx';
+import { useLiveReload } from '../hooks/useLive.ts';
+import { formatOf, formatPercent } from '../i18n/formatters.ts';
+import { useText } from '../i18n/useText.ts';
+import { useRunActions } from './run/runActions.tsx';
+
+export const RUN_STATES: readonly RunState[] = ['queued', 'waitingForRunner', 'running', 'pausing', 'paused', 'cancelling', 'completed', 'incomplete', 'failed', 'cancelled'];
+
+export default function Runs() {
+  const { t } = useText();
+  const { api, can } = useSession();
+  const { notify } = useFeedback();
+  const navigate = useNavigate();
+  const [version, setVersion] = useState(0);
+  const [importing, setImporting] = useState(false);
+  const reload = useCallback(() => setVersion((n) => n + 1), []);
+  useLiveReload(['run.created', 'run.updated', 'run.stateChanged', 'run.deleted'], reload);
+  const { actions, dialogs, exportRuns } = useRunActions(reload);
+  const admin = can('tenantAdministrator');
+  const start = admin && <Link className="btn btn-primary" to="/runs/new"><Icon name="plus" />{t('nav.newRun')}</Link>;
+  let columns = columnsFor<Run>('!name=name', 'state', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'inputTokens=tokens', '-outputTokens', 'estimatedCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
+  columns = withCell(columns, 'overallScore', (r) => <ScoreCell run={r} />);
+  columns = withCell(columns, 'completedTrials', (r) => formatOf(r.completedTrials, r.trialCount), { label: t('run.trials'), numeric: true });
+  return (
+    <>
+      <PageHeader page="runs">{admin && <button type="button" className="btn" onClick={() => setImporting(true)}><Icon name="upload" />{t('run.import')}</button>}{start}</PageHeader>
+      <DataTable
+        id="runs" version={version} defaultSort="-startedUtc" load={useCallback((q, s) => api.list('runs', q, s), [api])} rowId={(r) => r.id} rowName={(r) => r.name} onOpen={(r) => void navigate(`/runs/${r.id}`)} columns={columns}
+        filters={[searchFilter(), choiceFilter('state', 'status', RUN_STATES), textFilter('model'), textFilter('provider'), choiceFilter('source', 'source', ['server', 'import', 'replay']), numberFilter('minOverallScore', 0, 1), numberFilter('maxOverallScore', 0, 1), yesNoFilter('complete'), yesNoFilter('pinned'), textFilter('labelName'), textFilter('labelValue'), textFilter('configurationHash'), ...timeFilters()]}
+        actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => void navigate(`/runs/${r.id}`) }, ...actions(r)]}
+        bulk={[
+          { label: t('run.action.compare'), icon: 'compare', min: 2, max: 2, onSelect: ([a, b]) => void navigate(`/compare?new=1&baselineRunId=${a ?? ''}&candidateRunId=${b ?? ''}`) },
+          ...(admin ? [{ label: t('run.action.export'), icon: 'download' as const, max: 100, onSelect: (ids: string[], done: () => void) => exportRuns(ids, done) }] : []),
+        ]}
+        empty={{ title: t('resource.none', { page: t('nav.runs') }), body: t('about.runs'), action: start, icon: 'run' }}
+      />
+      {dialogs}
+      {importing && <UploadDialog title={t('run.import')} help={t('run.importHelp')} accept=".json,application/json" maxBytes={256 * 1024 * 1024} withDescription={false} onClose={() => setImporting(false)} onSend={async (file, name) => { await api.importReport(file, name); setImporting(false); notify('success', t('run.importStarted')); void navigate('/jobs'); }} />}
+    </>
+  );
+}
+
+/** Overall score with its interval. A dash means no graded trial, which is not a score of zero. */
+export function ScoreCell({ run }: { run: Run }) {
+  const { t } = useText();
+  if (run.overallScore === null) return <span className="muted" title={t('run.noScore')}>-</span>;
+  const range = run.overallLow !== null && run.overallHigh !== null ? `${formatPercent(run.overallLow, 0)} - ${formatPercent(run.overallHigh, 0)}` : '';
+  return <span className="nowrap"><b>{formatPercent(run.overallScore)}</b> <span className="muted small ltr">{range}</span></span>;
+}

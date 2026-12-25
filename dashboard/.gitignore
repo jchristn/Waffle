@@ -1,0 +1,6 @@
+dist/
+i18n-work/
+node_modules/
+playwright-report/
+screenshots/
+test-results/

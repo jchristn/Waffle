@@ -1,0 +1,155 @@
+import i18next from 'i18next';
+import { localeMeta } from './localeRegistry.ts';
+
+export type Maybe<T> = T | null | undefined;
+
+/** Shown where a value does not exist and no reason is known. */
+export const NO_VALUE = '-';
+
+const cache = new Map<string, unknown>();
+
+function intl(locale?: string): string {
+  const meta = localeMeta(locale ?? i18next.language);
+  return meta.intl ?? meta.code;
+}
+
+function cached<T>(kind: string, locale: string, options: object, make: () => T): T {
+  const key = `${kind}|${locale}|${JSON.stringify(options)}`;
+  let value = cache.get(key) as T | undefined;
+  if (value === undefined) {
+    value = make();
+    cache.set(key, value);
+  }
+  return value;
+}
+
+function number(value: number, options: Intl.NumberFormatOptions, locale?: string): string {
+  const tag = intl(locale);
+  return cached('n', tag, options, () => new Intl.NumberFormat(tag, options)).format(value);
+}
+
+function finite(value: Maybe<number>): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function date(value: Maybe<string | number | Date>): Date | null {
+  if (value === null || value === undefined || value === '') return null;
+  const d = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function dateText(value: Maybe<string | number | Date>, options: Intl.DateTimeFormatOptions, locale?: string): string {
+  const d = date(value);
+  if (!d) return NO_VALUE;
+  const tag = intl(locale);
+  return cached('d', tag, options, () => new Intl.DateTimeFormat(tag, options)).format(d);
+}
+
+export function formatNumber(value: Maybe<number>, digits = 2, locale?: string): string {
+  return finite(value) ? number(value, { maximumFractionDigits: digits }, locale) : NO_VALUE;
+}
+
+/** 1284 becomes 1.3K. For tiles and axes, where space is short. */
+export function formatCompact(value: Maybe<number>, locale?: string): string {
+  if (!finite(value)) return NO_VALUE;
+  if (Math.abs(value) < 10000) return formatNumber(value, Math.abs(value) < 10 ? 2 : 0, locale);
+  return number(value, { notation: 'compact', maximumFractionDigits: 1 }, locale);
+}
+
+/** A ratio from 0 to 1 as a percentage. */
+/** Done of total. Kept together, because a right-to-left page would otherwise show "79 / 81" as "81 / 79". */
+export function formatOf(done: Maybe<number>, total: Maybe<number>, locale?: string): string {
+  const text = `${formatNumber(done, undefined, locale)} / ${formatNumber(total, undefined, locale)}`;
+  return localeMeta(locale ?? i18next.language).dir === 'rtl' ? `\u2066${text}\u2069` : text;
+}
+
+export function formatPercent(ratio: Maybe<number>, digits = 1, locale?: string): string {
+  return finite(ratio) ? number(ratio, { style: 'percent', maximumFractionDigits: digits }, locale) : NO_VALUE;
+}
+
+export function formatDate(value: Maybe<string | number | Date>, locale?: string): string {
+  return dateText(value, { dateStyle: 'medium' }, locale);
+}
+
+export function formatTime(value: Maybe<string | number | Date>, locale?: string): string {
+  return dateText(value, { timeStyle: 'medium' }, locale);
+}
+
+export function formatDateTime(value: Maybe<string | number | Date>, locale?: string): string {
+  return dateText(value, { dateStyle: 'medium', timeStyle: 'short' }, locale);
+}
+
+/** Exact time for tooltips and records. */
+export function formatTimestamp(value: Maybe<string | number | Date>, locale?: string): string {
+  return dateText(value, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3, timeZoneName: 'short' }, locale);
+}
+
+/** Axis text: the clock for spans under two days, otherwise the day. */
+export function formatAxisTime(value: Maybe<string | number | Date>, spanMs: number, locale?: string): string {
+  return spanMs <= 2 * 86400000
+    ? dateText(value, { hour: '2-digit', minute: '2-digit' }, locale)
+    : dateText(value, { month: 'short', day: 'numeric' }, locale);
+}
+
+const RELATIVE: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
+  ['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1],
+];
+
+export function formatRelativeTime(value: Maybe<string | number | Date>, now = Date.now(), locale?: string): string {
+  const d = date(value);
+  if (!d) return NO_VALUE;
+  const seconds = Math.round((d.getTime() - now) / 1000);
+  const [unit, size] = RELATIVE.find(([, s]) => Math.abs(seconds) >= s) ?? (['second', 1] as const);
+  const tag = intl(locale);
+  return cached('r', tag, {}, () => new Intl.RelativeTimeFormat(tag, { numeric: 'auto' })).format(Math.round(seconds / size), unit);
+}
+
+function unit(value: number, name: string, digits: number, locale?: string): string {
+  return number(value, { style: 'unit', unit: name, unitDisplay: name === 'byte' ? 'long' : 'short', maximumFractionDigits: digits }, locale);
+}
+
+/** A duration in milliseconds, in the largest unit that reads well: 420 ms, 3.2 sec, 4 min, 5 sec. */
+export function formatDuration(ms: Maybe<number>, locale?: string): string {
+  if (!finite(ms)) return NO_VALUE;
+  if (Math.abs(ms) < 1000) return unit(ms, 'millisecond', Math.abs(ms) < 10 ? 1 : 0, locale);
+  const seconds = ms / 1000;
+  if (seconds < 60) return unit(seconds, 'second', seconds < 10 ? 2 : 1, locale);
+  const whole = Math.round(seconds);
+  const parts: [number, string][] = [
+    [Math.floor(whole / 86400), 'day'], [Math.floor((whole % 86400) / 3600), 'hour'], [Math.floor((whole % 3600) / 60), 'minute'], [whole % 60, 'second'],
+  ];
+  const first = parts.findIndex(([n]) => n > 0);
+  const shown = parts.slice(first, first + 2).filter(([n]) => n > 0).map(([n, u]) => unit(n, u, 0, locale));
+  return formatList(shown, 'unit', locale);
+}
+
+export function formatBytes(value: Maybe<number>, locale?: string): string {
+  if (!finite(value)) return NO_VALUE;
+  const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
+  let amount = value;
+  let i = 0;
+  while (Math.abs(amount) >= 1000 && i < units.length - 1) { amount /= 1000; i += 1; }
+  return unit(amount, units[i]!, i === 0 ? 0 : 1, locale);
+}
+
+export function formatRate(tokensPerSecond: Maybe<number>, locale?: string): string {
+  if (!finite(tokensPerSecond)) return NO_VALUE;
+  return i18next.t('unit.tokensPerSecond', { value: formatNumber(tokensPerSecond, 1, locale) });
+}
+
+export function formatCurrency(value: Maybe<number>, locale?: string): string {
+  if (!finite(value)) return NO_VALUE;
+  const small = value !== 0 && Math.abs(value) < 1;
+  return number(value, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: small ? 4 : 2 }, locale);
+}
+
+export function formatList(values: readonly string[], type: 'conjunction' | 'unit' = 'conjunction', locale?: string): string {
+  const tag = intl(locale);
+  const options: Intl.ListFormatOptions = type === 'unit' ? { type: 'unit', style: 'short' } : { type: 'conjunction', style: 'long' };
+  return cached('l', tag, options, () => new Intl.ListFormat(tag, options)).format(values);
+}
+
+export function formatBoolean(value: Maybe<boolean>): string {
+  if (value === null || value === undefined) return NO_VALUE;
+  return i18next.t(value ? 'common.yes' : 'common.no');
+}
