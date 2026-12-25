@@ -1,0 +1,336 @@
+namespace Test.Shared.Server
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Text.Json;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Test.Shared.Core;
+    using Test.Shared.Server.Support;
+    using Touchstone.Core;
+    using Waffle.Server;
+    using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Requests;
+    using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runs;
+
+    /// <summary>
+    /// Planning, starting and controlling runs over HTTP, with a scripted executor.
+    /// </summary>
+    public static class RunApiTests
+    {
+        /// <summary>
+        /// The suite for one database.
+        /// </summary>
+        /// <param name="kind">Database.</param>
+        /// <returns>Suite.</returns>
+        public static TestSuiteDescriptor Suite(TestDatabaseEnum kind)
+        {
+            ScriptedExecutor executor = new ScriptedExecutor();
+            ApiSuite suite = new ApiSuite("ServerRunApi", "Run routes", kind) { Options = () => new ServerOptions { Executors = { services => executor } } };
+            suite.Settings["WAFFLE_RUNS_MAX_ACTIVE"] = "3";
+            suite.Settings["WAFFLE_RUNS_MAX_ACTIVE_PER_TENANT"] = "2";
+            suite.Add("Plan", "A plan counts cases, trials and cost and sends nothing", PlanAsync);
+            suite.Add("Validation", "Wrong start requests are refused with the field", ValidationAsync);
+            suite.Add("Complete", "A run is queued, executed and stored with its results, settings and events", (h, ct) => CompleteAsync(h, executor, ct));
+            suite.Add("Idempotency", "An idempotency key gives the first run again, also under concurrency", IdempotencyAsync);
+            suite.Add("Failure", "A crash and a known failure end as failed, without details of the crash", FailureAsync);
+            suite.Add("Control", "Runs can be paused, continued and cancelled in every state that allows it", (h, ct) => ControlAsync(h, executor, ct));
+            suite.Add("Limits", "Limits for all tenants and for one tenant hold, and waiting runs start later", (h, ct) => LimitsAsync(h, executor, ct));
+            suite.Add("Restart", "Runs continue after a restart of the server", (h, ct) => RestartAsync(h, executor, ct));
+            suite.Add("Stale", "An attempt that lost its run cannot write any more", (h, ct) => StaleAsync(h, executor, ct));
+            suite.Add("Clone", "A run can be started again with the settings it had", (h, ct) => CloneAsync(h, executor, ct));
+            suite.Add("Replay", "Stored conversations can be judged again", (h, ct) => ReplayAsync(h, executor, ct));
+            suite.Add("Records", "Names, labels, pins and deletion", RecordsAsync);
+            suite.Add("Deleted", "A run whose subject is gone fails instead of waiting forever", DeletedAsync);
+            suite.Add("Runner", "Work that needs a runner is refused with the reason", RunnerAsync);
+            suite.Add("Off", "Without the server's executor nothing starts", OffAsync);
+            return suite.Build();
+        }
+
+        private static async Task<string> SubjectAsync(ApiClient client, CancellationToken ct, bool runnerOnly = false)
+        {
+            return await SampleWorld.IdAsync(client, "subjects", new { name = "s " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m", inputPricePerMillionTokens = 1, outputPricePerMillionTokens = 2, runnerOnly }, ct).ConfigureAwait(false);
+        }
+
+        private static async Task<Run> StartAsync(ApiClient client, string name, CancellationToken ct, string? subject = null)
+        {
+            subject ??= await SubjectAsync(client, ct).ConfigureAwait(false);
+            return (await client.PostAsync("/api/v1/runs", new { name, subjectId = subject, selection = new string[] { "ambiguity" } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+        }
+
+        private static async Task<Run> ReadAsync(ApiClient client, string id, CancellationToken ct)
+        {
+            return (await client.GetAsync("/api/v1/runs/" + id, ct).ConfigureAwait(false)).Expect(200).As<Run>();
+        }
+
+        private static async Task<Run> WaitAsync(ApiClient client, string id, RunStateEnum state, CancellationToken ct)
+        {
+            Run run = await ReadAsync(client, id, ct).ConfigureAwait(false);
+            for (int i = 0; i < 400 && run.State != state; i++)
+            {
+                await Task.Delay(25, ct).ConfigureAwait(false);
+                run = await ReadAsync(client, id, ct).ConfigureAwait(false);
+            }
+            CoreAssert.Equal(state, run.State, "state of " + run.Name + " (" + run.ErrorCode + " " + run.ErrorMessage + ")");
+            return run;
+        }
+
+        private static async Task<RunExecution> ExecutionAsync(ScriptedExecutor executor, string id, int count, CancellationToken ct)
+        {
+            for (int i = 0; i < 400; i++)
+            {
+                if (executor.Seen.TryGetValue(id, out System.Collections.Concurrent.ConcurrentQueue<RunExecution>? found) && found.Count >= count) return found.Last();
+                await Task.Delay(25, ct).ConfigureAwait(false);
+            }
+            throw new InvalidOperationException("The executor never got the run.");
+        }
+
+        private static async Task PlanAsync(ServerHost host, CancellationToken ct)
+        {
+            string subject = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
+            RunPlanResponse plan = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = new string[] { "ambiguity", "agency" }, settings = new { trials = 2, variants = 1 } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+            CoreAssert.True(plan.Cases > 0 && plan.ApplicableCases <= plan.Cases && plan.Trials == plan.ApplicableCases * 2 && plan.EstimatedRequests >= plan.Trials, "counts: " + plan.Cases + " " + plan.Trials);
+            CoreAssert.True(plan.EstimatedCostUsd > 0 && plan.Dimensions.Count == 2 && plan.Dimensions.Sum(d => d.Trials) == plan.Trials, "cost and dimensions");
+            CoreAssert.True(plan.Executors.Single().Eligible && plan.Settings.Any(s => s.Name == "trials" && s.Value == "2") && plan.Warnings.Any(w => w.Contains("judge", StringComparison.Ordinal)), "executors, settings and warnings");
+            RunPlanResponse all = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+            CoreAssert.True(all.Dimensions.Count > 15, "no selection means everything: " + all.Dimensions.Count);
+            string suite = await SampleWorld.IdAsync(host.Admin, "suites", new { name = "plan", files = new object[] { new { path = "a.json", content = SampleWorld.SuiteDocument } } }, ct).ConfigureAwait(false);
+            CoreAssert.Equal(1, (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, suiteIds = new string[] { suite }, selection = new string[] { "agency.mine" }, settings = new { variants = 1 } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>().Cases, "a template of a stored suite");
+            CoreAssert.Equal(0L, (await host.Admin.GetAsync("/api/v1/runs", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().TotalRecords, "a plan stores no run");
+        }
+
+        private static async Task ValidationAsync(ServerHost host, CancellationToken ct)
+        {
+            string subject = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
+            Dictionary<string, object> cases = new Dictionary<string, object>
+            {
+                { "subjectId", "sub_nothing" }, { "judgeId", "jdg_nothing" }, { "executor", "magic" }, { "runnerId", "rnr_nothing" }, { "labels", new Dictionary<string, string> { { "", "x" } } }
+            };
+            foreach (KeyValuePair<string, object> item in cases)
+            {
+                Dictionary<string, object> body = new Dictionary<string, object> { { "subjectId", subject } };
+                body[item.Key] = item.Value;
+                foreach (string path in new string[] { "/api/v1/runs", "/api/v1/runs/plan" }) (await host.Admin.PostAsync(path, body, ct).ConfigureAwait(false)).Fails(400, "validationFailed", item.Key);
+            }
+            (await host.Admin.PostAsync("/api/v1/runs", new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "subjectId");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "nonsense" } }, ct).ConfigureAwait(false)).Fails(400, "selectionInvalid", "selection");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { trials = 0 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { nonsense = 1 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, profileId = "prf_nothing" }, ct).ConfigureAwait(false)).Fails(404, "notFound");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, idempotencyKey = new string('k', 200) }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "idempotencyKey");
+            await host.Admin.PutAsync("/api/v1/subjects/" + subject, new { active = false }, ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "subjectId");
+        }
+
+        private static async Task CompleteAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)
+        {
+            string subject = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
+            string profile = await SampleWorld.IdAsync(host.Admin, "profiles", new { name = "run profile", document = new { schemaVersion = "1.0", name = "p", defaults = new { trials = 2, limits = new { maxTokens = 5000 } } } }, ct).ConfigureAwait(false);
+            Run created = (await host.Admin.PostAsync("/api/v1/runs", new { name = "complete", subjectId = subject, profileId = profile, selection = new string[] { "ambiguity" }, labels = new Dictionary<string, string> { { "team", "x" } } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            CoreAssert.True(created.State == RunStateEnum.Queued && created.Source == RunSourceEnum.Server && created.Trials == 2 && created.MaxTokens == 5000 && created.Seed > 0 && created.CreatedByUserId == host.Admin.UserId && created.TrialCount > 0, "created run");
+            Run done = await WaitAsync(host.Viewer, created.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            CoreAssert.True(done.OverallScore != null && done.CompletedTrials > 0 && done.StartedUtc != null && done.CompletedUtc >= done.StartedUtc && done.ExecutorName == "Scripted" && done.ProfileId == profile && done.Labels["team"] == "x", "completed run");
+            RunExecution seen = await ExecutionAsync(executor, created.Id, 1, ct).ConfigureAwait(false);
+            CoreAssert.True(seen.Settings!.Seed == created.Seed && seen.Profile!.Defaults.Trials == 2 && seen.Subject!.Id == subject, "what the executor got");
+            List<RunSetting> settings = (await host.Viewer.GetAsync("/api/v1/runs/" + created.Id + "/settings?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunSetting>>().Objects;
+            CoreAssert.True(settings.Any(s => s.Name == "trials" && s.Value == "2") && settings.Any(s => s.Name == "seed" && s.Value == created.Seed.ToString() && s.Origin == "drawn"), "stored settings");
+            RunEvent first = (await host.Viewer.GetAsync("/api/v1/runs/" + created.Id + "/events", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunEvent>>().Objects.First();
+            CoreAssert.Equal("attempt 1", first.Message!, "stored event");
+            CoreAssert.True((await host.Viewer.GetAsync("/api/v1/runs/" + created.Id + "/cases", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunCase>>().TotalRecords == done.CaseCount, "cases");
+            CoreAssert.Equal(1L, (await host.Viewer.GetAsync("/api/v1/runs?labelName=team&labelValue=x&state=completed", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().TotalRecords, "filter by label and state");
+            // Changing the profile afterwards must not change the run.
+            await host.Admin.PutAsync("/api/v1/profiles/" + profile, new { document = new { schemaVersion = "1.0", name = "p", defaults = new { trials = 7 } } }, ct).ConfigureAwait(false);
+            CoreAssert.Equal(2, (await ReadAsync(host.Viewer, created.Id, ct).ConfigureAwait(false)).Trials!.Value, "trials after the profile changed");
+        }
+
+        private static async Task IdempotencyAsync(ServerHost host, CancellationToken ct)
+        {
+            string subject = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
+            object body = new { name = "once", subjectId = subject, selection = new string[] { "ambiguity" }, idempotencyKey = "key-1" };
+            Run first = (await host.Admin.PostAsync("/api/v1/runs", body, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            CoreAssert.Equal(first.Id, (await host.Admin.PostAsync("/api/v1/runs", body, ct).ConfigureAwait(false)).Expect(200).As<Run>().Id, "same run");
+            (await host.Admin.PostAsync("/api/v1/runs", new { name = "twice", subjectId = subject, idempotencyKey = "key-1" }, ct).ConfigureAwait(false)).Fails(409, "idempotencyMismatch");
+            string other = await SubjectAsync(host.OtherAdmin, ct).ConfigureAwait(false);
+            (await host.OtherAdmin.PostAsync("/api/v1/runs", new { subjectId = other, selection = new string[] { "ambiguity" }, idempotencyKey = "key-1" }, ct).ConfigureAwait(false)).Expect(201);
+            ApiClient client = new ApiClient(host.Server.BaseUrl, host.Admin.Token);
+            client.Headers["idempotency-key"] = "key-2";
+            object plain = new { name = "header", subjectId = subject, selection = new string[] { "ambiguity" } };
+            ApiReply[] replies = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => client.PostAsync("/api/v1/runs", plain, ct))).ConfigureAwait(false);
+            CoreAssert.True(replies.All(r => r.Status == 200 || r.Status == 201), "statuses: " + String.Join(" ", replies.Select(r => r.Status + (r.Status > 201 ? r.Text : ""))));
+            CoreAssert.Equal(1, replies.Select(r => r.As<Run>().Id).Distinct().Count(), "one run for one key");
+            CoreAssert.Equal(1, replies.Count(r => r.Status == 201), "created once");
+        }
+
+        private static async Task FailureAsync(ServerHost host, CancellationToken ct)
+        {
+            Run crash = await WaitAsync(host.Admin, (await StartAsync(host.Admin, "crash", ct).ConfigureAwait(false)).Id, RunStateEnum.Failed, ct).ConfigureAwait(false);
+            CoreAssert.True(crash.ErrorCode == "internalError" && !crash.ErrorMessage!.Contains("secret detail", StringComparison.Ordinal) && crash.CompletedUtc != null, "crash: " + crash.ErrorMessage);
+            Run refused = await WaitAsync(host.Admin, (await StartAsync(host.Admin, "refused", ct).ConfigureAwait(false)).Id, RunStateEnum.Failed, ct).ConfigureAwait(false);
+            CoreAssert.True(refused.ErrorCode == "endpointFailed" && refused.ErrorMessage == "The model did not answer.", "known failure");
+            (await host.Viewer.GetAsync("/api/v1/runs/" + crash.Id + "/report", ct).ConfigureAwait(false)).Fails(404, "notFound");
+            (await host.Admin.PostAsync("/api/v1/runs/" + crash.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+            Run again = await WaitAsync(host.Admin, crash.Id, RunStateEnum.Failed, ct).ConfigureAwait(false);
+            for (int i = 0; i < 200 && again.Epoch < 2; i++)
+            {
+                await Task.Delay(25, ct).ConfigureAwait(false);
+                again = await ReadAsync(host.Admin, crash.Id, ct).ConfigureAwait(false);
+            }
+            CoreAssert.Equal(2, again.Epoch, "a second attempt");
+        }
+
+        private static async Task ControlAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)
+        {
+            Run run = await StartAsync(host.Admin, "wait control", ct).ConfigureAwait(false);
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Running, ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Fails(409, "invalidState");
+            (await host.Admin.DeleteAsync("/api/v1/runs/" + run.Id, ct).ConfigureAwait(false)).Fails(409, "invalidState");
+            (await host.Admin.DeleteAsync("/api/v1/subjects/" + run.SubjectId, ct).ConfigureAwait(false)).Fails(409, "inUse");
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/pause", null, ct).ConfigureAwait(false)).Expect(202);
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Paused, ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/pause", null, ct).ConfigureAwait(false)).Fails(409, "invalidState");
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+            RunExecution second = await ExecutionAsync(executor, run.Id, 2, ct).ConfigureAwait(false);
+            List<RunJournalEntry> journal = await second.ReadJournalAsync(ct).ConfigureAwait(false);
+            CoreAssert.True(second.Run.Epoch == 2 && journal.Count == 1 && journal[0].Epoch == 1, "the journal keeps the first record of a key: " + journal.Count);
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Running, ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/cancel", null, ct).ConfigureAwait(false)).Expect(202);
+            Run cancelled = await WaitAsync(host.Admin, run.Id, RunStateEnum.Cancelled, ct).ConfigureAwait(false);
+            CoreAssert.True(cancelled.CompletedUtc != null, "end of a cancelled run");
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/cancel", null, ct).ConfigureAwait(false)).Fails(409, "invalidState");
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Running, ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/cancel", null, ct).ConfigureAwait(false)).Expect(202);
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Cancelled, ct).ConfigureAwait(false);
+        }
+
+        private static async Task LimitsAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)
+        {
+            List<Run> mine = new List<Run>();
+            for (int i = 0; i < 4; i++) mine.Add(await StartAsync(host.Admin, "wait limit " + i, ct).ConfigureAwait(false));
+            Run other = await StartAsync(host.OtherAdmin, "wait other", ct).ConfigureAwait(false);
+            await WaitAsync(host.OtherAdmin, other.Id, RunStateEnum.Running, ct).ConfigureAwait(false);
+            await WaitAsync(host.Admin, mine[0].Id, RunStateEnum.Running, ct).ConfigureAwait(false);
+            await WaitAsync(host.Admin, mine[1].Id, RunStateEnum.Running, ct).ConfigureAwait(false);
+            await Task.Delay(300, ct).ConfigureAwait(false);
+            CoreAssert.Equal(RunStateEnum.Queued, (await ReadAsync(host.Admin, mine[2].Id, ct).ConfigureAwait(false)).State, "a third run of the tenant waits");
+            (await host.Admin.PostAsync("/api/v1/runs/" + mine[3].Id + "/pause", null, ct).ConfigureAwait(false)).Expect(202);
+            CoreAssert.Equal(RunStateEnum.Paused, (await ReadAsync(host.Admin, mine[3].Id, ct).ConfigureAwait(false)).State, "a waiting run pauses at once");
+            (await host.Admin.PostAsync("/api/v1/runs/" + mine[3].Id + "/cancel", null, ct).ConfigureAwait(false)).Expect(202);
+            executor.Release.SetResult();
+            foreach (Run run in mine.Take(3)) await WaitAsync(host.Admin, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            await WaitAsync(host.OtherAdmin, other.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            executor.Release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            CoreAssert.True(executor.MostActive <= 3, "most active: " + executor.MostActive);
+        }
+
+        private static async Task RestartAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)
+        {
+            Run run = await StartAsync(host.Admin, "wait restart", ct).ConfigureAwait(false);
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Running, ct).ConfigureAwait(false);
+            await host.RestartAsync(ct).ConfigureAwait(false);
+            RunExecution second = await ExecutionAsync(executor, run.Id, 2, ct).ConfigureAwait(false);
+            CoreAssert.True(second.Run.Epoch == 2 && second.Settings!.Seed == run.Seed, "the second attempt has the same seed");
+            executor.Release.SetResult();
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            executor.Release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            // A server that was killed leaves states behind that nobody works on.
+            IDatabase db = host.Server.Services.Database;
+            Dictionary<RunStateEnum, RunStateEnum> left = new Dictionary<RunStateEnum, RunStateEnum> { { RunStateEnum.Pausing, RunStateEnum.Paused }, { RunStateEnum.Cancelling, RunStateEnum.Cancelled } };
+            Dictionary<string, RunStateEnum> expected = new Dictionary<string, RunStateEnum>();
+            foreach (KeyValuePair<RunStateEnum, RunStateEnum> item in left) expected[(await db.Runs.CreateAsync(new Run { TenantId = host.Admin.TenantId, Name = "left " + item.Key, State = item.Key }, ct).ConfigureAwait(false)).Id] = item.Value;
+            await host.RestartAsync(ct).ConfigureAwait(false);
+            foreach (KeyValuePair<string, RunStateEnum> item in expected) await WaitAsync(host.Admin, item.Key, item.Value, ct).ConfigureAwait(false);
+        }
+
+        private static async Task StaleAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)
+        {
+            Run run = await StartAsync(host.Admin, "wait stale", ct).ConfigureAwait(false);
+            RunExecution first = await ExecutionAsync(executor, run.Id, 1, ct).ConfigureAwait(false);
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Running, ct).ConfigureAwait(false);
+            CoreAssert.True(await first.RecordAsync(new RunEvent { Kind = "warning", Severity = "warning", Message = "in time" }, ct).ConfigureAwait(false), "the owner can write");
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/pause", null, ct).ConfigureAwait(false)).Expect(202);
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Paused, ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+            await ExecutionAsync(executor, run.Id, 2, ct).ConfigureAwait(false);
+            CoreAssert.True(!await first.RecordAsync(new RunEvent { Kind = "warning", Severity = "warning", Message = "too late" }, ct).ConfigureAwait(false), "the former attempt cannot write");
+            string events = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/events", ct).ConfigureAwait(false)).Expect(200).Text;
+            CoreAssert.True(events.Contains("in time", StringComparison.Ordinal) && !events.Contains("too late", StringComparison.Ordinal), "stored events");
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/cancel", null, ct).ConfigureAwait(false)).Expect(202);
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Cancelled, ct).ConfigureAwait(false);
+        }
+
+        private static async Task CloneAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)
+        {
+            string subject = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
+            Run first = (await host.Admin.PostAsync("/api/v1/runs", new { name = "first", subjectId = subject, selection = new string[] { "ambiguity" }, settings = new { trials = 3, seed = 77 } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            Run clone = (await host.Admin.PostAsync("/api/v1/runs/" + first.Id + "/clone", new { name = "second" }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            CoreAssert.True(clone.Id != first.Id && clone.ParentRunId == first.Id && clone.Trials == 3 && clone.Seed == 77 && clone.Name == "second", "clone");
+            Run bySystem = (await host.System.PostAsync("/api/v1/runs/" + first.Id + "/clone", new { }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            CoreAssert.Equal(host.Admin.TenantId, bySystem.TenantId, "a clone stays in the tenant of the first run");
+            string imported = (await SampleWorld.ImportAsync(host.Admin, await TestReports.OtherAsync().ConfigureAwait(false), "imported", ct).ConfigureAwait(false)).RunId!;
+            (await host.Admin.PostAsync("/api/v1/runs/" + imported + "/clone", new { }, ct).ConfigureAwait(false)).Fails(409, "invalidState");
+            (await host.Admin.PostAsync("/api/v1/runs/" + imported + "/resume", null, ct).ConfigureAwait(false)).Fails(409, "invalidState");
+            await WaitAsync(host.Admin, clone.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+        }
+
+        private static async Task ReplayAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)
+        {
+            string judge = await SampleWorld.IdAsync(host.Admin, "judges", new { name = "replay judge", subjectId = await SubjectAsync(host.Admin, ct).ConfigureAwait(false) }, ct).ConfigureAwait(false);
+            string parent = (await SampleWorld.ImportAsync(host.Admin, await TestReports.WorseAsync().ConfigureAwait(false), "parent", ct).ConfigureAwait(false)).RunId!;
+            (await host.Admin.PostAsync("/api/v1/runs/" + parent + "/replay", new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "judgeId");
+            Run replay = (await host.Admin.PostAsync("/api/v1/runs/" + parent + "/replay", new { judgeId = judge }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            CoreAssert.True(replay.Source == RunSourceEnum.Replay && replay.ParentRunId == parent && replay.JudgeId == judge, "replay");
+            RunExecution seen = await ExecutionAsync(executor, replay.Id, 1, ct).ConfigureAwait(false);
+            CoreAssert.True(seen.ReplayOf!.Transcripts.Count > 0 && seen.Request == null && seen.Judge!.Id == judge && seen.JudgeSubject != null, "the executor gets the conversations");
+            await WaitAsync(host.Admin, replay.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+        }
+
+        private static async Task RecordsAsync(ServerHost host, CancellationToken ct)
+        {
+            Run run = await StartAsync(host.Admin, "records", ct).ConfigureAwait(false);
+            await WaitAsync(host.Admin, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            Run changed = (await host.Admin.SendAsync("PATCH", "/api/v1/runs/" + run.Id, new { name = "new name", labels = new Dictionary<string, string> { { "a", "1" } } }, ct).ConfigureAwait(false)).Expect(200).As<Run>();
+            CoreAssert.True(changed.Name == "new name" && changed.Labels["a"] == "1" && changed.OverallScore != null, "changed run");
+            CoreAssert.Equal(run.Id, (await host.Admin.GetAsync("/api/v1/runs?labelName=a", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().Objects.Single().Id, "filter by the new label");
+            (await host.Admin.SendAsync("PATCH", "/api/v1/runs/" + run.Id, new { name = "" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "name");
+            CoreAssert.True((await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/pin", null, ct).ConfigureAwait(false)).Expect(200).As<Run>().Pinned, "pinned");
+            (await host.Admin.DeleteAsync("/api/v1/runs/" + run.Id, ct).ConfigureAwait(false)).Fails(409, "pinned");
+            CoreAssert.True(!(await host.Admin.DeleteAsync("/api/v1/runs/" + run.Id + "/pin", ct).ConfigureAwait(false)).Expect(200).As<Run>().Pinned, "unpinned");
+            (await host.Admin.DeleteAsync("/api/v1/runs/" + run.Id, ct).ConfigureAwait(false)).Expect(204);
+            foreach (string path in new string[] { "", "/cases", "/report", "/usage" }) (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + path, ct).ConfigureAwait(false)).Fails(404, "notFound");
+        }
+
+        private static async Task DeletedAsync(ServerHost host, CancellationToken ct)
+        {
+            IDatabase db = host.Server.Services.Database;
+            Run run = await db.Runs.CreateAsync(new Run { TenantId = host.Admin.TenantId, Name = "orphan", State = RunStateEnum.Queued, RequestDocument = JsonDocument.Parse("{\"subjectId\":\"sub_gone\"}").RootElement.Clone() }, ct).ConfigureAwait(false);
+            host.Server.Services.Scheduler.Wake();
+            CoreAssert.Equal("subjectInvalid", (await WaitAsync(host.Admin, run.Id, RunStateEnum.Failed, ct).ConfigureAwait(false)).ErrorCode, "reason");
+        }
+
+        private static async Task RunnerAsync(ServerHost host, CancellationToken ct)
+        {
+            string subject = await SubjectAsync(host.Admin, ct, true).ConfigureAwait(false);
+            CoreAssert.Equal("noRunner", (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "ambiguity" } }, ct).ConfigureAwait(false)).Fails(409, "noExecutor").Parameters["reason"], "no runner");
+            string pack = await SampleWorld.IdAsync(host.Admin, "packs", new { name = "run pack", files = new object[] { new { path = "waffle-pack.json", content = SampleWorld.PackDocument } } }, ct).ConfigureAwait(false);
+            string plain = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = plain, packIds = new string[] { pack } }, ct).ConfigureAwait(false)).Fails(409, "noExecutor");
+            RunPlanResponse plan = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = plain, packIds = new string[] { pack }, selection = new string[] { "ambiguity" } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+            CoreAssert.True(plan.Executors.Single().Reason == "runnerRequired" && !plan.Executors.Single().Eligible, "the plan says why");
+        }
+
+        private static async Task OffAsync(ServerHost host, CancellationToken ct)
+        {
+            CoreAssert.True((await host.Viewer.GetAsync("/api/v1/server/info", ct).ConfigureAwait(false)).Expect(200).As<ServerInfo>().ServerExecutorAvailable, "available");
+            (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, object> { { "runs.serverExecutor", false } } }, ct).ConfigureAwait(false)).Expect(200);
+            string subject = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "ambiguity" } }, ct).ConfigureAwait(false)).Fails(409, "noExecutor");
+            CoreAssert.True(!(await host.Viewer.GetAsync("/api/v1/server/info", ct).ConfigureAwait(false)).Expect(200).As<ServerInfo>().ServerExecutorAvailable, "turned off");
+        }
+    }
+}

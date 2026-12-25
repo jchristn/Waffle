@@ -19,12 +19,16 @@ namespace Test.Shared.Server
         {
             get
             {
-                List<TestSuiteDescriptor> ret = new List<TestSuiteDescriptor> { SecurityTests.Suite(), SettingsTests.Suite() };
+                List<TestSuiteDescriptor> ret = new List<TestSuiteDescriptor> { SecurityTests.Suite(), SettingsTests.Suite(), PartsTests.Suite() };
                 foreach (TestDatabaseEnum kind in new TestDatabaseEnum[] { TestDatabaseEnum.Sqlite, TestDatabaseEnum.Postgresql })
                 {
                     ret.Add(DatabaseTests.Suite(kind));
                     ret.Add(IdentityApiTests.Suite(kind));
                     ret.Add(AccessApiTests.Suite(kind));
+                    ret.Add(ResourceApiTests.Suite(kind));
+                    ret.Add(RunApiTests.Suite(kind));
+                    ret.Add(ResultApiTests.Suite(kind));
+                    ret.Add(EventApiTests.Suite(kind));
                 }
                 return ret;
             }
