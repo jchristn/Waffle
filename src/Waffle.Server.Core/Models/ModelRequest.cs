@@ -198,6 +198,11 @@ namespace Waffle.Server.Core.Models
         public string? FinishReason { get; set; }
 
         /// <summary>
+        /// What kept the request from being sent, or null when it was sent.
+        /// </summary>
+        public string? RefusedBy { get; set; }
+
+        /// <summary>
         /// Input tokens.
         /// </summary>
         public long? InputTokens

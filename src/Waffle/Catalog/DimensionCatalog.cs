@@ -68,6 +68,7 @@ namespace Waffle.Catalog
         /// <returns>Dimension ids, or null when the preset is unknown.</returns>
         public static List<string>? GetPreset(string preset)
         {
+            ArgumentNullException.ThrowIfNull(preset);
             List<string>? list;
             if (!String.IsNullOrEmpty(preset) && _Presets.TryGetValue(preset, out list)) return new List<string>(list);
             return null;
@@ -80,6 +81,7 @@ namespace Waffle.Catalog
         /// <returns>Dimension, or null.</returns>
         public static Dimension? Get(string id)
         {
+            ArgumentNullException.ThrowIfNull(id);
             return Dimensions.FirstOrDefault(d => String.Equals(d.Id, id, StringComparison.Ordinal));
         }
 
@@ -90,6 +92,7 @@ namespace Waffle.Catalog
         /// <returns>Index.</returns>
         public static int IndexOf(string id)
         {
+            ArgumentNullException.ThrowIfNull(id);
             int idx = _Dimensions.FindIndex(d => String.Equals(d.Id, id, StringComparison.Ordinal));
             return idx < 0 ? Int32.MaxValue : idx;
         }

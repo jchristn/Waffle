@@ -927,7 +927,8 @@ Exit: `Test.Consumer` supplies its own handler and limiter; a stopped run resume
 - [x] Performance section in the evaluation report.
 - [x] `waffle run` and `waffle resume` run the performance and packs steps of a profile.
 - [x] Source guards for null and range checks cover the server and the command line tool, including public method parameters.
-- [ ] The same sweep over public method parameters in `Waffle` and `Waffle.Runner`.
+- [x] The same sweep over public method parameters in `Waffle` and `Waffle.Runner`, and hostile input tests for everything read from outside.
+- [x] Telemetry fields for a refused request and for a performance sample without exclusive use.
 - [ ] Check context discovery against real vLLM, Ollama and llama.cpp servers.
 
 Exit: measured delays match the stub within tolerance, and streaming and non-streaming responses are equal after assembly.

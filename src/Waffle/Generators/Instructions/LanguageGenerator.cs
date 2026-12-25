@@ -67,6 +67,7 @@ namespace Waffle.Generators.Instructions
         /// <returns>Check.</returns>
         public static CheckSpec LanguageCheck(string code)
         {
+            ArgumentNullException.ThrowIfNull(code);
             return CaseKit.Checker("language", ReplyLanguageChecker.CheckerName, new Dictionary<string, string> { ["language"] = code });
         }
 

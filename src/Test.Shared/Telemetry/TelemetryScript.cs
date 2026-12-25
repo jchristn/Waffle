@@ -59,7 +59,7 @@ namespace Test.Shared.Telemetry
                     await Task.WhenAll(work).ConfigureAwait(false);
                     evaluate.End();
                 }
-                TelemetryScope<PerformanceSampleTelemetry> sample = recorder.Run.Begin(new PerformanceSampleTelemetry { Probe = "latency", Workload = "short", Concurrency = 1, Warmup = false, Repetition = 1 });
+                TelemetryScope<PerformanceSampleTelemetry> sample = recorder.Run.Begin(new PerformanceSampleTelemetry { Probe = "latency", Workload = "short", Concurrency = 1, Exclusive = false, Warmup = false, Repetition = 1 });
                 RequestMapper.Succeeded(sample.Record, Response("fast", note));
                 sample.End();
                 foreach (ScoringTelemetry s in ScoringMapper.From(Report())) recorder.Run.Write(s);
@@ -239,6 +239,8 @@ namespace Test.Shared.Telemetry
             ask.Messages.Add(new ChatMessage { Content = note });
             using (TelemetryScope<RequestTelemetry> request = TelemetryScope.Current.Begin(RequestMapper.From(ask, Subject(), purpose)))
             {
+                // No request is both sent and refused; here the field only has to arrive.
+                request.Record.RefusedBy = RequestRefusals.TokenBudget;
                 if (retry)
                 {
                     using (TelemetryScope<AttemptTelemetry> first = request.Begin(new AttemptTelemetry()))

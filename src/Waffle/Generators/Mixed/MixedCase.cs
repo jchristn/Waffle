@@ -26,6 +26,9 @@ namespace Waffle.Generators.Mixed
         public static CaseInstance Single(GeneratorContext context, string? key, string? system, string user, string reference, List<GraderSpec> graders)
         {
             ArgumentNullException.ThrowIfNull(context);
+            ArgumentNullException.ThrowIfNull(user);
+            ArgumentNullException.ThrowIfNull(reference);
+            Guard.NoNulls(graders, nameof(graders));
             CaseInstance c = context.NewCase(key);
             SessionScript session = new SessionScript { System = system };
             session.Turns.Add(new TurnScript { User = user, Reference = new ReferenceResponse { Text = reference } });
@@ -53,6 +56,8 @@ namespace Waffle.Generators.Mixed
         /// <param name="reply">Reply text.</param>
         public static void Flaw(CaseInstance c, string model, string reply)
         {
+            ArgumentNullException.ThrowIfNull(model);
+            ArgumentNullException.ThrowIfNull(reply);
             Turn(c).Hints["flaw." + model] = reply;
         }
 
@@ -64,6 +69,8 @@ namespace Waffle.Generators.Mixed
         /// <returns>Grader spec.</returns>
         public static GraderSpec Grader(string type, params CheckSpec[] checks)
         {
+            ArgumentNullException.ThrowIfNull(type);
+            Guard.NoNulls(checks, nameof(checks));
             return new GraderSpec { Type = type, Checks = checks.ToList() };
         }
 
@@ -75,6 +82,8 @@ namespace Waffle.Generators.Mixed
         /// <returns>Check.</returns>
         public static CheckSpec Rule(string id, string rule)
         {
+            ArgumentNullException.ThrowIfNull(id);
+            ArgumentNullException.ThrowIfNull(rule);
             return new CheckSpec { Id = id, Rule = rule };
         }
 
@@ -87,6 +96,9 @@ namespace Waffle.Generators.Mixed
         /// <returns>Check.</returns>
         public static CheckSpec Checker(string id, string checker, Dictionary<string, string> args)
         {
+            ArgumentNullException.ThrowIfNull(id);
+            ArgumentNullException.ThrowIfNull(checker);
+            Guard.NoNullValues(args, nameof(args));
             return new CheckSpec { Id = id, Checker = checker, Args = args };
         }
 
@@ -98,13 +110,15 @@ namespace Waffle.Generators.Mixed
         /// <returns>Item.</returns>
         public static SeededItem Item(string id, params string[] keywords)
         {
+            ArgumentNullException.ThrowIfNull(id);
+            Guard.NoNulls(keywords, nameof(keywords));
             return new SeededItem { Id = id, Keywords = keywords.ToList() };
         }
 
         /// <summary>
         /// Format an integer with thousands separators (invariant culture).
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Text.</returns>
         public static string Thousands(long value)
         {
@@ -114,7 +128,7 @@ namespace Waffle.Generators.Mixed
         /// <summary>
         /// Invariant integer text.
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Text.</returns>
         public static string Int(long value)
         {

@@ -67,6 +67,7 @@ namespace Waffle
         private int? _PauseBetweenTrialsMs = null;
         private long? _MaxRequests = null;
         private LimiterScopeEnum _LimiterScope = LimiterScopeEnum.Request;
+        private TranscriptRetentionEnum _Transcripts = TranscriptRetentionEnum.Failed;
 
         /// <summary>
         /// The model under test. Required.
@@ -288,7 +289,12 @@ namespace Waffle
         /// <summary>
         /// Transcript retention. Default Failed.
         /// </summary>
-        public TranscriptRetentionEnum Transcripts { get; set; } = TranscriptRetentionEnum.Failed;
+        /// <exception cref="Waffle.Exceptions.WaffleConfigurationException">Not a known value.</exception>
+        public TranscriptRetentionEnum Transcripts
+        {
+            get { return _Transcripts; }
+            set { _Transcripts = Guard.Known(value); }
+        }
 
         /// <summary>
         /// Replace the endpoint host with *** in the report.

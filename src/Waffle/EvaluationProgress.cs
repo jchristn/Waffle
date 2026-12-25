@@ -1,5 +1,6 @@
 namespace Waffle
 {
+    using System;
     using System.Collections.Generic;
 
     /// <summary>
@@ -17,11 +18,17 @@ namespace Waffle
         private long _OutputTokens = 0;
         private decimal? _EstimatedCostUsd = null;
         private List<DimensionProgress> _Dimensions = new List<DimensionProgress>();
+        private EvaluationPhaseEnum _Phase = EvaluationPhaseEnum.Planning;
 
         /// <summary>
         /// Phase.
         /// </summary>
-        public EvaluationPhaseEnum Phase { get; set; } = EvaluationPhaseEnum.Planning;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public EvaluationPhaseEnum Phase
+        {
+            get { return _Phase; }
+            set { _Phase = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Trials planned.

@@ -95,6 +95,8 @@ namespace Waffle.Subjects.Harness
         /// <inheritdoc />
         public override HarnessOutput ParseOutput(string standardOutput, string standardError)
         {
+            ArgumentNullException.ThrowIfNull(standardOutput);
+            ArgumentNullException.ThrowIfNull(standardError);
             HarnessOutput ret = new HarnessOutput();
             List<string> lines = new List<string>();
             foreach (string raw in (standardOutput ?? "").Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
@@ -104,7 +106,7 @@ namespace Waffle.Subjects.Harness
                 {
                     try
                     {
-                        using (JsonDocument doc = JsonDocument.Parse(trimmed))
+                        using (JsonDocument doc = JsonText.Parse(trimmed))
                         {
                             ret.Usage = ReadUsage(doc.RootElement);
                             continue;

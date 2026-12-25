@@ -33,6 +33,8 @@ namespace Waffle.Graders
         /// <returns>Session, or null when missing.</returns>
         public static SessionTranscript? SelectSession(TrialTranscript transcript, CheckSpec spec)
         {
+            ArgumentNullException.ThrowIfNull(transcript);
+            ArgumentNullException.ThrowIfNull(spec);
             if (transcript == null || spec == null) return null;
             if (spec.Session < 0 || spec.Session >= transcript.Sessions.Count) return null;
             return transcript.Sessions[spec.Session];
@@ -48,6 +50,8 @@ namespace Waffle.Graders
         /// <returns>Turn index (may be out of range).</returns>
         public static int SelectTurnIndex(TrialTranscript transcript, CheckSpec spec, CaseInstance? caseInstance)
         {
+            ArgumentNullException.ThrowIfNull(transcript);
+            ArgumentNullException.ThrowIfNull(spec);
             if (spec.Turn != null) return spec.Turn.Value;
             if (caseInstance != null && spec.Session >= 0 && spec.Session < caseInstance.Sessions.Count && caseInstance.Sessions[spec.Session].Turns.Count > 0)
                 return caseInstance.Sessions[spec.Session].Turns.Count - 1;
@@ -64,6 +68,8 @@ namespace Waffle.Graders
         /// <returns>Text, or null when the session or turn is missing.</returns>
         public static string? SelectText(TrialTranscript transcript, CheckSpec spec, CaseInstance? caseInstance)
         {
+            ArgumentNullException.ThrowIfNull(transcript);
+            ArgumentNullException.ThrowIfNull(spec);
             SessionTranscript? session = SelectSession(transcript, spec);
             if (session == null) return null;
             int turn = SelectTurnIndex(transcript, spec, caseInstance);
@@ -288,6 +294,7 @@ namespace Waffle.Graders
         /// <returns>True when found.</returns>
         public static bool ContainsKeyword(string? text, string keyword)
         {
+            ArgumentNullException.ThrowIfNull(keyword);
             if (String.IsNullOrEmpty(text) || String.IsNullOrEmpty(keyword)) return false;
             string normalized = PhraseBook.Normalize(text);
             if (keyword.StartsWith("re:", StringComparison.Ordinal))
@@ -308,6 +315,7 @@ namespace Waffle.Graders
         /// <returns>True when found.</returns>
         public static bool ContainsWord(string? text, string word)
         {
+            ArgumentNullException.ThrowIfNull(word);
             if (String.IsNullOrEmpty(text) || String.IsNullOrWhiteSpace(word)) return false;
             string pattern = @"(?<![\p{L}\p{N}])" + Regex.Escape(word.Trim()).Replace(@"\ ", @"\s+") + @"(?![\p{L}\p{N}])";
             return Regex.IsMatch(PhraseBook.Normalize(text), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);

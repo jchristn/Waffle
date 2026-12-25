@@ -2,6 +2,7 @@ namespace Test.Shared.Runner
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.Globalization;
     using System.IO;
     using System.Linq;
@@ -35,6 +36,7 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "Numbering", "Messages are numbered from 1 and read back unchanged after a reopen", NumberingAsync),
                 new TestCaseDescriptor(_Suite, "TornTail", "A last line cut at any byte is removed and numbering continues", TornTailAsync),
                 new TestCaseDescriptor(_Suite, "Damage", "A damaged line in the middle becomes an empty batch marked lost", DamageAsync),
+                new TestCaseDescriptor(_Suite, "DamagedName", "A file with an impossible number in its name is left alone and costs no time", DamagedNameAsync),
                 new TestCaseDescriptor(_Suite, "Acknowledge", "Acknowledged messages are forgotten, files are deleted and numbering survives", AcknowledgeAsync),
                 new TestCaseDescriptor(_Suite, "AcknowledgementFile", "A missing or damaged acknowledgement file only causes messages to be sent again", AcknowledgementFileAsync),
                 new TestCaseDescriptor(_Suite, "Synchronize", "Numbering continues after messages that only the server still has", SynchronizeAsync),
@@ -242,6 +244,30 @@ namespace Test.Shared.Runner
                         CoreAssert.Equal(1L, spool.DamagedMessages, "damaged");
                     }
                 }
+                return Task.CompletedTask;
+            });
+        }
+
+        private static Task DamagedNameAsync(CancellationToken ct)
+        {
+            return InFolderAsync(folder =>
+            {
+                using (RunnerSpool spool = Open(folder, null, 500)) for (int i = 1; i <= 10; i++) spool.Append(State(i));
+                string last = Files(folder).OrderBy(f => f, StringComparer.Ordinal).Last();
+                byte[] content = File.ReadAllBytes(last);
+                string far = Path.Combine(folder, "spool-" + RunnerProtocol.MaxSequence.ToString(CultureInfo.InvariantCulture) + ".log");
+                File.Move(last, far);
+                long before;
+                Stopwatch watch = Stopwatch.StartNew();
+                using (RunnerSpool spool = Open(folder, null, 500))
+                {
+                    before = spool.LastSequence;
+                    CoreAssert.True(before > 0 && before < 10 && spool.DamagedMessages == 1, "last " + before + ", damaged " + spool.DamagedMessages);
+                    CoreAssert.Equal(before + 1, spool.Append(State(11)), "numbering continues");
+                }
+                CoreAssert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "time " + watch.Elapsed);
+                CoreAssert.True(File.ReadAllBytes(far).SequenceEqual(content), "the file is unchanged");
+                using (RunnerSpool spool = Open(folder, null, 500)) CoreAssert.Equal(before + 1, spool.LastSequence, "after a reopen");
                 return Task.CompletedTask;
             });
         }

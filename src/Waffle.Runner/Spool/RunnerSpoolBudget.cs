@@ -37,7 +37,7 @@ namespace Waffle.Runner.Spool
         /// <exception cref="ArgumentOutOfRangeException">The limit is below 1.</exception>
         public RunnerSpoolBudget(long maxBytes)
         {
-            MaxBytes = maxBytes;
+            MaxBytes = RunnerGuard.Range(maxBytes, 1, Int64.MaxValue, nameof(maxBytes));
         }
 
         /// <summary>

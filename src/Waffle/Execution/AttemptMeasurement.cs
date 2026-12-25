@@ -21,6 +21,7 @@ namespace Waffle.Execution
         private double _RetryDelayMs = 0;
         private long _InputTokens = 0;
         private long _OutputTokens = 0;
+        private SubjectFailureEnum? _Failure = null;
 
         /// <summary>
         /// Subject or Judge.
@@ -159,7 +160,12 @@ namespace Waffle.Execution
         /// <summary>
         /// Kind of failure, or null when the attempt succeeded or was canceled.
         /// </summary>
-        public SubjectFailureEnum? Failure { get; set; }
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public SubjectFailureEnum? Failure
+        {
+            get { return _Failure; }
+            set { _Failure = value == null ? null : Guard.Defined(value.Value); }
+        }
 
         /// <summary>
         /// True when the run or trial stopped while the attempt was in flight.

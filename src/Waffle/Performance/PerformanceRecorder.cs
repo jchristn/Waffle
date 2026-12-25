@@ -17,7 +17,7 @@ namespace Waffle.Performance
         private readonly TelemetryScope<RequestTelemetry> _Request;
         private readonly TelemetryScope<AttemptTelemetry> _Attempt;
 
-        internal PerformanceRecorder(StepRun run, PerformanceSample sample, SubjectRequest request, SubjectInfo info, int outputTokens, double rateWaitMs)
+        internal PerformanceRecorder(StepRun run, PerformanceSample sample, SubjectRequest request, SubjectInfo info, int outputTokens, double rateWaitMs, IConcurrencyLease? held)
         {
             ArgumentNullException.ThrowIfNull(run);
             ArgumentNullException.ThrowIfNull(sample);
@@ -34,8 +34,10 @@ namespace Waffle.Performance
                 TargetOutputTokens = outputTokens,
                 Concurrency = sample.Concurrency,
                 RateLimitWaitMs = rateWaitMs,
-                LimiterWaitMs = lease
+                LimiterWaitMs = lease,
+                Exclusive = held?.Exclusive
             });
+            if (held?.Exclusive == null) _Sample.Record.SetMissing(held == null ? TelemetryMissingEnum.NotApplicable : TelemetryMissingEnum.NotMeasuredBySubject, "exclusive");
             _Request = _Sample.Begin(RequestMapper.From(request, info, RequestPurposeEnum.Performance));
             _Attempt = _Request.Begin(new AttemptTelemetry { Number = sample.Attempt, RateLimitWaitMs = rateWaitMs, LimiterWaitMs = lease });
         }

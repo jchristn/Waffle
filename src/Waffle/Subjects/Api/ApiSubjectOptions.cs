@@ -11,6 +11,8 @@ namespace Waffle.Subjects.Api
     {
         private int _TimeoutSeconds = 300;
         private int _DefaultMaxTokens = 4096;
+        private ApiProviderEnum _Provider = ApiProviderEnum.OpenAi;
+        private AuthModeEnum _AuthMode = AuthModeEnum.Default;
 
         private string _Model = "";
         private Dictionary<string, string> _Headers = new Dictionary<string, string>();
@@ -18,7 +20,12 @@ namespace Waffle.Subjects.Api
         /// <summary>
         /// Wire format. Default OpenAi.
         /// </summary>
-        public ApiProviderEnum Provider { get; set; } = ApiProviderEnum.OpenAi;
+        /// <exception cref="Waffle.Exceptions.WaffleConfigurationException">Not a known value.</exception>
+        public ApiProviderEnum Provider
+        {
+            get { return _Provider; }
+            set { _Provider = Guard.Known(value); }
+        }
 
         /// <summary>
         /// Base URL. Null uses the provider default (https://api.openai.com/v1, https://api.anthropic.com/v1, https://generativelanguage.googleapis.com/v1beta).
@@ -48,7 +55,12 @@ namespace Waffle.Subjects.Api
         /// <summary>
         /// How the key is sent. Default follows the provider.
         /// </summary>
-        public AuthModeEnum AuthMode { get; set; } = AuthModeEnum.Default;
+        /// <exception cref="Waffle.Exceptions.WaffleConfigurationException">Not a known value.</exception>
+        public AuthModeEnum AuthMode
+        {
+            get { return _AuthMode; }
+            set { _AuthMode = Guard.Known(value); }
+        }
 
         /// <summary>
         /// Header name when AuthMode is Header.

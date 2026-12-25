@@ -46,6 +46,7 @@ namespace Waffle.Runner.Enrollment
         public async Task<RunnerCredential> EnrollAsync(RunnerServerAddress address, bool allowInsecure, string oneTimeToken, string name, List<string>? labels, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(address);
+            ArgumentNullException.ThrowIfNull(oneTimeToken);
             RunnerEnrollmentRequest body = new RunnerEnrollmentRequest
             {
                 Token = oneTimeToken,

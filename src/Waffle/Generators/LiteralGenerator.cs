@@ -134,6 +134,8 @@ namespace Waffle.Generators
         /// <returns>Text with placeholders replaced.</returns>
         public static string Substitute(string text, Dictionary<string, string> values)
         {
+            ArgumentNullException.ThrowIfNull(text);
+            Guard.NoNullValues(values, nameof(values));
             if (String.IsNullOrEmpty(text)) return text ?? "";
             return _Placeholder.Replace(text, m =>
             {

@@ -207,6 +207,11 @@ namespace Waffle.Telemetry
         public string? FinishReason { get; set; }
 
         /// <summary>
+        /// What kept the request from being sent, one of <see cref="RequestRefusals" />. Null when nothing did.
+        /// </summary>
+        public string? RefusedBy { get; set; }
+
+        /// <summary>
         /// Request body. Attempts that sent the same body refer to this one.
         /// </summary>
         public string? RequestBody { get; set; }

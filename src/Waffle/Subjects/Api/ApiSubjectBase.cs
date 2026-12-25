@@ -473,7 +473,7 @@ namespace Waffle.Subjects.Api
             JsonDocument doc;
             try
             {
-                doc = JsonDocument.Parse(text);
+                doc = JsonText.Parse(text);
             }
             catch (JsonException ex)
             {

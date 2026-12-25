@@ -162,6 +162,7 @@ namespace Waffle.Workspaces
         /// <inheritdoc />
         public async Task<byte[]?> ReadAsync(string relativePath, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(relativePath);
             CheckOpen();
             token.ThrowIfCancellationRequested();
             string full = Resolve(relativePath, true);
@@ -190,6 +191,7 @@ namespace Waffle.Workspaces
         /// <inheritdoc />
         public async Task<string?> HashAsync(string relativePath, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(relativePath);
             CheckOpen();
             token.ThrowIfCancellationRequested();
             string full = Resolve(relativePath, true);
@@ -214,6 +216,7 @@ namespace Waffle.Workspaces
         /// <inheritdoc />
         public async Task WriteAsync(string relativePath, byte[] content, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(relativePath);
             ArgumentNullException.ThrowIfNull(content);
             CheckOpen();
             token.ThrowIfCancellationRequested();
@@ -248,6 +251,7 @@ namespace Waffle.Workspaces
         /// <inheritdoc />
         public Task DeleteAsync(string relativePath, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(relativePath);
             CheckOpen();
             token.ThrowIfCancellationRequested();
             string full = Resolve(relativePath, false);

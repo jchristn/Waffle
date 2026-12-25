@@ -93,6 +93,11 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
+        /// Whether other work was kept off the host, or null when that is not known.
+        /// </summary>
+        public bool? Exclusive { get; set; }
+
+        /// <summary>
         /// Input size asked for.
         /// </summary>
         public int? TargetInputTokens

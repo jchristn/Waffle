@@ -13,6 +13,8 @@ namespace Waffle.Configuration
         /// <inheritdoc />
         public override RunProfile? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
+            ArgumentNullException.ThrowIfNull(typeToConvert);
+            ArgumentNullException.ThrowIfNull(options);
             using (JsonDocument doc = JsonDocument.ParseValue(ref reader))
             {
                 List<string> problems = new List<string>();
@@ -27,7 +29,8 @@ namespace Waffle.Configuration
         {
             ArgumentNullException.ThrowIfNull(writer);
             ArgumentNullException.ThrowIfNull(value);
-            using (JsonDocument doc = JsonDocument.Parse(RunProfileJson.Serialize(value, false))) doc.RootElement.WriteTo(writer);
+            ArgumentNullException.ThrowIfNull(options);
+            using (JsonDocument doc = JsonText.Parse(RunProfileJson.Serialize(value, false))) doc.RootElement.WriteTo(writer);
         }
     }
 }

@@ -15,6 +15,16 @@ namespace Waffle.Subjects
     /// </summary>
     public static class ProcessRunner
     {
+        /// <summary>
+        /// Longest time limit in seconds: 24 days. A longer one is cut to this.
+        /// </summary>
+        public const int MaxTimeoutSeconds = 24 * 24 * 60 * 60;
+
+        /// <summary>
+        /// Characters kept of each output stream. The rest is read and dropped.
+        /// </summary>
+        public const int MaxOutputChars = 128 * 1024 * 1024;
+
         private static readonly AsyncLocal<IProcessObserver?> _Observer = new AsyncLocal<IProcessObserver?>();
 
         /// <summary>
@@ -31,7 +41,7 @@ namespace Waffle.Subjects
         /// </summary>
         /// <param name="startInfo">Start info. Redirection and UseShellExecute are set by this method. Not null.</param>
         /// <param name="standardInput">Text written to stdin, or null to close stdin immediately.</param>
-        /// <param name="timeoutSeconds">Timeout in seconds, at least 1.</param>
+        /// <param name="timeoutSeconds">Timeout in seconds, clamped to 1 to MaxTimeoutSeconds.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The result; TimedOut is set instead of throwing on timeout.</returns>
         /// <exception cref="ArgumentNullException">Start info is null.</exception>
@@ -45,7 +55,7 @@ namespace Waffle.Subjects
         internal static async Task<ProcessRunResult> RunAsync(ProcessStartInfo startInfo, string? standardInput, int timeoutSeconds, ProcessTrace? trace, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(startInfo);
-            if (timeoutSeconds < 1) timeoutSeconds = 1;
+            timeoutSeconds = Math.Clamp(timeoutSeconds, 1, MaxTimeoutSeconds);
             startInfo.UseShellExecute = false;
             startInfo.RedirectStandardInput = true;
             startInfo.RedirectStandardOutput = true;
@@ -69,8 +79,8 @@ namespace Waffle.Subjects
                 }
                 using ProcessWatch watch = new ProcessWatch(process, Observer);
 
-                Task<string> stdout = trace == null ? process.StandardOutput.ReadToEndAsync() : trace.ReadAsync(process.StandardOutput);
-                Task<string> stderr = process.StandardError.ReadToEndAsync();
+                Task<string> stdout = trace == null ? ReadAsync(process.StandardOutput) : trace.ReadAsync(process.StandardOutput);
+                Task<string> stderr = ReadAsync(process.StandardError);
 
                 try
                 {
@@ -122,13 +132,24 @@ namespace Waffle.Subjects
         /// Shorten text for an error message.
         /// </summary>
         /// <param name="text">Text.</param>
-        /// <param name="max">Maximum characters.</param>
+        /// <param name="max">Maximum characters. Below zero counts as zero.</param>
         /// <returns>Shortened text.</returns>
         public static string Excerpt(string? text, int max)
         {
             if (String.IsNullOrEmpty(text)) return "";
             string t = text.Trim();
+            max = Guard.AtLeastZero(max);
             return t.Length <= max ? t : t.Substring(0, max) + "...";
+        }
+
+        // Reads to the end, so that the process never waits for a full pipe, and keeps the first part of a very long output.
+        private static async Task<string> ReadAsync(TextReader from)
+        {
+            StringBuilder text = new StringBuilder();
+            char[] buffer = new char[8192];
+            int read;
+            while ((read = await from.ReadAsync(buffer).ConfigureAwait(false)) > 0) text.Append(buffer, 0, Math.Min(read, MaxOutputChars - text.Length));
+            return text.ToString();
         }
 
         private static void Kill(Process process)

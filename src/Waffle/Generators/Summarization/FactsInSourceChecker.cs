@@ -50,6 +50,8 @@ namespace Waffle.Generators.Summarization
         /// <returns>Unsupported words, distinct.</returns>
         public static List<string> UnsupportedNames(string response, string source)
         {
+            ArgumentNullException.ThrowIfNull(response);
+            ArgumentNullException.ThrowIfNull(source);
             HashSet<string> words = new HashSet<string>(_Word.Matches(PhraseBook.Normalize(source ?? "")).Select(m => m.Value), StringComparer.OrdinalIgnoreCase);
             List<string> ret = new List<string>();
             foreach (Match m in _Capitalized.Matches(PhraseBook.Normalize(response ?? "")))

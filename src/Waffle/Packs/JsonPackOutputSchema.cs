@@ -23,7 +23,7 @@ namespace Waffle.Packs
             List<PackProblem> problems = new List<PackProblem>();
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(schemaJson)) PackSchemaChecker.Check(doc.RootElement, "$", problems);
+                using (JsonDocument doc = JsonText.Parse(schemaJson)) PackSchemaChecker.Check(doc.RootElement, "$", problems);
             }
             catch (JsonException ex)
             {

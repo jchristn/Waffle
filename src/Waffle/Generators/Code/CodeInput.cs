@@ -34,6 +34,7 @@ namespace Waffle.Generators.Code
         /// <returns>Call text.</returns>
         public string Call(string name)
         {
+            ArgumentNullException.ThrowIfNull(name);
             string list = "[" + String.Join(", ", Values.Select(v => v.ToString(CultureInfo.InvariantCulture))) + "]";
             return name + "(" + list + (Argument == null ? "" : ", " + Argument.Value.ToString(CultureInfo.InvariantCulture)) + ")";
         }

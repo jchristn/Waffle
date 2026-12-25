@@ -18,6 +18,7 @@ namespace Waffle.Configuration
         public static List<ResolvedSettingInfo> StepRows(RunStepEnum step, ResolvedSettings settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
+            Guard.Defined(step, nameof(step));
             List<ResolvedSettingInfo> ret = new List<ResolvedSettingInfo>();
             foreach (RunSettingDescriptor d in RunSettingCatalog.All.Where(x => RunProfileResolver.Uses(x, step)))
                 ret.Add(Row(step, null, d, settings, Text(BuiltInDefaults.Value(d, step))));
@@ -37,6 +38,7 @@ namespace Waffle.Configuration
             ArgumentNullException.ThrowIfNull(scope);
             ArgumentNullException.ThrowIfNull(wider);
             ArgumentNullException.ThrowIfNull(settings);
+            Guard.Defined(step, nameof(step));
             List<ResolvedSettingInfo> ret = new List<ResolvedSettingInfo>();
             foreach (RunSettingDescriptor d in RunSettingCatalog.All.Where(x => RunProfileResolver.Uses(x, step)))
             {
@@ -60,8 +62,9 @@ namespace Waffle.Configuration
         /// <returns>The row that applies, or null when the setting is not listed.</returns>
         public static ResolvedSettingInfo? Find(IEnumerable<ResolvedSettingInfo> rows, RunStepEnum step, string setting, string? dimension, string? subDimension, string? template)
         {
-            ArgumentNullException.ThrowIfNull(rows);
+            rows = Guard.NoNulls(rows, nameof(rows));
             ArgumentNullException.ThrowIfNull(setting);
+            Guard.Defined(step, nameof(step));
             string stepName = RunProfileResolver.StepName(step);
             List<ResolvedSettingInfo> candidates = rows.Where(r => r.Step == stepName && r.Setting == setting).ToList();
             return Match(candidates, SettingScopeEnum.Template, template) ?? Match(candidates, SettingScopeEnum.SubDimension, subDimension)
@@ -75,6 +78,7 @@ namespace Waffle.Configuration
         /// <returns>Text such as dimension or sub-dimension.</returns>
         public static string ScopeName(SettingScopeEnum scope)
         {
+            Guard.Defined(scope, nameof(scope));
             return new SettingOrigin { Scope = scope }.ToString();
         }
 

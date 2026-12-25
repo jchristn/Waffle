@@ -20,6 +20,8 @@ namespace Waffle.Graders
         public static CheckResult Make(CheckSpec spec, string id, bool passed, string gradedBy, string? evidence)
         {
             ArgumentNullException.ThrowIfNull(spec);
+            ArgumentNullException.ThrowIfNull(id);
+            ArgumentNullException.ThrowIfNull(gradedBy);
             return new CheckResult
             {
                 Id = id,
@@ -41,6 +43,7 @@ namespace Waffle.Graders
         /// <returns>Result.</returns>
         public static CheckResult Make(CheckSpec spec, bool passed, string gradedBy, string? evidence)
         {
+            ArgumentNullException.ThrowIfNull(spec);
             return Make(spec, spec.Id, passed, gradedBy, evidence);
         }
 
@@ -52,6 +55,8 @@ namespace Waffle.Graders
         /// <returns>Result.</returns>
         public static CheckResult NoResponse(CheckSpec spec, string gradedBy)
         {
+            ArgumentNullException.ThrowIfNull(spec);
+            ArgumentNullException.ThrowIfNull(gradedBy);
             return Make(spec, spec.Id, false, gradedBy, "no response");
         }
 
@@ -64,6 +69,9 @@ namespace Waffle.Graders
         /// <returns>Result.</returns>
         public static CheckResult NotGraded(CheckSpec spec, string gradedBy, string reason)
         {
+            ArgumentNullException.ThrowIfNull(spec);
+            ArgumentNullException.ThrowIfNull(gradedBy);
+            ArgumentNullException.ThrowIfNull(reason);
             CheckResult r = Make(spec, spec.Id, false, gradedBy, reason);
             r.Status = CheckStatusEnum.NotGraded;
             return r;

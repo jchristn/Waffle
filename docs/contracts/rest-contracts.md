@@ -421,6 +421,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `errorClass` | closed | `unknown`, `timeout`, `firstOutputTimeout`, `idleTimeout`, `connection`, `httpStatus`, `malformedResponse`, `streamError`, `streamIncomplete`, `toolsUnsupported` |
 | `missingReason` | closed | `notRecorded`, `notApplicable`, `noResponse`, `notInResponse`, `endpointDidNotStream`, `notReportedByProvider`, `notReportedByHarness`, `notReportedByTransport`, `notMeasuredBySubject`, `connectionReused`, `noPrice`, `notAvailableOnPlatform`, `captureDisabled`, `captureLevel`, `notRetained`, `onRequest`, `dropped`, `redacted` |
 | `stopReason` | closed | `trialTimeoutSeconds`, `maxToolIterations`, `runStopped`, `toolsUnsupported` |
+| `refusedBy` | closed | `maxTokens`, `maxCostUsd`, `maxRequests`, `tokenBudget`, `limiter` |
 | `finishReason` | open | `stop`, `length`, `tool_calls`, `content_filter`, `function_call`, `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`, `OTHER` |
 | `settingOrigin` | closed | `default`, `run`, `step`, `dimension`, `subDimension`, `template`, `probe`, `pack`, `task`, `request`, `drawn`, `server`, `report` |
 | `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `telemetryIncomplete` |
@@ -1141,6 +1142,7 @@ One timed request.
 | `workload` | string | yes | Workload. |
 | `warmup` | boolean | no | Whether it is a warm-up, left out of the statistics. |
 | `concurrency` | integer | no | Requests at the same time. |
+| `exclusive` | boolean | yes | Whether other work was kept off the host. `false` when that was asked for and not possible. |
 | `targetInputTokens` | integer | yes | Input size asked for. |
 | `inputTokens` | integer | yes | Input tokens. |
 | `outputTokens` | integer | yes | Output tokens. |
@@ -1264,6 +1266,7 @@ One logical request to a model, including its retries.
 | `attempts` | integer | no | Attempts. |
 | `status` | string | no | `succeeded`, `failed` or `cancelled`. |
 | `finishReason` | string | yes | Why the model stopped, in the word of the provider. |
+| `refusedBy` | string | yes | What kept the request from being sent, one of `refusedBy` in the code lists. Null when it was sent. |
 | `inputTokens` | integer | yes | Input tokens. |
 | `outputTokens` | integer | yes | Output tokens. |
 | `cachedInputTokens` | integer | yes | Input tokens read from a cache. |

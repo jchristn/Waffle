@@ -324,6 +324,8 @@ namespace Waffle.Telemetry
         /// <returns>True when they may.</returns>
         public static bool IsParent(TelemetryRecordKindEnum parent, TelemetryRecordKindEnum child)
         {
+            Guard.Defined(parent, nameof(parent));
+            Guard.Defined(child, nameof(child));
             switch (child)
             {
                 case TelemetryRecordKindEnum.Run: return false;

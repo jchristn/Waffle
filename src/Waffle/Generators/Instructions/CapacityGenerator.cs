@@ -85,7 +85,7 @@ namespace Waffle.Generators.Instructions
         /// <returns>Memo text.</returns>
         public static string Compose(List<CapacityRule> rules, int followed)
         {
-            ArgumentNullException.ThrowIfNull(rules);
+            Guard.NoNulls(rules, nameof(rules));
             string first = "Office move update";
             string last = "";
             List<string> body = new List<string> { "Here is the plan for the move next month." };
@@ -93,7 +93,7 @@ namespace Waffle.Generators.Instructions
             for (int i = 0; i < rules.Count; i++)
             {
                 CapacityRule r = rules[i];
-                string text = i < followed ? r.Satisfy : r.Violate;
+                string text = i < Math.Clamp(followed, 0, rules.Count) ? r.Satisfy : r.Violate;
                 if (String.IsNullOrEmpty(text)) continue;
                 switch (r.Slot)
                 {

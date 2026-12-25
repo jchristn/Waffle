@@ -12,12 +12,13 @@ namespace Waffle.Reporting
         /// <summary>
         /// Base file name without extension.
         /// </summary>
-        /// <param name="startedUtc">Run start, UTC.</param>
+        /// <param name="startedUtc">Run start, UTC. Any value is valid.</param>
         /// <param name="model">Model name; slugged to lowercase letters, digits, dots and dashes.</param>
         /// <param name="label">Label or null.</param>
         /// <returns>Base name.</returns>
         public static string BaseName(DateTime startedUtc, string model, string? label)
         {
+            ArgumentNullException.ThrowIfNull(model);
             DateTime utc = startedUtc.Kind == DateTimeKind.Local ? startedUtc.ToUniversalTime() : startedUtc;
             string name = utc.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Slug(model, "model");
             if (!String.IsNullOrWhiteSpace(label)) name += "-" + Slug(label, "label");
@@ -33,6 +34,7 @@ namespace Waffle.Reporting
         /// <returns>Slug.</returns>
         public static string Slug(string? value, string fallback)
         {
+            ArgumentNullException.ThrowIfNull(fallback);
             StringBuilder sb = new StringBuilder();
             foreach (char ch in (value ?? "").ToLowerInvariant())
             {

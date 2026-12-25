@@ -1,5 +1,6 @@
 namespace Waffle
 {
+    using System;
     using Waffle.Reporting;
     using Waffle.Subjects;
 
@@ -13,6 +14,7 @@ namespace Waffle
         private int _Trial = 1;
         private int? _Attempt = null;
         private int? _MaxRetries = null;
+        private SubjectFailureEnum? _Failure = null;
 
         /// <summary>
         /// Case id.
@@ -77,6 +79,11 @@ namespace Waffle
         /// <summary>
         /// Kind of failure, for Retry and Error events, or null when it is not known. Default null.
         /// </summary>
-        public SubjectFailureEnum? Failure { get; set; }
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public SubjectFailureEnum? Failure
+        {
+            get { return _Failure; }
+            set { _Failure = value == null ? null : Guard.Defined(value.Value); }
+        }
     }
 }

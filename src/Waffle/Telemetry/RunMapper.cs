@@ -129,7 +129,7 @@ namespace Waffle.Telemetry
         public static void Labels(RunTelemetry run, IReadOnlyDictionary<string, string> labels)
         {
             ArgumentNullException.ThrowIfNull(run);
-            ArgumentNullException.ThrowIfNull(labels);
+            Guard.NoNullValues(labels, nameof(labels));
             string? executor;
             run.Executor = labels.TryGetValue(ExecutorLabel, out executor) && !String.IsNullOrWhiteSpace(executor) ? executor : "library";
             run.Labels = labels.ToDictionary(l => l.Key, l => l.Value, StringComparer.Ordinal);

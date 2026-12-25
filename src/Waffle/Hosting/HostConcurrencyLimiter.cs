@@ -85,6 +85,7 @@ namespace Waffle.Hosting
         /// <returns>Count.</returns>
         public int ActiveOn(string host)
         {
+            ArgumentNullException.ThrowIfNull(host);
             int n;
             lock (_Lock) return _ActiveByHost.TryGetValue(host ?? "", out n) ? n : 0;
         }

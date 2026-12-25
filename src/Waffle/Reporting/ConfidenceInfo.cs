@@ -1,5 +1,6 @@
 namespace Waffle.Reporting
 {
+    using System;
     using System.Collections.Generic;
 
     /// <summary>
@@ -8,11 +9,17 @@ namespace Waffle.Reporting
     public class ConfidenceInfo
     {
         private List<string> _Reasons = new List<string>();
+        private ConfidenceLabelEnum _Label = ConfidenceLabelEnum.Insufficient;
 
         /// <summary>
         /// Confidence label.
         /// </summary>
-        public ConfidenceLabelEnum Label { get; set; } = ConfidenceLabelEnum.Insufficient;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public ConfidenceLabelEnum Label
+        {
+            get { return _Label; }
+            set { _Label = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Why the label is not higher.

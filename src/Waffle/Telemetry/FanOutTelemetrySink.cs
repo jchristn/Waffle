@@ -35,7 +35,7 @@ namespace Waffle.Telemetry
         /// <exception cref="AggregateException">One or more sinks failed.</exception>
         public async Task WriteAsync(IReadOnlyList<TelemetryRecord> records, CancellationToken token)
         {
-            ArgumentNullException.ThrowIfNull(records);
+            Guard.NoNulls(records, nameof(records));
             if (!ReferenceEquals(records, _Batch))
             {
                 _Batch = records;

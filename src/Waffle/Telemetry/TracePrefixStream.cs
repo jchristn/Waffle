@@ -50,6 +50,7 @@ namespace Waffle.Telemetry
 
         public override int Read(byte[] buffer, int offset, int count)
         {
+            ValidateBufferArguments(buffer, offset, count);
             if (!_FirstDone)
             {
                 int n = _First.Read(buffer, offset, count);

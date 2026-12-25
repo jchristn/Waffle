@@ -18,6 +18,7 @@ namespace Waffle.Subjects.Api
         /// <returns>Value or null.</returns>
         public static string? GetString(JsonElement element, string name)
         {
+            ArgumentNullException.ThrowIfNull(name);
             JsonElement value;
             if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.String)
                 return value.GetString();
@@ -32,6 +33,7 @@ namespace Waffle.Subjects.Api
         /// <returns>Value or 0.</returns>
         public static long GetLong(JsonElement element, string name)
         {
+            ArgumentNullException.ThrowIfNull(name);
             JsonElement value;
             long ret;
             if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out ret))
@@ -47,6 +49,7 @@ namespace Waffle.Subjects.Api
         /// <returns>Value, or null when it is missing or not an integer.</returns>
         public static long? GetLongOrNull(JsonElement element, string name)
         {
+            ArgumentNullException.ThrowIfNull(name);
             JsonElement value = Get(element, name);
             long ret;
             return value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out ret) ? ret : (long?)null;
@@ -60,6 +63,7 @@ namespace Waffle.Subjects.Api
         /// <returns>The property, or default when absent.</returns>
         public static JsonElement Get(JsonElement element, string name)
         {
+            ArgumentNullException.ThrowIfNull(name);
             JsonElement value;
             if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out value)) return value;
             return default(JsonElement);
@@ -75,7 +79,7 @@ namespace Waffle.Subjects.Api
             if (String.IsNullOrWhiteSpace(json)) return null;
             try
             {
-                return JsonNode.Parse(json);
+                using (JsonDocument doc = JsonText.Parse(json)) return JsonText.Node(doc.RootElement);
             }
             catch (JsonException)
             {

@@ -1,5 +1,6 @@
 namespace Waffle.Reporting
 {
+    using System;
     using System.Collections.Generic;
     using Waffle.Graders;
     using Waffle.Subjects;
@@ -15,6 +16,7 @@ namespace Waffle.Reporting
         private int _Requests = 0;
         private int _Retries = 0;
         private List<CheckResult> _Checks = new List<CheckResult>();
+        private TrialStatusEnum _Status = TrialStatusEnum.Graded;
 
         /// <summary>
         /// One-based trial number.
@@ -28,7 +30,12 @@ namespace Waffle.Reporting
         /// <summary>
         /// Status.
         /// </summary>
-        public TrialStatusEnum Status { get; set; } = TrialStatusEnum.Graded;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public TrialStatusEnum Status
+        {
+            get { return _Status; }
+            set { _Status = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Fraction of required graded checks that passed; 0 for an error.

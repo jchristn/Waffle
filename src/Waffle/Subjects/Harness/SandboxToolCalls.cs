@@ -29,8 +29,8 @@ namespace Waffle.Subjects.Harness
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         public static List<ToolCallRecord> FromDiff(Dictionary<string, string> before, Dictionary<string, string> after, ToolEnvironment environment, int turn)
         {
-            ArgumentNullException.ThrowIfNull(before);
-            ArgumentNullException.ThrowIfNull(after);
+            Guard.NoNullValues(before, nameof(before));
+            Guard.NoNullValues(after, nameof(after));
             ArgumentNullException.ThrowIfNull(environment);
             List<string> tools = environment.Tools ?? new List<string>();
             bool writes = tools.Contains(StandardTools.WriteFile);
@@ -48,12 +48,12 @@ namespace Waffle.Subjects.Harness
                     if (!writes) continue;
                     StringBuilder json = new StringBuilder();
                     json.Append("{\"path\":").Append(Quote(path)).Append(",\"content\":").Append(Quote(now ?? "")).Append('}');
-                    ret.Add(new ToolCallRecord { Turn = turn, Name = StandardTools.WriteFile, ArgumentsJson = json.ToString(), Result = "ok" });
+                    ret.Add(new ToolCallRecord { Turn = Guard.AtLeastZero(turn), Name = StandardTools.WriteFile, ArgumentsJson = json.ToString(), Result = "ok" });
                 }
                 else if (had && !has)
                 {
                     if (!deletes) continue;
-                    ret.Add(new ToolCallRecord { Turn = turn, Name = StandardTools.DeletePath, ArgumentsJson = "{\"path\":" + Quote(path) + "}", Result = "ok" });
+                    ret.Add(new ToolCallRecord { Turn = Guard.AtLeastZero(turn), Name = StandardTools.DeletePath, ArgumentsJson = "{\"path\":" + Quote(path) + "}", Result = "ok" });
                 }
             }
             return ret;

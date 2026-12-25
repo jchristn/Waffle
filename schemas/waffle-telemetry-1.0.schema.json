@@ -1635,6 +1635,10 @@
           "description": "Finish reason of the last attempt.",
           "type": "string"
         },
+        "refusedBy": {
+          "description": "What kept the request from being sent: maxTokens, maxCostUsd, maxRequests, tokenBudget or limiter.",
+          "type": "string"
+        },
         "requestBody": {
           "description": "Request body. Attempts that sent the same body refer to this one.",
           "type": "string"
@@ -3742,6 +3746,10 @@
         "concurrency": {
           "description": "Requests sent at the same time. Unit: requests.",
           "type": "integer"
+        },
+        "exclusive": {
+          "description": "Whether the concurrency limiter kept other work off the host. False when it was asked to and could not.",
+          "type": "boolean"
         }
       },
       "required": [

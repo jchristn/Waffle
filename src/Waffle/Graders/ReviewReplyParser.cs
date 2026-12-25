@@ -82,7 +82,7 @@ namespace Waffle.Graders
             if (!json.TrimStart().StartsWith('{')) return null;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
+                using (JsonDocument doc = JsonText.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
                 {
                     JsonElement? list = null;
                     List<string> verdicts = new List<string>();

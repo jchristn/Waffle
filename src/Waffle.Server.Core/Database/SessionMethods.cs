@@ -20,6 +20,7 @@ namespace Waffle.Server.Core.Database
 
         public Task TouchAsync(string id, DateTime utc, CancellationToken token = default)
         {
+            utc = Require.Utc(utc);
             Require.NotBlank(id, nameof(id));
             return Database.WriteAsync(sql => sql.ExecuteAsync("UPDATE sessions SET last_used_utc = @p0 WHERE id = @p1", utc, id), token);
         }
@@ -33,6 +34,7 @@ namespace Waffle.Server.Core.Database
 
         public async Task<long> DeleteExpiredAsync(DateTime utc, CancellationToken token = default)
         {
+            utc = Require.Utc(utc);
             return await Database.WriteAsync(sql => sql.ExecuteAsync("DELETE FROM sessions WHERE expires_utc < @p0", utc), token).ConfigureAwait(false);
         }
     }

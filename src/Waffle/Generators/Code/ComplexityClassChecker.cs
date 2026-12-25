@@ -80,6 +80,7 @@ namespace Waffle.Generators.Code
         /// <returns>Display text.</returns>
         public static string Display(string canonical)
         {
+            ArgumentNullException.ThrowIfNull(canonical);
             return "O(" + canonical + ")";
         }
 

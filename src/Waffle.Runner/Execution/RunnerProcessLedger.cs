@@ -84,6 +84,7 @@ namespace Waffle.Runner.Execution
         /// <inheritdoc />
         public void Ended(int processId)
         {
+            if (processId < 1) return;
             try
             {
                 lock (_Lock) if (_Entries.Remove(processId)) Save();

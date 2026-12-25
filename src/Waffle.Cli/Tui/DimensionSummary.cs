@@ -1,5 +1,6 @@
 namespace Waffle.Cli.Tui
 {
+    using System;
     using Waffle.Reporting;
 
     /// <summary>
@@ -12,6 +13,7 @@ namespace Waffle.Cli.Tui
         private double? _Low = null;
         private double? _High = null;
         private int _Cases = 0;
+        private ConfidenceLabelEnum _Label = ConfidenceLabelEnum.Insufficient;
 
         /// <summary>
         /// Dimension id.
@@ -66,6 +68,11 @@ namespace Waffle.Cli.Tui
         /// <summary>
         /// Confidence label.
         /// </summary>
-        public ConfidenceLabelEnum Label { get; set; } = ConfidenceLabelEnum.Insufficient;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public ConfidenceLabelEnum Label
+        {
+            get { return _Label; }
+            set { _Label = CliGuard.Defined(value); }
+        }
     }
 }

@@ -37,7 +37,7 @@ namespace Waffle.Suites
         /// <exception cref="SuiteValidationException">A document cannot be parsed or a suite fails validation; the message lists every error.</exception>
         public static async Task<LoadedSuites> LoadAsync(IEnumerable<ISuiteSource> sources, GeneratorRegistry generators, GraderRegistry graders, CancellationToken token)
         {
-            ArgumentNullException.ThrowIfNull(sources);
+            sources = Guard.NoNulls(sources, nameof(sources));
             ArgumentNullException.ThrowIfNull(generators);
             ArgumentNullException.ThrowIfNull(graders);
 
@@ -71,9 +71,10 @@ namespace Waffle.Suites
         /// <param name="errors">Errors.</param>
         public static void ParseSource(string sourceName, List<SuiteDocument> docs, LoadedSuites loaded, Dictionary<string, List<string>> phrases, List<string> errors)
         {
-            ArgumentNullException.ThrowIfNull(docs);
+            ArgumentNullException.ThrowIfNull(sourceName);
+            Guard.NoNulls(docs, nameof(docs));
             ArgumentNullException.ThrowIfNull(loaded);
-            ArgumentNullException.ThrowIfNull(phrases);
+            Guard.NoNullValues(phrases, nameof(phrases));
             ArgumentNullException.ThrowIfNull(errors);
 
             Dictionary<string, string> fixtures = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -163,6 +164,9 @@ namespace Waffle.Suites
         /// <returns>Hash.</returns>
         public static string Hash(string suitePath, string content, Dictionary<string, string> fixtures)
         {
+            ArgumentNullException.ThrowIfNull(suitePath);
+            ArgumentNullException.ThrowIfNull(content);
+            Guard.NoNullValues(fixtures, nameof(fixtures));
             string folder = FolderOf(suitePath);
             StringBuilder sb = new StringBuilder();
             sb.Append(Normalize(content));
@@ -181,6 +185,7 @@ namespace Waffle.Suites
         /// <returns>Folder.</returns>
         public static string FolderOf(string path)
         {
+            ArgumentNullException.ThrowIfNull(path);
             int idx = path.LastIndexOf('/');
             return idx < 0 ? "" : path.Substring(0, idx);
         }
@@ -193,6 +198,8 @@ namespace Waffle.Suites
         /// <returns>Resolved path or null.</returns>
         public static string? ResolveFixture(string suitePath, string fixture)
         {
+            ArgumentNullException.ThrowIfNull(suitePath);
+            ArgumentNullException.ThrowIfNull(fixture);
             if (String.IsNullOrWhiteSpace(fixture)) return null;
             string f = fixture.Replace('\\', '/');
             if (f.StartsWith("/", StringComparison.Ordinal) || f.Contains(':', StringComparison.Ordinal)) return null;

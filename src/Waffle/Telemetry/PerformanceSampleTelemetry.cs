@@ -85,5 +85,11 @@ namespace Waffle.Telemetry
             get { return _Concurrency; }
             set { _Concurrency = Guard.AtLeastZero(value); }
         }
+
+        /// <summary>
+        /// Whether the concurrency limiter kept other work off the host while the sample was taken. False when it was asked to and
+        /// could not, so the times may include waiting for other work. Null without a limiter, or when it does not tell.
+        /// </summary>
+        public bool? Exclusive { get; set; }
     }
 }

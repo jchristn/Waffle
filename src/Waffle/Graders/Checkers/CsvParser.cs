@@ -18,6 +18,7 @@ namespace Waffle.Graders.Checkers
         /// <returns>Rows.</returns>
         public static List<List<string>> Parse(string text, out string? error)
         {
+            ArgumentNullException.ThrowIfNull(text);
             error = null;
             List<List<string>> rows = new List<List<string>>();
             List<string> row = new List<string>();

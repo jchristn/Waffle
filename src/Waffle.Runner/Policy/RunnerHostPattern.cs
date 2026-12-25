@@ -5,6 +5,7 @@ namespace Waffle.Runner.Policy
     using System.Globalization;
     using System.Linq;
     using System.Runtime.CompilerServices;
+    using Waffle.Runner.Protocol;
 
     /// <summary>
     /// Host patterns in the policy: a host (any port), host:port, *.example.com (any host below it, not itself) or * for
@@ -22,7 +23,7 @@ namespace Waffle.Runner.Policy
         public static bool Matches(Uri uri, IEnumerable<string> patterns)
         {
             ArgumentNullException.ThrowIfNull(uri);
-            ArgumentNullException.ThrowIfNull(patterns);
+            patterns = RunnerGuard.NoNulls(patterns, nameof(patterns));
             string host = uri.Host;
             string withPort = host + ":" + uri.Port.ToString(CultureInfo.InvariantCulture);
             return patterns.Any(p => p == "*" || String.Equals(p, host, StringComparison.OrdinalIgnoreCase) || String.Equals(p, withPort, StringComparison.OrdinalIgnoreCase)

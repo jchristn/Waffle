@@ -182,7 +182,7 @@ namespace Waffle.Subjects.Api
                         if (!resp.IsSuccessStatusCode) return null;
                         text = await resp.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
                     }
-                    using (JsonDocument doc = JsonDocument.Parse(text))
+                    using (JsonDocument doc = JsonText.Parse(text))
                     {
                         JsonElement info = ApiJson.Get(doc.RootElement, "model_info");
                         if (info.ValueKind == JsonValueKind.Object)

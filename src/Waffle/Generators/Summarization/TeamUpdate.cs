@@ -72,7 +72,7 @@ namespace Waffle.Generators.Summarization
                 "The staging database was upgraded without downtime.",
                 "The public API documentation was updated to match the new error codes."
             };
-            u.Sentences = random.Sample(all, Math.Min(count, all.Count));
+            u.Sentences = random.Sample(all, Math.Clamp(count, 0, all.Count));
             return u;
         }
 
@@ -80,11 +80,13 @@ namespace Waffle.Generators.Summarization
         /// A faithful extractive summary: the project name followed by whole sentences from the update, chosen in
         /// order, with a word count between min and max (inclusive) when possible.
         /// </summary>
-        /// <param name="min">Minimum words.</param>
-        /// <param name="max">Maximum words.</param>
+        /// <param name="min">Minimum words. Below zero counts as zero.</param>
+        /// <param name="max">Maximum words. At least the minimum.</param>
         /// <returns>Summary text.</returns>
         public string Extract(int min, int max)
         {
+            min = Guard.AtLeastZero(min);
+            max = Math.Max(max, min);
             string text = Project + " update:";
             foreach (string s in Sentences)
             {

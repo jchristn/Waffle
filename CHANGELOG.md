@@ -29,7 +29,11 @@ alpha and may contain breaking changes.
 - `ContextWindowDiscovery` and `ValidateSuiteSourceAsync` are public, and `SubjectException` takes both a cause and a retry delay.
 - The terminal user interface saves suite files, profiles and settings in one step, so a crash during a save no longer leaves a part of the file.
 - `waffle journal list` and `waffle journal delete` show and remove old journals of unfinished runs, with a dry run and a confirmation. Nothing is deleted automatically.
-- The command line tool checks its settings and public parameters for null and range.
+- Every setting and every argument of a public method is checked for null, range, time and enum value, in the library, the runner, the server and the tool. Values with a harmless meaning are clamped; others throw.
+- Telemetry records why a request was refused and whether a performance sample had the host to itself.
+- Fixed: damaged JSON from models, harnesses and files could end a run with an unexpected exception.
+- Fixed: a pattern that takes too long ended the grading. Its check is now left ungraded with a warning.
+- Fixed: extreme or negative token counts could defeat a token budget.
 - Warnings, findings and stop reasons of a report have stable codes with their values (`messages`), beside the English sentence. A reached limit also says what the next request could have used.
 - A step that the host leaves out gives the host's own reason in the report (`stepLeftOut`).
 - The server runs evaluations and task packs on connected runners: one-time enrollment, a WebSocket link, leases that survive disconnects, delivery without duplicates, and full traces placed on the server's clock.

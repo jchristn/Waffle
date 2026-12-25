@@ -35,6 +35,11 @@ namespace Waffle.Runner.Protocol
         public const int MaxMessageBytes = 2 * 1024 * 1024;
 
         /// <summary>
+        /// Highest sequence number of a message. There is room above it, so that counting on never overflows.
+        /// </summary>
+        public const long MaxSequence = Int64.MaxValue / 2;
+
+        /// <summary>
         /// WebSocket close status for a revoked credential.
         /// </summary>
         public const int CloseCredentialRevoked = 4001;

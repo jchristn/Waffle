@@ -14,6 +14,7 @@ namespace Waffle.Cli.Arguments
         private string _ValueName = "";
         private string _DefaultText = "";
         private string _Help = "";
+        private OptionKindEnum _Kind = OptionKindEnum.String;
 
         /// <summary>
         /// Option name including the leading dashes, for example --model.
@@ -28,7 +29,12 @@ namespace Waffle.Cli.Arguments
         /// <summary>
         /// Value kind.
         /// </summary>
-        public OptionKindEnum Kind { get; set; } = OptionKindEnum.String;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public OptionKindEnum Kind
+        {
+            get { return _Kind; }
+            set { _Kind = CliGuard.Defined(value); }
+        }
 
         /// <summary>
         /// True when the option may be given more than once.
@@ -140,6 +146,7 @@ namespace Waffle.Cli.Arguments
         /// <returns>Definition.</returns>
         public static OptionDefinition Num(string name, OptionKindEnum kind, string valueName, string help, double? min, double? max, string defaultText = "")
         {
+            CliGuard.Defined(kind, nameof(kind));
             CliGuard.NotNull(name, nameof(name));
             CliGuard.NotNull(valueName, nameof(valueName));
             CliGuard.NotNull(help, nameof(help));

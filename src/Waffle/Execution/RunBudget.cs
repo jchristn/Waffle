@@ -8,6 +8,7 @@ namespace Waffle.Execution
     using System.Threading.Tasks;
     using Waffle.Configuration;
     using Waffle.Hosting;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Tracks token use, requests and estimated cost across a run. A request reserves the most it may use before it is sent
@@ -112,6 +113,16 @@ namespace Waffle.Execution
             get { lock (_Lock) return _TrippedLimit; }
         }
 
+        // The limit that keeps requests from being sent, as a code of RequestRefusals.
+        internal string? RefusedBy
+        {
+            get
+            {
+                string? limit = TrippedLimit;
+                return limit == "shared" ? RequestRefusals.TokenBudget : limit;
+            }
+        }
+
         /// <summary>
         /// Why a request found no room, or null when none was refused for its size.
         /// </summary>
@@ -144,16 +155,17 @@ namespace Waffle.Execution
         /// <summary>
         /// Add usage and check the caps.
         /// </summary>
-        /// <param name="input">Input tokens.</param>
-        /// <param name="output">Output tokens.</param>
+        /// <param name="input">Input tokens. Clamped to 0 or more.</param>
+        /// <param name="output">Output tokens. Clamped to 0 or more.</param>
         /// <returns>True when a cap has been reached.</returns>
         public bool Add(long input, long output)
         {
-            long i = Interlocked.Add(ref _Input, input);
-            long o = Interlocked.Add(ref _Output, output);
+            long i = AddTo(ref _Input, Guard.AtLeastZero(input));
+            long o = AddTo(ref _Output, Guard.AtLeastZero(output));
+            long tokens = Guard.Add(i, o);
             decimal? cost = Cost(i, o, _PriceIn, _PriceOut);
-            BudgetCap? reached = _Caps.FirstOrDefault(c => c.Reached(i + o, cost));
-            return reached != null && Trip(reached, reached.ReachedLimit(i + o));
+            BudgetCap? reached = _Caps.FirstOrDefault(c => c.Reached(tokens, cost));
+            return reached != null && Trip(reached, reached.ReachedLimit(tokens));
         }
 
         /// <summary>
@@ -186,7 +198,7 @@ namespace Waffle.Execution
                 _Requests++;
                 _InFlight++;
                 _HeldTokens += ret.Tokens;
-                _HeldCost += ret.Cost;
+                _HeldCost = Guard.Add(_HeldCost, ret.Cost);
                 if (_Shared == null) return ret;
                 ask = new TokenBudgetRequest { InputTokens = input, OutputTokens = most, CostUsd = price, Purpose = _Ask.Purpose, RunId = _Ask.RunId, Labels = _Ask.Labels };
             }
@@ -223,14 +235,14 @@ namespace Waffle.Execution
         /// <returns>True when a token or cost cap has already been reached.</returns>
         public bool Restore(long input, long output, long requests)
         {
-            Interlocked.Add(ref _Requests, Guard.AtLeastZero(requests));
+            AddTo(ref _Requests, Guard.AtLeastZero(requests));
             return Add(Guard.AtLeastZero(input), Guard.AtLeastZero(output));
         }
 
         // Retries never count toward a cap on their own: the requests they send do.
         internal void AddRetries(long retries)
         {
-            Interlocked.Add(ref _Retries, Guard.AtLeastZero(retries));
+            AddTo(ref _Retries, Guard.AtLeastZero(retries));
         }
 
         /// <summary>
@@ -247,7 +259,7 @@ namespace Waffle.Execution
             if (cap == null) return refusal ?? "";
             CultureInfo c = CultureInfo.InvariantCulture;
             List<string> parts = new List<string>();
-            if (cap.Limits.MaxTokens != null) parts.Add((InputTokens + OutputTokens).ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c) + " tokens");
+            if (cap.Limits.MaxTokens != null) parts.Add(Guard.Add(InputTokens, OutputTokens).ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c) + " tokens");
             if (cap.Limits.MaxCostUsd != null && CostUsd != null) parts.Add("$" + CostUsd.Value.ToString("0.######", c) + " of $" + cap.Limits.MaxCostUsd.Value.ToString("0.######", c));
             if (cap.Limits.MaxRequests != null) parts.Add(Requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c) + " requests");
             if (refusal != null) parts.Add(refusal);
@@ -268,7 +280,7 @@ namespace Waffle.Execution
             CultureInfo c = CultureInfo.InvariantCulture;
             if (cap.Limits.MaxTokens != null)
             {
-                ret["tokens"] = (InputTokens + OutputTokens).ToString(c);
+                ret["tokens"] = Guard.Add(InputTokens, OutputTokens).ToString(c);
                 ret["maxTokens"] = cap.Limits.MaxTokens.Value.ToString(c);
             }
             if (cap.Limits.MaxCostUsd != null && CostUsd != null)
@@ -288,18 +300,17 @@ namespace Waffle.Execution
         /// <summary>
         /// Cost of a token count at the given prices, or null when no price is given.
         /// </summary>
-        /// <param name="input">Input tokens.</param>
-        /// <param name="output">Output tokens.</param>
-        /// <param name="priceIn">USD per million input tokens.</param>
-        /// <param name="priceOut">USD per million output tokens.</param>
+        /// <param name="input">Input tokens. Below zero counts as zero.</param>
+        /// <param name="output">Output tokens. Below zero counts as zero.</param>
+        /// <param name="priceIn">USD per million input tokens. Below zero counts as zero.</param>
+        /// <param name="priceOut">USD per million output tokens. Below zero counts as zero.</param>
         /// <returns>Cost or null.</returns>
         public static decimal? Cost(long input, long output, decimal? priceIn, decimal? priceOut)
         {
+            input = Guard.AtLeastZero(input);
+            output = Guard.AtLeastZero(output);
             if (priceIn == null && priceOut == null) return null;
-            decimal c = 0m;
-            if (priceIn != null) c += input * priceIn.Value / 1000000m;
-            if (priceOut != null) c += output * priceOut.Value / 1000000m;
-            return Math.Round(c, 6);
+            return Math.Round(Guard.Add(Part(input, priceIn), Part(output, priceOut)), 6);
         }
 
         /// <summary>
@@ -318,7 +329,7 @@ namespace Waffle.Execution
             }
             if (tripped == null) return ret;
             CultureInfo c = CultureInfo.InvariantCulture;
-            long tokens = InputTokens + OutputTokens;
+            long tokens = Guard.Add(InputTokens, OutputTokens);
             if (cap == null)
             {
                 ret[SharedLimit] = tokens.ToString(c);
@@ -372,20 +383,20 @@ namespace Waffle.Execution
             {
                 _InFlight--;
                 _HeldTokens -= held.Tokens;
-                _HeldCost -= held.Cost;
+                _HeldCost = Math.Max(0, _HeldCost - held.Cost);
             }
         }
 
         // Called with the lock held.
         private bool HasRoom(decimal tokens, decimal? price)
         {
-            long used = _Input + _Output;
+            long used = Guard.Add(_Input, _Output);
             decimal? cost = CostUsd;
             foreach (BudgetCap cap in _Caps)
             {
                 if (cap.RequestsSpent(_Requests)) return !Trip(cap, "maxRequests");
                 if (cap.Reached(used, cost)) return !Trip(cap, cap.ReachedLimit(used));
-                string? limit = cap.Exceeded(used + _HeldTokens + tokens, cost + _HeldCost + price);
+                string? limit = cap.Exceeded(used + _HeldTokens + tokens, cost == null || price == null ? null : Guard.Add(Guard.Add(cost.Value, _HeldCost), price.Value));
                 if (limit == null) continue;
                 CultureInfo c = CultureInfo.InvariantCulture;
                 _Next = limit == "maxTokens"
@@ -397,6 +408,24 @@ namespace Waffle.Execution
                 return !Trip(cap, limit);
             }
             return true;
+        }
+
+        // Counts and prices below zero count as zero, and a cost stops at the largest amount.
+        private static decimal Part(long tokens, decimal? price)
+        {
+            decimal each = Guard.AtLeastZero(price) ?? 0;
+            decimal count = tokens;
+            return each > 0 && count > Decimal.MaxValue / Math.Max(each, 1) ? Decimal.MaxValue : count * each / 1000000m;
+        }
+
+        private static long AddTo(ref long total, long more)
+        {
+            while (true)
+            {
+                long before = Interlocked.Read(ref total);
+                long after = Guard.Add(before, more);
+                if (Interlocked.CompareExchange(ref total, after, before) == before) return after;
+            }
         }
 
         private bool Trip(BudgetCap? cap, string limit)

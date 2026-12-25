@@ -51,6 +51,7 @@ namespace Waffle.Server.Core.Database
 
         public Task<List<Payload>> ReadUnreferencedAsync(DateTime createdBeforeUtc, CancellationToken token = default)
         {
+            createdBeforeUtc = Require.Utc(createdBeforeUtc);
             SqlConditions conditions = new SqlConditions();
             conditions.Raw("expired_utc IS NULL");
             conditions.Below("created_utc", createdBeforeUtc);

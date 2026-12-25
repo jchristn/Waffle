@@ -117,7 +117,7 @@ namespace Waffle.Subjects.Harness
         /// <exception cref="Waffle.Exceptions.SandboxException">A path escapes the sandbox or cannot be written.</exception>
         public void WriteFiles(Dictionary<string, string> files)
         {
-            ArgumentNullException.ThrowIfNull(files);
+            Guard.NoNullValues(files, nameof(files));
             ObjectDisposedException.ThrowIf(_Disposed, this);
             foreach (KeyValuePair<string, string> kv in files)
             {
@@ -211,7 +211,7 @@ namespace Waffle.Subjects.Harness
         /// <exception cref="Waffle.Exceptions.SandboxException">A path escapes the sandbox or cannot be changed.</exception>
         public void ProtectFiles(List<string> relativePaths)
         {
-            ArgumentNullException.ThrowIfNull(relativePaths);
+            Guard.NoNulls(relativePaths, nameof(relativePaths));
             ObjectDisposedException.ThrowIf(_Disposed, this);
             foreach (string rel in relativePaths)
             {
@@ -302,6 +302,7 @@ namespace Waffle.Subjects.Harness
         /// <exception cref="Waffle.Exceptions.SandboxException">The path is empty, rooted or escapes the sandbox.</exception>
         public string Resolve(string relativePath)
         {
+            ArgumentNullException.ThrowIfNull(relativePath);
             if (String.IsNullOrWhiteSpace(relativePath)) throw new SandboxException("A sandbox file path is empty.");
             string rel = relativePath.Replace('\\', '/').TrimStart('/');
             if (Path.IsPathRooted(relativePath) || rel.Length == 0) throw new SandboxException("Sandbox path '" + relativePath + "' must be relative.");
@@ -357,6 +358,7 @@ namespace Waffle.Subjects.Harness
         /// <returns>True when the path is a tool cache.</returns>
         public static bool IsToolCache(string relativePath)
         {
+            ArgumentNullException.ThrowIfNull(relativePath);
             string[] parts = (relativePath ?? "").Replace('\\', '/').Split('/');
             for (int i = 0; i < parts.Length; i++)
             {

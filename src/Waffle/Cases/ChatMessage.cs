@@ -11,11 +11,17 @@ namespace Waffle.Cases
     {
         private string _Content = "";
         private string? _ProviderContent = null;
+        private MessageRoleEnum _Role = MessageRoleEnum.User;
 
         /// <summary>
         /// Author of the message.
         /// </summary>
-        public MessageRoleEnum Role { get; set; } = MessageRoleEnum.User;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public MessageRoleEnum Role
+        {
+            get { return _Role; }
+            set { _Role = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Text content. Never null; empty for an assistant message that only calls tools.

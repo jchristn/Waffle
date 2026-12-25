@@ -45,6 +45,7 @@ namespace Waffle.Cli.Console
         /// <returns>Text.</returns>
         public static string Outcome(TaskOutcomeEnum outcome)
         {
+            CliGuard.Defined(outcome, nameof(outcome));
             string name = outcome.ToString();
             return Char.ToLowerInvariant(name[0]) + name.Substring(1);
         }

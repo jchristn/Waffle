@@ -169,8 +169,9 @@ namespace Waffle.Telemetry
         public void Event(TelemetryEventEnum type, string? message, string? limit = null, double? delayMs = null, Dictionary<string, string>? attributes = null)
         {
             Guard.Defined(type, nameof(type));
+            if (attributes != null) Guard.NoNullValues(attributes, nameof(attributes));
             if (_Recorder == null) return;
-            EventTelemetry e = new EventTelemetry { EventType = type, Message = message, Limit = limit, DelayMs = delayMs, Attributes = attributes };
+            EventTelemetry e = new EventTelemetry { EventType = type, Message = message, Limit = limit, DelayMs = Guard.AtLeastZero(delayMs), Attributes = attributes };
             if (message == null) e.SetMissing(TelemetryMissingEnum.NotApplicable, "message");
             if (limit == null) e.SetMissing(TelemetryMissingEnum.NotApplicable, "limit");
             if (delayMs == null) e.SetMissing(TelemetryMissingEnum.NotApplicable, "delayMs");
@@ -203,7 +204,7 @@ namespace Waffle.Telemetry
             Guard.Defined(stage, nameof(stage));
             TelemetryScope? trial = Nearest(TelemetryRecordKindEnum.Trial);
             if (_Recorder == null || trial == null) return;
-            lock (trial._Lock) trial._Totals.AddStage(stage, milliseconds);
+            lock (trial._Lock) trial._Totals.AddStage(stage, Guard.AtLeastZero(milliseconds));
         }
 
         /// <summary>

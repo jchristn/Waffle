@@ -25,7 +25,7 @@ namespace Waffle.Subjects.Harness
             if (!line.TrimStart().StartsWith('{')) return "text";
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(line))
+                using (JsonDocument doc = JsonText.Parse(line))
                 {
                     tool = Tool(doc.RootElement);
                     return ApiJson.GetString(doc.RootElement, "type") ?? "json";
@@ -59,7 +59,7 @@ namespace Waffle.Subjects.Harness
             if (!text.StartsWith('{')) return false;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(text))
+                using (JsonDocument doc = JsonText.Parse(text))
                 {
                     JsonElement root = doc.RootElement;
                     string? type = ApiJson.GetString(root, "type");

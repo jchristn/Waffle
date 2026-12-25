@@ -17,7 +17,7 @@ namespace Waffle.Judging
         /// </summary>
         /// <param name="judge">Judge. Not null.</param>
         /// <param name="labels">Labels written by a person. Not null.</param>
-        /// <param name="threshold">Kappa needed to count as calibrated (default 0.6).</param>
+        /// <param name="threshold">Kappa needed to count as calibrated (default 0.6). -1 to 1.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Result.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
@@ -25,6 +25,7 @@ namespace Waffle.Judging
         {
             ArgumentNullException.ThrowIfNull(judge);
             ArgumentNullException.ThrowIfNull(labels);
+            Guard.Range(threshold, -1, 1, nameof(threshold));
             JudgeCalibrationResult ret = new JudgeCalibrationResult { JudgeModel = judge.Info.Model };
             List<bool> human = new List<bool>();
             List<bool> model = new List<bool>();

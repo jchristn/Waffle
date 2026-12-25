@@ -37,11 +37,12 @@ namespace Waffle.Reporting
         /// <exception cref="ReportFormatException">Not a valid report.</exception>
         public static EvaluationReport Deserialize(string json)
         {
+            ArgumentNullException.ThrowIfNull(json);
             if (String.IsNullOrWhiteSpace(json)) throw new ReportFormatException("The report is empty.");
             EvaluationReport? report;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
+                using (JsonDocument doc = JsonText.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object)
                         throw new ReportFormatException("This is not a Waffle report: the JSON is not an object.");
@@ -57,6 +58,11 @@ namespace Waffle.Reporting
             catch (JsonException ex)
             {
                 throw new ReportFormatException("The report is not valid JSON for schema waffle-report-1.1: " + ex.Message, ex);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is WaffleConfigurationException)
+            {
+                // A property setter refused the value.
+                throw new ReportFormatException("The report holds an invalid value: " + ex.Message, ex);
             }
             if (report == null) throw new ReportFormatException("The report is null.");
             if (String.IsNullOrEmpty(report.SchemaVersion) || !report.SchemaVersion.StartsWith("1.", StringComparison.Ordinal))
@@ -91,6 +97,7 @@ namespace Waffle.Reporting
         /// <exception cref="ReportFormatException">Missing or invalid file.</exception>
         public static async Task<EvaluationReport> ReadFileAsync(string path, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(path);
             if (String.IsNullOrEmpty(path) || !File.Exists(path)) throw new ReportFormatException("Report file '" + path + "' does not exist.");
             string json = await File.ReadAllTextAsync(path, Encoding.UTF8, token).ConfigureAwait(false);
             return Deserialize(json);

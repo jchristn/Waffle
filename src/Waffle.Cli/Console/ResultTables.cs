@@ -152,6 +152,7 @@ namespace Waffle.Cli.Console
         /// <returns>Styled text.</returns>
         public static StyledText ConfidenceText(ConfidenceLabelEnum label)
         {
+            CliGuard.Defined(label, nameof(label));
             StyledText text = Text.From(label.ToString());
             switch (label)
             {

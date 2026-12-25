@@ -30,6 +30,7 @@ namespace Waffle.Graders.Checkers
         /// <returns>Spans.</returns>
         public static List<string> Spans(string text)
         {
+            ArgumentNullException.ThrowIfNull(text);
             List<string> ret = new List<string>();
             foreach (Match m in _Quoted.Matches(text ?? "")) ret.Add(m.Groups[1].Value.Trim());
             foreach (string line in ResponseText.Lines(text))

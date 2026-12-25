@@ -61,14 +61,14 @@ namespace Waffle.Journaling
                         throw new WaffleConfigurationException("The journal holds more than one run.");
                     case RunJournalEntryKindEnum.Attempt:
                         Requests++;
-                        InputTokens += e.InputTokens ?? 0;
-                        OutputTokens += e.OutputTokens ?? 0;
+                        InputTokens = Guard.Add(InputTokens, e.InputTokens ?? 0);
+                        OutputTokens = Guard.Add(OutputTokens, e.OutputTokens ?? 0);
                         TokensEstimated |= e.TokensEstimated == true;
                         ServedModel ??= e.ServedModel;
                         break;
                     case RunJournalEntryKindEnum.Trial:
                         if (e.CaseId == null || e.Result == null) throw new WaffleConfigurationException("The journal holds a trial without a case or a result.");
-                        JudgeRequests += e.JudgeRequests ?? 0;
+                        JudgeRequests = Guard.Add(JudgeRequests, e.JudgeRequests ?? 0);
                         if (e.Result.Status != TrialStatusEnum.NotRun) Finished[Key(e.CaseId, e.Result.Trial)] = e;
                         break;
                     case RunJournalEntryKindEnum.ToolsUnsupported:

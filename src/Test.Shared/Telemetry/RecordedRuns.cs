@@ -268,6 +268,7 @@ namespace Test.Shared.Telemetry
                 Settings = new RunSettings { InputTokens = new List<int> { 200 }, OutputTokens = 16, Repetitions = 2, WarmupIterations = 0, MaxRetries = 1, Streaming = "on", RetryBaseDelayMs = 0 },
                 Seed = 5,
                 MinimumRateWindowMs = 0,
+                Limiter = new HostConcurrencyLimiter(4, 2),
                 Telemetry = options,
                 TelemetrySink = sink
             };

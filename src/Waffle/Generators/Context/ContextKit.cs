@@ -44,7 +44,7 @@ namespace Waffle.Generators.Context
         /// <returns>Characters.</returns>
         public static int FillerChars(int tokens)
         {
-            return Math.Max(1000, tokens * 4 - Overhead);
+            return (int)Math.Clamp(tokens * 4L - Overhead, 1000, Int32.MaxValue / 2);
         }
 
         /// <summary>
@@ -56,7 +56,7 @@ namespace Waffle.Generators.Context
         public static List<string> Places(SeededRandom random, int count)
         {
             ArgumentNullException.ThrowIfNull(random);
-            return random.Sample(WordBank.Places, count);
+            return random.Sample(WordBank.Places, Guard.Range(count, 0, WordBank.Places.Count, nameof(count))!.Value);
         }
     }
 }

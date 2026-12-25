@@ -15,7 +15,7 @@ namespace Waffle.Telemetry
             bool estimated = a.OriginOf("outputTokens") == TelemetryOriginEnum.Estimated;
             if (a.TotalTokens == null && a.InputTokens != null && a.OutputTokens != null)
             {
-                a.TotalTokens = a.InputTokens + a.OutputTokens;
+                a.TotalTokens = Guard.Add(a.InputTokens, a.OutputTokens);
                 if (estimated || a.OriginOf("inputTokens") == TelemetryOriginEnum.Estimated) a.SetOrigin(TelemetryOriginEnum.Estimated, "totalTokens");
             }
 

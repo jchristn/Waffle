@@ -53,7 +53,7 @@ namespace Test.Shared.Hosting
             return new TestSuiteDescriptor(_Suite, "Transport, streaming and timeouts", cases);
         }
 
-        private static string Complete(string provider)
+        internal static string Complete(string provider)
         {
             switch (provider)
             {
@@ -63,7 +63,7 @@ namespace Test.Shared.Hosting
             }
         }
 
-        private static List<string> Events(string provider)
+        internal static List<string> Events(string provider)
         {
             switch (provider)
             {
@@ -114,7 +114,7 @@ namespace Test.Shared.Hosting
             }
         }
 
-        private static ApiSubjectBase Subject(string provider, HttpMessageHandler handler)
+        internal static ApiSubjectBase Subject(string provider, HttpMessageHandler handler)
         {
             ApiSubjectOptions o = new ApiSubjectOptions { Endpoint = new Uri("http://model.test/v1"), Model = "m", ApiKey = _Secret, Transport = new HandlerTransport(handler) };
             if (provider == "anthropic") return new AnthropicSubject(o);
@@ -126,12 +126,12 @@ namespace Test.Shared.Hosting
             return new SubjectRequest { Messages = new List<ChatMessage> { new ChatMessage { Role = MessageRoleEnum.User, Content = "Hi " + _Secret } }, Streaming = mode };
         }
 
-        private static HttpResponseMessage Sse(IEnumerable<string> events)
+        internal static HttpResponseMessage Sse(IEnumerable<string> events)
         {
             return ScriptedHandler.Reply(200, "text/event-stream", events.Select(e => ScriptedChunk.Text(e)));
         }
 
-        private static HttpResponseMessage Json(int status, string body)
+        internal static HttpResponseMessage Json(int status, string body)
         {
             return ScriptedHandler.Reply(status, "application/json", new List<ScriptedChunk> { ScriptedChunk.Text(body) });
         }

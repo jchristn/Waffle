@@ -58,6 +58,8 @@ namespace Waffle.Subjects.Harness
         /// <inheritdoc />
         public virtual HarnessOutput ParseOutput(string standardOutput, string standardError)
         {
+            ArgumentNullException.ThrowIfNull(standardOutput);
+            ArgumentNullException.ThrowIfNull(standardError);
             HarnessOutput output = ParseJsonObject(standardOutput, new string[] { "result", "response", "text", "message" });
             return output;
         }
@@ -80,7 +82,7 @@ namespace Waffle.Subjects.Harness
                 if (!candidate.StartsWith("{", StringComparison.Ordinal)) continue;
                 try
                 {
-                    using (JsonDocument doc = JsonDocument.Parse(candidate))
+                    using (JsonDocument doc = JsonText.Parse(candidate))
                     {
                         JsonElement root = doc.RootElement;
                         if (root.ValueKind != JsonValueKind.Object) continue;

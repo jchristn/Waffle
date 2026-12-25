@@ -26,6 +26,7 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public void Write(RunnerLogLevelEnum level, string message)
         {
+            CliGuard.Defined(level, nameof(level));
             CliGuard.NotNull(message, nameof(message));
             if (level < RunnerLogLevelEnum.Info) return;
             lock (_Lock)

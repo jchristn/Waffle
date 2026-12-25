@@ -15,6 +15,7 @@ namespace Waffle.Generators.Code
         private string _Naive = "";
         private string _Call = "";
         private long _Count = 0;
+        private CodeLanguageEnum _Language = CodeLanguageEnum.Python;
 
         /// <summary>
         /// Shape id.
@@ -28,7 +29,12 @@ namespace Waffle.Generators.Code
         /// <summary>
         /// Language.
         /// </summary>
-        public CodeLanguageEnum Language { get; set; } = CodeLanguageEnum.Python;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public CodeLanguageEnum Language
+        {
+            get { return _Language; }
+            set { _Language = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Source lines; one carries the comment "here".

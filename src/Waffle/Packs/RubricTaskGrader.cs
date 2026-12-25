@@ -99,8 +99,8 @@ namespace Waffle.Packs
             {
                 try
                 {
-                    using (JsonDocument doc = JsonDocument.Parse(candidate))
-                    using (JsonDocument schema = JsonDocument.Parse(schemaJson))
+                    using (JsonDocument doc = JsonText.Parse(candidate))
+                    using (JsonDocument schema = JsonText.Parse(schemaJson))
                     {
                         List<SchemaViolation> violations = JsonSchemaValidator.Validate(schema.RootElement, doc.RootElement);
                         return violations.Count < 1 ? null : "the JSON does not meet the schema: " + String.Join("; ", violations.Take(5).Select(v => v.Path + " " + v.Message));
