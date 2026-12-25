@@ -118,7 +118,7 @@ namespace Waffle.Cli.Console
         {
             if (t.RequestSeconds == null) return "Timeouts:        no suggestion: " + t.Reason + "\n";
             string rate = t.LowestOutputTokensPerSecond == null ? "an unknown output rate" : "a lowest rate of " + (t.RateEstimated ? "~" : "") + Rate(t.LowestOutputTokensPerSecond) + " tokens/s";
-            return "Timeouts:        request " + Whole(t.RequestSeconds.Value) + " s, inactivity " + Whole(t.InactivitySeconds ?? 0) + " s, stall " + Whole(t.StallSeconds ?? 0) + " s\n"
+            return "Timeouts:        suggested: request " + Whole(t.RequestSeconds.Value) + " s, inactivity " + Whole(t.InactivitySeconds ?? 0) + " s, stall " + Whole(t.StallSeconds ?? 0) + " s\n"
                 + "                 from a slowest first output of " + Ms(t.SlowestFirstOutputMs) + " ms" + (t.FirstOutputFromTotal ? " (total time where nothing was streamed)" : "") + " and " + rate + "\n";
         }
 
