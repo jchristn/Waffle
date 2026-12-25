@@ -34,6 +34,8 @@ namespace Waffle.Server.Mcp
             { ErrorCodes.SelectionInvalid, "Choose ids from waffle_enumerate_dimensions or waffle_enumerate_templates, a group from a dimension's groups field, or all." },
             { ErrorCodes.ComparisonInvalid, "Choose two different runs that both have results and share cases. waffle_enumerate_runs lists runs." },
             { ErrorCodes.ReportInvalid, "The report cannot be read. Import it again or choose another run." },
+            { ErrorCodes.TokenInvalid, "The enrollment token is unknown, expired or already used. Ask an administrator of the tenant for a new one." },
+            { ErrorCodes.VersionMismatch, "The runner and the server speak different versions of the runner protocol. Ask the user to update the older one." },
             { ErrorCodes.NotAuthenticated, "Connect again with a valid session token or access key." },
             { ErrorCodes.InvalidCredentials, "Correct the sign-in data and connect again." },
             { ErrorCodes.AccessDenied, "Connect with a credential that has the role named in requiredRole, or ask the user to do this step. waffle_whoami shows the current role." },

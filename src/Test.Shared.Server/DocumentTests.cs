@@ -30,7 +30,7 @@ namespace Test.Shared.Server
         private const string _PostmanFile = "Waffle.postman_collection.json";
 
         /// <summary>Variables that hold a secret and must be empty in the file.</summary>
-        private static readonly string[] _Secret = new string[] { "sessionToken", "secretKey", "accessKey", "modelKey", "userToken", "userPassword", "newPassword", "enrollmentToken", "mcpSessionId" };
+        private static readonly string[] _Secret = new string[] { "sessionToken", "secretKey", "accessKey", "modelKey", "userToken", "userPassword", "newPassword", "enrollmentToken", "runnerCredential", "mcpSessionId" };
 
         /// <summary>Variables the plan promises.</summary>
         private static readonly string[] _Promised = new string[]
@@ -117,6 +117,11 @@ namespace Test.Shared.Server
                     player.Variables["failedJobId"] = jobs[1];
                 }
             }
+            foreach (string name in new string[] { "sessionToken", "secretKey", "userToken", "enrollmentToken", "runnerCredential" })
+            {
+                string secret = player.Variables[name];
+                CoreAssert.True(secret.Length > 5 && player.Examples.Values.All(e => !e.Request.Contains(secret, StringComparison.Ordinal) && !e.Response.Contains(secret, StringComparison.Ordinal)), "an example shows " + name);
+            }
             if (!update) return;
             ContractFile contract = new ContractFile();
             RestDocument rest = new RestDocument(contract);
@@ -136,6 +141,7 @@ namespace Test.Shared.Server
         private static Task RestAsync()
         {
             string file = Load(_RestFile);
+            CoreAssert.True(file.Contains("\"credential\": \"<runnerCredential>\"", StringComparison.Ordinal), "the credential of a runner is not in the file");
             Same(new RestDocument(new ContractFile()).Render(RestDocument.Extract(file)), file, _RestFile);
             return Task.CompletedTask;
         }

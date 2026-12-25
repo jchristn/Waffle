@@ -4,6 +4,7 @@ namespace Test.Shared.Server.Docs
     using System.Collections.Generic;
     using System.Linq;
     using Test.Shared.Server.Support;
+    using Waffle.Runner.Protocol;
 
     /// <summary>
     /// Every request of the Postman collection, in an order that works from top to bottom on a new server.
@@ -55,7 +56,7 @@ namespace Test.Shared.Server.Docs
             { "Analysis/Comparisons", "Differences between two runs." },
             { "Analysis/Trends", "Numbers over all runs." },
             { "Imports and exports", "Move reports in and out. The work is done by jobs in the background." },
-            { "Runners", "Runners are computers that run agents and packs for the server. A new server has none, and then requests for one runner answer 404." },
+            { "Runners", "Runners are computers that run agents and packs for the server. The folder enrolls an example runner that never connects, reads it and revokes it." },
             { "Request history", "Requests that this server received. The setting `requestHistory.enabled` turns it on." },
             { "MCP", "The same server through the Model Context Protocol, as an AI client uses it. Run `Open a session` first. Every other request is one JSON-RPC message to `POST /mcp`. See `MCP_API.md`." },
             { "MCP/Session", "Open a session and see what it offers." },
@@ -372,8 +373,12 @@ namespace Test.Shared.Server.Docs
         private static IEnumerable<ApiStep> RunnersAndHistory()
         {
             string f = "Runners";
-            foreach (ApiStep s in Pages(f, "List runners", "/api/v1/runners", "only connected ones", "state=online", "\"state\": \"online\"", "runnerId")) yield return s;
             yield return Step(f, "Create an enrollment token", "POST", "/api/v1/runner-enrollments").Send("{ \"name\": \"workstation {{$timestamp}}\", \"labels\": [\"gpu\"], \"expiresMinutes\": 30 }").Save("enrollmentToken", "token").Say("The token is shown once and works once.");
+            yield return Step(f, "Redeem the enrollment token", "POST", "/api/v1/runner-enrollments/redeem").As("none")
+                .Send("{ \"token\": \"{{enrollmentToken}}\", \"name\": \"workstation\", \"protocolVersion\": \"" + RunnerProtocol.Version + "\", \"platform\": \"Linux\", \"architecture\": \"X64\", \"labels\": [] }")
+                .Save("runnerId", "runnerId").Save("runnerCredential", "credential")
+                .Say("The command `waffle runner enroll` does this on the computer of the runner. The token is the sign-in. The credential is shown only in this answer, and a second request with the same token answers 400 `tokenInvalid`.");
+            foreach (ApiStep s in Pages(f, "List runners", "/api/v1/runners", "only connected ones", "state=online", "\"state\": \"online\"")) yield return s;
             yield return Step(f, "Read a runner", "GET", "/api/v1/runners/{{runnerId}}").Need("runnerId");
             foreach (ApiStep s in Pages(f, "List the events of a runner", "/api/v1/runners/{{runnerId}}/events", "of one kind", "eventType=connected", "\"eventType\": \"connected\"")) yield return s.Need("runnerId");
             yield return Step(f, "Revoke a runner", "POST", "/api/v1/runners/{{runnerId}}/revoke").Need("runnerId").Expect(200, 409).Say("The runner has to be enrolled again afterwards.");
