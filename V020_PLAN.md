@@ -962,7 +962,8 @@ At this point Armada can replace its battery grading.
 
 - [x] Host, settings, SQLite and PostgreSQL drivers, identity, audit and request history.
 - [x] Catalog, subjects, secrets, runs, built-in executor, ingest, reports, comparison, import, export and retention.
-- [ ] Performance probes and task packs on the server.
+- [x] Task packs of server runs. They run on runners only, because the server never runs pack commands.
+- [ ] Performance measurements on the server and on runners.
 - [x] REST, OpenAPI and WebSocket events.
 - [x] Live telemetry of runs. A resumed run keeps its earlier records and places new ones later on the timeline.
 - [x] Stable codes for run events, plans, warnings and findings, with a list of every code in the contract; the dashboard shows them in every language.
