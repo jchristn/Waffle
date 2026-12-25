@@ -11,9 +11,11 @@ const GROUPS: Readonly<Record<string, string>> = { confidence: 'confidence', dim
 /** Parameters that count something. Codes and names can be digits too, so a number is never guessed from its look. */
 const COUNTS: ReadonlySet<string> = new Set(['attempt', 'cases', 'compliant', 'contents', 'errors', 'failed', 'judged', 'left', 'maxRetries', 'records', 'target', 'tasks', 'trial', 'trials', 'value']);
 
+const rightToLeft = (): boolean => localeMeta(activeLocale()).dir === 'rtl';
+
 /** A name inside a right-to-left sentence keeps its own order. */
 function isolate(text: string): string {
-  return localeMeta(activeLocale()).dir === 'rtl' ? `\u2068${text}\u2069` : text;
+  return rightToLeft() ? `\u2068${text}\u2069` : text;
 }
 
 function valueText(name: string, value: string): string {
@@ -48,7 +50,8 @@ export function codeText(code: string | null | undefined, parameters: Values | n
   const raw = parameters ?? {};
   const values: Record<string, string> = { limits: budgetText(raw) };
   for (const [name, value] of Object.entries(raw)) values[name] = valueText(name, value);
-  const text = i18next.t(`message.${code}`, values);
+  // The mark keeps a sentence that starts with a Latin name from being laid out left to right.
+  const text = `${rightToLeft() ? '\u200f' : ''}${i18next.t(`message.${code}`, values)}`;
   // A value the server left out would show as a placeholder, and then its own sentence says more.
   if (text.includes('{{')) return null;
   return raw.error ? `${text} ${isolate(raw.error)}` : text;

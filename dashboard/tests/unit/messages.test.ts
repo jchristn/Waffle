@@ -86,6 +86,7 @@ describe('coded messages', () => {
       expect(text).not.toContain('{{');
       // A name keeps its own order inside a right-to-left sentence.
       expect(text.includes('\u2068CASE\u2069'), locale.code).toBe(locale.dir === 'rtl');
+      expect(text.startsWith('\u200f'), locale.code).toBe(locale.dir === 'rtl');
     }
   });
 });
