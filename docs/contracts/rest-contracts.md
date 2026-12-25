@@ -1855,7 +1855,7 @@ Run to plan or start.
 | `judgeId` | string | yes | Judge. At most 64 characters. |
 | `profileId` | string | yes | Profile. Default: built-in limits and defaults only. At most 64 characters. |
 | `profile` | JSON | yes | Run profile document, instead of `profileId`. |
-| `settings` | JSON | yes | Explicit run settings, for example `{ "trials": 5, "limits": { "maxCostUsd": 2 } }`. |
+| `settings` | JSON | yes | Explicit run settings, for example `{ "trials": 5, "limits": { "maxCostUsd": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |
 | `selection` | string[] | yes | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |
 | `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
 | `packIds` | string[] | yes | Packs to run, at most 32. They need a runner. |

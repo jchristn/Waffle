@@ -264,10 +264,10 @@ namespace Test.Shared.Server.Docs
 
             f = "Runs/Control";
             yield return Step(f, "Start a slow run", "POST", "/api/v1/runs").Expect(201, 409).Send("{ \"subjectId\": \"{{subjectId}}\", \"name\": \"Slow run\", \"selection\": [\"{{selection}}\"], \"settings\": { \"seed\": 1234, \"trials\": 1, \"variants\": 2, \"concurrency\": 1, \"pauseBetweenTrialsMs\": 1000, \"limits\": { \"maxTokens\": {{maxTokens}} } }, \"idempotencyKey\": \"{{idempotencyKey}}\" }").Save("controlRunId", "id")
-                .Say("The script makes a new `idempotencyKey` for each send. Repeating a request with the same key returns the first run with status 200 instead of starting another.");
+                .Say("Add `telemetryLevel` to `settings` to store less: `summary`, `standard` or `full`. A level above the server setting `runs.telemetryLevel` answers 400 `validationFailed`. The script makes a new `idempotencyKey` for each send. Repeating a request with the same key returns the first run with status 200 instead of starting another.");
             yield return Step(f, "Pause the run", "POST", "/api/v1/runs/{{controlRunId}}/pause").Expect(202, 409).Need("controlRunId");
             yield return Step(f, "Wait until it is paused", "GET", "/api/v1/runs/{{controlRunId}}").Until("paused", "completed", "incomplete", "failed", "cancelled").Need("controlRunId");
-            yield return Step(f, "Resume the run", "POST", "/api/v1/runs/{{controlRunId}}/resume").Expect(202, 409).Need("controlRunId").Say("Finished trials are kept.");
+            yield return Step(f, "Resume the run", "POST", "/api/v1/runs/{{controlRunId}}/resume").Expect(202, 409).Need("controlRunId").Say("Finished trials are kept. `trialsToRepeat` in the answer is the number of errored trials that run again, because errors had ended the run. It is 0 here, because the run was only paused.");
             yield return Step(f, "Cancel the run", "POST", "/api/v1/runs/{{controlRunId}}/cancel").Expect(202, 409).Need("controlRunId");
             yield return Step(f, "Wait until it ended", "GET", "/api/v1/runs/{{controlRunId}}").Until(_Ended).Need("controlRunId");
 

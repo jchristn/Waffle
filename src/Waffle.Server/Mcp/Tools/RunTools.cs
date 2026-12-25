@@ -87,7 +87,7 @@ namespace Waffle.Server.Mcp.Tools
                 (call, filter) => call.Services.Runs.ListAsync(call.Caller, filter, call.Token));
             yield return Action("waffle_pause_run", "Pause a run", "Pauses a waiting or running run. Trials in progress finish and no new ones start. waffle_resume_run continues it.",
                 (runs, caller, id, token) => runs.PauseAsync(caller, id, token), new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidState });
-            yield return Action("waffle_resume_run", "Resume a run", "Continues a paused, incomplete, failed or cancelled run with the limits it was started with. Finished trials are kept. It sends requests to the model again, so ask the user first.",
+            yield return Action("waffle_resume_run", "Resume a run", "Continues a paused, incomplete, failed or cancelled run with the limits it was started with. Finished trials are kept. When errors had ended the run, its errored trials run again: trialsToRepeat says how many. It sends requests to the model again, so ask the user first.",
                 (runs, caller, id, token) => runs.ResumeAsync(caller, id, token), new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidState, ErrorCodes.NoExecutor }, true);
             yield return Action("waffle_cancel_run", "Cancel a run", "Stops a run that has not ended. Finished trials are kept, and waffle_resume_run can continue it.",
                 (runs, caller, id, token) => runs.CancelAsync(caller, id, token), new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidState }, false, true);
@@ -103,7 +103,7 @@ namespace Waffle.Server.Mcp.Tools
                 McpParameter.Texts("selection", "Dimension ids, group names or template ids to run. Default: the selection of the profile, otherwise all.", 500, 256),
                 McpParameter.Whole("maxTokens", "Stop when the run has used this many input and output tokens.", 1, 9000000000000000),
                 McpParameter.Number("maxCostUsd", "Stop when the run has cost this many US dollars. Needs a subject with prices.", 0.000001m, 1000000000m),
-                McpParameter.Json("settings", "Run settings that replace those of the profile, such as {\"trials\": 1, \"minCases\": 5}. waffle_resolve_profile lists the names."),
+                McpParameter.Json("settings", "Run settings that replace those of the profile, such as {\"trials\": 1, \"minCases\": 5}. waffle_resolve_profile lists the names. A telemetryLevel above the server setting runs.telemetryLevel is refused with validationFailed."),
                 McpParameter.Texts("suiteIds", "Stored suites to use beside the built-in ones.", 32, 64),
                 McpParameter.Texts("packIds", "Task packs to run. They need a runner, the server does not run them.", 32, 64),
                 McpParameter.Choice("executor", "Where to run it.", new string[] { "automatic", "server", "runner" }, "automatic"),
@@ -199,6 +199,8 @@ namespace Waffle.Server.Mcp.Tools
             {
                 Run run = await action(call.Services.Runs, call.Caller, call.Id("runId"), call.Token).ConfigureAwait(false);
                 JsonObject ret = McpShape.Small(McpShape.Object(run), Fields);
+                // Only the answer to a resume has it.
+                if (run.TrialsToRepeat != null) ret["trialsToRepeat"] = run.TrialsToRepeat;
                 ret["nextStep"] = Next(run);
                 return ret;
             })

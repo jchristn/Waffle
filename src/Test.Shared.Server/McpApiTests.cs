@@ -325,6 +325,9 @@ namespace Test.Shared.Server
             (await admin.CallAsync("waffle_start_run", new { subjectId = priced, selection, maxTokens = 10, settings = new { limits = 3 } }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, "settings");
             (await admin.CallAsync("waffle_start_run", new { subjectId = priced, selection, maxTokens = 10, settings = new { nonsense = 3 } }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ProfileInvalid);
             (await admin.CallAsync("waffle_start_run", new { subjectId = priced, selection = new string[] { "nonsense" }, maxTokens = 10 }, ct).ConfigureAwait(false)).Fails(ErrorCodes.SelectionInvalid);
+            (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { "runs.telemetryLevel", "standard" } } }, ct).ConfigureAwait(false)).Expect(200);
+            (await admin.CallAsync("waffle_start_run", new { subjectId = priced, selection, maxTokens = 10, settings = new { telemetryLevel = "full" } }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, "settings", "outOfRange");
+            (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { "runs.telemetryLevel", null } } }, ct).ConfigureAwait(false)).Expect(200);
             CoreAssert.Equal(before, await RunsAsync(host, ct).ConfigureAwait(false), "a refused start stores no run");
             foreach (object request in new List<object> { new { subjectId = priced, selection, maxCostUsd = 5 }, new { subjectId = free, selection, maxTokens = 5000 }, new { subjectId = free, selection, profileId = limited }, new { subjectId = priced, selection, settings = new { limits = new { maxTokens = 20 } } } })
             {
@@ -350,7 +353,7 @@ namespace Test.Shared.Server
             (await admin.CallAsync("waffle_resume_run", new { runId = run }, ct).ConfigureAwait(false)).Fails(ErrorCodes.InvalidState);
             CoreAssert.True((await admin.CallAsync("waffle_pause_run", new { runId = run }, ct).ConfigureAwait(false)).Good().Json.GetProperty("state").GetString()!.StartsWith("paus", StringComparison.Ordinal), "pausing");
             CoreAssert.True((await WaitAsync(admin, run, "paused", ct).ConfigureAwait(false)).GetProperty("nextStep").GetString()!.Contains("waffle_resume_run", StringComparison.Ordinal), "what to do with a paused run");
-            (await admin.CallAsync("waffle_resume_run", new { runId = run }, ct).ConfigureAwait(false)).Good();
+            CoreAssert.Equal(0, (await admin.CallAsync("waffle_resume_run", new { runId = run }, ct).ConfigureAwait(false)).Good().Json.GetProperty("trialsToRepeat").GetInt32(), "a paused run repeats no trial");
             await WaitAsync(admin, run, "running", ct).ConfigureAwait(false);
             (await admin.CallAsync("waffle_cancel_run", new { runId = run }, ct).ConfigureAwait(false)).Good();
             await WaitAsync(admin, run, "cancelled", ct).ConfigureAwait(false);
