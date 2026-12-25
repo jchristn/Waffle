@@ -48,6 +48,12 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
+        /// Whether the rows of the records are stored already, so that the records only bring back what the sink remembers.
+        /// Default false.
+        /// </summary>
+        internal bool IsReplay { get; set; } = false;
+
+        /// <summary>
         /// Store records.
         /// </summary>
         /// <param name="records">Records, parents first.</param>
@@ -68,7 +74,7 @@ namespace Waffle.Server.Core.Runs
             foreach (TelemetryRecord record in records) await rows.AddAsync(record, token).ConfigureAwait(false);
             WriteBatch batch = new WriteBatch();
             rows.AddTo(batch);
-            if (batch.Count > 0)
+            if (batch.Count > 0 && !IsReplay)
             {
                 payloads.AddTo(batch);
                 Lost = !await _Execution.WriteAsync(batch, rows.Kinds, token).ConfigureAwait(false);

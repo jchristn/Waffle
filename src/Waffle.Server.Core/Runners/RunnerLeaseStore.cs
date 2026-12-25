@@ -32,6 +32,7 @@ namespace Waffle.Server.Core.Runners
         private const string _LeaseKind = "runnerLease";
         private const string _MessageKind = "runnerMessage";
         private const string _ClockKind = "runnerClock";
+        private const string _TraceKind = "runnerTrace";
         private const int _MaxText = 2000;
         private static readonly TimeSpan _ClockStep = TimeSpan.FromMilliseconds(1);
         private const int _MaxValues = 20;
@@ -118,7 +119,7 @@ namespace Waffle.Server.Core.Runners
             {
                 if (_Known.TryGetValue(runId, out RunnerLease? known) && known != null && known.Epoch > upTo) return;
                 _Known.Remove(runId);
-                await _Database.ApplyAsync(new WriteBatch().Step(sql => sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0 AND kind IN (@p1, @p2, @p3) AND epoch <= @p4", runId, _LeaseKind, _MessageKind, _ClockKind, upTo)), token).ConfigureAwait(false);
+                await _Database.ApplyAsync(new WriteBatch().Step(sql => sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0 AND kind IN (@p1, @p2, @p3, @p4) AND epoch <= @p5", runId, _LeaseKind, _MessageKind, _ClockKind, _TraceKind, upTo)), token).ConfigureAwait(false);
             }
             finally
             {
@@ -322,6 +323,38 @@ namespace Waffle.Server.Core.Runners
         private static string Cut(string text)
         {
             return text.Length > _MaxText ? text.Substring(0, _MaxText) : text;
+        }
+
+        /// <summary>
+        /// Read how far the trace of a lease is stored.
+        /// </summary>
+        /// <param name="lease">Lease.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Mark. It is at 0 when nothing is stored.</returns>
+        internal async Task<RunnerTraceMark> ReadMarkAsync(RunnerLease lease, CancellationToken token)
+        {
+            Require.NotNull(lease, nameof(lease));
+            RunJournalEntryFilter filter = new RunJournalEntryFilter { ParentId = lease.RunId, Kinds = new List<string> { _TraceKind }, MaxResults = 1000 };
+            EnumerationResult<RunJournalEntry> page = await _Database.RunJournal.EnumerateAsync(TenantScope.For(lease.TenantId), filter, true, token).ConfigureAwait(false);
+            RunJournalEntry? entry = page.Objects.Find(e => e.Epoch == lease.Epoch);
+            return entry == null ? new RunnerTraceMark() : JsonSerializer.Deserialize<RunnerTraceMark>(entry.Document) ?? new RunnerTraceMark();
+        }
+
+        /// <summary>
+        /// Note how far the trace of a lease is stored.
+        /// </summary>
+        /// <param name="execution">Execution that holds the run. When another one took over, nothing is written.</param>
+        /// <param name="lease">Lease.</param>
+        /// <param name="mark">Mark.</param>
+        /// <returns>Task.</returns>
+        internal static async Task WriteMarkAsync(RunExecution execution, RunnerLease lease, RunnerTraceMark mark)
+        {
+            Require.NotNull(execution, nameof(execution));
+            Require.NotNull(lease, nameof(lease));
+            Require.NotNull(mark, nameof(mark));
+            RunJournalEntry entry = new RunJournalEntry { CreatedUtc = lease.OpenedUtc, TenantId = lease.TenantId, RunId = lease.RunId, Epoch = lease.Epoch, Kind = _TraceKind, EntryKey = Number(lease.Epoch), Document = JsonSerializer.Serialize(mark) };
+            WriteBatch batch = new WriteBatch().Step(sql => sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0 AND kind = @p1 AND epoch = @p2", lease.RunId, _TraceKind, lease.Epoch)).AddNew(new List<RunJournalEntry> { entry });
+            await execution.WriteAsync(batch, new List<string>()).ConfigureAwait(false);
         }
 
         private static string? Text(JsonElement item, string name)

@@ -20,8 +20,9 @@ namespace Waffle.Server.Core.Runners
 
     /// <summary>
     /// Makes the trace of a run on a runner from the stored messages of its lease, while they arrive. It only reads what is
-    /// stored and acknowledged, so it can fall behind, stop and start over without losing a record. The rows follow from the
-    /// messages, so reading them again after a restart changes nothing. Not thread safe.
+    /// stored and acknowledged, so it can fall behind, stop and start over without losing a record. After a restart it reads the
+    /// messages again to know what it knew, and writes only what comes after the mark that it left in the journal. The rows
+    /// follow from the messages, so writing some of them again after a crash changes nothing in the end. Not thread safe.
     /// </summary>
     internal sealed class RunnerTrace
     {
@@ -39,6 +40,7 @@ namespace Waffle.Server.Core.Runners
         private long _Position = 0;
         private int _Attempt = 0;
         private int _Unreadable = 0;
+        private RunnerTraceMark? _Mark = null;
 
         /// <summary>
         /// Trace records that could not be read or stored. Default 0.
@@ -77,12 +79,14 @@ namespace Waffle.Server.Core.Runners
         /// <exception cref="ServerException"><c>databaseUnavailable</c>: call it again later. Nothing is lost.</exception>
         internal async Task<bool> StepAsync()
         {
+            _Mark ??= await _Leases.ReadMarkAsync(_Lease, CancellationToken.None).ConfigureAwait(false);
             // Read in this order: a start from the beginning that comes later is found by the next step.
             long first = _Lease.FirstSequence;
             long last = _Lease.LastSequence;
             if (first > _First)
             {
-                await ClearAsync().ConfigureAwait(false);
+                // With a mark after the new start, the rows from before it are gone already.
+                if (_Mark.Position <= first) await ClearAsync().ConfigureAwait(false);
                 _Sink = Restart(first);
             }
             // What could not be stored the last time.
@@ -93,10 +97,18 @@ namespace Waffle.Server.Core.Runners
             {
                 if (message is RunnerTelemetryBatch batch) Take(batch);
                 _Position = message.Sequence;
+                _Sink.IsReplay = message.Sequence <= _Mark.Position;
                 await StoreAsync().ConfigureAwait(false);
+                if (message.Sequence == _Mark.Position) _Unreadable = _Mark.Unreadable;
             }
             // Without messages the run was deleted meanwhile.
             if (messages.Count < 1) _Position = last;
+            else if (_Position > _Mark.Position)
+            {
+                RunnerTraceMark mark = new RunnerTraceMark { Position = _Position, Unreadable = _Unreadable };
+                await RunnerLeaseStore.WriteMarkAsync(_Execution, _Lease, mark).ConfigureAwait(false);
+                _Mark = mark;
+            }
             return _Position < last;
         }
 

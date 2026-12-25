@@ -39,6 +39,7 @@ namespace Test.Shared.Server
             ApiSuite suite = new ApiSuite("ServerRunnerTrace", "Live trace of a runner", kind) { Options = Options };
             suite.Add("Live", "Records become rows while the run is running, with and without content", LiveAsync);
             suite.Add("Restart", "A server that restarts reads the trace again and changes nothing in it", RestartAsync);
+            suite.Add("Again", "Rows that are stored are not written again after a restart, also in a run that started over", AgainAsync);
             suite.Add("Pause", "A paused run keeps its trace, and it grows when the run goes on", PauseAsync);
             suite.Add("GivenUp", "Rows of an attempt that is given up go away, with their content", GivenUpAsync);
             suite.Add("Lost", "Rows of a run that its runner lost go away before it starts over", LostAsync);
@@ -204,6 +205,46 @@ namespace Test.Shared.Server
             CoreAssert.True(done.TelemetryComplete && done.DroppedRecords == 0, "nothing was lost");
             CoreAssert.Equal(All(), await TraceApiTests.CountsAsync(host, run.Id, ct).ConfigureAwait(false), "rows at the end");
             CoreAssert.Equal(turns, Turns(await RowsAsync(host, run.Id, ct).ConfigureAwait(false)), "turns after the trace was read again");
+        }
+
+        private static async Task AgainAsync(ServerHost host, CancellationToken ct)
+        {
+            RunnerCredential made = await RunnerLinkApiTests.EnrollAsync(host, ct).ConfigureAwait(false);
+            RunnerRunOffer offer;
+            Run run;
+            long next;
+            using (RawRunner link = await ConnectAsync(host, made, ct).ConfigureAwait(false))
+            {
+                run = await RunnerLinkApiTests.CreateAsync(host, made.RunnerId, ct).ConfigureAwait(false);
+                offer = await RunnerLinkApiTests.TakeAsync(link, ct).ConfigureAwait(false);
+                next = await SendAsync(link, offer, 1, await RunnerLinkApiTests.TraceRecordsAsync(1).ConfigureAwait(false), ct).ConfigureAwait(false);
+                await UntilRowsAsync(host, run.Id, All(), ct).ConfigureAwait(false);
+                await RunnerLinkApiTests.DeliverAsync(link, RunnerLinkApiTests.State(offer, next++, RunnerRunStateEnum.Running), ct).ConfigureAwait(false);
+                await UntilRowsAsync(host, run.Id, None(), ct).ConfigureAwait(false);
+                List<RunnerRecord> records = await RunnerLinkApiTests.TraceRecordsAsync(2).ConfigureAwait(false);
+                records.Insert(10, new RunnerRecord { Attempt = 2, Sequence = 901, Kind = "telemetry", Data = JsonSerializer.SerializeToElement(new { kind = "Phase", id = "", phase = "Load", status = "Ok" }) });
+                next = await SendAsync(link, offer, next, records, ct).ConfigureAwait(false);
+                await UntilRowsAsync(host, run.Id, All(), ct).ConfigureAwait(false);
+            }
+            // With the link gone, the run waits, and everything that came is stored. A changed row shows whether it is written again.
+            await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.WaitingForRunner, ct).ConfigureAwait(false);
+            Waffle.Server.Core.Database.IDatabase database = host.Server.Services.Database;
+            List<Turn> stored = (await database.Turns.EnumerateAsync(Waffle.Server.Core.Database.TenantScope.All, new TurnFilter { ParentId = run.Id, MaxResults = 1000 }, true, ct).ConfigureAwait(false)).Objects;
+            CoreAssert.True(stored.Count > 0, "there are turns");
+            foreach (Turn turn in stored)
+            {
+                turn.OutputChars = 4242;
+                await database.Turns.UpdateAsync(turn, ct).ConfigureAwait(false);
+            }
+            string before = Turns(await RowsAsync(host, run.Id, ct).ConfigureAwait(false));
+            await host.RestartAsync(ct).ConfigureAwait(false);
+            using RawRunner back = await ConnectAsync(host, made, ct, Held(offer, next - 1)).ConfigureAwait(false);
+            next = await SendAsync(back, offer, next, new RunnerRecord[] { await ReportAsync(true, 2).ConfigureAwait(false) }, ct).ConfigureAwait(false);
+            await RunnerLinkApiTests.DeliverAsync(back, RunnerLinkApiTests.End(offer, next, 2), ct).ConfigureAwait(false);
+            Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            CoreAssert.Equal(before, Turns(await RowsAsync(host, run.Id, ct).ConfigureAwait(false)), "turns");
+            CoreAssert.Equal(All(), await TraceApiTests.CountsAsync(host, run.Id, ct).ConfigureAwait(false), "rows at the end");
+            CoreAssert.True(!done.TelemetryComplete && done.DroppedRecords == 1, "a record that was refused before the restart still counts: " + done.DroppedRecords);
         }
 
         private static string Turns(string rows)
