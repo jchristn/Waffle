@@ -127,6 +127,23 @@ namespace Waffle.Server.Core.Database
         }
 
         /// <summary>
+        /// Delete the conversation, checks and content uses of a trial that ran again. Its requests stay, because they were sent.
+        /// </summary>
+        /// <param name="trialId">Trial.</param>
+        /// <returns>This batch.</returns>
+        public WriteBatch DeleteTrace(string trialId)
+        {
+            Require.NotBlank(trialId, nameof(trialId));
+            foreach (string table in new string[] { "trial_sessions", "turns", "tool_calls", "workspace_commands", "file_changes", "harness_events", "checks", "judge_votes" })
+            {
+                _Steps.Add(sql => sql.ExecuteAsync("DELETE FROM payload_references WHERE owner_id IN (SELECT id FROM " + table + " WHERE trial_id = @p0)", trialId));
+                _Steps.Add(sql => sql.ExecuteAsync("DELETE FROM " + table + " WHERE trial_id = @p0", trialId));
+            }
+            _Steps.Add(sql => sql.ExecuteAsync("UPDATE model_requests SET turn_id = NULL, check_id = NULL WHERE trial_id = @p0", trialId));
+            return this;
+        }
+
+        /// <summary>
         /// Replace the fields of a run that its execution fills in. Fields that users and the scheduler change meanwhile,
         /// such as the name and the state, stay as they are.
         /// </summary>

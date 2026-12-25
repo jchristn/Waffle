@@ -136,7 +136,17 @@ namespace Waffle.Cli.Arguments
         {
             List<OptionDefinition> list = Run();
             list.RemoveAll(o => o.Name == "--journal" || o.Name == "--no-journal" || o.Name == "--dry-run");
+            list.Add(RetryErrors());
             return list;
+        }
+
+        /// <summary>
+        /// The option of resume that run does not have.
+        /// </summary>
+        /// <returns>Definition.</returns>
+        public static OptionDefinition RetryErrors()
+        {
+            return OptionDefinition.Flag("--retry-errors", "Run trials again that ended with an error, for example because the endpoint was away. The extra attempts can raise the scores.");
         }
 
         /// <summary>

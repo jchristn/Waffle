@@ -767,12 +767,13 @@ One evaluation, started here or imported.
 | `maxTokens` | integer | yes | Token limit for the run. |
 | `maxCostUsd` | number | yes | Cost limit for the run in US dollars. |
 | `maxRequests` | integer | yes | Request limit for the run. |
-| `telemetryLevel` | string | yes | `summary`, `standard` or `full`. |
+| `telemetryLevel` | string | yes | `summary`, `standard` or `full`. The setting `runs.telemetryLevel` is the default and the maximum: a request above it is refused with `validationFailed`. When content storage is full, `full` becomes `standard` and the run has a warning. |
 | `captureContent` | boolean | no | Whether prompts, replies and output are kept. |
 | `telemetryComplete` | boolean | no | False when telemetry was lost. |
 | `droppedRecords` | integer | no | Telemetry records lost. |
 | `complete` | boolean | no | Whether every planned trial ran. |
 | `incompleteReason` | string | yes | Why it is incomplete. |
+| `trialsToRepeat` | integer | yes | Only in the answer to `resume`: errored trials that run again, because errors had ended the run. 0 when none do. 0 to 2147483647. |
 | `errorCode` | string | yes | Stable code when it failed. |
 | `errorMessage` | string | yes | Message when it failed. |
 | `warnings` | string[] | no | Warnings, at most 200. |

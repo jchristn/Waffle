@@ -21,7 +21,7 @@ namespace Test.Shared.Server.Docs
 
         private static readonly string[] _Ended = new string[] { "completed", "incomplete", "failed", "cancelled" };
         private static readonly string[] _JobEnded = new string[] { "completed", "failed", "cancelled" };
-        private const string _Sampled = "The server does not record this for its own runs yet, so the list is empty on most servers.";
+        private const string _Rare = "Only runs with a harness, a command or a pack have these, so the list is empty for runs of a model behind an API.";
 
         /// <summary>Description of each folder.</summary>
         public static IReadOnlyDictionary<string, string> Folders { get; } = new Dictionary<string, string>
@@ -323,13 +323,18 @@ namespace Test.Shared.Server.Docs
             string[] names = new string[] { "List model requests|requests|for judging|purpose=judge|\"purpose\": \"subject\"", "List request attempts|attempts|with one status|statusCode=429|\"statusCode\": 200", "List commands|commands|that ran too long|timedOut=true|\"timedOut\": false", "List file changes|file-changes|only created files|operation=created|\"operation\": \"modified\"", "List judge votes|judge-votes|only failed ones|passed=false|\"passed\": true", "List harness events|harness-events|of one trial|trialId={{trialId}}|\"trialId\": \"{{trialId}}\"" };
             foreach (string[] n in names.Select(n => n.Split('|')))
             {
-                foreach (ApiStep s in Pages("Trace", n[0], run + n[1], n[2], n[3], n[4], n[1] == "requests" ? "requestId" : null)) yield return s.Say(_Sampled);
-                if (n[1] == "requests") yield return Step("Trace", "Read a model request", "GET", "/api/v1/requests/{{requestId}}").Need("requestId").Say("Answers 404 on a server without recorded requests.");
+                foreach (ApiStep s in Pages("Trace", n[0], run + n[1], n[2], n[3], n[4], n[1] == "requests" ? "requestId" : null))
+                {
+                    if (n[1] == "commands" || n[1] == "file-changes" || n[1] == "harness-events") s.Say(_Rare);
+                    if (n[1] == "judge-votes") s.Say("Only runs with a judge have votes.");
+                    yield return s;
+                }
+                if (n[1] == "requests") yield return Step("Trace", "Read a model request", "GET", "/api/v1/requests/{{requestId}}").Need("requestId").Say("An imported run has no recorded requests, so the request answers 404 when `runId` is one.");
             }
             foreach (ApiStep s in Pages("Trace/All runs", "Search checks", "/api/v1/telemetry/checks", "only failed ones", "status=failed", "\"dimension\": \"ambiguity\"")) yield return s;
             foreach (ApiStep s in Pages("Trace/All runs", "Search tool calls", "/api/v1/telemetry/tool-calls", "only failed ones", "isError=true", "\"malformed\": false")) yield return s;
-            foreach (ApiStep s in Pages("Trace/All runs", "Search model requests", "/api/v1/telemetry/requests", "of one model", "requestedModel={{modelName}}", "\"purpose\": \"subject\"")) yield return s.Say(_Sampled);
-            foreach (ApiStep s in Pages("Trace/All runs", "Search commands", "/api/v1/telemetry/commands", "of one program", "executable=dotnet", "\"timedOut\": false")) yield return s.Say(_Sampled);
+            foreach (ApiStep s in Pages("Trace/All runs", "Search model requests", "/api/v1/telemetry/requests", "of one model", "requestedModel={{modelName}}", "\"purpose\": \"subject\"")) yield return s;
+            foreach (ApiStep s in Pages("Trace/All runs", "Search commands", "/api/v1/telemetry/commands", "of one program", "executable=dotnet", "\"timedOut\": false")) yield return s.Say(_Rare);
         }
 
         private static IEnumerable<ApiStep> Analysis()

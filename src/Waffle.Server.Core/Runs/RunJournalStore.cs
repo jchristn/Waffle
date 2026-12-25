@@ -6,7 +6,7 @@ namespace Waffle.Server.Core.Runs
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Journaling;
-    using Waffle.Reporting;
+    using Waffle.Server.Core.Database;
     using StoredEntry = Waffle.Server.Core.Models.RunJournalEntry;
 
     /// <summary>
@@ -64,23 +64,31 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
-        /// Read what earlier attempts finished. Trials that ended with an error are left out, so they run again: a run is
-        /// often continued because the endpoint was away.
+        /// Read what earlier attempts finished.
         /// </summary>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Entries, oldest first. Empty when the run has no plan yet.</returns>
         public async Task<List<RunJournalEntry>> ReadAsync(CancellationToken token)
         {
-            List<RunJournalEntry> ret = new List<RunJournalEntry>();
-            bool planned = false;
-            foreach (StoredEntry stored in await _Execution.ReadJournalAsync(token).ConfigureAwait(false))
-            {
-                RunJournalEntry entry = RunJournalJson.Deserialize(stored.Document);
-                if (entry.Kind == RunJournalEntryKindEnum.Trial && entry.Result?.Status == TrialStatusEnum.Error) continue;
-                planned |= entry.Kind == RunJournalEntryKindEnum.Plan;
-                ret.Add(entry);
-            }
-            return planned ? ret : new List<RunJournalEntry>();
+            return Entries(await _Execution.ReadJournalAsync(token).ConfigureAwait(false));
+        }
+
+        /// <summary>
+        /// Read the journal of a run that nobody executes now.
+        /// </summary>
+        /// <param name="database">Database.</param>
+        /// <param name="run">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Entries, oldest first. Empty when the run has no plan yet.</returns>
+        internal static async Task<List<RunJournalEntry>> ReadAsync(IDatabase database, Waffle.Server.Core.Models.Run run, CancellationToken token)
+        {
+            return Entries(await RunExecution.ReadJournalAsync(database, run, token).ConfigureAwait(false));
+        }
+
+        private static List<RunJournalEntry> Entries(List<StoredEntry> stored)
+        {
+            List<RunJournalEntry> ret = stored.ConvertAll(e => RunJournalJson.Deserialize(e.Document));
+            return ret.Exists(e => e.Kind == RunJournalEntryKindEnum.Plan) ? ret : new List<RunJournalEntry>();
         }
     }
 }

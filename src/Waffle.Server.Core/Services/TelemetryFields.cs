@@ -59,7 +59,7 @@ namespace Waffle.Server.Core.Services
             Field("maxTokens", "run", "integer", "tokens", "Token limit for the run.", "none"),
             Field("maxCostUsd", "run", "number", "USD", "Cost limit for the run in US dollars.", "none"),
             Field("maxRequests", "run", "integer", null, "Request limit for the run.", "none"),
-            Field("telemetryLevel", "run", "text", null, "summary, standard or full.", "none"),
+            Field("telemetryLevel", "run", "text", null, "summary, standard or full. The setting runs.telemetryLevel is the default and the maximum: a request above it is refused with validationFailed. When content storage is full, full becomes standard and the run has a warning.", "none"),
             Field("captureContent", "run", "boolean", null, "Whether prompts, replies and output are kept.", "none"),
             Field("telemetryComplete", "run", "boolean", null, "False when telemetry was lost.", "none"),
             Field("droppedRecords", "run", "integer", null, "Telemetry records lost.", "none"),

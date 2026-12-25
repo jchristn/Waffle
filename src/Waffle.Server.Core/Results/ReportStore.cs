@@ -100,18 +100,18 @@ namespace Waffle.Server.Core.Results
             run.ReportPayloadId = await payloads.AddAsync(stripped, "application/json", "report", "run", run.Id, ReportField, token).ConfigureAwait(false);
 
             Dictionary<string, Trial> timed = new Dictionary<string, Trial>();
-            bool traced = false;
+            StoredTrace stored = new StoredTrace();
             if (!create)
             {
                 timed = await TimedAsync(run, token).ConfigureAwait(false);
-                traced = await _Database.TrialSessions.CountAsync(TenantScope.For(run.TenantId), new TrialSessionFilter { ParentId = run.Id }, token).ConfigureAwait(false) > 0;
+                stored = await StoredTrace.ReadAsync(_Database, run, token).ConfigureAwait(false);
                 batch.DeleteChildren<RunDimension>(run.Id).DeleteChildren<RunSubDimension>(run.Id).DeleteChildren<Check>(run.Id).DeleteChildren<Trial>(run.Id).DeleteChildren<RunCase>(run.Id);
             }
             if (create) batch.Add(new List<Run> { run }).Add(run.Labels.Select(l => new RunLabel { TenantId = run.TenantId, RunId = run.Id, Name = l.Key, Value = l.Value }).ToList());
             else batch.UpdateResult(run);
             if (create) batch.Add(Settings(run, report));
             AddDimensions(batch, run, report);
-            await AddCasesAsync(batch, payloads, run, report, timed, !traced, token).ConfigureAwait(false);
+            await AddCasesAsync(batch, payloads, run, report, timed, stored, token).ConfigureAwait(false);
             payloads.AddTo(batch);
             return await _Database.ApplyAsync(batch, token).ConfigureAwait(false);
         }
@@ -290,12 +290,12 @@ namespace Waffle.Server.Core.Results
             return ret;
         }
 
-        private static async Task AddCasesAsync(WriteBatch batch, PayloadBatch payloads, Run run, EvaluationReport report, Dictionary<string, Trial> timed, bool trace, CancellationToken token)
+        private static async Task AddCasesAsync(WriteBatch batch, PayloadBatch payloads, Run run, EvaluationReport report, Dictionary<string, Trial> timed, StoredTrace stored, CancellationToken token)
         {
             List<RunCase> cases = new List<RunCase>();
             List<Trial> trials = new List<Trial>();
             List<Check> checks = new List<Check>();
-            TranscriptRows rows = new TranscriptRows(run, payloads);
+            TranscriptRows rows = new TranscriptRows(run, payloads, stored);
             foreach (CaseResult c in report.Cases)
             {
                 RunCase row = new RunCase
@@ -336,42 +336,65 @@ namespace Waffle.Server.Core.Results
                     for (int i = 0; i < t.Checks.Count; i++)
                     {
                         CheckResult k = t.Checks[i];
+                        // What was expected and observed, and how long it took, is only in the telemetry.
+                        Check? before = stored.TakeCheck(id, k.Id);
                         checks.Add(new Check
                         {
-                            Id = ResultIds.Check(id, k.Id, i), TenantId = run.TenantId, RunId = run.Id, Position = checks.Count, TrialId = id, CaseId = row.Id, Template = c.Template, Dimension = c.Dimension, SubDimension = c.SubDimension,
+                            Id = before?.Id ?? ResultIds.Check(id, k.Id, i), Expected = before?.Expected, Observed = before?.Observed, DurationMs = before?.DurationMs, TenantId = run.TenantId, RunId = run.Id, Position = checks.Count, TrialId = id, CaseId = row.Id, Template = c.Template, Dimension = c.Dimension, SubDimension = c.SubDimension,
                             CheckKey = String.IsNullOrWhiteSpace(k.Id) ? "check" + (i + 1) : k.Id, Status = Lower(k.Status.ToString()), Grader = k.GradedBy, Judged = k.Judged, Required = k.Required, GroupName = k.Group, Confidence = k.Confidence, Answered = k.Answered, Evidence = k.Evidence
                         });
                     }
-                    if (trace && transcript != null) await rows.AddAsync(id, transcript.Transcript, token).ConfigureAwait(false);
+                    if (transcript != null) await rows.AddAsync(id, transcript.Transcript, token).ConfigureAwait(false);
                 }
             }
-            batch.Add(cases).Add(trials).Add(checks);
+            // First, because it removes the checks of trials that ran again.
             rows.AddTo(batch);
+            batch.Add(cases).Add(trials).Add(checks);
         }
 
         private sealed class TranscriptRows
         {
             private readonly Run _Run;
             private readonly PayloadBatch _Payloads;
+            private readonly StoredTrace _Stored;
+            private readonly List<string> _Replaced = new List<string>();
+            private readonly List<TrialSession> _KnownSessions = new List<TrialSession>();
+            private readonly List<FileChange> _KnownFiles = new List<FileChange>();
             private readonly List<TrialSession> _Sessions = new List<TrialSession>();
             private readonly List<Turn> _Turns = new List<Turn>();
             private readonly List<ToolCallRecord> _Calls = new List<ToolCallRecord>();
             private readonly List<WorkspaceCommand> _Commands = new List<WorkspaceCommand>();
             private readonly List<FileChange> _Files = new List<FileChange>();
 
-            internal TranscriptRows(Run run, PayloadBatch payloads)
+            internal TranscriptRows(Run run, PayloadBatch payloads, StoredTrace stored)
             {
+                _Stored = Require.NotNull(stored, nameof(stored));
                 _Run = Require.NotNull(run, nameof(run));
                 _Payloads = Require.NotNull(payloads, nameof(payloads));
             }
 
             internal void AddTo(WriteBatch batch)
             {
-                Require.NotNull(batch, nameof(batch)).Add(_Sessions).Add(_Turns).Add(_Calls).Add(_Commands).Add(_Files);
+                Require.NotNull(batch, nameof(batch));
+                foreach (string trial in _Replaced) batch.DeleteTrace(trial);
+                batch.Save(_KnownSessions).Save(_KnownFiles).Add(_Sessions).Add(_Turns).Add(_Calls).Add(_Commands).Add(_Files);
             }
 
             internal async Task AddAsync(string trialId, TrialTranscript transcript, CancellationToken token)
             {
+                IReadOnlyList<TrialSession> known = _Stored.SessionsOf(trialId);
+                if (known.Count > 0)
+                {
+                    List<string> payloads = transcript.Sessions.ConvertAll(s => _Payloads.IdOfText(ServerJson.Serialize(s)));
+                    // The same conversation as after the last attempt of the run.
+                    if (known.Count == payloads.Count && known.All(s => s.TranscriptPayloadId != null && payloads[Math.Min(s.SessionIndex, payloads.Count - 1)] == s.TranscriptPayloadId)) return;
+                    if (known.All(s => s.TranscriptPayloadId == null))
+                    {
+                        await MergeAsync(trialId, known, transcript, token).ConfigureAwait(false);
+                        return;
+                    }
+                    _Replaced.Add(trialId);
+                }
                 Dictionary<string, int> seen = new Dictionary<string, int>();
                 int calls = 0;
                 int commands = 0;
@@ -413,6 +436,28 @@ namespace Waffle.Server.Core.Results
                         _Commands.Add(new WorkspaceCommand { TenantId = _Run.TenantId, RunId = _Run.Id, TrialId = trialId, Position = commands++, Executable = parts[0], Arguments = parts.Skip(1).ToList() });
                     }
                     files = await AddFilesAsync(trialId, session.Id, s, files, token).ConfigureAwait(false);
+                }
+            }
+
+            // The telemetry has the rows with their timing. The transcript adds the conversation and the text of the files.
+            private async Task MergeAsync(string trialId, IReadOnlyList<TrialSession> known, TrialTranscript transcript, CancellationToken token)
+            {
+                foreach (TrialSession session in known.Where(s => s.SessionIndex < transcript.Sessions.Count))
+                {
+                    SessionTranscript s = transcript.Sessions[session.SessionIndex];
+                    session.MessageCount = s.Messages.Count;
+                    session.TurnCount = s.TurnResponses.Count;
+                    session.ToolCallCount = s.ToolCalls.Count;
+                    session.MalformedCalls = s.MalformedCalls;
+                    session.IterationLimitReached = s.IterationLimitReached;
+                    session.TranscriptPayloadId = await _Payloads.AddAsync(ServerJson.Serialize(s), "application/json", "content", "trialSession", session.Id, "transcript", token).ConfigureAwait(false);
+                    _KnownSessions.Add(session);
+                    foreach (FileChange file in _Stored.FilesOf(trialId).Where(f => f.SessionId == session.Id))
+                    {
+                        file.BeforePayloadId = await _Payloads.AddAsync(s.FilesBefore?.GetValueOrDefault(file.Path), "text/plain", "content", "fileChange", file.Id, "before", token).ConfigureAwait(false);
+                        file.AfterPayloadId = file.Operation == "deleted" ? null : await _Payloads.AddAsync(s.FilesAfter?.GetValueOrDefault(file.Path), "text/plain", "content", "fileChange", file.Id, "after", token).ConfigureAwait(false);
+                        _KnownFiles.Add(file);
+                    }
                 }
             }
 

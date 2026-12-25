@@ -4,6 +4,8 @@ namespace Test.Shared.Server.Support
     using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Security.Cryptography;
+    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.KnownFlaw;
@@ -57,6 +59,9 @@ namespace Test.Shared.Server.Support
         /// <summary>Whether every request fails. Default false.</summary>
         public bool Broken { get; set; } = false;
 
+        /// <summary>Whether requests about one case in five always fail. The same cases fail every time. Default false.</summary>
+        public bool FailsSome { get; set; } = false;
+
         /// <summary>Milliseconds each answer takes. Default 0. Not negative.</summary>
         public int DelayMs
         {
@@ -107,6 +112,7 @@ namespace Test.Shared.Server.Support
                 }
                 Interlocked.Increment(ref _Count);
                 Seen.Enqueue(stub.RawBody);
+                if (FailsSome && SHA256.HashData(Encoding.UTF8.GetBytes(stub.LastUserText))[0] % 5 == 0) return new StubReply { StatusCode = 500, RawBody = "{\"error\":{\"message\":\"broken\"}}" };
                 SubjectRequest request = new SubjectRequest { System = stub.System, Messages = stub.Messages, Tools = stub.Tools };
                 SubjectResponse reply = _Oracle.Model.Respond(request, _Oracle.Find(request));
                 return new StubReply { Content = reply.Content, ToolCalls = reply.ToolCalls, Usage = usage, ServedModel = "served" };

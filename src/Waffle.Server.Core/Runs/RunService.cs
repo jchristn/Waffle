@@ -98,6 +98,7 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
             EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
+            Level(draft, false);
             RunPlanResponse ret = new RunPlanResponse
             {
                 Selection = plan.Dimensions,
@@ -260,9 +261,11 @@ namespace Waffle.Server.Core.Runs
             Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
             if (run.Source == RunSourceEnum.Import) throw Wrong(run, "An imported run cannot be continued.");
             if (!RunStates.Resumable.Contains(run.State)) throw Wrong(run, "Only a paused, incomplete, failed or cancelled run can be continued.");
+            int repeat = run.IncompleteReason == null ? 0 : ServerRunExecutor.TrialsToRepeat(await RunJournalStore.ReadAsync(_Database, run, token).ConfigureAwait(false));
             RunExecutorOption option = await _Router.ChooseAsync(await _Scheduler.WorkAsync(run, token).ConfigureAwait(false), token).ConfigureAwait(false);
             if (await _Database.Runs.TransitionAsync(id, RunStates.Resumable, Start(option), false, token).ConfigureAwait(false) == null) throw Wrong(await ReadAsync(caller, id, token).ConfigureAwait(false), "The run is already on its way.");
-            Run ret = await ChangedAsync(caller, id, "runResumed", "run.stateChanged", token).ConfigureAwait(false);
+            Run ret = await ChangedAsync(caller, id, "runResumed", "run.stateChanged", token, repeat > 0 ? "repeats " + repeat + " errored trials" : null).ConfigureAwait(false);
+            ret.TrialsToRepeat = repeat;
             _Scheduler.Wake();
             return ret;
         }
@@ -312,8 +315,12 @@ namespace Waffle.Server.Core.Runs
             ResolvedSettings resolved = RunProfileResolver.Resolve(draft.Profile, draft.Settings, RunStepEnum.Behavior, null);
             // The evaluator's own default says nothing about this server, so the level of the server counts instead.
             string wanted = resolved.Origins["telemetryLevel"].Rank() < 1 ? _Settings.Runs.TelemetryLevel : resolved.Values.TelemetryLevel ?? _Settings.Runs.TelemetryLevel;
-            int most = Math.Min(levels.IndexOf(_Settings.Runs.TelemetryLevel), full ? 1 : 2);
-            return levels[Math.Min(levels.IndexOf(wanted), most)];
+            if (levels.IndexOf(wanted) > levels.IndexOf(_Settings.Runs.TelemetryLevel))
+            {
+                string field = draft.Settings?.TelemetryLevel != null ? "settings" : draft.Request.ProfileId != null ? "profileId" : "profile";
+                throw ServerException.Invalid(field, "outOfRange", "The telemetry level " + wanted + " is above " + _Settings.Runs.TelemetryLevel + ", the highest this server allows.");
+            }
+            return full && wanted == "full" ? "standard" : wanted;
         }
 
         private static RunSettings Behavior(RunDraft draft)
@@ -321,11 +328,11 @@ namespace Waffle.Server.Core.Runs
             return RunProfileResolver.Resolve(draft.Profile, draft.Settings, RunStepEnum.Behavior, null).Values;
         }
 
-        private async Task<Run> ChangedAsync(Caller caller, string id, string audit, string type, CancellationToken token)
+        private async Task<Run> ChangedAsync(Caller caller, string id, string audit, string type, CancellationToken token, string? reason = null)
         {
             Run ret = await ReadAsync(caller, id, token).ConfigureAwait(false);
             _Events.Publish(type, ret.TenantId, id, ret);
-            await _Audit.RecordAsync(caller, audit, "run", id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, audit, "run", id, reason, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 

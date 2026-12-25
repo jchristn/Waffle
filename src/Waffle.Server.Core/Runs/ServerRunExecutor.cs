@@ -17,6 +17,7 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Server.Core.Services;
     using Waffle.Server.Core.Settings;
     using Waffle.Subjects;
+    using RunJournalEntry = Waffle.Journaling.RunJournalEntry;
 
     /// <summary>
     /// Runs evaluations of API subjects inside the server.
@@ -126,6 +127,18 @@ namespace Waffle.Server.Core.Runs
             foreach (CheckResult check in trial.Checks) check.Evidence = null;
         }
 
+        /// <summary>
+        /// Trials that run again when a user continues an incomplete run.
+        /// </summary>
+        /// <param name="entries">Journal.</param>
+        /// <returns>Trials that ended with an error if errors ended the run, or 0.</returns>
+        internal static int TrialsToRepeat(IReadOnlyList<RunJournalEntry> entries)
+        {
+            if (Require.NotNull(entries, nameof(entries)).Count < 1) return 0;
+            RunJournalSummary summary = new RunJournalSummary(entries);
+            return summary.EndedByErrors ? summary.RepeatableTrials : 0;
+        }
+
         private async Task<RunOutcome> EvaluateAsync(RunExecution execution, EvaluationRequest request, CancellationToken token)
         {
             Run run = execution.Run;
@@ -143,12 +156,15 @@ namespace Waffle.Server.Core.Runs
             evaluator.Events.TrialStarted = e => gate.BeginTrial();
             evaluator.Events.Retry = e => events.Add("retry", "warning", run.CaptureContent ? e.Message : "A request was sent again.");
             evaluator.Events.Error = e => events.Add("error", "error", e.CaseId + " trial " + e.Trial + (run.CaptureContent ? ": " + e.Message : ""));
-            // TELEMETRY: set request.Telemetry and request.TelemetrySink = new ServerTelemetrySink(execution) here.
+            // TELEMETRY: set request.TelemetrySink = new ServerTelemetrySink(execution) and request.Telemetry (level, captureContent and transcripts of the run; Part = run.Epoch - 1) here.
             EvaluatorProgress progress = new EvaluatorProgress(execution, gate.EndTrial);
             try
             {
-                bool resumed = (await journal.ReadAsync(token).ConfigureAwait(false)).Count > 0;
-                events.Add(resumed ? "resumed" : "state", "info", resumed ? "The run continues from its journal." : "The run started.");
+                List<RunJournalEntry> entries = await journal.ReadAsync(token).ConfigureAwait(false);
+                bool resumed = entries.Count > 0;
+                int repeat = execution.ContinuesIncomplete ? TrialsToRepeat(entries) : 0;
+                request.RetryErroredTrials = repeat > 0;
+                events.Add(resumed ? "resumed" : "state", "info", repeat > 0 ? "The run continues from its journal and repeats " + repeat + " trials that had ended with an error." : resumed ? "The run continues from its journal." : "The run started.");
                 if (!resumed) request.Journal = journal;
                 EvaluationReport report = resumed
                     ? await evaluator.ResumeAsync(request, journal, progress, stop.Token).ConfigureAwait(false)

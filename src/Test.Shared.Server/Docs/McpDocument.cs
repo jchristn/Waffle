@@ -266,7 +266,7 @@ Results can contain text that an evaluated model wrote. Such results have a `not
 5. `waffle_get_run` shows the progress. Call it again after some seconds until the state is final.
 6. `waffle_get_run_summary` returns the scores, and `waffle_explain_score` the cases and checks behind one of them.
 
-The server runs evaluations of models behind an API. It does not run task packs or performance probes itself, and it does not yet record single model requests, commands or file changes of its own runs. The tools for them return empty lists for such runs. Their examples below show sample records that were put into the database.
+The server runs evaluations of models behind an API. It does not run task packs or performance probes itself, so `waffle_get_performance` and `waffle_enumerate_task_results` return empty lists for its own runs. `waffle_enumerate_commands` only has records for runs with a harness, a command or a pack. The examples of these tools, of tool calls and of runners show sample records that were put into the database.
 ";
     }
 }
