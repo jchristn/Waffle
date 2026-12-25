@@ -113,7 +113,9 @@ docker/start.sh --postgres
 
 On Windows, run `docker\start.bat --postgres`. The script changes the two settings in `docker/.env`, so later starts need
 no option. Data does not move between databases. To take a report with you, export it from its run page and import it
-again. To go back, set `WAFFLE_DATABASE_TYPE=sqlite` and empty `COMPOSE_PROFILES`; the SQLite data is still there.
+again. To go back, set
+`WAFFLE_DATABASE_TYPE=sqlite`, empty `COMPOSE_PROFILES` and start again; the SQLite data is still there. The PostgreSQL
+container keeps running until you stop it with `docker compose stop postgres` in the folder `docker`.
 
 ## Update
 
