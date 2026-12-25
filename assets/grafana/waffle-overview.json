@@ -1143,7 +1143,8 @@
             "stacking": {
               "mode": "none"
             }
-          }
+          },
+          "noValue": "No server errors"
         },
         "overrides": [
           {
