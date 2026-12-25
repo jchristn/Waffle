@@ -27,10 +27,32 @@ namespace Waffle.Execution
         /// <param name="warnings">Grader failures are appended here; the affected checks are NotGraded.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Check results.</returns>
-        public static async Task<List<CheckResult>> GradeAsync(CaseInstance testCase, TrialTranscript transcript, GraderRegistry graders, CheckerRegistry checkers, PhraseBook phrases, IJudge? judge, List<string> warnings, CancellationToken token)
+        public static Task<List<CheckResult>> GradeAsync(CaseInstance testCase, TrialTranscript transcript, GraderRegistry graders, CheckerRegistry checkers, PhraseBook phrases, IJudge? judge, List<string> warnings, CancellationToken token)
+        {
+            return GradeWithPanelAsync(testCase, transcript, graders, checkers, phrases, new JudgePanel { Judge = judge }, warnings, token);
+        }
+
+        /// <summary>
+        /// Grade a transcript with a judge panel.
+        /// </summary>
+        /// <param name="testCase">Case. Not null.</param>
+        /// <param name="transcript">Transcript. Not null.</param>
+        /// <param name="graders">Graders. Not null.</param>
+        /// <param name="checkers">Checkers. Not null.</param>
+        /// <param name="phrases">Phrase lists. Not null.</param>
+        /// <param name="panel">Judge, votes and policy. Not null.</param>
+        /// <param name="warnings">Receives grader problems. Not null.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Check results.</returns>
+        public static async Task<List<CheckResult>> GradeWithPanelAsync(CaseInstance testCase, TrialTranscript transcript, GraderRegistry graders, CheckerRegistry checkers, PhraseBook phrases, JudgePanel panel, List<string> warnings, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(testCase);
             ArgumentNullException.ThrowIfNull(transcript);
+            ArgumentNullException.ThrowIfNull(graders);
+            ArgumentNullException.ThrowIfNull(checkers);
+            ArgumentNullException.ThrowIfNull(phrases);
+            ArgumentNullException.ThrowIfNull(panel);
+            ArgumentNullException.ThrowIfNull(warnings);
             List<CheckResult> results = new List<CheckResult>();
             foreach (GraderSpec spec in testCase.Graders)
             {
@@ -42,7 +64,7 @@ namespace Waffle.Execution
                     results.AddRange(spec.Checks.Select(c => NotGraded(c, spec.Type, "unknown grader type")));
                     continue;
                 }
-                GradingContext ctx = new GradingContext { Case = testCase, Spec = spec, Transcript = transcript, Phrases = phrases, Checkers = checkers, Judge = judge };
+                GradingContext ctx = new GradingContext { Case = testCase, Spec = spec, Transcript = transcript, Phrases = phrases, Checkers = checkers, Judge = panel.Judge, Panel = panel };
                 try
                 {
                     List<CheckResult> r = await grader.GradeAsync(ctx, token).ConfigureAwait(false);
@@ -67,6 +89,19 @@ namespace Waffle.Execution
             List<CheckResult> graded = checks.Where(c => c.Required && c.Status != CheckStatusEnum.NotGraded).ToList();
             if (graded.Count < 1) return 0;
             return (double)graded.Count(c => c.Status == CheckStatusEnum.Passed) / graded.Count;
+        }
+
+        /// <summary>
+        /// The checks of a trial that ran out of time and counts as failed.
+        /// </summary>
+        /// <param name="testCase">Case. Not null.</param>
+        /// <param name="evidence">Evidence for each check. Not null.</param>
+        /// <returns>Every check of the case, failed.</returns>
+        public static List<CheckResult> FailAll(CaseInstance testCase, string evidence)
+        {
+            ArgumentNullException.ThrowIfNull(testCase);
+            ArgumentNullException.ThrowIfNull(evidence);
+            return testCase.Graders.SelectMany(g => g.Checks.Select(c => new CheckResult { Id = c.Id, Status = CheckStatusEnum.Failed, GradedBy = g.Type, Evidence = evidence, Required = c.Required, Group = c.Group })).ToList();
         }
 
         private static CheckResult NotGraded(CheckSpec spec, string type, string evidence)

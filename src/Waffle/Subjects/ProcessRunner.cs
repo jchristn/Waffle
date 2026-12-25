@@ -15,6 +15,17 @@ namespace Waffle.Subjects
     /// </summary>
     public static class ProcessRunner
     {
+        private static readonly AsyncLocal<IProcessObserver?> _Observer = new AsyncLocal<IProcessObserver?>();
+
+        /// <summary>
+        /// Learns about the processes started in the current asynchronous flow and what it calls, or null.
+        /// </summary>
+        public static IProcessObserver? Observer
+        {
+            get { return _Observer.Value; }
+            set { _Observer.Value = value; }
+        }
+
         /// <summary>
         /// Run a process to completion.
         /// </summary>
@@ -49,6 +60,7 @@ namespace Waffle.Subjects
                 {
                     throw new SubjectException("Could not start '" + startInfo.FileName + "': " + ex.Message, ex);
                 }
+                using ProcessWatch watch = new ProcessWatch(process, Observer);
 
                 Task<string> stdout = process.StandardOutput.ReadToEndAsync();
                 Task<string> stderr = process.StandardError.ReadToEndAsync();

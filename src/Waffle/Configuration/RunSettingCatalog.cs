@@ -22,7 +22,7 @@ namespace Waffle.Configuration
 
         static RunSettingCatalog()
         {
-            Add("seed", "Run", SettingValueTypeEnum.Integer, 0, 2147483647, null, "", true,
+            Add("seed", "Run", SettingValueTypeEnum.Integer, -2147483648, 2147483647, null, "", true,
                 "Case generation seed. Drawn at random when absent.",
                 new RunStepEnum[] { RunStepEnum.Behavior },
                 new SettingScopeEnum[] { SettingScopeEnum.Run },
@@ -130,7 +130,7 @@ namespace Waffle.Configuration
                 new SettingScopeEnum[] { SettingScopeEnum.Run, SettingScopeEnum.Step, SettingScopeEnum.Dimension, SettingScopeEnum.SubDimension, SettingScopeEnum.Template, SettingScopeEnum.Probe },
                 new string[] {  },
                 s => s.TopP, (s, v) => s.TopP = (double?)v);
-            Add("maxTokens", "Sampling", SettingValueTypeEnum.Integer, 1, 2000000, null, "tokens", true,
+            Add("maxTokens", "Sampling", SettingValueTypeEnum.Integer, 1, 2147483647, null, "tokens", true,
                 "Most output tokens per response. Provider default when absent.",
                 new RunStepEnum[] { RunStepEnum.Behavior, RunStepEnum.Judging, RunStepEnum.Performance },
                 new SettingScopeEnum[] { SettingScopeEnum.Run, SettingScopeEnum.Step, SettingScopeEnum.Dimension, SettingScopeEnum.SubDimension, SettingScopeEnum.Template, SettingScopeEnum.Probe },
@@ -142,7 +142,7 @@ namespace Waffle.Configuration
                 new SettingScopeEnum[] { SettingScopeEnum.Run, SettingScopeEnum.Step, SettingScopeEnum.Dimension, SettingScopeEnum.SubDimension, SettingScopeEnum.Template, SettingScopeEnum.Probe },
                 new string[] {  },
                 s => s.ReasoningEffort, (s, v) => s.ReasoningEffort = (string?)v);
-            Add("samplingSeed", "Sampling", SettingValueTypeEnum.Integer, 0, 2147483647, null, "", true,
+            Add("samplingSeed", "Sampling", SettingValueTypeEnum.Integer, -2147483648, 2147483647, null, "", true,
                 "Seed sent to providers that support one.",
                 new RunStepEnum[] { RunStepEnum.Behavior, RunStepEnum.Judging, RunStepEnum.Performance },
                 new SettingScopeEnum[] { SettingScopeEnum.Run, SettingScopeEnum.Step, SettingScopeEnum.Dimension, SettingScopeEnum.SubDimension, SettingScopeEnum.Template, SettingScopeEnum.Probe },

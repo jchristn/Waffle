@@ -142,6 +142,25 @@ namespace Waffle
             return value == null ? null : Setting(value.Value, min, max, name);
         }
 
+        internal static string Text(string? value, [CallerMemberName] string name = "")
+        {
+            if (String.IsNullOrWhiteSpace(value)) throw new WaffleConfigurationException(name + " must not be empty.");
+            return value;
+        }
+
+        internal static T Known<T>(T value, [CallerMemberName] string name = "") where T : struct, Enum
+        {
+            if (!Enum.IsDefined(value)) throw new WaffleConfigurationException(name + " has the unknown value " + value + ".");
+            return value;
+        }
+
+        internal static List<string> Words(List<string>? value, int min, [CallerMemberName] string name = "")
+        {
+            if (value == null || value.Count < min) throw new WaffleConfigurationException(name + " needs at least " + min.ToString(CultureInfo.InvariantCulture) + " entries.");
+            foreach (string word in value) if (String.IsNullOrWhiteSpace(word)) throw new WaffleConfigurationException(name + " must not contain an empty entry.");
+            return new List<string>(value);
+        }
+
         private static WaffleConfigurationException Invalid(string name, IFormattable value, IFormattable min, IFormattable max)
         {
             CultureInfo c = CultureInfo.InvariantCulture;

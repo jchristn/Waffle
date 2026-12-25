@@ -1,0 +1,187 @@
+# Runner
+
+`waffle runner` connects a computer to a Waffle server, so that the server can run evaluations there. Use one when:
+
+- the model is on a network that the server cannot reach, or only on that computer;
+- you evaluate an agent harness or a local command, which the server does not run itself;
+- an API key must stay on that computer;
+- you want latency measured from a particular place.
+
+The runner opens the connection to the server, so it works behind NAT and needs no open port. The owner of the computer
+decides what the server may ask for. The messages are described in [RUNNER_PROTOCOL.md](RUNNER_PROTOCOL.md).
+
+## Quick start
+
+1. On the server, add a runner and copy its one-time token.
+2. On the computer, enroll it:
+
+   ```sh
+   waffle runner enroll --server https://waffle.example.com --token <one-time token>
+   ```
+
+3. Allow what the server may use. API endpoints are allowed from the start, everything else is not:
+
+   ```sh
+   waffle runner allow harness claude-code
+   ```
+
+4. Start it, or install it as a service:
+
+   ```sh
+   waffle runner run
+   waffle runner install-service
+   ```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `runner enroll --server <url> --token <token>` | Exchanges the one-time token for a credential of this runner. |
+| `runner run [--labels a,b] [--max-runs n] [--log-file <file>]` | Connects and works until stopped with Ctrl+C or SIGTERM. |
+| `runner status [--json]` | Shows the enrollment, link, runs and policy. It reads local files and does not contact the server. Exit code 1 when not enrolled. |
+| `runner allow harness\|command\|pack\|key\|endpoint <name>` | Allows something. |
+| `runner deny harness\|command\|pack\|key\|endpoint <name>` | Takes it back. |
+| `runner install-service [--dry-run]` | Starts the runner in the background, now and at each login. |
+| `runner uninstall-service [--dry-run]` | Stops and removes the service. |
+
+Options of `enroll`:
+
+- `--token` can be left out when `WAFFLE_RUNNER_TOKEN` is set, which keeps the token out of the shell history.
+- `--name` is the name shown on the server. The default is the computer name.
+- `--labels gpu,office` helps the server to choose a runner.
+- `--replace` enrolls a computer again. Unfinished runs of the earlier enrollment stay on disk but are not delivered.
+- `--allow-insecure` permits `http` to another computer. The credential and all results then travel unprotected.
+  Without it, `http` works for `localhost` only.
+
+Every command accepts `--runner-dir <dir>` to use another folder, for example to run two runners on one computer.
+
+## What the server may do
+
+Changes apply to the next offer, without a restart. A connected runner tells the server about them within 15 seconds.
+Runs that already started are not stopped. When the server asks for something that is not allowed, the refusal shows
+the command that would allow it.
+
+### Endpoints
+
+Every API endpoint is allowed at first. To allow only some hosts:
+
+```sh
+waffle runner deny endpoint '*'
+waffle runner allow endpoint api.openai.com
+waffle runner allow endpoint 192.168.1.20:8000
+waffle runner allow endpoint '*.example.com'
+```
+
+With `*`, the server can send requests to any host that this computer can reach, including your local network. Restrict
+the list if you do not trust everyone who can start runs on the server. Link-local addresses such as
+`169.254.169.254`, where cloud providers keep credentials, are never contacted.
+
+### Keys
+
+A subject on the server can name a key as `env:OPENAI_API_KEY`. The runner looks it up on this computer, and the value
+is never sent to the Waffle server. You allow each key for the hosts that may receive it:
+
+```sh
+waffle runner allow key OPENAI_API_KEY --host api.openai.com
+```
+
+Without the host rule, the server could send your key to any address. Keys come from the environment of the runner, or
+from `keys.env` in the runner folder with one `NAME=value` per line. The file must be readable by you only
+(`chmod 600`). A service does not see the variables of your shell, so use `keys.env` there.
+
+A key that is stored on the server arrives with the offer. The runner keeps it in memory and never writes it to disk. If
+the runner restarts during such a run, the run waits until the server sends the offer again.
+
+### Harnesses
+
+```sh
+waffle runner allow harness claude-code
+waffle runner allow harness codex --harness-path /opt/codex --harness-clean-env --harness-env OPENAI_API_KEY=CODEX_KEY
+```
+
+The options are those of `waffle run`. The server chooses the harness by name and the model. It cannot set the program,
+its arguments or its environment. A harness runs with your account in a temporary folder, but nothing stops it from
+reading other files you can read. Use a separate account or a virtual machine if that matters.
+
+### Commands
+
+```sh
+waffle runner allow command my-model --command ./generate.sh --command-arg --quiet
+```
+
+The server sees the name `my-model` and can use it as a subject. The protocol has no field for a command line.
+
+### Task packs
+
+```sh
+waffle runner allow pack ./packs/python
+```
+
+A pack is allowed by the hash of its content. After any change it must be allowed again. This version can approve packs
+but cannot run them yet.
+
+### Limits
+
+Limits are in `runner.json` in the runner folder. The server can ask for less but not for more.
+
+| Setting | Default | Range | Meaning |
+|---|---|---|---|
+| `maxRuns` | 1 | 1 to 64 | Runs at a time. |
+| `maxConcurrency` | 4 | 1 to 64 | Trials at a time in one run. |
+| `maxRequests` | 16 | 1 to 1024 | Requests at a time over all runs. |
+| `maxRunMinutes` | 1440 | 1 to 10080 | Longest run. A longer one ends as incomplete with what it has. |
+| `maxAttempts` | 10 | 1 to 1000 | How often a run is started again after the runner stopped. |
+| `maxTelemetryLevel` | `full` | `summary`, `standard`, `full` | Most detail that is sent. `summary` sends the report only. |
+| `maxSpoolBytes` | 2 GiB | 16 MiB to 1 TiB | Disk space for unsent results. |
+| `labels` | none | 64 labels | Labels shown to the server. |
+
+A misspelled setting makes the file invalid. The runner then allows nothing until it is repaired, and says so in its log.
+
+## When something goes wrong
+
+| Event | What happens |
+|---|---|
+| The server or network is away | The run goes on. Results are kept on disk and sent when the server is back. The runner tries again every 3 seconds. |
+| The runner stops or crashes | Unfinished runs start again at the next start. This version starts them from the beginning, which repeats their requests and their cost. |
+| The server refuses the credential | The runner waits 10 seconds, then longer each time, up to 5 minutes. Runs go on. |
+| An administrator revokes the runner | Its runs are cancelled. Enroll again to use it. |
+| The disk space for unsent results runs low | Prompts and replies are dropped first, then other details. The report comes last. The server shows that the details are incomplete. |
+| The clocks differ by more than 5 minutes | The log says so. Nothing depends on it, but times will not line up. |
+
+`waffle runner status` shows the last problem.
+
+## Files
+
+The runner folder is `runner` in the configuration folder (`~/.config/waffle/runner`, or `WAFFLE_CONFIG_DIR`). On
+macOS and Linux, only its owner can read it.
+
+| File | Content |
+|---|---|
+| `credential.json` | The credential of this runner. Treat it like a password. |
+| `runner.json` | The policy and limits. |
+| `keys.env` | Optional keys. You create it. |
+| `runs/` | Accepted runs and results that the server has not confirmed. |
+| `finished.json` | Leases that ended, so that none is run twice. |
+| `status.json` | The last status, for `waffle runner status`. |
+| `processes.json` | Programs that runs started, so that they can be stopped after a crash. |
+| `runner.lock` | Held while a runner uses the folder. |
+| `runner.log` | Log of the service on macOS and Windows. |
+
+Known key values are replaced with `***` in messages, results and logs.
+
+## Service
+
+`install-service` needs no administrator rights and installs for the current user only.
+
+| System | What is installed | Log |
+|---|---|---|
+| macOS | launchd agent `~/Library/LaunchAgents/eval.waffle.runner.plist` | `runner.log` in the runner folder |
+| Linux | systemd user unit `~/.config/systemd/user/waffle-runner.service` | `journalctl --user -u waffle-runner` |
+| Windows | scheduled task `WaffleRunner` at logon | `runner.log` in the runner folder |
+
+- The service starts at login. On Linux, `loginctl enable-linger` keeps it running while nobody is logged in.
+- On Windows, the task runs in a console window, because running without one needs administrator rights.
+- `PATH` and `DOTNET_ROOT` are copied into the service file on macOS and Linux, so that harnesses are found. Nothing else
+  of your environment is copied. Install the service again after you change `PATH`.
+- `--dry-run` shows the file without installing it.
+- `uninstall-service` keeps the enrollment, the policy and unsent results.

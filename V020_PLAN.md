@@ -2,7 +2,7 @@
 
 Waffle 0.1.0 is a library and a command line tool that scores how a model or agent behaves. Version 0.2.0 (alpha) adds the evaluation capabilities that today exist only in Armada, a run configuration that reaches every step, telemetry for every request and check, and a server with a dashboard, a REST API and an MCP API.
 
-Status: phases 0 to 2 in progress on `feature/v0.2.0`. Baseline: commit `778e224`, `Waffle.Eval` 0.1.0 on NuGet.org.
+Status: phases 0 to 7 in progress on `feature/v0.2.0`, in parallel. Work that is not merged into that branch has no checked box. Phase 8 starts when the server is merged. Baseline: commit `778e224`, `Waffle.Eval` 0.1.0 on NuGet.org.
 
 ## Contents
 
@@ -211,7 +211,7 @@ The narrowest matching scope wins: template, sub-dimension, dimension, step, run
 | Capture | `telemetryLevel`, `captureContent`, `streaming` | all |
 | Scoring | the existing `ScoringSettings` | run |
 
-`onTrialTimeout` is `error` by default, which keeps a timeout out of the score and in the error rate, as today. Task packs default to `fail`, because running out of time is part of the task.
+`onTrialTimeout` is `error` by default, which records an errored trial: it scores 0, stays in the denominator and counts toward the error rate, as in 0.1.0. Task packs default to `fail`, because running out of time is part of the task.
 
 Example:
 
@@ -901,32 +901,36 @@ Every settable property that can hold an invalid value checks for null and range
 
 - [x] Set version 0.2.0 and add the changelog section.
 - [x] Save reports made by the published 0.1.0 package as fixtures, and compare hashes, cases and scores with them.
-- [ ] Turn on package validation against 0.1.0.
-- [ ] Test Watson 8, Voltaic and Radiant together; confirm the runner's WebSocket client under AOT.
+- [x] Turn on package validation against 0.1.0. Renaming one public property in a scratch copy failed the pack, so the check works.
+- [x] Test Watson 8, Voltaic and Radiant together; confirm the runner's WebSocket client under AOT. Chosen: Watson 8.1.2, Voltaic 2.7.0, Radiant 0.1.4, SyslogLogging 2.4.3. A native AOT client connected to Watson with a bearer header, exchanged a 2 MB message, stayed open through keep-alives, saw the server's close reason and reconnected.
 - [ ] Write the profile, telemetry, pack and report 1.1 schemas.
-- [ ] Create `Test.Consumer` against a locally packed package.
+- [x] Send reasoning effort, sampling and signed reasoning the way current models accept. Found while checking the streaming work: 0.1.0 fails on Claude 4.7 and later when a reasoning effort is set or when such a model is the judge, and on Gemini 3 when a case uses tools. Checked against the providers' documentation and scripted replies, not against the live services.
+- [x] Create `Test.Consumer` against a locally packed package (`scripts/test-consumer.sh`).
 
 Exit: package choices are recorded, and `Test.Consumer` passes against the unchanged library.
 
 ### Phase 1: host controls and profiles
 
-- [ ] HTTP transport, concurrency limiter, journal and resume.
-- [ ] Profile resolver, all settings, plan output, CLI and TUI support.
-- [ ] Judge votes and time limits.
+- [x] HTTP transport, concurrency limiter, journal and resume.
+- [x] Profile resolver, all settings, plan output, CLI and TUI support. `telemetryLevel` and `captureContent` take effect with the telemetry wiring.
+- [x] Judge votes and time limits.
+- [ ] Clean up old journals of unfinished runs.
 
 Exit: `Test.Consumer` supplies its own handler and limiter; a stopped run resumes to equal scores; old configuration hashes match.
 
 ### Phase 2: performance
 
-- [ ] Streaming for OpenAI-compatible, Anthropic and Gemini subjects.
-- [ ] Performance probes, context discovery and timeout suggestions.
-- [ ] `waffle perf`, report section and documentation.
+- [x] Streaming for OpenAI-compatible, Anthropic and Gemini subjects.
+- [x] Performance probes, context discovery and timeout suggestions. The context formats of the servers are scripted from knowledge of those servers, not captured from running servers.
+- [x] `waffle perf` and documentation.
+- [ ] Performance section in the evaluation report (with the evaluator merge).
+- [ ] Check context discovery against real vLLM, Ollama and llama.cpp servers.
 
 Exit: measured delays match the stub within tolerance, and streaming and non-streaming responses are equal after assembly.
 
 ### Phase 3: telemetry
 
-- [ ] Catalog, records, sinks, spool, redaction and trace file.
+- [x] Catalog, records, sinks, spool, redaction and trace file.
 - [ ] Records in every subject, tool loop, harness, grader, judge and scoring step.
 - [ ] OpenTelemetry spans and metrics; `waffle trace`.
 - [ ] Measure volume and overhead, then set retention defaults.
@@ -937,12 +941,16 @@ This is the first point at which Armada can replace its Behavior evaluation and 
 
 ### Phase 4: workspaces, packs and review
 
-- [ ] Workspace interfaces and local provider.
-- [ ] Pack loader, validator, converter, graders and grading-only calls.
-- [ ] Port eight language packs with reference solutions.
-- [ ] Add the `review` dimension, flawed models and baselines.
+- [x] Workspace interfaces and local provider.
+- [x] Pack loader, validator, converter, graders and grading-only calls.
+- [x] Port eight language packs with reference solutions. `scripts/validate-packs.sh --docker` checks all 80 tasks: 64 references pass and 16 need a judge.
+- [ ] Run a pack with a real agent and a real judge.
+- [ ] Packs section in the evaluation report (with the evaluator merge).
+- [x] Keep the harness sandbox from following links. Found during this work; 0.1.0 has the same defect.
+- [x] Add the `review` dimension, flawed models and baselines.
+- [x] Check review matching against replies from a model that has not seen the keywords: one model reviewed 33 generated changes, and all 31 findings it wrote were credited at the right lines, with no false finding counted. More models are needed before small differences mean anything.
 
-Exit: every pack with an available toolchain validates, and `Test.Consumer` grades a task in its own workspace.
+Exit: every pack with an available toolchain validates, and `Test.Consumer` grades a task in its own workspace. Both parts were met on 2026-12-25.
 
 At this point Armada can replace its battery grading.
 
@@ -957,9 +965,11 @@ Exit: Newman completes the "Start here" flow, and an MCP client plans, starts an
 
 ### Phase 6: runner
 
-- [ ] Protocol, enrollment, policy, spool, leases and reconnect.
-- [ ] API, harness, command and pack execution.
-- [ ] Service installation on macOS, Linux and Windows.
+- [x] Protocol, enrollment, policy, spool, leases and reconnect, tested with a fake server.
+- [ ] The same against the real server.
+- [x] API, harness and command execution.
+- [ ] Pack execution, run profiles, and resuming a run after the runner restarts.
+- [ ] Service installation on macOS, Linux and Windows. The code and files are tested with a fake command runner; no real service has been installed.
 
 Exit: the server stops during a run, the runner finishes it, and all records arrive once after restart. The same API run gives equal scores on the server and runner with the stub model.
 

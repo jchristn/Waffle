@@ -1,10 +1,14 @@
 namespace Waffle.Judging
 {
+    using System;
+    using Waffle.Execution;
+
     /// <summary>
     /// One criterion for the judge to grade.
     /// </summary>
     public class JudgeRequest
     {
+        private int _Vote = 0;
         private string _Criterion = "";
         private string _Context = "";
         private string _Response = "";
@@ -45,5 +49,26 @@ namespace Waffle.Judging
             get { return _RubricVersion; }
             set { _RubricVersion = value ?? "1"; }
         }
+
+        /// <summary>
+        /// Which of several independent verdicts this is, from 0. Default 0.
+        /// Clamped to 0 or more.
+        /// </summary>
+        public int Vote
+        {
+            get { return _Vote; }
+            set { _Vote = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Retries, time limits, sampling and pacing from the run, or null (the default) for the judge's own options. A custom
+        /// judge should take a place from Policy.Pacer around each of its requests.
+        /// </summary>
+        public RequestPolicy? Policy { get; set; }
+
+        /// <summary>
+        /// Called with the measurement of each attempt, or null.
+        /// </summary>
+        public Action<AttemptMeasurement>? AttemptEnded { get; set; }
     }
 }

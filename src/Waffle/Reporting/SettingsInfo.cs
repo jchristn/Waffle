@@ -139,5 +139,10 @@ namespace Waffle.Reporting
         /// Run label.
         /// </summary>
         public string? Label { get; set; }
+
+        /// <summary>
+        /// Streaming mode of the subject: off, auto or on. Null in reports from before 0.2.0, which never streamed.
+        /// </summary>
+        public string? Streaming { get; set; }
     }
 }

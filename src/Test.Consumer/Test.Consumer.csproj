@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Uses the packed Waffle.Eval package, never the project, so it is not part of Waffle.sln. Run scripts/test-consumer.sh. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <WaffleEvalVersion Condition="'$(WaffleEvalVersion)' == ''">0.2.0</WaffleEvalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Waffle.Eval" Version="[$(WaffleEvalVersion)]" />
+  </ItemGroup>
+
+</Project>

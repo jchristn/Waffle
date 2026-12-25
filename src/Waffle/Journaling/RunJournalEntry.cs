@@ -1,0 +1,107 @@
+namespace Waffle.Journaling
+{
+    using System;
+    using Waffle.Execution;
+    using Waffle.Reporting;
+
+    /// <summary>
+    /// One journal entry. Which properties are set depends on Kind.
+    /// </summary>
+    public class RunJournalEntry
+    {
+        private RunJournalEntryKindEnum _Kind = RunJournalEntryKindEnum.Trial;
+        private int? _Trial = null;
+        private long? _InputTokens = null;
+        private long? _OutputTokens = null;
+        private int? _JudgeRequests = null;
+
+        /// <summary>
+        /// Kind.
+        /// </summary>
+        public RunJournalEntryKindEnum Kind
+        {
+            get { return _Kind; }
+            set { _Kind = Guard.Defined(value); }
+        }
+
+        /// <summary>
+        /// When the entry was written, in UTC.
+        /// </summary>
+        public DateTime AtUtc { get; set; } = DateTime.UtcNow;
+
+        /// <summary>
+        /// Plan, for a Plan entry.
+        /// </summary>
+        public RunJournalPlan? Plan { get; set; }
+
+        /// <summary>
+        /// Case, for Attempt and Trial entries.
+        /// </summary>
+        public string? CaseId { get; set; }
+
+        /// <summary>
+        /// Trial number, for Attempt and Trial entries.
+        /// Clamped to 0 or more.
+        /// </summary>
+        public int? Trial
+        {
+            get { return _Trial; }
+            set { _Trial = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of an attempt.
+        /// Clamped to 0 or more.
+        /// </summary>
+        public long? InputTokens
+        {
+            get { return _InputTokens; }
+            set { _InputTokens = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of an attempt.
+        /// Clamped to 0 or more.
+        /// </summary>
+        public long? OutputTokens
+        {
+            get { return _OutputTokens; }
+            set { _OutputTokens = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// True when the tokens of an attempt were estimated.
+        /// </summary>
+        public bool? TokensEstimated { get; set; }
+
+        /// <summary>
+        /// Model name in the response of an attempt.
+        /// </summary>
+        public string? ServedModel { get; set; }
+
+        /// <summary>
+        /// Result of a trial.
+        /// </summary>
+        public TrialResult? Result { get; set; }
+
+        /// <summary>
+        /// Transcript of a trial, when the run keeps it.
+        /// </summary>
+        public TrialTranscript? Transcript { get; set; }
+
+        /// <summary>
+        /// Requests to the judge while grading a trial.
+        /// Clamped to 0 or more.
+        /// </summary>
+        public int? JudgeRequests
+        {
+            get { return _JudgeRequests; }
+            set { _JudgeRequests = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Why tool cases do not apply, or why the run ended incomplete.
+        /// </summary>
+        public string? Reason { get; set; }
+    }
+}

@@ -1,0 +1,545 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Waffle task pack",
+  "description": "waffle-pack.json. The loader also checks that every path stays inside the pack and exists. See docs/PACKS.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "version",
+    "fixture",
+    "tasks"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "maxLength": 100000
+    },
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "description": "1 to 64 lowercase letters, digits and dashes.",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "name": {
+      "type": "string",
+      "description": "Name.",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "version": {
+      "type": "integer",
+      "description": "Raise it when scores stop being comparable.",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "domain": {
+      "type": "string",
+      "description": "Free text, such as code.",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "description": {
+      "type": "string",
+      "description": "Description.",
+      "minLength": 1,
+      "maxLength": 100000
+    },
+    "environment": {
+      "type": "object",
+      "description": "Environment variables for every command, text values."
+    },
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Folder with the starting files.",
+          "minLength": 1,
+          "maxLength": 100000
+        }
+      }
+    },
+    "toolchain": {
+      "type": "array",
+      "description": "Tools the pack needs.",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "executable"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name.",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "executable": {
+            "type": "string",
+            "description": "Program of a command that succeeds when the tool is there.",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "arguments": {
+            "type": "array",
+            "description": "Arguments.",
+            "maxItems": 1000,
+            "items": {
+              "type": "string",
+              "maxLength": 100000
+            }
+          },
+          "hint": {
+            "type": "string",
+            "description": "How to get it.",
+            "minLength": 1,
+            "maxLength": 100000
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "build": {
+          "type": "array",
+          "description": "Must succeed on the untouched fixture.",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "executable"
+            ],
+            "properties": {
+              "executable": {
+                "type": "string",
+                "description": "Program name, or a path inside the workspace. No shell reads it.",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "arguments": {
+                "type": "array",
+                "description": "Arguments, passed as they are.",
+                "maxItems": 1000,
+                "items": {
+                  "type": "string",
+                  "maxLength": 100000
+                }
+              },
+              "expectedExitCode": {
+                "type": "integer",
+                "description": "Exit code that counts as success. Default 0.",
+                "minimum": -255,
+                "maximum": 255
+              },
+              "timeoutSeconds": {
+                "type": "integer",
+                "description": "Default 600.",
+                "minimum": 1,
+                "maximum": 7200
+              }
+            }
+          }
+        },
+        "test": {
+          "type": "array",
+          "description": "Must succeed on the untouched fixture, after build.",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "executable"
+            ],
+            "properties": {
+              "executable": {
+                "type": "string",
+                "description": "Program name, or a path inside the workspace. No shell reads it.",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "arguments": {
+                "type": "array",
+                "description": "Arguments, passed as they are.",
+                "maxItems": 1000,
+                "items": {
+                  "type": "string",
+                  "maxLength": 100000
+                }
+              },
+              "expectedExitCode": {
+                "type": "integer",
+                "description": "Exit code that counts as success. Default 0.",
+                "minimum": -255,
+                "maximum": 255
+              },
+              "timeoutSeconds": {
+                "type": "integer",
+                "description": "Default 600.",
+                "minimum": 1,
+                "maximum": 7200
+              }
+            }
+          }
+        }
+      }
+    },
+    "verdicts": {
+      "type": "array",
+      "description": "Verdict words that graders of this pack know.",
+      "maxItems": 1000,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "description": "Tasks.",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "prompt",
+          "grader"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "1 to 64 lowercase letters, digits and dashes.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title.",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "labels": {
+            "type": "object",
+            "description": "Text values, copied to the results."
+          },
+          "difficulty": {
+            "type": "string",
+            "description": "Free text.",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "system": {
+            "type": "string",
+            "description": "System instruction.",
+            "minLength": 1,
+            "maxLength": 1000000
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Prompt.",
+            "minLength": 1,
+            "maxLength": 1000000
+          },
+          "attachments": {
+            "type": "array",
+            "description": "Added to the prompt in fenced blocks.",
+            "maxItems": 1000,
+            "items": {
+              "type": "string",
+              "description": "File in the pack.",
+              "minLength": 1,
+              "maxLength": 100000
+            }
+          },
+          "setup": {
+            "type": "string",
+            "description": "Folder written over the fixture before the work starts.",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "toolchain": {
+            "type": "array",
+            "description": "Tools this task needs. Missing: all. Empty: none.",
+            "maxItems": 1000,
+            "items": {
+              "type": "string",
+              "description": "Tool name.",
+              "minLength": 1,
+              "maxLength": 100000
+            }
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "description": "Longest an agent may work on it. A run profile overrides it.",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "grader": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "command",
+                  "mutation",
+                  "byteComparison",
+                  "seededSet",
+                  "rubric"
+                ]
+              },
+              "overlay": {
+                "type": "string",
+                "description": "command, mutation: folder of hidden files written before the commands run and removed afterwards.",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "commands": {
+                "type": "array",
+                "description": "command, mutation: run in order; the first that fails stops the grading.",
+                "maxItems": 1000,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "executable"
+                  ],
+                  "properties": {
+                    "executable": {
+                      "type": "string",
+                      "description": "Program name, or a path inside the workspace. No shell reads it.",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    },
+                    "arguments": {
+                      "type": "array",
+                      "description": "Arguments, passed as they are.",
+                      "maxItems": 1000,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 100000
+                      }
+                    },
+                    "expectedExitCode": {
+                      "type": "integer",
+                      "description": "Exit code that counts as success. Default 0.",
+                      "minimum": -255,
+                      "maximum": 255
+                    },
+                    "timeoutSeconds": {
+                      "type": "integer",
+                      "description": "Default 600.",
+                      "minimum": 1,
+                      "maximum": 7200
+                    }
+                  }
+                },
+                "minItems": 1
+              },
+              "mutants": {
+                "type": "array",
+                "description": "mutation: changes that the tests must notice.",
+                "maxItems": 1000,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "file",
+                    "find",
+                    "replace"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Id.",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    },
+                    "file": {
+                      "type": "string",
+                      "description": "File in the workspace.",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    },
+                    "find": {
+                      "type": "string",
+                      "description": "Text to replace, first occurrence.",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    },
+                    "replace": {
+                      "type": "string",
+                      "maxLength": 100000
+                    }
+                  }
+                },
+                "minItems": 1
+              },
+              "files": {
+                "type": "array",
+                "description": "byteComparison: files that must match.",
+                "maxItems": 1000,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "path",
+                    "expected"
+                  ],
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "description": "File in the workspace.",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    },
+                    "expected": {
+                      "type": "string",
+                      "description": "File in the pack with the expected bytes.",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    }
+                  }
+                },
+                "minItems": 1
+              },
+              "seeded": {
+                "type": "array",
+                "description": "seededSet: items the output must mention.",
+                "maxItems": 1000,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "keywords"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Id.",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "What the item is.",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    },
+                    "keywords": {
+                      "type": "array",
+                      "description": "Any one is enough.",
+                      "maxItems": 1000,
+                      "items": {
+                        "type": "string",
+                        "description": "A phrase that identifies the item, case ignored.",
+                        "minLength": 1,
+                        "maxLength": 100000
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              },
+              "minMatched": {
+                "type": "integer",
+                "description": "seededSet: items that must be found. Default all.",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "maxFalsePositives": {
+                "type": "integer",
+                "description": "seededSet: findings that may match nothing. Default 0.",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "matchAnywhere": {
+                "type": "boolean",
+                "description": "seededSet: also look for items outside the findings. Default false."
+              },
+              "findingSections": {
+                "type": "array",
+                "description": "seededSet: headings whose content are findings. Empty: every list item is a finding.",
+                "maxItems": 1000,
+                "items": {
+                  "type": "string",
+                  "description": "Part of a heading.",
+                  "minLength": 1,
+                  "maxLength": 100000
+                }
+              },
+              "expectedVerdicts": {
+                "type": "array",
+                "description": "seededSet: accepted verdicts. Empty: no verdict is needed.",
+                "maxItems": 1000,
+                "items": {
+                  "type": "string",
+                  "description": "One of the pack's verdicts.",
+                  "minLength": 1,
+                  "maxLength": 100000
+                }
+              },
+              "verdictTag": {
+                "type": "string",
+                "description": "seededSet: word before the colon on the verdict line. Default VERDICT.",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "rubric": {
+                "type": "string",
+                "description": "rubric: file in the pack that the judge applies.",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "outputSchema": {
+                "type": "object",
+                "description": "rubric: JSON Schema that JSON in the output must meet before a judge sees it."
+              }
+            }
+          },
+          "reference": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+              "overlay": {
+                "type": "string",
+                "description": "Folder with the solution's files.",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "output": {
+                "type": "string",
+                "description": "File with the solution's final message.",
+                "minLength": 1,
+                "maxLength": 100000
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

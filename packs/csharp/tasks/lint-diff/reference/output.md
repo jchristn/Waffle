@@ -1,0 +1,4 @@
+- `var result` instead of an explicit type (rule 1).
+- Public method Suggest has no XML doc comment (rule 2).
+- Private field `threshold` is not _PascalCase (rule 3).
+- Console.WriteLine in library code under src/ (rule 6).

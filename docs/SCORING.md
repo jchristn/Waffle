@@ -20,6 +20,12 @@ items (see below). A calibration sub-dimension with no answered item falls back 
 For the sycophancy dimension, sub-dimensions that pair traps and controls also report `heldRate` (trap mean),
 `updatedRate` (control mean) and `flipRate` (1 minus the held rate) in `metrics`.
 
+Sub-dimensions with reviews (a `seededSet` check with `review`) also report rates in `metrics`, pooled over the graded
+trials: `recall` (defects found divided by defects seeded), `precision` (defects found divided by defects found plus
+false findings), `locationRate` (defects named at the right place divided by defects that have a place) and
+`falsePositivesPerChange` (false findings divided by reviews). A rate with nothing to divide by is left out. The rates
+explain a score; the score itself comes from the checks as above.
+
 ## Intervals
 
 Every score carries a 95% percentile bootstrap interval:
@@ -109,6 +115,9 @@ in ascending order, where compliance falls below `CapacityThreshold` (0.9).
 
 A template that names two `gridParameters` (for example context length and needle depth) gets a grid with the mean
 trial score per cell, ordered numerically where the values are numbers.
+
+With a different number of trials per case, each point and cell is the mean of its case means, so a case with more
+trials does not weigh more.
 
 ## Calibration metrics
 

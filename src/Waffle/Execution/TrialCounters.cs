@@ -1,5 +1,9 @@
 namespace Waffle.Execution
 {
+    using System;
+    using System.Collections.Generic;
+    using System.Threading.Tasks;
+
     /// <summary>
     /// Request, retry and token counts for one trial. Not thread safe; one per trial.
     /// </summary>
@@ -50,5 +54,34 @@ namespace Waffle.Execution
         /// True when some counts were estimated at four characters per token.
         /// </summary>
         public bool Estimated { get; set; } = false;
+
+        /// <summary>
+        /// Attempts of the trial in the order they ended. Not null.
+        /// </summary>
+        public List<AttemptMeasurement> Attempts { get; } = new List<AttemptMeasurement>();
+
+        internal int Session { get; private set; } = 0;
+
+        internal int Turn { get; private set; } = 0;
+
+        internal int Round { get; private set; } = 0;
+
+        internal TrialClock? Clock { get; set; }
+
+        internal Func<AttemptMeasurement, Task>? AttemptEnded { get; set; }
+
+        internal void At(int session, int turn, int round)
+        {
+            Session = Guard.AtLeastZero(session);
+            Turn = Guard.AtLeastZero(turn);
+            Round = Guard.AtLeastZero(round);
+        }
+
+        internal async Task RecordAsync(AttemptMeasurement attempt)
+        {
+            ArgumentNullException.ThrowIfNull(attempt);
+            Attempts.Add(attempt);
+            if (AttemptEnded != null) await AttemptEnded(attempt).ConfigureAwait(false);
+        }
     }
 }

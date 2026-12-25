@@ -16,14 +16,15 @@ code style: usings inside the namespace, no `var`, and `ConfigureAwait(false)` o
 1. [Quick start](#quick-start)
 2. [The request](#the-request)
 3. [Planning](#planning)
-4. [Running, progress and events](#running-progress-and-events)
-5. [Reading the report](#reading-the-report)
-6. [Report writers](#report-writers)
-7. [Comparing, replaying, validating and calibrating](#comparing-replaying-validating-and-calibrating)
-8. [Built-in subjects](#built-in-subjects)
-9. [Extension points](#extension-points)
-10. [Thread safety](#thread-safety)
-11. [Exceptions](#exceptions)
+4. [Run profiles, limits and journals](#run-profiles-limits-and-journals)
+5. [Running, progress and events](#running-progress-and-events)
+6. [Reading the report](#reading-the-report)
+7. [Report writers](#report-writers)
+8. [Comparing, replaying, validating and calibrating](#comparing-replaying-validating-and-calibrating)
+9. [Built-in subjects](#built-in-subjects)
+10. [Extension points](#extension-points)
+11. [Thread safety](#thread-safety)
+12. [Exceptions](#exceptions)
 
 ## Quick start
 
@@ -135,6 +136,18 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `CommandLine` | null | Command line for the provenance section. Redact it yourself first (`ReportRedactor.RedactCommandLine`). |
 | `SecretValues` | empty | Secret values (keys, header values) the run should keep out of the report. |
 | `KeepSandboxes`, `SandboxRoot` | false, system temp | Harness sandboxes: keep them after the run, and the folder they are created under. |
+| `Profile` | null | A run profile, see [below](#run-profiles-limits-and-journals). |
+| `Judges` | empty | Judges by name, for profiles that choose one per dimension, sub-dimension or template. |
+| `Votes`, `VotePolicy` | 1, `majority` | Votes per judged check (odd, 1 to 15), and `majority` or `unanimous`. |
+| `Streaming` | off | `StreamingModeEnum`: `Off`, `On` or `Auto`. |
+| `AttemptTimeoutSeconds`, `FirstOutputTimeoutSeconds`, `IdleTimeoutSeconds` | null | Time limits of one request, for the subject and the judge. |
+| `TrialTimeoutSeconds`, `OnTrialTimeout` | null, `error` | Time limit of a trial, and whether reaching it is an `error` or a `fail`. |
+| `StepTimeoutSeconds`, `RunTimeoutSeconds` | null | When reached, the run stops and is marked incomplete. |
+| `MaxRequests` | null | Request budget, retries included. |
+| `PauseBetweenTrialsMs` | 0 | Pause before a trial's place goes to the next. |
+| `Limiter` | null | `IConcurrencyLimiter` shared by runs in the same host. |
+| `Journal` | null | `IRunJournal` that makes the run resumable. |
+| `RunId`, `Labels` | drawn, empty | An id of your own, and names and values for the report. |
 | `Scoring` | defaults | Scoring thresholds such as `BootstrapResamples` and `CapacityThreshold`. See [SCORING.md](SCORING.md). |
 
 ## Planning
@@ -150,9 +163,52 @@ It is what `waffle run --dry-run` prints. `Subject` may be null, in which case e
 | `ApplicableCases`, `Trials` | Counts. |
 | `EstimatedRequests`, `EstimatedInputTokens`, `EstimatedOutputTokens` | Estimates from the reference responses, at four characters per token. |
 | `EstimatedCostUsd` | Set when `Pricing` is set. |
-| `Warnings` | A line for each dimension or sub-dimension whose templates cannot reach the case target. |
+| `Warnings` | A line for each dimension or sub-dimension whose templates cannot reach the case target, and for settings that will not do what they say. |
+| `Settings` | Every resolved setting (`ResolvedSettingInfo`) with its origin: `default`, `run`, `step behavior`, `request` or a scope such as `dimension code`. |
 
 Use the same `Seed` for `PlanAsync` and `RunAsync` to plan exactly the cases that will run.
+
+## Run profiles, limits and journals
+
+[Run profiles](RUN_PROFILES.md) describes the file, the settings and which value applies. In code, `RunProfile` can be
+parsed (`RunProfileJson.Parse`, `ReadFileAsync`) or built. A request property replaces the profile's run and step values
+once it is set, even to its default.
+
+Several runs in one process can share a limiter. Each attempt, of the subject and of the judge, takes one place after
+its rate limit wait and gives it back before a retry delay:
+
+```csharp
+// At most 8 requests at once, and at most 4 to one host.
+HostConcurrencyLimiter limiter = new HostConcurrencyLimiter(8, 4);
+first.Limiter = limiter;
+second.Limiter = limiter;
+await Task.WhenAll(evaluator.RunAsync(first, null, token), evaluator.RunAsync(second, null, token)).ConfigureAwait(false);
+```
+
+A journal makes a run resumable:
+
+```csharp
+using (FileRunJournal journal = new FileRunJournal("run.jsonl"))
+{
+    request.Journal = journal;
+    report = await evaluator.RunAsync(request, null, token).ConfigureAwait(false);
+}
+
+// Later, with a request that has the same settings:
+using (FileRunJournal journal = new FileRunJournal("run.jsonl"))
+    report = await evaluator.ResumeAsync(request, journal, null, token).ConfigureAwait(false);
+```
+
+`ResumeAsync` compares the Waffle version, seed, suites and settings with the journal and throws
+`WaffleConfigurationException` with every difference. A request without a seed takes the journal's. Finished trials,
+errored ones included, are not sent again. Budgets, time limits, concurrency and retries may change. `FileRunJournal`
+writes one JSON line per entry and flushes it, ignores a last line that was cut off, creates the file for its owner only
+where the system supports that, and refuses to start a new run in a file that holds one. `HostData` stores your own values
+with the plan. Implement `IRunJournal` to keep journals elsewhere. When writing fails during a run, the run goes on and the
+report has a warning.
+
+`evaluator.Events.TrialMeasured` raises one `TrialMeasurement` per finished trial: the wait for a place, the subject and
+grading time, and every attempt of the subject and the judge with its waits, retry delay, duration, tokens and exchange.
 
 ## Running, progress and events
 

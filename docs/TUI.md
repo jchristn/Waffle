@@ -100,6 +100,9 @@ You can pick several models: saved ones, ones discovered at an endpoint, or a na
 model with the same seed and the same selection, which is what makes their reports comparable; Review shows the plan
 for each. Start queues the runs and opens Runs.
 
+The last field of Depth and limits takes a run profile, by name or file (see [Run profiles](RUN_PROFILES.md)). With
+one, the profile decides the depth and the concurrency, and its selection applies unless you change the dimensions.
+
 ### Runs, and runs that keep going
 
 Runs belong to the session, not to a screen. Leaving the live view, opening a report or browsing templates does not
@@ -113,6 +116,10 @@ On the list, `x` cancels a run (after a confirmation if it is running), `o` open
 same seed, Delete removes a finished run from the list and `n` starts a new evaluation. In the live view, `x` cancels
 and, once the run has finished, Enter opens its report. A canceled run still writes its partial report. When a run ends, the JSON and Markdown reports
 are written to the results folder like `waffle eval --results-dir` would write them.
+
+Each run keeps a journal until it is complete. `u` (or Resume) on a canceled or incomplete run continues it where it
+stopped, as a new entry in the list. A run left over from an earlier session is listed by `waffle resume` and continues
+there.
 
 ### Notifications
 
@@ -182,7 +189,7 @@ through, with a table of those reports and the change from each to the next. Ent
 
 ### Dimensions
 
-A table of the 20 dimensions, plus any dimension a suite folder adds, with the number of sub-dimensions, the number of
+A table of the 21 dimensions, plus any dimension a suite folder adds, with the number of sub-dimensions, the number of
 templates, the access their templates need (text, multiTurn, simulatedTools, tools, judge, as `waffle list templates`
 shows it) and whether grading uses the judge. The pane below describes the selected dimension: what it measures, each
 sub-dimension with its templates, and the presets (full, quick, agent, integrity) that include it. Enter opens the

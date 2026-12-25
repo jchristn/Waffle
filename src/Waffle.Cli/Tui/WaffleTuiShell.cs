@@ -216,7 +216,7 @@ namespace Waffle.Cli.Tui
             ArgumentNullException.ThrowIfNull(context);
             App = app;
             Context = context;
-            Runs = new RunManager(Post, context.BuildSubject, context.NewEvaluator, () => context.ResultsDirectory);
+            Runs = new RunManager(Post, context.BuildSubject, context.NewEvaluator, () => context.ResultsDirectory, context.Options.Env);
             Runs.Concurrency = context.Settings.RunConcurrency;
             Reports = new ReportIndex(Post, () => context.ResultsDirectory);
             Runs.Changed += r => UpdateHeader();

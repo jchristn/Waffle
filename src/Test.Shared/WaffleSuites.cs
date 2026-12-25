@@ -23,6 +23,8 @@ namespace Test.Shared
                 all.AddRange(GeneratorSuitesText.All());
                 all.AddRange(GeneratorSuitesMixed.All());
                 all.AddRange(GeneratorSuitesAgent.All());
+                all.AddRange(ReviewSuites.All());
+                all.AddRange(RunnerSuites.All());
                 return all;
             }
         }

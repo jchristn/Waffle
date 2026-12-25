@@ -15,7 +15,7 @@ namespace Waffle.Cli.Tui.Screens
 
     /// <summary>
     /// Runs: every evaluation run of this session with its state, progress, trials, errors, failed checks, score so
-    /// far and elapsed time. Enter opens the live view; x cancels, o opens the report, r reruns, Delete removes a
+    /// far and elapsed time. Enter opens the live view; x cancels, o opens the report, r reruns, u resumes, Delete removes a
     /// finished run. Refreshes when a run changes and once a second while runs are active and the screen is shown.
     /// </summary>
     public class RunsScreen : ITuiScreen, IScreenKeys
@@ -88,6 +88,7 @@ namespace Waffle.Cli.Tui.Screens
                 .On("x", "Cancel", () => _ = CancelSelectedAsync())
                 .On("o", "Report", OpenReport)
                 .On("r", "Rerun", Rerun)
+                .On("u", "Resume", Resume)
                 .On("delete", "Remove", RemoveSelected)
                 .On("n", "New", () => _Shell.Navigate("new"));
             ButtonRow buttons = new ButtonRow();
@@ -95,6 +96,7 @@ namespace Waffle.Cli.Tui.Screens
             buttons.Add("Cancel", () => _ = CancelSelectedAsync());
             buttons.Add("Report", OpenReport);
             buttons.Add("Rerun", Rerun);
+            buttons.Add("Resume", Resume);
             buttons.Add("Remove", RemoveSelected);
             buttons.Add("Clear finished", ClearFinished);
             _Root = new FramedStack(SplitOrientation.Vertical)
@@ -130,6 +132,7 @@ namespace Waffle.Cli.Tui.Screens
                 new KeyValuePair<string, string>("x", "Cancel the selected run (asks first when it is running)"),
                 new KeyValuePair<string, string>("o", "Open the report of a finished run"),
                 new KeyValuePair<string, string>("r", "Run the same settings again, with the same seed"),
+                new KeyValuePair<string, string>("u", "Resume a canceled or incomplete run where it stopped"),
                 new KeyValuePair<string, string>("Delete", "Remove a finished run from the list (its report stays)"),
                 new KeyValuePair<string, string>("n", "New evaluation")
             };
@@ -166,7 +169,7 @@ namespace Waffle.Cli.Tui.Screens
                     runs.Count.ToString(CultureInfo.InvariantCulture) + " runs: " + running.ToString(CultureInfo.InvariantCulture) + " running, "
                         + queued.ToString(CultureInfo.InvariantCulture) + " queued, " + done.ToString(CultureInfo.InvariantCulture) + " finished. "
                         + "Concurrency " + _Shell.Runs.Concurrency.ToString(CultureInfo.InvariantCulture) + " (Settings).",
-                    "Enter live view  x cancel  o report  r rerun  Del remove"
+                    "Enter live view  x cancel  o report  r rerun  u resume  Del remove"
                 });
             }
             UpdateTimer(running + queued > 0);
@@ -265,6 +268,20 @@ namespace Waffle.Cli.Tui.Screens
             if (run == null) return;
             RunHandle again = _Shell.Runs.Rerun(run);
             _Shell.Notify("Queued run " + again.Id.ToString(CultureInfo.InvariantCulture) + " for " + again.Model + ".", NotificationSeverity.Info);
+            Refresh();
+        }
+
+        private void Resume()
+        {
+            RunHandle? run = _Table.SelectedRow;
+            if (run == null) return;
+            RunHandle? next = _Shell.Runs.Resume(run);
+            if (next == null)
+            {
+                _Shell.Notify(run.IsActive ? "The run has not stopped yet." : "There is nothing to resume: the run is complete, was already resumed, or stopped before it began.", NotificationSeverity.Info);
+                return;
+            }
+            _Shell.Notify("Run " + next.Id.ToString(CultureInfo.InvariantCulture) + " continues run " + run.Id.ToString(CultureInfo.InvariantCulture) + " for " + next.Model + ".", NotificationSeverity.Info);
             Refresh();
         }
 

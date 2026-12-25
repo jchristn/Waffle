@@ -14,7 +14,21 @@ namespace Waffle.Reporting
         private static readonly string[] _SecretFlags = new string[] { "--api-key", "--judge-api-key", "--header", "--judge-header", "--auth-token", "--token", "--password" };
 
         /// <summary>
-        /// Replace the host (and any user info) of a URL with ***, keeping the scheme, port and path.
+        /// Remove the parts of a URL that can hold credentials: the user info, query and fragment.
+        /// </summary>
+        /// <param name="url">URL or null.</param>
+        /// <returns>The URL without them, or the input when it is not an absolute URL with a host.</returns>
+        public static string? RemoveCredentials(string? url)
+        {
+            Uri? uri;
+            if (String.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out uri) || uri.Host.Length < 1) return url;
+            if (uri.UserInfo.Length < 1 && uri.Query.Length < 1 && uri.Fragment.Length < 1) return url;
+            return uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped).TrimEnd('/');
+        }
+
+        /// <summary>
+        /// Replace the host of a URL with *** and remove any user info, query and fragment, keeping the scheme, port
+        /// and path.
         /// </summary>
         /// <param name="url">URL or null.</param>
         /// <returns>Redacted URL, or the input when it is not an absolute URL.</returns>
@@ -24,7 +38,7 @@ namespace Waffle.Reporting
             Uri? uri;
             if (!Uri.TryCreate(url, UriKind.Absolute, out uri)) return "***";
             string port = uri.IsDefaultPort ? "" : ":" + uri.Port;
-            return uri.Scheme + "://***" + port + uri.PathAndQuery.TrimEnd('/');
+            return uri.Scheme + "://***" + port + uri.AbsolutePath.TrimEnd('/');
         }
 
         /// <summary>
@@ -37,7 +51,19 @@ namespace Waffle.Reporting
         public static EvaluationReport ScrubSecrets(EvaluationReport report, IEnumerable<string>? secrets)
         {
             ArgumentNullException.ThrowIfNull(report);
-            string json = JsonReportWriter.Serialize(report);
+            return JsonReportWriter.Deserialize(ScrubJson(JsonReportWriter.Serialize(report), secrets));
+        }
+
+        /// <summary>
+        /// Replace every occurrence of the given secret values in JSON text, in plain and JSON-escaped form. Values shorter
+        /// than four characters are left alone.
+        /// </summary>
+        /// <param name="json">JSON text. Not null.</param>
+        /// <param name="secrets">Secret values, or null.</param>
+        /// <returns>Text without the secrets.</returns>
+        public static string ScrubJson(string json, IEnumerable<string>? secrets)
+        {
+            ArgumentNullException.ThrowIfNull(json);
             List<string> list = (secrets ?? Enumerable.Empty<string>()).Where(s => !String.IsNullOrEmpty(s) && s.Length >= 4).Distinct().OrderByDescending(s => s.Length).ToList();
             foreach (string secret in list)
             {
@@ -46,7 +72,7 @@ namespace Waffle.Reporting
                 json = json.Replace(encoded, "***", StringComparison.Ordinal);
                 json = json.Replace(secret, "***", StringComparison.Ordinal);
             }
-            return JsonReportWriter.Deserialize(json);
+            return json;
         }
 
         /// <summary>

@@ -3,6 +3,7 @@ namespace Waffle.Cli.Arguments
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// The option tables of every command. Each call returns new definitions. Thread safe (stateless).
@@ -73,6 +74,7 @@ namespace Waffle.Cli.Arguments
             {
                 OptionDefinition.Flag("--keep-sandboxes", "Keep harness sandboxes for inspection."),
                 OptionDefinition.Str("--dimensions", "<list>", "Comma-separated dimensions, sub-dimensions, presets; -name excludes.", "quick", null, true),
+                OptionDefinition.Str("--run-profile", "<file or name>", "Settings file, see 'waffle run-profile list'. Options given here replace its run and step values; its values for a dimension, sub-dimension or template still apply."),
                 OptionDefinition.Str("--depth", "<depth>", "Cases per dimension and trials: quick 40 and 1, standard 60 and 3, thorough 120 (30 per sub-dimension) and 5.", "standard", new List<string> { "quick", "standard", "thorough" }),
                 OptionDefinition.Num("--cases", OptionKindEnum.Int, "<n>", "Minimum distinct applicable cases per dimension; overrides depth.", 1, 5000, "from depth"),
                 OptionDefinition.Num("--sub-cases", OptionKindEnum.Int, "<n>", "Minimum distinct applicable cases per sub-dimension; overrides depth.", 0, 1000, "from depth"),
@@ -91,6 +93,15 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Num("--max-error-rate", OptionKindEnum.Double, "<0..1>", "Above this the run is incomplete (exit 3).", 0, 1, "0.05"),
                 OptionDefinition.Num("--stop-after-errors", OptionKindEnum.Int, "<n>", "Stop early when the first n trials all fail with the same error; 0 never stops.", 0, 1000, "5"),
                 OptionDefinition.Num("--max-tokens-total", OptionKindEnum.Long, "<n>", "Token budget; the run stops cleanly and is marked incomplete.", 1, Int64.MaxValue, "none"),
+                OptionDefinition.Num("--max-requests", OptionKindEnum.Long, "<n>", "Request budget, retries included; the run stops cleanly and is marked incomplete.", 1, Int64.MaxValue, "none"),
+                OptionDefinition.Str("--streaming", "<mode>", "Stream responses: off, on, or auto to stream where the provider supports it.", "off", new List<string> { "off", "on", "auto" }),
+                OptionDefinition.Num("--attempt-timeout", OptionKindEnum.Int, "<seconds>", "Limit for one request, for the subject and the judge; replaces --timeout.", 1, 7200, "--timeout"),
+                OptionDefinition.Num("--first-output-timeout", OptionKindEnum.Int, "<seconds>", "Limit until the first output of a streamed response.", 1, 7200, "none"),
+                OptionDefinition.Num("--idle-timeout", OptionKindEnum.Int, "<seconds>", "Limit between two pieces of a streamed response.", 1, 7200, "none"),
+                OptionDefinition.Num("--trial-timeout", OptionKindEnum.Int, "<seconds>", "Limit for one trial, without waiting for a place.", 1, 86400, "none"),
+                OptionDefinition.Str("--on-trial-timeout", "<action>", "Count a trial that reaches its limit as an error, or as failed.", "error", new List<string> { "error", "fail" }),
+                OptionDefinition.Num("--run-timeout", OptionKindEnum.Int, "<seconds>", "Limit for the whole run; it stops cleanly and is marked incomplete.", 1, 604800, "none"),
+                OptionDefinition.Num("--pause", OptionKindEnum.Int, "<ms>", "Pause between trials, per place.", 0, 600000, "0"),
                 OptionDefinition.Num("--max-cost-usd", OptionKindEnum.Decimal, "<x>", "Cost budget; needs prices.", 0, null, "none"),
                 OptionDefinition.Num("--price-input", OptionKindEnum.Decimal, "<usd per MTok>", "Input price, enables cost estimates.", 0, null, "none"),
                 OptionDefinition.Num("--price-output", OptionKindEnum.Decimal, "<usd per MTok>", "Output price, enables cost estimates.", 0, null, "none"),
@@ -99,6 +110,9 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Str("--markdown", "<file>", "Markdown report path."),
                 OptionDefinition.Str("--results-dir", "<dir>", "Write both reports with the standard names."),
                 OptionDefinition.Str("--label", "<text>", "Added to file names and the report."),
+                OptionDefinition.Str("--tag", "<name=value>", "A name and value kept in the report.", "", null, true),
+                OptionDefinition.Str("--journal", "<file>", "Journal for 'waffle resume'. The file is kept after the run.", "a file in the configuration folder, deleted when the run is complete"),
+                OptionDefinition.Flag("--no-journal", "Keep no journal; an interrupted run cannot be resumed."),
                 OptionDefinition.Str("--transcripts", "<mode>", "Transcript retention.", "failed", new List<string> { "none", "failed", "all" }),
                 OptionDefinition.Flag("--redact-endpoint", "Hide the subject and judge endpoint hosts in reports, including the recorded command line."),
                 OptionDefinition.Str("--fail-under", "<dim=score,...>", "Exit 1 when a listed dimension (or sub-dimension, or overall) scores below its threshold.", "", null, true),
@@ -109,6 +123,37 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Str("--log-file", "<file>", "Debug log through SyslogLogging (secrets redacted).")
             });
             list.AddRange(Judge());
+            list.Add(OptionDefinition.Num("--judge-votes", OptionKindEnum.Int, "<n>", "Votes per judged check, an odd number.", 1, 15, "1"));
+            list.Add(OptionDefinition.Str("--judge-vote-policy", "<policy>", "How the votes decide.", "majority", new List<string> { "majority", "unanimous" }));
+            return list;
+        }
+
+        /// <summary>
+        /// Options of the resume command: those of run, without the ones that make no sense for a run that has started.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Resume()
+        {
+            List<OptionDefinition> list = Run();
+            list.RemoveAll(o => o.Name == "--journal" || o.Name == "--no-journal" || o.Name == "--dry-run");
+            return list;
+        }
+
+        /// <summary>
+        /// Options of the run-profile command: the settings of run that a profile can also hold, and the output.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> RunProfile()
+        {
+            string[] settings =
+            {
+                "--dimensions", "--depth", "--cases", "--sub-cases", "--variants", "--trials", "--seed", "--temperature", "--top-p", "--max-tokens", "--reasoning-effort", "--max-context", "--concurrency", "--rpm",
+                "--max-retries", "--max-tool-iterations", "--max-error-rate", "--stop-after-errors", "--max-tokens-total", "--max-requests", "--streaming", "--attempt-timeout", "--first-output-timeout", "--idle-timeout",
+                "--trial-timeout", "--on-trial-timeout", "--run-timeout", "--pause", "--tools", "--suite-dir", "--judge-votes", "--judge-vote-policy"
+            };
+            List<OptionDefinition> list = Run().Where(o => settings.Contains(o.Name, StringComparer.Ordinal)).ToList();
+            list.Add(OptionDefinition.Flag("--all", "With resolve: also list the settings that have their default value."));
+            list.Add(OptionDefinition.Str("--format", "<fmt>", "With resolve: output format.", "table", new List<string> { "table", "json" }));
             return list;
         }
 
@@ -147,6 +192,30 @@ namespace Waffle.Cli.Arguments
             return new List<OptionDefinition>
             {
                 OptionDefinition.Str("--suite-dir", "<dir>", "Suite folder to validate, repeatable. Without it the built-in suites are validated.", "", null, true)
+            };
+        }
+
+        /// <summary>
+        /// Options of the trace command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Trace()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--kind", "<kind>", "Records of this kind, repeatable: Attempt, Check, Trial and so on.", "", new List<string>(Enum.GetNames<TelemetryRecordKindEnum>()), true),
+                OptionDefinition.Str("--status", "<status>", "Records with this status, repeatable.", "", new List<string>(Enum.GetNames<TelemetryStatusEnum>()), true),
+                OptionDefinition.Flag("--failed", "Only work that failed, had an error, timed out, was canceled or was interrupted."),
+                OptionDefinition.Str("--dimension", "<id>", "Records of cases of this dimension, repeatable.", "", null, true),
+                OptionDefinition.Str("--case", "<text>", "Records of cases whose id contains this text."),
+                OptionDefinition.Num("--trial", OptionKindEnum.Int, "<n>", "Records of this trial.", 1, Int32.MaxValue),
+                OptionDefinition.Str("--below", "<id>", "The record with this id and everything below it."),
+                OptionDefinition.Num("--slowest", OptionKindEnum.Int, "<n>", "list: the records that took longest, slowest first.", 1, 1000000),
+                OptionDefinition.Num("--limit", OptionKindEnum.Int, "<n>", "list: most records to print.", 1, 1000000, "50"),
+                OptionDefinition.Str("--fields", "<a,b>", "list and csv: fields to show, as in docs/TELEMETRY.md.", "depends on the kind"),
+                OptionDefinition.Str("--format", "<fmt>", "summary: table or json. list: table, jsonl or csv. export: jsonl or csv.", "table; export: jsonl", new List<string> { "table", "json", "jsonl", "csv" }),
+                OptionDefinition.Str("--output", "<file>", "Write to a file. A name that ends in .gz is compressed."),
+                OptionDefinition.Flag("--no-color", "No ANSI colors.")
             };
         }
 
@@ -235,6 +304,58 @@ namespace Waffle.Cli.Arguments
         {
             List<OptionDefinition> list = Subject();
             list.RemoveAll(o => o.Name == "--profile");
+            return list;
+        }
+
+        /// <summary>
+        /// Options of the pack command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Pack()
+        {
+            List<OptionDefinition> list = new List<OptionDefinition>
+            {
+                OptionDefinition.Flag("--allow-commands", "Let the packs run their commands on this computer. The commands and the content hash are printed first."),
+                OptionDefinition.Str("--packs-dir", "<dir>", "Folder that holds packs.", "./packs, else the packs shipped with waffle"),
+                OptionDefinition.Flag("--require-complete", "validate: fail when a task could not run or was skipped."),
+                OptionDefinition.Num("--trials", OptionKindEnum.Int, "<n>", "run: trials per task.", 1, 50, "3, or the run profile"),
+                OptionDefinition.Num("--trial-timeout", OptionKindEnum.Int, "<seconds>", "run: longest the agent may work on one trial.", 1, 86400, "the pack, else 3600"),
+                OptionDefinition.Num("--concurrency", OptionKindEnum.Int, "<n>", "Trials, or tasks per validated pack, at the same time.", 1, 64, "4"),
+                OptionDefinition.Str("--run-profile", "<file>", "run: run profile with settings for the packs step."),
+                OptionDefinition.Str("--output", "<file>", "run: write the results as JSON. - means stdout."),
+                OptionDefinition.Str("--workspace-dir", "<dir>", "Folder the workspaces are created in.", "temporary folder"),
+                OptionDefinition.Flag("--keep-workspaces", "Leave the workspaces behind for inspection."),
+                OptionDefinition.Flag("--yes", "Skip the harness confirmation prompt (required when not interactive).")
+            };
+            list.AddRange(Subject());
+            list.AddRange(Judge());
+            return list;
+        }
+
+        /// <summary>
+        /// Options of 'waffle runner'. The command itself checks which apply to which action.
+        /// </summary>
+        /// <returns>Options.</returns>
+        public static List<OptionDefinition> Runner()
+        {
+            List<OptionDefinition> list = new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--server", "<url>", "enroll: address of the Waffle server."),
+                new OptionDefinition { Name = "--token", Kind = OptionKindEnum.String, ValueName = "<token>", Help = "enroll: one-time token from the server.", DefaultText = "WAFFLE_RUNNER_TOKEN", Secret = true },
+                OptionDefinition.Str("--name", "<name>", "enroll: name shown on the server.", "computer name"),
+                OptionDefinition.Flag("--allow-insecure", "enroll: allow http to another computer. The credential and results then travel unprotected."),
+                OptionDefinition.Flag("--replace", "enroll: replace an earlier enrollment."),
+                OptionDefinition.Str("--labels", "<list>", "enroll, run: comma-separated labels, for example gpu,office."),
+                OptionDefinition.Num("--max-runs", OptionKindEnum.Int, "<n>", "run: runs at a time.", 1, 64, "from runner.json"),
+                OptionDefinition.Str("--log-file", "<file>", "run: write the log to this file.", "stderr"),
+                OptionDefinition.Flag("--json", "status: print JSON."),
+                OptionDefinition.Str("--host", "<host>", "allow key: host that may receive the key, repeatable. host, host:port or *.example.com.", "", null, true),
+                OptionDefinition.Flag("--dry-run", "install-service, uninstall-service: show what would be done."),
+                OptionDefinition.Str("--runner-dir", "<dir>", "Folder with the credential, policy and unsent results.", "runner in the config folder")
+            };
+            list.AddRange(Subject().Where(o => o.Name.StartsWith("--harness-", StringComparison.Ordinal) || o.Name.StartsWith("--command", StringComparison.Ordinal)));
+            foreach (OptionDefinition o in list.Where(o => o.Name.StartsWith("--harness-", StringComparison.Ordinal))) o.Help = "allow harness: " + o.Help;
+            foreach (OptionDefinition o in list.Where(o => o.Name.StartsWith("--command", StringComparison.Ordinal))) o.Help = "allow command: " + o.Help;
             return list;
         }
     }

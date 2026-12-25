@@ -1327,11 +1327,11 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             """,
 
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS ux_payloads_tenant_id_hash ON payloads (tenant_id, hash)
+            CREATE INDEX IF NOT EXISTS ix_payloads_tenant_id_created_utc_id ON payloads (tenant_id, created_utc, id)
             """,
 
             """
-            CREATE INDEX IF NOT EXISTS ix_payloads_tenant_id_created_utc_id ON payloads (tenant_id, created_utc, id)
+            CREATE INDEX IF NOT EXISTS ix_payloads_tenant_id_hash ON payloads (tenant_id, hash)
             """,
 
             """

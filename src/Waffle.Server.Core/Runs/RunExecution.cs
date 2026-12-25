@@ -57,6 +57,11 @@ namespace Waffle.Server.Core.Runs
         public Subject? JudgeSubject { get; init; }
 
         /// <summary>
+        /// Judges the profile refers to, by the name used there. Default empty.
+        /// </summary>
+        public IReadOnlyDictionary<string, RunJudge> NamedJudges { get; init; } = new Dictionary<string, RunJudge>();
+
+        /// <summary>
         /// Profile, or null for the defaults.
         /// </summary>
         public RunProfile? Profile { get; init; }

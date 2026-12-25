@@ -187,14 +187,14 @@ namespace Waffle.Cli.Console
             return (r < 0 ? "-" : "+") + s;
         }
 
-        private static Table NewTable(TableRenderOptions options, params string[] headers)
+        internal static Table NewTable(TableRenderOptions options, params string[] headers)
         {
             Table table = new Table(headers, options.Unicode ? TableBorder.Rounded : TableBorder.None);
             table.Sizing = ColumnSizing.FitContent;
             return table;
         }
 
-        private static string Render(Table table, TableRenderOptions options)
+        internal static string Render(Table table, TableRenderOptions options)
         {
             StringWriter writer = new StringWriter(CultureInfo.InvariantCulture);
             StyledConsole console = new StyledConsole(writer, options.Color ? TerminalColorDepth.Ansi16 : TerminalColorDepth.None);

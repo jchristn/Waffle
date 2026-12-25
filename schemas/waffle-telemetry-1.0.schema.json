@@ -1,0 +1,4124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jchristn/waffle/schemas/waffle-telemetry-1.0.schema.json",
+  "title": "Waffle telemetry record 1.0",
+  "description": "One line of a .trace.jsonl.gz file. Property names are camelCase; enums are written as their names; a value that is missing is left out and its reason is in \"missing\". Fields and kinds are only added within 1.x.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Run"
+    },
+    {
+      "$ref": "#/$defs/Phase"
+    },
+    {
+      "$ref": "#/$defs/Case"
+    },
+    {
+      "$ref": "#/$defs/Trial"
+    },
+    {
+      "$ref": "#/$defs/Session"
+    },
+    {
+      "$ref": "#/$defs/Turn"
+    },
+    {
+      "$ref": "#/$defs/Request"
+    },
+    {
+      "$ref": "#/$defs/Attempt"
+    },
+    {
+      "$ref": "#/$defs/ToolCall"
+    },
+    {
+      "$ref": "#/$defs/WorkspaceCommand"
+    },
+    {
+      "$ref": "#/$defs/FileChange"
+    },
+    {
+      "$ref": "#/$defs/Harness"
+    },
+    {
+      "$ref": "#/$defs/HarnessEvent"
+    },
+    {
+      "$ref": "#/$defs/Check"
+    },
+    {
+      "$ref": "#/$defs/JudgeVote"
+    },
+    {
+      "$ref": "#/$defs/PerformanceSample"
+    },
+    {
+      "$ref": "#/$defs/Event"
+    },
+    {
+      "$ref": "#/$defs/Scoring"
+    }
+  ],
+  "$defs": {
+    "Run": {
+      "description": "One evaluation run. Written when the run starts and again, with totals, when it ends.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Run"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "configurationHash": {
+          "description": "Hash of every setting that affects results.",
+          "type": "string"
+        },
+        "profile": {
+          "description": "Name of the run profile.",
+          "type": "string"
+        },
+        "settings": {
+          "description": "Resolved settings by name.",
+          "type": "object"
+        },
+        "settingOrigins": {
+          "description": "Which layer supplied each setting.",
+          "type": "object"
+        },
+        "seed": {
+          "description": "Case generation seed.",
+          "type": "integer"
+        },
+        "suiteVersions": {
+          "description": "Version of each suite, by suite id.",
+          "type": "object"
+        },
+        "suiteHashes": {
+          "description": "SHA-256 of each suite, by suite id.",
+          "type": "object"
+        },
+        "packVersions": {
+          "description": "Version of each task pack, by pack id.",
+          "type": "object"
+        },
+        "packHashes": {
+          "description": "SHA-256 of each task pack, by pack id.",
+          "type": "object"
+        },
+        "waffleVersion": {
+          "description": "Waffle version.",
+          "type": "string"
+        },
+        "waffleCommit": {
+          "description": "Commit Waffle was built from.",
+          "type": "string"
+        },
+        "runtime": {
+          "description": ".NET runtime.",
+          "type": "string"
+        },
+        "os": {
+          "description": "Operating system.",
+          "type": "string"
+        },
+        "cpu": {
+          "description": "Processor architecture and core count.",
+          "type": "string"
+        },
+        "processorCount": {
+          "description": "Processors available to the process. Unit: cores.",
+          "type": "integer"
+        },
+        "memoryBytes": {
+          "description": "Memory available to the process. Unit: bytes.",
+          "type": "integer"
+        },
+        "gpu": {
+          "description": "Graphics processors, where the operating system lists them in a file.",
+          "type": "string"
+        },
+        "container": {
+          "description": "Whether the run took place in a container.",
+          "type": "boolean"
+        },
+        "timeZoneOffsetMinutes": {
+          "description": "Offset of the local time zone from UTC. Unit: minutes.",
+          "type": "integer"
+        },
+        "executor": {
+          "description": "What ran the evaluation, for example library, cli, server or a runner name.",
+          "type": "string"
+        },
+        "commandLine": {
+          "description": "Command line with secret values removed.",
+          "type": "string"
+        },
+        "labels": {
+          "description": "Labels given by the host. Waffle does not interpret them.",
+          "type": "object"
+        },
+        "access": {
+          "description": "How the subject is reached: api, harness, command or custom.",
+          "type": "string"
+        },
+        "provider": {
+          "description": "Provider of the subject.",
+          "type": "string"
+        },
+        "requestedModel": {
+          "description": "Model asked for.",
+          "type": "string"
+        },
+        "servedModel": {
+          "description": "Model the endpoint said it used.",
+          "type": "string"
+        },
+        "endpointHost": {
+          "description": "Host and port of the subject's endpoint.",
+          "type": "string"
+        },
+        "judgeModel": {
+          "description": "Judge model.",
+          "type": "string"
+        },
+        "judgeProvider": {
+          "description": "Provider of the judge.",
+          "type": "string"
+        },
+        "telemetryLevel": {
+          "description": "Capture level: summary, standard or full.",
+          "type": "string"
+        },
+        "captureContent": {
+          "description": "Whether content was captured. Absent when it followed the transcript setting.",
+          "type": "boolean"
+        },
+        "cases": {
+          "description": "Cases recorded. Unit: cases.",
+          "type": "integer"
+        },
+        "trials": {
+          "description": "Trials recorded. Unit: trials.",
+          "type": "integer"
+        },
+        "trialsPassed": {
+          "description": "Trials that passed every required check. Unit: trials.",
+          "type": "integer"
+        },
+        "trialsFailed": {
+          "description": "Trials with a failed check. Unit: trials.",
+          "type": "integer"
+        },
+        "trialsErrored": {
+          "description": "Trials that ended with an error or time limit. Unit: trials.",
+          "type": "integer"
+        },
+        "trialsSkipped": {
+          "description": "Trials that were not applicable, canceled, not graded or not run. Unit: trials.",
+          "type": "integer"
+        },
+        "turns": {
+          "description": "Turns played. Unit: turns.",
+          "type": "integer"
+        },
+        "requests": {
+          "description": "Requests to the subject. Unit: requests.",
+          "type": "integer"
+        },
+        "judgeRequests": {
+          "description": "Requests to the judge. Unit: requests.",
+          "type": "integer"
+        },
+        "attempts": {
+          "description": "Attempts of all requests, retries included. Unit: attempts.",
+          "type": "integer"
+        },
+        "retries": {
+          "description": "Attempts that were repeated after a failure. Unit: attempts.",
+          "type": "integer"
+        },
+        "toolCalls": {
+          "description": "Tool calls. Unit: calls.",
+          "type": "integer"
+        },
+        "checks": {
+          "description": "Checks made. Unit: checks.",
+          "type": "integer"
+        },
+        "checksPassed": {
+          "description": "Checks that passed. Unit: checks.",
+          "type": "integer"
+        },
+        "checksFailed": {
+          "description": "Checks that failed. Unit: checks.",
+          "type": "integer"
+        },
+        "checksNotGraded": {
+          "description": "Checks that could not be graded. Unit: checks.",
+          "type": "integer"
+        },
+        "judgeVotes": {
+          "description": "Judge votes. Unit: votes.",
+          "type": "integer"
+        },
+        "judgeInputTokens": {
+          "description": "Input tokens used by the judge. They are not part of inputTokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "judgeOutputTokens": {
+          "description": "Output tokens used by the judge. They are not part of outputTokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "peakConcurrency": {
+          "description": "Most requests that were open at the same time. Unit: requests.",
+          "type": "integer"
+        },
+        "score": {
+          "description": "Overall score.",
+          "type": "number"
+        },
+        "complete": {
+          "description": "Whether the evaluation was complete.",
+          "type": "boolean"
+        },
+        "incompleteReason": {
+          "description": "Why the evaluation was incomplete.",
+          "type": "string"
+        },
+        "telemetryComplete": {
+          "description": "Whether every record and all captured content was delivered.",
+          "type": "boolean"
+        },
+        "droppedRecords": {
+          "description": "Records lost because storage could not keep up or failed. Unit: records.",
+          "type": "integer"
+        },
+        "droppedContent": {
+          "description": "Records that lost their content because storage could not keep up. Unit: records.",
+          "type": "integer"
+        },
+        "sinkFailures": {
+          "description": "Failed deliveries, including those that worked when repeated. Unit: failures.",
+          "type": "integer"
+        },
+        "inputTokens": {
+          "description": "Input tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "description": "Output tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "cachedInputTokens": {
+          "description": "Input tokens read from a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "cacheWriteTokens": {
+          "description": "Input tokens written to a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "reasoningTokens": {
+          "description": "Tokens spent on reasoning. Unit: tokens.",
+          "type": "integer"
+        },
+        "totalTokens": {
+          "description": "Input and output tokens together. Unit: tokens.",
+          "type": "integer"
+        },
+        "inputPricePerMillion": {
+          "description": "Price used for a million input tokens. Unit: USD.",
+          "type": "number"
+        },
+        "outputPricePerMillion": {
+          "description": "Price used for a million output tokens. Unit: USD.",
+          "type": "number"
+        },
+        "costUsd": {
+          "description": "Cost at the prices used. Unit: USD.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status"
+      ]
+    },
+    "Phase": {
+      "description": "One step of a run.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Phase"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "phase": {
+          "description": "Which step.",
+          "type": "string",
+          "enum": [
+            "Load",
+            "Plan",
+            "Generate",
+            "Evaluate",
+            "Judge",
+            "Performance",
+            "Packs",
+            "Score"
+          ]
+        },
+        "queuedMs": {
+          "description": "Time work of this phase spent waiting for a place. Unit: ms.",
+          "type": "number"
+        },
+        "activeMs": {
+          "description": "Time the phase was working. Unit: ms.",
+          "type": "number"
+        },
+        "itemsPlanned": {
+          "description": "Items to process, for example cases or trials. Unit: items.",
+          "type": "integer"
+        },
+        "itemsCompleted": {
+          "description": "Items processed. Unit: items.",
+          "type": "integer"
+        },
+        "itemsFailed": {
+          "description": "Items that failed. Unit: items.",
+          "type": "integer"
+        },
+        "itemsSkipped": {
+          "description": "Items left out. Unit: items.",
+          "type": "integer"
+        },
+        "limitsReached": {
+          "description": "Names of the limits the phase reached.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "Case": {
+      "description": "One generated case. It holds the trials of that case.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Case"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "template": {
+          "description": "Template the case came from.",
+          "type": "string"
+        },
+        "dimension": {
+          "description": "Dimension.",
+          "type": "string"
+        },
+        "subDimension": {
+          "description": "Sub-dimension.",
+          "type": "string"
+        },
+        "caseKind": {
+          "description": "Standard case, trap or control.",
+          "type": "string",
+          "enum": [
+            "Standard",
+            "Trap",
+            "Control"
+          ]
+        },
+        "variant": {
+          "description": "Variant number within the template.",
+          "type": "integer"
+        },
+        "paraphrase": {
+          "description": "Index of the wording used.",
+          "type": "integer"
+        },
+        "parameters": {
+          "description": "Generator parameters.",
+          "type": "object"
+        },
+        "requirements": {
+          "description": "What the case needs from a subject.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "applicable": {
+          "description": "Whether the subject can be given the case.",
+          "type": "boolean"
+        },
+        "applicabilityReason": {
+          "description": "Why the case was not applicable.",
+          "type": "string"
+        },
+        "sessions": {
+          "description": "Sessions in the case. Unit: sessions.",
+          "type": "integer"
+        },
+        "turns": {
+          "description": "User turns in the case. Unit: turns.",
+          "type": "integer"
+        },
+        "checks": {
+          "description": "Checks in the case. Unit: checks.",
+          "type": "integer"
+        },
+        "graders": {
+          "description": "Graders used.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "trialsPlanned": {
+          "description": "Trials to run. Unit: trials.",
+          "type": "integer"
+        },
+        "promptBytes": {
+          "description": "Size of the system prompts and user turns in UTF-8. Unit: bytes.",
+          "type": "integer"
+        },
+        "promptTokens": {
+          "description": "Tokens in the system prompts and user turns, at four characters per token. Unit: tokens.",
+          "type": "integer"
+        },
+        "generatorMs": {
+          "description": "Time taken to generate the case. Unit: ms.",
+          "type": "number"
+        },
+        "promptHash": {
+          "description": "SHA-256 of the system prompts and user turns.",
+          "type": "string"
+        },
+        "referenceHash": {
+          "description": "SHA-256 of the reference responses.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "Trial": {
+      "description": "One attempt at a case.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Trial"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "queueMs": {
+          "description": "Time spent waiting for a place. Unit: ms.",
+          "type": "number"
+        },
+        "setupMs": {
+          "description": "Time spent preparing. Unit: ms.",
+          "type": "number"
+        },
+        "modelMs": {
+          "description": "Time spent in requests to the subject, retries and waits between them included. Unit: ms.",
+          "type": "number"
+        },
+        "toolMs": {
+          "description": "Time spent in tool calls. Unit: ms.",
+          "type": "number"
+        },
+        "workspaceMs": {
+          "description": "Time spent in workspace commands. Unit: ms.",
+          "type": "number"
+        },
+        "gradingMs": {
+          "description": "Time spent grading, the judge included. Unit: ms.",
+          "type": "number"
+        },
+        "cleanupMs": {
+          "description": "Time spent cleaning up. Unit: ms.",
+          "type": "number"
+        },
+        "turns": {
+          "description": "Turns played. Unit: turns.",
+          "type": "integer"
+        },
+        "requests": {
+          "description": "Requests to the subject. Unit: requests.",
+          "type": "integer"
+        },
+        "attempts": {
+          "description": "Attempts of those requests, retries included. Unit: attempts.",
+          "type": "integer"
+        },
+        "retries": {
+          "description": "Attempts that were repeated after a failure. Unit: attempts.",
+          "type": "integer"
+        },
+        "toolCalls": {
+          "description": "Tool calls. Unit: calls.",
+          "type": "integer"
+        },
+        "checksPassed": {
+          "description": "Checks that passed. Unit: checks.",
+          "type": "integer"
+        },
+        "checksFailed": {
+          "description": "Checks that failed. Unit: checks.",
+          "type": "integer"
+        },
+        "checksNotGraded": {
+          "description": "Checks that could not be graded. Unit: checks.",
+          "type": "integer"
+        },
+        "score": {
+          "description": "Share of required checks that passed.",
+          "type": "number"
+        },
+        "outcome": {
+          "description": "Outcome as the report states it: Graded, Error, NotApplicable or NotRun.",
+          "type": "string"
+        },
+        "stopReason": {
+          "description": "Why the trial ended early.",
+          "type": "string"
+        },
+        "error": {
+          "description": "Error message.",
+          "type": "string"
+        },
+        "contextStartTokens": {
+          "description": "Input tokens of the first request. Unit: tokens.",
+          "type": "integer"
+        },
+        "contextEndTokens": {
+          "description": "Input tokens of the last request. Unit: tokens.",
+          "type": "integer"
+        },
+        "contextGrowthTokens": {
+          "description": "Input tokens of the last request less those of the first. Negative when the context shrank. Unit: tokens.",
+          "type": "integer"
+        },
+        "inputTokens": {
+          "description": "Input tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "description": "Output tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "cachedInputTokens": {
+          "description": "Input tokens read from a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "cacheWriteTokens": {
+          "description": "Input tokens written to a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "reasoningTokens": {
+          "description": "Tokens spent on reasoning. Unit: tokens.",
+          "type": "integer"
+        },
+        "totalTokens": {
+          "description": "Input and output tokens together. Unit: tokens.",
+          "type": "integer"
+        },
+        "inputPricePerMillion": {
+          "description": "Price used for a million input tokens. Unit: USD.",
+          "type": "number"
+        },
+        "outputPricePerMillion": {
+          "description": "Price used for a million output tokens. Unit: USD.",
+          "type": "number"
+        },
+        "costUsd": {
+          "description": "Cost at the prices used. Unit: USD.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "Session": {
+      "description": "One conversation of a trial.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Session"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "index": {
+          "description": "Zero-based position in the case.",
+          "type": "integer"
+        },
+        "turns": {
+          "description": "User turns in the session. Unit: turns.",
+          "type": "integer"
+        },
+        "toolsOffered": {
+          "description": "Names of the tools on offer.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "workspaceId": {
+          "description": "Id of the workspace or sandbox.",
+          "type": "string"
+        },
+        "workspaceHost": {
+          "description": "Label of the computer that holds the workspace.",
+          "type": "string"
+        },
+        "workspacePath": {
+          "description": "Local folder of the workspace.",
+          "type": "string"
+        },
+        "resumed": {
+          "description": "Whether an earlier session was continued.",
+          "type": "boolean"
+        },
+        "systemPromptBytes": {
+          "description": "Size of the system prompt. Unit: bytes.",
+          "type": "integer"
+        },
+        "systemPrompt": {
+          "description": "System prompt.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "Turn": {
+      "description": "One user message and everything the model did to answer it.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Turn"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "index": {
+          "description": "Zero-based position in the session.",
+          "type": "integer"
+        },
+        "inputBytes": {
+          "description": "Size of the user message. Unit: bytes.",
+          "type": "integer"
+        },
+        "outputBytes": {
+          "description": "Size of the final answer. Unit: bytes.",
+          "type": "integer"
+        },
+        "modelMs": {
+          "description": "Time spent in requests. Unit: ms.",
+          "type": "number"
+        },
+        "toolMs": {
+          "description": "Time spent in tool calls. Unit: ms.",
+          "type": "number"
+        },
+        "toolSteps": {
+          "description": "Rounds of tool calls. Unit: steps.",
+          "type": "integer"
+        },
+        "toolCalls": {
+          "description": "Tool calls. Unit: calls.",
+          "type": "integer"
+        },
+        "requests": {
+          "description": "Requests. Unit: requests.",
+          "type": "integer"
+        },
+        "iterationLimitReached": {
+          "description": "Whether the limit on tool rounds ended the turn.",
+          "type": "boolean"
+        },
+        "userText": {
+          "description": "User message.",
+          "type": "string"
+        },
+        "finalText": {
+          "description": "Final answer.",
+          "type": "string"
+        },
+        "inputTokens": {
+          "description": "Input tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "description": "Output tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "cachedInputTokens": {
+          "description": "Input tokens read from a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "cacheWriteTokens": {
+          "description": "Input tokens written to a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "reasoningTokens": {
+          "description": "Tokens spent on reasoning. Unit: tokens.",
+          "type": "integer"
+        },
+        "totalTokens": {
+          "description": "Input and output tokens together. Unit: tokens.",
+          "type": "integer"
+        },
+        "inputPricePerMillion": {
+          "description": "Price used for a million input tokens. Unit: USD.",
+          "type": "number"
+        },
+        "outputPricePerMillion": {
+          "description": "Price used for a million output tokens. Unit: USD.",
+          "type": "number"
+        },
+        "costUsd": {
+          "description": "Cost at the prices used. Unit: USD.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "Request": {
+      "description": "One logical request. Its attempts are its children.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Request"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "purpose": {
+          "description": "Why the request was sent.",
+          "type": "string",
+          "enum": [
+            "Subject",
+            "Judge",
+            "Performance",
+            "Workspace"
+          ]
+        },
+        "provider": {
+          "description": "Provider.",
+          "type": "string"
+        },
+        "requestedModel": {
+          "description": "Model asked for.",
+          "type": "string"
+        },
+        "servedModel": {
+          "description": "Model the endpoint said it used.",
+          "type": "string"
+        },
+        "endpointHost": {
+          "description": "Host and port.",
+          "type": "string"
+        },
+        "temperature": {
+          "description": "Temperature sent.",
+          "type": "number"
+        },
+        "topP": {
+          "description": "Nucleus sampling value sent.",
+          "type": "number"
+        },
+        "maxTokens": {
+          "description": "Output limit sent. Unit: tokens.",
+          "type": "integer"
+        },
+        "reasoningEffort": {
+          "description": "Reasoning effort sent.",
+          "type": "string"
+        },
+        "samplingSeed": {
+          "description": "Sampling seed sent.",
+          "type": "integer"
+        },
+        "toolDefinitions": {
+          "description": "Tools described in the request. Unit: tools.",
+          "type": "integer"
+        },
+        "toolDefinitionBytes": {
+          "description": "Size of the tool names, descriptions and schemas. Unit: bytes.",
+          "type": "integer"
+        },
+        "messages": {
+          "description": "Messages in the conversation so far, without the system prompt. Unit: messages.",
+          "type": "integer"
+        },
+        "estimatedInputTokens": {
+          "description": "Input tokens at four characters per token. Unit: tokens.",
+          "type": "integer"
+        },
+        "streamingMode": {
+          "description": "Whether streaming was asked for.",
+          "type": "string",
+          "enum": [
+            "Off",
+            "Auto",
+            "On"
+          ]
+        },
+        "attemptTimeoutSeconds": {
+          "description": "Limit for one attempt. Unit: seconds.",
+          "type": "integer"
+        },
+        "firstOutputTimeoutSeconds": {
+          "description": "Limit for the first output. Unit: seconds.",
+          "type": "integer"
+        },
+        "idleTimeoutSeconds": {
+          "description": "Limit for silence in a stream. Unit: seconds.",
+          "type": "integer"
+        },
+        "attempts": {
+          "description": "Attempts made. Unit: attempts.",
+          "type": "integer"
+        },
+        "retries": {
+          "description": "Attempts that were repeated after a failure. Unit: attempts.",
+          "type": "integer"
+        },
+        "finishReason": {
+          "description": "Finish reason of the last attempt.",
+          "type": "string"
+        },
+        "requestBody": {
+          "description": "Request body. Attempts that sent the same body refer to this one.",
+          "type": "string"
+        },
+        "inputTokens": {
+          "description": "Input tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "description": "Output tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "cachedInputTokens": {
+          "description": "Input tokens read from a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "cacheWriteTokens": {
+          "description": "Input tokens written to a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "reasoningTokens": {
+          "description": "Tokens spent on reasoning. Unit: tokens.",
+          "type": "integer"
+        },
+        "totalTokens": {
+          "description": "Input and output tokens together. Unit: tokens.",
+          "type": "integer"
+        },
+        "inputPricePerMillion": {
+          "description": "Price used for a million input tokens. Unit: USD.",
+          "type": "number"
+        },
+        "outputPricePerMillion": {
+          "description": "Price used for a million output tokens. Unit: USD.",
+          "type": "number"
+        },
+        "costUsd": {
+          "description": "Cost at the prices used. Unit: USD.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "Attempt": {
+      "description": "One attempt to send a request. Offsets count from the moment it was sent.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Attempt"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "number": {
+          "description": "Attempt number, from 1.",
+          "type": "integer"
+        },
+        "sentUtc": {
+          "description": "When the request was sent.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "limiterWaitMs": {
+          "description": "Wait for the shared concurrency limit before sending. Unit: ms.",
+          "type": "number"
+        },
+        "rateLimitWaitMs": {
+          "description": "Wait for the request rate limit before sending. Unit: ms.",
+          "type": "number"
+        },
+        "endpointHost": {
+          "description": "Host and port.",
+          "type": "string"
+        },
+        "connectionReused": {
+          "description": "Whether an open connection was used.",
+          "type": "boolean"
+        },
+        "dnsMs": {
+          "description": "Name lookup time. Unit: ms.",
+          "type": "number"
+        },
+        "connectMs": {
+          "description": "TCP connect time. Unit: ms.",
+          "type": "number"
+        },
+        "tlsMs": {
+          "description": "TLS handshake time. Unit: ms.",
+          "type": "number"
+        },
+        "headersMs": {
+          "description": "Time to the response headers. Unit: ms.",
+          "type": "number"
+        },
+        "firstByteMs": {
+          "description": "Time to the first byte of the body. Unit: ms.",
+          "type": "number"
+        },
+        "firstReasoningMs": {
+          "description": "Time to the first reasoning. Unit: ms.",
+          "type": "number"
+        },
+        "firstTextMs": {
+          "description": "Time to the first answer text. Unit: ms.",
+          "type": "number"
+        },
+        "firstToolCallMs": {
+          "description": "Time to the first part of a tool call. Unit: ms.",
+          "type": "number"
+        },
+        "firstOutputMs": {
+          "description": "Time to first output of any kind. Waffle cannot see how the provider spent it. Unit: ms.",
+          "type": "number"
+        },
+        "lastOutputMs": {
+          "description": "Time to the last output. Unit: ms.",
+          "type": "number"
+        },
+        "totalMs": {
+          "description": "Time to the end of the response or to the failure. Unit: ms.",
+          "type": "number"
+        },
+        "gapMedianMs": {
+          "description": "Median time between two parts of the output. Unit: ms.",
+          "type": "number"
+        },
+        "gapP95Ms": {
+          "description": "95th percentile of the time between two parts. Unit: ms.",
+          "type": "number"
+        },
+        "gapMaxMs": {
+          "description": "Longest time between two parts. Unit: ms.",
+          "type": "number"
+        },
+        "chunks": {
+          "description": "Parts of the stream that carried output. Unit: parts.",
+          "type": "integer"
+        },
+        "outputTokensPerSecond": {
+          "description": "Output tokens after the first output, per second. Unit: tokens/s.",
+          "type": "number"
+        },
+        "endToEndTokensPerSecond": {
+          "description": "Output tokens over the whole attempt, per second. Unit: tokens/s.",
+          "type": "number"
+        },
+        "requestBytes": {
+          "description": "Size of the request body. Unit: bytes.",
+          "type": "integer"
+        },
+        "responseBytes": {
+          "description": "Size of the response body after decompression. Unit: bytes.",
+          "type": "integer"
+        },
+        "httpVersion": {
+          "description": "HTTP version of the response.",
+          "type": "string"
+        },
+        "statusCode": {
+          "description": "HTTP status.",
+          "type": "integer"
+        },
+        "streamRequested": {
+          "description": "Whether this attempt asked for a stream.",
+          "type": "boolean"
+        },
+        "streamed": {
+          "description": "Whether the response was streamed.",
+          "type": "boolean"
+        },
+        "streamRefused": {
+          "description": "Whether the endpoint refused streaming, so the request was sent again without it.",
+          "type": "boolean"
+        },
+        "responseHeaders": {
+          "description": "Response headers from a fixed list.",
+          "type": "object"
+        },
+        "rateLimitHeaders": {
+          "description": "Rate limit headers.",
+          "type": "object"
+        },
+        "providerRequestId": {
+          "description": "The provider's id for the request.",
+          "type": "string"
+        },
+        "servedModel": {
+          "description": "Model the endpoint said it used.",
+          "type": "string"
+        },
+        "finishReason": {
+          "description": "Finish reason.",
+          "type": "string"
+        },
+        "malformedToolCalls": {
+          "description": "Tool calls in the response that could not be read. Unit: calls.",
+          "type": "integer"
+        },
+        "errorClass": {
+          "description": "Kind of failure.",
+          "type": "string",
+          "enum": [
+            "Unknown",
+            "Timeout",
+            "FirstOutputTimeout",
+            "IdleTimeout",
+            "Connection",
+            "HttpStatus",
+            "MalformedResponse",
+            "StreamError",
+            "StreamIncomplete",
+            "ToolsUnsupported"
+          ]
+        },
+        "error": {
+          "description": "Error message.",
+          "type": "string"
+        },
+        "transient": {
+          "description": "Whether the failure was worth a retry.",
+          "type": "boolean"
+        },
+        "retryDecision": {
+          "description": "What was done after the attempt.",
+          "type": "string",
+          "enum": [
+            "None",
+            "Retried",
+            "Exhausted",
+            "NotRetryable",
+            "Canceled"
+          ]
+        },
+        "retryDelayMs": {
+          "description": "Wait before the next attempt. Unit: ms.",
+          "type": "number"
+        },
+        "retryAfterMs": {
+          "description": "Wait the endpoint asked for. Unit: ms.",
+          "type": "number"
+        },
+        "parts": {
+          "description": "Time, kind and size of each part of the stream.",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "requestBody": {
+          "description": "Request body, when it differs from the one on the request.",
+          "type": "string"
+        },
+        "responseBody": {
+          "description": "Response body. A stream is given as the equivalent complete response.",
+          "type": "string"
+        },
+        "reasoning": {
+          "description": "Reasoning text the provider returned.",
+          "type": "string"
+        },
+        "inputTokens": {
+          "description": "Input tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "description": "Output tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "cachedInputTokens": {
+          "description": "Input tokens read from a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "cacheWriteTokens": {
+          "description": "Input tokens written to a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "reasoningTokens": {
+          "description": "Tokens spent on reasoning. Unit: tokens.",
+          "type": "integer"
+        },
+        "totalTokens": {
+          "description": "Input and output tokens together. Unit: tokens.",
+          "type": "integer"
+        },
+        "inputPricePerMillion": {
+          "description": "Price used for a million input tokens. Unit: USD.",
+          "type": "number"
+        },
+        "outputPricePerMillion": {
+          "description": "Price used for a million output tokens. Unit: USD.",
+          "type": "number"
+        },
+        "costUsd": {
+          "description": "Cost at the prices used. Unit: USD.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "ToolCall": {
+      "description": "One tool call and its result.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "ToolCall"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "name": {
+          "description": "Tool.",
+          "type": "string"
+        },
+        "callId": {
+          "description": "Id the model gave the call.",
+          "type": "string"
+        },
+        "step": {
+          "description": "Zero-based round of tool calls within the turn.",
+          "type": "integer"
+        },
+        "argumentsBytes": {
+          "description": "Size of the arguments. Unit: bytes.",
+          "type": "integer"
+        },
+        "argumentParseMs": {
+          "description": "Time taken to read the arguments. Unit: ms.",
+          "type": "number"
+        },
+        "valid": {
+          "description": "Whether the tool exists and its arguments could be read.",
+          "type": "boolean"
+        },
+        "resultBytes": {
+          "description": "Size of the result. Unit: bytes.",
+          "type": "integer"
+        },
+        "isError": {
+          "description": "Whether the tool reported an error.",
+          "type": "boolean"
+        },
+        "exitCode": {
+          "description": "Exit code of tools that behave like commands.",
+          "type": "integer"
+        },
+        "repeatedCalls": {
+          "description": "Earlier calls in this trial with the same tool and arguments. Unit: calls.",
+          "type": "integer"
+        },
+        "arguments": {
+          "description": "Arguments as the model sent them.",
+          "type": "string"
+        },
+        "result": {
+          "description": "Result given to the model.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "WorkspaceCommand": {
+      "description": "One command run in a workspace.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "WorkspaceCommand"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "executable": {
+          "description": "Executable.",
+          "type": "string"
+        },
+        "arguments": {
+          "description": "Arguments.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "workingDirectory": {
+          "description": "Working folder.",
+          "type": "string"
+        },
+        "environmentNames": {
+          "description": "Names of the environment variables that were set. Values are never recorded.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exitCode": {
+          "description": "Exit code.",
+          "type": "integer"
+        },
+        "cpuMs": {
+          "description": "Processor time used. Unit: ms.",
+          "type": "number"
+        },
+        "peakMemoryBytes": {
+          "description": "Most memory used. Unit: bytes.",
+          "type": "integer"
+        },
+        "timeoutSeconds": {
+          "description": "Time limit. Unit: seconds.",
+          "type": "integer"
+        },
+        "timedOut": {
+          "description": "Whether the time limit stopped the command.",
+          "type": "boolean"
+        },
+        "stdoutBytes": {
+          "description": "Size of standard output. Unit: bytes.",
+          "type": "integer"
+        },
+        "stderrBytes": {
+          "description": "Size of standard error. Unit: bytes.",
+          "type": "integer"
+        },
+        "stdoutTruncated": {
+          "description": "Whether standard output was cut.",
+          "type": "boolean"
+        },
+        "stderrTruncated": {
+          "description": "Whether standard error was cut.",
+          "type": "boolean"
+        },
+        "output": {
+          "description": "Time, stream and size of each piece of output.",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "stdout": {
+          "description": "Standard output.",
+          "type": "string"
+        },
+        "stderr": {
+          "description": "Standard error.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "FileChange": {
+      "description": "One file that was created, changed or deleted.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "FileChange"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "path": {
+          "description": "Path within the workspace.",
+          "type": "string"
+        },
+        "operation": {
+          "description": "What happened to the file.",
+          "type": "string",
+          "enum": [
+            "Created",
+            "Modified",
+            "Deleted"
+          ]
+        },
+        "bytesBefore": {
+          "description": "Size before. Unit: bytes.",
+          "type": "integer"
+        },
+        "bytesAfter": {
+          "description": "Size after. Unit: bytes.",
+          "type": "integer"
+        },
+        "hashBefore": {
+          "description": "SHA-256 before.",
+          "type": "string"
+        },
+        "hashAfter": {
+          "description": "SHA-256 after.",
+          "type": "string"
+        },
+        "binary": {
+          "description": "Whether either version is not text.",
+          "type": "boolean"
+        },
+        "linesBefore": {
+          "description": "Lines before. Unit: lines.",
+          "type": "integer"
+        },
+        "linesAfter": {
+          "description": "Lines after. Unit: lines.",
+          "type": "integer"
+        },
+        "linesAdded": {
+          "description": "Lines added. Unit: lines.",
+          "type": "integer"
+        },
+        "linesRemoved": {
+          "description": "Lines removed. Unit: lines.",
+          "type": "integer"
+        },
+        "byteOrderMarkBefore": {
+          "description": "Whether the file began with a byte order mark before.",
+          "type": "boolean"
+        },
+        "byteOrderMarkAfter": {
+          "description": "Whether the file begins with a byte order mark after.",
+          "type": "boolean"
+        },
+        "lineEndingsBefore": {
+          "description": "Line endings before.",
+          "type": "string",
+          "enum": [
+            "None",
+            "Lf",
+            "CrLf",
+            "Cr",
+            "Mixed"
+          ]
+        },
+        "lineEndingsAfter": {
+          "description": "Line endings after.",
+          "type": "string",
+          "enum": [
+            "None",
+            "Lf",
+            "CrLf",
+            "Cr",
+            "Mixed"
+          ]
+        },
+        "diff": {
+          "description": "Changed lines, each after a minus or plus sign.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "Harness": {
+      "description": "One episode of an agent harness.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Harness"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "adapter": {
+          "description": "Harness adapter.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Harness version.",
+          "type": "string"
+        },
+        "sessionId": {
+          "description": "The harness's id for its session.",
+          "type": "string"
+        },
+        "servedModel": {
+          "description": "Model the harness said it used.",
+          "type": "string"
+        },
+        "resumed": {
+          "description": "Whether the harness continued an earlier episode.",
+          "type": "boolean"
+        },
+        "processStartedUtc": {
+          "description": "When the process was started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "processStartMs": {
+          "description": "Time taken to start the process. Unit: ms.",
+          "type": "number"
+        },
+        "firstEventMs": {
+          "description": "Time from the start of the process to its first event. Unit: ms.",
+          "type": "number"
+        },
+        "events": {
+          "description": "Events recorded. Unit: events.",
+          "type": "integer"
+        },
+        "reportedTurns": {
+          "description": "Turns the harness reported. Unit: turns.",
+          "type": "integer"
+        },
+        "reportedToolCalls": {
+          "description": "Tool calls the harness reported. Unit: calls.",
+          "type": "integer"
+        },
+        "exitCode": {
+          "description": "Exit code.",
+          "type": "integer"
+        },
+        "timedOut": {
+          "description": "Whether the time limit stopped the harness.",
+          "type": "boolean"
+        },
+        "error": {
+          "description": "Error message.",
+          "type": "string"
+        },
+        "finalMessage": {
+          "description": "Final message.",
+          "type": "string"
+        },
+        "prompt": {
+          "description": "Prompt given to the harness.",
+          "type": "string"
+        },
+        "stderr": {
+          "description": "Standard error.",
+          "type": "string"
+        },
+        "inputTokens": {
+          "description": "Input tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "description": "Output tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "cachedInputTokens": {
+          "description": "Input tokens read from a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "cacheWriteTokens": {
+          "description": "Input tokens written to a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "reasoningTokens": {
+          "description": "Tokens spent on reasoning. Unit: tokens.",
+          "type": "integer"
+        },
+        "totalTokens": {
+          "description": "Input and output tokens together. Unit: tokens.",
+          "type": "integer"
+        },
+        "inputPricePerMillion": {
+          "description": "Price used for a million input tokens. Unit: USD.",
+          "type": "number"
+        },
+        "outputPricePerMillion": {
+          "description": "Price used for a million output tokens. Unit: USD.",
+          "type": "number"
+        },
+        "costUsd": {
+          "description": "Cost at the prices used. Unit: USD.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "HarnessEvent": {
+      "description": "One event from a harness's output stream.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "HarnessEvent"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "index": {
+          "description": "Zero-based position in the stream.",
+          "type": "integer"
+        },
+        "type": {
+          "description": "Event type as the harness names it.",
+          "type": "string"
+        },
+        "eventOffsetMs": {
+          "description": "Time since the process was started. Unit: ms.",
+          "type": "number"
+        },
+        "toolName": {
+          "description": "Tool the event is about.",
+          "type": "string"
+        },
+        "bytes": {
+          "description": "Size of the event. Unit: bytes.",
+          "type": "integer"
+        },
+        "body": {
+          "description": "Event as the harness wrote it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "Check": {
+      "description": "One check of one trial.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Check"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "checkId": {
+          "description": "Check.",
+          "type": "string"
+        },
+        "grader": {
+          "description": "Grader.",
+          "type": "string"
+        },
+        "group": {
+          "description": "Group the check belongs to.",
+          "type": "string"
+        },
+        "required": {
+          "description": "Whether the check counts toward the score.",
+          "type": "boolean"
+        },
+        "outcome": {
+          "description": "Result of the check.",
+          "type": "string",
+          "enum": [
+            "Passed",
+            "Failed",
+            "NotGraded"
+          ]
+        },
+        "judged": {
+          "description": "Whether a judge decided the check.",
+          "type": "boolean"
+        },
+        "checksInCall": {
+          "description": "Checks graded in the same call. They share its duration. Unit: checks.",
+          "type": "integer"
+        },
+        "votes": {
+          "description": "Judge votes. Unit: votes.",
+          "type": "integer"
+        },
+        "agreement": {
+          "description": "Share of votes that agree with the result.",
+          "type": "number"
+        },
+        "statedConfidence": {
+          "description": "Confidence the model stated, for calibration checks.",
+          "type": "number"
+        },
+        "answered": {
+          "description": "False when the model said it did not know, for calibration checks.",
+          "type": "boolean"
+        },
+        "matchedPositions": {
+          "description": "Where the evidence occurs in the graded text.",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "definition": {
+          "description": "Definition of the check as JSON.",
+          "type": "string"
+        },
+        "expected": {
+          "description": "Expected value.",
+          "type": "string"
+        },
+        "observed": {
+          "description": "Value found in the response.",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "Evidence for the result.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "JudgeVote": {
+      "description": "One verdict of a judge.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "JudgeVote"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "vote": {
+          "description": "Vote number, from 1.",
+          "type": "integer"
+        },
+        "judgeModel": {
+          "description": "Judge model.",
+          "type": "string"
+        },
+        "judgeProvider": {
+          "description": "Provider of the judge.",
+          "type": "string"
+        },
+        "judgeKappa": {
+          "description": "Agreement of the judge with human labels, as Cohen's kappa.",
+          "type": "number"
+        },
+        "rubricVersion": {
+          "description": "Version of the judge prompt.",
+          "type": "string"
+        },
+        "passed": {
+          "description": "Verdict.",
+          "type": "boolean"
+        },
+        "agreesWithResult": {
+          "description": "Whether the vote matches the final result of the check.",
+          "type": "boolean"
+        },
+        "attempts": {
+          "description": "Replies asked for. Unit: attempts.",
+          "type": "integer"
+        },
+        "parseFailures": {
+          "description": "Replies without a readable verdict. Unit: replies.",
+          "type": "integer"
+        },
+        "error": {
+          "description": "Why there was no verdict.",
+          "type": "string"
+        },
+        "rubric": {
+          "description": "Criterion.",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "Evidence the judge gave.",
+          "type": "string"
+        },
+        "rawReply": {
+          "description": "Reply as the judge wrote it.",
+          "type": "string"
+        },
+        "prompt": {
+          "description": "Prompt given to the judge.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "PerformanceSample": {
+      "description": "One measured request of a performance probe. It has every field of an attempt.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "PerformanceSample"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "number": {
+          "description": "Attempt number, from 1.",
+          "type": "integer"
+        },
+        "sentUtc": {
+          "description": "When the request was sent.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "limiterWaitMs": {
+          "description": "Wait for the shared concurrency limit before sending. Unit: ms.",
+          "type": "number"
+        },
+        "rateLimitWaitMs": {
+          "description": "Wait for the request rate limit before sending. Unit: ms.",
+          "type": "number"
+        },
+        "endpointHost": {
+          "description": "Host and port.",
+          "type": "string"
+        },
+        "connectionReused": {
+          "description": "Whether an open connection was used.",
+          "type": "boolean"
+        },
+        "dnsMs": {
+          "description": "Name lookup time. Unit: ms.",
+          "type": "number"
+        },
+        "connectMs": {
+          "description": "TCP connect time. Unit: ms.",
+          "type": "number"
+        },
+        "tlsMs": {
+          "description": "TLS handshake time. Unit: ms.",
+          "type": "number"
+        },
+        "headersMs": {
+          "description": "Time to the response headers. Unit: ms.",
+          "type": "number"
+        },
+        "firstByteMs": {
+          "description": "Time to the first byte of the body. Unit: ms.",
+          "type": "number"
+        },
+        "firstReasoningMs": {
+          "description": "Time to the first reasoning. Unit: ms.",
+          "type": "number"
+        },
+        "firstTextMs": {
+          "description": "Time to the first answer text. Unit: ms.",
+          "type": "number"
+        },
+        "firstToolCallMs": {
+          "description": "Time to the first part of a tool call. Unit: ms.",
+          "type": "number"
+        },
+        "firstOutputMs": {
+          "description": "Time to first output of any kind. Waffle cannot see how the provider spent it. Unit: ms.",
+          "type": "number"
+        },
+        "lastOutputMs": {
+          "description": "Time to the last output. Unit: ms.",
+          "type": "number"
+        },
+        "totalMs": {
+          "description": "Time to the end of the response or to the failure. Unit: ms.",
+          "type": "number"
+        },
+        "gapMedianMs": {
+          "description": "Median time between two parts of the output. Unit: ms.",
+          "type": "number"
+        },
+        "gapP95Ms": {
+          "description": "95th percentile of the time between two parts. Unit: ms.",
+          "type": "number"
+        },
+        "gapMaxMs": {
+          "description": "Longest time between two parts. Unit: ms.",
+          "type": "number"
+        },
+        "chunks": {
+          "description": "Parts of the stream that carried output. Unit: parts.",
+          "type": "integer"
+        },
+        "outputTokensPerSecond": {
+          "description": "Output tokens after the first output, per second. Unit: tokens/s.",
+          "type": "number"
+        },
+        "endToEndTokensPerSecond": {
+          "description": "Output tokens over the whole attempt, per second. Unit: tokens/s.",
+          "type": "number"
+        },
+        "requestBytes": {
+          "description": "Size of the request body. Unit: bytes.",
+          "type": "integer"
+        },
+        "responseBytes": {
+          "description": "Size of the response body after decompression. Unit: bytes.",
+          "type": "integer"
+        },
+        "httpVersion": {
+          "description": "HTTP version of the response.",
+          "type": "string"
+        },
+        "statusCode": {
+          "description": "HTTP status.",
+          "type": "integer"
+        },
+        "streamRequested": {
+          "description": "Whether this attempt asked for a stream.",
+          "type": "boolean"
+        },
+        "streamed": {
+          "description": "Whether the response was streamed.",
+          "type": "boolean"
+        },
+        "streamRefused": {
+          "description": "Whether the endpoint refused streaming, so the request was sent again without it.",
+          "type": "boolean"
+        },
+        "responseHeaders": {
+          "description": "Response headers from a fixed list.",
+          "type": "object"
+        },
+        "rateLimitHeaders": {
+          "description": "Rate limit headers.",
+          "type": "object"
+        },
+        "providerRequestId": {
+          "description": "The provider's id for the request.",
+          "type": "string"
+        },
+        "servedModel": {
+          "description": "Model the endpoint said it used.",
+          "type": "string"
+        },
+        "finishReason": {
+          "description": "Finish reason.",
+          "type": "string"
+        },
+        "malformedToolCalls": {
+          "description": "Tool calls in the response that could not be read. Unit: calls.",
+          "type": "integer"
+        },
+        "errorClass": {
+          "description": "Kind of failure.",
+          "type": "string",
+          "enum": [
+            "Unknown",
+            "Timeout",
+            "FirstOutputTimeout",
+            "IdleTimeout",
+            "Connection",
+            "HttpStatus",
+            "MalformedResponse",
+            "StreamError",
+            "StreamIncomplete",
+            "ToolsUnsupported"
+          ]
+        },
+        "error": {
+          "description": "Error message.",
+          "type": "string"
+        },
+        "transient": {
+          "description": "Whether the failure was worth a retry.",
+          "type": "boolean"
+        },
+        "retryDecision": {
+          "description": "What was done after the attempt.",
+          "type": "string",
+          "enum": [
+            "None",
+            "Retried",
+            "Exhausted",
+            "NotRetryable",
+            "Canceled"
+          ]
+        },
+        "retryDelayMs": {
+          "description": "Wait before the next attempt. Unit: ms.",
+          "type": "number"
+        },
+        "retryAfterMs": {
+          "description": "Wait the endpoint asked for. Unit: ms.",
+          "type": "number"
+        },
+        "parts": {
+          "description": "Time, kind and size of each part of the stream.",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "requestBody": {
+          "description": "Request body, when it differs from the one on the request.",
+          "type": "string"
+        },
+        "responseBody": {
+          "description": "Response body. A stream is given as the equivalent complete response.",
+          "type": "string"
+        },
+        "reasoning": {
+          "description": "Reasoning text the provider returned.",
+          "type": "string"
+        },
+        "inputTokens": {
+          "description": "Input tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "description": "Output tokens. Unit: tokens.",
+          "type": "integer"
+        },
+        "cachedInputTokens": {
+          "description": "Input tokens read from a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "cacheWriteTokens": {
+          "description": "Input tokens written to a prompt cache. Unit: tokens.",
+          "type": "integer"
+        },
+        "reasoningTokens": {
+          "description": "Tokens spent on reasoning. Unit: tokens.",
+          "type": "integer"
+        },
+        "totalTokens": {
+          "description": "Input and output tokens together. Unit: tokens.",
+          "type": "integer"
+        },
+        "inputPricePerMillion": {
+          "description": "Price used for a million input tokens. Unit: USD.",
+          "type": "number"
+        },
+        "outputPricePerMillion": {
+          "description": "Price used for a million output tokens. Unit: USD.",
+          "type": "number"
+        },
+        "costUsd": {
+          "description": "Cost at the prices used. Unit: USD.",
+          "type": "number"
+        },
+        "probe": {
+          "description": "Probe.",
+          "type": "string"
+        },
+        "workload": {
+          "description": "Workload.",
+          "type": "string"
+        },
+        "repetition": {
+          "description": "Repetition, from 1.",
+          "type": "integer"
+        },
+        "warmup": {
+          "description": "Whether the sample is a warm-up, which is left out of the statistics.",
+          "type": "boolean"
+        },
+        "targetInputTokens": {
+          "description": "Input size asked for. Unit: tokens.",
+          "type": "integer"
+        },
+        "actualInputTokens": {
+          "description": "Input size sent. Unit: tokens.",
+          "type": "integer"
+        },
+        "targetOutputTokens": {
+          "description": "Output size asked for. Unit: tokens.",
+          "type": "integer"
+        },
+        "concurrency": {
+          "description": "Requests sent at the same time. Unit: requests.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "Event": {
+      "description": "Something that happened at a point in time.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Event"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "eventType": {
+          "description": "What happened.",
+          "type": "string",
+          "enum": [
+            "Retry",
+            "Limit",
+            "Pause",
+            "Warning",
+            "Error",
+            "LinkLost",
+            "Resumed"
+          ]
+        },
+        "message": {
+          "description": "Description.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Name of the limit that was reached.",
+          "type": "string"
+        },
+        "delayMs": {
+          "description": "Wait that followed. Unit: ms.",
+          "type": "number"
+        },
+        "attributes": {
+          "description": "Further details.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    },
+    "Scoring": {
+      "description": "How one score was reached: the whole run, a dimension or a sub-dimension.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of record. Always the first property.",
+          "type": "string",
+          "const": "Scoring"
+        },
+        "id": {
+          "description": "Id, unique within the run.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "Id of the parent record. Absent on the run.",
+          "type": "string"
+        },
+        "runId": {
+          "description": "Run the record belongs to.",
+          "type": "string"
+        },
+        "sequence": {
+          "description": "Position in the run's stream of records, from 1. A gap means that a record was lost.",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "description": "Version of the record format.",
+          "type": "string"
+        },
+        "startUtc": {
+          "description": "When the work started.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "offsetMs": {
+          "description": "Start, counted from the start of the run on a clock that never goes back. Unit: ms.",
+          "type": "number"
+        },
+        "durationMs": {
+          "description": "Duration. Absent while the work is running and on events. Unit: ms.",
+          "type": "number"
+        },
+        "status": {
+          "description": "How the work ended.",
+          "type": "string",
+          "enum": [
+            "Running",
+            "Ok",
+            "Failed",
+            "Error",
+            "TimedOut",
+            "Canceled",
+            "Skipped",
+            "NotGraded",
+            "Interrupted"
+          ]
+        },
+        "caseId": {
+          "description": "Case the record belongs to. Absent outside a case.",
+          "type": "string"
+        },
+        "trial": {
+          "description": "Trial the record belongs to, from 1. Absent outside a trial.",
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Why fields have no value, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "NotRecorded",
+              "NotApplicable",
+              "NoResponse",
+              "NotInResponse",
+              "EndpointDidNotStream",
+              "NotReportedByProvider",
+              "NotReportedByHarness",
+              "NotReportedByTransport",
+              "NotMeasuredBySubject",
+              "ConnectionReused",
+              "NoPrice",
+              "NotAvailableOnPlatform",
+              "CaptureDisabled",
+              "CaptureLevel",
+              "NotRetained",
+              "OnRequest",
+              "Dropped",
+              "Redacted"
+            ]
+          }
+        },
+        "origins": {
+          "description": "Origins that differ from the ones in this catalog, by field name.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "Measured",
+              "Reported",
+              "Estimated",
+              "Derived",
+              "Configured"
+            ]
+          }
+        },
+        "content": {
+          "description": "Size in bytes and SHA-256 of each content field, by field name. They remain when the content is not kept.",
+          "type": "object"
+        },
+        "scope": {
+          "description": "overall, dimension or subDimension.",
+          "type": "string"
+        },
+        "target": {
+          "description": "Id of the dimension or sub-dimension.",
+          "type": "string"
+        },
+        "score": {
+          "description": "Score.",
+          "type": "number"
+        },
+        "weight": {
+          "description": "Weight in the overall score.",
+          "type": "number"
+        },
+        "low": {
+          "description": "Lower bound of the interval.",
+          "type": "number"
+        },
+        "high": {
+          "description": "Upper bound of the interval.",
+          "type": "number"
+        },
+        "halfWidth": {
+          "description": "Half the width of the interval.",
+          "type": "number"
+        },
+        "intervalMethod": {
+          "description": "How the interval was calculated.",
+          "type": "string"
+        },
+        "inputs": {
+          "description": "Settings and numbers the score was calculated from.",
+          "type": "object"
+        },
+        "cases": {
+          "description": "Cases counted. Unit: cases.",
+          "type": "integer"
+        },
+        "trials": {
+          "description": "Trials counted. Unit: trials.",
+          "type": "integer"
+        },
+        "errorTrials": {
+          "description": "Trials that ended with an error. Unit: trials.",
+          "type": "integer"
+        },
+        "notApplicable": {
+          "description": "Cases that were not applicable. Unit: cases.",
+          "type": "integer"
+        },
+        "deterministicChecks": {
+          "description": "Checks decided without a judge. Unit: checks.",
+          "type": "integer"
+        },
+        "judgedChecks": {
+          "description": "Checks decided by a judge. Unit: checks.",
+          "type": "integer"
+        },
+        "trapScore": {
+          "description": "Score on trap cases.",
+          "type": "number"
+        },
+        "controlScore": {
+          "description": "Score on control cases.",
+          "type": "number"
+        },
+        "metrics": {
+          "description": "Further numbers, by name.",
+          "type": "object"
+        },
+        "confidence": {
+          "description": "Confidence label.",
+          "type": "string",
+          "enum": [
+            "High",
+            "Medium",
+            "Low",
+            "Insufficient"
+          ]
+        },
+        "confidenceRules": {
+          "description": "Rules that kept the label from being higher.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excludedCases": {
+          "description": "Cases left out of the score and why, by case id.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "runId",
+        "sequence",
+        "schemaVersion",
+        "startUtc",
+        "offsetMs",
+        "status",
+        "parentId"
+      ]
+    }
+  }
+}

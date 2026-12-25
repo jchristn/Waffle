@@ -8,8 +8,11 @@ namespace Waffle.Cli.Tui.Services
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Cli.Arguments;
+    using Waffle.Cli.Commands;
     using Waffle.Exceptions;
     using Waffle.Graders;
+    using Waffle.Journaling;
     using Waffle.Judging;
     using Waffle.Reporting;
     using Waffle.Subjects;
@@ -26,6 +29,7 @@ namespace Waffle.Cli.Tui.Services
         private readonly Func<SubjectSpec, SubjectBuildResult> _BuildSubject;
         private readonly Func<WaffleEvaluator> _NewEvaluator;
         private readonly Func<string> _ResultsDirectory;
+        private readonly CliEnvironment? _Env;
         private int _NextId = 1;
         private int _Concurrency = 1;
 
@@ -79,7 +83,8 @@ namespace Waffle.Cli.Tui.Services
         /// <param name="buildSubject">Builds a subject from a spec.</param>
         /// <param name="newEvaluator">Creates an evaluator for one run (each run needs its own event hooks).</param>
         /// <param name="resultsDirectory">Folder reports are written to.</param>
-        public RunManager(Action<Action> post, Func<SubjectSpec, SubjectBuildResult> buildSubject, Func<WaffleEvaluator> newEvaluator, Func<string> resultsDirectory)
+        /// <param name="env">Environment for journals and the judges a run profile names, or null to keep no journals.</param>
+        public RunManager(Action<Action> post, Func<SubjectSpec, SubjectBuildResult> buildSubject, Func<WaffleEvaluator> newEvaluator, Func<string> resultsDirectory, CliEnvironment? env = null)
         {
             ArgumentNullException.ThrowIfNull(post);
             ArgumentNullException.ThrowIfNull(buildSubject);
@@ -89,6 +94,7 @@ namespace Waffle.Cli.Tui.Services
             _BuildSubject = buildSubject;
             _NewEvaluator = newEvaluator;
             _ResultsDirectory = resultsDirectory;
+            _Env = env;
         }
 
         /// <summary>
@@ -210,6 +216,23 @@ namespace Waffle.Cli.Tui.Services
         }
 
         /// <summary>
+        /// Continue a canceled, failed or incomplete run from its journal, as a new run in the list. Call on the UI thread.
+        /// </summary>
+        /// <param name="run">Run to continue.</param>
+        /// <returns>The new run, or null when the run is active or has no journal.</returns>
+        public RunHandle? Resume(RunHandle run)
+        {
+            ArgumentNullException.ThrowIfNull(run);
+            if (run.IsActive || run.JournalPath == null || !File.Exists(run.JournalPath)) return null;
+            RunHandle next = new RunHandle(_NextId++, run.Draft, run.JournalPath);
+            run.JournalPath = null;
+            _Runs.Add(next);
+            Raise(next);
+            Pump();
+            return next;
+        }
+
+        /// <summary>
         /// Start queued runs while slots are free. Call on the UI thread.
         /// </summary>
         public void Pump()
@@ -235,6 +258,8 @@ namespace Waffle.Cli.Tui.Services
         {
             ISubject? subject = null;
             ISubject? judgeSubject = null;
+            FileRunJournal? journal = null;
+            List<SubjectJudge> named = new List<SubjectJudge>();
             CancellationToken token = run.Cancellation.Token;
             try
             {
@@ -255,6 +280,16 @@ namespace Waffle.Cli.Tui.Services
                     }
                 }
 
+                foreach (string name in _Env == null ? new List<string>() : RunProfileFiles.JudgeNames(run.Draft.Profile))
+                {
+                    SubjectJudge? judge = SubjectResolver.BuildNamedJudge(_Env!, name, run.Draft.Model, request.SecretValues);
+                    if (judge == null) continue;
+                    named.Add(judge);
+                    request.Judges[name] = judge;
+                }
+                journal = OpenJournal(run, request.SecretValues);
+                if (run.ResumeFrom == null) request.Journal = journal;
+
                 WaffleEvaluator evaluator = _NewEvaluator();
                 evaluator.Events.TrialGraded = e => _Post(() => AddFailures(run, e));
                 evaluator.Events.Error = e => _Post(() => AddFailures(run, e));
@@ -263,8 +298,14 @@ namespace Waffle.Cli.Tui.Services
                     run.Progress = p;
                     Raise(run);
                 }));
-                EvaluationReport report = await evaluator.RunAsync(request, progress, token).ConfigureAwait(false);
+                EvaluationReport report = run.ResumeFrom != null && journal != null ? await evaluator.ResumeAsync(request, journal, progress, token).ConfigureAwait(false)
+                    : await evaluator.RunAsync(request, progress, token).ConfigureAwait(false);
                 string path = await WriteReportsAsync(report).ConfigureAwait(false);
+                if (journal != null && report.Complete)
+                {
+                    journal.Dispose();
+                    File.Delete(journal.Path);
+                }
                 _Post(() => End(run, token.IsCancellationRequested ? RunStateEnum.Canceled : RunStateEnum.Completed, report, path, null));
             }
             catch (OperationCanceledException)
@@ -272,6 +313,10 @@ namespace Waffle.Cli.Tui.Services
                 _Post(() => End(run, RunStateEnum.Canceled, null, null, null));
             }
             catch (WaffleException ex)
+            {
+                _Post(() => End(run, RunStateEnum.Failed, null, null, ex.Message));
+            }
+            catch (CliUsageException ex)
             {
                 _Post(() => End(run, RunStateEnum.Failed, null, null, ex.Message));
             }
@@ -289,8 +334,36 @@ namespace Waffle.Cli.Tui.Services
             }
             finally
             {
+                journal?.Dispose();
+                foreach (SubjectJudge judge in named) judge.Dispose();
                 judgeSubject?.Dispose();
                 subject?.Dispose();
+            }
+        }
+
+        // A run without a journal still runs; it just cannot be resumed.
+        private FileRunJournal? OpenJournal(RunHandle run, List<string> secrets)
+        {
+            if (run.ResumeFrom != null)
+            {
+                _Post(() => run.JournalPath = run.ResumeFrom);
+                return new FileRunJournal(run.ResumeFrom);
+            }
+            if (_Env == null) return null;
+            try
+            {
+                FileRunJournal journal = new FileRunJournal(JournalFiles.NewPath(_Env, run.Model, run.Draft.Label));
+                JournalFiles.Store(_Env, journal, run.Draft.ToArguments(_ResultsDirectory()), run.Model, secrets, new Dictionary<string, string>());
+                _Post(() => run.JournalPath = journal.Path);
+                return journal;
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
             }
         }
 
@@ -301,6 +374,7 @@ namespace Waffle.Cli.Tui.Services
             run.Report = report;
             run.ReportPath = path;
             run.Error = error;
+            if (run.JournalPath != null && !File.Exists(run.JournalPath)) run.JournalPath = null;
             Raise(run);
             RaiseFinished(run);
             Pump();

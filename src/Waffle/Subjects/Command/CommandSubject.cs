@@ -51,7 +51,7 @@ namespace Waffle.Subjects.Command
                 Tools = "off",
                 Auth = new AuthInfo { Mode = "none" }
             };
-            Capabilities = new SubjectCapabilities { MultiTurn = false, SimulatedTools = false, SandboxTools = false, TokenUsage = false };
+            Capabilities = new SubjectCapabilities { MultiTurn = false, SimulatedTools = false, SandboxTools = false, TokenUsage = false, AttemptTimeout = true };
         }
 
         /// <summary>
@@ -102,9 +102,10 @@ namespace Waffle.Subjects.Command
                 if (_Options.InputMode == CommandInputModeEnum.Arg && !substitutedPrompt) psi.ArgumentList.Add(prompt);
 
                 string? stdin = _Options.InputMode == CommandInputModeEnum.Stdin ? prompt : null;
-                ProcessRunResult result = await ProcessRunner.RunAsync(psi, stdin, _Options.TimeoutSeconds, token).ConfigureAwait(false);
+                int timeout = request.AttemptTimeoutSeconds ?? _Options.TimeoutSeconds;
+                ProcessRunResult result = await ProcessRunner.RunAsync(psi, stdin, timeout, token).ConfigureAwait(false);
                 if (result.TimedOut)
-                    throw new SubjectException("Command '" + _Options.Command + "' timed out after " + _Options.TimeoutSeconds + " seconds and was killed.", null, true);
+                    throw new SubjectException("Command '" + _Options.Command + "' timed out after " + timeout + " seconds and was killed.", null, true) { Failure = SubjectFailureEnum.Timeout };
                 if (result.ExitCode != 0)
                     throw new SubjectException("Command '" + _Options.Command + "' exited with code " + result.ExitCode + ": "
                         + ProcessRunner.Excerpt(SecretScrubber.Scrub(result.StandardError, _Options.Environment.Values), 300), result.ExitCode, false);

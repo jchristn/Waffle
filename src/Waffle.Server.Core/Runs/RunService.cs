@@ -306,6 +306,16 @@ namespace Waffle.Server.Core.Runs
             return name.Length > 256 ? name.Substring(0, 256) : name;
         }
 
+        private string Level(RunDraft draft, bool full)
+        {
+            List<string> levels = new List<string> { "summary", "standard", "full" };
+            ResolvedSettings resolved = RunProfileResolver.Resolve(draft.Profile, draft.Settings, RunStepEnum.Behavior, null);
+            // The evaluator's own default says nothing about this server, so the level of the server counts instead.
+            string wanted = resolved.Origins["telemetryLevel"].Rank() < 1 ? _Settings.Runs.TelemetryLevel : resolved.Values.TelemetryLevel ?? _Settings.Runs.TelemetryLevel;
+            int most = Math.Min(levels.IndexOf(_Settings.Runs.TelemetryLevel), full ? 1 : 2);
+            return levels[Math.Min(levels.IndexOf(wanted), most)];
+        }
+
         private static RunSettings Behavior(RunDraft draft)
         {
             return RunProfileResolver.Resolve(draft.Profile, draft.Settings, RunStepEnum.Behavior, null).Values;
@@ -353,41 +363,32 @@ namespace Waffle.Server.Core.Runs
                 packs.Add(pack.Valid ? pack : throw ServerException.Invalid("packIds", "invalid", "The pack " + pack.Name + " did not pass validation."));
             }
             RunProfile? profile = await _Profiles.FindAsync(inTenant, Input.Text(request.ProfileId, "profileId", false), request.Profile, token).ConfigureAwait(false);
+            RunSettings? settings = ProfileService.ParseSettings(request.Settings);
+            if (settings?.Judge != null) throw ServerException.Invalid("settings", "invalid", "Send the judge of a run as `judgeId`.");
+            Dictionary<string, RunJudge> named = await RunJudge.FindAsync(_Database, caller.WriteTenantId, profile, token).ConfigureAwait(false);
+            string? missing = RunJudge.Names(profile).FirstOrDefault(n => !named.ContainsKey(n));
+            if (missing != null) throw ServerException.Invalid(request.ProfileId != null ? "profileId" : "profile", "invalid", "The profile names the judge " + missing + ", which does not exist or is turned off.");
             List<string> selection = Input.Texts(request.Selection, new List<string>(), "selection", 500);
             if (selection.Count < 1) selection = profile?.Selection?.ToList() ?? new List<string>();
             if (selection.Count < 1) selection.Add("all");
-            RunWork work = new RunWork(caller.WriteTenantId) { Subject = subject, JudgeSubject = judgeSubject, HasPacks = packs.Count > 0, Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
+            RunWork work = new RunWork(caller.WriteTenantId) { Subject = subject, JudgeSubject = named.Values.Select(n => n.Subject).FirstOrDefault(n => n.RunnerOnly) ?? judgeSubject, HasPacks = packs.Count > 0, Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
             Input.Map(request.Labels, new Dictionary<string, string>(), "labels", 256);
             return new RunDraft(request, subject, work)
             {
-                Judge = judge, JudgeSubject = judgeSubject, Profile = profile, Settings = ProfileService.ParseSettings(request.Settings), Selection = selection, Packs = packs,
+                Judge = judge, JudgeSubject = judgeSubject, Profile = profile, Settings = settings, NamedJudges = named, Selection = selection, Packs = packs,
                 Suites = await _Catalog.SourcesAsync(inTenant, Input.Texts(request.SuiteIds, new List<string>(), "suiteIds"), token).ConfigureAwait(false)
             };
         }
 
         private async Task<EvaluationPlan> PlanAsync(RunDraft draft, CancellationToken token)
         {
-            RunSettings s = Behavior(draft);
-            EvaluationRequest request = new EvaluationRequest
-            {
-                // `all` is the server's word for the library's group `full`.
-                Dimensions = draft.Selection.Select(i => i == "all" ? "full" : i).ToList(),
-                Judge = draft.Judge == null ? null : new PlanJudge(),
-                Trials = s.Trials ?? 1,
-                Seed = s.Seed ?? 0,
-                Variants = s.Variants,
-                SuiteSources = draft.Suites
-            };
-            request.Targets.MinPerDimension = s.MinCases ?? request.Targets.MinPerDimension;
-            request.Targets.MinPerSubDimension = s.MinCasesPerSubDimension ?? request.Targets.MinPerSubDimension;
-            request.Targets.MaxVariantsPerTemplate = s.MaxVariantsPerTemplate ?? request.Targets.MaxVariantsPerTemplate;
-            request.MaxContextTokens = s.MaxContextTokens ?? request.MaxContextTokens;
-            request.MaxToolIterations = s.MaxToolIterations ?? request.MaxToolIterations;
-            if (Enum.TryParse(s.ToolMode, true, out ToolModeEnum mode)) request.ToolMode = mode;
-            request.Pricing.InputPerMillionTokens = draft.Subject.InputPricePerMillionTokens;
-            request.Pricing.OutputPerMillionTokens = draft.Subject.OutputPricePerMillionTokens;
+            EvaluationRequest request;
             try
             {
+                request = EvaluationRequestBuilder.Build(draft.Selection, draft.Profile, draft.Settings, draft.Suites, draft.Subject);
+                request.Seed ??= 0;
+                request.Judge = draft.Judge == null ? null : new PlanJudge();
+                foreach (string name in draft.NamedJudges.Keys) request.Judges[name] = new PlanJudge();
                 using ISubject? subject = draft.Subject.Access == SubjectAccessEnum.Api ? SubjectFactory.Create(new SubjectSpec { Access = "api", Provider = draft.Subject.Provider ?? "openai", Endpoint = draft.Subject.Endpoint, Model = draft.Subject.Model ?? "", EnableTools = draft.Subject.EnableTools }, name => null, null).Subject : null;
                 request.Subject = subject;
                 return await _Evaluator.PlanAsync(request, token).ConfigureAwait(false);
@@ -436,9 +437,7 @@ namespace Waffle.Server.Core.Runs
                 request.Profile = JsonDocument.Parse(RunProfileJson.Serialize(draft.Profile, false)).RootElement.Clone();
                 request.ProfileId = null;
             }
-            string level = behavior.TelemetryLevel ?? _Settings.Runs.TelemetryLevel;
-            if (_Settings.Runs.TelemetryLevel != "full" && level == "full") level = _Settings.Runs.TelemetryLevel;
-            if (level == "full" && warnings.Any(w => w.StartsWith("Content storage is full", StringComparison.Ordinal))) level = "standard";
+            string level = Level(draft, warnings.Any(w => w.StartsWith("Content storage is full", StringComparison.Ordinal)));
             Run run = new Run
             {
                 TenantId = caller.WriteTenantId,
@@ -481,6 +480,11 @@ namespace Waffle.Server.Core.Runs
             };
             int position = 0;
             List<RunSetting> settings = ProfileService.Resolve(draft.Profile, draft.Settings).Select(r => new RunSetting { TenantId = run.TenantId, RunId = run.Id, Position = position++, Step = r.Step, Scope = r.Scope, Name = r.Name, Value = r.Name == "seed" && r.Value == null ? run.Seed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : r.Value, Origin = r.Name == "seed" && r.Value == null ? "drawn" : r.Origin }).ToList();
+            foreach (RunSetting setting in settings.Where(r => r.Name == "telemetryLevel" && r.Value != level))
+            {
+                setting.Value = level;
+                setting.Origin = "server";
+            }
             return await StoreAsync(caller, run, settings, token).ConfigureAwait(false);
         }
 

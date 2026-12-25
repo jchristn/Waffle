@@ -1,0 +1,426 @@
+namespace Waffle.Performance
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Cases;
+    using Waffle.Configuration;
+    using Waffle.Exceptions;
+    using Waffle.Execution;
+    using Waffle.Hashing;
+    using Waffle.Hosting;
+    using Waffle.Subjects;
+
+    /// <summary>
+    /// Sends the requests of one performance plan. Used once.
+    /// </summary>
+    internal sealed class PerformanceRunner : IDisposable
+    {
+        private const int _LongestRetryDelayMs = 60000;
+        private const int _LongestServerDelayMs = 120000;
+
+        private readonly PerformanceRequest _Request;
+        private readonly ISubject _Subject;
+        private readonly PerformancePlan _Plan;
+        private readonly int _Seed;
+        private readonly IProgress<PerformanceProgress>? _Progress;
+        private readonly CancellationToken _Caller;
+        private readonly CancellationTokenSource? _Deadline;
+        private readonly CancellationTokenSource _Linked;
+        private readonly string _DeadlineReason = "";
+        private readonly TimeProvider _Clock;
+        private readonly long _Start;
+        private readonly PerformanceBudget _Budget;
+        private readonly List<string> _Secrets;
+        private readonly string _Host;
+        private readonly RateLimiter _StepRate;
+        private readonly Dictionary<string, RateLimiter> _ProbeRates = new Dictionary<string, RateLimiter>(StringComparer.Ordinal);
+        private readonly object _Lock = new object();
+        private readonly List<PerformanceSample> _Samples = new List<PerformanceSample>();
+        private readonly long _Planned;
+        private long _Completed = 0;
+        private string? _StopReason = null;
+        private string? _ServedModel = null;
+        private bool _AnySuccess = false;
+
+        internal PerformanceRunner(PerformanceRequest request, PerformancePlan plan, int seed, IProgress<PerformanceProgress>? progress, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            ArgumentNullException.ThrowIfNull(plan);
+            _Request = request;
+            _Subject = Guard.Required(request.Subject, "PerformanceRequest.Subject");
+            _Plan = plan;
+            _Seed = seed;
+            _Progress = progress;
+            _Caller = token;
+            _Clock = request.TimeProvider;
+            _Start = _Clock.GetTimestamp();
+            RunSettings step = plan.StepSettings.Values;
+            _Budget = new PerformanceBudget(step.Limits, request.Pricing);
+            _StepRate = new RateLimiter(step.RequestsPerMinute);
+            _Host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Access.ToString().ToLowerInvariant() + ":" + (_Subject.Info.Harness ?? _Subject.Info.Command ?? _Subject.Info.Model));
+            _Secrets = new List<string>(request.SecretValues);
+            if (request.RedactEndpoint) AddHost(_Secrets, _Subject.Info.Endpoint);
+            _Planned = plan.Requests;
+
+            int? seconds = step.StepTimeoutSeconds;
+            _DeadlineReason = "stepTimeoutSeconds";
+            if (step.RunTimeoutSeconds != null && (seconds == null || step.RunTimeoutSeconds.Value < seconds.Value))
+            {
+                seconds = step.RunTimeoutSeconds;
+                _DeadlineReason = "runTimeoutSeconds";
+            }
+            if (seconds != null)
+            {
+                _DeadlineReason += " of " + PerformancePlanner.Text(seconds.Value) + " reached";
+                _Deadline = new CancellationTokenSource(TimeSpan.FromSeconds(seconds.Value), _Clock);
+                _Linked = CancellationTokenSource.CreateLinkedTokenSource(token, _Deadline.Token);
+            }
+            else
+            {
+                _Linked = CancellationTokenSource.CreateLinkedTokenSource(token);
+            }
+        }
+
+        internal async Task<PerformanceResult> RunAsync()
+        {
+            PerformanceResult result = new PerformanceResult
+            {
+                RunId = _Request.RunId,
+                StartedUtc = _Clock.GetUtcNow().UtcDateTime,
+                Model = _Subject.Info.Model,
+                Provider = _Subject.Info.Provider,
+                Endpoint = ResultWriter.Endpoint(_Subject.Info.Endpoint, _Request.RedactEndpoint),
+                Seed = _Seed,
+                Settings = ResultWriter.Settings(_Plan)
+            };
+            ContextWindowReport? context = null;
+            bool contextProbe = _Plan.Probes.ContainsKey(PerformanceProbes.ContextWindow);
+            if (contextProbe)
+            {
+                context = await DiscoverAsync().ConfigureAwait(false);
+                SkipWhatDoesNotFit(context.Effective());
+            }
+            foreach (PlannedWorkload w in _Plan.Workloads) result.Workloads.Add(await WorkloadAsync(w).ConfigureAwait(false));
+            if (contextProbe && _AnySuccess && !Stopped() && context!.Effective()?.Kind != ContextWindowKindEnum.Served)
+            {
+                // Some servers tell the served limit only once the model is loaded.
+                ContextWindowReport again = await DiscoverAsync().ConfigureAwait(false);
+                if (again.Findings.Count >= context.Findings.Count) context = again;
+            }
+
+            result.Samples = Ordered();
+            result.ServedModel = _ServedModel ?? _Subject.Info.ServedModel;
+            if (contextProbe) result.ContextWindow = ResultWriter.Context(_Plan.Probes[PerformanceProbes.ContextWindow], context!);
+            result.Usage = _Budget.Usage();
+            result.DurationMs = Now();
+            ResultWriter.Conclude(result, _StopReason, _Request.TimeoutSuggestions);
+            return result;
+        }
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            _Linked.Dispose();
+            _Deadline?.Dispose();
+        }
+
+        private static void AddHost(List<string> secrets, string? endpoint)
+        {
+            Uri? uri;
+            if (endpoint != null && Uri.TryCreate(endpoint, UriKind.Absolute, out uri) && uri.Host.Length > 0) secrets.Add(uri.Host);
+        }
+
+        private double Now()
+        {
+            return _Clock.GetElapsedTime(_Start).TotalMilliseconds;
+        }
+
+        private bool Stopped()
+        {
+            lock (_Lock)
+            {
+                if (_StopReason != null) return true;
+                if (!_Linked.IsCancellationRequested) return false;
+                _StopReason = _Caller.IsCancellationRequested ? "canceled" : _DeadlineReason;
+                return true;
+            }
+        }
+
+        private void Stop(string reason)
+        {
+            lock (_Lock) _StopReason ??= reason;
+        }
+
+        private async Task<ContextWindowReport> DiscoverAsync()
+        {
+            IContextWindowSource? source = _Subject as IContextWindowSource;
+            if (source == null)
+                return new ContextWindowReport { Reason = "reading the context size is not supported for " + (_Subject.Info.Provider ?? _Subject.Info.Access.ToString().ToLowerInvariant()) + " subjects" };
+            if (Stopped()) return new ContextWindowReport { Reason = _StopReason };
+            try
+            {
+                using (IDisposable? lease = await LeaseAsync(false).ConfigureAwait(false))
+                {
+                    ContextWindowReport ret = await source.DiscoverContextWindowAsync(_Linked.Token).ConfigureAwait(false);
+                    if (ret.Reason != null) ret.Reason = SecretScrubber.Scrub(ret.Reason, _Secrets);
+                    return ret;
+                }
+            }
+            catch (OperationCanceledException) when (Stopped())
+            {
+                return new ContextWindowReport { Reason = _StopReason };
+            }
+        }
+
+        private void SkipWhatDoesNotFit(ContextWindowFinding? limit)
+        {
+            if (limit == null) return;
+            foreach (PlannedWorkload w in _Plan.Workloads)
+            {
+                long needed = (long)w.InputTokens + w.OutputTokens;
+                if (w.SkipReason == null && needed > limit.Tokens)
+                    w.SkipReason = "needs about " + PerformancePlanner.Text(needed) + " tokens of context, and the endpoint reports " + PerformancePlanner.Text(limit.Tokens) + " (" + limit.Source + ")";
+            }
+        }
+
+        private async Task<IDisposable?> LeaseAsync(bool exclusive)
+        {
+            if (_Request.Limiter == null) return null;
+            ConcurrencyRequest r = new ConcurrencyRequest { Host = _Host, Purpose = RequestPurposeEnum.Performance, RunId = _Request.RunId, Exclusive = exclusive, Labels = _Request.Labels };
+            return await _Request.Limiter.AcquireAsync(r, _Linked.Token).ConfigureAwait(false);
+        }
+
+        private RateLimiter Rate(PlannedWorkload w)
+        {
+            // A limit given for a probe has its own budget of requests; otherwise the step shares one.
+            SettingOrigin? origin;
+            if (!w.Settings.Origins.TryGetValue("requestsPerMinute", out origin) || origin.Scope != SettingScopeEnum.Probe) return _StepRate;
+            RateLimiter? own;
+            if (!_ProbeRates.TryGetValue(w.Probe, out own)) _ProbeRates[w.Probe] = own = new RateLimiter(w.Settings.Values.RequestsPerMinute);
+            return own;
+        }
+
+        private async Task<PerformanceWorkload> WorkloadAsync(PlannedWorkload w)
+        {
+            PerformanceWorkload ret = new PerformanceWorkload
+            {
+                Probe = w.Probe,
+                Name = w.Name,
+                TargetInputTokens = w.InputTokens,
+                RequestedOutputTokens = w.OutputTokens,
+                Concurrency = w.Concurrency,
+                SharedPrompt = w.SharedPrompt,
+                PlannedIterations = w.Concurrency * w.Repetitions,
+                SkipReason = w.SkipReason
+            };
+            WorkloadState state = new WorkloadState(w, Rate(w));
+            if (w.SkipReason == null)
+            {
+                if (!Stopped()) await PhasesAsync(state).ConfigureAwait(false);
+                if (state.StopReason != null) ret.IncompleteReason = state.StopReason;
+                else if (state.Finished < ret.PlannedIterations) ret.IncompleteReason = _StopReason ?? "not every iteration ran";
+            }
+            List<PerformanceSample> samples;
+            lock (_Lock) samples = _Samples.Where(s => s.Workload == w.Name).ToList();
+            ret.Interrupted = state.Interrupted;
+            WorkloadSummarizer.Fill(ret, samples, w.Settings.Values.RequestsPerMinute != null || w.Settings.Values.PauseBetweenTrialsMs > 0);
+            if (w.SkipReason == null && ret.IncompleteReason == null && ret.Succeeded < 1) ret.IncompleteReason = "no request succeeded";
+            ret.Complete = w.SkipReason == null && ret.IncompleteReason == null;
+            return ret;
+        }
+
+        private async Task PhasesAsync(WorkloadState state)
+        {
+            try
+            {
+                // Simultaneous requests share one exclusive lease: with one each, they would wait for each other.
+                using (IDisposable? lease = state.Plan.Concurrency > 1 ? await LeaseAsync(true).ConfigureAwait(false) : null)
+                {
+                    if (state.Plan.WarmupIterations > 0) await PhaseAsync(state, true, state.Plan.WarmupIterations).ConfigureAwait(false);
+                    await PhaseAsync(state, false, state.Plan.Repetitions).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (Stopped())
+            {
+                // The result says what is missing.
+            }
+        }
+
+        private async Task PhaseAsync(WorkloadState state, bool warmup, int iterations)
+        {
+            Task[] clients = new Task[state.Plan.Concurrency];
+            for (int c = 0; c < clients.Length; c++)
+            {
+                int client = c;
+                clients[c] = Task.Run(() => ClientAsync(state, warmup, client, iterations));
+            }
+            await Task.WhenAll(clients).ConfigureAwait(false);
+        }
+
+        private async Task ClientAsync(WorkloadState state, bool warmup, int client, int iterations)
+        {
+            int pause = state.Plan.Settings.Values.PauseBetweenTrialsMs ?? 0;
+            try
+            {
+                for (int i = 0; i < iterations; i++)
+                {
+                    if (Stopped() || state.StopReason != null) return;
+                    if (!await IterationAsync(state, warmup, client, i).ConfigureAwait(false)) return;
+                    if (pause > 0) await Task.Delay(TimeSpan.FromMilliseconds(pause), _Clock, _Linked.Token).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (Stopped())
+            {
+                // Other clients see the same stop.
+            }
+        }
+
+        private async Task<bool> IterationAsync(WorkloadState state, bool warmup, int client, int iteration)
+        {
+            int retries = state.Plan.Settings.Values.MaxRetries ?? 0;
+            for (int attempt = 1; ; attempt++)
+            {
+                PerformanceSample sample = new PerformanceSample
+                {
+                    Probe = state.Plan.Probe,
+                    Workload = state.Plan.Name,
+                    Warmup = warmup,
+                    Client = client,
+                    Iteration = iteration,
+                    Attempt = attempt,
+                    TargetInputTokens = state.Plan.InputTokens,
+                    Concurrency = state.Plan.Concurrency
+                };
+                SubjectException? failure = await AttemptAsync(state, sample).ConfigureAwait(false);
+                if (failure == null && !sample.Succeeded) return false;
+                bool again = failure != null && failure.IsTransient && attempt <= retries;
+                sample.Retried = again;
+                if (!again) Finish(state, sample);
+                _Progress?.Report(new PerformanceProgress { Workload = state.Plan.Name, Completed = Interlocked.Read(ref _Completed), Planned = _Planned, Sample = sample });
+                if (!again) return true;
+                if (Stopped()) return false;
+                TimeSpan delay = RetryDelay(state, sample, failure!);
+                if (delay > TimeSpan.Zero) await Task.Delay(delay, _Clock, _Linked.Token).ConfigureAwait(false);
+            }
+        }
+
+        private void Finish(WorkloadState state, PerformanceSample sample)
+        {
+            Interlocked.Increment(ref _Completed);
+            lock (_Lock)
+            {
+                if (!sample.Warmup) state.Finished++;
+                if (sample.Succeeded)
+                {
+                    state.FailuresInARow = 0;
+                    return;
+                }
+                state.FailuresInARow++;
+                if (_Request.StopAfterFailures < 1 || state.FailuresInARow < _Request.StopAfterFailures || state.StopReason != null) return;
+                state.StopReason = (_AnySuccess ? "" : "nothing succeeded; ") + "stopped after " + PerformancePlanner.Text(state.FailuresInARow) + " failed iterations in a row: " + sample.Error;
+                if (!_AnySuccess) _StopReason ??= state.StopReason;
+            }
+        }
+
+        /// <summary>
+        /// Send one attempt. An attempt that was not sent leaves the sample empty.
+        /// </summary>
+        private async Task<SubjectException?> AttemptAsync(WorkloadState state, PerformanceSample sample)
+        {
+            SubjectRequest request = Build(state.Plan, sample);
+            double asked = Now();
+            await state.Rate.WaitAsync(_Linked.Token).ConfigureAwait(false);
+            using (IDisposable? lease = state.Plan.Concurrency > 1 ? null : await LeaseAsync(true).ConfigureAwait(false))
+            {
+                _Linked.Token.ThrowIfCancellationRequested();
+                string? limit = _Budget.Start();
+                if (limit != null)
+                {
+                    Stop(limit);
+                    return null;
+                }
+                SubjectException? failure = null;
+                sample.StartOffsetMs = Now();
+                sample.WaitMs = sample.StartOffsetMs - asked;
+                long sent = _Clock.GetTimestamp();
+                try
+                {
+                    SubjectResponse response = await _Subject.SendAsync(request, _Linked.Token).ConfigureAwait(false);
+                    double elapsed = _Clock.GetElapsedTime(sent).TotalMilliseconds;
+                    sample.EndOffsetMs = sample.StartOffsetMs + elapsed;
+                    SampleBuilder.Succeed(sample, request, response, _Subject.Info.Provider, elapsed, _Request.MinimumRateWindowMs);
+                    _Budget.Add(sample);
+                    lock (_Lock)
+                    {
+                        _AnySuccess = true;
+                        if (!String.IsNullOrEmpty(response.ServedModel)) _ServedModel ??= response.ServedModel;
+                    }
+                }
+                catch (SubjectException ex)
+                {
+                    failure = ex;
+                }
+                catch (OperationCanceledException) when (Stopped())
+                {
+                    lock (_Lock) state.Interrupted++;
+                    throw;
+                }
+                catch (OperationCanceledException ex)
+                {
+                    // The subject gave up by itself.
+                    failure = new SubjectException("The request was canceled by the subject: " + ex.Message, ex, null, true) { Failure = SubjectFailureEnum.Timeout };
+                }
+                if (failure != null)
+                {
+                    double elapsed = _Clock.GetElapsedTime(sent).TotalMilliseconds;
+                    sample.EndOffsetMs = sample.StartOffsetMs + elapsed;
+                    SampleBuilder.Fail(sample, failure, SecretScrubber.Scrub(failure.Message, _Secrets), elapsed);
+                }
+                if (_Request.RedactEndpoint && sample.Exchange != null) sample.Exchange.Host = "***";
+                lock (_Lock) _Samples.Add(sample);
+                return failure;
+            }
+        }
+
+        private SubjectRequest Build(PlannedWorkload w, PerformanceSample s)
+        {
+            RunSettings v = w.Settings.Values;
+            string key = w.Name + "/" + (s.Warmup ? "warmup" : "measured") + "/" + PerformancePlanner.Text(s.Client) + "/" + PerformancePlanner.Text(s.Iteration) + "/" + PerformancePlanner.Text(s.Attempt);
+            string prompt = w.SharedPrompt
+                ? PerformancePrompts.Shared(_Seed, w.Name, key, w.InputTokens, w.OutputTokens)
+                : PerformancePrompts.Unique(_Seed, key, w.InputTokens, w.OutputTokens);
+            return new SubjectRequest
+            {
+                Messages = new List<ChatMessage> { new ChatMessage { Role = MessageRoleEnum.User, Content = prompt } },
+                Sampling = new SamplingSettings { Temperature = v.Temperature, TopP = v.TopP, MaxTokens = w.OutputTokens, ReasoningEffort = v.ReasoningEffort, Seed = v.SamplingSeed },
+                Streaming = v.Streaming == "on" ? StreamingModeEnum.On : v.Streaming == "off" ? StreamingModeEnum.Off : StreamingModeEnum.Auto,
+                AttemptTimeoutSeconds = v.AttemptTimeoutSeconds,
+                FirstOutputTimeoutSeconds = v.FirstOutputTimeoutSeconds,
+                IdleTimeoutSeconds = v.IdleTimeoutSeconds,
+                CaptureContent = v.CaptureContent ?? v.TelemetryLevel == "full"
+            };
+        }
+
+        private TimeSpan RetryDelay(WorkloadState state, PerformanceSample sample, SubjectException failure)
+        {
+            if (failure.RetryAfter != null && failure.RetryAfter.Value > TimeSpan.Zero)
+                return TimeSpan.FromMilliseconds(Math.Min(failure.RetryAfter.Value.TotalMilliseconds, _LongestServerDelayMs));
+            double first = state.Plan.Settings.Values.RetryBaseDelayMs ?? 0;
+            // Spread out, so that clients that failed together do not return together.
+            double jitter = SeededRandom.From(_Seed, "retry", sample.Workload, PerformancePlanner.Text(sample.Client), PerformancePlanner.Text(sample.Iteration), PerformancePlanner.Text(sample.Attempt)).NextDouble();
+            return TimeSpan.FromMilliseconds(Math.Min(first * Math.Pow(2, sample.Attempt - 1) * (0.5 + jitter), _LongestRetryDelayMs));
+        }
+
+        private List<PerformanceSample> Ordered()
+        {
+            List<string> order = _Plan.Workloads.Select(w => w.Name).ToList();
+            lock (_Lock)
+            {
+                return _Samples.OrderBy(s => order.IndexOf(s.Workload)).ThenBy(s => s.Warmup ? 0 : 1).ThenBy(s => s.Iteration).ThenBy(s => s.Client).ThenBy(s => s.Attempt).ToList();
+            }
+        }
+    }
+}

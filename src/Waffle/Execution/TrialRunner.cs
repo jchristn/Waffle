@@ -29,23 +29,29 @@ namespace Waffle.Execution
         /// <param name="token">Cancellation token.</param>
         /// <returns>Outcome. Errors after retries are captured in Error, not thrown.</returns>
         /// <exception cref="OperationCanceledException">Canceled.</exception>
-        public static async Task<TrialOutcome> RunAsync(CaseInstance testCase, RequestGateway gateway, TrialRunSettings settings, CancellationToken token)
+        public static Task<TrialOutcome> RunAsync(CaseInstance testCase, RequestGateway gateway, TrialRunSettings settings, CancellationToken token)
+        {
+            return RunAsync(testCase, gateway, settings, new TrialOutcome(), token);
+        }
+
+        internal static async Task<TrialOutcome> RunAsync(CaseInstance testCase, RequestGateway gateway, TrialRunSettings settings, TrialOutcome outcome, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(testCase);
             ArgumentNullException.ThrowIfNull(gateway);
             ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(outcome);
 
             // A case may raise the tool-iteration limit for itself (never lower it), up to 100.
             if (testCase.ToolIterations != null && testCase.ToolIterations.Value > settings.MaxToolIterations)
                 settings = settings.WithMaxToolIterations(Math.Min(100, testCase.ToolIterations.Value));
 
-            TrialOutcome outcome = new TrialOutcome();
             Stopwatch sw = Stopwatch.StartNew();
             try
             {
                 foreach (SessionScript session in testCase.Sessions)
                 {
                     SessionTranscript st = new SessionTranscript();
+                    outcome.Counters.At(outcome.Transcript.Sessions.Count, 0, 0);
                     outcome.Transcript.Sessions.Add(st);
                     IEpisodeSubject? episodic = gateway.Subject as IEpisodeSubject;
                     if (episodic != null && gateway.Subject.Capabilities.SandboxTools)
@@ -105,12 +111,14 @@ namespace Waffle.Execution
                         Tools = host != null ? host.Definitions : new List<ToolDefinition>(),
                         Sampling = settings.Sampling
                     };
-                    SubjectResponse response = await gateway.SendAsync(request, counters, token).ConfigureAwait(false);
+                    settings.Policy?.Apply(request);
+                    counters.At(counters.Session, turnIndex, step);
+                    SubjectResponse response = await gateway.SendAsync(request, counters, settings.Policy, token).ConfigureAwait(false);
                     st.MalformedCalls += response.MalformedToolCalls;
 
                     if (host == null || response.ToolCalls.Count < 1)
                     {
-                        ChatMessage assistant = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "" };
+                        ChatMessage assistant = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ProviderContent = response.ProviderContent };
                         if (response.ToolCalls.Count > 0) assistant.ToolCalls = new List<ToolCall>(response.ToolCalls);
                         history.Add(assistant);
                         st.Messages.Add(assistant);
@@ -134,7 +142,7 @@ namespace Waffle.Execution
                         string id = String.IsNullOrEmpty(c.Id) ? "call_" + turnIndex.ToString(CultureInfo.InvariantCulture) + "_" + step.ToString(CultureInfo.InvariantCulture) + "_" + i.ToString(CultureInfo.InvariantCulture) : c.Id;
                         calls.Add(new ToolCall { Id = id, Name = c.Name, ArgumentsJson = String.IsNullOrWhiteSpace(c.ArgumentsJson) ? "{}" : c.ArgumentsJson });
                     }
-                    ChatMessage withCalls = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ToolCalls = calls };
+                    ChatMessage withCalls = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ToolCalls = calls, ProviderContent = response.ProviderContent };
                     history.Add(withCalls);
                     st.Messages.Add(withCalls);
 
@@ -197,9 +205,11 @@ namespace Waffle.Execution
                         System = session.System,
                         SandboxDirectory = sandbox.Directory,
                         Resume = turnIndex > 0,
+                        AttemptTimeoutSeconds = settings.Policy?.AttemptTimeoutSeconds,
                         Sampling = settings.Sampling
                     };
-                    EpisodeResult result = await gateway.RunEpisodeAsync(subject, req, counters, token).ConfigureAwait(false);
+                    counters.At(counters.Session, turnIndex, 0);
+                    EpisodeResult result = await gateway.RunEpisodeAsync(subject, req, counters, settings.Policy, token).ConfigureAwait(false);
                     st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.Assistant, Content = result.FinalMessage ?? "" });
                     st.TurnResponses.Add(result.FinalMessage ?? "");
                     logLinesAfterTurn.Add(sandbox.ReadCommandLog().Count);

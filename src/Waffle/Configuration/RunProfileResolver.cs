@@ -5,7 +5,7 @@ namespace Waffle.Configuration
 
     /// <summary>
     /// Works out which value of each setting applies at a place in a run. Order, from strongest: the narrowest scope
-    /// given, the step, the run, the built-in default. Thread safe.
+    /// given, values given on the request, the step, the run, the built-in default. Thread safe.
     /// </summary>
     public static class RunProfileResolver
     {
@@ -17,6 +17,9 @@ namespace Waffle.Configuration
         /// run and step values, and leave narrower overrides in place.</param>
         /// <param name="step">Step.</param>
         /// <param name="scopes">Scopes from widest to narrowest, or null.</param>
+        /// <remarks>A fixed variants count and the case targets exclude each other. Where both are given, the one from the
+        /// stronger scope applies, and variants applies when the scope is the same. A variants count that lost is
+        /// null in the result.</remarks>
         /// <returns>Values and origins.</returns>
         public static ResolvedSettings Resolve(RunProfile? profile, RunSettings? explicitRun, RunStepEnum step, IReadOnlyList<SettingScopeRef>? scopes)
         {
@@ -28,11 +31,11 @@ namespace Waffle.Configuration
             foreach (RunSettingDescriptor d in RunSettingCatalog.All)
             {
                 if (!Uses(d, step)) continue;
-                object? value = BuiltInDefaults.Value(d);
+                object? value = BuiltInDefaults.Value(d, step);
                 SettingOrigin origin = new SettingOrigin();
                 if (profile != null) Take(d, profile.Defaults, SettingScopeEnum.Run, null, ref value, ref origin);
                 if (stepProfile != null) Take(d, stepProfile.Settings, SettingScopeEnum.Step, stepName, ref value, ref origin);
-                if (explicitRun != null) Take(d, explicitRun, SettingScopeEnum.Run, null, ref value, ref origin);
+                if (explicitRun != null) Take(d, explicitRun, SettingScopeEnum.Run, null, ref value, ref origin, true);
                 if (stepProfile != null && scopes != null)
                 {
                     foreach (SettingScopeRef s in scopes)
@@ -45,6 +48,7 @@ namespace Waffle.Configuration
                 if (value != null) d.Set(ret.Values, value);
                 ret.Origins[d.Name] = origin;
             }
+            if (step == RunStepEnum.Behavior) PreferNarrowerTargets(ret);
             return ret;
         }
 
@@ -102,12 +106,23 @@ namespace Waffle.Configuration
             return false;
         }
 
-        private static void Take(RunSettingDescriptor d, RunSettings from, SettingScopeEnum scope, string? name, ref object? value, ref SettingOrigin origin)
+        private static void PreferNarrowerTargets(ResolvedSettings settings)
+        {
+            if (settings.Values.Variants == null) return;
+            SettingOrigin targets = settings.Origins["minCases"];
+            SettingOrigin subTargets = settings.Origins["minCasesPerSubDimension"];
+            if (subTargets.Rank() > targets.Rank()) targets = subTargets;
+            if (targets.Rank() <= settings.Origins["variants"].Rank()) return;
+            settings.Values.Variants = null;
+            settings.Origins["variants"] = targets;
+        }
+
+        private static void Take(RunSettingDescriptor d, RunSettings from, SettingScopeEnum scope, string? name, ref object? value, ref SettingOrigin origin, bool fromRequest = false)
         {
             object? given = d.Get(from);
             if (given == null) return;
             value = given is List<int> list ? new List<int>(list) : given;
-            origin = new SettingOrigin { Scope = scope, Name = name };
+            origin = new SettingOrigin { Scope = scope, Name = name, FromRequest = fromRequest };
         }
     }
 }

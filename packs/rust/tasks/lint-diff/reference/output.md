@@ -1,0 +1,4 @@
+- Public method suggest has no `///` doc comment (rule 1).
+- Variable `reorderList` is not snake_case (rule 2).
+- `stock.find(sku).unwrap()` in library code panics on an unknown SKU (rule 3).
+- println! in library code under src/ (rule 6).

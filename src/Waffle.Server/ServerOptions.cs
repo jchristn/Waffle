@@ -13,14 +13,17 @@ namespace Waffle.Server
     /// </summary>
     public sealed class ServerOptions
     {
-        private List<Func<ServerServices, IRunExecutor>> _Executors = new List<Func<ServerServices, IRunExecutor>>();
+        private List<Func<ServerServices, IRunExecutor>> _Executors = new List<Func<ServerServices, IRunExecutor>>
+        {
+            services => new ServerRunExecutor(services.Subjects, services.Settings.Current.Runs, services.Logging)
+        };
         private double _AuthenticationSeconds = 10;
         private double _HeartbeatSeconds = 15;
         private double _RecheckSeconds = 30;
 
         /// <summary>
         /// Creates the parts that run evaluations, in the order they are preferred. Each gets the services of its server.
-        /// Default empty: runs can be planned, but not started.
+        /// Default: the executor inside the server.
         /// </summary>
         public List<Func<ServerServices, IRunExecutor>> Executors
         {

@@ -15,10 +15,13 @@
     <PackageIcon>logo-nuget.png</PackageIcon>
     <PackageTags>llm evaluation eval benchmark compliance agents cli</PackageTags>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The packs contain .gitattributes and .gitignore files, which are part of their content hash. -->
+    <NoDefaultExcludes>true</NoDefaultExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Waffle\Waffle.csproj" />
+    <ProjectReference Include="..\Waffle.Runner\Waffle.Runner.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -29,6 +32,10 @@
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\..\assets\logo-nuget.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\packs\**" Link="packs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
