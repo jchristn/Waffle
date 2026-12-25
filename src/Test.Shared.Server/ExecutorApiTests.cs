@@ -193,8 +193,11 @@ namespace Test.Shared.Server
         {
             using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
             string subject = await SubjectAsync(host, model, ct).ConfigureAwait(false);
-            string whole = Scores(await ReportAsync(host, (await WaitAsync(host, (await StartAsync(host, subject, Settings(), ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false)).Id, ct).ConfigureAwait(false));
+            Run plain = await WaitAsync(host, (await StartAsync(host, subject, Settings(), ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            string whole = Scores(await ReportAsync(host, plain.Id, ct).ConfigureAwait(false));
             int needed = model.Count;
+            // Two trials at the same time, and each can lose all of its requests.
+            int again = 2 * (await RequestsAsync(host, plain.Id, ct).ConfigureAwait(false)).Values.Max();
             model.DelayMs = 60;
             Run run = await StartAsync(host, subject, Settings(2, 2), ct).ConfigureAwait(false);
             await UntilAsync(() => model.Count >= needed + 6, "the run is under way", ct).ConfigureAwait(false);
@@ -202,7 +205,7 @@ namespace Test.Shared.Server
             model.DelayMs = 0;
             await WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             CoreAssert.Equal(whole, Scores(await ReportAsync(host, run.Id, ct).ConfigureAwait(false)), "scores");
-            CoreAssert.True(model.Count - needed <= needed + 4, "only trials that were under way are sent again: " + (model.Count - needed) + " for " + needed);
+            CoreAssert.True(model.Count - needed <= needed + again, "only trials that were under way are sent again: " + (model.Count - needed) + " for " + needed);
         }
 
         private static async Task CancelAsync(ServerHost host, CancellationToken ct)
@@ -369,6 +372,26 @@ namespace Test.Shared.Server
             CoreAssert.Equal(null, (await ReportAsync(host, spent.Id, ct).ConfigureAwait(false)).RepeatedTrials, "repeated after the budget");
         }
 
+        // Requests of each trial, by its id.
+        private static async Task<Dictionary<string, int>> RequestsAsync(ServerHost host, string run, CancellationToken ct)
+        {
+            EnumerationResult<ModelRequest> page = (await host.Admin.GetAsync("/api/v1/runs/" + run + "/requests?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<ModelRequest>>();
+            CoreAssert.True(page.EndOfResults, "one page has all requests");
+            return page.Objects.GroupBy(r => r.TrialId!).ToDictionary(g => g.Key, g => g.Count());
+        }
+
+        // Requests of the trials whose results are in the journal, so that they do not run again.
+        private static async Task<Dictionary<string, int>> FinishedAsync(ServerHost host, string run, CancellationToken ct)
+        {
+            EnumerationResult<RunJournalEntry> journal = await host.Server.Services.Database.RunJournal.EnumerateAsync(TenantScope.All, new RunJournalEntryFilter { ParentId = run, MaxResults = 1000 }, true, ct).ConfigureAwait(false);
+            HashSet<string> done = journal.Objects.Where(e => e.Kind == "trial").Select(e => Waffle.Journaling.RunJournalJson.Deserialize(e.Document)).Select(e => e.CaseId + "|" + e.Trial).ToHashSet();
+            Dictionary<string, int> requests = await RequestsAsync(host, run, ct).ConfigureAwait(false);
+            List<Trial> trials = (await host.Admin.GetAsync("/api/v1/runs/" + run + "/trials?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Trial>>().Objects;
+            Dictionary<string, int> ret = trials.Where(t => done.Contains(t.CaseKey + "|" + t.TrialNumber)).ToDictionary(t => t.Id, t => requests.GetValueOrDefault(t.Id));
+            CoreAssert.True(done.Count > 0 && ret.Count == done.Count, "finished trials: " + ret.Count + " of " + done.Count);
+            return ret;
+        }
+
         private static async Task FailedTrialsAsync(ServerHost host, CancellationToken ct)
         {
             using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
@@ -380,10 +403,14 @@ namespace Test.Shared.Server
             Run plain = await WaitAsync(host, (await StartAsync(host, subject, settings, ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             string whole = Scores(await ReportAsync(host, plain.Id, ct).ConfigureAwait(false));
             int needed = model.Count;
+            int largest = (await RequestsAsync(host, plain.Id, ct).ConfigureAwait(false)).Values.Max();
             CoreAssert.True(plain.ErrorCount > 1 && plain.ErrorCount < plain.TrialCount, "some trials fail: " + plain.ErrorCount);
             foreach (string how in new string[] { "pause", "cancel", "restart" })
             {
                 int before = model.Count;
+                Dictionary<string, int> finished = new Dictionary<string, int>();
+                // A restart gives no moment to look, so the most that two trials at the same time can lose.
+                int again = 2 * largest;
                 model.DelayMs = 40;
                 Run run = await StartAsync(host, subject, settings, ct).ConfigureAwait(false);
                 await UntilAsync(() => model.Count >= before + needed / 2, "the run is under way", ct).ConfigureAwait(false);
@@ -395,13 +422,18 @@ namespace Test.Shared.Server
                     await WaitAsync(host, run.Id, how == "pause" ? RunStateEnum.Paused : RunStateEnum.Cancelled, ct).ConfigureAwait(false);
                     EnumerationResult<RunJournalEntry> journal = await host.Server.Services.Database.RunJournal.EnumerateAsync(TenantScope.All, new RunJournalEntryFilter { ParentId = run.Id, MaxResults = 1000 }, true, ct).ConfigureAwait(false);
                     CoreAssert.True(journal.Objects.Any(e => e.Kind == "trial" && e.Document.Contains("\"Error\"", StringComparison.OrdinalIgnoreCase)), "a failed trial comes before the " + how);
+                    // Every request of a trial that was cut off is sent again, however many turns it had behind it.
+                    finished = await FinishedAsync(host, run.Id, ct).ConfigureAwait(false);
+                    again = (await RequestsAsync(host, run.Id, ct).ConfigureAwait(false)).Where(t => !finished.ContainsKey(t.Key)).Sum(t => t.Value);
                     (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
                 }
                 Run done = await WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
                 CoreAssert.Equal(whole, Scores(await ReportAsync(host, run.Id, ct).ConfigureAwait(false)), "scores and statuses after " + how);
                 CoreAssert.Equal(plain.ErrorCount, done.ErrorCount, "errors after " + how);
-                int most = needed + (how == "pause" ? 0 : 4);
-                CoreAssert.True(model.Count - before <= most, "requests after " + how + ": " + (model.Count - before) + " for " + needed);
+                CoreAssert.True(how != "pause" || again == 0, "a pause cuts nothing off: " + again);
+                CoreAssert.True(model.Count - before <= needed + again, "requests after " + how + ": " + (model.Count - before) + " for " + needed + " and " + again + " that were cut off");
+                Dictionary<string, int> after = await RequestsAsync(host, run.Id, ct).ConfigureAwait(false);
+                CoreAssert.True(finished.All(t => after[t.Key] == t.Value), "no finished trial is sent again after " + how);
             }
         }
 
