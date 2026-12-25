@@ -343,7 +343,7 @@ namespace Test.Shared.Telemetry
             {
                 string path = Path.Combine(folder, "a.trace.jsonl.gz");
                 TelemetryRecorder recorder = new TelemetryRecorder("r", new TelemetryOptions { FlushIntervalMs = 0, SpoolDirectory = folder }, new JsonLinesTelemetrySink(path));
-                TelemetryScope<CaseTelemetry> c = recorder.Run.Begin(new CaseTelemetry { CaseId = "c", Dimension = "format" });
+                TelemetryScope<CaseTelemetry> c = recorder.Run.Begin(new CaseTelemetry { CaseId = "c", Dimension = "output" });
                 TelemetryScope<TrialTelemetry> t = c.Begin(new TrialTelemetry { Trial = 1 });
                 t.Event(TelemetryEventEnum.Pause, "waiting");
                 await UntilAsync(() => recorder.Status().Delivered == 4, token).ConfigureAwait(false);
@@ -353,7 +353,7 @@ namespace Test.Shared.Telemetry
                     List<TelemetryRecord> records = new List<TelemetryRecord>();
                     await foreach (TelemetryRecord r in reader.ReadAsync(token).ConfigureAwait(false)) records.Add(r);
                     CoreAssert.Equal("Event Ok, Case Interrupted, Trial Interrupted, Run Interrupted", String.Join(", ", records.Select(r => r.Kind + " " + r.Status)), "records of a run in progress");
-                    CoreAssert.True(!reader.RunFinished && reader.Dimensions["c"] == "format", "reader");
+                    CoreAssert.True(!reader.RunFinished && reader.Dimensions["c"] == "output", "reader");
                 }
                 await recorder.DisposeAsync().ConfigureAwait(false);
             }).ConfigureAwait(false);

@@ -89,7 +89,7 @@ namespace Test.Shared.Telemetry
             List<string> a = (await PlayAsync(full, 3, 3).ConfigureAwait(false)).Select(r => r.Id).Distinct().OrderBy(i => i, StringComparer.Ordinal).ToList();
             List<string> b = (await PlayAsync(full, 3, 3).ConfigureAwait(false)).Select(r => r.Id).Distinct().OrderBy(i => i, StringComparer.Ordinal).ToList();
             CoreAssert.True(a.SequenceEqual(b), "ids differ: " + String.Join(", ", a.Except(b).Concat(b.Except(a)).Take(5)));
-            foreach (string id in new string[] { "phase:evaluate", "case:format.json.basic#0/t2/s0/u0/r1/a2", "case:format.json.basic#0/t2/check:polite/v1/r1/a1", "case:format.json.basic#0/t1/s0/u0/harness1/e0", "score:format" })
+            foreach (string id in new string[] { "phase:evaluate", "case:output.json.basic#0/t2/s0/u0/r1/a2", "case:output.json.basic#0/t2/check:polite/v1/r1/a1", "case:output.json.basic#0/t1/s0/u0/harness1/e0", "score:output" })
                 CoreAssert.True(id.Contains("t2/s0/u0/r1/a2", StringComparison.Ordinal) ? !a.Contains(id) : a.Contains(id), "id " + id);
         }
 
@@ -371,7 +371,7 @@ namespace Test.Shared.Telemetry
             List<string> first = (await PlayAsync().ConfigureAwait(false)).Where(r => r.Kind != TelemetryRecordKindEnum.Run).Select(r => r.Id).ToList();
             List<TelemetryRecord> second = await PlayAsync(new TelemetryOptions { Part = 1 }).ConfigureAwait(false);
             CoreAssert.True(!second.Any(r => first.Contains(r.Id)), "an id was used again");
-            CoreAssert.True(second.Any(r => r.Id == "case:format.json.basic#0~p1/t1"), "form of the id");
+            CoreAssert.True(second.Any(r => r.Id == "case:output.json.basic#0~p1/t1"), "form of the id");
         }
 
         private static async Task DuplicatesAsync(CancellationToken token)

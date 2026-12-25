@@ -43,6 +43,9 @@ namespace Test.Shared
                 TelemetryRecorderTests.Suite(),
                 TelemetryDeliveryTests.Suite(),
                 TelemetryRedactionTests.Suite(),
+                TelemetryMappingTests.Suite(),
+                TelemetryDiagnosticsTests.Suite(),
+                TelemetryVolumeTests.Suite(),
                 StreamingTests.Suite()
             };
         }

@@ -56,7 +56,7 @@ Run
 Event (below any record)
 ```
 
-Ids are paths, such as `case:format.json.basic#3/t2/s0/u0/r1/a1`: the first attempt of the first request of the first
+Ids are paths, such as `case:output.json.basic#3/t2/s0/u0/r1/a1`: the first attempt of the first request of the first
 turn of trial 2. They are the same in every run of the same cases, apart from the run's own id. When a run is resumed,
 its second part adds `~p1` to the first segment, so that a trial that runs again does not take the id of the one that was
 interrupted.

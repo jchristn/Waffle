@@ -151,7 +151,8 @@ namespace Waffle.Telemetry
         }
 
         /// <summary>
-        /// Why fields have no value, by field name. Null when none are missing.
+        /// Why fields have no value, by field name. Null when none are missing. The recorder removes the reason of a field that
+        /// has a value.
         /// </summary>
         [JsonPropertyOrder(100)]
         public Dictionary<string, TelemetryMissingEnum>? Missing { get; set; }

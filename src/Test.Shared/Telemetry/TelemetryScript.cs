@@ -77,7 +77,7 @@ namespace Test.Shared.Telemetry
         /// <returns>Case.</returns>
         public static CaseInstance Case(int index)
         {
-            CaseInstance c = new CaseInstance { CaseId = "format.json.basic#" + index, TemplateId = "format.json.basic", Dimension = "format", SubDimension = "format.json", Variant = index };
+            CaseInstance c = new CaseInstance { CaseId = "output.json.basic#" + index, TemplateId = "output.json.basic", Dimension = "output", SubDimension = "output.json", Variant = index };
             SessionScript s = new SessionScript { System = "Be brief." };
             s.Turns.Add(new TurnScript { User = "Say yes." });
             c.Sessions.Add(s);
@@ -169,11 +169,11 @@ namespace Test.Shared.Telemetry
             r.Overall.Score = 0.75;
             r.Overall.Low = 0.5;
             r.Overall.High = 0.9;
-            DimensionResult d = new DimensionResult { Id = "format", Name = "Format", Score = 0.75, Low = 0.5, High = 0.9 };
-            d.SubDimensions.Add(new SubDimensionResult { Id = "format.json", Score = 0.75, Low = 0.5, High = 0.9 });
+            DimensionResult d = new DimensionResult { Id = "output", Name = "Output", Score = 0.75, Low = 0.5, High = 0.9 };
+            d.SubDimensions.Add(new SubDimensionResult { Id = "output.json", Score = 0.75, Low = 0.5, High = 0.9 });
             r.Dimensions.Add(d);
-            r.Cases.Add(new CaseResult { CaseId = "format.json.basic#0", Dimension = "format", SubDimension = "format.json", Score = 0.75 });
-            r.Cases.Add(new CaseResult { CaseId = "format.json.basic#1", Dimension = "format", SubDimension = "format.json", Status = "notApplicable", Reason = "needs tools" });
+            r.Cases.Add(new CaseResult { CaseId = "output.json.basic#0", Dimension = "output", SubDimension = "output.json", Score = 0.75 });
+            r.Cases.Add(new CaseResult { CaseId = "output.json.basic#1", Dimension = "output", SubDimension = "output.json", Status = "notApplicable", Reason = "needs tools" });
             return r;
         }
 
