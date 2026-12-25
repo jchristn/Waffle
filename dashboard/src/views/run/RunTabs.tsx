@@ -25,6 +25,7 @@ import { useRemote } from '../../hooks/useRemote.ts';
 import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatPercent, formatRate } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { saveBlob } from '../../utils/save.ts';
+import { sentenceText } from '../../utils/messages.ts';
 import RequestInspector from './RequestInspector.tsx';
 import RunTable from './RunTable.tsx';
 
@@ -57,7 +58,7 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
           rows={dims.data.objects.map((d) => ({ key: d.id, name: label('dimension', d.dimension), entries: [{ score: d.score, low: d.low, high: d.high }], confidence: d.confidence, onPick: () => void navigate(`${base}/cases?dimension=${encodeURIComponent(d.dimension)}`) }))}
         />
       )}
-      <div className="grid-3">{lists.map(([key, items, icon]) => <section key={key} className="panel"><h2>{t(`run.${key}`)}</h2>{items.length === 0 ? <p className="muted">{t('run.noItems')}</p> : <ul className="icon-list">{items.map((x, i) => <li key={i}><Icon name={icon} size={14} /><span className="wrap-anywhere" dir="auto">{x}</span></li>)}</ul>}</section>)}</div>
+      <div className="grid-3">{lists.map(([key, items, icon]) => <section key={key} className="panel"><h2>{t(`run.${key}`)}</h2>{items.length === 0 ? <p className="muted">{t('run.noItems')}</p> : <ul className="icon-list">{items.map((x, i) => <li key={i}><Icon name={icon} size={14} /><span className="wrap-anywhere" dir="auto">{sentenceText(x, run.messages)}</span></li>)}</ul>}</section>)}</div>
       {dims.data && dims.data.objects.some((d) => d.confidenceReasons.length > 0) && (
         <details className="panel"><summary>{t('run.confidenceReasons')}</summary><ul className="run-list">{dims.data.objects.filter((d) => d.confidenceReasons.length > 0).map((d) => <li key={d.id}><strong>{label('dimension', d.dimension)}</strong><span className="muted small" dir="auto">{d.confidenceReasons.join('; ')}</span><Badge status={d.confidence} group="confidence" /></li>)}</ul></details>
       )}
@@ -176,14 +177,27 @@ export function Tools({ run }: Props) {
     <>
       <RunTable runId={run.id} kind="tool-calls" record="ToolCallRecord" title={t('run.toolCalls')} name={(x: ToolCallRecord) => x.name} specs={TOOL_COLUMNS} filters={[searchFilter(), textFilter('name'), yesNoFilter('isError'), yesNoFilter('malformed'), textFilter('trialId')]} />
       <RunTable runId={run.id} kind="commands" record="WorkspaceCommand" prefix="c." title={t('run.commands')} name={(x: WorkspaceCommand) => x.executable} specs={COMMAND_COLUMNS} filters={[searchFilter(), textFilter('executable'), yesNoFilter('timedOut'), textFilter('trialId')]} />
-      <RunTable runId={run.id} kind="file-changes" record="FileChange" prefix="f." title={t('run.fileChanges')} name={(x) => x.path} onOpen={setChange} specs={['!path=name', 'operation', 'sizeBefore', 'sizeAfter', 'linesBefore', 'linesAfter', 'lineEndings', '-byteOrderMark', '-hashBefore', '-hashAfter']} filters={[searchFilter(), choiceFilter('operation', 'operation', ['created', 'modified', 'deleted']), textFilter('trialId')]} />
+      <RunTable runId={run.id} kind="file-changes" record="FileChange" prefix="f." title={t('run.fileChanges')} name={(x) => x.path} onOpen={setChange} specs={['!path=name', 'operation', 'sizeBefore', 'sizeAfter', 'linesAdded', 'linesRemoved', '-linesBefore', '-linesAfter', 'lineEndings', '-byteOrderMark', '-hashBefore', '-hashAfter']} filters={[searchFilter(), choiceFilter('operation', 'operation', ['created', 'modified', 'deleted']), textFilter('trialId')]} />
       {change && <Modal title={change.path} size="large" onClose={() => setChange(null)}><FileDiff change={change} /><RecordFields kind="FileChange" record={change} /></Modal>}
     </>
   );
 }
 
-/** Differences of a file, computed here from the stored content before and after. */
+/** What changed in a file, as the server stored it. Runs from before the server stored it have only the content before and after. */
 export function FileDiff({ change }: { change: FileChange }) {
+  return change.diffPayloadId ? <StoredDiff title={change.path} id={change.diffPayloadId} /> : <ComputedDiff change={change} />;
+}
+
+function StoredDiff({ title, id }: { title: string; id: string }) {
+  const { t } = useText();
+  const diff = usePayload(id);
+  if (diff.error) return <ErrorState error={diff.error} />;
+  if (diff.loading || !diff.data) return <Loading />;
+  if (diff.data.payload.expiredUtc) return <Notice tone="warning">{t('error.contentExpired')}</Notice>;
+  return <DiffViewer title={title} unified={diff.data.text} />;
+}
+
+function ComputedDiff({ change }: { change: FileChange }) {
   const { t } = useText();
   const before = usePayload(change.beforePayloadId);
   const after = usePayload(change.afterPayloadId);
@@ -221,7 +235,7 @@ export function Performance({ run }: Props) {
       <div className="segmented" role="group" aria-label={label('field', 'probe')}>{probes.map((p) => <button key={p} type="button" aria-pressed={p === shown} onClick={() => setProbe(p)}>{label('probe', p)}</button>)}</div>
       <div className="tiles">
         <Tile label={label('field', 'sampleCount')} value={formatNumber(of.length)} />
-        <Tile label={t('performance.medianFirst')} value={formatDuration(median(first))} note={first.length === 0 ? t('missing.notStreamed') : undefined} />
+        <Tile label={t('performance.medianFirst')} value={formatDuration(median(first))} note={first.length === 0 ? t('missing.endpointDidNotStream') : undefined} />
         <Tile label={t('performance.medianTotal')} value={formatDuration(median(total))} />
         <Tile label={t('performance.medianRate')} value={formatRate(median(tps))} />
         <Tile label={label('field', 'failureCount')} value={formatNumber(data.objects.filter((x) => x.probe === shown && x.status === 'failed').length)} />
@@ -233,7 +247,7 @@ export function Performance({ run }: Props) {
       </div>
       <Notice>{t('performance.noTimeouts')}</Notice>
       {summary.data && summary.data.totalRecords > 0 && <RunTable runId={run.id} kind="performance" record="PerformanceSummary" title={t('performance.summary')} name={(x) => x.metric} filters={[choiceFilter('probe', 'probe', probes)]} columns={performanceColumns()} />}
-      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} specs={['!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-error']} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed'])]} />
+      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} specs={['!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-error']} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled'])]} />
     </>
   );
 }
@@ -251,7 +265,25 @@ function performanceColumns() {
 
 export function Tasks({ run }: Props) {
   const { t } = useText();
-  return <RunTable runId={run.id} kind="tasks" record="TaskResult" title={t('run.tab.tasks')} sort="-createdUtc" empty={{ title: t('tasksTab.none'), body: t('tasksTab.noneHelp'), icon: 'box' }} name={(x: TaskResult) => x.task} specs={['!task=name', 'packName', 'trialNumber', 'outcome', 'score=score', 'reason', 'durationMs', '-packHash', '-createdUtc=created']} filters={[searchFilter(), textFilter('packName'), choiceFilter('outcome', 'status', ['passed', 'failed', 'couldNotRun', 'notGraded'])]} />;
+  const [open, setOpen] = useState<TaskResult | null>(null);
+  return (
+    <>
+      <RunTable runId={run.id} kind="tasks" record="TaskResult" title={t('run.tab.tasks')} sort="-createdUtc" empty={{ title: t('tasksTab.none'), body: t('tasksTab.noneHelp'), icon: 'box' }} name={(x: TaskResult) => x.task} onOpen={setOpen} columns={withCell(columnsFor<TaskResult>('!task=name', 'packName', 'trialNumber', 'outcome', 'score=score', 'mutants', 'reason', 'durationMs', '-packHash', '-createdUtc=created'), 'mutants', (x) => (x.mutants.length === 0 ? <span className="muted">-</span> : <span className="num">{formatOf(x.mutants.filter((m) => m.killed).length, x.mutants.length)}</span>))} filters={[searchFilter(), textFilter('packName'), choiceFilter('outcome', 'status', ['passed', 'failed', 'couldNotRun', 'notGraded'])]} />
+      {open && <Modal title={open.task} subtitle={open.packName} size="large" onClose={() => setOpen(null)}>{open.mutants.length > 0 && <Mutants list={open.mutants} />}<h3>{t('inspector.allFields')}</h3><RecordFields kind="TaskResult" record={open} />{open.trialId && <div className="row"><Link className="btn" to={`/runs/${run.id}/trials/${open.trialId}`}>{t('request.openTrial')}</Link></div>}</Modal>}
+    </>
+  );
+}
+
+/** The mistakes that were put into the code on purpose, and whether the tests of the subject found them. */
+function Mutants({ list }: { list: TaskResult['mutants'] }) {
+  const { t, label } = useText();
+  return (
+    <section>
+      <h3>{t('tasksTab.mutants')}</h3>
+      <p className="muted small">{t('tasksTab.mutantsHelp')}</p>
+      <ul className="run-list">{list.map((m) => <li key={m.id}><span><strong className="ltr">{m.id}</strong>{m.reason && <span className="muted small wrap-anywhere" dir="auto"> {m.reason}</span>}</span><Badge status={!m.applied ? 'couldNotRun' : m.killed ? 'passed' : 'failed'} text={label('mutant', !m.applied ? 'notApplied' : m.killed ? 'killed' : 'survived')} /></li>)}</ul>
+    </section>
+  );
 }
 
 const JUDGED = { judged: 'true' };
@@ -321,7 +353,7 @@ function TokenKinds({ run }: Props) {
   const sum = (key: 'cachedInputTokens' | 'cacheWriteTokens' | 'reasoningTokens') => { const v = data.objects.map((r) => r[key]).filter((x): x is number => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
   return (
     <section className="panel"><h2>{t('usage.kinds')}</h2><p className="muted small">{t('usage.kindsNote', { count: data.objects.length, value: formatNumber(data.objects.length) })}</p>
-      <dl className="facts">{(['cachedInputTokens', 'cacheWriteTokens', 'reasoningTokens'] as const).map((k) => <div key={k}><dt>{label('field', k)}</dt><dd className="num">{sum(k) === null ? <span className="muted">{t('missing.notReported')}</span> : formatNumber(sum(k))}</dd></div>)}</dl>
+      <dl className="facts">{(['cachedInputTokens', 'cacheWriteTokens', 'reasoningTokens'] as const).map((k) => <div key={k}><dt>{label('field', k)}</dt><dd className="num">{sum(k) === null ? <span className="muted">{t('missing.notReportedByProvider')}</span> : formatNumber(sum(k))}</dd></div>)}</dl>
     </section>
   );
 }

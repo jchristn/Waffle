@@ -100,7 +100,7 @@ export interface AuditEvent {
   id: string;
   /** Tenant. Null for records of the server itself. */
   tenantId: string | null;
-  /** Event, for example `loginSucceeded`, `loginFailed`, `accessDenied`, `payloadRead`, `settingsChanged`. */
+  /** Event, for example `loginSucceeded`, `loginFailed`, `accessDenied`, `contentRead`, `settingsChanged`. All are in the code list `auditEventType`. */
   eventType: string;
   /** `success`, `failure` or `denied`. */
   outcome: string;
@@ -114,7 +114,7 @@ export interface AuditEvent {
   method: string | null;
   /** Route template. */
   path: string | null;
-  /** Kind of record. */
+  /** Kind of record, one of `auditResourceType` in the code lists. */
   resourceType: string | null;
   /** Record. */
   resourceId: string | null;
@@ -556,6 +556,8 @@ export interface Run {
   strengths: string[];
   /** Weaknesses from the report. */
   weaknesses: string[];
+  /** Codes and values of the sentences in `warnings`, `strengths`, `weaknesses` and `incompleteReason`, matched by equal text. A sentence without a code has no entry. */
+  messages: RunMessage[];
   /** Suite id to SHA-256. */
   suiteHashes: Record<string, string>;
   /** Free labels. Filter with `labelName` and `labelValue`. */
@@ -610,8 +612,16 @@ export interface RunSetting {
   name: string;
   /** Value as text. Null means not set. */
   value: string | null;
-  /** Where the value came from, such as `default`, `profile` or `dimension safety`. */
+  /** Where the value came from, one of `settingOrigin` in the code lists. */
   origin: string;
+  /** Name of the dimension, sub-dimension, template, probe, pack or task the value was set for. */
+  originName: string | null;
+  /** Group. Empty when it is not a setting of a profile. */
+  group: string;
+  /** Unit. */
+  unit: string | null;
+  /** Whether it can change scores. Null when that is not known. */
+  affectsResults: boolean | null;
   /** When the record was created. */
   createdUtc: string;
 }
@@ -664,7 +674,7 @@ export interface RunEvent {
   kind: string;
   /** `info`, `warning` or `error`. */
   severity: string;
-  /** Stable code for translation. */
+  /** Stable code, one of `eventCode` or `reportMessage` in the code lists. */
   code: string | null;
   /** English message. */
   message: string | null;
@@ -882,9 +892,9 @@ export interface Trial {
   retries: number;
   /** Error message. Withheld from callers who may not read content. */
   error: string | null;
-  /** Kind of error. */
+  /** Kind of error, one of `errorClass` in the code lists. */
   errorClass: string | null;
-  /** Why the trial ended. */
+  /** Why the trial ended early, one of `stopReason` in the code lists. */
   stopReason: string | null;
   /** Checks. */
   checksTotal: number;
@@ -960,7 +970,7 @@ export interface JudgeVote {
   trialId: string;
   /** Check it was asked about. */
   checkId: string | null;
-  /** Vote number, from 1. */
+  /** Vote number, from 1. An imported report before 1.1 has one vote for each judged check. */
   voteNumber: number;
   /** Judge model. */
   judgeModel: string | null;
@@ -976,7 +986,7 @@ export interface JudgeVote {
   promptPayloadId: string | null;
   /** Raw reply. */
   replyPayloadId: string | null;
-  /** Attempts needed. */
+  /** Attempts needed. 0 when only a report is known, which does not say. */
   attempts: number;
   /** Replies that could not be read. */
   parseFailures: number;
@@ -1016,6 +1026,8 @@ export interface TaskResult {
   durationMs: number | null;
   /** Trial that holds its trace. */
   trialId: string | null;
+  /** Deliberate mistakes that the tests written by the subject had to find. Empty for other tasks. */
+  mutants: TaskMutant[];
   /** When the record was created. */
   createdUtc: string;
 }
@@ -1064,7 +1076,7 @@ export interface PerformanceSample {
   status: string;
   /** Error message. Withheld from callers who may not read content. */
   error: string | null;
-  /** Reasons for missing fields. */
+  /** Field to the reason why it has no value, one of `missingReason` in the code lists. */
   missing: Record<string, string>;
   /** Whether content fields were removed for this caller. */
   contentWithheld: boolean;
@@ -1226,7 +1238,7 @@ export interface ModelRequest {
   attempts: number;
   /** `succeeded`, `failed` or `cancelled`. */
   status: string;
-  /** Why the model stopped. */
+  /** Why the model stopped, in the word of the provider. */
   finishReason: string | null;
   /** Input tokens. */
   inputTokens: number | null;
@@ -1242,13 +1254,13 @@ export interface ModelRequest {
   tokensSource: string | null;
   /** Cost in US dollars. */
   costUsd: number | null;
-  /** Kind of error. */
+  /** Kind of error, one of `errorClass` in the code lists. */
   errorClass: string | null;
   /** Request body. */
   requestPayloadId: string | null;
   /** Response body. */
   responsePayloadId: string | null;
-  /** Reasons for missing fields. */
+  /** Field to the reason why it has no value, one of `missingReason` in the code lists. */
   missing: Record<string, string>;
   /** When the record was created. */
   createdUtc: string;
@@ -1318,7 +1330,7 @@ export interface RequestAttempt {
   responseHeaders: Record<string, string>;
   /** Provider request id. */
   providerRequestId: string | null;
-  /** Kind of error. */
+  /** Kind of error, one of `errorClass` in the code lists. */
   errorClass: string | null;
   /** Error message. Withheld from callers who may not read content. */
   error: string | null;
@@ -1326,13 +1338,13 @@ export interface RequestAttempt {
   retryDecision: string | null;
   /** Delay before the next attempt. */
   retryDelayMs: number | null;
-  /** Why the model stopped. */
+  /** Why the model stopped, in the word of the provider. */
   finishReason: string | null;
   /** Request body. */
   requestPayloadId: string | null;
   /** Response body. */
   responsePayloadId: string | null;
-  /** Reasons for missing fields. */
+  /** Field to the reason why it has no value, one of `missingReason` in the code lists. */
   missing: Record<string, string>;
   /** Whether content fields were removed for this caller. */
   contentWithheld: boolean;
@@ -1474,6 +1486,12 @@ export interface FileChange {
   beforePayloadId: string | null;
   /** Content after. */
   afterPayloadId: string | null;
+  /** Difference as text, in the unified format. Null for a binary file. */
+  diffPayloadId: string | null;
+  /** Lines added. */
+  linesAdded: number | null;
+  /** Lines removed. */
+  linesRemoved: number | null;
   /** When the record was created. */
   createdUtc: string;
 }
@@ -1996,8 +2014,10 @@ export interface ResolvedSetting {
   group: string;
   /** Value as text. Null means not set. */
   value: string | null;
-  /** Where the value came from. */
+  /** Where the value came from, one of `settingOrigin` in the code lists. */
   origin: string;
+  /** Name of the dimension, sub-dimension, template, probe, pack or task the value was set for. */
+  originName: string | null;
   /** Unit. */
   unit: string | null;
   /** Whether it can change scores. */
@@ -2138,6 +2158,28 @@ export interface RunExecutorOption {
   reason: string | null;
 }
 
+/** A sentence with its code, so that it can be shown in another language. */
+export interface RunMessage {
+  /** The sentence in English, exactly as in the list that shows it. */
+  text: string;
+  /** Stable code, one of `reportMessage` or `planMessage` in the code lists. */
+  code: string;
+  /** Values in the sentence. */
+  parameters: Record<string, string>;
+}
+
+/** One deliberate mistake that tests had to find. */
+export interface TaskMutant {
+  /** Id within the task. */
+  id: string;
+  /** Whether the mistake could be put into the code. */
+  applied: boolean;
+  /** Whether the tests found it. */
+  killed: boolean;
+  /** Explanation. Null when the run keeps no content. */
+  reason: string | null;
+}
+
 /** What a run would do. */
 export interface RunPlanResponse {
   /** Selected dimensions. */
@@ -2162,6 +2204,8 @@ export interface RunPlanResponse {
   estimatedCostUsd: number | null;
   /** Warnings. */
   warnings: string[];
+  /** Codes and values of the sentences in `warnings`, matched by equal text. A sentence without a code has no entry. */
+  messages: RunMessage[];
   /** Executors, at most 100. */
   executors: RunExecutorOption[];
 }
@@ -2186,7 +2230,7 @@ export interface RunUsage {
   byDimension: UsageGroup[];
   /** Usage of trials by template, the 100 largest. */
   byTemplate: UsageGroup[];
-  /** Usage of model requests by purpose. Empty when requests were not recorded. */
+  /** Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge. */
   byPurpose: UsageGroup[];
 }
 
@@ -2302,7 +2346,7 @@ export interface LatencyGroup {
 
 /** Errors of one kind. */
 export interface ErrorGroup {
-  /** Kind of error. */
+  /** Kind of error, one of `errorClass` in the code lists. */
   errorClass: string;
   /** Model. */
   model: string | null;
@@ -2380,9 +2424,9 @@ export interface DeletedResponse {
 
 /** Health of the server. */
 export interface HealthResponse {
-  /** `healthy`, `ready` or `notReady`. */
+  /** `healthy` from `/health`, `ready` or `notReady` from `/ready`, and `restarting` from the restart route. */
   status: string;
-  /** Check name to `ok` or a stable code. */
+  /** Check to its result. `/ready` has `database` (`ok` or `databaseUnavailable`) and `server` (`ok` or `shuttingDown`). Empty for the other routes. */
   checks: Record<string, string>;
 }
 

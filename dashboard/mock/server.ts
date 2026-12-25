@@ -51,8 +51,9 @@ function shape(kind: string, row: Row, list: boolean): Row | Record<string, unkn
 function withhold(row: Record<string, unknown>, c: Call): Record<string, unknown> {
   if (canReadContent(c.user)) return row;
   if (!('contentWithheld' in row)) return row;
-  const copy = { ...row, contentWithheld: true };
-  for (const k of ['evidence', 'expected', 'observed', 'argumentsPreview', 'resultPreview', 'error']) if (k in copy) (copy as Record<string, unknown>)[k] = null;
+  const copy: Record<string, unknown> = { ...row };
+  // Marked only when something was hidden, like the real server.
+  for (const k of ['evidence', 'expected', 'observed', 'argumentsPreview', 'resultPreview', 'error']) if (copy[k] !== undefined && copy[k] !== null && copy[k] !== '') { copy[k] = null; copy.contentWithheld = true; }
   return copy;
 }
 const canReadContent = (user: Row) => user.role !== 'viewer' || store.find('Tenant', user.tenantId)?.allowViewerContent === true;
@@ -136,6 +137,8 @@ function create(kind: string, c: Call): unknown {
   return row;
 }
 
+const NO_JUDGE = 'Without a judge, rubric checks are not graded.';
+
 function plan(c: Call): Record<string, unknown> {
   const subject = store.find('Subject', c.body.subjectId);
   if (!subject) throw new Failure(400, 'validationFailed', 'A subject is required.', ['subjectId'], 'required');
@@ -151,15 +154,15 @@ function plan(c: Call): Record<string, unknown> {
   const cost = subject.inputPricePerMillionTokens === null ? null : (input * Number(subject.inputPricePerMillionTokens) + output * Number(subject.outputPricePerMillionTokens)) / 1e6;
   const runner = store.all('Runner').find((r) => r.state === 'online');
   return {
-    selection: chosen.length === 0 ? ['full'] : chosen, settings: resolved(runLevel, 'run'), dimensions: names.map((dimension) => ({ dimension, cases: minCases, applicableCases: dimension === 'tools' && subject.enableTools === false ? 0 : minCases, trials: minCases * trials })),
+    selection: chosen.length === 0 ? ['full'] : chosen, settings: resolved(runLevel, 'request'), dimensions: names.map((dimension) => ({ dimension, cases: minCases, applicableCases: dimension === 'tools' && subject.enableTools === false ? 0 : minCases, trials: minCases * trials })),
     cases, applicableCases: applicable, trials: applicable * trials, estimatedRequests: Math.round(applicable * trials * 1.3), estimatedInputTokens: input, estimatedOutputTokens: output, estimatedCostUsd: cost,
-    warnings: c.body.judgeId ? [] : ['No judge was chosen. Checks that need one are not graded.'],
+    warnings: c.body.judgeId ? [] : [NO_JUDGE], messages: c.body.judgeId ? [] : [{ text: NO_JUDGE, code: 'noJudge', parameters: {} }],
     executors: [{ executor: 'server', runnerId: null, name: 'server', eligible: subject.runnerOnly !== true, reason: subject.runnerOnly ? 'The subject is only reachable from a runner.' : null }, ...(runner ? [{ executor: 'runner', runnerId: runner.id, name: runner.name, eligible: true, reason: null }] : [])],
   };
 }
 
 function resolved(changes: Record<string, unknown>, origin: string): Record<string, unknown>[] {
-  return RUN_SETTINGS.flatMap((s) => s.steps.map((step) => { const v = changes[s.name]; const set = v !== undefined && v !== null; return record('ResolvedSetting', { step, name: s.name, group: s.group, value: set ? String(v) : s.initial ?? null, origin: `${s.name} = ${set ? String(v) : s.initial ?? 'not set'} (${set ? origin : 'default'})`, unit: s.unit ?? null, affectsResults: s.affectsResults ?? false }); })).map(({ id: _id, ...x }) => x);
+  return RUN_SETTINGS.flatMap((s) => s.steps.map((step) => { const v = changes[s.name]; const set = v !== undefined && v !== null; return record('ResolvedSetting', { step, name: s.name, group: s.group, value: set ? String(v) : s.initial ?? null, origin: set ? origin : 'default', originName: null, unit: s.unit ?? null, affectsResults: s.affectsResults ?? false }); })).map(({ id: _id, ...x }) => x);
 }
 
 function move(c: Call, from: string[], to: string): unknown {
@@ -253,7 +256,7 @@ const HANDLERS: Record<string, Handler> = {
     emit('settings.updated', null, null, { names: Object.keys(changes) });
     return settingsNow();
   },
-  'POST /api/v1/server/restart': () => { emit('server.stopping', null, null, {}); downUntil = Date.now() + 1500; setTimeout(() => { instanceId = randomUUID(); store.all('SettingInfo').forEach((s) => { s.pendingRestart = false; }); for (const s of sockets.keys()) s.close(1001); }, 50); return { status: 'stopping', checks: {} }; },
+  'POST /api/v1/server/restart': () => { emit('server.stopping', null, null, {}); downUntil = Date.now() + 1500; setTimeout(() => { instanceId = randomUUID(); store.all('SettingInfo').forEach((s) => { s.pendingRestart = false; }); for (const s of sockets.keys()) s.close(1001); }, 50); return { status: 'restarting', checks: {} }; },
   'GET /api/v1/auth/me': (c) => ({ user: shape('User', c.user, false), tenant: shape('Tenant', store.find('Tenant', c.user.tenantId)!, false), role: c.user.role, credentialId: null, sessionId: 'session', expiresUtc: new Date(Date.now() + 8 * 3600000).toISOString(), canReadContent: canReadContent(c.user) }),
   'POST /api/v1/auth/password': (c) => { if (store.passwords.get(c.user.id) !== c.body.currentPassword) throw new Failure(400, 'invalidCredentials'); store.passwords.set(c.user.id, String(c.body.newPassword)); return undefined; },
   'POST /api/v1/subjects/{id}/test': (c) => { const s = own('Subject', c.ids[0], c); const works = !s.runnerOnly && !String(s.endpoint).includes('bad'); Object.assign(s, { lastTestUtc: nowIso(), lastTestSucceeded: works, lastTestMessage: works ? 'Answered in 412 ms' : 'The endpoint did not answer.' }); return record0('SubjectTestResponse', works ? { succeeded: true, message: 'It answered.', servedModel: s.model, reply: 'Hello from the model.', durationMs: 412 } : { succeeded: false, message: 'The endpoint did not answer.', errorCode: s.runnerOnly ? 'runnerRequired' : 'endpointUnreachable', durationMs: 5000 }); },
@@ -266,7 +269,7 @@ const HANDLERS: Record<string, Handler> = {
   'POST /api/v1/packs/{id}/validate': (c) => { const s = own('Pack', c.ids[0], c); return { valid: s.valid, errors: s.errors, warnings: [], itemCount: s.taskCount }; },
   'GET /api/v1/packs/{id}/files/{fileId}': (c) => ({ type: 'application/octet-stream', bytes: Buffer.from(String(own('PackFile', c.ids[1], c).path).endsWith('.py') ? 'def total(items):\n    return sum(items)\n' : '{\n  "id": "fix-total"\n}\n') }) satisfies Raw,
   'POST /api/v1/profiles/validate': (c) => { const run = ((c.body.document as Record<string, unknown> | null)?.run ?? {}) as Record<string, unknown>; const bad = Object.keys(run).filter((k) => !RUN_SETTINGS.some((s) => s.name === k)); return { valid: bad.length === 0, errors: bad.map((k) => `run.${k}: there is no such setting.`), warnings: [], itemCount: Object.keys(run).length }; },
-  'POST /api/v1/profiles/resolve': (c) => { const p = c.body.profileId ? own('Profile', String(c.body.profileId), c) : null; return { settings: resolved((((c.body.document ?? c.body.profile ?? p?.document) as Record<string, unknown> | null)?.run ?? {}) as Record<string, unknown>, 'profile') }; },
+  'POST /api/v1/profiles/resolve': (c) => { const p = c.body.profileId ? own('Profile', String(c.body.profileId), c) : null; return { settings: resolved((((c.body.document ?? c.body.profile ?? p?.document) as Record<string, unknown> | null)?.run ?? {}) as Record<string, unknown>, 'run') }; },
   'POST /api/v1/runs/plan': plan,
   'POST /api/v1/runs': (c) => { plan(c); return newRun(c, own('Subject', String(c.body.subjectId), c), {}); },
   'PATCH /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); Object.assign(r, values('Run', c.body), { updatedUtc: nowIso() }); emit('run.updated', String(r.tenantId), r.id, shape('Run', r, false)); return r; },

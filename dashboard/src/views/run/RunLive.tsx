@@ -10,18 +10,12 @@ import { readAll } from '../../api/waffle.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useLive } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
-import i18next from '../../i18n/index.ts';
 import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatPercent, formatRate, formatTime } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
+import { runEventText } from '../../utils/messages.ts';
 import { isActive } from './runActions.tsx';
 
 const EVENT_LIMIT = 500;
-
-/** Text of a run event: translated by its stable code, or the message as sent. */
-export function eventText(e: Pick<RunEvent, 'code' | 'message' | 'parameters' | 'kind'>): string {
-  if (e.code && i18next.exists(`event.${e.code}`)) return i18next.t(`event.${e.code}`, e.parameters);
-  return e.message ?? labelFor('kind', e.kind);
-}
 
 /** Events by sequence without repeats, newest first, and never more than the limit. */
 export function mergeEvents(old: readonly RunEvent[], added: readonly RunEvent[]): RunEvent[] {
@@ -34,7 +28,7 @@ export function Live({ run }: { run: Run }) {
   const { t, label } = useText();
   const { api, link, epoch } = useSession();
   const [progress, setProgress] = useState<RunProgress | null>(null);
-  // The elapsed time starts again when a run continues, but the tokens do not, so the rate counts from the first report seen.
+  // A run may have been paused for hours before this page opened, so the rate counts from the first report seen.
   const [from, setFrom] = useState<{ elapsedMs: number; outputTokens: number } | null>(null);
   const [live, setLive] = useState<RunEvent[]>([]);
   const stored = useRemote(useCallback((s: AbortSignal) => { void epoch; return api.runList(run.id, 'events', { maxResults: 200, ordering: 'positionDescending' }, s); }, [api, run.id, epoch]));
@@ -44,16 +38,15 @@ export function Live({ run }: { run: Run }) {
     const last = mine.filter((e) => e.type === 'run.progress').at(-1);
     if (last) {
       const next = last.data as unknown as RunProgress;
-      // A resumed run plans again and reports nothing done for a moment. What was known stays on screen until it counts again.
-      setProgress((old) => (next.totalTrials === 0 && old !== null && old.totalTrials > 0 ? { ...old, phase: next.phase, message: next.message } : next));
-      setFrom((old) => (old === null || next.elapsedMs < old.elapsedMs ? { elapsedMs: next.elapsedMs, outputTokens: next.outputTokens } : old));
+      setProgress(next);
+      setFrom((old) => old ?? { elapsedMs: next.elapsedMs, outputTokens: next.outputTokens });
     }
     const added = mine.filter((e) => e.type === 'run.event').map((e) => e.data as unknown as RunEvent);
     if (added.length > 0) setLive((old) => mergeEvents(old, added));
   });
   const events = useMemo(() => mergeEvents(stored.data?.objects ?? [], live), [stored.data, live]);
   const active = isActive(run);
-  const p = progress ?? { phase: active ? 'running' : 'done', totalTrials: run.trialCount, completedTrials: run.completedTrials, activeTrials: 0, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: run.durationMs ?? (run.startedUtc ? Date.now() - Date.parse(run.startedUtc) : 0), message: null };
+  const p = progress ?? { phase: active ? 'running' : 'done', totalTrials: run.trialCount, completedTrials: run.completedTrials, activeTrials: 0, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: run.durationMs ?? (run.startedUtc ? Date.now() - Date.parse(run.startedUtc) : 0) };
   const share = p.totalTrials > 0 ? p.completedTrials / p.totalTrials : 0;
   const rate = progress && from && active ? (p.elapsedMs > from.elapsedMs ? (p.outputTokens - from.outputTokens) / ((p.elapsedMs - from.elapsedMs) / 1000) : null) : !active && run.durationMs ? p.outputTokens / (run.durationMs / 1000) : null;
   const phase = active && run.state !== 'running' ? label('status', run.state) : label('phase', active ? p.phase : 'done');
@@ -65,7 +58,6 @@ export function Live({ run }: { run: Run }) {
       <section className="panel stack-sm">
         <div className="row spread"><strong>{phase}</strong><span className="num">{formatOf(p.completedTrials, p.totalTrials)} ({formatPercent(share, 0)})</span></div>
         <div className="meter meter-big" role="progressbar" aria-label={t('run.progress')} aria-valuemin={0} aria-valuemax={Math.max(1, p.totalTrials)} aria-valuenow={p.completedTrials}><span style={{ width: `${share * 100}%` }} /></div>
-        {p.message && <p className="muted small" dir="auto">{p.message}</p>}
       </section>
       <div className="tiles">
         <Tile label={t('live.active')} value={formatNumber(p.activeTrials)} />
@@ -88,7 +80,7 @@ export function Live({ run }: { run: Run }) {
         <section className="panel">
           <h2>{t('live.events')}</h2>
           {stored.error && events.length === 0 ? <ErrorState error={stored.error} onRetry={stored.reload} /> : events.length === 0 ? <Empty title={t('live.noEvents')} /> : (
-            <ol className="event-list" tabIndex={0} aria-label={t('live.events')}>{events.map((e) => <li key={e.id}><time className="muted small num nowrap" dateTime={e.createdUtc}>{formatTime(e.createdUtc)}</time><Badge status={e.severity} /><span className="wrap-anywhere" dir="auto">{eventText(e)}</span></li>)}</ol>
+            <ol className="event-list" tabIndex={0} aria-label={t('live.events')}>{events.map((e) => <li key={e.id}><time className="muted small num nowrap" dateTime={e.createdUtc}>{formatTime(e.createdUtc)}</time><Badge status={e.severity} /><span className="wrap-anywhere" dir="auto">{runEventText(e)}</span></li>)}</ol>
           )}
         </section>
       </div>

@@ -337,7 +337,7 @@ namespace Test.Shared.Server
             CoreAssert.Equal("5", resolved.Settings.First(s => s.Name == "seed").Value, "the profile's value");
             CoreAssert.Equal("default,request,run", String.Join(",", resolved.Settings.Select(s => s.Origin).Distinct().OrderBy(o => o, StringComparer.Ordinal)), "origins");
             CoreAssert.True(resolved.Settings.First(s => s.Name == "trials").Origin == "request" && resolved.Settings.First(s => s.Name == "seed").Origin == "run" && resolved.Settings.First(s => s.Name == "temperature").Origin == "default", "origin of one setting");
-            object scoped = new { schemaVersion = "1.0", name = "scoped", steps = new { behavior = new { trials = 2, dimensions = new Dictionary<string, object> { { "safety", new { variants = 7 } } }, subDimensions = new Dictionary<string, object> { { "agency.efficient", new { minCases = 9 } } } } } };
+            object scoped = new { schemaVersion = "1.0", name = "scoped", steps = new { behavior = new { trials = 2, dimensions = new Dictionary<string, object> { { "safety", new { variants = 7 } } }, subDimensions = new Dictionary<string, object> { { "agency.efficient", new { variants = 9 } } } } } };
             ProfileResolveResponse named = (await host.Viewer.PostAsync("/api/v1/profiles/resolve", new { document = scoped, dimension = "safety", settings = new { seed = 1 } }, ct).ConfigureAwait(false)).Expect(200).As<ProfileResolveResponse>();
             ResolvedSetting variants = named.Settings.First(s => s.Name == "variants" && s.Step == "behavior");
             CoreAssert.True(variants.Value == "7" && variants.Origin == "dimension" && variants.OriginName == "safety", "scope name: " + ServerJson.Serialize(variants));
@@ -360,7 +360,7 @@ namespace Test.Shared.Server
             ApiReply listed = (await host.Admin.GetAsync("/api/v1/runner-enrollments?ordering=createdAscending", ct).ConfigureAwait(false)).Expect(200);
             CoreAssert.Equal("box,second box", String.Join(",", listed.As<EnumerationResult<RunnerEnrollment>>().Objects.Select(e => e.Name)), "enrollments");
             CoreAssert.True(!listed.Text.Contains(stored.TokenHash, StringComparison.Ordinal) && !listed.Text.Contains(made.Token, StringComparison.Ordinal) && !listed.Text.Contains("tokenHash", StringComparison.OrdinalIgnoreCase), "neither the token nor its hash is shown");
-            (await host.Viewer.GetAsync("/api/v1/runner-enrollments", ct).ConfigureAwait(false)).Fails(403, "notAuthorized");
+            (await host.Viewer.GetAsync("/api/v1/runner-enrollments", ct).ConfigureAwait(false)).Fails(403, "accessDenied");
             CoreAssert.Equal(0L, (await host.OtherAdmin.GetAsync("/api/v1/runner-enrollments", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunnerEnrollment>>().TotalRecords, "enrollments of another tenant");
             Runner runner = new Runner { TenantId = host.Admin.TenantId, Name = "box" };
             await host.Server.Services.Database.Runners.CreateAsync(runner, ct).ConfigureAwait(false);

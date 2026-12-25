@@ -4,7 +4,7 @@ import type { ResolvedSetting } from '../api/types.ts';
 import { fromWire, toWire, validateField, type FieldRules } from '../utils/validate.ts';
 import { formatNumber } from '../i18n/formatters.ts';
 import i18next from '../i18n/index.ts';
-import { useText } from '../i18n/useText.ts';
+import { labelFor, useText } from '../i18n/useText.ts';
 import { readPath, writePath } from './Form.tsx';
 import Icon from './Icon.tsx';
 
@@ -119,22 +119,15 @@ function SettingInput({ info, value, resolved, readOnly, onChange, onProblem, cl
         {!readOnly && text !== '' && <button type="button" className="icon-btn" aria-label={clearText} title={clearText} onClick={() => { edit(''); setDraft(null); }}><Icon name="close" size={13} /></button>}
       </div>
       <p id={`${id}-h`} className="field-help">{label('settingHelp', info.name)} {range}{!info.affectsResults && <> {t('setting.noEffect')}</>}</p>
-      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span className="ltr">{resolved.value ?? t('setting.unset')}</span> <span className="tag">{originText(resolved.origin, t)}</span></p>}
+      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span className="ltr">{resolved.value ?? t('setting.unset')}</span> <span className="tag">{originText(resolved)}</span></p>}
       {problem && <p className="field-error" role="alert"><Icon name="alert" size={12} />{problem}</p>}
     </div>
   );
 }
 
-/** The server sends words such as `default` or `dimension safety`, or a whole line such as `trials = 5 (run)`. */
-export function originOf(origin: string): string {
-  return / = .*\(([^()]*)\)$/s.exec(origin)?.[1] ?? origin;
-}
-
-/** Where a value came from, in the reader's language. */
-export function originText(origin: string, t: (key: string, params?: Record<string, string>) => string): string {
-  const [kind = '', ...rest] = originOf(origin).replace(/^request$/, 'explicit').split(' ');
-  const known = ['default', 'report', 'profile', 'run', 'step', 'explicit', 'dimension', 'subDimension', 'template', 'probe', 'pack', 'task'];
-  if (kind === 'server') return t('shell.server');
-  if (!known.includes(kind)) return originOf(origin);
-  return rest.length > 0 ? `${t(`origin.${kind}`)}: ${rest.join(' ')}` : t(`origin.${kind}`);
+/** Where a value came from, in the reader's language, with the name of the dimension, template or other place it was set for. */
+export function originText(setting: Pick<ResolvedSetting, 'origin' | 'originName'>): string {
+  const place = labelFor('origin', setting.origin);
+  if (!setting.originName) return place;
+  return i18next.t('origin.named', { place, name: setting.origin === 'dimension' ? labelFor('dimension', setting.originName) : setting.originName });
 }

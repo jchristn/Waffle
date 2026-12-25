@@ -100,6 +100,7 @@ export class WaffleApi {
   exportContent(jobId: string): Promise<Blob> { return this.http.blob(`${V1}/exports/${id(jobId)}/content`); }
   jobAction(key: string, action: 'cancel' | 'retry'): Promise<T.Job> { return this.http.post(`${V1}/jobs/${id(key)}/${action}`); }
 
+  runnerEnrollments(query?: Query, signal?: AbortSignal): Promise<T.Page<T.RunnerEnrollment>> { return this.http.get(`${V1}/runner-enrollments`, { ...this.scoped('runners'), ...query }, signal); }
   runnerEvents(key: string, query?: Query, signal?: AbortSignal): Promise<T.Page<T.RunnerEvent>> { return this.http.get(`${V1}/runners/${id(key)}/events`, query, signal); }
   enrollRunner(body: T.RunnerEnrollmentRequest): Promise<T.RunnerEnrollmentResponse> { return this.http.post(`${V1}/runner-enrollments`, body, { query: this.scoped('runners') }); }
   revokeRunner(key: string): Promise<T.Runner> { return this.http.post(`${V1}/runners/${id(key)}/revoke`); }

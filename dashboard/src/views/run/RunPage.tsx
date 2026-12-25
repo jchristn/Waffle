@@ -13,6 +13,7 @@ import { useLive } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
 import { formatDateTime } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
+import { sentenceText } from '../../utils/messages.ts';
 import ExplainScore from './ExplainScore.tsx';
 import { useRunActions } from './runActions.tsx';
 import { Cases, Configuration, Environment, JudgeTab, Overview, Performance, Raw, Requests, Tasks, Tools, UsageTab } from './RunTabs.tsx';
@@ -56,7 +57,7 @@ export default function RunPage() {
         <ActionMenu name={run.name} actions={actions(run).filter((a) => !direct.includes(a) && !direct.some((d) => d.label === a.label))} />
       </PageHeader>
       {(run.errorCode || run.errorMessage) && <Notice tone="danger"><strong>{errorOf(run)}</strong>{run.errorMessage && run.errorCode && <div dir="auto" className="small">{run.errorMessage}</div>}</Notice>}
-      {run.incompleteReason && <Notice tone="warning"><strong>{t('run.incomplete')}</strong> <span dir="auto">{run.incompleteReason}</span></Notice>}
+      {run.incompleteReason && <Notice tone="warning"><strong>{t('run.incomplete')}</strong> <span dir="auto">{sentenceText(run.incompleteReason, run.messages)}</span></Notice>}
       {!run.telemetryComplete && <Notice tone="warning">{t('run.telemetryGap', { count: run.droppedRecords })}</Notice>}
       {run.contentExpiredUtc && <Notice>{t('payload.expired', { date: formatDateTime(run.contentExpiredUtc) })}</Notice>}
       <TabLinks name={t('run.sections')} active={current ?? ''} tabs={RUN_TABS.map((x) => ({ key: x, to: `/runs/${run.id}${x === 'overview' ? '' : `/${x}`}`, label: t(`run.tab.${x}`) }))} />

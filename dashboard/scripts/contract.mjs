@@ -16,12 +16,16 @@ const text = fs.readFileSync(file, 'utf8');
 const cells = (line) => line.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
 const code = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 
-const contract = { enums: {}, records: {}, lists: {}, routes: [] };
+const contract = { enums: {}, codes: {}, records: {}, lists: {}, routes: [] };
 const section = (name) => text.split(`\n## ${name}\n`)[1]?.split('\n## ')[0] ?? '';
 
 for (const line of section('Enumerations').split('\n')) {
   const c = cells(line);
   if (c.length === 2 && c[0].startsWith('`')) contract.enums[code(c[0])[0]] = code(c[1]);
+}
+for (const line of section('Code lists').split('\n')) {
+  const c = cells(line);
+  if (c.length === 3 && c[0].startsWith('`')) contract.codes[code(c[0])[0]] = { open: c[1] === 'open', values: code(c[2]) };
 }
 for (const line of section('Routes').split('\n')) {
   const c = cells(line);
@@ -43,7 +47,7 @@ for (const part of body.split('\n### ').slice(1)) {
   }
   contract.records[name.trim()] = { about: lines.find((l) => l.trim() !== '' && !l.startsWith('|')) ?? '', fields };
 }
-if (contract.routes.length < 100 || Object.keys(contract.records).length < 50) throw new Error('The contract has an unexpected layout.');
+if (contract.routes.length < 100 || Object.keys(contract.records).length < 50 || Object.keys(contract.codes).length < 10) throw new Error('The contract has an unexpected layout.');
 
 const plain = { string: 'string', time: 'string', integer: 'number', number: 'number', boolean: 'boolean', JSON: 'unknown' };
 function ts(type) {
@@ -67,7 +71,7 @@ for (const [name, record] of Object.entries(contract.records)) {
   for (const f of record.fields) out.push(`  /** ${f.text} */`, `  ${f.name}${optional ? '?' : ''}: ${ts(f.type)}${f.nullable && ts(f.type) !== 'unknown' ? ' | null' : ''};`);
   out.push('}');
 }
-const UNSEEN = new Set(['UploadFile', 'FieldError', 'RunPlanDimension', 'RunExecutorOption', 'RunUsage', 'UsageGroup', 'RequestHistoryBucket', 'RequestHistorySummary', 'TemplatePreviewCase', 'GraderInfo', 'ModelInfo', 'DimensionInfo', 'ScorePoint', 'ResolvedSetting', 'PackFile', 'SuiteFile', 'RunnerEnrollment', 'SettingInfo']);
+const UNSEEN = new Set(['UploadFile', 'FieldError', 'RunPlanDimension', 'RunExecutorOption', 'RunUsage', 'UsageGroup', 'RequestHistoryBucket', 'RequestHistorySummary', 'TemplatePreviewCase', 'GraderInfo', 'ModelInfo', 'DimensionInfo', 'ScorePoint', 'ResolvedSetting', 'PackFile', 'SuiteFile', 'SettingInfo', 'RunMessage', 'TaskMutant']);
 const shown = Object.entries(contract.records).filter(([name]) => !UNSEEN.has(name)).filter(([name, r]) => !/(Filter|Query|Request|RequestBody|Response)$/.test(name) || name === 'ModelRequest' ? r.fields.length > 0 : false);
 const records = ['// Generated from docs/contracts/rest-contracts.md by scripts/contract.mjs. Do not edit.', '', '/** `name:type` of every field, in contract order. A question mark means the value may be missing. */', 'export const RECORDS = {'];
 for (const [name, r] of shown) records.push(`  ${name}: '${r.fields.map((f) => `${f.name}${f.nullable ? '?' : ''}:${f.type.replaceAll(' ', '_')}`).join(' ')}',`);
