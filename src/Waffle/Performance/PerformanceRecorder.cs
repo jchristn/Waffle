@@ -51,6 +51,9 @@ namespace Waffle.Performance
                     RequestMapper.Estimated(a, sample.InputTokens ?? 0, sample.OutputTokens ?? 0);
                 a.OutputTokensPerSecond = sample.OutputTokensPerSecond;
                 a.EndToEndTokensPerSecond = sample.EndToEndTokensPerSecond;
+                // The step gives no rate for output that arrived too quickly to measure, and neither does the record.
+                if (a.OutputTokensPerSecond == null) a.SetMissing(a.Streamed == false ? TelemetryMissingEnum.EndpointDidNotStream : TelemetryMissingEnum.NotApplicable, "outputTokensPerSecond");
+                if (a.EndToEndTokensPerSecond == null) a.SetMissing(TelemetryMissingEnum.NotApplicable, "endToEndTokensPerSecond");
                 a.DurationMs = sample.EndOffsetMs - sample.StartOffsetMs;
             }
             _Sample.Record.ActualInputTokens = sample.InputTokens;

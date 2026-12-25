@@ -463,6 +463,23 @@ namespace Waffle.Telemetry
             _Parent?.ChildEnded(this);
         }
 
+        /// <summary>
+        /// End without a record. Not possible once something was recorded below this scope.
+        /// </summary>
+        /// <returns>False when the scope has ended or been written already.</returns>
+        internal bool Discard()
+        {
+            lock (_Lock)
+            {
+                if (_Ended || _Opened) return false;
+                _Ended = true;
+                _Held = null;
+            }
+            _Activity?.Dispose();
+            if (ReferenceEquals(_Ambient.Value, this)) _Ambient.Value = _Parent;
+            return true;
+        }
+
         private void ChildEnded(TelemetryScope child)
         {
             if (child._Record.Kind == TelemetryRecordKindEnum.Event) return;

@@ -54,11 +54,13 @@ namespace Waffle.Telemetry
             _Done = true;
             double ms = _Scope.ElapsedSince(_Started);
             WaffleDiagnostics.GraderEnded(_Spec.Type, ms);
+            bool renamed = false;
             foreach (CheckResult r in results)
             {
                 TelemetryScope<CheckTelemetry>? scope = _Checks.FirstOrDefault(c => String.Equals(c.Record.CheckId, r.Id, StringComparison.Ordinal) && c.Record.Outcome == null);
                 if (scope == null)
                 {
+                    renamed = true;
                     scope = _Scope.Begin(CheckMapper.Begin(new CheckSpec { Id = r.Id, Required = r.Required, Group = r.Group }, _Spec));
                     TelemetryScope.MakeCurrent(_Scope);
                     _Checks.Add(scope);
@@ -70,6 +72,8 @@ namespace Waffle.Telemetry
             }
             foreach (TelemetryScope<CheckTelemetry> c in _Checks.Where(c => c.Record.Outcome == null))
             {
+                // Some graders report parts of a check under names of their own instead of the check itself, as the report does.
+                if (renamed && c.Discard()) continue;
                 c.Record.Outcome = CheckStatusEnum.NotGraded;
                 c.Record.SetMissing(TelemetryMissingEnum.NotApplicable, "judged", "observed", "evidence", "matchedPositions");
                 c.Record.ChecksInCall = results.Count;

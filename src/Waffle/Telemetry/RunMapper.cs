@@ -60,6 +60,7 @@ namespace Waffle.Telemetry
             run.EndpointHost = Uri.TryCreate(subject.Endpoint, UriKind.Absolute, out uri) ? uri.Authority : null;
             run.JudgeModel = judge?.Model;
             run.JudgeProvider = judge?.Provider;
+            if (run.Provider == null) run.SetMissing(TelemetryMissingEnum.NotApplicable, "provider");
             if (run.EndpointHost == null) run.SetMissing(TelemetryMissingEnum.NotApplicable, "endpointHost");
             if (judge == null) run.SetMissing(TelemetryMissingEnum.NotApplicable, "judgeModel", "judgeProvider");
         }
@@ -108,6 +109,7 @@ namespace Waffle.Telemetry
             run.Provider = report.Subject.Provider ?? report.Subject.Harness;
             run.RequestedModel = report.Subject.Model;
             run.ServedModel = report.Subject.ServedModel;
+            if (run.Provider == null) run.SetMissing(TelemetryMissingEnum.NotApplicable, "provider");
             run.JudgeModel = report.Judge?.Model;
             run.JudgeProvider = report.Judge?.Provider;
             run.Score = report.Overall.Score;

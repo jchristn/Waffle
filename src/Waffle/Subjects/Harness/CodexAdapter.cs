@@ -91,6 +91,8 @@ namespace Waffle.Subjects.Harness
             string? last = null;
             long input = 0;
             long output = 0;
+            long? cached = null;
+            long? reasoning = null;
             bool sawUsage = false;
             foreach (string raw in (standardOutput ?? "").Split((char)10))
             {
@@ -112,6 +114,8 @@ namespace Waffle.Subjects.Harness
                             {
                                 input += u.InputTokens;
                                 output += u.OutputTokens;
+                                if (u.CachedInputTokens != null) cached = (cached ?? 0) + u.CachedInputTokens;
+                                if (u.ReasoningTokens != null) reasoning = (reasoning ?? 0) + u.ReasoningTokens;
                                 sawUsage = true;
                             }
                         }
@@ -124,7 +128,7 @@ namespace Waffle.Subjects.Harness
             }
             if (last == null) return ParseJsonObject(standardOutput ?? "", new string[] { "result", "text", "message" });
             ret.FinalMessage = last.Trim();
-            if (sawUsage) ret.Usage = new TokenUsage { InputTokens = input, OutputTokens = output };
+            if (sawUsage) ret.Usage = new TokenUsage { InputTokens = input, OutputTokens = output, CachedInputTokens = cached, ReasoningTokens = reasoning };
             return ret;
         }
     }

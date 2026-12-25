@@ -121,6 +121,32 @@
         "$ref": "#/$defs/ResolvedSettingInfo"
       }
     },
+    "performance": {
+      "description": "Result of the performance step, or null when it did not run. It never enters a score.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "schemaVersion",
+        "complete",
+        "model",
+        "workloads",
+        "usage"
+      ]
+    },
+    "packs": {
+      "description": "Result of the packs step, or null when it did not run. It never enters a score.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "complete",
+        "plannedTrials",
+        "packs"
+      ]
+    },
     "labels": {
       "description": "Labels from the host, or null.",
       "type": [
