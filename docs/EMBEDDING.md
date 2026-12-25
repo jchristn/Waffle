@@ -420,8 +420,9 @@ foreach (DimensionResult dimension in stored.Dimensions)
 ```
 
 Store the JSON as it is. `MarkdownReportWriter` makes a text for people from the same object. To decide whether a new
-model is worse than the old one, use `Compare`, which pairs the cases and tests whether a difference is significant, and
-do not compare two numbers yourself. [LIBRARY.md](LIBRARY.md#comparing-replaying-validating-and-calibrating) shows it.
+model is worse than the old one, use `CompareAsync`, which pairs the cases and tests whether a difference is
+significant, and do not compare two numbers yourself.
+[LIBRARY.md](LIBRARY.md#comparing-replaying-validating-and-calibrating) shows it.
 
 Reports write their findings in English. `report.Messages` has a code and values for each of those sentences, so you can
 show them in another language or act on them. [REPORT_FORMAT.md](REPORT_FORMAT.md#codes-of-sentences) lists the codes.
@@ -483,8 +484,8 @@ Waffle 0.2.0 is alpha. These rules hold between versions:
   do not know.
 - Enums can get new values. Give a `switch` a default.
 - Cases, checks and prompts can change with a version, and then a score changes without any change of the model. Each
-  suite has a version and a hash in the report. `Compare` warns when they differ. Evaluate the old model again after an
-  update before you compare.
+  suite has a version and a hash in the report. `CompareAsync` warns when they differ. Evaluate the old model again
+  after an update before you compare.
 - A journal can be resumed only by the version that wrote it.
 
 What an application can rely on is compiled and run for net8.0 and net10.0 by `scripts/test-consumer.sh`, against the

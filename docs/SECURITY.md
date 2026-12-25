@@ -116,7 +116,7 @@ export WAFFLE_SECURITY_ALLOWED_ENDPOINT_HOSTS='api.openai.com,*.models.example.c
 
 ## Runners
 
-A [runner](RUNNER.md) runs evaluations on another computer. The two sides trust each other as little as possible.
+A [runner](RUNNER.md) runs evaluations on another computer.
 
 The computer with the runner decides what the server may ask for. At first, a runner accepts API endpoints and nothing
 else. Harnesses, commands, task packs and local keys have to be allowed one by one on that computer. The server cannot
