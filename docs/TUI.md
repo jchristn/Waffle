@@ -338,3 +338,50 @@ characters.
 
 The mouse works where you would expect it to. Click a sidebar entry, a row or a tree node to select it, click a tab to
 switch to it, and use the wheel to scroll lists and text panes.
+
+## Screenshots
+
+These pictures come from two real quick-preset runs against local Ollama models (`gemma3:4b` and
+`qwen3-vl:8b`, `--depth quick`, seed 2026; 2 of the 29 `qwen3-vl:8b` trials errored, above the 5% limit, so its report is marked incomplete).
+These runs were made before depths were sized by case counts, when quick depth gave a few cases per dimension, so
+most results are labeled `Low` confidence and the comparison finds no significant difference: that is the point of
+showing the counts. Every depth now generates at least 40 cases per dimension (see
+[SCORING.md](SCORING.md#case-targets)).
+
+Dashboard: figures, the leaderboard top, recent reports and the weakest dimensions.
+
+![Dashboard screen](../assets/screenshots/home.svg)
+
+Leaderboard: the latest report of each model, ranked, with a heat map of models by dimension.
+
+![Leaderboard screen](../assets/screenshots/leaderboard.svg)
+
+Reports: every report in the results folder, with a filter, sorting, marks and actions.
+
+![Reports screen](../assets/screenshots/reports.svg)
+
+A report: compliance per dimension with its interval and confidence label.
+
+![Report screen](../assets/screenshots/report.svg)
+
+A dimension: sub-dimensions and cases, worst first, with the checks that failed.
+
+![Dimension screen](../assets/screenshots/dimension.svg)
+
+A case: every check with its evidence, plus the conversation, tool calls and diff.
+
+![Case screen](../assets/screenshots/case.svg)
+
+A comparison: paired deltas with intervals. With six reasoning cases, a drop of 0.58 is not yet significant.
+
+![Compare screen](../assets/screenshots/compare.svg)
+
+Templates: the catalog, with a preview of the exact case a run with the same seed would send and whether the
+reference response passes its own checks.
+
+![Templates screen](../assets/screenshots/templates.svg)
+
+The template editor: a new template, checked as you type the way `waffle validate` checks it, with the preview of its
+case. Saving writes only this template into its suite file and can raise the suite version.
+
+![Template editor](../assets/screenshots/editor.svg)

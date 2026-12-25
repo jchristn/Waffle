@@ -16,23 +16,51 @@ options are checked against the ranges listed below; a value out of range exits 
 
 ## Contents
 
-1. [Commands](#commands)
-2. [Exit codes](#exit-codes)
-3. [run](#run)
-4. [check](#check)
-5. [list](#list)
-6. [validate](#validate)
-7. [compare](#compare)
-8. [report](#report)
-9. [replay](#replay)
-10. [judge calibrate](#judge-calibrate)
-11. [view and tui](#view-and-tui)
-12. [profile](#profile)
-13. [resume](#resume)
-14. [journal](#journal)
-15. [run-profile](#run-profile)
-16. [Files and environment variables](#files-and-environment-variables)
-17. [Examples](#examples)
+1. [Install](#install)
+2. [Commands](#commands)
+3. [Exit codes](#exit-codes)
+4. [run](#run)
+5. [check](#check)
+6. [list](#list)
+7. [validate](#validate)
+8. [compare](#compare)
+9. [report](#report)
+10. [replay](#replay)
+11. [judge calibrate](#judge-calibrate)
+12. [view and tui](#view-and-tui)
+13. [profile](#profile)
+14. [resume](#resume)
+15. [journal](#journal)
+16. [run-profile](#run-profile)
+17. [Files and environment variables](#files-and-environment-variables)
+18. [Examples](#examples)
+
+## Install
+
+The tool is installed from a clone of the repository:
+
+```bash
+./scripts/macos/install.sh       # macOS
+./scripts/linux/install.sh       # Linux
+./scripts/wsl2/install.sh        # WSL 2 (scripts/wsl on WSL 1)
+scripts\windows\install.bat      # Windows (cmd or PowerShell)
+```
+
+`scripts/` has one folder per platform (`macos/`, `linux/`, `windows/`, `wsl/` for WSL 1 and `wsl2/` for WSL 2), each
+with the same three scripts. A script refuses to run on the wrong platform.
+
+| Script | What it does |
+|---|---|
+| `install` | Builds the `Waffle.Eval.Cli` package from the checkout and installs it with `dotnet tool install -g`. Fails if `waffle` is already installed. |
+| `reinstall` | Uninstalls `waffle` when it is installed, rebuilds it and installs it again. Run it after pulling changes. |
+| `uninstall` | Uninstalls `waffle`. Settings, saved models and results are left in place. |
+
+`install` and `reinstall` take an optional framework, `net10.0` (the default) or `net8.0`, and need that .NET SDK. They
+refuse while `waffle` is running. The tool lands in `~/.dotnet/tools` (`%USERPROFILE%\.dotnet\tools` on Windows).
+When that folder is not on your PATH, the script adds it: on macOS, Linux and WSL it appends a marked block to your
+shell profile (`~/.zprofile` for zsh on macOS, `~/.zshrc` for zsh on Linux, `~/.bash_profile` or `~/.bashrc` for bash,
+`~/.profile` otherwise; fish users get the command to run), and on Windows it adds the folder to your user PATH. Open a
+new terminal afterwards. The WSL scripts ignore the Windows PATH, so the Linux `dotnet` inside the distribution is used.
 
 ## Commands
 
