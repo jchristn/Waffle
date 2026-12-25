@@ -4,10 +4,13 @@ namespace Test.Shared.Docs
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Text.RegularExpressions;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
     using Touchstone.Core;
+    using Waffle;
+    using Waffle.Suites;
 
     /// <summary>
     /// The documents agree with the repository: links, files, commands and options.
@@ -35,6 +38,7 @@ namespace Test.Shared.Docs
                 new TestCaseDescriptor(_Suite, "Options", "Every option in the documents exists", ct => OptionsAsync(root!), null, skip),
                 new TestCaseDescriptor(_Suite, "Complete", "Every command and option of the tool is in a document", ct => CompleteAsync(root!), null, skip),
                 new TestCaseDescriptor(_Suite, "Usage", "The usage line of a command lists the same values as its options", ct => UsageAsync()),
+                new TestCaseDescriptor(_Suite, "SuiteExample", "The complete example of CASE_FORMAT.md is a valid suite folder", ct => SuiteExampleAsync(root!, ct), null, skip),
                 new TestCaseDescriptor(_Suite, "Detects", "Each check notices a mistake", ct => DetectsAsync(root!), null, skip)
             });
         }
@@ -104,6 +108,22 @@ namespace Test.Shared.Docs
         {
             None(DocumentChecker.BadUsage());
             return Task.CompletedTask;
+        }
+
+        private static async Task SuiteExampleAsync(string root, CancellationToken token)
+        {
+            string text = (await File.ReadAllTextAsync(Path.Combine(root, "docs", "CASE_FORMAT.md"), token).ConfigureAwait(false)).Replace("\r\n", "\n", StringComparison.Ordinal);
+            InMemorySuiteSource source = new InMemorySuiteSource();
+            int files = 0;
+            foreach (Match file in Regex.Matches(text, "`my-suites/([^`]+\\.json)`:\n\n```json\n(.*?)\n```", RegexOptions.Singleline))
+            {
+                source.Add(file.Groups[1].Value, file.Groups[2].Value);
+                files++;
+            }
+            CoreAssert.Equal(3, files, "files of the example");
+            SuiteValidationResult result = await new WaffleEvaluator().ValidateSuiteSourceAsync(source, token).ConfigureAwait(false);
+            None(result.Errors);
+            CoreAssert.Equal(2, result.Templates, "templates");
         }
 
         private static Task DetectsAsync(string root)
