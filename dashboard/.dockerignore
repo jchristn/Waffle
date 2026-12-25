@@ -1,0 +1,7 @@
+node_modules
+dist
+i18n-work
+mock
+tests
+test-results
+playwright-report

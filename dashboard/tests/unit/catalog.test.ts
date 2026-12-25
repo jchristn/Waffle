@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import catalog from '../../mock/telemetry-catalog.json';
+import serverSettings from '../../mock/settings.json';
 import contract from '../../mock/contract.json';
 import { RECORDS, type RecordKind } from '../../src/api/records.ts';
 import { fieldsOf } from '../../src/components/FieldValue.tsx';
@@ -49,6 +50,10 @@ describe('records', () => {
     expect(found).toBeGreaterThan(20);
     expect(problems).toEqual([]);
   });
+});
+
+describe('server settings', () => {
+  it('have a translated name for every group', () => { for (const group of new Set(serverSettings.map((s) => s.group))) expect(ENGLISH[`serverGroup.${group}` as keyof typeof ENGLISH], group).toBeTruthy(); });
 });
 
 describe('run settings', () => {

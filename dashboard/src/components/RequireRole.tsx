@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Empty } from './States.tsx';
+import PageHeader from './PageHeader.tsx';
 import type { Role } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useText } from '../i18n/useText.ts';
@@ -9,5 +9,5 @@ export default function RequireRole({ role, children }: { role: Role; children: 
   const { can } = useSession();
   const { t, label } = useText();
   if (can(role)) return children;
-  return <Empty title={t('error.accessDenied')} icon="shield">{t('common.needsRole', { role: label('role', role) })}</Empty>;
+  return <PageHeader title={t('error.accessDenied')} summary={<p>{t('common.needsRole', { role: label('role', role) })}</p>} />;
 }

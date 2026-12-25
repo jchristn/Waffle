@@ -62,10 +62,10 @@ export default function ColumnChart({ title, note, parts, data, xName, format, o
                   base -= h;
                   return <path key={k} d={column(left, base + gap, bar, h - gap, k === topPart && bar > 6)} style={{ fill: parts[k]!.color }} />;
                 })}
-                {labelled.has(d.key) && <text className="axis" x={i === 0 ? PAD.left : i === data.length - 1 ? width - PAD.right : left + bar / 2} y={height - 9} textAnchor={data.length < 3 ? 'middle' : i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}>{d.axis}</text>}
               </g>
             );
           })}
+          {data.map((d, i) => labelled.has(d.key) && <text key={d.key} className="axis" x={i === 0 ? PAD.left : i === data.length - 1 ? width - PAD.right : PAD.left + (i + 0.5) * slot} y={height - 9} textAnchor={data.length < 3 ? 'middle' : i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}>{d.axis}</text>)}
         </svg>
         {current && at !== null && <ChartTip x={PAD.left + (at + 0.5) * slot} width={width} title={current.label} rows={[...current.values.map((v, k) => ({ name: parts[k]!.name, value: format(v), color: parts[k]!.color })), ...(current.extra ?? [])]} />}
       </div>

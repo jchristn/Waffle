@@ -128,7 +128,7 @@ function create(kind: string, c: Call): unknown {
   if (kind === 'User' && (!c.body.email || String(c.body.password ?? '').length < 8)) throw new Failure(400, 'validationFailed', 'Email and password are required.', [c.body.email ? 'password' : 'email'], 'required');
   if (store.all(kind).some((r) => (kind === 'User' ? r.email === c.body.email : r.name === c.body.name && r.name !== '' && c.body.name !== undefined) && (r.tenantId ?? tenantId) === tenantId)) throw new Failure(409, 'conflict');
   if (kind === 'Comparison') { const made = compareRuns(store, c.body, tenantId, nowIso()); if (!made) throw new Failure(400, 'comparisonInvalid'); return made; }
-  const row = store.add(kind, { active: true, ...values(kind, c.body), ...(kind === 'Tenant' ? {} : { tenantId }), createdUtc: nowIso(), updatedUtc: nowIso() });
+  const row = store.add(kind, { ...values(kind, { active: true, createdUtc: nowIso(), updatedUtc: nowIso(), ...c.body }), ...(kind === 'Tenant' ? {} : { tenantId }) });
   if (kind === 'Secret') row.last4 = String(c.body.value ?? '').slice(-4);
   if (kind === 'User') store.passwords.set(row.id, String(c.body.password));
   if (kind === 'Profile' || kind === 'Suite' || kind === 'Pack') Object.assign(row, { hash: 'sha256:new', valid: 'valid' in row ? true : undefined });
@@ -165,9 +165,12 @@ function resolved(changes: Record<string, unknown>, origin: string): Record<stri
 function move(c: Call, from: string[], to: string): unknown {
   const run = own('Run', c.ids[0], c);
   if (!from.includes(String(run.state))) throw new Failure(409, 'invalidState', `The run is ${run.state}.`);
+  if (to === 'running' && run.source === 'import') throw new Failure(409, 'invalidState', 'An imported run cannot be continued.');
+  // Errors ended an incomplete run, so its errored trials run again.
+  const trialsToRepeat = to === 'running' ? (run.state === 'incomplete' ? Number(run.errors ?? 0) : 0) : null;
   Object.assign(run, { state: to, updatedUtc: nowIso(), ...(to === 'cancelled' ? { completedUtc: nowIso(), complete: false } : {}) });
   emit('run.stateChanged', String(run.tenantId), run.id, shape('Run', run, false));
-  return run;
+  return { ...run, trialsToRepeat };
 }
 
 function newRun(c: Call, subject: Row, source: Partial<Row>): Row {
@@ -268,7 +271,7 @@ const HANDLERS: Record<string, Handler> = {
   'POST /api/v1/runs': (c) => { plan(c); return newRun(c, own('Subject', String(c.body.subjectId), c), {}); },
   'PATCH /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); Object.assign(r, values('Run', c.body), { updatedUtc: nowIso() }); emit('run.updated', String(r.tenantId), r.id, shape('Run', r, false)); return r; },
   'DELETE /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); if (r.pinned) throw new Failure(409, 'pinned'); drop('Run', r.id); emit('run.deleted', String(r.tenantId), r.id, { id: r.id }); return undefined; },
-  'POST /api/v1/runs/{id}/pause': (c) => move(c, ['running'], 'paused'), 'POST /api/v1/runs/{id}/resume': (c) => move(c, ['paused'], 'running'),
+  'POST /api/v1/runs/{id}/pause': (c) => move(c, ['queued', 'waitingForRunner', 'running'], 'paused'), 'POST /api/v1/runs/{id}/resume': (c) => move(c, ['paused', 'incomplete', 'failed', 'cancelled'], 'running'),
   'POST /api/v1/runs/{id}/cancel': (c) => move(c, ['queued', 'waitingForRunner', 'running', 'pausing', 'paused'], 'cancelled'),
   'POST /api/v1/runs/{id}/clone': (c) => { const r = own('Run', c.ids[0], c); return newRun(c, own('Subject', String(r.subjectId), c), { parentRunId: r.id, name: String(c.body.name ?? `${r.name} copy`) }); },
   'POST /api/v1/runs/{id}/replay': (c) => { const r = own('Run', c.ids[0], c); return newRun(c, own('Subject', String(r.subjectId), c), { parentRunId: r.id, source: 'replay', name: String(c.body.name ?? `${r.name}, judged again`) }); },

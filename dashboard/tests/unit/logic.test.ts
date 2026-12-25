@@ -19,7 +19,7 @@ import { requiredArguments } from '../../src/views/McpExplorer.tsx';
 import { placesIn, problemsIn, valuesAt, writeAt } from '../../src/views/ProfileEditor.tsx';
 import { RANGES, rangeOf } from '../../src/views/RequestHistory.tsx';
 import { meanOf } from '../../src/views/run/ExplainScore.tsx';
-import { isActive } from '../../src/views/run/runActions.tsx';
+import { canDo, isActive } from '../../src/views/run/runActions.tsx';
 import { eventText, mergeEvents } from '../../src/views/run/RunLive.tsx';
 import { subjectRequest } from '../../src/views/subjectFields.ts';
 import { timelineBars, turnOf, type TrialRecords } from '../../src/views/TrialPage.tsx';
@@ -122,6 +122,14 @@ describe('values', () => {
   });
   it('averages only what was measured', () => { expect(meanOf([1, null, 0])).toBe(0.5); expect(meanOf([null])).toBeNull(); expect(meanOf([])).toBeNull(); });
   it('writes differences in points', () => expect([0.1, -0.052, 0, null].map(pointsText)).toEqual(['+10', '-5.2', '0', '-']));
+  it('offers only the actions a run can take', () => {
+    const states = ['queued', 'waitingForRunner', 'running', 'pausing', 'paused', 'cancelling', 'completed', 'incomplete', 'failed', 'cancelled'] as const;
+    const allowed = (action: 'pause' | 'resume' | 'cancel', source: 'server' | 'import' = 'server') => states.filter((state) => canDo({ state, source }, action));
+    expect(allowed('pause')).toEqual(['queued', 'waitingForRunner', 'running']);
+    expect(allowed('resume')).toEqual(['paused', 'incomplete', 'failed', 'cancelled']);
+    expect(allowed('cancel')).toEqual(['queued', 'waitingForRunner', 'running', 'pausing', 'paused']);
+    expect(allowed('resume', 'import')).toEqual([]);
+  });
   it('knows which runs are active', () => { expect(isActive({ state: 'running' })).toBe(true); expect(isActive({ state: 'completed' })).toBe(false); });
 });
 

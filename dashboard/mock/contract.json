@@ -1489,7 +1489,7 @@
      "name": "telemetryLevel",
      "type": "string",
      "nullable": true,
-     "text": "`summary`, `standard` or `full`."
+     "text": "`summary`, `standard` or `full`. The setting `runs.telemetryLevel` is the default and the maximum: a request above it is refused with `validationFailed`. When content storage is full, `full` becomes `standard` and the run has a warning."
     },
     {
      "name": "captureContent",
@@ -1520,6 +1520,12 @@
      "type": "string",
      "nullable": true,
      "text": "Why it is incomplete."
+    },
+    {
+     "name": "trialsToRepeat",
+     "type": "integer",
+     "nullable": true,
+     "text": "Only in the answer to `resume`: errored trials that run again, because errors had ended the run. 0 when none do. 0 to 2147483647."
     },
     {
      "name": "errorCode",

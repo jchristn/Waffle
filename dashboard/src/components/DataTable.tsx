@@ -193,7 +193,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
             <select className="size-select" aria-label={t('table.perPage')} value={size} onChange={(e) => state.setSize(Number(e.target.value))}>{PAGE_SIZES.map((s) => <option key={s} value={s}>{formatNumber(s)}</option>)}</select>
           </label>
           {filters.length > 0 && <button type="button" className="btn btn-small filter-toggle" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}><Icon name="search" size={13} />{t('table.filters')}{active > 0 ? ` (${formatNumber(active)})` : ''}</button>}
-          <button type="button" className="btn btn-small" aria-expanded={picking} onClick={() => setPicking((v) => !v)}><Icon name="columns" size={13} /><span className="hide-small">{t('table.columns')}</span></button>
+          <button type="button" className="btn btn-small" aria-expanded={picking} aria-label={t('table.columns')} title={t('table.columns')} onClick={() => setPicking((v) => !v)}><Icon name="columns" size={13} /><span className="hide-small">{t('table.columns')}</span></button>
           <button type="button" className="icon-btn icon-btn-sm" onClick={reload} aria-label={t('common.refresh')} title={t('common.refresh')}><Icon name="refresh" size={14} /></button>
         </div>
       </div>

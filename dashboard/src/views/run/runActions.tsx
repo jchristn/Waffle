@@ -7,11 +7,14 @@ import { ALL } from '../../components/columns.tsx';
 import type { RunAction } from '../../api/waffle.ts';
 import { useFeedback } from '../../context/FeedbackContext.tsx';
 import { useSession } from '../../context/SessionContext.tsx';
+import { formatNumber } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
 
 const ACTIVE: ReadonlySet<RunState> = new Set<RunState>(['queued', 'waitingForRunner', 'running', 'pausing', 'paused', 'cancelling']);
 export const isActive = (run: Pick<Run, 'state'>): boolean => ACTIVE.has(run.state);
-const ALLOWED: Readonly<Record<RunAction, readonly RunState[]>> = { pause: ['running'], resume: ['paused'], cancel: ['queued', 'waitingForRunner', 'running', 'pausing', 'paused'] };
+const ALLOWED: Readonly<Record<RunAction, readonly RunState[]>> = { pause: ['queued', 'waitingForRunner', 'running'], resume: ['paused', 'incomplete', 'failed', 'cancelled'], cancel: ['queued', 'waitingForRunner', 'running', 'pausing', 'paused'] };
+/** Whether an action is possible now. Imported results have no journal to continue from. */
+export const canDo = (run: Pick<Run, 'state' | 'source'>, action: RunAction): boolean => ALLOWED[action].includes(run.state) && !(action === 'resume' && run.source === 'import');
 
 type Dialog = { kind: 'rename' | 'clone' | 'baseline'; run: Run } | { kind: 'replay'; run: Run; judges: Judge[] };
 
@@ -28,9 +31,12 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
   const exportRuns = (ids: string[], done?: () => void) => void attempt(() => api.exportRuns({ runIds: ids, format: 'json' }), () => { notify('success', t('run.exportStarted')); done?.(); void navigate('/jobs'); });
   const actions = (run: Run): Action[] => {
     if (!admin) return [];
-    const act = (action: RunAction, icon: 'pause' | 'play' | 'stop'): Action[] => (ALLOWED[action].includes(run.state) ? [{ label: t(`run.action.${action}`), icon, danger: action === 'cancel', onSelect: () => void (async () => {
+    const act = (action: RunAction, icon: 'pause' | 'play' | 'stop'): Action[] => (canDo(run, action) ? [{ label: t(`run.action.${action}`), icon, danger: action === 'cancel', onSelect: () => void (async () => {
       if (action === 'cancel' && !(await confirm({ title: t('run.cancelTitle', { name: run.name }), message: t('run.cancelBody'), action: t('run.action.cancel'), danger: true }))) return;
-      await attempt(() => api.runAction(run.id, action));
+      await attempt(async () => {
+        const { trialsToRepeat } = await api.runAction(run.id, action);
+        if (trialsToRepeat) notify('info', t('run.repeating', { value: formatNumber(trialsToRepeat) }));
+      });
     })() }] : []);
     const finished = !isActive(run);
     return [

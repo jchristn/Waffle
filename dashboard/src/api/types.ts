@@ -532,7 +532,7 @@ export interface Run {
   maxCostUsd: number | null;
   /** Request limit for the run. */
   maxRequests: number | null;
-  /** `summary`, `standard` or `full`. */
+  /** `summary`, `standard` or `full`. The setting `runs.telemetryLevel` is the default and the maximum: a request above it is refused with `validationFailed`. When content storage is full, `full` becomes `standard` and the run has a warning. */
   telemetryLevel: string | null;
   /** Whether prompts, replies and output are kept. */
   captureContent: boolean;
@@ -544,6 +544,8 @@ export interface Run {
   complete: boolean;
   /** Why it is incomplete. */
   incompleteReason: string | null;
+  /** Only in the answer to `resume`: errored trials that run again, because errors had ended the run. 0 when none do. 0 to 2147483647. */
+  trialsToRepeat: number | null;
   /** Stable code when it failed. */
   errorCode: string | null;
   /** Message when it failed. */
