@@ -28,7 +28,7 @@ namespace Waffle.Configuration
             foreach (RunSettingDescriptor d in RunSettingCatalog.All)
             {
                 if (!Uses(d, step)) continue;
-                object? value = BuiltInDefaults.Value(d);
+                object? value = BuiltInDefaults.Value(d, step);
                 SettingOrigin origin = new SettingOrigin();
                 if (profile != null) Take(d, profile.Defaults, SettingScopeEnum.Run, null, ref value, ref origin);
                 if (stepProfile != null) Take(d, stepProfile.Settings, SettingScopeEnum.Step, stepName, ref value, ref origin);
