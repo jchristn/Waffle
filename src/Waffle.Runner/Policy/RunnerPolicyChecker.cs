@@ -173,7 +173,8 @@ namespace Waffle.Runner.Policy
             foreach (string pair in rule.Environment)
             {
                 string variable = pair.Substring(pair.IndexOf('=') + 1).Trim();
-                if (String.IsNullOrEmpty(_Environment.Get(variable))) return Refused(RunnerErrorCodes.KeyMissing, "The variable " + variable + " for harness '" + rule.Name + "' has no value on this runner.", null);
+                RunnerDecision value = HasValue(variable, "The variable " + variable + " for harness '" + rule.Name + "' has no value on this runner.");
+                if (!value.Allowed) return new RunnerResolvedSubject(value, null);
             }
             return new RunnerResolvedSubject(RunnerDecision.Allow, new SubjectSpec
             {
@@ -273,17 +274,19 @@ namespace Waffle.Runner.Policy
             RunnerKeyRule? rule = _Policy.FindKey(variable);
             if (rule == null || !RunnerHostPattern.Matches(endpoint, rule.Hosts))
                 return RunnerDecision.Refuse(RunnerErrorCodes.KeyNotAllowed, "The key " + variable + " may not be sent to " + host + ".", "waffle runner allow key " + variable + " --host " + host);
-            string? value;
+            return HasValue(variable, "The key " + variable + " has no value on this runner. Set it in the environment or in keys.env.");
+        }
+
+        private RunnerDecision HasValue(string variable, string missing)
+        {
             try
             {
-                value = _Environment.Get(variable);
+                return String.IsNullOrEmpty(_Environment.Get(variable)) ? RunnerDecision.Refuse(RunnerErrorCodes.KeyMissing, missing) : RunnerDecision.Allow;
             }
             catch (WaffleConfigurationException ex)
             {
                 return RunnerDecision.Refuse(RunnerErrorCodes.KeyMissing, ex.Message);
             }
-            if (String.IsNullOrEmpty(value)) return RunnerDecision.Refuse(RunnerErrorCodes.KeyMissing, "The key " + variable + " has no value on this runner. Set it in the environment or in keys.env.");
-            return RunnerDecision.Allow;
         }
     }
 }

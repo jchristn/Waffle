@@ -237,5 +237,32 @@ namespace Waffle.Cli.Arguments
             list.RemoveAll(o => o.Name == "--profile");
             return list;
         }
+
+        /// <summary>
+        /// Options of 'waffle runner'. The command itself checks which apply to which action.
+        /// </summary>
+        /// <returns>Options.</returns>
+        public static List<OptionDefinition> Runner()
+        {
+            List<OptionDefinition> list = new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--server", "<url>", "enroll: address of the Waffle server."),
+                new OptionDefinition { Name = "--token", Kind = OptionKindEnum.String, ValueName = "<token>", Help = "enroll: one-time token from the server.", DefaultText = "WAFFLE_RUNNER_TOKEN", Secret = true },
+                OptionDefinition.Str("--name", "<name>", "enroll: name shown on the server.", "computer name"),
+                OptionDefinition.Flag("--allow-insecure", "enroll: allow http to another computer. The credential and results then travel unprotected."),
+                OptionDefinition.Flag("--replace", "enroll: replace an earlier enrollment."),
+                OptionDefinition.Str("--labels", "<list>", "enroll, run: comma-separated labels, for example gpu,office."),
+                OptionDefinition.Num("--max-runs", OptionKindEnum.Int, "<n>", "run: runs at a time.", 1, 64, "from runner.json"),
+                OptionDefinition.Str("--log-file", "<file>", "run: write the log to this file.", "stderr"),
+                OptionDefinition.Flag("--json", "status: print JSON."),
+                OptionDefinition.Str("--host", "<host>", "allow key: host that may receive the key, repeatable. host, host:port or *.example.com.", "", null, true),
+                OptionDefinition.Flag("--dry-run", "install-service, uninstall-service: show what would be done."),
+                OptionDefinition.Str("--runner-dir", "<dir>", "Folder with the credential, policy and unsent results.", "runner in the config folder")
+            };
+            list.AddRange(Subject().Where(o => o.Name.StartsWith("--harness-", StringComparison.Ordinal) || o.Name.StartsWith("--command", StringComparison.Ordinal)));
+            foreach (OptionDefinition o in list.Where(o => o.Name.StartsWith("--harness-", StringComparison.Ordinal))) o.Help = "allow harness: " + o.Help;
+            foreach (OptionDefinition o in list.Where(o => o.Name.StartsWith("--command", StringComparison.Ordinal))) o.Help = "allow command: " + o.Help;
+            return list;
+        }
     }
 }

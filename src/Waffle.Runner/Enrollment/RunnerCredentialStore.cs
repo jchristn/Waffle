@@ -61,5 +61,17 @@ namespace Waffle.Runner.Enrollment
             RunnerFiles.EnsureFolder(Path.GetDirectoryName(FilePath)!);
             RunnerFiles.WriteAtomic(FilePath, JsonSerializer.Serialize(credential, RunnerStorageJsonContext.Default.RunnerCredential), true);
         }
+
+        /// <summary>
+        /// Make the folder and check that a file can be written there.
+        /// </summary>
+        /// <exception cref="IOException">It cannot be written.</exception>
+        /// <exception cref="UnauthorizedAccessException">It cannot be written.</exception>
+        public void Prepare()
+        {
+            RunnerFiles.EnsureFolder(Path.GetDirectoryName(FilePath)!);
+            RunnerFiles.WriteAtomic(FilePath + ".check", "", false);
+            File.Delete(FilePath + ".check");
+        }
     }
 }

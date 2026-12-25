@@ -16,7 +16,7 @@ namespace Waffle.Cli
                     {
                         e.Cancel = true;
                         global::System.Console.Error.WriteLine();
-                        global::System.Console.Error.WriteLine("Canceling; writing a partial report. Press Ctrl+C again to stop immediately.");
+                        global::System.Console.Error.WriteLine((args.Length > 0 && args[0] == "runner" ? "Stopping; unfinished runs continue at the next start." : "Canceling; writing a partial report.") + " Press Ctrl+C again to stop immediately.");
                         cts.Cancel();
                     }
                 };
