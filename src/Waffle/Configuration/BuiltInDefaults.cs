@@ -11,6 +11,21 @@ namespace Waffle.Configuration
     public static class BuiltInDefaults
     {
         /// <summary>
+        /// The default of a setting for one step. Running out of time is part of a pack task, so there onTrialTimeout is
+        /// fail; every other setting has the same default in every step.
+        /// </summary>
+        /// <param name="descriptor">Setting. Not null.</param>
+        /// <param name="step">Step.</param>
+        /// <returns>Value, or null when the setting has none.</returns>
+        /// <exception cref="ArgumentNullException">Descriptor is null.</exception>
+        public static object? Value(RunSettingDescriptor descriptor, RunStepEnum step)
+        {
+            ArgumentNullException.ThrowIfNull(descriptor);
+            Guard.Defined(step, nameof(step));
+            return step == RunStepEnum.Packs && descriptor.Name == "onTrialTimeout" ? "fail" : Value(descriptor);
+        }
+
+        /// <summary>
         /// The default of a setting.
         /// </summary>
         /// <param name="descriptor">Setting. Not null.</param>

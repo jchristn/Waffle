@@ -28,7 +28,8 @@ namespace Waffle.Cli.Commands
                 new JudgeCommand(),
                 new ViewCommand(),
                 new TuiCommand(),
-                new ProfileCommand()
+                new ProfileCommand(),
+                new TaskPackCommand()
             };
         }
 

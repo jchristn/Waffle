@@ -22,7 +22,8 @@ namespace Test.Shared
                 CliExitCodesTests.Suite(),
                 CliProfileTests.Suite(),
                 CliUserTestingTests.Suite(),
-                CliPerfTests.Suite()
+                CliPerfTests.Suite(),
+                CliPackTests.Suite()
             };
         }
     }

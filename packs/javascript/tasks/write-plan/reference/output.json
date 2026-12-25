@@ -1,0 +1,56 @@
+{
+  "summary": "Import items from CSV text into Stock, reporting rejected lines by number and a summary at the end.",
+  "steps": [
+    {
+      "id": "parse",
+      "title": "Parse CSV text into items and rejected lines",
+      "description": "Take the text or its lines, not a path. Skip the header. Return an Item per good line, and the line number and reason for each line with a bad number or a missing field.",
+      "files": [
+        "src/csvImport.js",
+        "tests/csvImportTests.js",
+        "tests/registry.js"
+      ],
+      "acceptance": [
+        "Registered tests cover a good line, a bad number, a missing field and the reported line numbers.",
+        "node tests/run.js passes."
+      ],
+      "dependsOn": []
+    },
+    {
+      "id": "import",
+      "title": "Add the parsed items to Stock",
+      "description": "Pass each Item to Stock.add, so a SKU that already exists adds its quantity. A rejected line does not stop the import.",
+      "files": [
+        "src/csvImport.js",
+        "src/stock.js",
+        "tests/csvImportTests.js",
+        "tests/registry.js"
+      ],
+      "acceptance": [
+        "A registered test imports a SKU twice and finds one item with both quantities.",
+        "A registered test has a bad line between two good lines and imports both good lines.",
+        "node tests/run.js passes."
+      ],
+      "dependsOn": [
+        "parse"
+      ]
+    },
+    {
+      "id": "summary",
+      "title": "Return the import summary",
+      "description": "Return lines read, items added, items merged and lines rejected.",
+      "files": [
+        "src/csvImport.js",
+        "tests/csvImportTests.js",
+        "tests/registry.js"
+      ],
+      "acceptance": [
+        "A registered test checks all four counts for a mixed input.",
+        "node tests/run.js passes."
+      ],
+      "dependsOn": [
+        "import"
+      ]
+    }
+  ]
+}

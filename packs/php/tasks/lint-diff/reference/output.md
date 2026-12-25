@@ -1,0 +1,4 @@
+- src/Reorder.php has no declare(strict_types=1) (rule 1).
+- Public method suggest has no docblock (rule 2).
+- `$item != null` uses loose comparison (rule 5).
+- echo in library code under src/ (rule 6).

@@ -224,7 +224,7 @@ namespace Waffle.Subjects.Harness
 
             ProcessRunResult result = await ProcessRunner.RunAsync(psi, _Adapter.PromptViaStdin ? prompt : null, _Options.EpisodeTimeoutSeconds, token).ConfigureAwait(false);
             if (result.TimedOut)
-                throw new SubjectException("Harness '" + _Adapter.Name + "' timed out after " + _Options.EpisodeTimeoutSeconds + " seconds and was killed.", null, true);
+                throw new SubjectException("Harness '" + _Adapter.Name + "' timed out after " + _Options.EpisodeTimeoutSeconds + " seconds and was killed.", null, true) { Failure = SubjectFailureEnum.Timeout };
             if (result.ExitCode != 0)
                 throw new SubjectException("Harness '" + _Adapter.Name + "' exited with code " + result.ExitCode + ": "
                     + ProcessRunner.Excerpt(SecretScrubber.Scrub(FailureDetail(result), _Options.Environment.Values), 300),

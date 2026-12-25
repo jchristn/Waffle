@@ -1,0 +1,4 @@
+- `var result` instead of an explicit type (rule 1).
+- Public method suggest has no Javadoc comment (rule 2).
+- `item.getSku() != "DISCONTINUED"` compares strings by reference instead of with equals (rule 5).
+- System.out.println in library code under inventory/ (rule 6).

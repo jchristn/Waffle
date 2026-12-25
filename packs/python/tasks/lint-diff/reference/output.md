@@ -1,0 +1,4 @@
+- Public method suggest has no docstring (rule 1).
+- suggest has no type hints on its parameters or return value (rule 2).
+- A bare `except:` swallows every exception (rule 5).
+- print() in library code under inventory/ (rule 6).
