@@ -1,0 +1,131 @@
+namespace Waffle.Server.Core.Responses
+{
+    using System.Collections.Generic;
+
+    /// <summary>
+    /// What a run would do.
+    /// </summary>
+    public class RunPlanResponse
+    {
+        private List<string> _Selection = new List<string>();
+        private List<ResolvedSetting> _Settings = new List<ResolvedSetting>();
+        private List<RunPlanDimension> _Dimensions = new List<RunPlanDimension>();
+        private int _Cases = 0;
+        private int _ApplicableCases = 0;
+        private long _Trials = 0;
+        private long _EstimatedRequests = 0;
+        private long _EstimatedInputTokens = 0;
+        private long _EstimatedOutputTokens = 0;
+        private decimal? _EstimatedCostUsd = null;
+        private List<string> _Warnings = new List<string>();
+        private List<RunExecutorOption> _Executors = new List<RunExecutorOption>();
+
+        /// <summary>
+        /// Selected dimensions.
+        /// </summary>
+        public List<string> Selection
+        {
+            get { return _Selection; }
+            set { _Selection = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Resolved settings, at most 1,000.
+        /// </summary>
+        public List<ResolvedSetting> Settings
+        {
+            get { return _Settings; }
+            set { _Settings = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Size by dimension.
+        /// </summary>
+        public List<RunPlanDimension> Dimensions
+        {
+            get { return _Dimensions; }
+            set { _Dimensions = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Cases.
+        /// </summary>
+        public int Cases
+        {
+            get { return _Cases; }
+            set { _Cases = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Cases the subject can run.
+        /// </summary>
+        public int ApplicableCases
+        {
+            get { return _ApplicableCases; }
+            set { _ApplicableCases = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Trials.
+        /// </summary>
+        public long Trials
+        {
+            get { return _Trials; }
+            set { _Trials = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated requests.
+        /// </summary>
+        public long EstimatedRequests
+        {
+            get { return _EstimatedRequests; }
+            set { _EstimatedRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated input tokens.
+        /// </summary>
+        public long EstimatedInputTokens
+        {
+            get { return _EstimatedInputTokens; }
+            set { _EstimatedInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated output tokens.
+        /// </summary>
+        public long EstimatedOutputTokens
+        {
+            get { return _EstimatedOutputTokens; }
+            set { _EstimatedOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost, when the subject has prices.
+        /// </summary>
+        public decimal? EstimatedCostUsd
+        {
+            get { return _EstimatedCostUsd; }
+            set { _EstimatedCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Warnings.
+        /// </summary>
+        public List<string> Warnings
+        {
+            get { return _Warnings; }
+            set { _Warnings = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Executors, at most 100.
+        /// </summary>
+        public List<RunExecutorOption> Executors
+        {
+            get { return _Executors; }
+            set { _Executors = Require.NoNulls(value); }
+        }
+    }
+}

@@ -1,0 +1,655 @@
+namespace Waffle.Server.Core.Models
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Text.Json;
+    using System.Text.Json.Serialization;
+    using Waffle.Server.Core.Enums;
+
+    /// <summary>
+    /// One evaluation, started here or imported.
+    /// </summary>
+    public class Run : IEntity
+    {
+        private string _Id = Ids.New(Ids.Run);
+        private string _TenantId = "";
+        private string _Name = "";
+        private RunStateEnum _State = default;
+        private RunSourceEnum _Source = default;
+        private string _Executor = "automatic";
+        private JsonElement? _RequestDocument = null;
+        private List<string> _Selection = new List<string>();
+        private int _Trials = 0;
+        private double? _OverallScore = null;
+        private double? _OverallLow = null;
+        private double? _OverallHigh = null;
+        private int _DimensionCount = 0;
+        private int _CaseCount = 0;
+        private int _TrialCount = 0;
+        private int _CompletedTrials = 0;
+        private int _ErrorCount = 0;
+        private int _NotApplicableCount = 0;
+        private long _ChecksTotal = 0;
+        private long _ChecksPassed = 0;
+        private long _InputTokens = 0;
+        private long _OutputTokens = 0;
+        private long _Requests = 0;
+        private long _Retries = 0;
+        private long _JudgeRequests = 0;
+        private decimal? _EstimatedCostUsd = null;
+        private long? _MaxTokens = null;
+        private decimal? _MaxCostUsd = null;
+        private long? _MaxRequests = null;
+        private long _DroppedRecords = 0;
+        private int? _TrialsToRepeat = null;
+        private List<string> _Warnings = new List<string>();
+        private List<string> _Strengths = new List<string>();
+        private List<string> _Weaknesses = new List<string>();
+        private Dictionary<string, string> _SuiteHashes = new Dictionary<string, string>();
+        private Dictionary<string, string> _Labels = new Dictionary<string, string>();
+        private int _Epoch = 0;
+        private long _LastSequence = 0;
+        private DateTime? _ContentExpiredUtc = null;
+        private DateTime? _QueuedUtc = null;
+        private DateTime? _StartedUtc = null;
+        private DateTime? _CompletedUtc = null;
+        private long? _DurationMs = null;
+        private DateTime _UpdatedUtc = Require.Now();
+        private DateTime _CreatedUtc = Require.Now();
+
+        /// <summary>
+        /// Record id with the prefix <c>run_</c>.
+        /// </summary>
+        public string Id
+        {
+            get { return _Id; }
+            set { _Id = Require.NotBlank(value); }
+        }
+
+        /// <summary>
+        /// Tenant.
+        /// </summary>
+        public string TenantId
+        {
+            get { return _TenantId; }
+            set { _TenantId = Require.NotBlank(value); }
+        }
+
+        /// <summary>
+        /// Display name.
+        /// </summary>
+        public string Name
+        {
+            get { return _Name; }
+            set { _Name = Require.NotBlank(value); }
+        }
+
+        /// <summary>
+        /// State.
+        /// </summary>
+        public RunStateEnum State
+        {
+            get { return _State; }
+            set { _State = Require.Defined(value); }
+        }
+
+        /// <summary>
+        /// Where its results came from.
+        /// </summary>
+        public RunSourceEnum Source
+        {
+            get { return _Source; }
+            set { _Source = Require.Defined(value); }
+        }
+
+        /// <summary>
+        /// Requested executor: <c>automatic</c>, <c>server</c> or <c>runner</c>. Default automatic.
+        /// </summary>
+        public string Executor
+        {
+            get { return _Executor; }
+            set { _Executor = value ?? "automatic"; }
+        }
+
+        /// <summary>
+        /// Executor that ran it.
+        /// </summary>
+        public string? ExecutorName { get; set; }
+
+        /// <summary>
+        /// Runner that ran it or was asked for.
+        /// </summary>
+        public string? RunnerId { get; set; }
+
+        /// <summary>
+        /// Subject.
+        /// </summary>
+        public string? SubjectId { get; set; }
+
+        /// <summary>
+        /// Judge.
+        /// </summary>
+        public string? JudgeId { get; set; }
+
+        /// <summary>
+        /// Profile.
+        /// </summary>
+        public string? ProfileId { get; set; }
+
+        /// <summary>
+        /// Run it was cloned from or replays.
+        /// </summary>
+        public string? ParentRunId { get; set; }
+
+        /// <summary>
+        /// User that started or imported it.
+        /// </summary>
+        public string? CreatedByUserId { get; set; }
+
+        /// <summary>
+        /// Key given when it was started.
+        /// </summary>
+        [JsonIgnore]
+        public string? IdempotencyKey { get; set; }
+
+        /// <summary>
+        /// Hash of the start request, compared when the key repeats.
+        /// </summary>
+        [JsonIgnore]
+        public string? RequestHash { get; set; }
+
+        /// <summary>
+        /// The start request, kept for clone and resume.
+        /// </summary>
+        [JsonIgnore]
+        public JsonElement? RequestDocument
+        {
+            get { return _RequestDocument; }
+            set { _RequestDocument = Require.Json(value); }
+        }
+
+        /// <summary>
+        /// Dimensions, groups or templates asked for.
+        /// </summary>
+        public List<string> Selection
+        {
+            get { return _Selection; }
+            set { _Selection = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Subject name when it started.
+        /// </summary>
+        public string? SubjectName { get; set; }
+
+        /// <summary>
+        /// How the subject was reached.
+        /// </summary>
+        public string? SubjectAccess { get; set; }
+
+        /// <summary>
+        /// Provider.
+        /// </summary>
+        public string? Provider { get; set; }
+
+        /// <summary>
+        /// Model asked for.
+        /// </summary>
+        public string? Model { get; set; }
+
+        /// <summary>
+        /// Model that answered, as reported.
+        /// </summary>
+        public string? ServedModel { get; set; }
+
+        /// <summary>
+        /// Endpoint host.
+        /// </summary>
+        public string? EndpointHost { get; set; }
+
+        /// <summary>
+        /// Harness.
+        /// </summary>
+        public string? Harness { get; set; }
+
+        /// <summary>
+        /// Judge model.
+        /// </summary>
+        public string? JudgeModel { get; set; }
+
+        /// <summary>
+        /// Hash of every setting that affects results.
+        /// </summary>
+        public string? ConfigurationHash { get; set; }
+
+        /// <summary>
+        /// Waffle version that produced the results.
+        /// </summary>
+        public string? WaffleVersion { get; set; }
+
+        /// <summary>
+        /// Run id inside the report.
+        /// </summary>
+        public string? ReportRunId { get; set; }
+
+        /// <summary>
+        /// SHA-256 of the report.
+        /// </summary>
+        [JsonIgnore]
+        public string? ReportHash { get; set; }
+
+        /// <summary>
+        /// Payload that holds the report.
+        /// </summary>
+        [JsonIgnore]
+        public string? ReportPayloadId { get; set; }
+
+        /// <summary>
+        /// Seed of case generation. Any value is valid.
+        /// </summary>
+        public int? Seed { get; set; }
+
+        /// <summary>
+        /// Trials for each case.
+        /// </summary>
+        public int Trials
+        {
+            get { return _Trials; }
+            set { _Trials = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Overall score, 0 to 1.
+        /// </summary>
+        public double? OverallScore
+        {
+            get { return _OverallScore; }
+            set { _OverallScore = Require.Fraction(value); }
+        }
+
+        /// <summary>
+        /// Lower bound of the interval.
+        /// </summary>
+        public double? OverallLow
+        {
+            get { return _OverallLow; }
+            set { _OverallLow = Require.Fraction(value); }
+        }
+
+        /// <summary>
+        /// Upper bound of the interval.
+        /// </summary>
+        public double? OverallHigh
+        {
+            get { return _OverallHigh; }
+            set { _OverallHigh = Require.Fraction(value); }
+        }
+
+        /// <summary>
+        /// Dimensions.
+        /// </summary>
+        public int DimensionCount
+        {
+            get { return _DimensionCount; }
+            set { _DimensionCount = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Cases.
+        /// </summary>
+        public int CaseCount
+        {
+            get { return _CaseCount; }
+            set { _CaseCount = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Trials planned or stored.
+        /// </summary>
+        public int TrialCount
+        {
+            get { return _TrialCount; }
+            set { _TrialCount = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Trials finished.
+        /// </summary>
+        public int CompletedTrials
+        {
+            get { return _CompletedTrials; }
+            set { _CompletedTrials = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Trials that ended in an error.
+        /// </summary>
+        public int ErrorCount
+        {
+            get { return _ErrorCount; }
+            set { _ErrorCount = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Cases that did not apply.
+        /// </summary>
+        public int NotApplicableCount
+        {
+            get { return _NotApplicableCount; }
+            set { _NotApplicableCount = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Checks.
+        /// </summary>
+        public long ChecksTotal
+        {
+            get { return _ChecksTotal; }
+            set { _ChecksTotal = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Checks passed.
+        /// </summary>
+        public long ChecksPassed
+        {
+            get { return _ChecksPassed; }
+            set { _ChecksPassed = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens.
+        /// </summary>
+        public long InputTokens
+        {
+            get { return _InputTokens; }
+            set { _InputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens.
+        /// </summary>
+        public long OutputTokens
+        {
+            get { return _OutputTokens; }
+            set { _OutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Requests.
+        /// </summary>
+        public long Requests
+        {
+            get { return _Requests; }
+            set { _Requests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Retries.
+        /// </summary>
+        public long Retries
+        {
+            get { return _Retries; }
+            set { _Retries = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Judge requests.
+        /// </summary>
+        public long JudgeRequests
+        {
+            get { return _JudgeRequests; }
+            set { _JudgeRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Whether some token counts are estimates.
+        /// </summary>
+        public bool TokensEstimated { get; set; } = false;
+
+        /// <summary>
+        /// Estimated cost in US dollars.
+        /// </summary>
+        public decimal? EstimatedCostUsd
+        {
+            get { return _EstimatedCostUsd; }
+            set { _EstimatedCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Token limit for the run.
+        /// </summary>
+        public long? MaxTokens
+        {
+            get { return _MaxTokens; }
+            set { _MaxTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Cost limit for the run in US dollars.
+        /// </summary>
+        public decimal? MaxCostUsd
+        {
+            get { return _MaxCostUsd; }
+            set { _MaxCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Request limit for the run.
+        /// </summary>
+        public long? MaxRequests
+        {
+            get { return _MaxRequests; }
+            set { _MaxRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// <c>summary</c>, <c>standard</c> or <c>full</c>. The setting <c>runs.telemetryLevel</c> is the default and the maximum: a request above it is refused with <c>validationFailed</c>. When content storage is full, <c>full</c> becomes <c>standard</c> and the run has a warning.
+        /// </summary>
+        public string? TelemetryLevel { get; set; }
+
+        /// <summary>
+        /// Whether prompts, replies and output are kept. Default true.
+        /// </summary>
+        public bool CaptureContent { get; set; } = true;
+
+        /// <summary>
+        /// False when telemetry was lost. Default true.
+        /// </summary>
+        public bool TelemetryComplete { get; set; } = true;
+
+        /// <summary>
+        /// Telemetry records lost.
+        /// </summary>
+        public long DroppedRecords
+        {
+            get { return _DroppedRecords; }
+            set { _DroppedRecords = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Whether every planned trial ran.
+        /// </summary>
+        public bool Complete { get; set; } = false;
+
+        /// <summary>
+        /// Why it is incomplete.
+        /// </summary>
+        public string? IncompleteReason { get; set; }
+
+        /// <summary>
+        /// Only in the answer to <c>resume</c>: errored trials that run again, because errors had ended the run. 0 when none do. Minimum 0, maximum 2147483647.
+        /// </summary>
+        public int? TrialsToRepeat
+        {
+            get { return _TrialsToRepeat; }
+            set { _TrialsToRepeat = Require.Range(value, 0, 2147483647); }
+        }
+
+        /// <summary>
+        /// Stable code when it failed.
+        /// </summary>
+        public string? ErrorCode { get; set; }
+
+        /// <summary>
+        /// Message when it failed.
+        /// </summary>
+        public string? ErrorMessage { get; set; }
+
+        /// <summary>
+        /// Warnings, at most 200.
+        /// </summary>
+        public List<string> Warnings
+        {
+            get { return _Warnings; }
+            set { _Warnings = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Strengths from the report.
+        /// </summary>
+        public List<string> Strengths
+        {
+            get { return _Strengths; }
+            set { _Strengths = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Weaknesses from the report.
+        /// </summary>
+        public List<string> Weaknesses
+        {
+            get { return _Weaknesses; }
+            set { _Weaknesses = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Suite id to SHA-256.
+        /// </summary>
+        public Dictionary<string, string> SuiteHashes
+        {
+            get { return _SuiteHashes; }
+            set { _SuiteHashes = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Free labels. Filter with <c>labelName</c> and <c>labelValue</c>.
+        /// </summary>
+        public Dictionary<string, string> Labels
+        {
+            get { return _Labels; }
+            set { _Labels = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Machine name from the report.
+        /// </summary>
+        public string? Machine { get; set; }
+
+        /// <summary>
+        /// Operating system.
+        /// </summary>
+        public string? OperatingSystem { get; set; }
+
+        /// <summary>
+        /// Processor.
+        /// </summary>
+        public string? Processor { get; set; }
+
+        /// <summary>
+        /// Runtime.
+        /// </summary>
+        public string? Runtime { get; set; }
+
+        /// <summary>
+        /// Command line that started it.
+        /// </summary>
+        public string? CommandLine { get; set; }
+
+        /// <summary>
+        /// Execution attempt. Results from an older epoch are refused.
+        /// </summary>
+        public int Epoch
+        {
+            get { return _Epoch; }
+            set { _Epoch = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Last telemetry batch stored in this epoch.
+        /// </summary>
+        public long LastSequence
+        {
+            get { return _LastSequence; }
+            set { _LastSequence = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Whether its content is kept past retention.
+        /// </summary>
+        public bool Pinned { get; set; } = false;
+
+        /// <summary>
+        /// When its captured content was deleted by retention.
+        /// </summary>
+        public DateTime? ContentExpiredUtc
+        {
+            get { return _ContentExpiredUtc; }
+            set { _ContentExpiredUtc = Require.Utc(value); }
+        }
+
+        /// <summary>
+        /// When it was queued.
+        /// </summary>
+        public DateTime? QueuedUtc
+        {
+            get { return _QueuedUtc; }
+            set { _QueuedUtc = Require.Utc(value); }
+        }
+
+        /// <summary>
+        /// When it started.
+        /// </summary>
+        public DateTime? StartedUtc
+        {
+            get { return _StartedUtc; }
+            set { _StartedUtc = Require.Utc(value); }
+        }
+
+        /// <summary>
+        /// When it ended.
+        /// </summary>
+        public DateTime? CompletedUtc
+        {
+            get { return _CompletedUtc; }
+            set { _CompletedUtc = Require.Utc(value); }
+        }
+
+        /// <summary>
+        /// Duration in milliseconds.
+        /// </summary>
+        public long? DurationMs
+        {
+            get { return _DurationMs; }
+            set { _DurationMs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Last change.
+        /// </summary>
+        public DateTime UpdatedUtc
+        {
+            get { return _UpdatedUtc; }
+            set { _UpdatedUtc = Require.Utc(value); }
+        }
+
+        /// <summary>
+        /// When the record was created.
+        /// </summary>
+        public DateTime CreatedUtc
+        {
+            get { return _CreatedUtc; }
+            set { _CreatedUtc = Require.Utc(value); }
+        }
+    }
+}

@@ -1,0 +1,108 @@
+namespace Waffle.Server.Core.Database.Tables
+{
+    using System.Collections.Generic;
+    using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Models;
+
+    internal static class RunTable
+    {
+        internal static readonly Table<Run> Map = new Table<Run>("runs", TenantModeEnum.Required, new List<Column<Run>>
+        {
+            new Column<Run>("id", x => x.Id, (x, r, i) => x.Id = r.Text(i)),
+            new Column<Run>("tenant_id", x => x.TenantId, (x, r, i) => x.TenantId = r.Text(i)),
+            new Column<Run>("name", x => x.Name, (x, r, i) => x.Name = r.Text(i)),
+            new Column<Run>("state", x => x.State, (x, r, i) => x.State = r.Enum<RunStateEnum>(i)),
+            new Column<Run>("source", x => x.Source, (x, r, i) => x.Source = r.Enum<RunSourceEnum>(i)),
+            new Column<Run>("executor", x => x.Executor, (x, r, i) => x.Executor = r.Text(i)),
+            new Column<Run>("executor_name", x => x.ExecutorName, (x, r, i) => x.ExecutorName = r.TextOrNull(i)),
+            new Column<Run>("runner_id", x => x.RunnerId, (x, r, i) => x.RunnerId = r.TextOrNull(i)),
+            new Column<Run>("subject_id", x => x.SubjectId, (x, r, i) => x.SubjectId = r.TextOrNull(i)),
+            new Column<Run>("judge_id", x => x.JudgeId, (x, r, i) => x.JudgeId = r.TextOrNull(i)),
+            new Column<Run>("profile_id", x => x.ProfileId, (x, r, i) => x.ProfileId = r.TextOrNull(i)),
+            new Column<Run>("parent_run_id", x => x.ParentRunId, (x, r, i) => x.ParentRunId = r.TextOrNull(i)),
+            new Column<Run>("created_by_user_id", x => x.CreatedByUserId, (x, r, i) => x.CreatedByUserId = r.TextOrNull(i)),
+            new Column<Run>("idempotency_key", x => x.IdempotencyKey, (x, r, i) => x.IdempotencyKey = r.TextOrNull(i)),
+            new Column<Run>("request_hash", x => x.RequestHash, (x, r, i) => x.RequestHash = r.TextOrNull(i)),
+            new Column<Run>("request_document", x => x.RequestDocument, (x, r, i) => x.RequestDocument = r.JsonOrNull(i)),
+            new Column<Run>("selection", x => x.Selection, (x, r, i) => x.Selection = r.Texts(i)),
+            new Column<Run>("subject_name", x => x.SubjectName, (x, r, i) => x.SubjectName = r.TextOrNull(i)),
+            new Column<Run>("subject_access", x => x.SubjectAccess, (x, r, i) => x.SubjectAccess = r.TextOrNull(i)),
+            new Column<Run>("provider", x => x.Provider, (x, r, i) => x.Provider = r.TextOrNull(i)),
+            new Column<Run>("model", x => x.Model, (x, r, i) => x.Model = r.TextOrNull(i)),
+            new Column<Run>("served_model", x => x.ServedModel, (x, r, i) => x.ServedModel = r.TextOrNull(i)),
+            new Column<Run>("endpoint_host", x => x.EndpointHost, (x, r, i) => x.EndpointHost = r.TextOrNull(i)),
+            new Column<Run>("harness", x => x.Harness, (x, r, i) => x.Harness = r.TextOrNull(i)),
+            new Column<Run>("judge_model", x => x.JudgeModel, (x, r, i) => x.JudgeModel = r.TextOrNull(i)),
+            new Column<Run>("configuration_hash", x => x.ConfigurationHash, (x, r, i) => x.ConfigurationHash = r.TextOrNull(i)),
+            new Column<Run>("waffle_version", x => x.WaffleVersion, (x, r, i) => x.WaffleVersion = r.TextOrNull(i)),
+            new Column<Run>("report_run_id", x => x.ReportRunId, (x, r, i) => x.ReportRunId = r.TextOrNull(i)),
+            new Column<Run>("report_hash", x => x.ReportHash, (x, r, i) => x.ReportHash = r.TextOrNull(i)),
+            new Column<Run>("report_payload_id", x => x.ReportPayloadId, (x, r, i) => x.ReportPayloadId = r.TextOrNull(i)),
+            new Column<Run>("seed", x => x.Seed, (x, r, i) => x.Seed = r.IntOrNull(i)),
+            new Column<Run>("trials", x => x.Trials, (x, r, i) => x.Trials = r.Int(i)),
+            new Column<Run>("overall_score", x => x.OverallScore, (x, r, i) => x.OverallScore = r.NumberOrNull(i)),
+            new Column<Run>("overall_low", x => x.OverallLow, (x, r, i) => x.OverallLow = r.NumberOrNull(i)),
+            new Column<Run>("overall_high", x => x.OverallHigh, (x, r, i) => x.OverallHigh = r.NumberOrNull(i)),
+            new Column<Run>("dimension_count", x => x.DimensionCount, (x, r, i) => x.DimensionCount = r.Int(i)),
+            new Column<Run>("case_count", x => x.CaseCount, (x, r, i) => x.CaseCount = r.Int(i)),
+            new Column<Run>("trial_count", x => x.TrialCount, (x, r, i) => x.TrialCount = r.Int(i)),
+            new Column<Run>("completed_trials", x => x.CompletedTrials, (x, r, i) => x.CompletedTrials = r.Int(i)),
+            new Column<Run>("error_count", x => x.ErrorCount, (x, r, i) => x.ErrorCount = r.Int(i)),
+            new Column<Run>("not_applicable_count", x => x.NotApplicableCount, (x, r, i) => x.NotApplicableCount = r.Int(i)),
+            new Column<Run>("checks_total", x => x.ChecksTotal, (x, r, i) => x.ChecksTotal = r.Long(i)),
+            new Column<Run>("checks_passed", x => x.ChecksPassed, (x, r, i) => x.ChecksPassed = r.Long(i)),
+            new Column<Run>("input_tokens", x => x.InputTokens, (x, r, i) => x.InputTokens = r.Long(i)),
+            new Column<Run>("output_tokens", x => x.OutputTokens, (x, r, i) => x.OutputTokens = r.Long(i)),
+            new Column<Run>("requests", x => x.Requests, (x, r, i) => x.Requests = r.Long(i)),
+            new Column<Run>("retries", x => x.Retries, (x, r, i) => x.Retries = r.Long(i)),
+            new Column<Run>("judge_requests", x => x.JudgeRequests, (x, r, i) => x.JudgeRequests = r.Long(i)),
+            new Column<Run>("tokens_estimated", x => x.TokensEstimated, (x, r, i) => x.TokensEstimated = r.Flag(i)),
+            new Column<Run>("estimated_cost_usd", x => x.EstimatedCostUsd, (x, r, i) => x.EstimatedCostUsd = r.MoneyOrNull(i)),
+            new Column<Run>("max_tokens", x => x.MaxTokens, (x, r, i) => x.MaxTokens = r.LongOrNull(i)),
+            new Column<Run>("max_cost_usd", x => x.MaxCostUsd, (x, r, i) => x.MaxCostUsd = r.MoneyOrNull(i)),
+            new Column<Run>("max_requests", x => x.MaxRequests, (x, r, i) => x.MaxRequests = r.LongOrNull(i)),
+            new Column<Run>("telemetry_level", x => x.TelemetryLevel, (x, r, i) => x.TelemetryLevel = r.TextOrNull(i)),
+            new Column<Run>("capture_content", x => x.CaptureContent, (x, r, i) => x.CaptureContent = r.Flag(i)),
+            new Column<Run>("telemetry_complete", x => x.TelemetryComplete, (x, r, i) => x.TelemetryComplete = r.Flag(i)),
+            new Column<Run>("dropped_records", x => x.DroppedRecords, (x, r, i) => x.DroppedRecords = r.Long(i)),
+            new Column<Run>("complete", x => x.Complete, (x, r, i) => x.Complete = r.Flag(i)),
+            new Column<Run>("incomplete_reason", x => x.IncompleteReason, (x, r, i) => x.IncompleteReason = r.TextOrNull(i)),
+            new Column<Run>("error_code", x => x.ErrorCode, (x, r, i) => x.ErrorCode = r.TextOrNull(i)),
+            new Column<Run>("error_message", x => x.ErrorMessage, (x, r, i) => x.ErrorMessage = r.TextOrNull(i)),
+            new Column<Run>("warnings", x => x.Warnings, (x, r, i) => x.Warnings = r.Texts(i)),
+            new Column<Run>("strengths", x => x.Strengths, (x, r, i) => x.Strengths = r.Texts(i)),
+            new Column<Run>("weaknesses", x => x.Weaknesses, (x, r, i) => x.Weaknesses = r.Texts(i)),
+            new Column<Run>("suite_hashes", x => x.SuiteHashes, (x, r, i) => x.SuiteHashes = r.Map(i)),
+            new Column<Run>("labels", x => x.Labels, (x, r, i) => x.Labels = r.Map(i)),
+            new Column<Run>("machine", x => x.Machine, (x, r, i) => x.Machine = r.TextOrNull(i)),
+            new Column<Run>("operating_system", x => x.OperatingSystem, (x, r, i) => x.OperatingSystem = r.TextOrNull(i)),
+            new Column<Run>("processor", x => x.Processor, (x, r, i) => x.Processor = r.TextOrNull(i)),
+            new Column<Run>("runtime", x => x.Runtime, (x, r, i) => x.Runtime = r.TextOrNull(i)),
+            new Column<Run>("command_line", x => x.CommandLine, (x, r, i) => x.CommandLine = r.TextOrNull(i)),
+            new Column<Run>("epoch", x => x.Epoch, (x, r, i) => x.Epoch = r.Int(i)),
+            new Column<Run>("last_sequence", x => x.LastSequence, (x, r, i) => x.LastSequence = r.Long(i)),
+            new Column<Run>("pinned", x => x.Pinned, (x, r, i) => x.Pinned = r.Flag(i)),
+            new Column<Run>("content_expired_utc", x => x.ContentExpiredUtc, (x, r, i) => x.ContentExpiredUtc = r.TimeOrNull(i)),
+            new Column<Run>("queued_utc", x => x.QueuedUtc, (x, r, i) => x.QueuedUtc = r.TimeOrNull(i)),
+            new Column<Run>("started_utc", x => x.StartedUtc, (x, r, i) => x.StartedUtc = r.TimeOrNull(i)),
+            new Column<Run>("completed_utc", x => x.CompletedUtc, (x, r, i) => x.CompletedUtc = r.TimeOrNull(i)),
+            new Column<Run>("duration_ms", x => x.DurationMs, (x, r, i) => x.DurationMs = r.LongOrNull(i)),
+            new Column<Run>("updated_utc", x => x.UpdatedUtc, (x, r, i) => x.UpdatedUtc = r.Time(i)),
+            new Column<Run>("created_utc", x => x.CreatedUtc, (x, r, i) => x.CreatedUtc = r.Time(i))
+        })
+        {
+            Search = new List<string> { "name", "model", "subject_name" },
+            Sorts = new Dictionary<SortKeyEnum, SortColumn>
+            {
+                { SortKeyEnum.Created, new SortColumn("created_utc", SortKindEnum.Time, false) },
+                { SortKeyEnum.Name, new SortColumn("name", SortKindEnum.Text, false) },
+                { SortKeyEnum.Score, new SortColumn("overall_score", SortKindEnum.Number, true) },
+                { SortKeyEnum.Duration, new SortColumn("duration_ms", SortKindEnum.Number, true) },
+                { SortKeyEnum.Tokens, new SortColumn("output_tokens", SortKindEnum.Number, false) },
+                { SortKeyEnum.Cost, new SortColumn("estimated_cost_usd", SortKindEnum.Money, true) },
+                { SortKeyEnum.Started, new SortColumn("started_utc", SortKindEnum.Time, true) }
+            },
+            DefaultOrder = EnumerationOrderEnum.CreatedDescending
+        };
+    }
+}

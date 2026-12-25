@@ -76,6 +76,8 @@ namespace Waffle.Cli.Commands
                         plan.HostData.TryGetValue(JournalFiles.ModelKey, out model);
                         line = plan.StartedUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC  " + (model ?? "?") + "  "
                             + entries.Count(e => e.Kind == RunJournalEntryKindEnum.Trial).ToString(CultureInfo.InvariantCulture) + " of " + plan.Trials.ToString(CultureInfo.InvariantCulture) + " trials";
+                        RunJournalSummary summary = new RunJournalSummary(entries);
+                        if (summary.EndedByErrors && summary.RepeatableTrials > 0) line += ", " + summary.RepeatableTrials.ToString(CultureInfo.InvariantCulture) + " ended with an error (--retry-errors)";
                     }
                 }
                 catch (WaffleConfigurationException e)

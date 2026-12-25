@@ -121,6 +121,14 @@
         "$ref": "#/$defs/ResolvedSettingInfo"
       }
     },
+    "repeatedTrials": {
+      "description": "Errored trials that ran again after a resume with retry, over every resume, or null when there were none.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
     "labels": {
       "description": "Labels from the host, or null.",
       "type": [

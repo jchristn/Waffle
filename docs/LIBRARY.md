@@ -201,7 +201,10 @@ using (FileRunJournal journal = new FileRunJournal("run.jsonl"))
 
 `ResumeAsync` compares the Waffle version, seed, suites and settings with the journal and throws
 `WaffleConfigurationException` with every difference. A request without a seed takes the journal's. Finished trials,
-errored ones included, are not sent again. Budgets, time limits, concurrency and retries may change. `FileRunJournal`
+errored ones included, are not sent again. Set
+`request.RetryErroredTrials` to run errored trials again, for example after the endpoint was away: the report then counts
+them in `RepeatedTrials`. `RunJournalSummary` tells from the entries whether errors ended the run and how many trials that
+would repeat. Budgets, time limits, concurrency and retries may change. `FileRunJournal`
 writes one JSON line per entry and flushes it, ignores a last line that was cut off, creates the file for its owner only
 where the system supports that, and refuses to start a new run in a file that holds one. `HostData` stores your own values
 with the plan. Implement `IRunJournal` to keep journals elsewhere. When writing fails during a run, the run goes on and the

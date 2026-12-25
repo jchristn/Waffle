@@ -1,0 +1,173 @@
+namespace Test.Shared.Server
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using System.Net;
+    using System.Text;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Test.Shared.Core;
+    using Test.Shared.Server.Support;
+    using Touchstone.Core;
+    using Waffle.Server.Core.Content;
+    using Waffle.Server.Core.Endpoints;
+    using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Events;
+    using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runs;
+    using Waffle.Server.Core.Settings;
+
+    /// <summary>
+    /// Parts of the server that need no HTTP: address rules, content store, event hub and choice of an executor.
+    /// </summary>
+    public static class PartsTests
+    {
+        private const string _Suite = "ServerParts";
+
+        /// <summary>
+        /// The suite.
+        /// </summary>
+        /// <returns>Suite.</returns>
+        public static TestSuiteDescriptor Suite()
+        {
+            return new TestSuiteDescriptor(_Suite, "Parts of the server", new List<TestCaseDescriptor>
+            {
+                ServerSuites.Case(_Suite, "Addresses", "Every form of a dangerous address is refused and others are not", Addresses),
+                ServerSuites.Case(_Suite, "Names", "One dangerous address of a name is enough to refuse it", NamesAsync),
+                ServerSuites.Case(_Suite, "Content", "Content is stored once per tenant, comes back unchanged and is checked", ContentAsync),
+                ServerSuites.Case(_Suite, "ContentConcurrency", "Many writers of the same content do not disturb each other", ContentConcurrencyAsync),
+                ServerSuites.Case(_Suite, "Hub", "The event hub keeps order and tells a slow client that it lost events", Hub),
+                ServerSuites.Case(_Suite, "Router", "The router prefers what can start now and gives reasons", RouterAsync),
+                ServerSuites.Case(_Suite, "Outcome", "An outcome must be an end or a pause, with a report when results are claimed", Outcome)
+            });
+        }
+
+        private static Task Addresses(CancellationToken ct)
+        {
+            Dictionary<string, string?> expected = new Dictionary<string, string?>
+            {
+                { "169.254.169.254", "metadata" }, { "::ffff:169.254.169.254", "metadata" }, { "64:ff9b::a9fe:a9fe", "metadata" }, { "2002:a9fe:a9fe::1", "metadata" }, { "::169.254.169.254", "metadata" }, { "fd00:ec2::254", "metadata" },
+                { "169.254.0.1", "linkLocal" }, { "fe80::1", "linkLocal" }, { "0.0.0.0", "unspecified" }, { "::", "unspecified" }, { "224.0.0.1", "multicast" }, { "ff02::1", "multicast" }, { "255.255.255.255", "multicast" },
+                { "127.0.0.1", null }, { "::1", null }, { "10.0.0.5", null }, { "192.168.1.1", null }, { "8.8.8.8", null }, { "2606:4700::1111", null }, { "169.253.1.1", null }
+            };
+            foreach (KeyValuePair<string, string?> item in expected) CoreAssert.Equal(item.Value, EndpointGuard.Refusal(IPAddress.Parse(item.Key)), item.Key);
+            return Task.CompletedTask;
+        }
+
+        private static async Task NamesAsync(CancellationToken ct)
+        {
+            SecuritySettings settings = new SecuritySettings();
+            EndpointGuard guard = new EndpointGuard(settings, (host, token) => Task.FromResult(new IPAddress[] { IPAddress.Parse("8.8.8.8"), IPAddress.Parse(host == "bad.test" ? "169.254.169.254" : "8.8.4.4") }));
+            CoreAssert.Equal(2, (await guard.ResolveAsync("good.test", ct).ConfigureAwait(false)).Count, "addresses of a good name");
+            await ServerAssert.CodeAsync("endpointBlocked", () => guard.ResolveAsync("bad.test", ct), "a bad name").ConfigureAwait(false);
+            settings.AllowedEndpointHosts = new List<string> { "good.test" };
+            await ServerAssert.CodeAsync("endpointBlocked", () => guard.ResolveAsync(guard.CheckUrl("https://other.test/v1"), ct), "a host outside the list").ConfigureAwait(false);
+            await guard.ResolveAsync(guard.CheckUrl("https://good.test/v1"), ct).ConfigureAwait(false);
+        }
+
+        private static async Task ContentAsync(CancellationToken ct)
+        {
+            string folder = Directory.CreateTempSubdirectory("waffle-content-").FullName;
+            try
+            {
+                ContentStore store = new ContentStore(folder);
+                byte[] data = Encoding.UTF8.GetBytes(String.Concat(Enumerable.Repeat("waffle \u00e9 ", 10000)));
+                ContentItem first = await store.WriteAsync("ten_a", data, ct).ConfigureAwait(false);
+                ContentItem again = await store.WriteAsync("ten_a", data, ct).ConfigureAwait(false);
+                CoreAssert.Equal(first.Hash, again.Hash, "hash");
+                string[] files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories);
+                CoreAssert.True(files.Length == 1 && new FileInfo(files[0]).Length < data.Length / 10, "one packed file: " + files.Length);
+                await store.WriteAsync("ten_b", data, ct).ConfigureAwait(false);
+                using (MemoryStream memory = new MemoryStream())
+                {
+                    using (Stream stream = store.Open("ten_a", first.Hash)!) await stream.CopyToAsync(memory, ct).ConfigureAwait(false);
+                    CoreAssert.True(memory.ToArray().SequenceEqual(data), "content");
+                }
+                CoreAssert.True(store.Open("ten_c", first.Hash) == null, "another tenant has no such content");
+                foreach (string bad in new string[] { "../../etc/passwd", "", "zz" }) CoreAssert.Throws<ArgumentException>(() => store.Open("ten_a", bad), "hash " + bad);
+                CoreAssert.Throws<ArgumentException>(() => store.Open("../x", first.Hash), "tenant with a path");
+                CoreAssert.True(!await store.DeleteAsync("ten_a", first.Hash, DateTime.UtcNow.AddHours(-1), ct).ConfigureAwait(false), "a file in use just now stays");
+                CoreAssert.True(await store.DeleteAsync("ten_a", first.Hash, DateTime.UtcNow.AddHours(1), ct).ConfigureAwait(false) && store.Open("ten_a", first.Hash) == null, "deleted");
+                store.DeleteTenant("ten_b");
+                CoreAssert.True(store.Open("ten_b", first.Hash) == null, "deleted with its tenant");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        private static async Task ContentConcurrencyAsync(CancellationToken ct)
+        {
+            string folder = Directory.CreateTempSubdirectory("waffle-content-").FullName;
+            try
+            {
+                ContentStore store = new ContentStore(folder);
+                byte[] data = Encoding.UTF8.GetBytes(new string('w', 300000));
+                await Task.WhenAll(Enumerable.Range(0, 40).Select(async i =>
+                {
+                    ContentItem item = await store.WriteAsync("ten_a", data, ct).ConfigureAwait(false);
+                    CoreAssert.Equal(data.Length, (await store.ReadTextAsync("ten_a", item.Hash, ct).ConfigureAwait(false))!.Length, "read after write");
+                })).ConfigureAwait(false);
+                CoreAssert.Equal(1, Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Length, "no temporary files are left");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        private static Task Hub(CancellationToken ct)
+        {
+            EventHub hub = new EventHub();
+            using EventSubscription slow = hub.Subscribe("ten_a", RoleEnum.Viewer);
+            using EventSubscription system = hub.Subscribe(null, RoleEnum.SystemAdministrator);
+            for (int i = 0; i < EventHub.Capacity + 1500; i++) hub.Publish("x", "ten_a", null, new { i });
+            CoreAssert.True(slow.TakeLost() && !slow.TakeLost(), "a slow client learns once that events are lost");
+            long last = 0;
+            while (slow.Reader.TryRead(out ServerEvent? item))
+            {
+                CoreAssert.True(item.Sequence > last, "order");
+                last = item.Sequence;
+            }
+            CoreAssert.True(!hub.Configure(slow, new List<string>(), new List<string>(), 1, hub.InstanceId), "events that are no longer kept");
+            CoreAssert.True(hub.Configure(slow, new List<string>(), new List<string>(), hub.Sequence - 5, hub.InstanceId) && slow.Reader.Count == 5, "replay");
+            while (system.Reader.TryRead(out _)) continue;
+            hub.Publish("secret", null, null, new { }, RoleEnum.SystemAdministrator);
+            CoreAssert.True(system.Reader.Count == 1 && slow.Reader.Count == 5, "an event for system administrators");
+            return Task.CompletedTask;
+        }
+
+        private static async Task RouterAsync(CancellationToken ct)
+        {
+            RunsSettings settings = new RunsSettings();
+            FakeRunnerLink runners = new FakeRunnerLink();
+            ExecutorRouter router = new ExecutorRouter(settings, new List<IRunExecutor> { new ScriptedExecutor(), runners });
+            RunWork easy = new RunWork("ten_a");
+            RunWork pack = new RunWork("ten_a") { HasPacks = true };
+            CoreAssert.Equal("server", (await router.ChooseAsync(easy, ct).ConfigureAwait(false)).Executor, "the server comes first");
+            CoreAssert.Equal("noRunner", (await ServerAssert.CodeAsync("noExecutor", () => router.ChooseAsync(pack, ct), "no runner").ConfigureAwait(false)).Parameters["reason"], "reason without runners");
+            runners.Options.Add(new RunExecutorOption { Executor = "runner", RunnerId = "rnr_1", Name = "one", Reason = "busy" });
+            CoreAssert.Equal("busy", (await ServerAssert.CodeAsync("noExecutor", () => router.ChooseAsync(pack, ct), "busy").ConfigureAwait(false)).Parameters["reason"], "reason of the runner");
+            runners.Options.Add(new RunExecutorOption { Executor = "runner", RunnerId = "rnr_2", Name = "two", Reason = ExecutorRouter.OfflineReason });
+            CoreAssert.True((await router.ChooseAsync(pack, ct).ConfigureAwait(false)).RunnerId == "rnr_2", "a runner that may come back");
+            runners.Options.Add(new RunExecutorOption { Executor = "runner", RunnerId = "rnr_3", Name = "three", Eligible = true });
+            CoreAssert.True((await router.ChooseAsync(pack, ct).ConfigureAwait(false)).RunnerId == "rnr_3", "a runner that can start now");
+            CoreAssert.True((await router.ChooseAsync(new RunWork("ten_a") { RunnerId = "rnr_2" }, ct).ConfigureAwait(false)).RunnerId == "rnr_2", "the runner asked for");
+            await ServerAssert.CodeAsync("noExecutor", () => router.ChooseAsync(new RunWork("ten_a") { Executor = "server", HasPacks = true }, ct), "packs never run on the server").ConfigureAwait(false);
+            settings.ServerExecutor = false;
+            CoreAssert.True((await router.ChooseAsync(easy, ct).ConfigureAwait(false)).Executor == "runner" && !router.ServerAvailable, "runners take over when the server's executor is off");
+        }
+
+        private static Task Outcome(CancellationToken ct)
+        {
+            foreach (RunStateEnum bad in new RunStateEnum[] { RunStateEnum.Queued, RunStateEnum.Running, RunStateEnum.Pausing, RunStateEnum.Cancelling }) CoreAssert.Throws<ArgumentOutOfRangeException>(() => new RunOutcome(bad, null), "outcome " + bad);
+            CoreAssert.Throws<ArgumentNullException>(() => new RunOutcome(RunStateEnum.Completed, null), "completed without a report");
+            CoreAssert.Equal(RunStateEnum.Paused, new RunOutcome(RunStateEnum.Paused, null).State, "paused");
+            return Task.CompletedTask;
+        }
+    }
+}

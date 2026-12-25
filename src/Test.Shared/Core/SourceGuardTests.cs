@@ -14,7 +14,7 @@ namespace Test.Shared.Core
     public static class SourceGuardTests
     {
         private const string _Suite = "SourceGuards";
-        private static readonly string[] _Libraries = new string[] { "Waffle", "Waffle.Runner" };
+        private static readonly string[] _Libraries = new string[] { "Waffle", "Waffle.Runner", "Waffle.Server.Core", "Waffle.Server" };
 
         /// <summary>
         /// The suite.
@@ -34,7 +34,8 @@ namespace Test.Shared.Core
                 }, null, skip),
                 new TestCaseDescriptor(_Suite, "NoConsoleInLibrary", "No Console calls in the libraries", ct =>
                 {
-                    foreach (string library in _Libraries) Scan(Path.Combine(root!, "src", library), "*.cs", (file, line, text) => text.Contains("Console.", StringComparison.Ordinal) && !text.TrimStart().StartsWith("///", StringComparison.Ordinal) ? "Console" : null);
+                    // Only the entry point of a program may name the console; it hands it on as a writer.
+                    foreach (string library in _Libraries) Scan(Path.Combine(root!, "src", library), "*.cs", (file, line, text) => Path.GetFileName(file) != "Program.cs" && text.Contains("Console.", StringComparison.Ordinal) && !text.TrimStart().StartsWith("///", StringComparison.Ordinal) ? "Console" : null);
                     return Task.CompletedTask;
                 }, null, skip),
                 new TestCaseDescriptor(_Suite, "NoEmDash", "No U+2014 in any tracked text file", ct =>
