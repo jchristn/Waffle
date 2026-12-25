@@ -172,6 +172,20 @@ namespace Waffle.Cli.Arguments
         }
 
         /// <summary>
+        /// Options of 'waffle journal'.
+        /// </summary>
+        /// <returns>New list.</returns>
+        public static List<OptionDefinition> Journal()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--older-than", "<age>", "Only journals last written longer ago than this, such as 30d or 12h (1h to 3650d). delete needs it."),
+                OptionDefinition.Flag("--dry-run", "With delete: show what would be deleted, and delete nothing."),
+                OptionDefinition.Flag("--yes", "With delete: do not ask before deleting.")
+            };
+        }
+
+        /// <summary>
         /// Options of the run-profile command: the settings of run that a profile can also hold, and the output.
         /// </summary>
         /// <returns>Definitions.</returns>

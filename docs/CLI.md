@@ -29,9 +29,10 @@ options are checked against the ranges listed below; a value out of range exits 
 11. [view and tui](#view-and-tui)
 12. [profile](#profile)
 13. [resume](#resume)
-14. [run-profile](#run-profile)
-15. [Files and environment variables](#files-and-environment-variables)
-16. [Examples](#examples)
+14. [journal](#journal)
+15. [run-profile](#run-profile)
+16. [Files and environment variables](#files-and-environment-variables)
+17. [Examples](#examples)
 
 ## Commands
 
@@ -39,6 +40,7 @@ options are checked against the ranges listed below; a value out of range exits 
 |---|---|
 | `waffle run` | Evaluate a subject. Writes the JSON report to stdout (or `--output`), progress to stderr. |
 | `waffle resume [<journal>]` | Continue an interrupted run from its journal; without one, list the unfinished runs. |
+| `waffle journal list\|delete` | List the journals of unfinished runs with age and size, or delete old ones. |
 | `waffle run-profile list\|show\|validate\|resolve` | Run profiles: settings files for `waffle run --run-profile`. |
 | `waffle list dimensions` | Dimensions, sub-dimensions, presets, and which access kinds each needs. |
 | `waffle list cases [--dimensions ...]` | Case templates with their graders and access needs. |
@@ -397,6 +399,35 @@ Journals are in `journals` in the configuration folder and are deleted when the 
 transcripts the run retains, and only the owner can read them (on Windows, the folder's rights apply). API keys and
 header values are never stored: give `--api-key` or `--header` again, or use `--api-key-env` from the start. An option
 that contains a secret is left out too. `--redact-endpoint` applies to the report; the journal needs the endpoint.
+
+## journal
+
+```
+waffle journal list [--older-than <age>]
+waffle journal delete --older-than <age> [--dry-run] [--yes]
+```
+
+A run that is never resumed leaves its journal behind. Waffle does not delete such journals by itself. `list` shows the
+files in the `journals` folder with age, size and model, the oldest first. `delete` removes those last written longer ago
+than the age, after it lists them and asks. When it cannot ask, it needs `--yes`. `--dry-run` only lists them. An age is a
+whole number of days or hours, such as `30d` or `12h`, from `1h` to `3650d`.
+
+```bash
+waffle journal delete --older-than 30d --dry-run
+waffle journal delete --older-than 30d --yes
+```
+
+`delete` keeps, and names with the reason:
+
+- a journal that a run or `waffle resume` has open, on file systems that support file locks,
+- a file whose first line is not the plan of a run,
+- a symbolic link. If the `journals` folder or the configuration folder is itself a link, it deletes nothing and exits
+  with 1,
+- a file that it cannot open for writing.
+
+It looks only at `*.jsonl` files directly in that folder. A journal you placed elsewhere with `--journal` is yours to
+delete. The runner's journals are not included: a [runner](RUNNER.md) keeps them with the run and deletes them when the
+server has confirmed the results.
 
 ## run-profile
 

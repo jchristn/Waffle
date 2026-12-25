@@ -261,6 +261,7 @@ namespace Waffle.Server.Core.Runs
             Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
             if (run.Source == RunSourceEnum.Import) throw Wrong(run, "An imported run cannot be continued.");
             if (!RunStates.Resumable.Contains(run.State)) throw Wrong(run, "Only a paused, incomplete, failed or cancelled run can be continued.");
+            if (run.ContentExpiredUtc != null) throw Wrong(run, "Retention deleted the journal of this run, so continuing would repeat all of it. Start a new run instead.");
             int repeat = run.IncompleteReason == null ? 0 : ServerRunExecutor.TrialsToRepeat(await RunJournalStore.ReadAsync(_Database, run, token).ConfigureAwait(false));
             RunExecutorOption option = await _Router.ChooseAsync(await _Scheduler.WorkAsync(run, token).ConfigureAwait(false), token).ConfigureAwait(false);
             if (await _Database.Runs.TransitionAsync(id, RunStates.Resumable, Start(option), false, token).ConfigureAwait(false) == null) throw Wrong(await ReadAsync(caller, id, token).ConfigureAwait(false), "The run is already on its way.");

@@ -92,12 +92,13 @@ namespace Waffle.Server.Core.Database
         Task<long> DeleteTelemetryAsync(DateTime utc, CancellationToken token = default);
 
         /// <summary>
-        /// Release the captured content of a run and mark it as expired. Its report without conversations stays.
+        /// Release the captured content of a run that ended, with its journal, and mark it as expired. Its report without
+        /// conversations stays.
         /// </summary>
         /// <param name="id">Run.</param>
         /// <param name="utc">Time of the expiry.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>True unless the run was pinned or deleted meanwhile.</returns>
+        /// <returns>True unless the run was pinned, continued or deleted meanwhile.</returns>
         Task<bool> ExpireContentAsync(string id, DateTime utc, CancellationToken token = default);
 
         /// <summary>

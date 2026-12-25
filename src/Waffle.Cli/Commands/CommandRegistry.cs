@@ -19,6 +19,7 @@ namespace Waffle.Cli.Commands
             {
                 new RunCommand(),
                 new ResumeCommand(),
+                new JournalCommand(),
                 new ListCommand(),
                 new CheckCommand(),
                 new PerfCommand(),

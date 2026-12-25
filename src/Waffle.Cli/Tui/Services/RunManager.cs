@@ -259,6 +259,7 @@ namespace Waffle.Cli.Tui.Services
             ISubject? subject = null;
             ISubject? judgeSubject = null;
             FileRunJournal? journal = null;
+            FileStream? held = null;
             List<SubjectJudge> named = new List<SubjectJudge>();
             CancellationToken token = run.Cancellation.Token;
             try
@@ -287,6 +288,7 @@ namespace Waffle.Cli.Tui.Services
                     named.Add(judge);
                     request.Judges[name] = judge;
                 }
+                held = run.ResumeFrom == null ? null : JournalFiles.Hold(run.ResumeFrom);
                 journal = OpenJournal(run, request.SecretValues);
                 if (run.ResumeFrom == null) request.Journal = journal;
 
@@ -336,6 +338,7 @@ namespace Waffle.Cli.Tui.Services
             finally
             {
                 journal?.Dispose();
+                held?.Dispose();
                 foreach (SubjectJudge judge in named) judge.Dispose();
                 judgeSubject?.Dispose();
                 subject?.Dispose();

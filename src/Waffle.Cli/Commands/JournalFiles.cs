@@ -117,6 +117,20 @@ namespace Waffle.Cli.Commands
         }
 
         /// <summary>
+        /// Keep other processes from deleting a journal, from before it is read until the resumed run writes to it.
+        /// </summary>
+        /// <param name="path">Journal. Not blank.</param>
+        /// <returns>An open file to dispose after the run, or null when the file does not exist.</returns>
+        /// <exception cref="ArgumentException">path is blank.</exception>
+        /// <exception cref="IOException">The file is being deleted or cannot be read.</exception>
+        /// <exception cref="UnauthorizedAccessException">The file cannot be read.</exception>
+        public static FileStream? Hold(string path)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(path);
+            return File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete) : null;
+        }
+
+        /// <summary>
         /// Store the arguments of a run in its journal.
         /// </summary>
         /// <param name="env">Environment. Not null.</param>

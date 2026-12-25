@@ -10,10 +10,12 @@ namespace Waffle.Server.Core.Settings
         private int _RequestHistoryDays = 30;
         private int _AuditDays = 365;
         private int _JobDays = 30;
+        private int _PausedRunDays = 0;
         private int _SweepMinutes = 60;
 
         /// <summary>
-        /// Days to keep captured content of runs that are not pinned. Minimum 1, maximum 3650. Default 30.
+        /// Days to keep captured content of runs that are not pinned, with the journal that a run which did not complete is
+        /// continued from. Minimum 1, maximum 3650. Default 30.
         /// </summary>
         public int ContentDays
         {
@@ -55,6 +57,16 @@ namespace Waffle.Server.Core.Settings
         {
             get { return _JobDays; }
             set { _JobDays = Require.Range(value, 1, 3650, "retention.jobDays"); }
+        }
+
+        /// <summary>
+        /// Days after which a run that is still paused, unchanged and not pinned, is cancelled. Its journal and content then
+        /// go like those of other runs that ended. Minimum 0, which never cancels one, maximum 3650. Default 0.
+        /// </summary>
+        public int PausedRunDays
+        {
+            get { return _PausedRunDays; }
+            set { _PausedRunDays = Require.Range(value, 0, 3650, "retention.pausedRunDays"); }
         }
 
         /// <summary>
