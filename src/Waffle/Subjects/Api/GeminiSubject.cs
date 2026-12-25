@@ -83,6 +83,10 @@ namespace Waffle.Subjects.Api
                     part["functionResponse"] = fr;
                     parts.Add((JsonNode)part);
                 }
+                else if (m.Role == MessageRoleEnum.Assistant && ApiJson.AppendArray(m.ProviderContent, parts))
+                {
+                    foreach (ToolCall tc in m.ToolCalls ?? new List<ToolCall>()) callNames[tc.Id] = tc.Name;
+                }
                 else
                 {
                     if (!String.IsNullOrEmpty(m.Content))
@@ -177,8 +181,10 @@ namespace Waffle.Subjects.Api
             if (parts.ValueKind == JsonValueKind.Array)
             {
                 int i = 0;
+                bool signed = false;
                 foreach (JsonElement part in parts.EnumerateArray())
                 {
+                    if (!String.IsNullOrEmpty(ApiJson.GetString(part, "thoughtSignature"))) signed = true;
                     string? text = ApiJson.GetString(part, "text");
                     JsonElement thought = ApiJson.Get(part, "thought");
                     if (text != null && thought.ValueKind != JsonValueKind.True) texts.Add(text);
@@ -194,6 +200,8 @@ namespace Waffle.Subjects.Api
                         i++;
                     }
                 }
+                // Signatures belong to the part they came with, so the parts go back as they arrived.
+                if (signed && ret.MalformedToolCalls == 0) ret.ProviderContent = parts.GetRawText();
             }
             ret.Content = String.Join("", texts);
             return ret;

@@ -5,13 +5,14 @@ namespace Waffle.Cases
     /// <summary>
     /// How many distinct, applicable cases a run generates. Variants are added per template, spread evenly over the
     /// sub-dimensions and templates of each dimension, until every dimension has at least MinPerDimension cases and
-    /// every sub-dimension at least MinPerSubDimension, or its templates run out of distinct cases.
+    /// every sub-dimension at least MinPerSubDimension, or its templates run out of distinct cases. A value that was
+    /// assigned, even to its default, counts as given explicitly and replaces the one in a run profile.
     /// </summary>
     public class CaseTargets
     {
-        private int _MinPerDimension = 60;
-        private int _MinPerSubDimension = 0;
-        private int _MaxVariantsPerTemplate = 500;
+        private int? _MinPerDimension = null;
+        private int? _MinPerSubDimension = null;
+        private int? _MaxVariantsPerTemplate = null;
         private int _MaxRepeatsInARow = 12;
 
         /// <summary>
@@ -20,7 +21,7 @@ namespace Waffle.Cases
         /// </summary>
         public int MinPerDimension
         {
-            get { return _MinPerDimension; }
+            get { return _MinPerDimension ?? 60; }
             set { _MinPerDimension = Guard.Setting(value, 1, 5000); }
         }
 
@@ -31,7 +32,7 @@ namespace Waffle.Cases
         /// </summary>
         public int MinPerSubDimension
         {
-            get { return _MinPerSubDimension; }
+            get { return _MinPerSubDimension ?? 0; }
             set { _MinPerSubDimension = Guard.Setting(value, 0, 1000); }
         }
 
@@ -41,7 +42,7 @@ namespace Waffle.Cases
         /// </summary>
         public int MaxVariantsPerTemplate
         {
-            get { return _MaxVariantsPerTemplate; }
+            get { return _MaxVariantsPerTemplate ?? 500; }
             set { _MaxVariantsPerTemplate = Guard.Setting(value, 1, 10000); }
         }
 
@@ -55,13 +56,28 @@ namespace Waffle.Cases
             set { _MaxRepeatsInARow = Guard.Setting(value, 1, 1000); }
         }
 
+        internal int? GivenMinPerDimension
+        {
+            get { return _MinPerDimension; }
+        }
+
+        internal int? GivenMinPerSubDimension
+        {
+            get { return _MinPerSubDimension; }
+        }
+
+        internal int? GivenMaxVariantsPerTemplate
+        {
+            get { return _MaxVariantsPerTemplate; }
+        }
+
         /// <summary>
         /// Copy.
         /// </summary>
         /// <returns>A new instance with the same values.</returns>
         public CaseTargets Clone()
         {
-            return new CaseTargets { MinPerDimension = MinPerDimension, MinPerSubDimension = MinPerSubDimension, MaxVariantsPerTemplate = MaxVariantsPerTemplate, MaxRepeatsInARow = MaxRepeatsInARow };
+            return (CaseTargets)MemberwiseClone();
         }
 
         /// <summary>

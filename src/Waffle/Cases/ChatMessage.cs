@@ -1,6 +1,8 @@
 namespace Waffle.Cases
 {
+    using System;
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
 
     /// <summary>
     /// One message in a conversation with the subject.
@@ -8,6 +10,7 @@ namespace Waffle.Cases
     public class ChatMessage
     {
         private string _Content = "";
+        private string? _ProviderContent = null;
 
         /// <summary>
         /// Author of the message.
@@ -37,5 +40,17 @@ namespace Waffle.Cases
         /// For a tool message, the tool name.
         /// </summary>
         public string? Name { get; set; }
+
+        /// <summary>
+        /// The assistant message exactly as the provider sent it, as a JSON array, when it holds signed reasoning that
+        /// has to go back with the next request; otherwise null. Not part of transcripts or reports.
+        /// Default null. Blank becomes null.
+        /// </summary>
+        [JsonIgnore]
+        public string? ProviderContent
+        {
+            get { return _ProviderContent; }
+            set { _ProviderContent = String.IsNullOrWhiteSpace(value) ? null : value; }
+        }
     }
 }

@@ -52,5 +52,21 @@ namespace Waffle.Reporting
             get { return _Warnings; }
             set { _Warnings = value ?? new List<string>(); }
         }
+
+        /// <summary>
+        /// Name under which a run profile chose the judge, or null for the run's own judge.
+        /// </summary>
+        public string? Name { get; set; }
+
+        /// <summary>
+        /// A copy that can be changed without changing the judge.
+        /// </summary>
+        /// <returns>New object.</returns>
+        public ReportJudge Copy()
+        {
+            ReportJudge ret = (ReportJudge)MemberwiseClone();
+            ret.Warnings = new List<string>(Warnings);
+            return ret;
+        }
     }
 }

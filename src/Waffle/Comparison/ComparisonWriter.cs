@@ -62,6 +62,12 @@ namespace Waffle.Comparison
                 sb.Append("\n| Sub-dimension | Baseline | Candidate | Delta | 95% interval | Cases | Verdict |\n|---|---|---|---|---|---|---|\n");
                 foreach (DimensionComparison d in comparison.SubDimensions) Row(sb, d);
             }
+            if (comparison.SettingDifferences.Count > 0)
+            {
+                sb.Append("\n| Setting that differs | Where | Baseline | Candidate |\n|---|---|---|---|\n");
+                foreach (SettingDifference d in comparison.SettingDifferences)
+                    sb.Append("| ").Append(d.Setting).Append(" | ").Append(Cell(d.Where())).Append(" | ").Append(Cell(d.Baseline)).Append(" | ").Append(Cell(d.Candidate)).Append(" |\n");
+            }
             sb.Append("\nRESULT: ").Append(comparison.Regression ? "REGRESSION" : "PASS").Append('\n');
             return sb.ToString();
         }
@@ -72,6 +78,11 @@ namespace Waffle.Comparison
             sb.Append("| ").Append(d.Id).Append(" | ").Append(F(d.Baseline)).Append(" | ").Append(F(d.Candidate)).Append(" | ").Append(Signed(d.Delta))
                 .Append(" | ").Append(d.Low == null || d.High == null ? "n/a" : "[" + Signed(d.Low) + ", " + Signed(d.High) + "]")
                 .Append(" | ").Append(d.MatchedCases).Append(" | ").Append(verdict).Append(" |\n");
+        }
+
+        private static string Cell(string? text)
+        {
+            return text == null ? "not set" : text.Replace("|", "\\|", StringComparison.Ordinal).Replace("\u2014", "-").ReplaceLineEndings(" ");
         }
 
         private static string F(double? v)

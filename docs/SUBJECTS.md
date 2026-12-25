@@ -56,7 +56,7 @@ Provider differences:
 
 | Topic | `openai` | `anthropic` | `gemini` |
 |---|---|---|---|
-| `--reasoning-effort` | Sent as `reasoning_effort` as given. | `low`, `medium` and `high` enable extended thinking with a budget of 1024, 4096 and 16000 tokens. Other values send no thinking block. | Not sent. |
+| `--reasoning-effort` | Sent as `reasoning_effort` as given. | Claude 4.6 and later: `low` to `max` are sent as `output_config.effort` with adaptive thinking. Older models: `low`, `medium` and `high` set a thinking budget of 1024, 4096 and 16000 tokens. Other values are not sent, and the model's own default applies. | Not sent. |
 | `max_tokens` when `--max-tokens` is not given | Not sent. | 4096 (Anthropic requires a value). | Not sent. |
 | Model name | Sent as given. | Sent as given. | A leading `models/` is removed before it goes into the URL. |
 

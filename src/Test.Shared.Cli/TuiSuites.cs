@@ -52,6 +52,11 @@ namespace Test.Shared
                         EvalCase("RunsScreenRows", "Runs lists runs; the timer runs only while shown and active", EvaluateScreensTests.RunsScreenRows),
                         EvalCase("RunsScreenKeys", "Runs keys cancel, rerun, remove, open live view and report", EvaluateScreensTests.RunsScreenKeys),
                         EvalCase("LiveRunFollowsHandle", "Live run follows its RunHandle and opens the report", EvaluateScreensTests.LiveRunFollowsHandle),
+                        EvalCase("ResumeInTui", "A canceled run keeps its journal and resumes from the Runs screen with the scores of a whole run", RunResumeTests.ResumeInTui),
+                        EvalCase("ResumeWithCommand", "A run canceled in the TUI resumes with waffle resume", RunResumeTests.ResumeWithCommand),
+                        EvalCase("ResumeRefused", "Complete, active and never started runs cannot be resumed", RunResumeTests.ResumeRefused),
+                        EvalCase("WizardRunProfile", "The wizard uses a run profile and reports a bad one", RunResumeTests.WizardRunProfile),
+                        EvalCase("DraftRunProfile", "A draft with a run profile maps to a request and to run options", RunResumeTests.DraftRunProfile),
                         EvalCase("WizardMultiModel", "Wizard queues one run per model with a shared seed", EvaluateScreensTests.WizardMultiModel),
                         EvalCase("ModelsScreenActions", "Models checks, discovers, marks, adds and deletes", EvaluateScreensTests.ModelsScreenActions),
                         EvalCase("RenderAndFocus", "Evaluate screens render at 120x40 and 80x24 with clean focus", EvaluateScreensTests.RenderAndFocus)

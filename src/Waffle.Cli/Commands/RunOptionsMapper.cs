@@ -8,6 +8,7 @@ namespace Waffle.Cli.Commands
     using Waffle.Catalog;
     using Waffle.Cli.Arguments;
     using Waffle.Cli.Profiles;
+    using Waffle.Configuration;
     using Waffle.Reporting;
     using Waffle.Subjects;
 
@@ -158,14 +159,28 @@ namespace Waffle.Cli.Commands
         /// <exception cref="CliUsageException">Invalid values.</exception>
         public static EvaluationRequest ToRequest(ParsedArguments a, CliSettings? settings)
         {
+            return ToRequest(a, settings, null);
+        }
+
+        /// <summary>
+        /// Build the evaluation request (without subject or judge) for a run profile. With a profile only the options that
+        /// were given are set, so that they alone replace the profile's values; there is no default depth.
+        /// </summary>
+        /// <param name="a">Parsed arguments.</param>
+        /// <param name="settings">CLI settings (default depth), or null.</param>
+        /// <param name="profile">Run profile, or null.</param>
+        /// <returns>Request.</returns>
+        /// <exception cref="CliUsageException">Invalid values.</exception>
+        public static EvaluationRequest ToRequest(ParsedArguments a, CliSettings? settings, RunProfile? profile)
+        {
             ArgumentNullException.ThrowIfNull(a);
             EvaluationRequest r = new EvaluationRequest();
+            r.Profile = profile;
             List<string> dims = a.GetStrings("--dimensions");
-            r.Dimensions = dims.Count > 0 ? dims : new List<string> { "quick" };
+            if (dims.Count > 0) r.Dimensions = dims;
 
-            string depth = a.GetString("--depth") ?? (settings != null ? settings.DefaultDepth : "standard");
-            int depthValue = DepthValue(depth);
-            CaseTargets targets = CaseTargets.ForDepth(depth);
+            string? depth = a.GetString("--depth") ?? (profile != null ? null : settings != null ? settings.DefaultDepth : "standard");
+            CaseTargets targets = depth == null ? new CaseTargets() : CaseTargets.ForDepth(depth);
             int? variants = a.GetInt("--variants");
             int? cases = a.GetInt("--cases");
             int? subCases = a.GetInt("--sub-cases");
@@ -175,7 +190,8 @@ namespace Waffle.Cli.Commands
             if (subCases != null) targets.MinPerSubDimension = subCases.Value;
             r.Variants = variants;
             r.Targets = targets;
-            r.Trials = a.GetInt("--trials") ?? depthValue;
+            if (a.Has("--trials")) r.Trials = a.GetInt("--trials") ?? r.Trials;
+            else if (depth != null) r.Trials = DepthValue(depth);
             r.Seed = a.GetInt("--seed");
 
             r.Sampling = new SamplingSettings
@@ -186,12 +202,34 @@ namespace Waffle.Cli.Commands
                 ReasoningEffort = a.GetString("--reasoning-effort"),
                 Seed = a.GetInt("--seed")
             };
-            switch (a.GetString("--tools") ?? "auto")
+            switch (a.GetString("--tools"))
             {
+                case null: break;
                 case "native": r.ToolMode = ToolModeEnum.Native; break;
                 case "off": r.ToolMode = ToolModeEnum.Off; break;
                 default: r.ToolMode = ToolModeEnum.Auto; break;
             }
+            switch (a.GetString("--streaming"))
+            {
+                case null: break;
+                case "on": r.Streaming = StreamingModeEnum.On; break;
+                case "auto": r.Streaming = StreamingModeEnum.Auto; break;
+                default: r.Streaming = StreamingModeEnum.Off; break;
+            }
+            // --timeout belongs to the subject. A profile's attempt limit would replace it, so with a profile it is a setting too.
+            r.AttemptTimeoutSeconds = a.GetInt("--attempt-timeout") ?? (profile != null ? a.GetInt("--timeout") : null);
+            r.FirstOutputTimeoutSeconds = a.GetInt("--first-output-timeout");
+            r.IdleTimeoutSeconds = a.GetInt("--idle-timeout");
+            r.TrialTimeoutSeconds = a.GetInt("--trial-timeout");
+            r.OnTrialTimeout = a.GetString("--on-trial-timeout");
+            r.RunTimeoutSeconds = a.GetInt("--run-timeout");
+            r.PauseBetweenTrialsMs = a.GetInt("--pause");
+            r.MaxRequests = a.GetLong("--max-requests");
+            r.VotePolicy = a.GetString("--judge-vote-policy");
+            int? votes = a.GetInt("--judge-votes");
+            if (votes != null && votes.Value % 2 == 0) throw new CliUsageException("--judge-votes must be an odd number, got " + votes.Value.ToString(CultureInfo.InvariantCulture) + ".");
+            r.Votes = votes;
+            r.Labels = ParseTags(a.GetStrings("--tag"));
             if (a.Has("--max-context")) r.MaxContextTokens = a.GetInt("--max-context") ?? r.MaxContextTokens;
             if (a.Has("--concurrency")) r.Concurrency = a.GetInt("--concurrency") ?? r.Concurrency;
             r.RequestsPerMinute = a.GetInt("--rpm");
@@ -217,6 +255,25 @@ namespace Waffle.Cli.Commands
             r.Scoring.CapacityThreshold = 0.9;
             ParseFailUnder(a.GetStrings("--fail-under"));
             return r;
+        }
+
+        /// <summary>
+        /// Parse --tag values ("name=value").
+        /// </summary>
+        /// <param name="values">Option values, or null for none.</param>
+        /// <returns>Name to value.</returns>
+        /// <exception cref="CliUsageException">Malformed value, or a name given twice.</exception>
+        public static Dictionary<string, string> ParseTags(List<string>? values)
+        {
+            Dictionary<string, string> ret = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string v in values ?? new List<string>())
+            {
+                int eq = v.IndexOf('=');
+                string name = eq < 0 ? "" : v.Substring(0, eq).Trim();
+                if (name.Length < 1) throw new CliUsageException("--tag must look like name=value, got '" + v + "'.");
+                if (!ret.TryAdd(name, v.Substring(eq + 1).Trim())) throw new CliUsageException("--tag " + name + " was given more than once.");
+            }
+            return ret;
         }
 
         /// <summary>

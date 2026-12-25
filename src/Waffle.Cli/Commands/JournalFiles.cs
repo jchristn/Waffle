@@ -1,0 +1,209 @@
+namespace Waffle.Cli.Commands
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using System.Text.Json;
+    using Waffle.Cli.Arguments;
+    using Waffle.Cli.Profiles;
+    using Waffle.Journaling;
+    using Waffle.Reporting;
+
+    /// <summary>
+    /// The journals the waffle command keeps, and the arguments stored in them so that 'waffle resume' can repeat a run
+    /// from its journal alone. Secret values are never stored. Thread safe (stateless).
+    /// </summary>
+    public static class JournalFiles
+    {
+        /// <summary>
+        /// Name of the journal entry that holds the arguments, as a JSON list.
+        /// </summary>
+        public const string ArgumentsKey = "waffle.arguments";
+
+        /// <summary>
+        /// Name of the journal entry that lists the secret options left out, separated by commas.
+        /// </summary>
+        public const string LeftOutKey = "waffle.leftOut";
+
+        /// <summary>
+        /// Name of the journal entry that holds the model.
+        /// </summary>
+        public const string ModelKey = "waffle.model";
+
+        // Paths in these options are stored in full, so a run can be resumed from any folder.
+        private static readonly string[] _PathOptions = new[] { "--output", "--markdown", "--results-dir", "--suite-dir", "--log-file", "--judge-calibration" };
+        private static readonly string[] _NotStored = new[] { "--journal", "--no-journal", "--dry-run", "--help" };
+
+        /// <summary>
+        /// Folder of the journals kept by default: journals in the configuration folder.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <returns>Full path. The folder may not exist.</returns>
+        public static string Folder(CliEnvironment env)
+        {
+            ArgumentNullException.ThrowIfNull(env);
+            return Path.Combine(env.ResolveConfigDirectory(), "journals");
+        }
+
+        /// <summary>
+        /// A new journal path in the default folder. Creates the folder and checks that it can be written.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <param name="model">Model, for the name.</param>
+        /// <param name="label">Label, for the name, or null.</param>
+        /// <returns>Full path of a file that does not exist.</returns>
+        /// <exception cref="IOException">The folder cannot be written.</exception>
+        /// <exception cref="UnauthorizedAccessException">The folder cannot be written.</exception>
+        public static string NewPath(CliEnvironment env, string model, string? label)
+        {
+            string folder = Folder(env);
+            if (OperatingSystem.IsWindows()) Directory.CreateDirectory(folder);
+            else Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            string id = Guid.NewGuid().ToString("N").Substring(0, 8);
+            string probe = Path.Combine(folder, "." + id + ".tmp");
+            File.WriteAllText(probe, "");
+            File.Delete(probe);
+            return Path.Combine(folder, ReportFileNames.BaseName(DateTime.UtcNow, model ?? "", label) + "-" + id + ".jsonl");
+        }
+
+        /// <summary>
+        /// True for a journal in the default folder. Those are deleted once their run is complete.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <param name="path">Journal path. Not null.</param>
+        /// <returns>True in the default folder.</returns>
+        public static bool IsDefault(CliEnvironment env, string path)
+        {
+            ArgumentNullException.ThrowIfNull(path);
+            return String.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetFullPath(Folder(env)), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Journals in the default folder, oldest name first.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <returns>Full paths.</returns>
+        public static List<string> List(CliEnvironment env)
+        {
+            string folder = Folder(env);
+            return Directory.Exists(folder) ? Directory.GetFiles(folder, "*.jsonl").OrderBy(f => f, StringComparer.Ordinal).ToList() : new List<string>();
+        }
+
+        /// <summary>
+        /// Find a journal by path, or by its name in the default folder.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <param name="value">Path or name. Not blank.</param>
+        /// <returns>Full path. The file may not exist.</returns>
+        public static string Find(CliEnvironment env, string value)
+        {
+            ArgumentNullException.ThrowIfNull(env);
+            ArgumentException.ThrowIfNullOrWhiteSpace(value);
+            string path = env.ResolvePath(value);
+            if (File.Exists(path)) return path;
+            foreach (string name in new[] { value, value + ".jsonl" })
+            {
+                string kept = Path.Combine(Folder(env), Path.GetFileName(name));
+                if (File.Exists(kept)) return kept;
+            }
+            return path;
+        }
+
+        /// <summary>
+        /// Store the arguments of a run in its journal.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <param name="journal">Journal, before the run starts. Not null.</param>
+        /// <param name="a">Arguments of the run. Not null.</param>
+        /// <param name="model">Model.</param>
+        /// <param name="secrets">Secret values. An option that contains one is left out.</param>
+        /// <param name="settled">Options whose value this machine or the settings decided, stored unless they were given.</param>
+        public static void Store(CliEnvironment env, FileRunJournal journal, ParsedArguments a, string model, IEnumerable<string> secrets, IEnumerable<KeyValuePair<string, string>> settled)
+        {
+            ArgumentNullException.ThrowIfNull(env);
+            ArgumentNullException.ThrowIfNull(journal);
+            ArgumentNullException.ThrowIfNull(a);
+            ArgumentNullException.ThrowIfNull(settled);
+            List<string> values = (secrets ?? new List<string>()).Where(s => !String.IsNullOrEmpty(s)).ToList();
+            List<string> args = new List<string>();
+            List<string> leftOut = new List<string>();
+            foreach (OptionDefinition o in OptionTables.Run().Where(x => a.Has(x.Name) && !_NotStored.Contains(x.Name, StringComparer.Ordinal)))
+            {
+                List<string> given = a.GetStrings(o.Name);
+                if (o.Secret || given.Any(v => values.Any(s => v.Contains(s, StringComparison.Ordinal))))
+                {
+                    leftOut.Add(o.Name);
+                    continue;
+                }
+                if (o.Kind == OptionKindEnum.Flag) args.Add(o.Name);
+                else args.AddRange(given.Select(v => o.Name + "=" + FullPath(env, o.Name, v)));
+            }
+            args.AddRange(settled.Where(s => !a.Has(s.Key)).Select(s => s.Key + "=" + s.Value));
+            journal.HostData[ArgumentsKey] = JsonSerializer.Serialize(args, CliJsonContext.Default.ListString);
+            if (leftOut.Count > 0) journal.HostData[LeftOutKey] = String.Join(",", leftOut);
+            string name = model ?? "";
+            foreach (string s in values) name = name.Replace(s, "***", StringComparison.Ordinal);
+            journal.HostData[ModelKey] = name;
+        }
+
+        /// <summary>
+        /// The arguments to resume a run with: the stored ones, with each option given now in place of the stored one.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <param name="path">Journal path, for messages.</param>
+        /// <param name="plan">Plan of the journal. Not null.</param>
+        /// <param name="now">Arguments given to resume. Not null.</param>
+        /// <returns>Arguments for the run command.</returns>
+        /// <exception cref="CliUsageException">The journal has no arguments, or a secret must be given again.</exception>
+        public static ParsedArguments Restore(CliEnvironment env, string path, RunJournalPlan plan, ParsedArguments now)
+        {
+            ArgumentNullException.ThrowIfNull(env);
+            ArgumentNullException.ThrowIfNull(plan);
+            ArgumentNullException.ThrowIfNull(now);
+            string? json;
+            if (!plan.HostData.TryGetValue(ArgumentsKey, out json))
+                throw new CliUsageException("The journal " + path + " was not written by the waffle command, so its options are unknown. Resume it with the program that started it.");
+            List<string> args;
+            try
+            {
+                args = JsonSerializer.Deserialize(json, CliJsonContext.Default.ListString) ?? new List<string>();
+            }
+            catch (JsonException e)
+            {
+                throw new CliUsageException("The options stored in the journal " + path + " cannot be read: " + e.Message);
+            }
+            HashSet<string> replaced = new HashSet<string>(now.Given, StringComparer.Ordinal);
+            if (replaced.Contains("--api-key") || replaced.Contains("--api-key-env"))
+            {
+                replaced.Add("--api-key");
+                replaced.Add("--api-key-env");
+            }
+            string? leftOut;
+            if (plan.HostData.TryGetValue(LeftOutKey, out leftOut))
+            {
+                List<string> missing = leftOut.Split(',').Where(o => !replaced.Contains(o) && !(o == "--api-key" && !String.IsNullOrEmpty(env.GetEnvironmentVariable("WAFFLE_API_KEY")))).ToList();
+                if (missing.Count > 0)
+                    throw new CliUsageException("The run was started with " + String.Join(" and ", missing) + ". Secret values are not kept in journals, so give " + (missing.Count == 1 ? "it" : "them") + " again.");
+            }
+            List<OptionDefinition> table = OptionTables.Run();
+            ParsedArguments stored = ArgumentParser.Parse(args, table, 0);
+            List<string> merged = new List<string>();
+            foreach (OptionDefinition o in table)
+            {
+                ParsedArguments from = replaced.Contains(o.Name) ? now : stored;
+                if (!from.Has(o.Name)) continue;
+                if (o.Kind == OptionKindEnum.Flag) merged.Add(o.Name);
+                else merged.AddRange(from.GetStrings(o.Name).Select(v => o.Name + "=" + v));
+            }
+            return ArgumentParser.Parse(merged, table, 0);
+        }
+
+        private static string FullPath(CliEnvironment env, string option, string value)
+        {
+            if (option == "--run-profile") return RunProfileFiles.FindFile(env, value) ?? value;
+            if (value.Length < 1 || value == "-" || !_PathOptions.Contains(option, StringComparer.Ordinal)) return value;
+            return env.ResolvePath(value);
+        }
+    }
+}

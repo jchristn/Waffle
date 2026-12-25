@@ -14,6 +14,7 @@ namespace Test.Shared.Core
     public static class SourceGuardTests
     {
         private const string _Suite = "SourceGuards";
+        private static readonly string[] _Libraries = new string[] { "Waffle", "Waffle.Runner", "Waffle.Server.Core", "Waffle.Server" };
 
         /// <summary>
         /// The suite.
@@ -31,9 +32,10 @@ namespace Test.Shared.Core
                     Scan(root!, "*.cs", (file, line, text) => v.IsMatch(StripStrings(text)) ? "var" : null);
                     return Task.CompletedTask;
                 }, null, skip),
-                new TestCaseDescriptor(_Suite, "NoConsoleInLibrary", "No Console calls in src/Waffle", ct =>
+                new TestCaseDescriptor(_Suite, "NoConsoleInLibrary", "No Console calls in the libraries", ct =>
                 {
-                    Scan(Path.Combine(root!, "src", "Waffle"), "*.cs", (file, line, text) => text.Contains("Console.", StringComparison.Ordinal) && !text.TrimStart().StartsWith("///", StringComparison.Ordinal) ? "Console" : null);
+                    // Only the entry point of a program may name the console; it hands it on as a writer.
+                    foreach (string library in _Libraries) Scan(Path.Combine(root!, "src", library), "*.cs", (file, line, text) => Path.GetFileName(file) != "Program.cs" && text.Contains("Console.", StringComparison.Ordinal) && !text.TrimStart().StartsWith("///", StringComparison.Ordinal) ? "Console" : null);
                     return Task.CompletedTask;
                 }, null, skip),
                 new TestCaseDescriptor(_Suite, "NoEmDash", "No U+2014 in any tracked text file", ct =>
@@ -72,11 +74,20 @@ namespace Test.Shared.Core
                     if (bad.Count > 0) throw new InvalidOperationException("Usings outside the namespace: " + String.Join(", ", bad.Take(20)));
                     return Task.CompletedTask;
                 }, null, skip),
-                new TestCaseDescriptor(_Suite, "GuardedProperties", "Every property in src/Waffle and the server checks for null and range", ct =>
+                new TestCaseDescriptor(_Suite, "GuardedProperties", "Every property in the libraries checks for null and range", ct =>
                 {
-                    List<string> found = new string[] { "Waffle", "Waffle.Server.Core", "Waffle.Server" }.Select(p => Path.Combine(root!, "src", p)).Where(Directory.Exists)
-                        .SelectMany(UnguardedProperties).OrderBy(f => f, StringComparer.Ordinal).ToList();
+                    List<string> found = _Libraries.SelectMany(l => UnguardedProperties(Path.Combine(root!, "src", l)).Select(f => l + "/" + f)).OrderBy(f => f, StringComparer.Ordinal).ToList();
                     if (found.Count > 0) throw new InvalidOperationException("Use a backing field with a null, range or clamp check (Guard): " + String.Join(", ", found.Take(20)));
+                    return Task.CompletedTask;
+                }, null, skip),
+                new TestCaseDescriptor(_Suite, "TelemetryIsWriteOnly", "Generation, grading and scoring never refer to telemetry", ct =>
+                {
+                    // The strings show that the search finds each way to refer to it.
+                    foreach (string s in new string[] { "using Waffle.Telemetry;", "Waffle.Telemetry.TelemetryScope.Current", "Telemetry.TelemetryScope x", "TelemetryRecorder r;", "TraceReader.Open(p)" })
+                        if (!RefersToTelemetry(s)) throw new InvalidOperationException("The search does not find: " + s);
+                    if (RefersToTelemetry("// Telemetry is recorded elsewhere.")) throw new InvalidOperationException("The search finds comments.");
+                    foreach (string folder in new string[] { "Cases", "Catalog", "Comparison", "Generators", "Graders", "Hashing", "Scoring", "Suites" })
+                        Scan(Path.Combine(root!, "src", "Waffle", folder), "*.cs", (file, line, text) => RefersToTelemetry(text) ? "telemetry in " + folder : null);
                     return Task.CompletedTask;
                 }, null, skip),
                 new TestCaseDescriptor(_Suite, "NoGetHashCodeForSeeds", "Generators and hashing never use string.GetHashCode", ct =>
@@ -85,6 +96,11 @@ namespace Test.Shared.Core
                     return Task.CompletedTask;
                 }, null, skip)
             });
+        }
+
+        private static bool RefersToTelemetry(string line)
+        {
+            return Regex.IsMatch(StripStrings(line), @"\bTelemetry\w*\.|\.Telemetry\b|\bTelemetry[A-Z]\w*|\w+Telemetry\b|\bTrace(Reader|Summary|Filter|Validator|Summarizer)\b|\bWaffleDiagnostics\b", RegexOptions.CultureInvariant);
         }
 
         private static HashSet<string> UnguardedProperties(string dir)
@@ -137,7 +153,7 @@ namespace Test.Shared.Core
                 {
                     string rel = Path.GetRelativePath(root, f).Replace('\\', '/');
                     return !rel.Contains("/bin/", StringComparison.Ordinal) && !rel.Contains("/obj/", StringComparison.Ordinal)
-                        && !rel.StartsWith(".git/", StringComparison.Ordinal) && !rel.StartsWith("results/", StringComparison.Ordinal) && !rel.StartsWith(".run/", StringComparison.Ordinal);
+                        && !rel.StartsWith(".git/", StringComparison.Ordinal) && !rel.StartsWith(".claude/", StringComparison.Ordinal) && !rel.Contains("node_modules/", StringComparison.Ordinal) && !rel.StartsWith("results/", StringComparison.Ordinal) && !rel.StartsWith(".run/", StringComparison.Ordinal);
                 });
         }
 

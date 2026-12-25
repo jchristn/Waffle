@@ -1,12 +1,15 @@
 namespace Waffle.Execution
 {
     using System;
+    using System.Diagnostics;
     using System.Linq;
+    using System.Runtime.ExceptionServices;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Hashing;
+    using Waffle.Hosting;
     using Waffle.Subjects;
 
     /// <summary>
@@ -100,54 +103,40 @@ namespace Waffle.Execution
         /// <returns>Response.</returns>
         /// <exception cref="SubjectException">The request failed after its retries or with a non-transient error.</exception>
         /// <exception cref="OperationCanceledException">Canceled.</exception>
-        public async Task<SubjectResponse> SendAsync(SubjectRequest request, TrialCounters counters, CancellationToken token)
+        public Task<SubjectResponse> SendAsync(SubjectRequest request, TrialCounters counters, CancellationToken token)
+        {
+            return SendAsync(request, counters, null, token);
+        }
+
+        /// <summary>
+        /// Send a request with retries under a policy.
+        /// </summary>
+        /// <param name="request">Request. Not null.</param>
+        /// <param name="counters">Trial counters to update. Not null.</param>
+        /// <param name="policy">Retries, time limits and pacing, or null for the gateway's own.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Response.</returns>
+        /// <exception cref="SubjectException">The request failed after its retries or with a non-transient error.</exception>
+        /// <exception cref="OperationCanceledException">Canceled, or the request limit is used up.</exception>
+        public Task<SubjectResponse> SendAsync(SubjectRequest request, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(counters);
-            int attempt = 0;
-            while (true)
+            return AttemptAsync(t => _Subject.SendAsync(request, t), (response, m) =>
             {
-                token.ThrowIfCancellationRequested();
-                await _Limiter.WaitAsync(token).ConfigureAwait(false);
-                counters.Requests++;
-                try
+                m.Exchange = response.Exchange;
+                m.FinishReason = response.FinishReason;
+                m.ServedModel = response.ServedModel;
+                if (response.Usage != null)
                 {
-                    SubjectResponse response = await _Subject.SendAsync(request, token).ConfigureAwait(false);
-                    long input;
-                    long output;
-                    if (response.Usage != null)
-                    {
-                        input = response.Usage.InputTokens;
-                        output = response.Usage.OutputTokens;
-                    }
-                    else
-                    {
-                        input = EstimateTokens(request);
-                        output = EstimateTokens(response.Content) + response.ToolCalls.Sum(c => EstimateTokens(c.ArgumentsJson) + 4);
-                        counters.Estimated = true;
-                        Interlocked.Exchange(ref _TokensEstimated, 1);
-                    }
-                    counters.InputTokens += input;
-                    counters.OutputTokens += output;
-                    if (_Budget.Add(input, output)) OnBudgetExceeded?.Invoke();
-                    if (!String.IsNullOrEmpty(response.ServedModel))
-                    {
-                        lock (_Lock)
-                        {
-                            if (_ServedModel == null) _ServedModel = response.ServedModel;
-                        }
-                    }
-                    return response;
+                    m.InputTokens = response.Usage.InputTokens;
+                    m.OutputTokens = response.Usage.OutputTokens;
+                    return;
                 }
-                catch (SubjectException ex) when (ex.IsTransient && attempt < _MaxRetries && !token.IsCancellationRequested)
-                {
-                    attempt++;
-                    counters.Retries++;
-                    TimeSpan delay = BackoffDelay(attempt, ex.RetryAfter);
-                    OnRetry?.Invoke("retry " + attempt + " of " + _MaxRetries + " after " + ex.Message);
-                    if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
-                }
-            }
+                m.InputTokens = EstimateTokens(request);
+                m.OutputTokens = EstimateTokens(response.Content) + response.ToolCalls.Sum(c => EstimateTokens(c.ArgumentsJson) + 4);
+                m.TokensEstimated = true;
+            }, counters, policy, token);
         }
 
         /// <summary>
@@ -159,55 +148,40 @@ namespace Waffle.Execution
         /// <param name="token">Cancellation token.</param>
         /// <returns>Episode result.</returns>
         /// <exception cref="SubjectException">The episode failed.</exception>
-        public async Task<EpisodeResult> RunEpisodeAsync(IEpisodeSubject subject, EpisodeRequest request, TrialCounters counters, CancellationToken token)
+        public Task<EpisodeResult> RunEpisodeAsync(IEpisodeSubject subject, EpisodeRequest request, TrialCounters counters, CancellationToken token)
+        {
+            return RunEpisodeAsync(subject, request, counters, null, token);
+        }
+
+        /// <summary>
+        /// Run a harness episode with retries under a policy.
+        /// </summary>
+        /// <param name="subject">Episode subject. Not null.</param>
+        /// <param name="request">Episode request. Not null.</param>
+        /// <param name="counters">Trial counters. Not null.</param>
+        /// <param name="policy">Retries, time limits and pacing, or null for the gateway's own.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Episode result.</returns>
+        /// <exception cref="SubjectException">The episode failed.</exception>
+        /// <exception cref="OperationCanceledException">Canceled, or the request limit is used up.</exception>
+        public Task<EpisodeResult> RunEpisodeAsync(IEpisodeSubject subject, EpisodeRequest request, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(subject);
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(counters);
-            int attempt = 0;
-            while (true)
+            return AttemptAsync(t => subject.RunEpisodeAsync(request, t), (result, m) =>
             {
-                token.ThrowIfCancellationRequested();
-                await _Limiter.WaitAsync(token).ConfigureAwait(false);
-                counters.Requests++;
-                try
+                m.ServedModel = result.ServedModel;
+                if (result.Usage != null)
                 {
-                    EpisodeResult result = await subject.RunEpisodeAsync(request, token).ConfigureAwait(false);
-                    long input;
-                    long output;
-                    if (result.Usage != null)
-                    {
-                        input = result.Usage.InputTokens;
-                        output = result.Usage.OutputTokens;
-                    }
-                    else
-                    {
-                        input = EstimateTokens(request.Prompt) + EstimateTokens(request.System);
-                        output = EstimateTokens(result.FinalMessage);
-                        counters.Estimated = true;
-                        Interlocked.Exchange(ref _TokensEstimated, 1);
-                    }
-                    counters.InputTokens += input;
-                    counters.OutputTokens += output;
-                    if (_Budget.Add(input, output)) OnBudgetExceeded?.Invoke();
-                    if (!String.IsNullOrEmpty(result.ServedModel))
-                    {
-                        lock (_Lock)
-                        {
-                            if (_ServedModel == null) _ServedModel = result.ServedModel;
-                        }
-                    }
-                    return result;
+                    m.InputTokens = result.Usage.InputTokens;
+                    m.OutputTokens = result.Usage.OutputTokens;
+                    return;
                 }
-                catch (SubjectException ex) when (ex.IsTransient && attempt < _MaxRetries && !token.IsCancellationRequested)
-                {
-                    attempt++;
-                    counters.Retries++;
-                    OnRetry?.Invoke("retry " + attempt + " of " + _MaxRetries + " after " + ex.Message);
-                    TimeSpan delay = BackoffDelay(attempt, ex.RetryAfter);
-                    if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
-                }
-            }
+                m.InputTokens = EstimateTokens(request.Prompt) + EstimateTokens(request.System);
+                m.OutputTokens = EstimateTokens(result.FinalMessage);
+                m.TokensEstimated = true;
+            }, counters, policy, token);
         }
 
         /// <summary>
@@ -238,11 +212,110 @@ namespace Waffle.Execution
             return n;
         }
 
-        private TimeSpan BackoffDelay(int attempt, TimeSpan? retryAfter)
+        private async Task<T> AttemptAsync<T>(Func<CancellationToken, Task<T>> send, Action<T, AttemptMeasurement> read, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
+        {
+            int maxRetries = policy?.MaxRetries ?? _MaxRetries;
+            int attempt = 0;
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                AttemptMeasurement m = new AttemptMeasurement { Purpose = RequestPurposeEnum.Subject, Session = counters.Session, Turn = counters.Turn, Round = counters.Round, Number = attempt + 1 };
+                SubjectException? failure = null;
+                T? result = default;
+                using (IDisposable? place = await AdmitAsync(m, counters, policy, token).ConfigureAwait(false))
+                {
+                    if (!_Budget.TryRequest())
+                    {
+                        OnBudgetExceeded?.Invoke();
+                        throw new OperationCanceledException("The request limit is used up.");
+                    }
+                    counters.Requests++;
+                    m.StartedUtc = DateTime.UtcNow;
+                    long start = Stopwatch.GetTimestamp();
+                    try
+                    {
+                        result = await AttemptLimit.RunAsync(send, _Subject.Capabilities, policy?.AttemptTimeoutSeconds, token).ConfigureAwait(false);
+                        read(result, m);
+                    }
+                    catch (SubjectException ex)
+                    {
+                        failure = ex;
+                        m.Error = ex.Message;
+                        m.Failure = ex.Failure;
+                        m.Exchange = ex.Exchange;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        m.Canceled = true;
+                        m.Error = "canceled";
+                    }
+                    m.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                }
+                if (m.Canceled)
+                {
+                    await counters.RecordAsync(m).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    throw new OperationCanceledException("The subject canceled the request.");
+                }
+                if (failure == null)
+                {
+                    counters.InputTokens += m.InputTokens;
+                    counters.OutputTokens += m.OutputTokens;
+                    if (m.TokensEstimated)
+                    {
+                        counters.Estimated = true;
+                        Interlocked.Exchange(ref _TokensEstimated, 1);
+                    }
+                    if (!String.IsNullOrEmpty(m.ServedModel)) NoteServedModel(m.ServedModel);
+                    await counters.RecordAsync(m).ConfigureAwait(false);
+                    if (_Budget.Add(m.InputTokens, m.OutputTokens)) OnBudgetExceeded?.Invoke();
+                    return result!;
+                }
+                if (!failure.IsTransient || attempt >= maxRetries || token.IsCancellationRequested)
+                {
+                    await counters.RecordAsync(m).ConfigureAwait(false);
+                    ExceptionDispatchInfo.Throw(failure);
+                }
+                attempt++;
+                counters.Retries++;
+                TimeSpan delay = BackoffDelay(attempt, policy?.RetryBaseDelayMs ?? _BaseDelayMs, failure.RetryAfter);
+                m.RetryDelayMs = delay.TotalMilliseconds;
+                await counters.RecordAsync(m).ConfigureAwait(false);
+                OnRetry?.Invoke("retry " + attempt + " of " + maxRetries + " after " + failure.Message);
+                if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<IDisposable?> AdmitAsync(AttemptMeasurement m, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
+        {
+            counters.Clock?.Pause();
+            try
+            {
+                if (policy?.Pacer != null) return await policy.Pacer.AdmitAsync(m, token).ConfigureAwait(false);
+                await _Limiter.WaitAsync(token).ConfigureAwait(false);
+                return null;
+            }
+            finally
+            {
+                counters.Clock?.Resume();
+            }
+        }
+
+        internal void NoteServedModel(string model)
+        {
+            lock (_Lock) _ServedModel ??= model;
+        }
+
+        internal void NoteEstimated()
+        {
+            Interlocked.Exchange(ref _TokensEstimated, 1);
+        }
+
+        private TimeSpan BackoffDelay(int attempt, int baseDelayMs, TimeSpan? retryAfter)
         {
             if (retryAfter != null && retryAfter.Value > TimeSpan.Zero) return retryAfter.Value > TimeSpan.FromMinutes(2) ? TimeSpan.FromMinutes(2) : retryAfter.Value;
-            if (_BaseDelayMs == 0) return TimeSpan.Zero;
-            double exp = _BaseDelayMs * Math.Pow(2, attempt - 1);
+            if (baseDelayMs == 0) return TimeSpan.Zero;
+            double exp = baseDelayMs * Math.Pow(2, attempt - 1);
             double jitter;
             lock (_Lock) jitter = _Jitter.NextDouble();
             double ms = Math.Min(exp * (0.5 + jitter), 60000);

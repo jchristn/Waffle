@@ -1,0 +1,295 @@
+namespace Waffle.Runner.Policy
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Net;
+    using Waffle.Exceptions;
+    using Waffle.Runner.Execution;
+    using Waffle.Runner.Protocol;
+    using Waffle.Runner.Security;
+    using Waffle.Subjects;
+
+    /// <summary>
+    /// Applies one version of the policy to requests of the server. Everything the server cannot choose (paths, arguments,
+    /// variables) comes from the policy. Thread safe while the policy is not changed.
+    /// </summary>
+    public class RunnerPolicyChecker
+    {
+        private readonly RunnerPolicy _Policy;
+        private readonly RunnerEnvironment _Environment;
+
+        /// <summary>
+        /// Instantiate.
+        /// </summary>
+        /// <param name="policy">Policy. Not null.</param>
+        /// <param name="environment">Key lookup. Not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public RunnerPolicyChecker(RunnerPolicy policy, RunnerEnvironment environment)
+        {
+            _Policy = RunnerGuard.NotNull(policy, nameof(policy));
+            _Environment = RunnerGuard.NotNull(environment, nameof(environment));
+        }
+
+        /// <summary>
+        /// What the runner can do: the abilities of the executor, less what the policy denies.
+        /// </summary>
+        /// <param name="executor">Abilities of the executor. Not null.</param>
+        /// <returns>Capability flags.</returns>
+        /// <exception cref="ArgumentNullException">Executor is null.</exception>
+        public List<string> Capabilities(IEnumerable<string> executor)
+        {
+            ArgumentNullException.ThrowIfNull(executor);
+            return executor.Where(c => c switch
+            {
+                RunnerCapabilities.Api => _Policy.Endpoints.Count > 0,
+                RunnerCapabilities.Judge => _Policy.Endpoints.Count > 0,
+                RunnerCapabilities.Harness => _Policy.Harnesses.Count > 0,
+                RunnerCapabilities.Command => _Policy.Commands.Count > 0,
+                RunnerCapabilities.Packs => _Policy.Packs.Count > 0,
+                _ => true
+            }).ToList();
+        }
+
+        /// <summary>
+        /// The limits for an offer: what the server asks for, lowered to what the owner allows.
+        /// </summary>
+        /// <param name="offer">Offer. Not null.</param>
+        /// <returns>Limits.</returns>
+        /// <exception cref="ArgumentNullException">Offer is null.</exception>
+        public RunnerRunLimits Limits(RunnerRunOffer offer)
+        {
+            ArgumentNullException.ThrowIfNull(offer);
+            return new RunnerRunLimits
+            {
+                Concurrency = Math.Min(offer.Settings.Concurrency ?? 4, _Policy.MaxConcurrency),
+                MaxRunMinutes = _Policy.MaxRunMinutes,
+                TelemetryLevel = (RunnerTelemetryLevelEnum)Math.Min((int)offer.TelemetryLevel, (int)_Policy.MaxTelemetryLevel)
+            };
+        }
+
+        /// <summary>
+        /// Check everything an offer asks for.
+        /// </summary>
+        /// <param name="offer">Offer. Not null.</param>
+        /// <param name="executor">Abilities of the executor. Not null.</param>
+        /// <returns>Decision.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public RunnerDecision CheckOffer(RunnerRunOffer offer, IReadOnlyCollection<string> executor)
+        {
+            ArgumentNullException.ThrowIfNull(offer);
+            ArgumentNullException.ThrowIfNull(executor);
+            RunnerDecision subject = Resolve(offer.Subject).Decision;
+            if (!subject.Allowed) return subject;
+            if (offer.Judge != null)
+            {
+                RunnerDecision judge = Resolve(offer.Judge.Subject).Decision;
+                if (!judge.Allowed) return judge;
+            }
+            foreach (RunnerPackRef pack in offer.Packs)
+            {
+                RunnerDecision allowed = CheckPack(pack);
+                if (!allowed.Allowed) return allowed;
+            }
+            string access = offer.Subject.Access == RunnerAccessEnum.Api ? RunnerCapabilities.Api : offer.Subject.Access == RunnerAccessEnum.Harness ? RunnerCapabilities.Harness : RunnerCapabilities.Command;
+            List<string> needed = new List<string> { access };
+            if (offer.Judge != null) needed.Add(RunnerCapabilities.Judge);
+            if (offer.Packs.Count > 0) needed.Add(RunnerCapabilities.Packs);
+            if (offer.Profile != null) needed.Add(RunnerCapabilities.Profiles);
+            if (offer.Settings.Suites.Count > 0) needed.Add(RunnerCapabilities.Suites);
+            string? missing = needed.FirstOrDefault(n => !executor.Contains(n, StringComparer.Ordinal));
+            if (missing != null) return RunnerDecision.Refuse(RunnerErrorCodes.Unsupported, "This runner does not support '" + missing + "'.");
+            try
+            {
+                RunnerRequestMapper.ToRequest(offer.Settings);
+            }
+            catch (Exception ex) when (ex is WaffleConfigurationException || ex is ArgumentException)
+            {
+                return RunnerDecision.Refuse(RunnerErrorCodes.InvalidConfiguration, ex.Message);
+            }
+            return RunnerDecision.Allow;
+        }
+
+        /// <summary>
+        /// Check a pack: it must be approved, and the folder must still have the approved content.
+        /// </summary>
+        /// <param name="pack">Pack. Not null.</param>
+        /// <returns>Decision.</returns>
+        /// <exception cref="ArgumentNullException">Pack is null.</exception>
+        public RunnerDecision CheckPack(RunnerPackRef pack)
+        {
+            ArgumentNullException.ThrowIfNull(pack);
+            RunnerPackRule? rule = _Policy.FindPack(pack.Sha256);
+            if (rule == null) return RunnerDecision.Refuse(RunnerErrorCodes.PackNotAllowed, "Pack '" + pack.Name + "' with this content is not approved on this runner.", "waffle runner allow pack <folder>");
+            string actual;
+            try
+            {
+                actual = RunnerPackHash.Compute(rule.Path);
+            }
+            catch (Exception ex) when (ex is WaffleConfigurationException || ex is System.IO.IOException || ex is UnauthorizedAccessException)
+            {
+                return RunnerDecision.Refuse(RunnerErrorCodes.PackChanged, "The approved pack '" + rule.Name + "' cannot be read.", "waffle runner allow pack <folder>");
+            }
+            if (!String.Equals(actual, rule.Sha256, StringComparison.Ordinal))
+                return RunnerDecision.Refuse(RunnerErrorCodes.PackChanged, "The approved pack '" + rule.Name + "' changed since it was approved.", "waffle runner allow pack <folder>");
+            return RunnerDecision.Allow;
+        }
+
+        /// <summary>
+        /// Check a subject and build its specification from the policy.
+        /// </summary>
+        /// <param name="subject">Subject of the server. Not null.</param>
+        /// <returns>Decision and specification.</returns>
+        /// <exception cref="ArgumentNullException">Subject is null.</exception>
+        public RunnerResolvedSubject Resolve(RunnerSubject subject)
+        {
+            ArgumentNullException.ThrowIfNull(subject);
+            switch (subject.Access)
+            {
+                case RunnerAccessEnum.Harness: return Harness(subject);
+                case RunnerAccessEnum.Command: return Command(subject);
+                default: return Api(subject);
+            }
+        }
+
+        private static RunnerResolvedSubject Refused(string code, string reason, string? remedy)
+        {
+            return new RunnerResolvedSubject(RunnerDecision.Refuse(code, reason, remedy), null);
+        }
+
+        private static string Argument(string value, string placeholder)
+        {
+            // The text came from the server and may be pasted into a shell, so only harmless characters are repeated.
+            return value.All(c => Char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_' || c == '.' || c == ':') && !value.StartsWith('-') ? value : placeholder;
+        }
+
+        private RunnerResolvedSubject Harness(RunnerSubject subject)
+        {
+            string name = subject.Harness ?? "";
+            RunnerHarnessRule? rule = _Policy.FindHarness(name);
+            if (rule == null) return Refused(RunnerErrorCodes.HarnessNotAllowed, "Harness '" + name + "' is not allowed on this runner.", "waffle runner allow harness " + Argument(name, "<name>"));
+            string model = subject.Model ?? "";
+            if (model.StartsWith('-')) return Refused(RunnerErrorCodes.InvalidConfiguration, "A model name must not start with a dash.", null);
+            foreach (string pair in rule.Environment)
+            {
+                string variable = pair.Substring(pair.IndexOf('=') + 1).Trim();
+                RunnerDecision value = HasValue(variable, "The variable " + variable + " for harness '" + rule.Name + "' has no value on this runner.");
+                if (!value.Allowed) return new RunnerResolvedSubject(value, null);
+            }
+            return new RunnerResolvedSubject(RunnerDecision.Allow, new SubjectSpec
+            {
+                Access = "harness",
+                Harness = rule.Name,
+                HarnessPath = rule.ExecutablePath,
+                HarnessArgs = new List<string>(rule.Arguments),
+                HarnessConfigDir = rule.ConfigDirectory,
+                HarnessEnv = new List<string>(rule.Environment),
+                HarnessCleanEnv = rule.CleanEnvironment,
+                Model = model,
+                TimeoutSeconds = subject.TimeoutSeconds,
+                EpisodeTimeoutSeconds = subject.EpisodeTimeoutSeconds
+            });
+        }
+
+        private RunnerResolvedSubject Command(RunnerSubject subject)
+        {
+            string name = subject.Command ?? "";
+            RunnerCommandRule? rule = _Policy.FindCommand(name);
+            if (rule == null) return Refused(RunnerErrorCodes.CommandNotAllowed, "No command '" + name + "' is defined on this runner.", "waffle runner allow command " + Argument(name, "<name>") + " --command <file>");
+            return new RunnerResolvedSubject(RunnerDecision.Allow, new SubjectSpec
+            {
+                Access = "command",
+                Command = rule.Executable,
+                CommandArgs = new List<string>(rule.Arguments),
+                CommandInput = rule.Input,
+                CommandOutput = rule.Output,
+                CommandOutputPath = rule.OutputPath,
+                Model = rule.Name,
+                TimeoutSeconds = subject.TimeoutSeconds
+            });
+        }
+
+        private RunnerResolvedSubject Api(RunnerSubject subject)
+        {
+            SubjectSpec spec = new SubjectSpec
+            {
+                Access = "api",
+                Provider = subject.Provider,
+                Endpoint = subject.Endpoint,
+                Model = subject.Model ?? "",
+                Auth = subject.Auth,
+                AuthHeader = subject.AuthHeader,
+                TimeoutSeconds = subject.TimeoutSeconds,
+                EnableTools = subject.EnableTools
+            };
+            Uri endpoint;
+            try
+            {
+                // The subject knows the provider's default address.
+                using (ISubject probe = SubjectFactory.Create(new SubjectSpec { Provider = spec.Provider, Endpoint = spec.Endpoint, Model = "x", Auth = "none" }, n => null, null).Subject!)
+                    endpoint = new Uri(probe.Info.Endpoint!, UriKind.Absolute);
+            }
+            catch (Exception ex) when (ex is WaffleConfigurationException || ex is UriFormatException || ex is ArgumentNullException)
+            {
+                return Refused(RunnerErrorCodes.InvalidConfiguration, "The endpoint is not an absolute http or https URL.", null);
+            }
+            // The subject removes credentials from the address it reports, so look at the address the server sent.
+            Uri? sent;
+            bool credentials = Uri.TryCreate(subject.Endpoint, UriKind.Absolute, out sent) && sent.UserInfo.Length > 0;
+            if (credentials || endpoint.UserInfo.Length > 0) return Refused(RunnerErrorCodes.InvalidConfiguration, "The endpoint must not contain a user name or password.", null);
+            string host = endpoint.Host + (endpoint.IsDefaultPort ? "" : ":" + endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (!RunnerHostPattern.Matches(endpoint, _Policy.Endpoints))
+                return Refused(RunnerErrorCodes.EndpointNotAllowed, "The endpoint host " + host + " is not allowed on this runner.", "waffle runner allow endpoint " + host);
+            IPAddress? address;
+            if (IPAddress.TryParse(endpoint.Host.Trim('[', ']'), out address) && RunnerHttpTransport.IsBlocked(address))
+                return Refused(RunnerErrorCodes.EndpointNotAllowed, "Link-local and metadata addresses are never allowed.", null);
+
+            if (subject.ApiKeyRef != null)
+            {
+                string variable = subject.ApiKeyRef.Substring(4);
+                RunnerDecision key = Key(variable, endpoint, host);
+                if (!key.Allowed) return new RunnerResolvedSubject(key, null);
+                spec.ApiKeyEnv = variable;
+            }
+            else if (subject.ApiKey != null)
+            {
+                spec.ApiKey = subject.ApiKey;
+            }
+            foreach (RunnerHeader h in subject.Headers)
+            {
+                if (h.ValueRef != null)
+                {
+                    string variable = h.ValueRef.Substring(4);
+                    RunnerDecision key = Key(variable, endpoint, host);
+                    if (!key.Allowed) return new RunnerResolvedSubject(key, null);
+                    spec.HeaderEnv.Add(h.Name + "=" + variable);
+                }
+                else
+                {
+                    spec.Headers.Add(h.Name + ": " + h.Value);
+                }
+            }
+            return new RunnerResolvedSubject(RunnerDecision.Allow, spec);
+        }
+
+        private RunnerDecision Key(string variable, Uri endpoint, string host)
+        {
+            RunnerKeyRule? rule = _Policy.FindKey(variable);
+            if (rule == null || !RunnerHostPattern.Matches(endpoint, rule.Hosts))
+                return RunnerDecision.Refuse(RunnerErrorCodes.KeyNotAllowed, "The key " + variable + " may not be sent to " + host + ".", "waffle runner allow key " + variable + " --host " + host);
+            return HasValue(variable, "The key " + variable + " has no value on this runner. Set it in the environment or in keys.env.");
+        }
+
+        private RunnerDecision HasValue(string variable, string missing)
+        {
+            try
+            {
+                return String.IsNullOrEmpty(_Environment.Get(variable)) ? RunnerDecision.Refuse(RunnerErrorCodes.KeyMissing, missing) : RunnerDecision.Allow;
+            }
+            catch (WaffleConfigurationException ex)
+            {
+                return RunnerDecision.Refuse(RunnerErrorCodes.KeyMissing, ex.Message);
+            }
+        }
+    }
+}

@@ -7,6 +7,11 @@ namespace Test.Shared
     using Test.Shared.Fixes;
     using Test.Shared.Hosting;
     using Test.Shared.KnownFlaw;
+    using Test.Shared.Packs;
+    using Test.Shared.Performance;
+    using Test.Shared.Subjects;
+    using Test.Shared.Telemetry;
+    using Test.Shared.Runs;
     using Touchstone.Core;
 
     /// <summary>
@@ -37,8 +42,31 @@ namespace Test.Shared
                 SourceGuardTests.Suite(),
                 CompatTests.Suite(),
                 GuardTests.Suite(),
+                RunProfileTests.Suite(),
+                RunSettingsTests.Suite(),
+                RunLimitsTests.Suite(),
+                JudgeVoteTests.Suite(),
+                JournalTests.Suite(),
+                ReportSettingsTests.Suite(),
                 LimiterTests.Suite(),
-                StreamingTests.Suite()
+                StreamingTests.Suite(),
+                ReasoningTests.Suite(),
+                SandboxLinkTests.Suite(),
+                PerformanceMathTests.Suite(),
+                PerformanceTests.Suite(),
+                PerformanceTimingTests.Suite(),
+                ContextDiscoveryTests.Suite(),
+                WorkspaceTests.Suite(),
+                PackFormatTests.Suite(),
+                PackGraderTests.Suite(),
+                PackRunTests.Suite(),
+                TelemetryCatalogTests.Suite(),
+                TelemetryRecorderTests.Suite(),
+                TelemetryDeliveryTests.Suite(),
+                TelemetryRedactionTests.Suite(),
+                TelemetryMappingTests.Suite(),
+                TelemetryDiagnosticsTests.Suite(),
+                TelemetryVolumeTests.Suite()
             };
         }
     }

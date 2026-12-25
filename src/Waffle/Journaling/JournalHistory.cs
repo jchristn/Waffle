@@ -1,0 +1,117 @@
+namespace Waffle.Journaling
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using Waffle.Exceptions;
+    using Waffle.Reporting;
+
+    /// <summary>
+    /// What a journal says about the run so far.
+    /// </summary>
+    internal sealed class JournalHistory
+    {
+        internal RunJournalPlan Plan { get; }
+
+        internal Dictionary<string, RunJournalEntry> Finished { get; } = new Dictionary<string, RunJournalEntry>(StringComparer.Ordinal);
+
+        internal long InputTokens { get; private set; } = 0;
+
+        internal long OutputTokens { get; private set; } = 0;
+
+        internal long Requests { get; private set; } = 0;
+
+        internal long JudgeRequests { get; private set; } = 0;
+
+        internal bool TokensEstimated { get; private set; } = false;
+
+        internal string? ServedModel { get; private set; }
+
+        internal string? ToolsUnsupportedReason { get; private set; }
+
+        internal JournalHistory(IReadOnlyList<RunJournalEntry> entries)
+        {
+            ArgumentNullException.ThrowIfNull(entries);
+            if (entries.Count < 1 || entries[0].Kind != RunJournalEntryKindEnum.Plan || entries[0].Plan == null) throw new WaffleConfigurationException("The journal does not start with the plan of a run.");
+            Plan = entries[0].Plan!;
+            foreach (RunJournalEntry e in entries.Skip(1))
+            {
+                switch (e.Kind)
+                {
+                    case RunJournalEntryKindEnum.Plan:
+                        throw new WaffleConfigurationException("The journal holds more than one run.");
+                    case RunJournalEntryKindEnum.Attempt:
+                        Requests++;
+                        InputTokens += e.InputTokens ?? 0;
+                        OutputTokens += e.OutputTokens ?? 0;
+                        TokensEstimated |= e.TokensEstimated == true;
+                        ServedModel ??= e.ServedModel;
+                        break;
+                    case RunJournalEntryKindEnum.Trial:
+                        if (e.CaseId == null || e.Result == null) throw new WaffleConfigurationException("The journal holds a trial without a case or a result.");
+                        JudgeRequests += e.JudgeRequests ?? 0;
+                        if (e.Result.Status != TrialStatusEnum.NotRun) Finished[Key(e.CaseId, e.Result.Trial)] = e;
+                        break;
+                    case RunJournalEntryKindEnum.ToolsUnsupported:
+                        ToolsUnsupportedReason ??= e.Reason;
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+
+        internal static string Key(string caseId, int trial)
+        {
+            ArgumentNullException.ThrowIfNull(caseId);
+            return caseId + "#" + trial.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        // Every difference that would make the finished and the new trials belong to different runs.
+        internal List<string> Differences(RunJournalPlan now)
+        {
+            ArgumentNullException.ThrowIfNull(now);
+            List<string> ret = new List<string>();
+            if (Plan.WaffleVersion != now.WaffleVersion) ret.Add("Waffle version was " + Plan.WaffleVersion + " and is now " + now.WaffleVersion);
+            if (Plan.Seed != now.Seed) ret.Add("seed was " + Plan.Seed + " and is now " + now.Seed);
+            foreach (SuiteInfo s in Plan.Suites)
+            {
+                SuiteInfo? other = now.Suites.FirstOrDefault(x => x.Id == s.Id);
+                if (other == null) ret.Add("suite " + s.Id + " is missing");
+                else if (other.Sha256 != s.Sha256) ret.Add("suite " + s.Id + " has changed (version " + s.Version + ", now " + other.Version + ")");
+            }
+            foreach (SuiteInfo s in now.Suites.Where(x => !Plan.Suites.Any(y => y.Id == x.Id))) ret.Add("suite " + s.Id + " is new");
+            Dictionary<string, string> before = Lines(Plan.Configuration);
+            Dictionary<string, string> after = Lines(now.Configuration);
+            foreach (string name in before.Keys.Union(after.Keys).OrderBy(n => n, StringComparer.Ordinal))
+            {
+                string? a;
+                string? b;
+                before.TryGetValue(name, out a);
+                after.TryGetValue(name, out b);
+                if (a != b) ret.Add(name + " was " + Show(a) + " and is now " + Show(b));
+            }
+            if (ret.Count == 0 && Plan.ConfigurationHash != now.ConfigurationHash) ret.Add("configuration hash was " + Plan.ConfigurationHash + " and is now " + now.ConfigurationHash);
+            return ret;
+        }
+
+        private static Dictionary<string, string> Lines(List<string> lines)
+        {
+            Dictionary<string, string> ret = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string line in lines)
+            {
+                int split = line.IndexOf('=');
+                if (split < 1) continue;
+                string name = line.Substring(0, split);
+                // The seed and the suites have their own messages.
+                if (name != "seed" && name != "suite") ret[name] = line.Substring(split + 1);
+            }
+            return ret;
+        }
+
+        private static string Show(string? value)
+        {
+            return String.IsNullOrEmpty(value) ? "not set" : value;
+        }
+    }
+}

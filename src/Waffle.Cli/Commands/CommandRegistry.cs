@@ -18,16 +18,22 @@ namespace Waffle.Cli.Commands
             return new List<ICliCommand>
             {
                 new RunCommand(),
+                new ResumeCommand(),
                 new ListCommand(),
                 new CheckCommand(),
+                new PerfCommand(),
                 new ValidateCommand(),
                 new CompareCommand(),
                 new ReportCommand(),
                 new ReplayCommand(),
+                new TraceCommand(),
                 new JudgeCommand(),
                 new ViewCommand(),
                 new TuiCommand(),
-                new ProfileCommand()
+                new ProfileCommand(),
+                new TaskPackCommand(),
+                new RunProfileCommand(),
+                new RunnerCommand()
             };
         }
 

@@ -75,7 +75,9 @@ namespace Test.Shared.Configuration
                     CoreAssert.Equal(value, d.Get(s)!, d.Name);
                 }
                 double step = d.Type == SettingValueTypeEnum.Integer || d.Name.StartsWith("limits.", StringComparison.Ordinal) ? 1 : 0.001;
-                List<double> bad = new List<double> { d.Minimum.Value - step, -5 };
+                // seed and samplingSeed take every int, so there is nothing below their minimum to try.
+                List<double> bad = new List<double>();
+                if (d.Minimum.Value > Int32.MinValue) bad.AddRange(new double[] { d.Minimum.Value - step, -5 });
                 if (d.Maximum.Value < Int32.MaxValue) bad.Add(d.Maximum.Value + step);
                 foreach (double b in bad)
                 {

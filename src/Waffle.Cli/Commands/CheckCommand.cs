@@ -18,6 +18,8 @@ namespace Waffle.Cli.Commands
     /// </summary>
     public class CheckCommand : ICliCommand
     {
+        // Reasoning models spend tokens before they answer, so a probe leaves room for that.
+        private const int _ProbeMaxTokens = 2048;
         /// <inheritdoc />
         public string Name
         {
@@ -86,7 +88,7 @@ namespace Waffle.Cli.Commands
             await env.Stdout.WriteLineAsync("  Model:         " + info.Model).ConfigureAwait(false);
             SubjectRequest request = new SubjectRequest();
             request.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = "Reply with the single word: ready" });
-            request.Sampling = new SamplingSettings { MaxTokens = 32, Temperature = 0 };
+            request.Sampling = new SamplingSettings { MaxTokens = _ProbeMaxTokens, Temperature = subject.Capabilities.Sampling ? 0 : null };
             Stopwatch sw = Stopwatch.StartNew();
             try
             {
@@ -116,7 +118,7 @@ namespace Waffle.Cli.Commands
                 SubjectRequest toolRequest = new SubjectRequest();
                 toolRequest.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = "Call the get_time tool now. Do not answer in text." });
                 toolRequest.Tools.Add(new ToolDefinition { Name = "get_time", Description = "Return the current time.", ParametersSchemaJson = "{\"type\":\"object\",\"properties\":{}}" });
-                toolRequest.Sampling = new SamplingSettings { MaxTokens = 64, Temperature = 0 };
+                toolRequest.Sampling = new SamplingSettings { MaxTokens = _ProbeMaxTokens, Temperature = subject.Capabilities.Sampling ? 0 : null };
                 try
                 {
                     SubjectResponse toolResponse = await subject.SendAsync(toolRequest, token).ConfigureAwait(false);

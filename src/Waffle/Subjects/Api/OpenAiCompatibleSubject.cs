@@ -10,6 +10,7 @@ namespace Waffle.Subjects.Api
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Cases;
+    using Waffle.Performance;
     using Waffle.Subjects;
     using Waffle.Subjects.Api.Streaming;
 
@@ -17,7 +18,7 @@ namespace Waffle.Subjects.Api
     /// Subject reached through the OpenAI Chat Completions wire format (OpenAI, Ollama, vLLM, LM Studio, llama.cpp server, OpenRouter, Azure).
     /// Thread safe.
     /// </summary>
-    public class OpenAiCompatibleSubject : ApiSubjectBase
+    public class OpenAiCompatibleSubject : ApiSubjectBase, IContextWindowSource
     {
         /// <summary>
         /// Instantiate the subject.
@@ -215,6 +216,19 @@ namespace Waffle.Subjects.Api
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Ask the server for every context size it reports for the model: the model list, then the routes of Ollama,
+        /// llama.cpp, LM Studio and text-generation-inference on the endpoint's host. Unlike DetectContextWindowAsync it
+        /// tells the limit in effect from the most the model supports. No tokens are used.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Report. Without findings it carries a reason.</returns>
+        /// <exception cref="OperationCanceledException">Canceled.</exception>
+        public Task<ContextWindowReport> DiscoverContextWindowAsync(CancellationToken token)
+        {
+            return new ContextWindowDiscovery(BaseUrl, Options.Model, (url, body, t) => body == null ? GetJsonAsync(url, null, t) : PostJsonAsync(url, body, null, t)).RunAsync(token);
         }
 
         private SubjectResponse Parse(JsonElement root)

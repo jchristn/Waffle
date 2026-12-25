@@ -181,6 +181,12 @@ namespace Waffle.Cases
         public List<SeededItem>? Distractors { get; set; }
 
         /// <summary>
+        /// seededSet: grade the reply as a review, with Items as the seeded defects and Distractors as defects that are
+        /// not there. Null (default) looks for the keywords anywhere in the text.
+        /// </summary>
+        public ReviewSpec? Review { get; set; }
+
+        /// <summary>
         /// seededSet, constraints: a phrase list id from phrases.json that the text must match.
         /// </summary>
         public string? Phrase { get; set; }

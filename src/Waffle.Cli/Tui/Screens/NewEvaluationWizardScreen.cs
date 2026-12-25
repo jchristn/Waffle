@@ -13,8 +13,11 @@ namespace Waffle.Cli.Tui.Screens
     using TUIKit.Widgets;
     using Waffle.Cases;
     using Waffle.Catalog;
+    using Waffle.Cli.Arguments;
+    using Waffle.Cli.Commands;
     using Waffle.Cli.Tui.Services;
     using Waffle.Cli.Tui.Widgets;
+    using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Subjects;
 
@@ -59,6 +62,7 @@ namespace Waffle.Cli.Tui.Screens
         private readonly TextField _Concurrency;
         private readonly TextField _MaxCost;
         private readonly TextField _Label;
+        private readonly TextField _RunProfile;
 
         private readonly Form _JudgeForm;
         private readonly Checkbox _JudgeEnabled;
@@ -230,11 +234,14 @@ namespace Waffle.Cli.Tui.Screens
             _Concurrency = Field(initial.Concurrency.ToString(CultureInfo.InvariantCulture), "1 to 64");
             _MaxCost = Field("", "optional, USD");
             _Label = Field("", "optional run label");
+            _RunProfile = Field("", "optional: " + String.Join(", ", RunProfileFiles.OwnNames(shell.Context.Options.Env).Concat(RunProfileLibrary.Names).Distinct()) + " or a file");
             Form limits = new Form { LabelPlacement = FormLabelPlacement.Left, ShowFieldErrors = true };
             limits.Add("Depth", _Depth, null);
             limits.Add("Concurrency", _Concurrency, () => ParseConcurrency() == null ? "Enter a whole number from 1 to 64" : null);
             limits.Add("Cost cap", _MaxCost, () => String.IsNullOrWhiteSpace(_MaxCost.Value) || ParseCost() != null ? null : "Enter an amount in USD or leave it empty");
             limits.Add("Label", _Label, null);
+            limits.Add("Run profile", _RunProfile, () => ProfileProblem());
+            limits.SetFieldHint(4, "a run profile replaces the depth and the concurrency above");
             limits.SetFieldHint(0, "quick: 1 variant x 1 trial, standard: 3 x 3, thorough: 5 x 5");
 
             _JudgeForm = new Form { LabelPlacement = FormLabelPlacement.Left, ShowFieldErrors = true };
@@ -298,6 +305,9 @@ namespace Waffle.Cli.Tui.Screens
             d.Concurrency = ParseConcurrency() ?? 4;
             d.MaxCostUsd = ParseCost();
             d.Label = _Label.Value;
+            d.RunProfileName = _RunProfile.Value.Trim();
+            string? problem;
+            d.Profile = LoadProfile(out problem);
             d.JudgeEnabled = _JudgeEnabled.Checked;
             d.JudgeProvider = _Providers[Math.Max(0, _JudgeProvider.SelectedIndex)];
             d.JudgeModel = _JudgeModel.Value;
@@ -596,6 +606,44 @@ namespace Waffle.Cli.Tui.Screens
             {
                 _ApplyingPreset = false;
             }
+        }
+
+        /// <summary>
+        /// The run profile field.
+        /// </summary>
+        public TextField RunProfileField
+        {
+            get { return _RunProfile; }
+        }
+
+        private string? ProfileProblem()
+        {
+            string? problem;
+            LoadProfile(out problem);
+            return problem;
+        }
+
+        private RunProfile? LoadProfile(out string? problem)
+        {
+            problem = null;
+            if (String.IsNullOrWhiteSpace(_RunProfile.Value)) return null;
+            try
+            {
+                return RunProfileFiles.Load(_Shell.Context.Options.Env, _RunProfile.Value.Trim());
+            }
+            catch (CliUsageException e)
+            {
+                problem = e.Message;
+            }
+            catch (IOException e)
+            {
+                problem = e.Message;
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                problem = e.Message;
+            }
+            return null;
         }
 
         private string SelectedAccess()

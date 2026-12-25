@@ -7,7 +7,27 @@ alpha and may contain breaking changes.
 
 - Added `IHttpTransport`, so a host can supply its own HTTP handler, and `HostConcurrencyLimiter`, a limit shared by several runs.
 - Added run profiles: settings for each step, dimension, sub-dimension, template, probe, pack and task.
+- Added `waffle perf` and `PerformanceEvaluator`: latency, throughput, input scaling, concurrency, context window and cached prompt measurements, with suggested timeouts. Results are separate and never change a score.
+- Added the dimension `review`: finding seeded defects in a change, leaving correct changes alone, giving the right verdict and naming the right lines. It is part of `full` and `agent`; `quick` and `integrity` are unchanged. The overall score of a `full` or `agent` run is therefore not comparable with 0.1.0. Compare the dimensions that both have.
+- `seededSet` can grade code reviews (`review`, `locations`, `placeKeywords`) with one-to-one matching, and reports recall, precision, false positives per change and every match decision. Other checks give the same results as before.
+- The suite schema now accepts the dimensions `code`, `agency`, `refusal`, `confidentiality` and `review`.
+- Added run profiles: settings files with values per run, step, dimension, sub-dimension and template, used with `--run-profile` and inspected with `waffle run-profile`. `--dry-run` shows each value and where it came from.
+- Interrupted runs can be resumed with `waffle resume`. The CLI keeps a journal by default; `--no-journal` turns it off.
+- Added time limits per attempt, trial, step and run, a request budget, pauses, and concurrency and rate limits per scope.
+- Checks can take several judge votes, and scopes can use different judges.
+- Report schema 1.1 stores the profile, resolved settings, labels and votes. Reports from 1.0 still load.
+- Comparisons list the settings that differ and warn when sampling, tools, judging or streaming differ.
+- Added `waffle runner`, which connects a computer to a Waffle server and runs evaluations there: API endpoints, agent harnesses and local commands. The computer's owner decides what is allowed, keys can stay on the computer, and results are kept on disk while the server is away. It can run as a launchd, systemd or Windows background service.
+- Added telemetry records for every run, case, trial, request, attempt, tool call, check and judge vote, with a documented field catalog and JSON schema, `.trace.jsonl.gz` files, and OpenTelemetry traces and metrics named `Waffle`. `waffle trace` summarizes, lists, exports and checks a trace.
+- Added task packs: small repositories with tasks that test agents which edit files. Eight packs ship with Waffle (C#, Go, Java, JavaScript, PHP, Python, Ruby and Rust). `waffle pack` lists, shows, validates, converts and runs them. Commands run only with `--allow-commands`, after Waffle prints them and the content hash of the pack.
+- Added `IWorkspace` and `IWorkspaceProvider`, so a host can supply its own workspaces.
+- Added context window discovery for vLLM, Ollama, llama.cpp, LM Studio and text-generation-inference.
 - API subjects can stream responses and report the timing of each attempt.
+- Fixed: a reasoning effort failed on Claude 4.7 and later, which refuse a thinking budget. Claude 4.6 and later now get adaptive thinking with the effort.
+- Fixed: a Claude 4.7 or later model could not be used as the judge or pass `waffle check`, because Waffle sent temperature 0, which those models refuse.
+- Fixed: signed reasoning from Claude and Gemini was dropped between tool calls. It now goes back unchanged. Agent scores of models that reason between calls can change.
+- Fixed: links that an agent created in its sandbox were followed. Waffle could read files outside the sandbox into the transcript, and change permissions of folders outside it during cleanup.
+- Fixed: a user name, password or key inside an endpoint URL was written to the report and the recorded command line.
 - Property setters now check their values. `EvaluationRequest` and the settings below it throw `WaffleConfigurationException` when a value is assigned, where 0.1.0 threw when the run started. Null collections and text in other types become empty.
 
 ## 0.1.0 (alpha, 2026-12-25)

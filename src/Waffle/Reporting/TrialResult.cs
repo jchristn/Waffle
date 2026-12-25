@@ -89,5 +89,10 @@ namespace Waffle.Reporting
         /// Key into the report transcripts, when retained.
         /// </summary>
         public string? TranscriptRef { get; set; }
+
+        /// <summary>
+        /// True when the trial reached its time limit. Default false.
+        /// </summary>
+        public bool TimedOut { get; set; } = false;
     }
 }

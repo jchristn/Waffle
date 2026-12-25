@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "name": "packs",
+  "description": "Repository task packs only: three trials per task, 30 minutes per trial, and a trial that runs out of time fails.",
+  "steps": {
+    "behavior": { "enabled": false },
+    "performance": { "enabled": false },
+    "packs": {
+      "trials": 3,
+      "concurrency": 2,
+      "trialTimeoutSeconds": 1800,
+      "onTrialTimeout": "fail"
+    }
+  }
+}

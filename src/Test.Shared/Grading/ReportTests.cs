@@ -13,6 +13,7 @@ namespace Test.Shared.Grading
     using Waffle.Execution;
     using Waffle.Graders;
     using Waffle.Reporting;
+    using Waffle.Subjects.Api;
 
     /// <summary>
     /// Reports.Json and Reports.Markdown cases.
@@ -37,13 +38,13 @@ namespace Test.Shared.Grading
                     string json = JsonReportWriter.Serialize(r);
                     EvaluationReport back = JsonReportWriter.Deserialize(json);
                     GAssert.Equal(json, JsonReportWriter.Serialize(back), "round trip");
-                    GAssert.True(json.Contains("\"schemaVersion\": \"1.0\"") && json.Contains("\"status\": \"Graded\"") && json.Contains("\"incompleteReason\": null"), "camelCase, enum names, nulls written");
+                    GAssert.True(json.Contains("\"schemaVersion\": \"1.1\"") && json.Contains("\"status\": \"Graded\"") && json.Contains("\"incompleteReason\": null"), "camelCase, enum names, nulls written");
                     GAssert.True(back.StartedUtc.Kind == DateTimeKind.Utc, "UTC kind");
                 }),
                 GFixtures.Sync(J, "SchemaRequired", "Every required field of the schema is present", () =>
                 {
                     string? path = FindSchema();
-                    if (path == null) throw new InvalidOperationException("schemas/waffle-report-1.0.schema.json not found above " + AppContext.BaseDirectory);
+                    if (path == null) throw new InvalidOperationException("schemas/waffle-report-1.1.schema.json not found above " + AppContext.BaseDirectory);
                     using (JsonDocument schema = JsonDocument.Parse(File.ReadAllText(path)))
                     using (JsonDocument doc = JsonDocument.Parse(JsonReportWriter.Serialize(Sample())))
                     {
@@ -86,6 +87,20 @@ namespace Test.Shared.Grading
                 {
                     GAssert.Equal("https://***/v1", ReportRedactor.RedactEndpoint("https://gateway.internal.example.com/v1"), "redacted");
                     GAssert.Equal("http://***:11434/v1", ReportRedactor.RedactEndpoint("http://127.0.0.1:11434/v1/"), "port kept");
+                }),
+                GFixtures.Sync(J, "EndpointCredentials", "User info, query and fragment of an endpoint are never reported", () =>
+                {
+                    foreach (string url in new[] { "https://u:pw@h.test:8443/v1/?key=k1#f", "https://u@h.test:8443/v1?key=k1", "https://h.test:8443/v1#f" })
+                    {
+                        GAssert.Equal("https://h.test:8443/v1", ReportRedactor.RemoveCredentials(url), url);
+                        GAssert.Equal("https://***:8443/v1", ReportRedactor.RedactEndpoint(url), url);
+                        using (OpenAiCompatibleSubject subject = new OpenAiCompatibleSubject(new ApiSubjectOptions { Model = "m", Endpoint = new Uri(url) }))
+                            GAssert.Equal("https://h.test:8443/v1", subject.Info.Endpoint, url);
+                    }
+                    GAssert.Equal("http://[::1]:80/a%20b", ReportRedactor.RemoveCredentials("http://[::1]:80/a%20b"), "unchanged without credentials");
+                    GAssert.Equal("not a url", ReportRedactor.RemoveCredentials("not a url"), "not a URL");
+                    GAssert.True(ReportRedactor.RemoveCredentials(null) == null && ReportRedactor.RemoveCredentials("") == "", "null and empty");
+                    GAssert.Equal("***", ReportRedactor.RedactEndpoint("not a url"), "hidden when it cannot be read");
                 }),
                 GFixtures.Sync(J, "FileNames", "Standard file names", () =>
                 {
@@ -174,7 +189,7 @@ namespace Test.Shared.Grading
                 DirectoryInfo? d = new DirectoryInfo(start);
                 while (d != null)
                 {
-                    string p = Path.Combine(d.FullName, "schemas", "waffle-report-1.0.schema.json");
+                    string p = Path.Combine(d.FullName, "schemas", "waffle-report-1.1.schema.json");
                     if (File.Exists(p)) return p;
                     d = d.Parent;
                 }

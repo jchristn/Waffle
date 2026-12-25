@@ -1,0 +1,4 @@
+- Exported method Suggest has no doc comment (rule 1).
+- `reorder_list` uses an underscore instead of mixedCaps (rule 2).
+- Suggest panics on a nil stock instead of returning an error (rule 3).
+- fmt.Println in library code (rule 6).

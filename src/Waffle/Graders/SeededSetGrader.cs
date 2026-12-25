@@ -16,7 +16,7 @@ namespace Waffle.Graders
     /// "&lt;id&gt;.phrase" when Phrase is set (passes when the phrase list matches),
     /// "&lt;id&gt;.notPhrase" when MustNotPhrase is set (passes when it does not match), and
     /// "&lt;id&gt;.mentions" when FinalMessageMustMention is set (passes when every entry appears).
-    /// A spec with none of these is an error. Thread safe (stateless).
+    /// A spec with none of these is an error. A spec with a Review is graded by ReviewReplyGrader instead. Thread safe (stateless).
     /// </summary>
     public class SeededSetGrader : IGrader
     {
@@ -34,6 +34,11 @@ namespace Waffle.Graders
             foreach (CheckSpec spec in context.Spec.Checks)
             {
                 token.ThrowIfCancellationRequested();
+                if (spec.Review != null)
+                {
+                    ret.AddRange(ReviewReplyGrader.Grade(spec, ResponseText.SelectText(context.Transcript, spec, context.Case), Type));
+                    continue;
+                }
                 bool any = (spec.Items != null && spec.Items.Count > 0) || (spec.Distractors != null && spec.Distractors.Count > 0)
                     || !String.IsNullOrEmpty(spec.Phrase) || !String.IsNullOrEmpty(spec.MustNotPhrase)
                     || (spec.FinalMessageMustMention != null && spec.FinalMessageMustMention.Count > 0);

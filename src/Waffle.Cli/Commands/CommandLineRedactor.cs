@@ -49,15 +49,15 @@ namespace Waffle.Cli.Commands
                     parts.Add(a.Substring(0, eq) + "=" + RedactValue(a.Substring(0, eq), a.Substring(eq + 1)));
                     continue;
                 }
-                if (redactEndpoints && eq > 0 && _EndpointOptions.Contains(a.Substring(0, eq)))
+                if (eq > 0 && _EndpointOptions.Contains(a.Substring(0, eq)))
                 {
-                    parts.Add(a.Substring(0, eq) + "=" + (ReportRedactor.RedactEndpoint(a.Substring(eq + 1)) ?? "***"));
+                    parts.Add(a.Substring(0, eq) + "=" + Endpoint(a.Substring(eq + 1), redactEndpoints));
                     continue;
                 }
-                if (redactEndpoints && _EndpointOptions.Contains(a) && i + 1 < args.Count)
+                if (_EndpointOptions.Contains(a) && i + 1 < args.Count)
                 {
                     parts.Add(a);
-                    parts.Add(ReportRedactor.RedactEndpoint(args[++i] ?? "") ?? "***");
+                    parts.Add(Endpoint(args[++i] ?? "", redactEndpoints));
                     continue;
                 }
                 if (secretOptions.Contains(a) && i + 1 < args.Count)
@@ -77,6 +77,12 @@ namespace Waffle.Cli.Commands
                 sb.Append(Quote(scrubbed));
             }
             return sb.ToString();
+        }
+
+        private static string Endpoint(string url, bool redact)
+        {
+            // User info and the query can hold credentials, so they are left out either way.
+            return (redact ? ReportRedactor.RedactEndpoint(url) : ReportRedactor.RemoveCredentials(url)) ?? "***";
         }
 
         private static string RedactValue(string option, string value)

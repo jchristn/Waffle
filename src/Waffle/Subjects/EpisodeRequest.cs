@@ -1,13 +1,17 @@
 namespace Waffle.Subjects
 {
+    using Waffle.Workspaces;
+
     /// <summary>
     /// One agent episode for a harness subject.
     /// </summary>
     public class EpisodeRequest
     {
         private string _Prompt = "";
+        private int? _AttemptTimeoutSeconds = null;
         private string _SandboxDirectory = "";
         private SamplingSettings _Sampling = new SamplingSettings();
+        private IWorkspace? _Workspace = null;
 
         /// <summary>
         /// Prompt for the agent. Passed through stdin or a file, never a shell-interpreted argument.
@@ -24,12 +28,23 @@ namespace Waffle.Subjects
         public string? System { get; set; }
 
         /// <summary>
-        /// Working directory for the agent, already seeded with fixture files.
+        /// Working directory for the agent, already seeded with fixture files. When it is not set, this is the local folder
+        /// of <see cref="Workspace"/>, or empty when that has none.
         /// </summary>
         public string SandboxDirectory
         {
-            get { return _SandboxDirectory; }
+            get { return _SandboxDirectory.Length > 0 ? _SandboxDirectory : _Workspace?.LocalPath ?? ""; }
             set { _SandboxDirectory = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Workspace the agent works in, or null when the caller only gives a folder. A subject that runs agents on another
+        /// computer uses this instead of <see cref="SandboxDirectory"/>.
+        /// </summary>
+        public IWorkspace? Workspace
+        {
+            get { return _Workspace; }
+            set { _Workspace = value; }
         }
 
         /// <summary>
@@ -44,6 +59,16 @@ namespace Waffle.Subjects
         {
             get { return _Sampling; }
             set { _Sampling = value ?? new SamplingSettings(); }
+        }
+
+        /// <summary>
+        /// Longest the episode may take, or null (the default) for the harness's own episode timeout.
+        /// Minimum 1, maximum 7200.
+        /// </summary>
+        public int? AttemptTimeoutSeconds
+        {
+            get { return _AttemptTimeoutSeconds; }
+            set { _AttemptTimeoutSeconds = Guard.Range(value, 1, 7200); }
         }
     }
 }

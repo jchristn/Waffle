@@ -34,5 +34,24 @@ namespace Waffle.Cli.Commands
             if (String.IsNullOrEmpty(message) || !Char.IsLower(message[0])) return message;
             return Char.ToUpperInvariant(message[0]) + message.Substring(1);
         }
+
+        /// <summary>
+        /// Make text from a file safe to print: control characters and direction overrides could hide part of a command from
+        /// the person who is asked to allow it. Line breaks become spaces.
+        /// </summary>
+        /// <param name="text">Text, or null.</param>
+        /// <returns>One printable line.</returns>
+        public static string Printable(string? text)
+        {
+            if (String.IsNullOrEmpty(text)) return "";
+            char[] chars = text.ToCharArray();
+            for (int i = 0; i < chars.Length; i++)
+            {
+                char c = chars[i];
+                if (c == '\n' || c == '\r' || c == '\t') chars[i] = ' ';
+                else if (Char.IsControl(c) || Char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format) chars[i] = '?';
+            }
+            return new string(chars);
+        }
     }
 }

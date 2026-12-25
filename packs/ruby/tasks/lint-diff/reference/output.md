@@ -1,0 +1,4 @@
+- lib/inventory/reorder.rb lacks the `# frozen_string_literal: true` magic comment (rule 1).
+- Public method suggest has no comment above it (rule 2).
+- Local variable `lowItems` is camelCase instead of snake_case (rule 3).
+- puts in library code under lib/ (rule 6).
