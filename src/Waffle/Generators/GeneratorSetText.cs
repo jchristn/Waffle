@@ -6,11 +6,12 @@ namespace Waffle.Generators
     using Waffle.Generators.Instructions;
     using Waffle.Generators.Output;
     using Waffle.Generators.Reasoning;
+    using Waffle.Generators.Review;
     using Waffle.Graders;
 
     /// <summary>
     /// Registers the built-in generators and checkers of the text dimensions: reasoning, output, instructions,
-    /// context and code.
+    /// context, code and review.
     /// </summary>
     public static class GeneratorSetText
     {
@@ -53,6 +54,7 @@ namespace Waffle.Generators
             registry.Register(new CodeRegexGenerator());
             registry.Register(new CodeComplexityGenerator());
             registry.Register(new CodeEditGenerator());
+            registry.Register(new ReviewGenerator());
         }
 
         /// <summary>
