@@ -926,7 +926,7 @@
   "mcp.call": "Chamar ferramenta",
   "mcp.choose": "Escolha uma ferramenta",
   "mcp.connect": "Conectar um agente",
-  "mcp.connectHelp": "Adicione isto à configuração de um cliente MCP, com uma chave de acesso e seu segredo.",
+  "mcp.connectHelp": "Para o Claude Code, coloque isto em .mcp.json, na raiz de um projeto. Antes de iniciá-lo, defina a variável de ambiente WAFFLE_KEY com uma chave de acesso e seu segredo, unidos por dois-pontos. MCP_API.md descreve os outros clientes.",
   "mcp.connecting": "Conectando ao servidor MCP...",
   "mcp.schema": "Esquema de entrada",
   "mcp.toolError": "A ferramenta informou um erro.",
