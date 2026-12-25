@@ -29,6 +29,8 @@ namespace Test.Shared.Server
                     ret.Add(RunApiTests.Suite(kind));
                     ret.Add(ResultApiTests.Suite(kind));
                     ret.Add(EventApiTests.Suite(kind));
+                    ret.Add(McpToolTests.Suite(kind));
+                    ret.Add(McpApiTests.Suite(kind));
                 }
                 return ret;
             }

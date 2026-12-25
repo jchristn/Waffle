@@ -1,0 +1,412 @@
+namespace Test.Shared.Server
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Text.Json;
+    using System.Text.Json.Nodes;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Test.Shared.Core;
+    using Test.Shared.Server.Support;
+    using Touchstone.Core;
+    using Waffle.Server;
+    using Waffle.Server.Core;
+    using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Errors;
+    using Waffle.Server.Mcp;
+
+    /// <summary>
+    /// Every MCP tool: schema, roles, tenants, arguments and paging.
+    /// </summary>
+    public static class McpToolTests
+    {
+        /// <summary>
+        /// Role and working arguments of every tool. A new tool needs an entry here.
+        /// </summary>
+        private static readonly Dictionary<string, KeyValuePair<RoleEnum, string>> _Matrix = new Dictionary<string, KeyValuePair<RoleEnum, string>>
+        {
+            { "waffle_whoami", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_get_server_info", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_enumerate_dimensions", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_enumerate_templates", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_enumerate_suites", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_enumerate_packs", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_enumerate_profiles", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_get_profile", Row(RoleEnum.Viewer, "{\"profileId\":\"@profiles\"}") },
+            { "waffle_resolve_profile", Row(RoleEnum.Viewer, "{\"profileId\":\"@profiles\"}") },
+            { "waffle_enumerate_subjects", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_get_subject", Row(RoleEnum.Viewer, "{\"subjectId\":\"@subjects\"}") },
+            { "waffle_test_subject", Row(RoleEnum.TenantAdministrator, "{\"subjectId\":\"@subjects\"}") },
+            { "waffle_enumerate_judges", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_enumerate_runners", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_plan_run", Row(RoleEnum.TenantAdministrator, "{\"subjectId\":\"@subjects\",\"selection\":[\"ambiguity\"]}") },
+            { "waffle_start_run", Row(RoleEnum.TenantAdministrator, "{\"subjectId\":\"@subjects\",\"selection\":[\"ambiguity\"],\"maxTokens\":1000}") },
+            { "waffle_get_run", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_enumerate_runs", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_pause_run", Row(RoleEnum.TenantAdministrator, "{\"runId\":\"@runs\"}") },
+            { "waffle_resume_run", Row(RoleEnum.TenantAdministrator, "{\"runId\":\"@runs\"}") },
+            { "waffle_cancel_run", Row(RoleEnum.TenantAdministrator, "{\"runId\":\"@runs\"}") },
+            { "waffle_get_run_summary", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_enumerate_dimension_results", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_enumerate_cases", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_get_case", Row(RoleEnum.Viewer, "{\"caseId\":\"@cases\"}") },
+            { "waffle_enumerate_trials", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_get_trial", Row(RoleEnum.Viewer, "{\"trialId\":\"@trials\"}") },
+            { "waffle_get_performance", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_enumerate_task_results", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_enumerate_requests", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_get_request", Row(RoleEnum.Viewer, "{\"requestId\":\"@requests\"}") },
+            { "waffle_enumerate_tool_calls", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_enumerate_commands", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_enumerate_errors", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_get_payload", Row(RoleEnum.Viewer, "{\"payloadId\":\"@payloads\"}") },
+            { "waffle_compare_runs", Row(RoleEnum.TenantAdministrator, "{\"baselineRunId\":\"@runs\",\"candidateRunId\":\"@worse\"}") },
+            { "waffle_get_comparison", Row(RoleEnum.Viewer, "{\"comparisonId\":\"@comparisons\"}") },
+            { "waffle_explain_score", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") }
+        };
+
+        /// <summary>
+        /// A value for each optional parameter that is not an id, a choice, a flag, a number or a time.
+        /// </summary>
+        private static readonly Dictionary<string, string> _Values = new Dictionary<string, string>
+        {
+            { "settings", "{\"trials\":1}" }, { "selection", "[\"agency\"]" }, { "runnerLabels", "[\"gpu\"]" }, { "labels", "{\"team\":\"x\"}" }, { "subDimension", "\"ambiguity.clear\"" }, { "template", "\"ambiguity.clear.basic\"" }
+        };
+
+        /// <summary>
+        /// Answers that are right for a sample although they are errors.
+        /// </summary>
+        private static readonly Dictionary<string, string> _Expected = new Dictionary<string, string>
+        {
+            { "waffle_pause_run", ErrorCodes.InvalidState }, { "waffle_resume_run", ErrorCodes.InvalidState }, { "waffle_cancel_run", ErrorCodes.InvalidState }
+        };
+
+        /// <summary>
+        /// Build the suite.
+        /// </summary>
+        /// <param name="kind">Database.</param>
+        /// <returns>Suite.</returns>
+        public static TestSuiteDescriptor Suite(TestDatabaseEnum kind)
+        {
+            SampleWorld? world = null;
+            ApiSuite suite = new ApiSuite("ServerMcpTools", "MCP tools", kind) { Options = () => new ServerOptions { Executors = { services => new ScriptedExecutor() } } };
+            suite.Add("World", "One of everything can be created", async (host, ct) =>
+            {
+                world = await SampleWorld.CreateAsync(host, ct).ConfigureAwait(false);
+                world.Ids["worse"] = (await host.Admin.GetAsync("/api/v1/comparisons/" + world.Ids["comparisons"], ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("candidateRunId").GetString()!;
+            });
+            suite.Add("Matrix", "The authorization matrix, the tool table and the plan name the same tools and roles", (host, ct) => MatrixAsync());
+            suite.Add("Definitions", "Every listed tool has a description and a schema with limits", DefinitionsAsync);
+            suite.Add("Roles", "Every tool works from its role on and refuses the role below, in the audit log too", (host, ct) => RolesAsync(host, world!, ct));
+            suite.Add("OtherTenant", "No tool shows or changes anything of another tenant", (host, ct) => OtherTenantAsync(host, world!, ct));
+            suite.Add("Missing", "Every tool with an id reports notFound for an id that does not exist", MissingAsync);
+            suite.Add("Invalid", "Every parameter refuses a wrong type and values beyond its limits, by name", (host, ct) => InvalidAsync(host, world!, ct));
+            suite.Add("Parameters", "Every optional parameter is read", (host, ct) => ParametersAsync(host, world!, ct));
+            suite.Add("Paging", "Every list gives the same records in one page, in many pages and with skip", (host, ct) => PagingAsync(host, world!, ct));
+            suite.Add("Withheld", "Viewers get no captured content from any tool", (host, ct) => WithheldAsync(host, world!, ct));
+            return suite.Build();
+        }
+
+        private static KeyValuePair<RoleEnum, string> Row(RoleEnum role, string arguments)
+        {
+            return new KeyValuePair<RoleEnum, string>(role, arguments);
+        }
+
+        private static JsonObject Arguments(string tool, SampleWorld world)
+        {
+            string text = _Matrix[tool].Value;
+            foreach (KeyValuePair<string, string> id in world.Ids) text = text.Replace("\"@" + id.Key + "\"", "\"" + id.Value + "\"", StringComparison.Ordinal);
+            CoreAssert.True(!text.Contains('@', StringComparison.Ordinal), "The sample world lacks an id for " + text);
+            return (JsonObject)JsonNode.Parse(text)!;
+        }
+
+        private static void Check(string tool, McpToolReply result)
+        {
+            if (_Expected.TryGetValue(tool, out string? code)) result.Fails(code);
+            else result.Good();
+        }
+
+        private static Task MatrixAsync()
+        {
+            SortedSet<string> table = new SortedSet<string>(McpToolTable.All.Select(t => t.Name + " " + t.Role), StringComparer.Ordinal);
+            SortedSet<string> matrix = new SortedSet<string>(_Matrix.Select(m => m.Key + " " + m.Value.Key), StringComparer.Ordinal);
+            CoreAssert.Equal(String.Join("\n", table), String.Join("\n", matrix), "tools and roles");
+            CoreAssert.Equal(38, table.Count, "tools of the plan");
+            foreach (McpTool tool in McpToolTable.All)
+            {
+                foreach (string word in new string[] { "secret", "tenant", "user", "credential", "setting", "policy" }) CoreAssert.True(!tool.Name.Contains(word, StringComparison.Ordinal), tool.Name + " must not exist as a tool");
+                foreach (string code in tool.Errors.Concat(McpErrors.Common)) CoreAssert.True(McpErrors.NextSteps.ContainsKey(code), "no next step for " + code);
+            }
+            CoreAssert.Equal(String.Join("\n", ErrorCodes.Statuses.Keys.OrderBy(k => k, StringComparer.Ordinal)), String.Join("\n", McpErrors.NextSteps.Keys.OrderBy(k => k, StringComparer.Ordinal)), "every code has a next step");
+            return Task.CompletedTask;
+        }
+
+        private static async Task DefinitionsAsync(ServerHost host, CancellationToken ct)
+        {
+            using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+            using McpTestClient viewer = await McpTestClient.ConnectAsync(host.Viewer, ct).ConfigureAwait(false);
+            JsonElement all = (await admin.RequestAsync("tools/list", new { }, ct).ConfigureAwait(false)).GetProperty("tools");
+            CoreAssert.Equal(String.Join(",", McpToolTable.All.Select(t => t.Name)), String.Join(",", all.EnumerateArray().Select(t => t.GetProperty("name").GetString())), "tools for an administrator");
+            CoreAssert.Equal(String.Join(",", McpToolTable.All.Where(t => t.Role == RoleEnum.Viewer).Select(t => t.Name)), String.Join(",", (await viewer.RequestAsync("tools/list", new { }, ct).ConfigureAwait(false)).GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("name").GetString())), "tools for a viewer");
+            foreach (JsonElement tool in all.EnumerateArray())
+            {
+                string name = tool.GetProperty("name").GetString()!;
+                McpTool known = McpToolTable.Find(name)!;
+                CoreAssert.True(tool.GetProperty("description").GetString()!.Length > 60 && tool.GetProperty("title").GetString()!.Length > 3, name + " needs a description and a title");
+                JsonElement hints = tool.GetProperty("annotations");
+                CoreAssert.True(hints.GetProperty("readOnlyHint").GetBoolean() == !known.Changes && hints.GetProperty("openWorldHint").GetBoolean() == known.CallsModel && hints.GetProperty("destructiveHint").GetBoolean() == known.Destructive, name + " hints");
+                CoreAssert.True(known.Changes || known.Role == RoleEnum.Viewer || name == "waffle_plan_run", name + ": a tool that changes nothing needs no higher role");
+                JsonElement schema = tool.GetProperty("inputSchema");
+                CoreAssert.True(schema.GetProperty("type").GetString() == "object" && !schema.GetProperty("additionalProperties").GetBoolean(), name + " schema");
+                foreach (JsonProperty parameter in schema.GetProperty("properties").EnumerateObject())
+                {
+                    string label = name + "." + parameter.Name;
+                    CoreAssert.True(parameter.Value.GetProperty("description").GetString()!.Length > 5, label + " needs a description");
+                    string type = parameter.Value.GetProperty("type").GetString()!;
+                    bool limited = type switch
+                    {
+                        "integer" or "number" => parameter.Value.TryGetProperty("minimum", out _) && parameter.Value.TryGetProperty("maximum", out _),
+                        "string" => parameter.Value.TryGetProperty("maxLength", out _) || parameter.Value.TryGetProperty("enum", out _) || parameter.Value.TryGetProperty("format", out _),
+                        "array" => parameter.Value.TryGetProperty("maxItems", out _) && parameter.Value.GetProperty("items").TryGetProperty("maxLength", out _),
+                        _ => true
+                    };
+                    CoreAssert.True(limited, label + " has no limits");
+                }
+                if (known.IsList) CoreAssert.True(schema.GetProperty("properties").GetProperty("maxResults").GetProperty("maximum").GetInt32() == 100 && schema.GetProperty("properties").TryGetProperty("continuationToken", out _), name + " pages");
+            }
+        }
+
+        private static async Task RolesAsync(ServerHost host, SampleWorld world, CancellationToken ct)
+        {
+            using McpTestClient viewer = await McpTestClient.ConnectAsync(host.Viewer, ct).ConfigureAwait(false);
+            using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+            using McpTestClient system = await McpTestClient.ConnectAsync(host.System, ct, "/mcp?tenantId=" + world.Ids["tenants"]).ConfigureAwait(false);
+            foreach (KeyValuePair<string, KeyValuePair<RoleEnum, string>> entry in _Matrix)
+            {
+                JsonObject arguments = Arguments(entry.Key, world);
+                McpToolReply low = await viewer.CallAsync(entry.Key, arguments, ct).ConfigureAwait(false);
+                if (entry.Value.Key == RoleEnum.TenantAdministrator)
+                {
+                    CoreAssert.Equal("tenantAdministrator", low.Fails(ErrorCodes.AccessDenied).Json.GetProperty("parameters").GetProperty("requiredRole").GetString(), entry.Key + " required role");
+                    JsonElement events = (await host.Admin.GetAsync("/api/v1/audit-events?eventType=accessDenied&maxResults=1", ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("objects")[0];
+                    CoreAssert.True(events.GetProperty("path").GetString() == "/mcp#" + entry.Key && events.GetProperty("outcome").GetString() == "denied" && events.GetProperty("userId").GetString() == host.Viewer.UserId, "audit of " + entry.Key + ": " + events.GetRawText());
+                }
+                else if (entry.Key == "waffle_get_payload")
+                {
+                    low.Fails(ErrorCodes.ContentForbidden);
+                }
+                else
+                {
+                    low.Good();
+                }
+                Check(entry.Key, await admin.CallAsync(entry.Key, arguments, ct).ConfigureAwait(false));
+                Check(entry.Key, await system.CallAsync(entry.Key, arguments, ct).ConfigureAwait(false));
+            }
+        }
+
+        private static async Task OtherTenantAsync(ServerHost host, SampleWorld world, CancellationToken ct)
+        {
+            List<string> hidden = world.Ids.Where(i => i.Key != "tenants").Select(i => i.Value).Append("world ").ToList();
+            using McpTestClient other = await McpTestClient.ConnectAsync(host.OtherAdmin, ct).ConfigureAwait(false);
+            foreach (string tool in _Matrix.Keys)
+            {
+                JsonObject arguments = Arguments(tool, world);
+                McpToolReply result = await other.CallAsync(tool, arguments, ct).ConfigureAwait(false);
+                if (arguments.Count < 1) result.Good();
+                else if (tool == "waffle_plan_run" || tool == "waffle_start_run") result.Fails(ErrorCodes.ValidationFailed, "subjectId");
+                else if (tool == "waffle_compare_runs") result.Fails(ErrorCodes.ValidationFailed, "baselineRunId");
+                else result.Fails(ErrorCodes.NotFound);
+                // A notFound error repeats the id that was asked for, which the caller knew already.
+                if (!result.IsError) foreach (string id in hidden) CoreAssert.True(!result.Text.Contains(id, StringComparison.Ordinal), tool + " shows another tenant's " + id);
+            }
+            foreach (string tool in new string[] { "waffle_enumerate_requests", "waffle_enumerate_tool_calls", "waffle_enumerate_commands", "waffle_enumerate_errors" })
+            {
+                CoreAssert.Equal(0L, (await other.CallAsync(tool, new { }, ct).ConfigureAwait(false)).Good().Json.GetProperty("totalRecords").GetInt64(), tool + " over all runs");
+            }
+            (await other.CallAsync("waffle_enumerate_templates", new { suiteId = world.Ids["suites"] }, ct).ConfigureAwait(false)).Fails(ErrorCodes.NotFound);
+            bool refused = false;
+            try
+            {
+                using McpTestClient wrong = await McpTestClient.ConnectAsync(host.OtherAdmin, ct, "/mcp?tenantId=" + world.Ids["tenants"]).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+                refused = true;
+            }
+            CoreAssert.True(refused, "a tenant administrator must not choose another tenant");
+        }
+
+        private static async Task MissingAsync(ServerHost host, CancellationToken ct)
+        {
+            using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+            int count = 0;
+            foreach (McpTool tool in McpToolTable.All.Where(t => t.Parameters.Any(p => p.Required)))
+            {
+                JsonObject arguments = new JsonObject();
+                foreach (McpParameter parameter in tool.Parameters.Where(p => p.Required)) arguments[parameter.Name] = "nothing_here";
+                if (tool.Name == "waffle_compare_runs") arguments["baselineRunId"] = "nothing_either";
+                McpToolReply result = await admin.CallAsync(tool.Name, arguments, ct).ConfigureAwait(false);
+                if (tool.Errors.Contains(ErrorCodes.NotFound) && tool.Name != "waffle_plan_run" && tool.Name != "waffle_start_run") result.Fails(ErrorCodes.NotFound);
+                else CoreAssert.True(result.IsError && result.Text.Contains("\"code\":\"notFound\"", StringComparison.Ordinal), tool.Name + " with an id that does not exist: " + result.Text);
+                foreach (string name in arguments.Select(a => a.Key).ToList())
+                {
+                    JsonObject less = (JsonObject)arguments.DeepClone();
+                    less.Remove(name);
+                    if (tool.Parameters.First(p => p.Name == name).Required) (await admin.CallAsync(tool.Name, less, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, name, "required");
+                }
+                count++;
+            }
+            CoreAssert.True(count > 20, "tools with an id: " + count);
+        }
+
+        private static async Task InvalidAsync(ServerHost host, SampleWorld world, CancellationToken ct)
+        {
+            using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+            int checkedValues = 0;
+            foreach (McpTool tool in McpToolTable.All)
+            {
+                (await admin.CallAsync(tool.Name, With(tool, world, "nonsense", JsonValue.Create(1)), ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, "nonsense", "unknown");
+                foreach (McpParameter parameter in tool.Parameters)
+                {
+                    Dictionary<string, string> wrong = new Dictionary<string, string>();
+                    wrong[parameter.Type == McpParameterTypeEnum.Flag ? "\"yes\"" : "true"] = "invalid";
+                    if (parameter.Values != null) wrong["\"nonsense\""] = "invalid";
+                    else if (parameter.Type == McpParameterTypeEnum.Text) wrong["\"" + new string('x', parameter.MaxLength!.Value + 1) + "\""] = "tooLong";
+                    if (parameter.Type == McpParameterTypeEnum.Text && parameter.Required) wrong["\" \""] = "required";
+                    if (parameter.Type == McpParameterTypeEnum.Time) wrong["\"yesterday\""] = "invalid";
+                    if (parameter.Type == McpParameterTypeEnum.Whole) wrong["1.5"] = "invalid";
+                    if (parameter.Minimum != null) wrong[(parameter.Minimum.Value - 1).ToString(System.Globalization.CultureInfo.InvariantCulture)] = "outOfRange";
+                    if (parameter.Maximum != null) wrong[(parameter.Maximum.Value + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)] = "outOfRange";
+                    if (parameter.Maximum != null) wrong["1e300"] = "outOfRange";
+                    if (parameter.Type == McpParameterTypeEnum.Texts)
+                    {
+                        wrong["[1]"] = "invalid";
+                        wrong["[\"\"]"] = "invalid";
+                        wrong["[\"" + new string('x', parameter.MaxLength!.Value + 1) + "\"]"] = "tooLong";
+                        wrong[JsonSerializer.Serialize(Enumerable.Repeat("x", parameter.MaxItems!.Value + 1))] = "tooMany";
+                    }
+                    if (parameter.Type == McpParameterTypeEnum.Map)
+                    {
+                        wrong["{\"a\":1}"] = "invalid";
+                        wrong["{\"a\":\"" + new string('x', parameter.MaxLength!.Value + 1) + "\"}"] = "tooLong";
+                        wrong[JsonSerializer.Serialize(Enumerable.Range(0, parameter.MaxItems!.Value + 1).ToDictionary(i => "k" + i, i => "v"))] = "tooMany";
+                    }
+                    foreach (KeyValuePair<string, string> item in wrong)
+                    {
+                        (await admin.CallAsync(tool.Name, With(tool, world, parameter.Name, JsonNode.Parse(item.Key)), ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, parameter.Name, item.Value);
+                        checkedValues++;
+                    }
+                }
+            }
+            CoreAssert.True(checkedValues > 600, "wrong values: " + checkedValues);
+            McpToolReply both = (await admin.CallAsync("waffle_enumerate_runs", new { maxResults = 0, state = "gone", nonsense = 1 }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, "maxResults");
+            CoreAssert.Equal(3, both.Json.GetProperty("fields").GetArrayLength(), "every wrong field is named at once");
+        }
+
+        private static JsonObject With(McpTool tool, SampleWorld world, string name, JsonNode? value)
+        {
+            JsonObject ret = Arguments(tool.Name, world);
+            ret[name] = value;
+            return ret;
+        }
+
+        private static async Task ParametersAsync(ServerHost host, SampleWorld world, CancellationToken ct)
+        {
+            using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+            HashSet<string> allowed = new HashSet<string> { ErrorCodes.ValidationFailed, ErrorCodes.NotFound, ErrorCodes.InvalidState, ErrorCodes.NoExecutor };
+            int read = 0;
+            foreach (McpTool tool in McpToolTable.All)
+            {
+                foreach (McpParameter parameter in tool.Parameters.Where(p => !p.Required && p.Name != "continuationToken"))
+                {
+                    List<string> values = new List<string>();
+                    if (parameter.Values != null) values.AddRange(parameter.Values.Select(v => "\"" + v + "\""));
+                    else if (_Values.TryGetValue(parameter.Name, out string? known)) values.Add(known);
+                    else if (world.Ids.TryGetValue(parameter.Name.Replace("parentRunId", "runs", StringComparison.Ordinal).Replace("Ids", "s", StringComparison.Ordinal).Replace("Id", "s", StringComparison.Ordinal), out string? id)) values.Add(parameter.Type == McpParameterTypeEnum.Texts ? "[\"" + id + "\"]" : "\"" + id + "\"");
+                    else if (parameter.Type == McpParameterTypeEnum.Flag) values.AddRange(new string[] { "true", "false" });
+                    else if (parameter.Type == McpParameterTypeEnum.Time) values.Add("\"2026-01-01T00:00:00Z\"");
+                    else if (parameter.Minimum != null) values.Add(parameter.Minimum.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    else if (parameter.Type == McpParameterTypeEnum.Text) values.Add("\"x\"");
+                    if (parameter.Maximum != null) values.Add(parameter.Maximum.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    CoreAssert.True(values.Count > 0, "no sample for " + tool.Name + "." + parameter.Name);
+                    foreach (string value in values)
+                    {
+                        McpToolReply result = await admin.CallAsync(tool.Name, With(tool, world, parameter.Name, JsonNode.Parse(value)), ct).ConfigureAwait(false);
+                        if (result.IsError) CoreAssert.True(allowed.Contains(result.Json.GetProperty("code").GetString()!), tool.Name + "." + parameter.Name + " = " + value + ": " + result.Text);
+                        read++;
+                    }
+                }
+            }
+            CoreAssert.True(read > 250, "values tried: " + read);
+        }
+
+        private static async Task PagingAsync(ServerHost host, SampleWorld world, CancellationToken ct)
+        {
+            using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+            int walkedLists = 0;
+            foreach (McpTool tool in McpToolTable.All.Where(t => t.IsList))
+            {
+                JsonElement first = Page((await admin.CallAsync(tool.Name, With(tool, world, "maxResults", JsonValue.Create(100)), ct).ConfigureAwait(false)).Good());
+                long total = first.GetProperty("totalRecords").GetInt64();
+                CoreAssert.True(total > 0, tool.Name + " has no sample");
+                int size = (int)Math.Clamp((total / 6) + 1, 1, 100);
+                List<string> walked = new List<string>();
+                string? token = null;
+                do
+                {
+                    JsonObject arguments = With(tool, world, "maxResults", JsonValue.Create(size));
+                    if (token != null) arguments["continuationToken"] = token;
+                    JsonElement page = Page((await admin.CallAsync(tool.Name, arguments, ct).ConfigureAwait(false)).Good());
+                    List<string> rows = page.GetProperty("objects").EnumerateArray().Select(o => o.GetRawText()).ToList();
+                    CoreAssert.True(rows.Count <= size, tool.Name + " page size");
+                    walked.AddRange(rows);
+                    token = page.GetProperty("continuationToken").GetString();
+                    CoreAssert.Equal(token == null, page.GetProperty("endOfResults").GetBoolean(), tool.Name + " end");
+                    CoreAssert.Equal(total - walked.Count, page.GetProperty("recordsRemaining").GetInt64(), tool.Name + " remaining");
+                    CoreAssert.Equal(token != null, page.TryGetProperty("nextStep", out JsonElement step) && step.GetString()!.Contains("continuationToken", StringComparison.Ordinal), tool.Name + " says how to get the next page");
+                }
+                while (token != null && walked.Count < total + 5);
+                CoreAssert.Equal(total, (long)walked.Count, tool.Name + " records in pages");
+                CoreAssert.Equal(String.Join("\n", first.GetProperty("objects").EnumerateArray().Select(o => o.GetRawText())), String.Join("\n", walked.Take(100)), tool.Name + " page by page");
+                if (total > 1)
+                {
+                    JsonObject skip = With(tool, world, "skip", JsonValue.Create(1));
+                    skip["maxResults"] = 1;
+                    CoreAssert.Equal(walked[1], Page((await admin.CallAsync(tool.Name, skip, ct).ConfigureAwait(false)).Good()).GetProperty("objects")[0].GetRawText(), tool.Name + " with skip");
+                }
+                (await admin.CallAsync(tool.Name, With(tool, world, "continuationToken", JsonValue.Create("nonsense")), ct).ConfigureAwait(false)).Fails(ErrorCodes.InvalidContinuationToken);
+                walkedLists++;
+            }
+            CoreAssert.True(walkedLists > 18, "lists: " + walkedLists);
+        }
+
+        private static JsonElement Page(McpToolReply result)
+        {
+            return result.Json.TryGetProperty("page", out JsonElement page) ? page : result.Json;
+        }
+
+        private static async Task WithheldAsync(ServerHost host, SampleWorld world, CancellationToken ct)
+        {
+            using McpTestClient viewer = await McpTestClient.ConnectAsync(host.Viewer, ct).ConfigureAwait(false);
+            using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+            int notices = 0;
+            foreach (McpTool tool in McpToolTable.All.Where(t => t.Role == RoleEnum.Viewer))
+            {
+                McpToolReply result = await viewer.CallAsync(tool.Name, With(tool, world, tool.IsList ? "maxResults" : "none", JsonValue.Create(100)), ct).ConfigureAwait(false);
+                if (!tool.IsList) result = await viewer.CallAsync(tool.Name, Arguments(tool.Name, world), ct).ConfigureAwait(false);
+                foreach (string word in new string[] { "private words", "sk-world", "cipher", "tokenHash", "passwordHash" }) CoreAssert.True(!result.Text.Contains(word, StringComparison.OrdinalIgnoreCase), tool.Name + " shows " + word);
+                foreach (string field in new string[] { "evidence", "expected", "observed", "argumentsPreview", "resultPreview", "example" }) CoreAssert.True(!result.Text.Contains("\"" + field + "\":\"", StringComparison.Ordinal), tool.Name + " shows " + field);
+                if (!result.IsError) CoreAssert.Equal(tool.HasContent, result.Json.TryGetProperty("notice", out _), tool.Name + " marks text from outside");
+                if (tool.HasContent) notices++;
+            }
+            CoreAssert.True(notices > 5, "tools with content: " + notices);
+            CoreAssert.True((await admin.CallAsync("waffle_enumerate_errors", new { runId = world.Ids["runs"] }, ct).ConfigureAwait(false)).Good().Text.Contains("private words", StringComparison.Ordinal), "an administrator sees the text");
+            (await viewer.CallAsync("waffle_enumerate_trials", new { runId = world.Ids["runs"], search = "private" }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ContentForbidden);
+            (await host.System.PutAsync("/api/v1/tenants/" + world.Ids["tenants"], new { allowViewerContent = true }, ct).ConfigureAwait(false)).Expect(200);
+            (await viewer.CallAsync("waffle_get_payload", new { payloadId = world.Ids["payloads"] }, ct).ConfigureAwait(false)).Good();
+            (await host.System.PutAsync("/api/v1/tenants/" + world.Ids["tenants"], new { allowViewerContent = false }, ct).ConfigureAwait(false)).Expect(200);
+            (await viewer.CallAsync("waffle_get_payload", new { payloadId = world.Ids["payloads"] }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ContentForbidden);
+        }
+    }
+}

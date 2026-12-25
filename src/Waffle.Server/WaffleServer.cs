@@ -62,6 +62,14 @@ namespace Waffle.Server
         public DateTime StartedUtc { get; } = Require.Now();
 
         /// <summary>
+        /// Address of the inner MCP listener, which only answers this server. Empty before the start.
+        /// </summary>
+        internal string McpAddress
+        {
+            get { return _Mcp.InnerAddress; }
+        }
+
+        /// <summary>
         /// Address to reach the server from this computer.
         /// </summary>
         public string BaseUrl
