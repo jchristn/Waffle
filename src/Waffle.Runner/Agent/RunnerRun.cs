@@ -97,6 +97,17 @@ namespace Waffle.Runner.Agent
             }
         }
 
+        internal void StartOver(bool everything, string reason)
+        {
+            lock (_Lock)
+            {
+                if (_State == RunnerRunStateEnum.Cancelling) return;
+                RunnerRunStateEnum before = _State;
+                SetState(RunnerRunStateEnum.Running, !everything, RunnerGuard.NotNull(reason, nameof(reason)));
+                if (before == RunnerRunStateEnum.Pausing || before == RunnerRunStateEnum.Paused) SetState(before, false, null);
+            }
+        }
+
         internal void Pause(bool pause)
         {
             lock (_Lock)

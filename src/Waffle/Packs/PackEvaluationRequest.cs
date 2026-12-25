@@ -17,6 +17,7 @@ namespace Waffle.Packs
         private IWorkspaceProvider _Workspaces = new LocalWorkspaceProvider();
         private SamplingSettings _Sampling = new SamplingSettings();
         private int _DefaultTimeoutSeconds = 3600;
+        private List<TaskResult> _Finished = new List<TaskResult>();
 
         /// <summary>
         /// Packs to run. Never null.
@@ -74,9 +75,22 @@ namespace Waffle.Packs
         public PricingSettings? Pricing { get; set; }
 
         /// <summary>
-        /// Limiter shared with other work, or null.
+        /// Limiter shared with other work, or null. Waiting for it does not count toward the time limit of a trial.
         /// </summary>
         public IConcurrencyLimiter? Limiter { get; set; }
+
+        /// <summary>
+        /// Trials that ran before an interruption. They are taken over instead of being run again, and their tokens and
+        /// requests count toward the limits. Pack, Task and Trial say which they are; a trial that this request does not
+        /// plan is left out. Default empty, not null.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">Null.</exception>
+        /// <exception cref="ArgumentException">An item is null.</exception>
+        public List<TaskResult> Finished
+        {
+            get { return _Finished; }
+            set { _Finished = Guard.NoNulls(value); }
+        }
 
         /// <summary>
         /// Seconds the subject may work when neither the profile nor the manifest says so. Default 3600, minimum 1, maximum 86400.

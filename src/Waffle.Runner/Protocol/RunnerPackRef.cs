@@ -18,7 +18,7 @@ namespace Waffle.Runner.Protocol
         public string Name
         {
             get { return _Name; }
-            set { _Name = RunnerGuard.Text(value, 128); }
+            set { _Name = RunnerGuard.Name(value, 128); }
         }
 
         /// <summary>

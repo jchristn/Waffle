@@ -118,6 +118,15 @@ namespace Waffle.Runner.Protocol
             return value == null ? null : Name(value, max, name);
         }
 
+        // For text that can become an argument or a setting of another program.
+        internal static string? OptionalWord(string? value, int max, [CallerMemberName] string name = "")
+        {
+            if (value == null) return null;
+            Text(value, max, name);
+            if (value[0] == '-' || !value.All(c => Char.IsAsciiLetterOrDigit(c) || c == '_' || c == '.' || c == '-')) throw new ArgumentException(name + " must have only letters, digits, _, . or -, and no dash first.", name);
+            return value;
+        }
+
         internal static string? Clip(string? value, int max)
         {
             if (value == null || value.Length <= max) return value;

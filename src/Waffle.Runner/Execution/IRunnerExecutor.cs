@@ -5,6 +5,7 @@ namespace Waffle.Runner.Execution
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Hosting;
+    using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
     using Waffle.Subjects;
@@ -51,9 +52,10 @@ namespace Waffle.Runner.Execution
         /// <summary>
         /// Validate an approved pack.
         /// </summary>
-        /// <param name="folder">Pack folder, whose content hash was checked. Not null.</param>
+        /// <param name="pack">Pack that the owner approved. Not null. Only the approved content may run.</param>
+        /// <param name="workFolder">Folder for temporary workspaces. Not empty. The runner empties it when it starts.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Result; the caller sets the correlation id.</returns>
-        Task<RunnerPackValidateResult> ValidatePackAsync(string folder, CancellationToken token);
+        Task<RunnerPackValidateResult> ValidatePackAsync(RunnerPackRule pack, string workFolder, CancellationToken token);
     }
 }
