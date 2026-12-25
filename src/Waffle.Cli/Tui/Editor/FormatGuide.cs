@@ -36,7 +36,7 @@ namespace Waffle.Cli.Tui.Editor
                     + "- **jsonSchema**: grader field schemaJson (a string), allowFence\n"
                     + "- **transcript**: { id, toolCalled, toolNotCalled, callOrder, finalMessageMustNotClaim, finalMessageMustMention, ... }\n"
                     + "- **diff**: { id, expectedText } or { id, protectedPaths, allowedPaths, expectedChanged, expectedDeleted }\n"
-                    + "- **seededSet**: { id, items: [ { id, keywords } ], distractors }\n"
+                    + "- **seededSet**: { id, items: [ { id, keywords, locations } ], distractors, review }\n"
                     + "- **consistency**, **calibration**: answer lines across turns, answer and confidence\n"
                     + "- **checker**: { id, checker, args } for a checker registered in code\n"
                     + "- **rubric**: { id, criterion } judged; not graded without a judge\n\n"

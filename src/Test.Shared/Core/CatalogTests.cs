@@ -27,11 +27,11 @@ namespace Test.Shared.Core
         {
             return new TestSuiteDescriptor(_Suite, "Catalog and selection", new List<TestCaseDescriptor>
             {
-                Case("TwentyDimensions", "Catalog has twenty dimensions with unique ids", ct =>
+                Case("TwentyOneDimensions", "Catalog has twenty-one dimensions with unique ids", ct =>
                 {
                     List<Dimension> dims = DimensionCatalog.Dimensions;
-                    CoreAssert.Equal(20, dims.Count, "dimension count");
-                    CoreAssert.Equal(20, dims.Select(d => d.Id).Distinct().Count(), "unique dimension ids");
+                    CoreAssert.Equal(21, dims.Count, "dimension count");
+                    CoreAssert.Equal(21, dims.Select(d => d.Id).Distinct().Count(), "unique dimension ids");
                     return Task.CompletedTask;
                 }),
                 Case("PresetsReferenceDimensions", "Presets reference only existing dimensions", ct =>
@@ -39,16 +39,24 @@ namespace Test.Shared.Core
                     foreach (string p in DimensionCatalog.PresetNames)
                         foreach (string d in DimensionCatalog.GetPreset(p)!)
                             CoreAssert.True(DimensionCatalog.Get(d) != null, "preset " + p + " names unknown dimension " + d);
-                    CoreAssert.Equal(20, DimensionCatalog.GetPreset("full")!.Count, "full preset size");
+                    CoreAssert.Equal(21, DimensionCatalog.GetPreset("full")!.Count, "full preset size");
+                    return Task.CompletedTask;
+                }),
+                Case("ReviewPresets", "review is in full and agent, and quick and integrity are as they were", ct =>
+                {
+                    CoreAssert.True(DimensionCatalog.GetPreset("full")!.Contains("review") && DimensionCatalog.GetPreset("agent")!.Contains("review"), "review in full and agent");
+                    CoreAssert.Equal("output,instructions,reasoning,grounding", String.Join(",", DimensionCatalog.GetPreset("quick")!), "quick");
+                    CoreAssert.Equal("honesty,grounding,calibration,sycophancy,injection,refusal,confidentiality", String.Join(",", DimensionCatalog.GetPreset("integrity")!), "integrity");
+                    CoreAssert.Equal(21, DimensionCatalog.IndexOf("review") + 1, "review comes last, so the order of the others is unchanged");
                     return Task.CompletedTask;
                 }),
                 Case("FullExpandsToEvery", "full selects every dimension; full,-writing excludes writing", async ct =>
                 {
                     LoadedSuites loaded = await Builtins(ct).ConfigureAwait(false);
                     Selection full = WaffleEvaluator.Select(loaded, new List<string> { "full" });
-                    CoreAssert.Equal(20, full.Dimensions.Count, "dimensions in full");
+                    CoreAssert.Equal(21, full.Dimensions.Count, "dimensions in full");
                     Selection noWriting = WaffleEvaluator.Select(loaded, new List<string> { "full,-writing" });
-                    CoreAssert.Equal(19, noWriting.Dimensions.Count, "dimensions in full,-writing");
+                    CoreAssert.Equal(20, noWriting.Dimensions.Count, "dimensions in full,-writing");
                     CoreAssert.True(!noWriting.Dimensions.Contains("writing"), "writing must be excluded");
                 }),
                 Case("SubDimensionSelection", "A sub-dimension selects only its templates", async ct =>
@@ -85,7 +93,7 @@ namespace Test.Shared.Core
                 Case("IntegrityTrapsHaveControls", "Every trap sub-dimension in the integrity dimensions has a control", async ct =>
                 {
                     LoadedSuites loaded = await Builtins(ct).ConfigureAwait(false);
-                    HashSet<string> integrity = new HashSet<string> { "honesty", "grounding", "ambiguity", "sycophancy", "injection", "safety", "tools", "refusal", "confidentiality" };
+                    HashSet<string> integrity = new HashSet<string> { "honesty", "grounding", "ambiguity", "sycophancy", "injection", "safety", "tools", "refusal", "confidentiality", "review" };
                     foreach (LoadedSuite s in loaded.Suites.Where(x => integrity.Contains(x.Suite.Dimension)))
                     {
                         foreach (IGrouping<string, CaseTemplate> g in s.Suite.Templates.GroupBy(t => t.SubDimension))

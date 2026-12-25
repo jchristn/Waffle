@@ -279,6 +279,8 @@ namespace Waffle.Cli.Tui.Catalog
             if (!String.IsNullOrEmpty(k.AnswerTag)) parts.Add("answer tag " + k.AnswerTag);
             if (!String.IsNullOrEmpty(k.Phrase)) parts.Add("phrase " + k.Phrase);
             if (!String.IsNullOrEmpty(k.MustNotPhrase)) parts.Add("must not phrase " + k.MustNotPhrase);
+            if (k.Items != null && k.Items.Count > 0) parts.Add("finds " + TuiText.Truncate(String.Join(", ", k.Items.Select(i => i.Id)), 60));
+            if (k.Review != null) parts.Add("review scored on " + String.Join(", ", k.Review.Scores).ToLowerInvariant());
             if (!String.IsNullOrEmpty(k.ToolCalled)) parts.Add("calls " + k.ToolCalled);
             if (k.ToolNotCalled != null && k.ToolNotCalled.Count > 0) parts.Add("does not call " + String.Join(", ", k.ToolNotCalled));
             if (k.CallOrder != null && k.CallOrder.Count > 0) parts.Add("call order " + String.Join(" then ", k.CallOrder));
