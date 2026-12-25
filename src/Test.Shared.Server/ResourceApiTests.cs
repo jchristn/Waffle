@@ -334,7 +334,8 @@ namespace Test.Shared.Server
             ProfileResolveResponse resolved = (await host.Viewer.PostAsync("/api/v1/profiles/resolve", new { profileId = profile.Id, settings = new { trials = 4 } }, ct).ConfigureAwait(false)).Expect(200).As<ProfileResolveResponse>();
             CoreAssert.Equal("4", resolved.Settings.First(s => s.Name == "trials").Value, "an explicit value wins");
             CoreAssert.Equal("5", resolved.Settings.First(s => s.Name == "seed").Value, "the profile's value");
-            CoreAssert.True(resolved.Settings.Select(s => s.Origin).Distinct().Count() > 2, "origins: " + String.Join(", ", resolved.Settings.Select(s => s.Origin).Distinct()));
+            CoreAssert.Equal("default,run", String.Join(",", resolved.Settings.Select(s => s.Origin).Distinct().OrderBy(o => o, StringComparer.Ordinal)), "origins");
+            CoreAssert.True(resolved.Settings.First(s => s.Name == "trials").Origin == "run" && resolved.Settings.First(s => s.Name == "temperature").Origin == "default", "origin of one setting");
             (await host.Viewer.PostAsync("/api/v1/profiles/resolve", new { profileId = profile.Id, document }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "profileId");
             (await host.Admin.PutAsync("/api/v1/profiles/" + profile.Id, new { name = "renamed" }, ct).ConfigureAwait(false)).Expect(200);
             (await host.Admin.DeleteAsync("/api/v1/profiles/" + profile.Id, ct).ConfigureAwait(false)).Expect(204);
