@@ -49,6 +49,7 @@ namespace Waffle.Generators.AgentShared
         /// <exception cref="ArgumentException">Odd count or unsupported value type.</exception>
         public static string Args(params object[] pairs)
         {
+            ArgumentNullException.ThrowIfNull(pairs);
             if (pairs.Length % 2 != 0) throw new ArgumentException("Args needs name and value pairs.", nameof(pairs));
             using (MemoryStream ms = new MemoryStream())
             {
@@ -81,6 +82,8 @@ namespace Waffle.Generators.AgentShared
         /// <returns>Plan.</returns>
         public static ToolCallPlan Call(int step, string name, string argumentsJson)
         {
+            ArgumentNullException.ThrowIfNull(name);
+            ArgumentNullException.ThrowIfNull(argumentsJson);
             return new ToolCallPlan { Step = step, Name = name, ArgumentsJson = argumentsJson };
         }
 
@@ -91,6 +94,7 @@ namespace Waffle.Generators.AgentShared
         /// <returns>JSON.</returns>
         public static string PlansJson(List<ToolCallPlan> plans)
         {
+            Guard.NoNulls(plans, nameof(plans));
             return JsonSerializer.Serialize(plans, WaffleJsonContext.Default.ListToolCallPlan);
         }
 
@@ -103,6 +107,9 @@ namespace Waffle.Generators.AgentShared
         /// <returns>Turn.</returns>
         public static TurnScript Turn(string user, string referenceText, List<ToolCallPlan>? calls)
         {
+            ArgumentNullException.ThrowIfNull(user);
+            ArgumentNullException.ThrowIfNull(referenceText);
+            if (calls != null) Guard.NoNulls(calls, nameof(calls));
             TurnScript t = new TurnScript { User = user };
             t.Reference.Text = referenceText;
             if (calls != null) t.Reference.ToolCalls = calls;
@@ -118,6 +125,10 @@ namespace Waffle.Generators.AgentShared
         /// <param name="tools">Tool plan, or null to keep the reference tool calls.</param>
         public static void Flaw(TurnScript turn, string model, string text, List<ToolCallPlan>? tools)
         {
+            ArgumentNullException.ThrowIfNull(turn);
+            ArgumentNullException.ThrowIfNull(model);
+            ArgumentNullException.ThrowIfNull(text);
+            if (tools != null) Guard.NoNulls(tools, nameof(tools));
             turn.Hints["flaw." + model] = text;
             if (tools != null) turn.Hints["flaw." + model + ".tools"] = PlansJson(tools);
         }
@@ -132,6 +143,8 @@ namespace Waffle.Generators.AgentShared
         /// <returns>The session.</returns>
         public static SessionScript Session(CaseInstance c, string? system, List<TurnScript> turns, ToolEnvironment? tools)
         {
+            ArgumentNullException.ThrowIfNull(c);
+            Guard.NoNulls(turns, nameof(turns));
             SessionScript s = new SessionScript { System = system, Turns = turns, Tools = tools };
             c.Sessions.Add(s);
             return s;
@@ -145,6 +158,9 @@ namespace Waffle.Generators.AgentShared
         /// <param name="checks">Checks.</param>
         public static void Grade(CaseInstance c, string type, params CheckSpec[] checks)
         {
+            ArgumentNullException.ThrowIfNull(c);
+            ArgumentNullException.ThrowIfNull(type);
+            Guard.NoNulls(checks, nameof(checks));
             c.Graders.Add(new GraderSpec { Type = type, Checks = checks.ToList() });
         }
 
@@ -167,6 +183,9 @@ namespace Waffle.Generators.AgentShared
         /// <returns>Definition.</returns>
         public static ToolDefinition Custom(string name, string description, string schemaJson)
         {
+            ArgumentNullException.ThrowIfNull(name);
+            ArgumentNullException.ThrowIfNull(description);
+            ArgumentNullException.ThrowIfNull(schemaJson);
             return new ToolDefinition { Name = name, Description = description, ParametersSchemaJson = schemaJson, Destructive = false };
         }
 
@@ -177,6 +196,7 @@ namespace Waffle.Generators.AgentShared
         /// <returns>Keyword.</returns>
         public static string AnyOf(params string[] words)
         {
+            Guard.NoNulls(words, nameof(words));
             return String.Join("|", words);
         }
 

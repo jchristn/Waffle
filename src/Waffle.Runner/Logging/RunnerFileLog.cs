@@ -35,6 +35,7 @@ namespace Waffle.Runner.Logging
         /// <inheritdoc />
         public void Write(RunnerLogLevelEnum level, string message)
         {
+            ArgumentNullException.ThrowIfNull(message);
             if (level < _Lowest) return;
             byte[] line = Encoding.UTF8.GetBytes(Format(DateTime.UtcNow, level, message));
             lock (_Lock)

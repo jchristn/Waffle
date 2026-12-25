@@ -153,6 +153,7 @@ namespace Waffle.Subjects.Command
         /// <exception cref="SubjectException">Not JSON, or the path does not exist.</exception>
         public static string ReadJsonPath(string json, string path)
         {
+            ArgumentNullException.ThrowIfNull(path);
             try
             {
                 using (JsonDocument doc = JsonDocument.Parse(json))

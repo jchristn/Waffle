@@ -169,6 +169,7 @@ namespace Waffle.Telemetry
         public void Event(TelemetryEventEnum type, string? message, string? limit = null, double? delayMs = null, Dictionary<string, string>? attributes = null)
         {
             Guard.Defined(type, nameof(type));
+            if (attributes != null) Guard.NoNullValues(attributes, nameof(attributes));
             if (_Recorder == null) return;
             EventTelemetry e = new EventTelemetry { EventType = type, Message = message, Limit = limit, DelayMs = delayMs, Attributes = attributes };
             if (message == null) e.SetMissing(TelemetryMissingEnum.NotApplicable, "message");

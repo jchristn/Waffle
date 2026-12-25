@@ -84,6 +84,7 @@ namespace Waffle.Telemetry
         public static SessionTelemetry From(SessionScript session, int index, IEnumerable<string>? tools)
         {
             ArgumentNullException.ThrowIfNull(session);
+            if (tools != null) tools = Guard.NoNulls(tools, nameof(tools));
             SessionTelemetry r = new SessionTelemetry
             {
                 Index = index,

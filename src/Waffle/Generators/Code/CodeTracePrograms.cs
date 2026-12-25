@@ -148,6 +148,7 @@ namespace Waffle.Generators.Code
         /// <returns>Program.</returns>
         public static CodeSnippet LoopMod(CodeLanguageEnum lang, string v, int start, int a, int b, int m, int r, int k, int mul)
         {
+            ArgumentNullException.ThrowIfNull(v);
             string term = mul == 1 ? "i" : "i * " + mul;
             CodeSnippet s = New("loopMod", lang);
             if (lang == CodeLanguageEnum.Python)
@@ -190,6 +191,7 @@ namespace Waffle.Generators.Code
         /// <returns>Program, or null when the reverse would exceed safe integers.</returns>
         public static CodeSnippet? Digits(CodeLanguageEnum lang, string acc, long n, int b, int mode)
         {
+            ArgumentNullException.ThrowIfNull(acc);
             CodeSnippet s = New("digits", lang);
             bool py = lang == CodeLanguageEnum.Python;
             s.Lines.Add(py ? "n = " + n : "let n = " + n + ";");
@@ -331,6 +333,8 @@ namespace Waffle.Generators.Code
         /// <returns>Program.</returns>
         public static CodeSnippet Calls(CodeLanguageEnum lang, string f, string g, int a, int b, int c, int n, int form)
         {
+            ArgumentNullException.ThrowIfNull(f);
+            ArgumentNullException.ThrowIfNull(g);
             CodeSnippet s = New("calls", lang);
             string expr = form == 0 ? f + "(" + g + "(" + n + ")) - " + g + "(" + f + "(" + n + "))"
                 : form == 1 ? g + "(" + g + "(" + n + ")) + " + f + "(" + n + ")"
@@ -378,6 +382,7 @@ namespace Waffle.Generators.Code
         /// <returns>Program.</returns>
         public static CodeSnippet Pairs(CodeLanguageEnum lang, string v, int n, int m, int r, bool sum)
         {
+            ArgumentNullException.ThrowIfNull(v);
             CodeSnippet s = New("pairs", lang);
             string op = sum ? "+" : "*";
             if (lang == CodeLanguageEnum.Python)
@@ -430,6 +435,7 @@ namespace Waffle.Generators.Code
         /// <returns>Program.</returns>
         public static CodeSnippet Rotate(CodeLanguageEnum lang, string v, List<long> items, int k, int p)
         {
+            ArgumentNullException.ThrowIfNull(v);
             ArgumentNullException.ThrowIfNull(items);
             CodeSnippet s = New("rotate", lang);
             if (lang == CodeLanguageEnum.Python)

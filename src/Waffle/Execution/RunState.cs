@@ -198,6 +198,7 @@ namespace Waffle.Execution
             : this(cases, notApplicable, c => trials)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(trials, 1);
+            Guard.NoNulls(cases, nameof(cases));
         }
 
         /// <summary>
@@ -209,7 +210,7 @@ namespace Waffle.Execution
         public RunState(List<CaseInstance> cases, Dictionary<string, string?> notApplicable, Func<CaseInstance, int> trialsOf)
         {
             ArgumentNullException.ThrowIfNull(trialsOf);
-            ArgumentNullException.ThrowIfNull(cases);
+            Guard.NoNulls(cases, nameof(cases));
             ArgumentNullException.ThrowIfNull(notApplicable);
             NotApplicable = notApplicable;
             _Cases = cases;
@@ -241,6 +242,8 @@ namespace Waffle.Execution
         /// <param name="retention">Transcript retention.</param>
         public void Complete(CaseInstance testCase, TrialResult result, TrialTranscript? transcript, TranscriptRetentionEnum retention)
         {
+            ArgumentNullException.ThrowIfNull(testCase);
+            ArgumentNullException.ThrowIfNull(result);
             lock (_Lock)
             {
                 TrialResult[]? arr;
@@ -276,6 +279,7 @@ namespace Waffle.Execution
         /// <returns>Trials.</returns>
         public List<TrialResult> TrialsOf(string caseId)
         {
+            ArgumentNullException.ThrowIfNull(caseId);
             lock (_Lock)
             {
                 TrialResult[]? arr;
@@ -291,6 +295,7 @@ namespace Waffle.Execution
         /// <returns>Transcript or null.</returns>
         public TrialTranscript? TranscriptOf(string caseId, int trial)
         {
+            ArgumentNullException.ThrowIfNull(caseId);
             lock (_Lock)
             {
                 TrialTranscript? t;
@@ -318,6 +323,7 @@ namespace Waffle.Execution
         /// <returns>Snapshot.</returns>
         public EvaluationProgress Snapshot(EvaluationPhaseEnum phase, RunBudget budget, string? message)
         {
+            ArgumentNullException.ThrowIfNull(budget);
             lock (_Lock)
             {
                 EvaluationProgress p = new EvaluationProgress

@@ -22,7 +22,7 @@ namespace Waffle.Generators.Review
         public static List<ReviewLine> Parse(string source, IReadOnlyList<string> helpers)
         {
             ArgumentNullException.ThrowIfNull(source);
-            ArgumentNullException.ThrowIfNull(helpers);
+            Guard.NoNulls(helpers, nameof(helpers));
             List<ReviewLine> ret = new List<ReviewLine>();
             int slot = 0;
             foreach (string raw in source.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
@@ -64,7 +64,7 @@ namespace Waffle.Generators.Review
         public static List<ReviewSeed> Seed(ReviewFile file, IReadOnlyList<ReviewDefect> defects)
         {
             ArgumentNullException.ThrowIfNull(file);
-            ArgumentNullException.ThrowIfNull(defects);
+            Guard.NoNulls(defects, nameof(defects));
             Dictionary<string, string> edits = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (ReviewDefect d in defects)
                 foreach (KeyValuePair<string, string> e in d.Edits)

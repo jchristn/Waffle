@@ -68,6 +68,11 @@ namespace Waffle.Runner.Link
         /// <exception cref="ArgumentException">An argument is null or not valid.</exception>
         public RunnerLink(Uri address, string credential, RunnerTimings timings, IRunnerLinkHandler handler, RunnerSecrets secrets, IRunnerLog log)
         {
+            ArgumentNullException.ThrowIfNull(credential);
+            ArgumentNullException.ThrowIfNull(timings);
+            ArgumentNullException.ThrowIfNull(handler);
+            ArgumentNullException.ThrowIfNull(secrets);
+            ArgumentNullException.ThrowIfNull(log);
             _Address = RunnerGuard.NotNull(address, nameof(address));
             if (!address.IsAbsoluteUri || address.Scheme != "ws" && address.Scheme != "wss") throw new ArgumentException("The address must be an absolute ws or wss URL.", nameof(address));
             _Credential = RunnerGuard.Credential(credential, nameof(credential));

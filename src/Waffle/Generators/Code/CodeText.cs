@@ -40,6 +40,7 @@ namespace Waffle.Generators.Code
         /// <returns>Fenced block.</returns>
         public static string Fence(CodeLanguageEnum language, string code)
         {
+            ArgumentNullException.ThrowIfNull(code);
             return "```" + FenceTag(language) + "\n" + code + "```";
         }
 
@@ -89,6 +90,7 @@ namespace Waffle.Generators.Code
         /// <returns>Literal.</returns>
         public static string List(IEnumerable<long> values)
         {
+            ArgumentNullException.ThrowIfNull(values);
             return "[" + String.Join(", ", values.Select(v => v.ToString(CultureInfo.InvariantCulture))) + "]";
         }
 

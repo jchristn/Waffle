@@ -48,11 +48,12 @@ namespace Waffle.Hashing
         /// <param name="seed">Seed.</param>
         /// <param name="parts">Parts.</param>
         /// <returns>Hash.</returns>
-        public static ulong Combine(long seed, params string[] parts)
+        public static ulong Combine(long seed, params string?[] parts)
         {
+            ArgumentNullException.ThrowIfNull(parts);
             StringBuilder sb = new StringBuilder();
             sb.Append(seed.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            foreach (string part in parts)
+            foreach (string? part in parts)
             {
                 sb.Append('\u001f');
                 sb.Append(part);

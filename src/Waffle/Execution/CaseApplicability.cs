@@ -57,6 +57,7 @@ namespace Waffle.Execution
         /// <returns>Estimated tokens.</returns>
         public static long EstimateContextTokens(CaseInstance testCase)
         {
+            ArgumentNullException.ThrowIfNull(testCase);
             long max = 0;
             foreach (SessionScript s in testCase.Sessions)
             {

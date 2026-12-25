@@ -81,6 +81,7 @@ namespace Waffle.Scoring
         /// <returns>True on a full pass.</returns>
         public static bool FullPass(TrialResult t)
         {
+            ArgumentNullException.ThrowIfNull(t);
             return t.Status == TrialStatusEnum.Graded && t.Score >= 1.0 - 1e-12;
         }
 
@@ -91,6 +92,7 @@ namespace Waffle.Scoring
         /// <returns>True when graded.</returns>
         public static bool IsGradedStatus(CaseResult c)
         {
+            ArgumentNullException.ThrowIfNull(c);
             return !String.Equals(c.Status, "notApplicable", StringComparison.OrdinalIgnoreCase) && !String.Equals(c.Status, "notRun", StringComparison.OrdinalIgnoreCase);
         }
 
@@ -101,6 +103,7 @@ namespace Waffle.Scoring
         /// <returns>Score.</returns>
         public static double? SubDimensionScore(IEnumerable<CaseResult> cases)
         {
+            cases = Guard.NoNulls(cases, nameof(cases));
             List<double> means = cases.Where(c => c.Score != null).GroupBy(c => c.Kind, StringComparer.OrdinalIgnoreCase).Select(g => g.Average(c => c.Score!.Value)).ToList();
             return means.Count == 0 ? (double?)null : means.Average();
         }
@@ -112,6 +115,7 @@ namespace Waffle.Scoring
         /// <returns>Score.</returns>
         public static double? DimensionScore(IEnumerable<CaseResult> cases)
         {
+            cases = Guard.NoNulls(cases, nameof(cases));
             List<double> subs = cases.GroupBy(c => c.SubDimension, StringComparer.Ordinal).Select(g => SubDimensionScore(g)).Where(s => s != null).Select(s => s!.Value).ToList();
             return subs.Count == 0 ? (double?)null : subs.Average();
         }
@@ -123,6 +127,7 @@ namespace Waffle.Scoring
         /// <returns>Score.</returns>
         public static double? OverallScore(IEnumerable<CaseResult> cases)
         {
+            cases = Guard.NoNulls(cases, nameof(cases));
             List<double> dims = cases.GroupBy(c => c.Dimension, StringComparer.Ordinal).Select(g => DimensionScore(g)).Where(s => s != null).Select(s => s!.Value).ToList();
             return dims.Count == 0 ? (double?)null : dims.Average();
         }

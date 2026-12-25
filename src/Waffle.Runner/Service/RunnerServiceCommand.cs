@@ -17,7 +17,7 @@ namespace Waffle.Runner.Service
         public Task<ProcessRunResult> RunAsync(string file, IReadOnlyList<string> arguments, CancellationToken token)
         {
             RunnerGuard.Text(file, 4096, nameof(file));
-            ArgumentNullException.ThrowIfNull(arguments);
+            RunnerGuard.NoNulls(arguments, nameof(arguments));
             ProcessStartInfo info = new ProcessStartInfo(file);
             foreach (string a in arguments) info.ArgumentList.Add(a);
             return ProcessRunner.RunAsync(info, null, 60, token);

@@ -87,6 +87,8 @@ namespace Waffle.Subjects.Harness
         /// <returns>Parsed output.</returns>
         public override HarnessOutput ParseOutput(string standardOutput, string standardError)
         {
+            ArgumentNullException.ThrowIfNull(standardOutput);
+            ArgumentNullException.ThrowIfNull(standardError);
             HarnessOutput ret = new HarnessOutput();
             string? last = null;
             long input = 0;

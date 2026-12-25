@@ -151,7 +151,7 @@ namespace Waffle.Runner.Execution
         /// <param name="secrets">Keys in use, which are removed from every record. Not null.</param>
         /// <returns>Options.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public static TelemetryOptions Telemetry(RunnerRunContext context, IEnumerable<string> secrets)
+        public static TelemetryOptions Telemetry(RunnerRunContext context, IEnumerable<string?> secrets)
         {
             ArgumentNullException.ThrowIfNull(context);
             ArgumentNullException.ThrowIfNull(secrets);
@@ -160,7 +160,7 @@ namespace Waffle.Runner.Execution
                 Level = Enum.Parse<TelemetryLevelEnum>(context.Limits.TelemetryLevel.ToString()),
                 // Null keeps what the level says: all content at full, that of failed trials at standard.
                 CaptureContent = context.Offer.CaptureContent ? null : false,
-                SecretValues = new List<string>(secrets),
+                SecretValues = secrets.OfType<string>().ToList(),
                 RedactEndpoint = context.Offer.Settings.RedactEndpoint,
                 // The record writer collects records too, so a short wait here costs little and a crash loses less.
                 FlushIntervalMs = 100,

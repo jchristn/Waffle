@@ -48,7 +48,7 @@ namespace Waffle.Reporting
         /// <param name="report">Report. Not null.</param>
         /// <param name="secrets">Secret values.</param>
         /// <returns>Scrubbed copy.</returns>
-        public static EvaluationReport ScrubSecrets(EvaluationReport report, IEnumerable<string>? secrets)
+        public static EvaluationReport ScrubSecrets(EvaluationReport report, IEnumerable<string?>? secrets)
         {
             ArgumentNullException.ThrowIfNull(report);
             return JsonReportWriter.Deserialize(ScrubJson(JsonReportWriter.Serialize(report), secrets));
@@ -61,10 +61,10 @@ namespace Waffle.Reporting
         /// <param name="json">JSON text. Not null.</param>
         /// <param name="secrets">Secret values, or null.</param>
         /// <returns>Text without the secrets.</returns>
-        public static string ScrubJson(string json, IEnumerable<string>? secrets)
+        public static string ScrubJson(string json, IEnumerable<string?>? secrets)
         {
             ArgumentNullException.ThrowIfNull(json);
-            List<string> list = (secrets ?? Enumerable.Empty<string>()).Where(s => !String.IsNullOrEmpty(s) && s.Length >= 4).Distinct().OrderByDescending(s => s.Length).ToList();
+            List<string> list = (secrets ?? Enumerable.Empty<string?>()).OfType<string>().Where(s => s.Length >= 4).Distinct().OrderByDescending(s => s.Length).ToList();
             foreach (string secret in list)
             {
                 string encoded = JsonSerializer.Serialize(secret, ReportJsonContext.Default.String);
@@ -82,10 +82,10 @@ namespace Waffle.Reporting
         /// </summary>
         /// <param name="args">Arguments, without the program name.</param>
         /// <returns>Redacted command line.</returns>
-        public static string RedactCommandLine(IEnumerable<string> args)
+        public static string RedactCommandLine(IEnumerable<string?> args)
         {
             ArgumentNullException.ThrowIfNull(args);
-            List<string> list = args.ToList();
+            List<string?> list = args.ToList();
             List<string> outArgs = new List<string>();
             for (int i = 0; i < list.Count; i++)
             {

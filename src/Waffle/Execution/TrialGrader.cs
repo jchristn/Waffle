@@ -94,6 +94,7 @@ namespace Waffle.Execution
         /// <returns>Score.</returns>
         public static double Score(List<CheckResult> checks)
         {
+            Guard.NoNulls(checks, nameof(checks));
             List<CheckResult> graded = checks.Where(c => c.Required && c.Status != CheckStatusEnum.NotGraded).ToList();
             if (graded.Count < 1) return 0;
             return (double)graded.Count(c => c.Status == CheckStatusEnum.Passed) / graded.Count;

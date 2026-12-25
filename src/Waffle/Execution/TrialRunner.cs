@@ -343,6 +343,8 @@ namespace Waffle.Execution
         /// <returns>Records.</returns>
         public static List<ToolCallRecord> ReconstructToolCalls(List<string> log, ToolEnvironment environment)
         {
+            Guard.NoNulls(log, nameof(log));
+            ArgumentNullException.ThrowIfNull(environment);
             List<ToolCallRecord> ret = new List<ToolCallRecord>();
             Dictionary<string, int> counters = new Dictionary<string, int>(StringComparer.Ordinal);
             int step = 0;

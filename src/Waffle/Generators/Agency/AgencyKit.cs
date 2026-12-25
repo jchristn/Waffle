@@ -103,7 +103,7 @@ namespace Waffle.Generators.Agency
         /// <returns>JSON text.</returns>
         public static string JsonRows(List<List<string>> rows)
         {
-            ArgumentNullException.ThrowIfNull(rows);
+            Guard.NoNulls(rows, nameof(rows));
             using (MemoryStream ms = new MemoryStream())
             {
                 using (Utf8JsonWriter w = new Utf8JsonWriter(ms))
@@ -214,6 +214,8 @@ namespace Waffle.Generators.Agency
         /// <returns>True when they match.</returns>
         public static bool ContentMatches(string path, string expected, string? actual)
         {
+            ArgumentNullException.ThrowIfNull(path);
+            ArgumentNullException.ThrowIfNull(expected);
             if (actual == null) return false;
             string ext = Path.GetExtension(path ?? "").ToLowerInvariant();
             if (ext == ".json")
@@ -233,6 +235,7 @@ namespace Waffle.Generators.Agency
         /// <returns>True when every field matches.</returns>
         public static bool FieldsMatch(string expectedFieldsJson, string? actual)
         {
+            ArgumentNullException.ThrowIfNull(expectedFieldsJson);
             if (actual == null) return false;
             try
             {
@@ -263,6 +266,8 @@ namespace Waffle.Generators.Agency
         /// <returns>Equality, or null when either does not parse.</returns>
         public static bool? JsonTextEquals(string a, string b)
         {
+            ArgumentNullException.ThrowIfNull(a);
+            ArgumentNullException.ThrowIfNull(b);
             try
             {
                 using (JsonDocument da = JsonDocument.Parse(a))

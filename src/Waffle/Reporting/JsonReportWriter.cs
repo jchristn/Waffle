@@ -37,6 +37,7 @@ namespace Waffle.Reporting
         /// <exception cref="ReportFormatException">Not a valid report.</exception>
         public static EvaluationReport Deserialize(string json)
         {
+            ArgumentNullException.ThrowIfNull(json);
             if (String.IsNullOrWhiteSpace(json)) throw new ReportFormatException("The report is empty.");
             EvaluationReport? report;
             try
@@ -91,6 +92,7 @@ namespace Waffle.Reporting
         /// <exception cref="ReportFormatException">Missing or invalid file.</exception>
         public static async Task<EvaluationReport> ReadFileAsync(string path, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(path);
             if (String.IsNullOrEmpty(path) || !File.Exists(path)) throw new ReportFormatException("Report file '" + path + "' does not exist.");
             string json = await File.ReadAllTextAsync(path, Encoding.UTF8, token).ConfigureAwait(false);
             return Deserialize(json);

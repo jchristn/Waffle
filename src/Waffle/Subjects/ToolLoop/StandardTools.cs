@@ -91,6 +91,7 @@ namespace Waffle.Subjects.ToolLoop
         /// <returns>Definition, or null when the name is not a standard tool.</returns>
         public static ToolDefinition? Get(string name)
         {
+            ArgumentNullException.ThrowIfNull(name);
             return All().FirstOrDefault(t => String.Equals(t.Name, name, StringComparison.Ordinal));
         }
 

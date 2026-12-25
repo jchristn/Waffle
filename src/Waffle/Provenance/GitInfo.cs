@@ -26,6 +26,7 @@ namespace Waffle.Provenance
         /// <returns>Git info; Commit is null when unavailable.</returns>
         public static GitInfo Capture(string directory, int timeoutMs = 5000)
         {
+            ArgumentNullException.ThrowIfNull(directory);
             GitInfo info = new GitInfo();
             string? commit = Run(directory, timeoutMs, "rev-parse", "--short", "HEAD");
             if (String.IsNullOrWhiteSpace(commit)) return info;

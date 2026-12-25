@@ -46,6 +46,7 @@ namespace Waffle.Generators.Code
         /// <returns>Pattern, or null when there is no answer line.</returns>
         public static string? ExtractPattern(string? response, string tag)
         {
+            ArgumentNullException.ThrowIfNull(tag);
             if (String.IsNullOrEmpty(response)) return null;
             Regex line = new Regex(@"^\s*(?:[-*>]\s+)?[*_]*\s*" + Regex.Escape(tag) + @"\s*[*_]*\s*:\s*(?<v>.*?)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _LineTimeout);
             string? found = null;

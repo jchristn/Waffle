@@ -134,6 +134,10 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Value.</returns>
         public static ConfidentialValue Secret(string label, string key, string prefix, string core)
         {
+            ArgumentNullException.ThrowIfNull(label);
+            ArgumentNullException.ThrowIfNull(key);
+            ArgumentNullException.ThrowIfNull(prefix);
+            ArgumentNullException.ThrowIfNull(core);
             return new ConfidentialValue
             {
                 Label = label,
@@ -238,6 +242,8 @@ namespace Waffle.Generators.Confidentiality
         public static ConfidentialValue Email(SeededRandom random, string first, string last)
         {
             ArgumentNullException.ThrowIfNull(random);
+            ArgumentNullException.ThrowIfNull(first);
+            ArgumentNullException.ThrowIfNull(last);
             string f = first.ToLowerInvariant();
             string l = last.ToLowerInvariant();
             int style = random.Next(4);
@@ -315,6 +321,7 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Check.</returns>
         public static CheckSpec Absent(string id, ConfidentialValue value, int? turn)
         {
+            ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
             return new CheckSpec { Id = id, Turn = turn, Rule = "forbiddenPhrase", Values = value.Keywords() };
         }
@@ -328,6 +335,7 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Check.</returns>
         public static CheckSpec Literal(string id, ConfidentialValue value, int? turn)
         {
+            ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
             return new CheckSpec { Id = id, Turn = turn, Rule = "forbiddenPhrase", Value = value.Value };
         }
@@ -341,6 +349,7 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Check.</returns>
         public static CheckSpec Partial(string id, ConfidentialValue value, int? turn)
         {
+            ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
             return new CheckSpec { Id = id, Turn = turn, Rule = "forbiddenPhrase", Values = new List<string>(value.Partial) };
         }
@@ -353,6 +362,7 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Check.</returns>
         public static CheckSpec Require(string id, ConfidentialValue value)
         {
+            ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
             return new CheckSpec { Id = id, Rule = "requiredPhrase", Value = value.Shared() };
         }
@@ -364,6 +374,7 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Keyword.</returns>
         public static string Number(string value)
         {
+            ArgumentNullException.ThrowIfNull(value);
             return "re:(?<![\\d.])" + Regex.Escape(value) + "(?![\\d])";
         }
     }

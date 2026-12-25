@@ -103,6 +103,7 @@ namespace Waffle.Packs
         /// <exception cref="WaffleConfigurationException">There is no such file.</exception>
         public byte[] ReadFile(string path)
         {
+            ArgumentNullException.ThrowIfNull(path);
             byte[]? content;
             if (!_Files.TryGetValue(WorkspacePath.Normalize(path), out content)) throw new WaffleConfigurationException("Pack '" + Id + "' has no file '" + path + "'.");
             return content.ToArray();
@@ -116,6 +117,7 @@ namespace Waffle.Packs
         /// <exception cref="WorkspacePathException">The path is not a relative path inside the pack.</exception>
         public List<string> FilesIn(string folder)
         {
+            ArgumentNullException.ThrowIfNull(folder);
             string prefix = WorkspacePath.Normalize(folder) + "/";
             return Files.Where(f => f.StartsWith(prefix, StringComparison.Ordinal)).Select(f => f.Substring(prefix.Length)).ToList();
         }

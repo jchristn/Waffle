@@ -139,6 +139,7 @@ namespace Waffle.Generators
         /// <returns>Value.</returns>
         public int GetInt(string name, int defaultValue)
         {
+            ArgumentNullException.ThrowIfNull(name);
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.Number) return el.GetInt32();
             return defaultValue;
@@ -152,6 +153,8 @@ namespace Waffle.Generators
         /// <returns>Value.</returns>
         public string GetString(string name, string defaultValue)
         {
+            ArgumentNullException.ThrowIfNull(name);
+            ArgumentNullException.ThrowIfNull(defaultValue);
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.String) return el.GetString() ?? defaultValue;
             return defaultValue;
@@ -165,6 +168,7 @@ namespace Waffle.Generators
         /// <returns>Value.</returns>
         public bool GetBool(string name, bool defaultValue)
         {
+            ArgumentNullException.ThrowIfNull(name);
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el))
             {
@@ -182,6 +186,8 @@ namespace Waffle.Generators
         /// <returns>Value.</returns>
         public List<int> GetIntList(string name, List<int> defaultValue)
         {
+            ArgumentNullException.ThrowIfNull(name);
+            ArgumentNullException.ThrowIfNull(defaultValue);
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.Array)
                 return el.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Number).Select(e => e.GetInt32()).ToList();
@@ -196,6 +202,8 @@ namespace Waffle.Generators
         /// <returns>Value.</returns>
         public List<string> GetStringList(string name, List<string> defaultValue)
         {
+            ArgumentNullException.ThrowIfNull(name);
+            Guard.NoNulls(defaultValue, nameof(defaultValue));
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.Array)
                 return el.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString() ?? "").ToList();

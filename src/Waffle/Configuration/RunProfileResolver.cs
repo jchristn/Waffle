@@ -24,6 +24,7 @@ namespace Waffle.Configuration
         public static ResolvedSettings Resolve(RunProfile? profile, RunSettings? explicitRun, RunStepEnum step, IReadOnlyList<SettingScopeRef>? scopes)
         {
             Guard.Defined(step, nameof(step));
+            if (scopes != null) Guard.NoNulls(scopes, nameof(scopes));
             ResolvedSettings ret = new ResolvedSettings();
             StepProfile? stepProfile = null;
             if (profile != null) profile.Steps.TryGetValue(step, out stepProfile);
@@ -61,6 +62,9 @@ namespace Waffle.Configuration
         /// <returns>Scopes.</returns>
         public static List<SettingScopeRef> CaseScopes(string dimension, string subDimension, string template)
         {
+            ArgumentNullException.ThrowIfNull(dimension);
+            ArgumentNullException.ThrowIfNull(subDimension);
+            ArgumentNullException.ThrowIfNull(template);
             return new List<SettingScopeRef>
             {
                 new SettingScopeRef(SettingScopeEnum.Dimension, dimension),

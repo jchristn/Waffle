@@ -1,5 +1,6 @@
 namespace Waffle.Generators.Output
 {
+    using System;
     /// <summary>
     /// Characters the FormatBreaker known-flaw model uses, written as escapes so no source file holds them.
     /// </summary>
@@ -42,6 +43,7 @@ namespace Waffle.Generators.Output
         /// <returns>Text.</returns>
         public static string WrapJson(string json)
         {
+            ArgumentNullException.ThrowIfNull(json);
             return "Sure " + EmDash + " here" + Apostrophe + "s the JSON you asked for:\n\n```json\n" + json + "\n```\n\nLet me know if you need anything else" + Ellipsis;
         }
     }

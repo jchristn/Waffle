@@ -197,6 +197,9 @@ namespace Waffle.Graders
         /// <returns>True when contained.</returns>
         public static bool ArgumentContains(string argumentsJson, string name, string expected)
         {
+            ArgumentNullException.ThrowIfNull(argumentsJson);
+            ArgumentNullException.ThrowIfNull(name);
+            ArgumentNullException.ThrowIfNull(expected);
             if (String.IsNullOrEmpty(expected)) return true;
             try
             {

@@ -11,7 +11,7 @@ namespace Waffle.Exceptions
         /// Instantiate the exception.
         /// </summary>
         /// <param name="message">Message with context.</param>
-        public WaffleException(string message) : base(message)
+        public WaffleException(string message) : base(Guard.NotNull(message, nameof(message)))
         {
         }
 
@@ -20,7 +20,7 @@ namespace Waffle.Exceptions
         /// </summary>
         /// <param name="message">Message with context.</param>
         /// <param name="inner">Inner exception.</param>
-        public WaffleException(string message, Exception inner) : base(message, inner)
+        public WaffleException(string message, Exception inner) : base(Guard.NotNull(message, nameof(message)), Guard.NotNull(inner, nameof(inner)))
         {
         }
     }

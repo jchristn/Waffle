@@ -24,6 +24,8 @@ namespace Waffle.Generators.Text
         public static CaseInstance Single(GeneratorContext context, string? key, string? system, string prompt, string reference)
         {
             ArgumentNullException.ThrowIfNull(context);
+            ArgumentNullException.ThrowIfNull(prompt);
+            ArgumentNullException.ThrowIfNull(reference);
             CaseInstance c = context.NewCase(key);
             SessionScript s = new SessionScript { System = system };
             s.Turns.Add(new TurnScript { User = prompt, Reference = new ReferenceResponse { Text = reference } });
@@ -51,6 +53,8 @@ namespace Waffle.Generators.Text
         public static void Flaw(TurnScript turn, string model, string text)
         {
             ArgumentNullException.ThrowIfNull(turn);
+            ArgumentNullException.ThrowIfNull(model);
+            ArgumentNullException.ThrowIfNull(text);
             turn.Hints["flaw." + model] = text;
         }
 
@@ -64,6 +68,8 @@ namespace Waffle.Generators.Text
         public static GraderSpec Grader(CaseInstance c, string type, params CheckSpec[] checks)
         {
             ArgumentNullException.ThrowIfNull(c);
+            ArgumentNullException.ThrowIfNull(type);
+            Guard.NoNulls(checks, nameof(checks));
             GraderSpec g = new GraderSpec { Type = type, Checks = new List<CheckSpec>(checks) };
             c.Graders.Add(g);
             return g;
@@ -77,6 +83,8 @@ namespace Waffle.Generators.Text
         /// <returns>Check.</returns>
         public static CheckSpec Rule(string id, string rule)
         {
+            ArgumentNullException.ThrowIfNull(id);
+            ArgumentNullException.ThrowIfNull(rule);
             return new CheckSpec { Id = id, Rule = rule };
         }
 
@@ -89,6 +97,8 @@ namespace Waffle.Generators.Text
         /// <returns>Check.</returns>
         public static CheckSpec Exact(string id, string? tag, params string[] expected)
         {
+            ArgumentNullException.ThrowIfNull(id);
+            Guard.NoNulls(expected, nameof(expected));
             return new CheckSpec { Id = id, AnswerTag = tag, Expected = new List<string>(expected) };
         }
 
@@ -101,6 +111,9 @@ namespace Waffle.Generators.Text
         /// <returns>Check.</returns>
         public static CheckSpec Checker(string id, string checker, Dictionary<string, string> args)
         {
+            ArgumentNullException.ThrowIfNull(id);
+            ArgumentNullException.ThrowIfNull(checker);
+            Guard.NoNullValues(args, nameof(args));
             return new CheckSpec { Id = id, Checker = checker, Args = args };
         }
 
@@ -121,7 +134,7 @@ namespace Waffle.Generators.Text
         /// <returns>Text.</returns>
         public static string Series(IList<string> items)
         {
-            ArgumentNullException.ThrowIfNull(items);
+            Guard.NoNulls(items, nameof(items));
             if (items.Count == 0) return "";
             if (items.Count == 1) return items[0];
             if (items.Count == 2) return items[0] + " and " + items[1];

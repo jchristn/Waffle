@@ -22,6 +22,7 @@ namespace Waffle.Judging
         /// <exception cref="WaffleConfigurationException">Missing or invalid file.</exception>
         public static async Task<CalibrationLabelFile> ReadFileAsync(string path, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(path);
             if (String.IsNullOrEmpty(path) || !File.Exists(path)) throw new WaffleConfigurationException("Calibration label file '" + path + "' does not exist.");
             string json = await File.ReadAllTextAsync(path, Encoding.UTF8, token).ConfigureAwait(false);
             return Parse(json, path);
@@ -36,6 +37,7 @@ namespace Waffle.Judging
         /// <exception cref="WaffleConfigurationException">Invalid content.</exception>
         public static CalibrationLabelFile Parse(string json, string source)
         {
+            ArgumentNullException.ThrowIfNull(source);
             try
             {
                 CalibrationLabelFile? file = JsonSerializer.Deserialize(json, JudgingJsonContext.Default.CalibrationLabelFile);

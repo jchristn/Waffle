@@ -21,7 +21,7 @@ namespace Waffle.Scoring
         public static void Write(ScoringOutput output, IReadOnlyList<CaseResult> cases, ScoringSettings settings)
         {
             ArgumentNullException.ThrowIfNull(output);
-            ArgumentNullException.ThrowIfNull(cases);
+            Guard.NoNulls(cases, nameof(cases));
             ArgumentNullException.ThrowIfNull(settings);
             foreach (DimensionResult d in output.Dimensions)
             {

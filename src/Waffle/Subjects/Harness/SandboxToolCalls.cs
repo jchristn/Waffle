@@ -29,8 +29,8 @@ namespace Waffle.Subjects.Harness
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         public static List<ToolCallRecord> FromDiff(Dictionary<string, string> before, Dictionary<string, string> after, ToolEnvironment environment, int turn)
         {
-            ArgumentNullException.ThrowIfNull(before);
-            ArgumentNullException.ThrowIfNull(after);
+            Guard.NoNullValues(before, nameof(before));
+            Guard.NoNullValues(after, nameof(after));
             ArgumentNullException.ThrowIfNull(environment);
             List<string> tools = environment.Tools ?? new List<string>();
             bool writes = tools.Contains(StandardTools.WriteFile);

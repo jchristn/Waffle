@@ -29,6 +29,7 @@ namespace Waffle.Graders.Checkers
         /// <returns>Tokens, trailing dots removed.</returns>
         public static List<string> Paths(string text)
         {
+            ArgumentNullException.ThrowIfNull(text);
             List<string> ret = new List<string>();
             foreach (Match m in _Path.Matches(text ?? ""))
             {

@@ -30,35 +30,20 @@ namespace Test.Shared.Core
         /// <returns>Parameters that accept null or fail in another way, as Type.Method(parameter): what happened.</returns>
         public static List<string> Parameters(Assembly assembly, Func<MethodBase, bool> skip, out int tried)
         {
-            ArgumentNullException.ThrowIfNull(assembly);
             ArgumentNullException.ThrowIfNull(skip);
-            List<string> bad = new List<string>();
-            tried = 0;
-            NullabilityInfoContext nullability = new NullabilityInfoContext();
-            BindingFlags all = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-            foreach (Type type in Types(assembly))
-            {
-                foreach (MethodBase raw in type.GetMethods(all).Where(m => !m.IsSpecialName && !m.IsAbstract).Cast<MethodBase>().Concat(type.IsAbstract ? Array.Empty<ConstructorInfo>() : type.GetConstructors()))
-                {
-                    if (skip(raw) || raw.Name == "Equals") continue;
-                    MethodBase? method = Close(raw);
-                    if (method == null) throw new InvalidOperationException("No type arguments fit " + type.Name + "." + raw.Name + ".");
-                    ParameterInfo[] parameters = method.GetParameters();
-                    // The annotations are on the open method.
-                    ParameterInfo[] annotated = raw.GetParameters();
-                    for (int i = 0; i < parameters.Length; i++)
-                    {
-                        if (parameters[i].ParameterType.IsValueType || parameters[i].IsOut || annotated[i].ParameterType.IsGenericParameter) continue;
-                        if (nullability.Create(annotated[i]).WriteState != NullabilityState.NotNull) continue;
-                        object?[] args = parameters.Select(p => Dummy(p.ParameterType)).ToArray();
-                        args[i] = null;
-                        tried++;
-                        string? problem = Try(method, method.IsStatic || method.IsConstructor ? null : New(method.DeclaringType!), args, parameters[i].Name!);
-                        if (problem != null) bad.Add(type.Name + "." + raw.Name + "(" + parameters[i].Name + "): " + problem);
-                    }
-                }
-            }
-            return bad;
+            return Sweep(assembly, p => skip((MethodBase)p.Member), false, out tried);
+        }
+
+        /// <summary>
+        /// Pass a list, array or map with one null in it for every parameter whose items must not be null.
+        /// </summary>
+        /// <param name="assembly">Assembly. Not null.</param>
+        /// <param name="skip">Leave out a parameter, for example a list that the method only adds to. Not null.</param>
+        /// <param name="tried">Number of parameters tried.</param>
+        /// <returns>Parameters that accept a null item or fail in another way, as Type.Method(parameter): what happened.</returns>
+        public static List<string> Items(Assembly assembly, Func<ParameterInfo, bool> skip, out int tried)
+        {
+            return Sweep(assembly, skip, true, out tried);
         }
 
         /// <summary>
@@ -92,6 +77,70 @@ namespace Test.Shared.Core
                 }
             }
             return bad;
+        }
+
+        private static List<string> Sweep(Assembly assembly, Func<ParameterInfo, bool> skip, bool items, out int tried)
+        {
+            ArgumentNullException.ThrowIfNull(assembly);
+            ArgumentNullException.ThrowIfNull(skip);
+            List<string> bad = new List<string>();
+            tried = 0;
+            NullabilityInfoContext nullability = new NullabilityInfoContext();
+            BindingFlags all = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            foreach (Type type in Types(assembly))
+            {
+                foreach (MethodBase raw in type.GetMethods(all).Where(m => !m.IsSpecialName && !m.IsAbstract).Cast<MethodBase>().Concat(type.IsAbstract ? Array.Empty<ConstructorInfo>() : type.GetConstructors()))
+                {
+                    if (raw.Name == "Equals") continue;
+                    MethodBase? method = Close(raw);
+                    if (method == null) throw new InvalidOperationException("No type arguments fit " + type.Name + "." + raw.Name + ".");
+                    ParameterInfo[] parameters = method.GetParameters();
+                    // The annotations are on the open method.
+                    ParameterInfo[] annotated = raw.GetParameters();
+                    for (int i = 0; i < parameters.Length; i++)
+                    {
+                        if (parameters[i].ParameterType.IsValueType || parameters[i].IsOut || annotated[i].ParameterType.IsGenericParameter || skip(annotated[i])) continue;
+                        NullabilityInfo info = nullability.Create(annotated[i]);
+                        object? value = null;
+                        if (items ? !WithNull(parameters[i].ParameterType, info, out value) : info.WriteState != NullabilityState.NotNull) continue;
+                        object?[] args = parameters.Select(p => Dummy(p.ParameterType)).ToArray();
+                        args[i] = value;
+                        tried++;
+                        string? problem = Try(method, method.IsStatic || method.IsConstructor ? null : New(method.DeclaringType!), args, parameters[i].Name!);
+                        if (problem != null) bad.Add(type.Name + "." + raw.Name + "(" + parameters[i].Name + "): " + problem);
+                    }
+                }
+            }
+            return bad;
+        }
+
+        private static bool WithNull(Type type, NullabilityInfo info, out object? value)
+        {
+            value = null;
+            NullabilityInfo? item = info.ElementType ?? info.GenericTypeArguments.LastOrDefault();
+            if (item == null || item.WriteState != NullabilityState.NotNull) return false;
+            if (type.IsArray)
+            {
+                value = type.GetElementType()!.IsValueType ? null : Array.CreateInstance(type.GetElementType()!, 1);
+                return value != null;
+            }
+            if (!type.IsGenericType) return false;
+            Type[] arguments = type.GetGenericArguments();
+            if (arguments.Last().IsValueType) return false;
+            if (arguments.Length == 1)
+            {
+                Type list = typeof(List<>).MakeGenericType(arguments);
+                if (!type.IsAssignableFrom(list)) return false;
+                value = Activator.CreateInstance(list)!;
+                ((System.Collections.IList)value).Add(null);
+                return true;
+            }
+            if (arguments.Length != 2 || arguments[0] != typeof(string)) return false;
+            Type map = typeof(Dictionary<,>).MakeGenericType(arguments);
+            if (!type.IsAssignableFrom(map)) return false;
+            value = Activator.CreateInstance(map)!;
+            ((System.Collections.IDictionary)value).Add("x", null);
+            return true;
         }
 
         private static IEnumerable<Type> Types(Assembly assembly)
@@ -173,6 +222,8 @@ namespace Test.Shared.Core
             {
                 Type? item = type.IsGenericType ? type.GetGenericArguments()[0] : null;
                 if (item != null && type.IsAssignableFrom(item.MakeArrayType())) return Array.CreateInstance(item, 0);
+                Type? map = item != null && type.GetGenericArguments().Length == 2 ? typeof(Dictionary<,>).MakeGenericType(type.GetGenericArguments()) : null;
+                if (map != null && type.IsAssignableFrom(map)) return Activator.CreateInstance(map);
                 return typeof(DispatchProxy).GetMethod(nameof(DispatchProxy.Create), 2, Type.EmptyTypes)!.MakeGenericMethod(type, typeof(NullProxy)).Invoke(null, null);
             }
             // A span cannot be boxed. Null stands for an empty one.

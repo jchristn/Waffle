@@ -26,8 +26,9 @@ namespace Waffle.Hashing
         /// <param name="seed">Run seed.</param>
         /// <param name="parts">Parts that make the stream unique.</param>
         /// <returns>Generator.</returns>
-        public static SeededRandom From(long seed, params string[] parts)
+        public static SeededRandom From(long seed, params string?[] parts)
         {
+            ArgumentNullException.ThrowIfNull(parts);
             return new SeededRandom(Fnv1a.Combine(seed, parts));
         }
 

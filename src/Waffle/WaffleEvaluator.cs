@@ -453,7 +453,7 @@ namespace Waffle
         /// <returns>Errors.</returns>
         public async Task<List<string>> SelfTestAsync(List<CaseInstance> cases, PhraseBook phrases, CancellationToken token)
         {
-            ArgumentNullException.ThrowIfNull(cases);
+            Guard.NoNulls(cases, nameof(cases));
             ArgumentNullException.ThrowIfNull(phrases);
             List<string> errors = new List<string>();
             using (ReferenceSubject reference = new ReferenceSubject(cases))
@@ -527,6 +527,7 @@ namespace Waffle
         public async Task<EvaluationReport> ReplayAsync(EvaluationReport report, IJudge? judge, IEnumerable<ISuiteSource>? suiteSources, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(report);
+            if (suiteSources != null) suiteSources = Guard.NoNulls(suiteSources, nameof(suiteSources));
             if (!String.Equals(report.Settings.Transcripts, "all", StringComparison.OrdinalIgnoreCase))
                 throw new WaffleConfigurationException("Replay needs a report written with --transcripts all; this report kept '" + report.Settings.Transcripts + "' transcripts.");
 
@@ -744,6 +745,7 @@ namespace Waffle
         /// <exception cref="SuiteValidationException">A generator failed or produced an invalid case.</exception>
         public List<CaseInstance> GenerateCases(LoadedSuites loaded, Selection selection, IReadOnlyDictionary<string, SortedSet<int>> variants, int seed, int maxContextTokens)
         {
+            Guard.NoNullValues(variants, nameof(variants));
             return Rebuild(loaded, selection, variants, seed, r => maxContextTokens);
         }
 
@@ -861,7 +863,7 @@ namespace Waffle
         /// <param name="items">Selection items.</param>
         /// <returns>Selection.</returns>
         /// <exception cref="WaffleConfigurationException">Unknown or empty selection.</exception>
-        public static Selection Select(LoadedSuites loaded, IEnumerable<string> items)
+        public static Selection Select(LoadedSuites loaded, IEnumerable<string?> items)
         {
             ArgumentNullException.ThrowIfNull(loaded);
             Dictionary<string, string> dims = new Dictionary<string, string>(StringComparer.Ordinal);

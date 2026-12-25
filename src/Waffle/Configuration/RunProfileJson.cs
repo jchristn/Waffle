@@ -34,6 +34,7 @@ namespace Waffle.Configuration
         /// <exception cref="WaffleConfigurationException">The JSON is invalid. The message lists every problem.</exception>
         public static RunProfile Parse(string json)
         {
+            ArgumentNullException.ThrowIfNull(json);
             List<string> problems = new List<string>();
             RunProfile? profile = TryParse(json, problems);
             if (problems.Count > 0 || profile == null) throw new WaffleConfigurationException("The run profile is invalid: " + String.Join("; ", problems));
@@ -82,6 +83,7 @@ namespace Waffle.Configuration
         /// <exception cref="WaffleConfigurationException">The file is missing or invalid.</exception>
         public static async Task<RunProfile> ReadFileAsync(string path, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(path);
             if (String.IsNullOrWhiteSpace(path) || !File.Exists(path)) throw new WaffleConfigurationException("Run profile '" + path + "' does not exist.");
             return Parse(await File.ReadAllTextAsync(path, Encoding.UTF8, token).ConfigureAwait(false));
         }

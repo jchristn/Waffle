@@ -150,6 +150,15 @@ namespace Waffle.Runner.Protocol
             return value;
         }
 
+        // Returns a copy of a lazy sequence, so that it is read once.
+        internal static IReadOnlyCollection<T> NoNulls<T>(IEnumerable<T>? value, string name) where T : class
+        {
+            if (value == null) throw new ArgumentNullException(name);
+            IReadOnlyCollection<T> ret = value as IReadOnlyCollection<T> ?? value.ToList();
+            foreach (T item in ret) if (item == null) throw new ArgumentException(name + " must not contain null.", name);
+            return ret;
+        }
+
         internal static string OneOf(string? value, params string[] allowed)
         {
             if (value == null) throw new ArgumentNullException(nameof(value));

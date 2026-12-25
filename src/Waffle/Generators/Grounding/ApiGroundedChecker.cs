@@ -54,6 +54,9 @@ namespace Waffle.Generators.Grounding
         /// <returns>Invented method names, distinct, in order of appearance.</returns>
         public static List<string> InventedCalls(string text, string client, IEnumerable<string> known)
         {
+            ArgumentNullException.ThrowIfNull(text);
+            ArgumentNullException.ThrowIfNull(client);
+            known = Guard.NoNulls(known, nameof(known));
             HashSet<string> k = new HashSet<string>(known, StringComparer.Ordinal);
             Regex call = new Regex(@"\b" + Regex.Escape(client) + @"\s*\.\s*([A-Za-z_]\w*)\s*\(", RegexOptions.CultureInvariant, _Timeout);
             List<string> ret = new List<string>();

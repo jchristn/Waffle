@@ -135,6 +135,7 @@ namespace Waffle.Runner.Spool
         public long Append(RunnerSequencedMessage message, IReadOnlyCollection<string>? keys)
         {
             ArgumentNullException.ThrowIfNull(message);
+            if (keys != null) RunnerGuard.NoNulls(keys, nameof(keys));
             lock (_Lock)
             {
                 ObjectDisposedException.ThrowIf(_Disposed, this);

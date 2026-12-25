@@ -65,7 +65,7 @@ namespace Waffle.Telemetry
         /// <exception cref="IOException">The file could not be written.</exception>
         public async Task WriteAsync(IReadOnlyList<TelemetryRecord> records, CancellationToken token)
         {
-            ArgumentNullException.ThrowIfNull(records);
+            Guard.NoNulls(records, nameof(records));
             ObjectDisposedException.ThrowIf(_Closed, this);
             byte[] member = Compress(records);
             _File ??= await OpenAsync(token).ConfigureAwait(false);

@@ -60,7 +60,7 @@ namespace Waffle.Configuration
         /// <returns>The row that applies, or null when the setting is not listed.</returns>
         public static ResolvedSettingInfo? Find(IEnumerable<ResolvedSettingInfo> rows, RunStepEnum step, string setting, string? dimension, string? subDimension, string? template)
         {
-            ArgumentNullException.ThrowIfNull(rows);
+            rows = Guard.NoNulls(rows, nameof(rows));
             ArgumentNullException.ThrowIfNull(setting);
             string stepName = RunProfileResolver.StepName(step);
             List<ResolvedSettingInfo> candidates = rows.Where(r => r.Step == stepName && r.Setting == setting).ToList();

@@ -56,6 +56,7 @@ namespace Waffle.Generators.Output
         /// <returns>Null or a difference.</returns>
         public static string? Compare(JsonElement got, JsonElement want, string path)
         {
+            ArgumentNullException.ThrowIfNull(path);
             if (want.ValueKind == JsonValueKind.Object)
             {
                 if (got.ValueKind != JsonValueKind.Object) return path + " is not an object";

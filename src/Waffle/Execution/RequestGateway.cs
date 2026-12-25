@@ -212,6 +212,7 @@ namespace Waffle.Execution
         /// <returns>Estimate.</returns>
         public static long EstimateTokens(SubjectRequest request)
         {
+            ArgumentNullException.ThrowIfNull(request);
             long n = EstimateTokens(request.System);
             foreach (ChatMessage m in request.Messages)
             {

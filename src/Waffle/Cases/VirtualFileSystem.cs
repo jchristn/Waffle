@@ -44,6 +44,7 @@ namespace Waffle.Cases
         /// <returns>Content, or null when the file does not exist.</returns>
         public string? Read(string path)
         {
+            ArgumentNullException.ThrowIfNull(path);
             lock (_Lock)
             {
                 string? content;
@@ -58,6 +59,8 @@ namespace Waffle.Cases
         /// <param name="content">Content.</param>
         public void Write(string path, string content)
         {
+            ArgumentNullException.ThrowIfNull(path);
+            ArgumentNullException.ThrowIfNull(content);
             lock (_Lock) _Files[NormalizePath(path)] = content ?? "";
         }
 
@@ -68,6 +71,7 @@ namespace Waffle.Cases
         /// <returns>Number of files deleted.</returns>
         public int Delete(string path)
         {
+            ArgumentNullException.ThrowIfNull(path);
             string p = NormalizePath(path);
             lock (_Lock)
             {

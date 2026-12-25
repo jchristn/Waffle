@@ -23,7 +23,7 @@ namespace Waffle.Execution
         /// <exception cref="ArgumentNullException">Cases is null.</exception>
         public ReferenceOracle(IEnumerable<CaseInstance> cases)
         {
-            ArgumentNullException.ThrowIfNull(cases);
+            cases = Guard.NoNulls(cases, nameof(cases));
             foreach (CaseInstance c in cases)
             {
                 for (int s = 0; s < c.Sessions.Count; s++)

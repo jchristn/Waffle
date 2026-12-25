@@ -49,7 +49,7 @@ namespace Waffle.Telemetry
         /// <exception cref="ArgumentNullException">Results is null.</exception>
         public void Complete(IReadOnlyList<CheckResult> results, string? gradedText = null)
         {
-            ArgumentNullException.ThrowIfNull(results);
+            Guard.NoNulls(results, nameof(results));
             if (_Done || !_Scope.Recording) return;
             _Done = true;
             double ms = _Scope.ElapsedSince(_Started);

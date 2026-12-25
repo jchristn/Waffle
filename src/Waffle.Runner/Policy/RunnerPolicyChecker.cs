@@ -48,7 +48,7 @@ namespace Waffle.Runner.Policy
         /// <exception cref="ArgumentNullException">Executor is null.</exception>
         public List<string> Capabilities(IEnumerable<string> executor)
         {
-            ArgumentNullException.ThrowIfNull(executor);
+            executor = RunnerGuard.NoNulls(executor, nameof(executor));
             return executor.Where(c => c switch
             {
                 RunnerCapabilities.Api => _Policy.Endpoints.Count > 0,
@@ -87,7 +87,7 @@ namespace Waffle.Runner.Policy
         public RunnerDecision CheckOffer(RunnerRunOffer offer, IReadOnlyCollection<string> executor)
         {
             ArgumentNullException.ThrowIfNull(offer);
-            ArgumentNullException.ThrowIfNull(executor);
+            RunnerGuard.NoNulls(executor, nameof(executor));
             RunnerDecision subject = Resolve(offer.Subject).Decision;
             if (!subject.Allowed) return subject;
             if (offer.Judge != null)
@@ -153,6 +153,7 @@ namespace Waffle.Runner.Policy
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         public async Task<RunnerDecision> CheckOfferAsync(RunnerRunOffer offer, IReadOnlyCollection<string> executor, CancellationToken token)
         {
+            RunnerGuard.NoNulls(executor, nameof(executor));
             RunnerDecision ret = CheckOffer(offer, executor);
             foreach (RunnerPackRef pack in offer.Packs)
             {

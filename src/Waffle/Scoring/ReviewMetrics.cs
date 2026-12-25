@@ -23,7 +23,7 @@ namespace Waffle.Scoring
         public static void Add(Dictionary<string, double> metrics, IEnumerable<CaseResult> cases)
         {
             ArgumentNullException.ThrowIfNull(metrics);
-            ArgumentNullException.ThrowIfNull(cases);
+            cases = Guard.NoNulls(cases, nameof(cases));
             List<ReviewOutcome> reviews = cases.SelectMany(c => c.Trials).Where(t => t.Status == TrialStatusEnum.Graded)
                 .SelectMany(t => t.Checks).Where(k => k.Review != null).Select(k => k.Review!).ToList();
             if (reviews.Count < 1) return;

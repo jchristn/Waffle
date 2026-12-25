@@ -67,6 +67,7 @@ namespace Waffle.Packs
         /// <exception cref="ArgumentException">The name is not valid or already registered.</exception>
         public void RegisterVerdictReader(string name, IPackVerdictReader reader)
         {
+            ArgumentNullException.ThrowIfNull(reader);
             Register(_VerdictReaders, name, reader);
         }
 
@@ -80,6 +81,7 @@ namespace Waffle.Packs
         /// <exception cref="ArgumentException">The name is not valid or already registered.</exception>
         public void RegisterOutputSchema(string name, IPackOutputSchema schema)
         {
+            ArgumentNullException.ThrowIfNull(schema);
             Register(_OutputSchemas, name, schema);
         }
 
@@ -160,6 +162,7 @@ namespace Waffle.Packs
         /// <exception cref="WaffleConfigurationException">The pack is invalid or has no such task.</exception>
         public PreparedTask DescribeTask(TaskPack pack, string taskId)
         {
+            ArgumentNullException.ThrowIfNull(taskId);
             PackTask task = Find(pack, taskId);
             return new PreparedTask
             {
@@ -190,6 +193,8 @@ namespace Waffle.Packs
         /// <exception cref="OperationCanceledException">Canceled.</exception>
         public async Task<PreparedTask> PrepareTaskAsync(TaskPack pack, string taskId, IWorkspace workspace, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(taskId);
+            ArgumentNullException.ThrowIfNull(workspace);
             PackTask task = Find(pack, taskId);
             ArgumentNullException.ThrowIfNull(workspace);
             PreparedTask ret = DescribeTask(pack, taskId);
@@ -231,6 +236,9 @@ namespace Waffle.Packs
         /// <exception cref="OperationCanceledException">Canceled; the workspace is restored first.</exception>
         public Task<TaskResult> GradeTaskAsync(TaskPack pack, string taskId, IWorkspace workspace, string finalOutput, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(taskId);
+            ArgumentNullException.ThrowIfNull(workspace);
+            ArgumentNullException.ThrowIfNull(finalOutput);
             return GradeAsync(pack, taskId, workspace, finalOutput, true, null, token);
         }
 
@@ -248,6 +256,7 @@ namespace Waffle.Packs
         /// <exception cref="OperationCanceledException">Canceled.</exception>
         public async Task<TaskResult> GradeOutputAsync(TaskPack pack, string taskId, string? finalOutput, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(taskId);
             PackTask task = Find(pack, taskId);
             token.ThrowIfCancellationRequested();
             Stopwatch watch = Stopwatch.StartNew();

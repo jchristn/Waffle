@@ -58,6 +58,8 @@ namespace Waffle.Subjects.Harness
         /// <inheritdoc />
         public virtual HarnessOutput ParseOutput(string standardOutput, string standardError)
         {
+            ArgumentNullException.ThrowIfNull(standardOutput);
+            ArgumentNullException.ThrowIfNull(standardError);
             HarnessOutput output = ParseJsonObject(standardOutput, new string[] { "result", "response", "text", "message" });
             return output;
         }

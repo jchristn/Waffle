@@ -42,6 +42,7 @@ namespace Waffle.Graders
         /// <returns>The checker, or null.</returns>
         public ICaseChecker? Find(string name)
         {
+            ArgumentNullException.ThrowIfNull(name);
             if (String.IsNullOrEmpty(name)) return null;
             lock (_Lock)
             {

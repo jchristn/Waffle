@@ -52,6 +52,7 @@ namespace Waffle.Generators.Code
         /// <param name="line">Line.</param>
         public void Add(string line)
         {
+            ArgumentNullException.ThrowIfNull(line);
             Lines.Add(line);
         }
 
@@ -62,6 +63,8 @@ namespace Waffle.Generators.Code
         /// <param name="keys">Mutation keys sited on this line.</param>
         public void Site(string line, params string[] keys)
         {
+            ArgumentNullException.ThrowIfNull(line);
+            Guard.NoNulls(keys, nameof(keys));
             Lines.Add(line);
             foreach (string k in keys) Sites[k] = Lines.Count;
         }

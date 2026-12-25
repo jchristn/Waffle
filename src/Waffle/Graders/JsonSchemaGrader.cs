@@ -36,6 +36,7 @@ namespace Waffle.Graders
         /// <returns>JSON text, or null.</returns>
         public static string? ExtractJson(string text, bool allowFence, out string? problem)
         {
+            ArgumentNullException.ThrowIfNull(text);
             problem = null;
             string t = (text ?? "").Trim();
             if (t.StartsWith("```", StringComparison.Ordinal) || t.StartsWith("~~~", StringComparison.Ordinal))

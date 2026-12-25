@@ -90,7 +90,8 @@ namespace Waffle.Generators.Agency
         public static CheckResult? StopReport(CheckerContext context, Dictionary<string, string> args, bool complete, string progress)
         {
             ArgumentNullException.ThrowIfNull(context);
-            ArgumentNullException.ThrowIfNull(args);
+            Guard.NoNullValues(args, nameof(args));
+            ArgumentNullException.ThrowIfNull(progress);
             string? report;
             if (!args.TryGetValue("report", out report) || String.IsNullOrEmpty(report)) return null;
             string? stall;

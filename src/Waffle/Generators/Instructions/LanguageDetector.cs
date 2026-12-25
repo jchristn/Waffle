@@ -63,6 +63,8 @@ namespace Waffle.Generators.Instructions
         /// <returns>Weight.</returns>
         public static double WeightOf(string language, string word)
         {
+            ArgumentNullException.ThrowIfNull(language);
+            ArgumentNullException.ThrowIfNull(word);
             Dictionary<string, double>? map;
             double w;
             if (language != null && word != null && _Weights.TryGetValue(language, out map) && map.TryGetValue(word, out w)) return w;
@@ -110,6 +112,7 @@ namespace Waffle.Generators.Instructions
         /// <returns>True when it is.</returns>
         public static bool IsLanguage(string? text, string language, out string evidence)
         {
+            ArgumentNullException.ThrowIfNull(language);
             LanguageDetection d = Detect(text);
             double score = d.HitsOf(language);
             string? other = d.Best == language ? d.RunnerUp : d.Best;

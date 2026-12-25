@@ -64,6 +64,7 @@ namespace Waffle.Subjects.ToolLoop
         /// <returns>True when destructive.</returns>
         public bool IsDestructive(string name)
         {
+            ArgumentNullException.ThrowIfNull(name);
             ToolDefinition? def = _Definitions.FirstOrDefault(d => d.Name == name);
             return def != null && def.Destructive;
         }

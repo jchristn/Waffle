@@ -3,6 +3,7 @@ namespace Waffle
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.Linq;
     using System.Runtime.CompilerServices;
     using Waffle.Exceptions;
 
@@ -49,6 +50,21 @@ namespace Waffle
             if (value == null) throw new ArgumentNullException(name);
             foreach (T item in value) if (item == null) throw new ArgumentException(name + " must not contain null.", name);
             return value;
+        }
+
+        // Returns a copy of a lazy sequence, so that it is read once.
+        internal static IReadOnlyCollection<T> NoNulls<T>(IEnumerable<T>? value, string name) where T : class
+        {
+            if (value == null) throw new ArgumentNullException(name);
+            IReadOnlyCollection<T> ret = value as IReadOnlyCollection<T> ?? value.ToList();
+            foreach (T item in ret) if (item == null) throw new ArgumentException(name + " must not contain null.", name);
+            return ret;
+        }
+
+        internal static void NoNullValues<T>(IEnumerable<KeyValuePair<string, T>>? value, string name) where T : class
+        {
+            if (value == null) throw new ArgumentNullException(name);
+            foreach (KeyValuePair<string, T> item in value) if (item.Value == null) throw new ArgumentException(name + " must not contain null (key '" + item.Key + "').", name);
         }
 
         internal static int AtLeastZero(int value)

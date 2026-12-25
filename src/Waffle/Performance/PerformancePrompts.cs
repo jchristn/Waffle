@@ -51,6 +51,7 @@ namespace Waffle.Performance
         /// <exception cref="ArgumentOutOfRangeException">A size is out of range.</exception>
         public static string Shared(long seed, string workload, string key, int inputTokens, int outputTokens)
         {
+            ArgumentNullException.ThrowIfNull(workload);
             Check(workload, inputTokens, outputTokens);
             Guard.NotBlank(key, nameof(key));
             string ending = "\n" + Task(outputTokens) + "\nRequest " + Mark(SeededRandom.From(seed, "performance-shared", workload, key));

@@ -84,6 +84,8 @@ namespace Waffle.Subjects.Harness
         /// <returns>Parsed output.</returns>
         public override HarnessOutput ParseOutput(string standardOutput, string standardError)
         {
+            ArgumentNullException.ThrowIfNull(standardOutput);
+            ArgumentNullException.ThrowIfNull(standardError);
             HarnessOutput ret = ParseJsonObject(standardOutput ?? "", new string[] { "response", "result", "text", "message" });
             string trimmed = (standardOutput ?? "").Trim();
             int start = trimmed.IndexOf('{', StringComparison.Ordinal);

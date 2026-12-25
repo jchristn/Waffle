@@ -85,7 +85,7 @@ namespace Waffle.Generators.Instructions
         /// <returns>Memo text.</returns>
         public static string Compose(List<CapacityRule> rules, int followed)
         {
-            ArgumentNullException.ThrowIfNull(rules);
+            Guard.NoNulls(rules, nameof(rules));
             string first = "Office move update";
             string last = "";
             List<string> body = new List<string> { "Here is the plan for the move next month." };

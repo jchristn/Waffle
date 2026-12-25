@@ -68,6 +68,7 @@ namespace Waffle.Graders
         public CheckResult Evaluate(CheckSpec spec, string text, PhraseBook phrases)
         {
             ArgumentNullException.ThrowIfNull(spec);
+            ArgumentNullException.ThrowIfNull(text);
             ArgumentNullException.ThrowIfNull(phrases);
             text = text ?? "";
             string rule = spec.Rule ?? "";
