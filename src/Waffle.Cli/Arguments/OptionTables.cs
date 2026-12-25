@@ -237,5 +237,30 @@ namespace Waffle.Cli.Arguments
             list.RemoveAll(o => o.Name == "--profile");
             return list;
         }
+
+        /// <summary>
+        /// Options of the pack command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Pack()
+        {
+            List<OptionDefinition> list = new List<OptionDefinition>
+            {
+                OptionDefinition.Flag("--allow-commands", "Let the packs run their commands on this computer. The commands and the content hash are printed first."),
+                OptionDefinition.Str("--packs-dir", "<dir>", "Folder that holds packs.", "./packs, else the packs shipped with waffle"),
+                OptionDefinition.Flag("--require-complete", "validate: fail when a task could not run or was skipped."),
+                OptionDefinition.Num("--trials", OptionKindEnum.Int, "<n>", "run: trials per task.", 1, 50, "3, or the run profile"),
+                OptionDefinition.Num("--trial-timeout", OptionKindEnum.Int, "<seconds>", "run: longest the agent may work on one trial.", 1, 86400, "the pack, else 3600"),
+                OptionDefinition.Num("--concurrency", OptionKindEnum.Int, "<n>", "Trials, or tasks per validated pack, at the same time.", 1, 64, "4"),
+                OptionDefinition.Str("--run-profile", "<file>", "run: run profile with settings for the packs step."),
+                OptionDefinition.Str("--output", "<file>", "run: write the results as JSON. - means stdout."),
+                OptionDefinition.Str("--workspace-dir", "<dir>", "Folder the workspaces are created in.", "temporary folder"),
+                OptionDefinition.Flag("--keep-workspaces", "Leave the workspaces behind for inspection."),
+                OptionDefinition.Flag("--yes", "Skip the harness confirmation prompt (required when not interactive).")
+            };
+            list.AddRange(Subject());
+            list.AddRange(Judge());
+            return list;
+        }
     }
 }
