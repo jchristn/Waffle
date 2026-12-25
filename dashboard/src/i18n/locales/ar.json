@@ -593,6 +593,7 @@
   "field.parameters": "التفاصيل",
   "field.paraphraseIndex": "إعادة الصياغة",
   "field.paraphraseSpread": "التباين بين الصياغات",
+  "field.parentId": "العنصر الأصل",
   "field.parentRunId": "منسوخ من التشغيل",
   "field.parseFailures": "ردود غير مقروءة",
   "field.passAll": "نجحت كل التجارب",

@@ -63,7 +63,7 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
       )}
       <RunTable
         runId={run.id} kind="subdimensions" record="RunSubDimension" title={t('run.subDimensions')} name={(d) => d.subDimension} onOpen={setSub} filters={[textFilter('dimension')]}
-        columns={withCell(columnsFor<RunSubDimension>('!subDimension', 'dimension', 'score=score', 'low', 'high', 'confidence', 'cases', 'trials', '-trapScore', '-controlScore', '-trialAgreement', '-indicative', '-errors'), 'trials', (d) => formatNumber(d.trials))}
+        columns={withCell(columnsFor<RunSubDimension>('!subDimension', 'dimension', 'score=score', 'low', 'high', 'confidence', 'cases', 'trials', '-trapScore', '-controlScore', '-indicative'), 'trials', (d) => formatNumber(d.trials))}
       />
       {sub && <SubDimension run={run} sub={sub} onClose={() => setSub(null)} />}
     </>

@@ -3,6 +3,7 @@ import { RUN_SETTINGS, type RunSettingInfo, type ScopeName, type StepName } from
 import type { ResolvedSetting } from '../api/types.ts';
 import { fromWire, toWire, validateField, type FieldRules } from '../utils/validate.ts';
 import { formatNumber } from '../i18n/formatters.ts';
+import i18next from '../i18n/index.ts';
 import { useText } from '../i18n/useText.ts';
 import { readPath, writePath } from './Form.tsx';
 import Icon from './Icon.tsx';
@@ -22,12 +23,20 @@ export function settingsAt(step: StepName | null, scope: ScopeName): RunSettingI
   return RUN_SETTINGS.filter((s) => (step === null || s.steps.includes(step)) && s.scopes.includes(scope));
 }
 
+/** A quoted number or an object in a hand-written document looks fine as text, but the server refuses it. */
+function hasType(value: unknown, type: RunSettingInfo['type']): boolean {
+  if (type === 'integerList') return Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === 'number');
+  if (type === 'text') return typeof value === 'string';
+  return typeof value === (type === 'boolean' ? 'boolean' : 'number');
+}
+
 /** Check every value, as text problems by setting name. Values from a hand-written document can be anything. */
 export function settingProblems(values: SettingValues, settings: readonly RunSettingInfo[]): Record<string, string> {
   const found: Record<string, string> = {};
   for (const s of settings) {
     const value = readPath(values, s.name);
     if (value === undefined || value === null) continue;
+    if (!hasType(value, s.type)) { found[s.name] = i18next.t(s.type === 'text' || s.type === 'boolean' ? 'validation.option' : 'validation.number'); continue; }
     const problem = validateField(s.type === 'boolean' ? String(value) : fromWire(value, settingRules(s)), settingRules(s));
     if (problem) found[s.name] = problem;
   }

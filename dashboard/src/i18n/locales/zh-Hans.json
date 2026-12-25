@@ -543,6 +543,7 @@
   "field.parameters": "详细信息",
   "field.paraphraseIndex": "改写",
   "field.paraphraseSpread": "改写之间的差异",
+  "field.parentId": "上级项目",
   "field.parentRunId": "复制自运行",
   "field.parseFailures": "无法读取的回复",
   "field.passAll": "所有试验均通过",

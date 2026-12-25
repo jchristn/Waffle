@@ -553,6 +553,7 @@
   "field.parameters": "विवरण",
   "field.paraphraseIndex": "पुनर्कथन",
   "field.paraphraseSpread": "पुनर्कथनों के बीच अंतर",
+  "field.parentId": "मूल आइटम",
   "field.parentRunId": "इस रन से कॉपी किया गया",
   "field.parseFailures": "अपठनीय उत्तर",
   "field.passAll": "सभी ट्रायल सफल",

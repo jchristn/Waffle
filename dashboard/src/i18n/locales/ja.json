@@ -543,6 +543,7 @@
   "field.parameters": "詳細",
   "field.paraphraseIndex": "言い換え",
   "field.paraphraseSpread": "言い換え間のばらつき",
+  "field.parentId": "親項目",
   "field.parentRunId": "コピー元の評価",
   "field.parseFailures": "読み取れない応答",
   "field.passAll": "全試行が合格",

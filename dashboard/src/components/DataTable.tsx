@@ -10,6 +10,7 @@ import { useRemote } from '../hooks/useRemote.ts';
 import { isStringList, useStored } from '../hooks/useStored.ts';
 import { useTableState } from '../hooks/useTableState.ts';
 import { formatNumber } from '../i18n/formatters.ts';
+import i18next from '../i18n/index.ts';
 import { useText } from '../i18n/useText.ts';
 
 export interface Column<T> {
@@ -65,15 +66,21 @@ const WINDOW_FROM = 120;
 const OVERSCAN = 12;
 const INTERACTIVE = 'a, button, input, select, textarea, label, [data-no-row]';
 
+/** Problem with a filter value, whether it was typed or came with a link. */
+function filterProblem(filter: Filter, value: string): string | null {
+  if (filter.type === 'datetime') return value !== '' && Number.isNaN(Date.parse(value)) ? i18next.t('error.validationFailed') : null;
+  return validateField(value, { type: filter.type === 'number' ? 'number' : 'text', min: filter.min, max: filter.max, integer: filter.integer, maxLength: 500 });
+}
+
 function FilterInput({ filter, value, onChange }: { filter: Filter; value: string; onChange: (v: string) => void }) {
   const { t } = useText();
   const local = filter.type === 'datetime' && value !== '' ? toLocalInput(value) : value;
   const [draft, setDraft] = useState(local);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(() => (filter.type === 'datetime' ? null : filterProblem(filter, value)));
   const sent = useRef(local);
-  useEffect(() => { if (local !== sent.current) { sent.current = local; setDraft(local); setProblem(null); } }, [local]);
+  useEffect(() => { if (local !== sent.current) { sent.current = local; setDraft(local); setProblem(filter.type === 'datetime' ? null : filterProblem(filter, local)); } }, [local, filter]);
   const commit = (text: string) => {
-    const issue = validateField(text, { type: filter.type === 'number' ? 'number' : 'text', min: filter.min, max: filter.max, integer: filter.integer, maxLength: 500 });
+    const issue = filterProblem(filter, text);
     setProblem(issue);
     if (issue || text === sent.current) return;
     sent.current = text;
@@ -122,7 +129,8 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   const { t } = useText();
   const state = useTableState(id, filters.map((f) => f.name), defaultSort, prefix);
   const { page, size, sort } = state;
-  const filterKey = JSON.stringify(state.filters);
+  // A link can hold anything. Values that are not valid stay visible at their filter and are not sent.
+  const filterKey = JSON.stringify(Object.fromEntries(filters.map((f) => { const value = state.filters[f.name] ?? ''; return [f.name, filterProblem(f, value) ? '' : value]; })));
 
   const fetchPage = useCallback((signal: AbortSignal) => {
     void version;

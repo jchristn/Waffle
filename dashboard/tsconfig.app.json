@@ -7,5 +7,5 @@
     "noEmit": true, "allowImportingTsExtensions": true, "types": ["vite/client"],
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.app.tsbuildinfo"
   },
-  "include": ["src", "tests/unit"]
+  "include": ["src"]
 }

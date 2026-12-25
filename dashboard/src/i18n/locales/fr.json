@@ -563,6 +563,7 @@
   "field.parameters": "Détails",
   "field.paraphraseIndex": "Paraphrase",
   "field.paraphraseSpread": "Écart entre paraphrases",
+  "field.parentId": "Élément parent",
   "field.parentRunId": "Copiée de l'exécution",
   "field.parseFailures": "Réponses illisibles",
   "field.passAll": "Tous les essais réussis",

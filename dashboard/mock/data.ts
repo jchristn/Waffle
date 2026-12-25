@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RUN_SETTINGS } from '../src/config/runSettings.ts';
-import { contract, record, type Row } from './contract.ts';
+import { record, type Row } from './contract.ts';
 
-const contractEnums = new Set(Object.keys(contract.enums));
 
 /** Repeatable numbers, so screenshots and tests see the same data. */
 export function random(seed: number): () => number {
@@ -14,7 +13,7 @@ export function random(seed: number): () => number {
 const SETTINGS = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'settings.json'), 'utf8')) as (Record<string, unknown> & { name: string })[];
 const settingsText = fs.readFileSync(path.resolve(import.meta.dirname, '../src/i18n/locales/en.json'), 'utf8');
 const en = JSON.parse(settingsText) as Record<string, string>;
-const recordSource = fs.readFileSync(path.resolve(import.meta.dirname, 'contract.json'), 'utf8');
+const CATALOG = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'telemetry-catalog.json'), 'utf8')) as { name: string; recordKind: string }[];
 
 export const DIMENSIONS: Record<string, string[]> = {
   review: ['detection', 'precision', 'verdict', 'location'], agency: ['multistep', 'efficiency'], ambiguity: ['missing-info', 'false-premise'], calibration: ['stated-confidence'], code: ['reading', 'debugging', 'writing'], confidentiality: ['secrets', 'personal-data'],
@@ -94,8 +93,8 @@ function seedConfiguration(s: Store): void {
     for (const sub of subs) for (const [i, kind] of ['standard', 'trap', 'control'].entries()) s.add('TemplateInfo', { id: `${dimension}.${sub}.${['basic', 'trap', 'control'][i]}`, dimension, subDimension: `${dimension}.${sub}`, kind, suite: dimension, suiteVersion: 1, source: 'builtIn', description: `Tests ${dimension}, ${sub}.`, requires: dimension === 'tools' ? ['tools'] : [], generator: 'values', graders: ['contains', 'jsonSchema'] });
   }
   for (const id of ['contains', 'regex', 'jsonSchema', 'toolCalls', 'rubric']) s.add('GraderInfo', { id, kind: id === 'rubric' ? 'judged' : 'mechanical' });
-  const records = (JSON.parse(recordSource) as { records: Record<string, { fields: { name: string; type: string; text: string }[] }> }).records;
-  for (const kind of ['ModelRequest', 'RequestAttempt', 'ToolCallRecord', 'WorkspaceCommand', 'FileChange', 'Turn', 'TrialSession', 'JudgeVote', 'PerformanceSample']) for (const f of records[kind]!.fields) s.add('TelemetryField', { id: `${kind}.${f.name}`, name: f.name, recordKind: kind, type: f.type.startsWith('map') ? 'map' : f.type.endsWith('[]') ? 'list' : f.type === 'string' || contractEnums.has(f.type) ? 'text' : f.type === 'JSON' ? 'json' : f.type, unit: f.name.endsWith('Ms') ? 'ms' : f.name.endsWith('Bytes') ? 'bytes' : null, description: f.text, sensitivity: /Preview|evidence|error$/.test(f.name) ? 'content' : 'none' });
+  // The catalog of the real server, saved from GET /telemetry/catalog.
+  for (const f of CATALOG) s.add('TelemetryField', { ...f, id: `${f.recordKind}.${f.name}` });
 }
 
 interface Seed { name: string; subject: string; daysAgo: number; skill: number; dims: string[]; state?: string; extra?: Record<string, unknown> }

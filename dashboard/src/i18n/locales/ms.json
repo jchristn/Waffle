@@ -543,6 +543,7 @@
   "field.parameters": "Butiran",
   "field.paraphraseIndex": "Parafrasa",
   "field.paraphraseSpread": "Perbezaan antara parafrasa",
+  "field.parentId": "Item induk",
   "field.parentRunId": "Disalin daripada larian",
   "field.parseFailures": "Jawapan tidak boleh dibaca",
   "field.passAll": "Semua ujian lulus",

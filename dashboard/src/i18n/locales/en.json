@@ -553,6 +553,7 @@
   "field.parameters": "Details",
   "field.paraphraseIndex": "Paraphrase",
   "field.paraphraseSpread": "Spread between paraphrases",
+  "field.parentId": "Parent",
   "field.parentRunId": "Copied from run",
   "field.parseFailures": "Unreadable replies",
   "field.passAll": "Every trial passed",

@@ -573,6 +573,7 @@
   "field.parameters": "Подробности",
   "field.paraphraseIndex": "Перефразирование",
   "field.paraphraseSpread": "Разброс между перефразированиями",
+  "field.parentId": "Родительский элемент",
   "field.parentRunId": "Скопировано из запуска",
   "field.parseFailures": "Нечитаемые ответы",
   "field.passAll": "Все испытания пройдены",

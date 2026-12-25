@@ -553,6 +553,7 @@
   "field.parameters": "Einzelheiten",
   "field.paraphraseIndex": "Umformulierung",
   "field.paraphraseSpread": "Streuung zwischen Umformulierungen",
+  "field.parentId": "Übergeordnetes Element",
   "field.parentRunId": "Kopiert von Lauf",
   "field.parseFailures": "Unlesbare Antworten",
   "field.passAll": "Alle Durchgänge bestanden",

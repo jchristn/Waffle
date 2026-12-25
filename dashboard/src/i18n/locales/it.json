@@ -563,6 +563,7 @@
   "field.parameters": "Dettagli",
   "field.paraphraseIndex": "Parafrasi",
   "field.paraphraseSpread": "Variazione tra parafrasi",
+  "field.parentId": "Elemento superiore",
   "field.parentRunId": "Copiata dall'esecuzione",
   "field.parseFailures": "Risposte illeggibili",
   "field.passAll": "Tutte le prove superate",

@@ -107,6 +107,7 @@ export class EventStream {
       case 'welcome': {
         this.retryMs = FIRST_RETRY_MS;
         this.heartbeatMs = Math.max(1, frame.heartbeatSeconds ?? 15) * 1000;
+        this.watch();
         const returning = this.instanceId !== null;
         this.socket?.send(JSON.stringify({ type: 'subscribe', runIds: [], types: [], ...(returning ? { afterSequence: this.sequence, instanceId: this.instanceId } : {}) }));
         this.instanceId = frame.instanceId ?? null;
