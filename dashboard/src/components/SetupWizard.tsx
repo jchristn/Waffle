@@ -1,0 +1,143 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import Icon from './Icon.tsx';
+import Modal from './Modal.tsx';
+import PasswordFields, { usePasswordForm } from './PasswordFields.tsx';
+import { Field, FormSummary, useForm } from './Form.tsx';
+import { Notice } from './States.tsx';
+import { toApiError, type ApiError } from '../api/errors.ts';
+import type { Subject, SubjectTestResponse } from '../api/types.ts';
+import { useSession } from '../context/SessionContext.tsx';
+import { useStored } from '../hooks/useStored.ts';
+import { formatDuration } from '../i18n/formatters.ts';
+import { useText } from '../i18n/useText.ts';
+import { errorText } from '../utils/errorText.ts';
+import { endpointFields, subjectRequest } from '../views/subjectFields.ts';
+
+const STEPS = ['password', 'endpoint', 'test', 'run'] as const;
+const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
+
+/** Whether this user finished or closed the wizard. It then opens only from the sidebar. */
+export function useSetupDismissed(userId: string): [boolean, (value: boolean) => void] {
+  return useStored(`waffle.setup.${userId}`, false, isBoolean);
+}
+
+/** From a new installation to a first result. Every step can be skipped, the password first of all. */
+export default function SetupWizard({ onClose }: { onClose: () => void }) {
+  const { t } = useText();
+  const { api, identity } = useSession();
+  const navigate = useNavigate();
+  const [, setDismissed] = useSetupDismissed(identity?.user.id ?? '');
+  // An access key has no password to change.
+  const steps = useMemo(() => STEPS.filter((s) => s !== 'password' || identity?.sessionId), [identity]);
+  const [at, setAt] = useState(0);
+  const step = steps[at] ?? 'run';
+  const [busy, setBusy] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [subject, setSubject] = useState<Subject | null>(null);
+  const [result, setResult] = useState<SubjectTestResponse | null>(null);
+  const password = usePasswordForm();
+  const specs = useMemo(() => endpointFields([], true), []);
+  const endpoint = useForm(specs);
+  const [key, setKey] = useState('');
+  const [stored, setStored] = useState<string | null>(null);
+
+  const close = () => { setDismissed(true); onClose(); };
+  const move = (to: number) => { setAttempted(false); setError(null); setAt(to); };
+  const work = async (job: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try { await job(); } catch (e) { setError(toApiError(e)); } finally { setBusy(false); }
+  };
+
+  const next = () => {
+    if (step === 'password') {
+      setAttempted(true);
+      const body = password.submit();
+      if (body) void work(async () => { await api.changePassword(body); setChanged(true); move(at + 1); });
+    } else if (step === 'endpoint') {
+      setAttempted(true);
+      const values = endpoint.submit();
+      if (!values) return;
+      void work(async () => {
+        // Kept when saving the endpoint fails, because a second try with the same name would be a conflict.
+        const secretId = key.trim() === '' ? stored : (await api.create('secrets', { name: t('wizard.secretName', { name: String(values.name) }), value: key.trim() })).id;
+        setStored(secretId);
+        setKey('');
+        const request = subjectRequest({ ...values, ...(secretId ? { secretId } : {}) });
+        setSubject(subject ? await api.update('subjects', subject.id, request) : await api.create('subjects', request));
+        setResult(null);
+        move(at + 1);
+      });
+    } else if (step === 'test') {
+      if (result?.succeeded) move(at + 1);
+      else if (subject) void work(async () => setResult(await api.testSubject(subject.id)));
+    } else if (subject) {
+      void work(async () => {
+        const run = await api.startRun({ name: t('wizard.runName'), subjectId: subject.id, selection: ['quick'], settings: { trials: 1 } });
+        close();
+        void navigate(`/runs/${run.id}/live`);
+      });
+    } else close();
+  };
+  const action = step === 'password' ? t('password.change') : step === 'endpoint' ? t('wizard.saveEndpoint') : step === 'test' ? (result?.succeeded ? t('wizard.continue') : result ? t('wizard.testAgain') : t('wizard.testNow')) : subject ? t('wizard.startRun') : t('wizard.finish');
+
+  return (
+    <Modal
+      title={t('wizard.title')}
+      subtitle={t('wizard.about')}
+      onClose={close}
+      footer={(
+        <>
+          {at > 0 && <button type="button" className="btn" onClick={() => move(at - 1)}>{t('wizard.back')}</button>}
+          {(at < steps.length - 1 || subject) && <button type="button" className="btn" data-testid="wizard-skip" disabled={busy} onClick={() => (at < steps.length - 1 ? move(at + 1) : close())}>{step === 'password' ? t('wizard.skipPassword') : t('wizard.skip')}</button>}
+          <button type="button" className="btn btn-primary" disabled={busy || (step === 'test' && !subject)} onClick={next}>{busy ? t('common.loading') : action}</button>
+        </>
+      )}
+    >
+      <ol className="steps">{steps.map((s, i) => <li key={s} aria-current={i === at ? 'step' : undefined} className={i < at ? 'step-done' : undefined}><span aria-hidden="true">{i < at ? <Icon name="check" size={12} /> : i + 1}</span>{t(`wizard.step.${s}`)}</li>)}</ol>
+      {error && <Notice tone="danger">{errorText(error)}</Notice>}
+      {step === 'password' && (
+        <>
+          <p>{changed ? t('password.changed') : t('wizard.passwordAbout')}</p>
+          <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}><FormSummary form={password.state} attempted={attempted} /><PasswordFields form={password} /><button type="submit" hidden /></form>
+        </>
+      )}
+      {step === 'endpoint' && (
+        <>
+          <p>{t('wizard.endpointAbout')}</p>
+          <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
+            <FormSummary form={endpoint} attempted={attempted} />
+            <div className="form-grid">{specs.map((s) => <Field key={s.name} spec={s} form={endpoint} />)}
+              <div className="field"><label htmlFor="wizard-key">{t('wizard.key')}</label><input id="wizard-key" type="password" autoComplete="off" dir="ltr" maxLength={65536} value={key} onChange={(e) => setKey(e.target.value)} /><p className="field-help">{t('wizard.keyHelp')}</p></div>
+            </div>
+            <button type="submit" hidden />
+          </form>
+        </>
+      )}
+      {step === 'test' && (
+        <>
+          <p>{subject ? t('wizard.testAbout', { name: subject.name }) : t('wizard.noEndpoint')}</p>
+          {result && <TestResult result={result} />}
+        </>
+      )}
+      {step === 'run' && <p>{subject ? t('wizard.runAbout', { name: subject.name }) : t('wizard.noEndpoint')}</p>}
+    </Modal>
+  );
+}
+
+/** Outcome of a connection test, with the model's reply as plain text. */
+export function TestResult({ result }: { result: SubjectTestResponse }) {
+  const { t, label } = useText();
+  return (
+    <div className="stack-sm">
+      <Notice tone={result.succeeded ? 'success' : 'danger'}>
+        {result.succeeded ? t('subject.testOk', { model: result.servedModel ?? '', time: formatDuration(result.durationMs) }) : <>{label('error', result.errorCode)}. <span dir="auto">{result.message}</span></>}
+      </Notice>
+      {result.reply && <blockquote className="reply" dir="auto">{result.reply}</blockquote>}
+      {result.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{w}</span></Notice>)}
+    </div>
+  );
+}

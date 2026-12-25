@@ -903,7 +903,7 @@ Every settable property that can hold an invalid value checks for null and range
 - [x] Save reports made by the published 0.1.0 package as fixtures, and compare hashes, cases and scores with them.
 - [x] Turn on package validation against 0.1.0. Renaming one public property in a scratch copy failed the pack, so the check works.
 - [x] Test Watson 8, Voltaic and Radiant together; confirm the runner's WebSocket client under AOT. Chosen: Watson 8.1.2, Voltaic 2.7.0, Radiant 0.1.4, SyslogLogging 2.4.3. A native AOT client connected to Watson with a bearer header, exchanged a 2 MB message, stayed open through keep-alives, saw the server's close reason and reconnected.
-- [ ] Write the profile, telemetry, pack and report 1.1 schemas.
+- [x] Write the profile, telemetry, pack and report 1.1 schemas.
 - [x] Send reasoning effort, sampling and signed reasoning the way current models accept. Found while checking the streaming work: 0.1.0 fails on Claude 4.7 and later when a reasoning effort is set or when such a model is the judge, and on Gemini 3 when a case uses tools. Checked against the providers' documentation and scripted replies, not against the live services.
 - [x] Create `Test.Consumer` against a locally packed package (`scripts/test-consumer.sh`).
 
@@ -923,7 +923,8 @@ Exit: `Test.Consumer` supplies its own handler and limiter; a stopped run resume
 - [x] Streaming for OpenAI-compatible, Anthropic and Gemini subjects.
 - [x] Performance probes, context discovery and timeout suggestions. The context formats of the servers are scripted from knowledge of those servers, not captured from running servers.
 - [x] `waffle perf` and documentation.
-- [ ] Performance section in the evaluation report (with the evaluator merge).
+- [x] Performance section in the evaluation report.
+- [ ] `waffle run` runs the performance and packs steps of a profile. The library does; the command warns.
 - [ ] Check context discovery against real vLLM, Ollama and llama.cpp servers.
 
 Exit: measured delays match the stub within tolerance, and streaming and non-streaming responses are equal after assembly.
@@ -931,9 +932,9 @@ Exit: measured delays match the stub within tolerance, and streaming and non-str
 ### Phase 3: telemetry
 
 - [x] Catalog, records, sinks, spool, redaction and trace file.
-- [ ] Records in every subject, tool loop, harness, grader, judge and scoring step.
-- [ ] OpenTelemetry spans and metrics; `waffle trace`.
-- [ ] Measure volume and overhead, then set retention defaults.
+- [x] Records in every subject, tool loop, harness, grader, judge and scoring step.
+- [x] OpenTelemetry spans and metrics; `waffle trace`.
+- [ ] Set retention defaults. Measured with short stub replies: 0.45 KB per trial at `summary`, 2.5 at `standard`, 2.6 at `full`; the time cost was below the noise on a busy machine, so repeat it on a quiet one.
 
 Exit: one run emits every applicable catalog field, canary keys appear nowhere and scores match a run with telemetry off.
 
@@ -945,7 +946,7 @@ This is the first point at which Armada can replace its Behavior evaluation and 
 - [x] Pack loader, validator, converter, graders and grading-only calls.
 - [x] Port eight language packs with reference solutions. `scripts/validate-packs.sh --docker` checks all 80 tasks: 64 references pass and 16 need a judge.
 - [ ] Run a pack with a real agent and a real judge.
-- [ ] Packs section in the evaluation report (with the evaluator merge).
+- [x] Packs section in the evaluation report.
 - [x] Keep the harness sandbox from following links. Found during this work; 0.1.0 has the same defect.
 - [x] Add the `review` dimension, flawed models and baselines.
 - [x] Check review matching against replies from a model that has not seen the keywords: one model reviewed 33 generated changes, and all 31 findings it wrote were credited at the right lines, with no false finding counted. More models are needed before small differences mean anything.
@@ -960,8 +961,9 @@ At this point Armada can replace its battery grading.
 - [x] Catalog, subjects, secrets, runs, built-in executor, ingest, reports, comparison, import, export and retention.
 - [ ] Performance probes and task packs on the server.
 - [x] REST, OpenAPI and WebSocket events.
-- [ ] Live telemetry of runs, once the evaluator emits it.
-- [ ] MCP tools, `REST_API.md`, `MCP_API.md` and the Postman collection.
+- [x] Live telemetry of runs. A resumed run keeps its earlier records and places new ones later on the timeline.
+- [x] MCP tools, `REST_API.md`, `MCP_API.md` and the Postman collection.
+- [ ] Check the MCP client setup instructions against each client's current documentation.
 
 Exit: Newman completes the "Start here" flow, and an MCP client plans, starts and explains a run.
 
@@ -971,17 +973,19 @@ Exit: Newman completes the "Start here" flow, and an MCP client plans, starts an
 - [ ] The same against the real server.
 - [x] API, harness and command execution.
 - [x] Pack execution, run profiles, and resuming a run after the runner restarts.
-- [ ] Telemetry from runs and packs on a runner.
+- [x] Telemetry from runs and packs on a runner. Every record that starts also ends, checked in the runner's tests.
 - [ ] Service installation on macOS, Linux and Windows. The code and files are tested with a fake command runner; no real service has been installed.
 
 Exit: the server stops during a run, the runner finishes it, and all records arrive once after restart. The same API run gives equal scores on the server and runner with the stub model.
 
 ### Phase 7: dashboard
 
-- [ ] Shell, i18n foundation, shared components, login, setup and all routes. New strings use translation keys from the first page onward.
-- [ ] Live run, trial inspector, timeline, score explanation, analytics and comparison.
-- [ ] Translations for all 12 languages, with the glossary and `docs/I18N.md`.
-- [ ] Visual and accessibility checks, including Arabic, Chinese, Japanese and Hindi text.
+- [x] Shell, i18n foundation, shared components, login, setup and all routes. New strings use translation keys from the first page onward.
+- [x] Live run, trial inspector, timeline, score explanation, analytics and comparison.
+- [x] Translations for all 12 languages, with the glossary and `docs/I18N.md`.
+- [x] Visual and accessibility checks, including Arabic, Chinese, Japanese and Hindi text.
+- [ ] Have speakers review the 11 translations. All are marked unreviewed.
+- [ ] Pass over every page against the final server, with runners and packs.
 
 Exit: the catalog coverage test passes, no translation key is missing in any language, and a new user completes a first run using only the browser.
 

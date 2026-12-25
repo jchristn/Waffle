@@ -1,6 +1,6 @@
 # REST and event contracts
 
-The interface of `Waffle.Server`. The dashboard, the Postman collection and the MCP tools build on it. A test compares this file with the routes, roles, types and fields of the running server, so a change to one without the other fails the build.
+The interface of `Waffle.Server`. The dashboard, the Postman collection and the MCP tools build on it. The server also has an MCP endpoint at `/mcp`, which is not a REST route: `MCP_API.md` describes it. `REST_API.md` shows every route with examples and takes its descriptions from this file. A test compares this file with the routes, roles, types and fields of the running server, so a change to one without the other fails the build.
 
 ## Conventions
 
@@ -836,7 +836,7 @@ A phase of a run.
 | `runId` | string | no | Run. |
 | `position` | integer | no | Order. |
 | `name` | string | no | `load`, `plan`, `generate`, `evaluate`, `judge`, `performance`, `packs` or `score`. |
-| `status` | string | no | `running`, `completed`, `failed` or `skipped`. |
+| `status` | string | no | `running`, `completed`, `failed`, `skipped` or `cancelled`. |
 | `startedUtc` | time | yes | Start. |
 | `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
 | `durationMs` | number | yes | Duration. |
@@ -1115,7 +1115,7 @@ One timed request.
 | `totalMs` | number | yes | Total time. |
 | `outputTokensPerSecond` | number | yes | Output rate after first output. |
 | `endToEndTokensPerSecond` | number | yes | Output rate over the whole request. |
-| `status` | string | no | `succeeded` or `failed`. |
+| `status` | string | no | `succeeded`, `failed` or `cancelled`. |
 | `error` | string | yes | Error message. Withheld from callers who may not read content. |
 | `missing` | map of string | no | Reasons for missing fields. |
 | `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
@@ -1225,7 +1225,7 @@ One logical request to a model, including its retries.
 | `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
 | `durationMs` | number | yes | Duration with retries. |
 | `attempts` | integer | no | Attempts. |
-| `status` | string | no | `succeeded` or `failed`. |
+| `status` | string | no | `succeeded`, `failed` or `cancelled`. |
 | `finishReason` | string | yes | Why the model stopped. |
 | `inputTokens` | integer | yes | Input tokens. |
 | `outputTokens` | integer | yes | Output tokens. |
@@ -1862,7 +1862,7 @@ Run to plan or start.
 | `judgeId` | string | yes | Judge. At most 64 characters. |
 | `profileId` | string | yes | Profile. Default: built-in limits and defaults only. At most 64 characters. |
 | `profile` | JSON | yes | Run profile document, instead of `profileId`. |
-| `settings` | JSON | yes | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. |
+| `settings` | JSON | yes | Explicit run settings, for example `{ "trials": 5, "limits": { "maxCostUsd": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |
 | `selection` | string[] | yes | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |
 | `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
 | `packIds` | string[] | yes | Packs to run, at most 32. They need a runner. |

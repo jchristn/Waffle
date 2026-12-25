@@ -10,6 +10,7 @@ namespace Waffle.Judging
     using Waffle.Exceptions;
     using Waffle.Execution;
     using Waffle.Graders;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Asks a judge for one or more independent verdicts on a check and combines them. Thread safe once configured, provided
@@ -19,6 +20,8 @@ namespace Waffle.Judging
     {
         private int _Votes = 1;
         private string _VotePolicy = "majority";
+
+        internal PhaseMeter? Meter { get; set; }
 
         /// <summary>
         /// Judge, or null when judged checks are not graded.
@@ -82,7 +85,7 @@ namespace Waffle.Judging
                 JudgeRequest request = new JudgeRequest { Criterion = criterion, Context = context, Response = response, Vote = i, Policy = Policy, AttemptEnded = AttemptEnded };
                 try
                 {
-                    JudgeVerdict v = await Judge.EvaluateAsync(request, token).ConfigureAwait(false);
+                    JudgeVerdict v = await VoteRecorder.EvaluateAsync(Judge, request, spec.Id, Meter, token).ConfigureAwait(false);
                     votes.Add(new JudgeVote { Passed = v.Passed, Evidence = v.Evidence });
                 }
                 catch (JudgeException ex)

@@ -1,0 +1,68 @@
+import { useCallback, useState } from 'react';
+import { choiceFilter, columnsFor, searchFilter } from '../components/columns.tsx';
+import DataTable from '../components/DataTable.tsx';
+import Icon from '../components/Icon.tsx';
+import Modal from '../components/Modal.tsx';
+import PageHeader from '../components/PageHeader.tsx';
+import { RecordFields } from '../components/RecordInspector.tsx';
+import { ResourceForm } from '../components/ResourcePage.tsx';
+import type { Runner, RunnerEvent } from '../api/types.ts';
+import { useFeedback } from '../context/FeedbackContext.tsx';
+import { useSession } from '../context/SessionContext.tsx';
+import { useLiveReload } from '../hooks/useLive.ts';
+import { useText } from '../i18n/useText.ts';
+import { OneTimeSecret } from './Credentials.tsx';
+
+export default function Runners() {
+  const { t, label } = useText();
+  const { api, can } = useSession();
+  const { confirm, notifyError } = useFeedback();
+  const [version, setVersion] = useState(0);
+  const [view, setView] = useState<Runner | null>(null);
+  const [enrolling, setEnrolling] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
+  const reload = useCallback(() => setVersion((n) => n + 1), []);
+  useLiveReload(['runner.updated'], reload);
+  const admin = can('tenantAdministrator');
+  const enroll = admin && <button type="button" className="btn btn-primary" onClick={() => setEnrolling(true)}><Icon name="plus" />{t('runner.enroll')}</button>;
+  const revoke = async (r: Runner) => {
+    if (!(await confirm({ title: t('runner.revokeTitle', { name: r.name }), message: t('runner.revokeBody'), action: t('runner.revoke'), danger: true }))) return;
+    try { await api.revokeRunner(r.id); reload(); } catch (e) { notifyError(e); }
+  };
+  return (
+    <>
+      <PageHeader page="runners">{enroll}</PageHeader>
+      <DataTable
+        id="runners" version={version} defaultSort="-createdUtc" load={useCallback((q, s) => api.list('runners', q, s), [api])} rowId={(r) => r.id} rowName={(r) => r.name} onOpen={setView}
+        columns={columnsFor<Runner>('!name=name', 'state', 'activeRuns', '-maxRuns', 'labels', 'capabilities', 'version', 'platform', 'lastSeenUtc', '-connectedUtc', 'createdUtc=created')}
+        filters={[searchFilter(), choiceFilter('state', 'status', ['online', 'offline', 'revoked'])]}
+        actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => setView(r) }, ...(admin ? [{ label: t('runner.revoke'), icon: 'close' as const, danger: true, disabled: r.state === 'revoked', onSelect: () => void revoke(r) }] : [])]}
+        empty={{ title: t('resource.none', { page: t('nav.runners') }), body: t('about.runners'), action: enroll, icon: 'server' }}
+      />
+      {enrolling && (
+        <ResourceForm
+          title={t('runner.enroll')} source={null} action={t('runner.createToken')} onClose={() => setEnrolling(false)}
+          specs={[
+            { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128 },
+            { name: 'expiresMinutes', label: t('runner.minutes'), type: 'number', integer: true, required: true, min: 1, max: 1440, initial: '60' },
+            { name: 'labels', label: label('field', 'labels'), type: 'list', maxLength: 4000, help: t('form.listHelp') },
+          ]}
+          onSave={async (v) => { const r = await api.enrollRunner(v); setEnrolling(false); setToken(r.token); }}
+        />
+      )}
+      {token && <OneTimeSecret title={t('runner.token')} rows={[[t('runner.token'), token], [t('runner.command'), `waffle runner enroll --server ${window.location.origin} --token ${token}`]]} onClose={() => { setToken(null); reload(); }} />}
+      {view && <Modal title={view.name} size="large" onClose={() => setView(null)}><RecordFields kind="Runner" record={view} /><Events id={view.id} /></Modal>}
+    </>
+  );
+}
+
+function Events({ id }: { id: string }) {
+  const { t } = useText();
+  const { api } = useSession();
+  return (
+    <DataTable
+      id="runner-events" prefix="event." title={t('runner.events')} defaultSort="-createdUtc" load={useCallback((q, s) => api.runnerEvents(id, q, s), [api, id])} rowId={(e) => e.id} rowName={(e) => e.eventType}
+      columns={columnsFor<RunnerEvent>('createdUtc=created', 'eventType', 'message')} empty={{ title: t('table.none') }}
+    />
+  );
+}

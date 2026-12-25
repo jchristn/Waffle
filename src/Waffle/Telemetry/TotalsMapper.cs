@@ -35,6 +35,9 @@ namespace Waffle.Telemetry
                     r.JudgeInputTokens ??= t.JudgeInput;
                     r.JudgeOutputTokens ??= t.JudgeOutput;
                     r.ServedModel ??= t.ServedModel;
+                    if (r.JudgeInputTokens == null || r.JudgeOutputTokens == null) AttemptMath.Explain(r, t.JudgeRequests > 0 ? TelemetryMissingEnum.NotReportedByProvider : TelemetryMissingEnum.NotApplicable, "judgeInputTokens", "judgeOutputTokens");
+                    if (r.ServedModel == null) AttemptMath.Explain(r, TelemetryMissingEnum.NotReportedByProvider, "servedModel");
+                    if (r.PackVersions == null) AttemptMath.Explain(r, TelemetryMissingEnum.NotApplicable, "packVersions", "packHashes");
                     Usage(r, t);
                     break;
                 case TrialTelemetry r:
@@ -56,6 +59,7 @@ namespace Waffle.Telemetry
                     r.ContextStartTokens ??= t.FirstInput;
                     r.ContextEndTokens ??= t.LastInput;
                     r.ContextGrowthTokens ??= r.ContextEndTokens - r.ContextStartTokens;
+                    if (r.ContextStartTokens == null) AttemptMath.Explain(r, TelemetryMissingEnum.NoResponse, "contextStartTokens", "contextEndTokens", "contextGrowthTokens");
                     if (t.Estimated) r.SetOrigin(TelemetryOriginEnum.Estimated, "contextStartTokens", "contextEndTokens", "contextGrowthTokens");
                     if (r.Error == null && r.Status != TelemetryStatusEnum.Error) AttemptMath.Explain(r, TelemetryMissingEnum.NotApplicable, "error");
                     if (r.StopReason == null && (r.Status == TelemetryStatusEnum.Ok || r.Status == TelemetryStatusEnum.Failed)) AttemptMath.Explain(r, TelemetryMissingEnum.NotApplicable, "stopReason");
@@ -67,6 +71,7 @@ namespace Waffle.Telemetry
                     r.ToolSteps ??= t.ToolSteps;
                     r.ToolCalls ??= t.ToolCalls;
                     r.Requests ??= t.Requests;
+                    if (r.FinalText == null) AttemptMath.Explain(r, TelemetryMissingEnum.NoResponse, "finalText", "outputBytes");
                     Usage(r, t);
                     break;
                 case RequestTelemetry r:
@@ -81,10 +86,14 @@ namespace Waffle.Telemetry
                     break;
                 case HarnessTelemetry r:
                     r.Events ??= t.HarnessEvents;
+                    // A host's own agent does not tell what the harness subject measures.
+                    if (r.Adapter == null) AttemptMath.Explain(r, TelemetryMissingEnum.NotMeasuredBySubject, "adapter");
+                    if (r.ProcessStartedUtc == null) AttemptMath.Explain(r, TelemetryMissingEnum.NotMeasuredBySubject, "processStartedUtc", "processStartMs", "firstEventMs");
                     if (r.TotalTokens == null) r.TotalTokens = r.InputTokens + r.OutputTokens;
                     break;
                 case JudgeVoteTelemetry r:
-                    r.Attempts ??= t.JudgeRequests;
+                    if (t.JudgeRequests > 0) r.Attempts ??= t.JudgeRequests;
+                    if (r.Attempts == null) AttemptMath.Explain(r, TelemetryMissingEnum.NotMeasuredBySubject, "attempts");
                     if (r.Error == null && r.Passed != null) AttemptMath.Explain(r, TelemetryMissingEnum.NotApplicable, "error");
                     break;
                 case CheckTelemetry r:

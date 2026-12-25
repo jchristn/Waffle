@@ -54,6 +54,8 @@ namespace Waffle.Telemetry
             _Done = true;
             double ms = _Scope.ElapsedSince(_Started);
             WaffleDiagnostics.GraderEnded(_Spec.Type, ms);
+            // Some graders report parts of a check under names of their own instead of the check itself, as the report does.
+            bool renamed = results.Count > 0 && !results.Any(r => _Checks.Any(c => String.Equals(c.Record.CheckId, r.Id, StringComparison.Ordinal)));
             foreach (CheckResult r in results)
             {
                 TelemetryScope<CheckTelemetry>? scope = _Checks.FirstOrDefault(c => String.Equals(c.Record.CheckId, r.Id, StringComparison.Ordinal) && c.Record.Outcome == null);
@@ -70,6 +72,7 @@ namespace Waffle.Telemetry
             }
             foreach (TelemetryScope<CheckTelemetry> c in _Checks.Where(c => c.Record.Outcome == null))
             {
+                if (renamed && c.Discard()) continue;
                 c.Record.Outcome = CheckStatusEnum.NotGraded;
                 c.Record.SetMissing(TelemetryMissingEnum.NotApplicable, "judged", "observed", "evidence", "matchedPositions");
                 c.Record.ChecksInCall = results.Count;
@@ -89,8 +92,10 @@ namespace Waffle.Telemetry
             Leave();
         }
 
-        internal TelemetryScope? Find(string? rubric)
+        internal TelemetryScope? Find(string? rubric, string? checkId)
         {
+            TelemetryScope? named = checkId == null ? null : _Checks.FirstOrDefault(c => String.Equals(c.Record.CheckId, checkId, StringComparison.Ordinal) && c.Record.Outcome == null);
+            if (named != null) return named;
             // A judge knows the criterion, not the check.
             return rubric == null ? null : _Checks.FirstOrDefault(c => String.Equals(c.Record.Expected, rubric, StringComparison.Ordinal));
         }

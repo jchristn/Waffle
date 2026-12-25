@@ -77,7 +77,8 @@ model until the profile is valid. `schemas/waffle-run-profile-1.0.schema.json` g
 `"$schema": "<path or URL>"` at the top.
 
 `waffle run` runs the behavior step only. The `performance` step applies to `waffle perf` and the `packs` step to
-`waffle pack run`; both read the same profile.
+`waffle pack run`; both read the same profile. In the library, `RunAsync` also runs these two steps when the profile turns
+them on and the request has `Performance` or `Packs`.
 With a profile that has nothing else, it says so and runs no cases.
 
 ## Which value applies
@@ -240,7 +241,8 @@ not graded. See [Judging](JUDGING.md#votes).
 **Temperature.** Some models take no temperature. When a profile sets one for such a model the value is still sent, and
 the plan warns.
 
-**Telemetry.** `telemetryLevel` and `captureContent` are resolved and shown. They have no effect on a run by themselves.
+**Telemetry.** `telemetryLevel` and `captureContent` apply when the run writes a trace: with `--trace`, or with a
+`TelemetrySink` in the library. They never change a score or the configuration hash. See [Telemetry](TELEMETRY.md).
 
 ## Profiles that come with Waffle
 

@@ -48,10 +48,15 @@ namespace Waffle.Telemetry
         /// </summary>
         public bool WantsBodies
         {
-            get { return _Pipeline != null && _Options.WantsBodies; }
+            get { return HasSink && RunPolicy.WantsBodies; }
         }
 
-        internal bool HoldsContent { get; }
+        internal bool HasSink
+        {
+            get { return _Pipeline != null; }
+        }
+
+        internal TelemetryPolicy RunPolicy { get; }
 
         /// <summary>
         /// Instantiate the recorder and begin the run.
@@ -67,7 +72,7 @@ namespace Waffle.Telemetry
             _Options = (options ?? new TelemetryOptions()).Copy();
             TelemetryPreparer preparer = new TelemetryPreparer(_Options);
             _RunId = runId;
-            HoldsContent = sink != null && preparer.DependsOnTrial;
+            RunPolicy = preparer.RunPolicy;
             if (sink != null) _Pipeline = new TelemetryPipeline(_Options, preparer, sink);
             _Started = _Options.Clock.GetTimestamp();
             _StartedUtc = _Options.Clock.GetUtcNow().UtcDateTime;
@@ -119,11 +124,6 @@ namespace Waffle.Telemetry
             await CompleteAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
-        internal bool Emits(TelemetryRecordKindEnum kind)
-        {
-            return _Pipeline != null && TelemetryCatalog.Kind(kind).Level <= _Options.Level;
-        }
-
         internal long Timestamp()
         {
             return _Options.Clock.GetTimestamp();
@@ -171,14 +171,14 @@ namespace Waffle.Telemetry
             if (scope.Emits) above?.EnsureOpened();
         }
 
-        internal void WriteOpening(TelemetryRecord record)
+        internal void WriteOpening(TelemetryRecord record, TelemetryPolicy policy)
         {
             if (_Pipeline == null) return;
             TelemetryRecord copy = TelemetryAccess.Copy(record);
             copy.Status = TelemetryStatusEnum.Running;
             copy.DurationMs = null;
             foreach (TelemetryAccessor a in TelemetryAccess.Contents(copy.Kind)) a.Set(copy, null);
-            _Pipeline.Enqueue(copy, false);
+            _Pipeline.Enqueue(copy, policy, false);
         }
 
         /// <summary>
@@ -199,7 +199,7 @@ namespace Waffle.Telemetry
         /// <summary>
         /// Count a finished record and send it on.
         /// </summary>
-        internal void Close(TelemetryScope scope, List<TelemetryRecord>? held)
+        internal void Close(TelemetryScope scope, List<TelemetryItem>? held)
         {
             TelemetryRecord r = scope.Record;
             RequestTelemetry? request = scope.Nearest(TelemetryRecordKindEnum.Request)?.Record as RequestTelemetry;
@@ -215,29 +215,29 @@ namespace Waffle.Telemetry
             TelemetryScope? trial = scope.Nearest(TelemetryRecordKindEnum.Trial);
             if (held != null)
             {
-                foreach (TelemetryRecord h in held)
+                foreach (TelemetryItem h in held)
                 {
-                    if (r is CheckTelemetry && h is JudgeVoteTelemetry vote)
+                    if (r is CheckTelemetry && h.Record is JudgeVoteTelemetry vote)
                     {
                         if (vote.Passed == null || r.Status == TelemetryStatusEnum.NotGraded || r.Status == TelemetryStatusEnum.Canceled) vote.SetMissing(TelemetryMissingEnum.NotApplicable, "agreesWithResult");
                         else vote.AgreesWithResult = vote.Passed == (r.Status == TelemetryStatusEnum.Ok);
                     }
-                    Send(h, trial);
+                    Send(h.Record, h.Policy, trial);
                 }
             }
             if (scope.Emits && !(r is RunTelemetry))
             {
                 TelemetryRecord copy = TelemetryAccess.Copy(r);
-                if (!(r is JudgeVoteTelemetry) || scope.Parent?.Record.Kind != TelemetryRecordKindEnum.Check || !scope.Parent.Hold(copy)) Send(copy, trial);
+                if (!(r is JudgeVoteTelemetry) || scope.Parent?.Record.Kind != TelemetryRecordKindEnum.Check || !scope.Parent.Hold(copy, scope.Policy)) Send(copy, scope.Policy, trial);
             }
             if (r is AttemptTelemetry a && a.RetryDecision == TelemetryRetryEnum.Retried) scope.Parent?.Event(TelemetryEventEnum.Retry, a.Error, null, a.RetryDelayMs);
         }
 
-        private void Send(TelemetryRecord record, TelemetryScope? trial)
+        private void Send(TelemetryRecord record, TelemetryPolicy policy, TelemetryScope? trial)
         {
-            if (HoldsContent && trial != null && trial.Holds(record)) return;
+            if (trial != null && trial.Holds(record, policy)) return;
             TelemetryStatusEnum outcome = trial == null ? TelemetryStatusEnum.Ok : trial.Record.Status;
-            _Pipeline?.Enqueue(record, outcome != TelemetryStatusEnum.Ok);
+            _Pipeline?.Enqueue(record, policy, outcome != TelemetryStatusEnum.Ok);
         }
 
         private void Measure(TelemetryScope scope, RequestTelemetry? request)

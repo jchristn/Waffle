@@ -9,6 +9,7 @@ namespace Waffle.Execution
     using Waffle.Exceptions;
     using Waffle.Graders;
     using Waffle.Judging;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Runs every grader of a case over a transcript. Thread safe (stateless).
@@ -61,19 +62,25 @@ namespace Waffle.Execution
                 if (grader == null)
                 {
                     lock (warnings) warnings.Add(testCase.CaseId + ": unknown grader type '" + spec.Type + "'.");
-                    results.AddRange(spec.Checks.Select(c => NotGraded(c, spec.Type, "unknown grader type")));
+                    List<CheckResult> unknown = spec.Checks.Select(c => NotGraded(c, spec.Type, "unknown grader type")).ToList();
+                    Record(spec, unknown);
+                    results.AddRange(unknown);
                     continue;
                 }
                 GradingContext ctx = new GradingContext { Case = testCase, Spec = spec, Transcript = transcript, Phrases = phrases, Checkers = checkers, Judge = panel.Judge, Panel = panel };
+                using TelemetryGrading recorded = TelemetryScope.Current.BeginGrading(spec);
                 try
                 {
                     List<CheckResult> r = await grader.GradeAsync(ctx, token).ConfigureAwait(false);
+                    recorded.Complete(r, transcript.Sessions.LastOrDefault()?.TurnResponses.LastOrDefault());
                     results.AddRange(r);
                 }
                 catch (Exception ex) when (ex is GraderException || ex is JudgeException || ex is KeyNotFoundException || ex is ArgumentException || ex is FormatException || ex is InvalidOperationException)
                 {
                     lock (warnings) warnings.Add(testCase.CaseId + ": grader '" + spec.Type + "' failed: " + ex.Message);
-                    results.AddRange(spec.Checks.Select(c => NotGraded(c, spec.Type, "grader error: " + ex.Message)));
+                    List<CheckResult> none = spec.Checks.Select(c => NotGraded(c, spec.Type, "grader error: " + ex.Message)).ToList();
+                    recorded.Complete(none);
+                    results.AddRange(none);
                 }
             }
             return results;
@@ -101,7 +108,19 @@ namespace Waffle.Execution
         {
             ArgumentNullException.ThrowIfNull(testCase);
             ArgumentNullException.ThrowIfNull(evidence);
-            return testCase.Graders.SelectMany(g => g.Checks.Select(c => new CheckResult { Id = c.Id, Status = CheckStatusEnum.Failed, GradedBy = g.Type, Evidence = evidence, Required = c.Required, Group = c.Group })).ToList();
+            List<CheckResult> ret = new List<CheckResult>();
+            foreach (GraderSpec g in testCase.Graders)
+            {
+                List<CheckResult> failed = g.Checks.Select(c => new CheckResult { Id = c.Id, Status = CheckStatusEnum.Failed, GradedBy = g.Type, Evidence = evidence, Required = c.Required, Group = c.Group }).ToList();
+                Record(g, failed);
+                ret.AddRange(failed);
+            }
+            return ret;
+        }
+
+        private static void Record(GraderSpec spec, List<CheckResult> results)
+        {
+            using (TelemetryGrading recorded = TelemetryScope.Current.BeginGrading(spec)) recorded.Complete(results);
         }
 
         private static CheckResult NotGraded(CheckSpec spec, string type, string evidence)

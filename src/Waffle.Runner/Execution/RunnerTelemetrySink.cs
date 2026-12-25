@@ -49,7 +49,8 @@ namespace Waffle.Runner.Execution
                 string json = TelemetryJson.ToText(record);
                 string? without = WithoutContent(record.Kind, json);
                 if (record.Id.Length < 1) _Records.Write(RecordKind, json, without);
-                else _Records.WriteOnce(_Prefix + record.Id, RecordKind, json, without);
+                // A record is written when its work starts and again, with the same id, when it ends.
+                else _Records.WriteOnce(_Prefix + (record.Status == TelemetryStatusEnum.Running ? "open:" : "") + record.Id, RecordKind, json, without);
             }
             return Task.CompletedTask;
         }

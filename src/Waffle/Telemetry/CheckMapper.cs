@@ -84,9 +84,9 @@ namespace Waffle.Telemetry
                 JudgeKappa = judge.Kappa,
                 RubricVersion = request.RubricVersion,
                 Rubric = request.Criterion,
-                Prompt = prompt,
-                ParseFailures = 0
+                Prompt = prompt
             };
+            if (judge.Provider == null) r.SetMissing(TelemetryMissingEnum.NotMeasuredBySubject, "judgeProvider");
             if (judge.Kappa == null) r.SetMissing(TelemetryMissingEnum.NotMeasuredBySubject, "judgeKappa");
             return r;
         }
@@ -105,7 +105,28 @@ namespace Waffle.Telemetry
             record.Passed = verdict.Passed;
             record.Evidence = verdict.Evidence;
             record.RawReply = rawReply ?? verdict.Raw;
+            Unreported(record);
             record.SetMissing(TelemetryMissingEnum.NotApplicable, "error");
+        }
+
+        /// <summary>
+        /// Say why a vote without a verdict has none.
+        /// </summary>
+        /// <param name="record">Vote. Not null.</param>
+        /// <exception cref="ArgumentNullException">Record is null.</exception>
+        public static void Undecided(JudgeVoteTelemetry record)
+        {
+            ArgumentNullException.ThrowIfNull(record);
+            record.SetMissing(TelemetryMissingEnum.NoResponse, "passed", "evidence");
+            Unreported(record);
+        }
+
+        // Only Waffle's own judge tells its prompt and reply.
+        private static void Unreported(JudgeVoteTelemetry record)
+        {
+            if (record.Prompt == null) record.SetMissing(TelemetryMissingEnum.NotMeasuredBySubject, "prompt");
+            if (record.ParseFailures == null) record.SetMissing(TelemetryMissingEnum.NotMeasuredBySubject, "parseFailures");
+            if (record.RawReply == null) record.SetMissing(TelemetryMissingEnum.NotMeasuredBySubject, "rawReply");
         }
 
         private static string? Expected(CheckSpec c, GraderSpec grader)

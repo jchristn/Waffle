@@ -19,6 +19,7 @@ namespace Waffle.Cli.Commands
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
     using Waffle.Subjects.Harness;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// waffle run: evaluate a subject. The JSON report goes to stdout (or --output), progress to stderr.
@@ -74,6 +75,7 @@ namespace Waffle.Cli.Commands
             ArgumentNullException.ThrowIfNull(env);
             ArgumentNullException.ThrowIfNull(a);
             if (a.GetFlag("--no-journal") && a.Has("--journal")) throw new CliUsageException("Use either --journal or --no-journal, not both.");
+            string? trace = TraceFiles.FilePath(env, a);
             ConsoleStyle style = ConsoleStyle.ForStderr(env, a.GetFlag("--no-color"));
             bool quiet = a.GetFlag("--quiet");
             CliSettings settings = new CliSettingsStore(env.ResolveConfigDirectory()).Load();
@@ -148,6 +150,14 @@ namespace Waffle.Cli.Commands
                     WaffleEvaluator evaluator = new WaffleEvaluator();
                     if (dryRun) return await DryRunAsync(env, evaluator, request, !GivesContext(profile) && built.Subject is OpenAiCompatibleSubject && IsLoopback(spec.Endpoint), token).ConfigureAwait(false);
 
+                    JsonLinesTelemetrySink? sink = TraceFiles.Create(trace, resume != null);
+                    if (sink != null)
+                    {
+                        request.Telemetry = TraceFiles.Options(a);
+                        request.TelemetrySink = sink;
+                        foreach (KeyValuePair<string, string> label in TraceFiles.Labels()) request.Labels.TryAdd(label.Key, label.Value);
+                    }
+
                     evaluator.Events.Retry = e => log.Warn("Retry " + e.CaseId + " trial " + e.Trial + ": " + e.Message);
                     evaluator.Events.Error = e => log.Error("Error " + e.CaseId + " trial " + e.Trial + ": " + e.Message);
 
@@ -184,6 +194,7 @@ namespace Waffle.Cli.Commands
                     if (printer != null) printer.Finish();
 
                     await WriteReportsAsync(env, a, report, quiet, token).ConfigureAwait(false);
+                    await TraceFiles.AnnounceAsync(env, sink, quiet).ConfigureAwait(false);
                     if (!quiet) await env.Stderr.WriteAsync(SummaryTable.Render(report, style, TableRenderOptions.For(env, env.Stderr, style))).ConfigureAwait(false);
                     if (journal != null)
                     {

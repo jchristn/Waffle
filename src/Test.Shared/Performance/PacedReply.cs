@@ -32,6 +32,11 @@ namespace Test.Shared.Performance
         public List<ScriptedChunk> Chunks { get; }
 
         /// <summary>
+        /// Further response headers. Never null.
+        /// </summary>
+        public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="status">HTTP status, 100 to 599.</param>

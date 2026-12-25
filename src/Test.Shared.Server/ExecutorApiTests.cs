@@ -47,6 +47,8 @@ namespace Test.Shared.Server
             suite.Add("Judge", "Judges grade rubrics, also those a profile names", JudgeAsync);
             suite.Add("Replay", "Stored conversations are judged again without the model", ReplayAsync);
             suite.Add("Level", "The server's telemetry level is the default and the maximum", LevelAsync);
+            suite.Add("Telemetry", "Every request, attempt and phase of a run can be read, at each level and with the same scores", TelemetryAsync);
+            suite.Add("TelemetryResumed", "A continued run keeps its earlier records and places the new ones after them", TelemetryResumedAsync);
             suite.Add("NoContent", "Without content, no prompt, reply or evidence is stored", NoContentAsync);
             return suite.Build();
         }
@@ -153,7 +155,7 @@ namespace Test.Shared.Server
             using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
             Run run = await WaitAsync(host, (await StartAsync(host, await SubjectAsync(host, model, ct).ConfigureAwait(false), Settings(1), ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             CoreAssert.True(model.Count > 0, "the endpoint accepted the key");
-            foreach (string path in new string[] { "", "/report", "/events", "/settings", "/trials", "/turns" })
+            foreach (string path in new string[] { "", "/report", "/events", "/settings", "/trials", "/turns", "/requests", "/attempts", "/phases", "/checks" })
                 CoreAssert.True(!(await host.Admin.GetAsync("/api/v1/runs/" + run.Id + path, ct).ConfigureAwait(false)).Expect(200).Text.Contains(ModelHost.Key, StringComparison.Ordinal), "key in " + path);
         }
 
@@ -367,6 +369,75 @@ namespace Test.Shared.Server
                 CoreAssert.True(stored.Where(r => r.Name == "telemetryLevel").All(r => r.Value == item[2]), "stored setting at " + name);
             }
             (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string> { { "runs.telemetryLevel", "full" } } }, ct).ConfigureAwait(false)).Expect(200);
+        }
+
+        private static async Task<List<T>> RowsAsync<T>(ServerHost host, string run, string list, CancellationToken ct) where T : class
+        {
+            return (await host.Admin.GetAsync("/api/v1/runs/" + run + "/" + list + "?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<T>>().Objects;
+        }
+
+        private static async Task TelemetryAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
+            string subject = await SubjectAsync(host, model, ct).ConfigureAwait(false);
+            string? scores = null;
+            foreach (string level in new string[] { "full", "standard", "summary" })
+            {
+                int before = model.Count;
+                Dictionary<string, object> settings = Settings(1);
+                settings["telemetryLevel"] = level;
+                Run run = await WaitAsync(host, (await StartAsync(host, subject, settings, ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                int sent = model.Count - before;
+                EvaluationReport report = await ReportAsync(host, run.Id, ct).ConfigureAwait(false);
+                scores ??= Scores(report);
+                CoreAssert.Equal(scores, Scores(report), "scores at " + level);
+                CoreAssert.True(run.TelemetryComplete && run.DroppedRecords == 0, "complete at " + level);
+                List<Trial> trials = await RowsAsync<Trial>(host, run.Id, "trials", ct).ConfigureAwait(false);
+                CoreAssert.Equal(report.Cases.Sum(c => c.Trials.Count), trials.Count, "trials at " + level);
+                CoreAssert.True(trials.All(t => t.StartOffsetMs != null && t.StartOffsetMs >= 0 && t.Status != "running"), "trials are placed in time and ended at " + level);
+                List<ModelRequest> requests = await RowsAsync<ModelRequest>(host, run.Id, "requests", ct).ConfigureAwait(false);
+                List<RequestAttempt> attempts = await RowsAsync<RequestAttempt>(host, run.Id, "attempts", ct).ConfigureAwait(false);
+                if (level == "summary")
+                {
+                    CoreAssert.Equal("0 0", requests.Count + " " + attempts.Count, "requests at summary");
+                    continue;
+                }
+                CoreAssert.Equal(sent + " " + sent, requests.Count + " " + attempts.Count, "requests that the model saw at " + level);
+                HashSet<string> ids = trials.Select(t => t.Id).ToHashSet();
+                CoreAssert.True(requests.All(r => r.TrialId != null && ids.Contains(r.TrialId) && r.DurationMs >= 0), "requests belong to trials at " + level);
+                List<RunPhase> phases = await RowsAsync<RunPhase>(host, run.Id, "phases", ct).ConfigureAwait(false);
+                CoreAssert.True(phases.Count > 1 && phases.All(p => p.DurationMs != null), "ended phases at " + level + ": " + String.Join(",", phases.Select(p => p.Name + "=" + p.DurationMs)));
+            }
+        }
+
+        private static async Task TelemetryResumedAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
+            model.DelayMs = 60;
+            Dictionary<string, object> settings = Settings(2, 2);
+            settings["telemetryLevel"] = "full";
+            Run started = await StartAsync(host, await SubjectAsync(host, model, ct).ConfigureAwait(false), settings, ct).ConfigureAwait(false);
+            await UntilAsync(() => model.Count > 6, "requests before the pause", ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runs/" + started.Id + "/pause", null, ct).ConfigureAwait(false)).Expect(202);
+            await WaitAsync(host, started.Id, RunStateEnum.Paused, ct).ConfigureAwait(false);
+            List<ModelRequest> first = await RowsAsync<ModelRequest>(host, started.Id, "requests", ct).ConfigureAwait(false);
+            int sent = model.Count;
+            // The pause can stop a request before it is sent. That one is kept, has no attempt and is no failure.
+            CoreAssert.Equal(sent, first.Count(r => r.Status == "succeeded"), "requests before the pause");
+            CoreAssert.True(first.All(r => r.ErrorClass == null && (r.Status == "succeeded" || (r.Status == "cancelled" && r.Attempts == 0))), "status of the others: " + String.Join(",", first.Select(r => r.Status + " " + r.Attempts + " " + r.ErrorClass)));
+            await Task.Delay(500, ct).ConfigureAwait(false);
+            model.DelayMs = 0;
+            (await host.Admin.PostAsync("/api/v1/runs/" + started.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+            Run run = await WaitAsync(host, started.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            List<ModelRequest> all = await RowsAsync<ModelRequest>(host, run.Id, "requests", ct).ConfigureAwait(false);
+            CoreAssert.True(model.Count > sent && all.Count(r => r.Status == "succeeded") == model.Count, "requests of both parts: " + all.Count + " of " + model.Count);
+            HashSet<string> early = first.Select(r => r.Id).ToHashSet();
+            CoreAssert.Equal(first.Count, all.Count(r => early.Contains(r.Id)), "the first part stays");
+            double last = first.Max(r => r.StartOffsetMs) ?? 0;
+            CoreAssert.True(all.Where(r => !early.Contains(r.Id)).All(r => r.StartOffsetMs >= last + 400), "the second part comes later than " + last + ": " + all.Where(r => !early.Contains(r.Id)).Min(r => r.StartOffsetMs));
+            List<Trial> trials = await RowsAsync<Trial>(host, run.Id, "trials", ct).ConfigureAwait(false);
+            int planned = (await ReportAsync(host, run.Id, ct).ConfigureAwait(false)).Cases.Sum(c => c.Trials.Count);
+            CoreAssert.True(run.TelemetryComplete && trials.Count == planned, "trials " + trials.Count + " of " + planned);
         }
 
         private static async Task NoContentAsync(ServerHost host, CancellationToken ct)

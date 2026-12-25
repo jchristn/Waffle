@@ -113,6 +113,24 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
+        /// Whether a pause, a cancellation or the end of the process stopped the work. That is no failure.
+        /// </summary>
+        private static bool Stopped(TelemetryRecord record)
+        {
+            return record.Status == TelemetryStatusEnum.Canceled || record.Status == TelemetryStatusEnum.Interrupted;
+        }
+
+        /// <summary>
+        /// Milliseconds from the start of the run. Records count from the start of their own part, and a continued run and its
+        /// task packs are parts of their own, so those are placed by their time.
+        /// </summary>
+        private double Offset(TelemetryRecord record)
+        {
+            if (_Run.StartedUtc == null || (_Run.Epoch <= 1 && String.Equals(record.RunId, _Run.Id, StringComparison.Ordinal))) return record.OffsetMs;
+            return Math.Max(record.OffsetMs, (record.StartUtc - _Run.StartedUtc.Value).TotalMilliseconds);
+        }
+
+        /// <summary>
         /// Add the rows to a batch.
         /// </summary>
         /// <param name="batch">Batch.</param>
@@ -169,6 +187,7 @@ namespace Waffle.Server.Core.Runs
         // Records end with Ok only when the work was done.
         private static string Success(TelemetryRecord record)
         {
+            if (Stopped(record)) return "cancelled";
             return record.Status == TelemetryStatusEnum.Ok ? "succeeded" : "failed";
         }
 
@@ -211,8 +230,8 @@ namespace Waffle.Server.Core.Runs
             _Phases[id] = new RunPhase
             {
                 Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, Position = (int)r.Phase.Value, Name = Name(r.Phase.Value),
-                Status = r.Status == TelemetryStatusEnum.Running ? "running" : r.Status == TelemetryStatusEnum.Ok ? "completed" : r.Status == TelemetryStatusEnum.Skipped ? "skipped" : "failed",
-                StartedUtc = r.StartUtc, StartOffsetMs = r.OffsetMs, DurationMs = Finite(r.DurationMs), QueuedMs = Finite(r.QueuedMs), ActiveMs = Finite(r.ActiveMs),
+                Status = r.Status == TelemetryStatusEnum.Running ? "running" : r.Status == TelemetryStatusEnum.Ok ? "completed" : r.Status == TelemetryStatusEnum.Skipped ? "skipped" : Stopped(r) ? "cancelled" : "failed",
+                StartedUtc = r.StartUtc, StartOffsetMs = Offset(r), DurationMs = Finite(r.DurationMs), QueuedMs = Finite(r.QueuedMs), ActiveMs = Finite(r.ActiveMs),
                 ItemCount = Int(r.ItemsPlanned), CompletedCount = Int(r.ItemsCompleted), LimitReached = r.LimitsReached == null || r.LimitsReached.Count < 1 ? null : String.Join(", ", r.LimitsReached)
             };
             _Kinds.Add("phases");
@@ -248,7 +267,7 @@ namespace Waffle.Server.Core.Runs
             _TrialRows[trialId] = new Trial
             {
                 Id = trialId, TenantId = _Run.TenantId, RunId = _Run.Id, Position = Int(r.Sequence), CaseId = ResultIds.Case(_Run.Id, r.CaseId!), CaseKey = r.CaseId!, Template = c?.Template ?? "", Dimension = c?.Dimension ?? "", SubDimension = c?.SubDimension ?? "",
-                TrialNumber = Int(r.Trial), Status = status, Score = Fraction(r.Score) ?? 0, StartedUtc = r.StartUtc, StartOffsetMs = r.OffsetMs, DurationMs = (long)Math.Min(Finite(r.DurationMs) ?? 0, Int64.MaxValue / 2),
+                TrialNumber = Int(r.Trial), Status = status, Score = Fraction(r.Score) ?? 0, StartedUtc = r.StartUtc, StartOffsetMs = Offset(r), DurationMs = (long)Math.Min(Finite(r.DurationMs) ?? 0, Int64.MaxValue / 2),
                 QueueMs = Finite(r.QueueMs), ModelMs = Finite(r.ModelMs), ToolMs = Finite(r.ToolMs), GradingMs = Finite(r.GradingMs),
                 InputTokens = r.InputTokens ?? 0, OutputTokens = r.OutputTokens ?? 0, CachedInputTokens = r.CachedInputTokens, CacheWriteTokens = r.CacheWriteTokens, ReasoningTokens = r.ReasoningTokens,
                 Requests = Int(r.Requests), Retries = Int(r.Retries), Error = Content(r.Error), ErrorClass = status == "error" ? state.ErrorClass ?? "unknown" : null, StopReason = r.StopReason,
@@ -282,7 +301,7 @@ namespace Waffle.Server.Core.Runs
                 Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, TrialId = trialId, SessionId = Row(Ids.TrialSession, r.ParentId), TurnIndex = Int(r.Index),
                 // Without the text, bytes are the closest measure there is.
                 InputChars = r.UserText?.Length ?? Int(r.InputBytes), OutputChars = r.FinalText?.Length ?? Int(r.OutputBytes), ToolSteps = Int(r.ToolSteps),
-                StartOffsetMs = r.OffsetMs, DurationMs = Finite(r.DurationMs), ModelMs = Finite(r.ModelMs), ToolMs = Finite(r.ToolMs), IterationLimitReached = r.IterationLimitReached ?? false
+                StartOffsetMs = Offset(r), DurationMs = Finite(r.DurationMs), ModelMs = Finite(r.ModelMs), ToolMs = Finite(r.ToolMs), IterationLimitReached = r.IterationLimitReached ?? false
             };
             row.InputPayloadId = await StoreAsync(r.UserText, "text/plain", "turn", id, "input", token).ConfigureAwait(false);
             row.OutputPayloadId = await StoreAsync(r.FinalText, "text/plain", "turn", id, "output", token).ConfigureAwait(false);
@@ -296,7 +315,7 @@ namespace Waffle.Server.Core.Runs
             string id = Row(Ids.RequestAttempt, r.Id);
             RequestAttempt row = new RequestAttempt
             {
-                Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, RequestId = Row(Ids.ModelRequest, r.ParentId), TrialId = trialId, Number = Int(r.Number), StartOffsetMs = r.OffsetMs,
+                Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, RequestId = Row(Ids.ModelRequest, r.ParentId), TrialId = trialId, Number = Int(r.Number), StartOffsetMs = Offset(r),
                 LimiterWaitMs = Finite(r.LimiterWaitMs), RateLimitWaitMs = Finite(r.RateLimitWaitMs), ConnectionOpened = r.ConnectionReused == null ? null : !r.ConnectionReused, DnsMs = Finite(r.DnsMs), ConnectMs = Finite(r.ConnectMs), TlsMs = Finite(r.TlsMs),
                 HeadersMs = Finite(r.HeadersMs), FirstByteMs = Finite(r.FirstByteMs), FirstReasoningMs = Finite(r.FirstReasoningMs), FirstTextMs = Finite(r.FirstTextMs), FirstToolCallMs = Finite(r.FirstToolCallMs),
                 FirstOutputMs = Finite(r.FirstOutputMs), LastOutputMs = Finite(r.LastOutputMs), TotalMs = Finite(r.TotalMs), GapMedianMs = Finite(r.GapMedianMs), GapP95Ms = Finite(r.GapP95Ms), GapMaxMs = Finite(r.GapMaxMs),
@@ -335,14 +354,14 @@ namespace Waffle.Server.Core.Runs
         {
             string id = Row(Ids.ModelRequest, r.Id);
             RequestAttempt? last = state.LastAttempts.GetValueOrDefault(r.Id);
-            bool failed = r.Status != TelemetryStatusEnum.Ok;
+            bool failed = r.Status != TelemetryStatusEnum.Ok && !Stopped(r);
             string? parent = r.ParentId;
             bool inTurn = parent != null && state.SessionOfTurn.ContainsKey(parent);
             ModelRequest row = new ModelRequest
             {
                 Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, TrialId = trialId, TurnId = inTurn ? Row(Ids.Turn, parent!) : null, Purpose = Name(r.Purpose ?? RequestPurposeEnum.Subject), Provider = r.Provider,
                 RequestedModel = r.RequestedModel, ServedModel = r.ServedModel, EndpointHost = r.EndpointHost, StreamingMode = NameOrNull(r.StreamingMode), MessageCount = Int(r.Messages), ToolDefinitionCount = Int(r.ToolDefinitions), ToolDefinitionBytes = r.ToolDefinitionBytes ?? 0,
-                EstimatedInputTokens = r.EstimatedInputTokens, Sampling = Sampling(r), StartOffsetMs = r.OffsetMs, DurationMs = Finite(r.DurationMs), Attempts = Int(r.Attempts), Status = Success(r), FinishReason = r.FinishReason,
+                EstimatedInputTokens = r.EstimatedInputTokens, Sampling = Sampling(r), StartOffsetMs = Offset(r), DurationMs = Finite(r.DurationMs), Attempts = Int(r.Attempts), Status = Success(r), FinishReason = r.FinishReason,
                 InputTokens = r.InputTokens, OutputTokens = r.OutputTokens, CachedInputTokens = r.CachedInputTokens, CacheWriteTokens = r.CacheWriteTokens, ReasoningTokens = r.ReasoningTokens, TokensSource = Source(r, r.OutputTokens), CostUsd = r.CostUsd,
                 Streamed = state.Streamed.GetValueOrDefault(r.Id), ErrorClass = failed ? last?.ErrorClass ?? "unknown" : null, ResponsePayloadId = last?.ResponsePayloadId, Missing = Missing(r)
             };
@@ -378,7 +397,7 @@ namespace Waffle.Server.Core.Runs
             {
                 Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, TrialId = trialId, SessionId = session == null ? null : Row(Ids.TrialSession, session), TurnIndex = r.ParentId == null ? 0 : state.TurnIndexes.GetValueOrDefault(r.ParentId),
                 Step = Int(r.Step), Position = state.Place("tool", r.Id), Name = String.IsNullOrWhiteSpace(r.Name) ? "unknown" : r.Name, ArgumentsPreview = Shorten(Content(r.Arguments)), ResultPreview = Shorten(Content(r.Result)), ResultBytes = r.ResultBytes ?? 0,
-                IsError = r.IsError ?? false, Malformed = r.Valid == false, ExitCode = ExitCode(r.ExitCode), StartOffsetMs = r.OffsetMs, DurationMs = Finite(r.DurationMs), RepeatedCount = Int(r.RepeatedCalls)
+                IsError = r.IsError ?? false, Malformed = r.Valid == false, ExitCode = ExitCode(r.ExitCode), StartOffsetMs = Offset(r), DurationMs = Finite(r.DurationMs), RepeatedCount = Int(r.RepeatedCalls)
             };
             row.ArgumentsPayloadId = await StoreAsync(r.Arguments, "application/json", "toolCall", id, "arguments", token).ConfigureAwait(false);
             row.ResultPayloadId = await StoreAsync(r.Result, "text/plain", "toolCall", id, "result", token).ConfigureAwait(false);
@@ -397,7 +416,7 @@ namespace Waffle.Server.Core.Runs
             WorkspaceCommand row = new WorkspaceCommand
             {
                 Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, TrialId = trialId, Position = state.Place("command", r.Id), Executable = r.Executable ?? "", Arguments = _Run.CaptureContent && r.Arguments != null ? r.Arguments : new List<string>(),
-                WorkingDirectory = r.WorkingDirectory, EnvironmentNames = r.EnvironmentNames ?? new List<string>(), ExitCode = ExitCode(r.ExitCode), StartOffsetMs = r.OffsetMs, DurationMs = Finite(r.DurationMs), CpuMs = Finite(r.CpuMs), PeakMemoryBytes = r.PeakMemoryBytes,
+                WorkingDirectory = r.WorkingDirectory, EnvironmentNames = r.EnvironmentNames ?? new List<string>(), ExitCode = ExitCode(r.ExitCode), StartOffsetMs = Offset(r), DurationMs = Finite(r.DurationMs), CpuMs = Finite(r.CpuMs), PeakMemoryBytes = r.PeakMemoryBytes,
                 TimedOut = r.TimedOut ?? false, Truncated = r.StdoutTruncated == true || r.StderrTruncated == true, StdoutBytes = r.StdoutBytes ?? Bytes(r.Stdout), StderrBytes = r.StderrBytes ?? Bytes(r.Stderr)
             };
             row.StdoutPayloadId = await StoreAsync(r.Stdout, "text/plain", "workspaceCommand", id, "stdout", token).ConfigureAwait(false);

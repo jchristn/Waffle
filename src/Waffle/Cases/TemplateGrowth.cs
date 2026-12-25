@@ -28,6 +28,8 @@ namespace Waffle.Cases
 
         internal List<CaseInstance> Cases { get; } = new List<CaseInstance>();
 
+        internal Dictionary<string, double> GeneratorMs { get; } = new Dictionary<string, double>(StringComparer.Ordinal);
+
         internal HashSet<string> Keys { get; } = new HashSet<string>(StringComparer.Ordinal);
 
         internal int Counted

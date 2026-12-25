@@ -35,6 +35,11 @@ namespace Waffle.Runner.Execution
     /// </summary>
     public class EvaluatorRunnerExecutor : IRunnerExecutor, IDisposable
     {
+        /// <summary>
+        /// What follows the run id in the telemetry of the run's task packs.
+        /// </summary>
+        public const string PacksRunSuffix = "/packs";
+
         private readonly RunnerHttpTransport _Transport = new RunnerHttpTransport();
         private bool _Disposed = false;
 
@@ -153,7 +158,8 @@ namespace Waffle.Runner.Execution
             return new TelemetryOptions
             {
                 Level = Enum.Parse<TelemetryLevelEnum>(context.Limits.TelemetryLevel.ToString()),
-                CaptureContent = context.Offer.CaptureContent,
+                // Null keeps what the level says: all content at full, that of failed trials at standard.
+                CaptureContent = context.Offer.CaptureContent ? null : false,
                 SecretValues = new List<string>(secrets),
                 RedactEndpoint = context.Offer.Settings.RedactEndpoint,
                 // The record writer collects records too, so a short wait here costs little and a crash loses less.
@@ -358,8 +364,11 @@ namespace Waffle.Runner.Execution
             {
                 request.Subject = subject;
                 request.Judge = judge;
-                // Connect the telemetry of the library here once EvaluationRequest has Telemetry and TelemetrySink:
-                // if (context.Records != null) { request.Telemetry = Telemetry(context, request.SecretValues); request.TelemetrySink = new RunnerTelemetrySink(context.Records, context.Attempt); }
+                if (context.Records != null)
+                {
+                    request.Telemetry = Telemetry(context, request.SecretValues);
+                    request.TelemetrySink = new RunnerTelemetrySink(context.Records, context.Attempt);
+                }
                 EvaluationReport? report = null;
                 if (RunnerJournalFiles.HasLine(journals.TrialsPath))
                 {
@@ -478,6 +487,10 @@ namespace Waffle.Runner.Execution
                     Pricing = behavior.Pricing,
                     Limiter = limiter,
                     Finished = finished,
+                    // An id of its own, because the evaluation before it has written the record of the run.
+                    RunId = context.Offer.RunId + PacksRunSuffix,
+                    Telemetry = context.Records == null ? null : Telemetry(context, behavior.SecretValues),
+                    TelemetrySink = context.Records == null ? null : new RunnerTelemetrySink(context.Records, context.Attempt),
                     Workspaces = new RunnerWorkspaceProvider(new LocalWorkspaceProvider { RootDirectory = Folder(context, "workspaces") }, context.Gate),
                     Progress = new RunnerPackProgress(r =>
                     {

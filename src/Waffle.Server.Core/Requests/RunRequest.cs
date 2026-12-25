@@ -69,7 +69,8 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Explicit run settings, for example <c>{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }</c>.
+        /// Explicit run settings, for example <c>{ "trials": 5, "limits": { "maxCostUsd": 2 } }</c>.
+        /// A <c>telemetryLevel</c> above the setting <c>runs.telemetryLevel</c> is refused with <c>validationFailed</c>.
         /// </summary>
         public JsonElement? Settings
         {

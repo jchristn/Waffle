@@ -6,6 +6,7 @@ namespace Waffle.Subjects.ToolLoop
     public class ToolExecutionResult
     {
         private string _Result = "";
+        private double? _ArgumentParseMs = null;
 
         /// <summary>
         /// Result text returned to the model. Never null.
@@ -14,6 +15,16 @@ namespace Waffle.Subjects.ToolLoop
         {
             get { return _Result; }
             set { _Result = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Time taken to read the arguments in milliseconds, or null when they were not read. Minimum 0. Lower values are
+        /// raised.
+        /// </summary>
+        public double? ArgumentParseMs
+        {
+            get { return _ArgumentParseMs; }
+            set { _ArgumentParseMs = Guard.AtLeastZero(value); }
         }
 
         /// <summary>

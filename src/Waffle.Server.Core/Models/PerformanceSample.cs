@@ -188,7 +188,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// <c>succeeded</c> or <c>failed</c>.
+        /// <c>succeeded</c>, <c>failed</c> or <c>cancelled</c>.
         /// </summary>
         public string Status
         {

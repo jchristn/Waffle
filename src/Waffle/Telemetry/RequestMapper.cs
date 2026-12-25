@@ -101,8 +101,10 @@ namespace Waffle.Telemetry
         {
             ArgumentNullException.ThrowIfNull(attempt);
             ArgumentNullException.ThrowIfNull(exception);
+            // A harness gives its exit code in the same place.
+            bool episode = attempt.Missing != null && attempt.Missing.TryGetValue("statusCode", out TelemetryMissingEnum why) && why == TelemetryMissingEnum.NotApplicable;
             Measured(attempt, exception.Exchange);
-            if (attempt.StatusCode == null && exception.StatusCode >= 100 && exception.StatusCode <= 999) attempt.StatusCode = exception.StatusCode;
+            if (attempt.StatusCode == null && !episode && exception.StatusCode >= 100 && exception.StatusCode <= 999) attempt.StatusCode = exception.StatusCode;
             attempt.ErrorClass = exception.Failure;
             attempt.Error = exception.Message;
             attempt.Transient = exception.IsTransient;
@@ -112,6 +114,42 @@ namespace Waffle.Telemetry
                 "inputTokens", "outputTokens", "cachedInputTokens", "cacheWriteTokens", "reasoningTokens", "totalTokens");
             if (attempt.RetryDecision == null) attempt.RetryDecision = exception.IsTransient ? TelemetryRetryEnum.Exhausted : TelemetryRetryEnum.NotRetryable;
             if (attempt.RetryDelayMs == null) attempt.SetMissing(TelemetryMissingEnum.NotApplicable, "retryDelayMs");
+        }
+
+        /// <summary>
+        /// Fill in the result of an attempt that was a harness episode. Timing and usage of single requests inside it are
+        /// known to the harness only.
+        /// </summary>
+        /// <param name="attempt">Record. Not null.</param>
+        /// <param name="result">Result. Not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static void EpisodeSucceeded(AttemptTelemetry attempt, EpisodeResult result)
+        {
+            ArgumentNullException.ThrowIfNull(attempt);
+            ArgumentNullException.ThrowIfNull(result);
+            Measured(attempt, null);
+            Usage(attempt, result.Usage, TelemetryMissingEnum.NotReportedByHarness);
+            attempt.ServedModel = result.ServedModel;
+            attempt.RetryDecision = TelemetryRetryEnum.None;
+            if (result.ServedModel == null) attempt.SetMissing(TelemetryMissingEnum.NotReportedByHarness, "servedModel");
+            attempt.SetMissing(TelemetryMissingEnum.NotApplicable, "finishReason", "malformedToolCalls", "reasoning", "errorClass", "error", "transient", "retryDelayMs", "retryAfterMs");
+        }
+
+        /// <summary>
+        /// Fill in an attempt that was stopped before it ended.
+        /// </summary>
+        /// <param name="attempt">Record. Not null.</param>
+        /// <param name="reason">Why, or null.</param>
+        /// <exception cref="ArgumentNullException">Attempt is null.</exception>
+        public static void Canceled(AttemptTelemetry attempt, string? reason)
+        {
+            ArgumentNullException.ThrowIfNull(attempt);
+            Measured(attempt, null);
+            attempt.Error = reason;
+            attempt.RetryDecision = TelemetryRetryEnum.Canceled;
+            attempt.SetMissing(TelemetryMissingEnum.NoResponse, "servedModel", "finishReason", "malformedToolCalls", "reasoning", "inputTokens", "outputTokens", "cachedInputTokens", "cacheWriteTokens", "reasoningTokens",
+                "totalTokens", "costUsd", "outputTokensPerSecond", "endToEndTokensPerSecond");
+            attempt.SetMissing(TelemetryMissingEnum.NotApplicable, "errorClass", "transient", "retryDelayMs", "retryAfterMs");
         }
 
         /// <summary>
@@ -241,7 +279,9 @@ namespace Waffle.Telemetry
         {
             ArgumentNullException.ThrowIfNull(call);
             ArgumentNullException.ThrowIfNull(result);
-            return ToolCall(call.Id, call.Name, call.ArgumentsJson, result.Result, step, result.IsError, result.Malformed, result.ExitCode, durationMs);
+            ToolCallTelemetry t = ToolCall(call.Id, call.Name, call.ArgumentsJson, result.Result, step, result.IsError, result.Malformed, result.ExitCode, durationMs);
+            t.ArgumentParseMs = result.ArgumentParseMs;
+            return t;
         }
 
         /// <summary>
@@ -289,11 +329,32 @@ namespace Waffle.Telemetry
             ArgumentNullException.ThrowIfNull(result);
             Usage(harness, result.Usage, TelemetryMissingEnum.NotReportedByHarness);
             harness.ServedModel = result.ServedModel;
+            harness.SessionId ??= result.SessionId;
+            harness.ReportedTurns ??= result.Turns;
+            harness.ReportedToolCalls ??= result.ToolCalls;
+            harness.CostUsd = result.CostUsd;
             harness.ExitCode = result.ExitCode;
             harness.TimedOut = false;
             harness.FinalMessage = result.FinalMessage;
-            harness.Stderr = result.StandardError;
+            harness.Stderr ??= result.StandardError;
             harness.SetMissing(TelemetryMissingEnum.NotApplicable, "error");
+        }
+
+        /// <summary>
+        /// Fill in what is known of a harness episode that failed.
+        /// </summary>
+        /// <param name="harness">Record. Not null.</param>
+        /// <param name="exception">Failure. Not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static void Failed(HarnessTelemetry harness, Exception exception)
+        {
+            ArgumentNullException.ThrowIfNull(harness);
+            ArgumentNullException.ThrowIfNull(exception);
+            harness.TimedOut = TelemetryScope.StatusOf(exception) == TelemetryStatusEnum.TimedOut;
+            harness.ExitCode ??= (exception as SubjectException)?.StatusCode;
+            if (harness.ExitCode == null) harness.SetMissing(TelemetryMissingEnum.NoResponse, "exitCode");
+            harness.SetMissing(TelemetryMissingEnum.NoResponse, "finalMessage");
+            if (harness.Stderr == null) harness.SetMissing(TelemetryMissingEnum.NoResponse, "stderr");
         }
 
         internal static long Bytes(string? text)
