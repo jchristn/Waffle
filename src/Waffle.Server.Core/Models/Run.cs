@@ -443,7 +443,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// <c>summary</c>, <c>standard</c> or <c>full</c>.
+        /// <c>summary</c>, <c>standard</c> or <c>full</c>. The setting <c>runs.telemetryLevel</c> is the default and the maximum: a request above it is refused with <c>validationFailed</c>. When content storage is full, <c>full</c> becomes <c>standard</c> and the run has a warning.
         /// </summary>
         public string? TelemetryLevel { get; set; }
 
