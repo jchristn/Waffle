@@ -207,7 +207,10 @@ namespace Waffle.Runner.Link
                     using (CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(token))
                     {
                         limit.CancelAfter(_Timings.HandshakeTimeout);
-                        await SendAsync(socket, _Secrets.ScrubJson(RunnerProtocol.Serialize(_Handler.BuildHandshake())), limit.Token).ConfigureAwait(false);
+                        RunnerHandshake handshake = _Handler.BuildHandshake();
+                        // This link counts only once it is accepted, so every link before it was a connection.
+                        handshake.Reconnects = (int)Math.Min(Interlocked.Read(ref _Opened), Int32.MaxValue);
+                        await SendAsync(socket, _Secrets.ScrubJson(RunnerProtocol.Serialize(handshake)), limit.Token).ConfigureAwait(false);
                         RunnerFrame frame = await ReceiveAsync(socket, limit.Token).ConfigureAwait(false);
                         if (frame.End != null) return await CloseAsync(socket, frame.End).ConfigureAwait(false);
                         RunnerHandshakeAck? answer = frame.Unreadable ? null : RunnerProtocol.Deserialize(frame.Text) as RunnerHandshakeAck;

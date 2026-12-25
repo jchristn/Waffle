@@ -9,7 +9,7 @@ namespace Waffle.Runner.Protocol
     public enum RunnerInstructionEnum
     {
         /// <summary>
-        /// Carry on.
+        /// Carry on. A run that was paused resumes.
         /// </summary>
         Continue,
 

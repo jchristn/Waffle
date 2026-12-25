@@ -1008,7 +1008,7 @@ What the runner must do with a run it holds, as the server sees it after a recon
 | `runId` | id | yes | 1 to 64 letters, digits, `_`, `-` | The run. |
 | `leaseEpoch` | integer | yes | 1 to 9223372036854775807 | Lease the message belongs to. |
 | `lastSequence` | integer | no | 0 or more; a negative value becomes 0 | Highest sequence number the server stored without a gap. Acts as an acknowledgement. |
-| `action` | string | no | `continue`, `pause`, `cancel`, `discard`; default `continue` | What to do. |
+| `action` | string | no | `continue`, `pause`, `cancel`, `discard`; default `continue` | What to do. `continue` also resumes a paused run, so send `pause` for a run that is to stay paused. |
 
 ### RunnerPackRef
 

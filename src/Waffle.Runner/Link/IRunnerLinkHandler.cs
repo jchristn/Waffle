@@ -11,7 +11,7 @@ namespace Waffle.Runner.Link
     public interface IRunnerLinkHandler
     {
         /// <summary>
-        /// Make the first message of a link.
+        /// Make the first message of a link. The link sets the number of reconnects.
         /// </summary>
         /// <returns>Handshake.</returns>
         RunnerHandshake BuildHandshake();

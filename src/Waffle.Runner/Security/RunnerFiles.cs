@@ -36,7 +36,7 @@ namespace Waffle.Runner.Security
         internal static FileStream Create(string path, FileMode mode)
         {
             FileStreamOptions options = new FileStreamOptions { Mode = mode, Access = mode == FileMode.Append ? FileAccess.Write : FileAccess.ReadWrite, Share = FileShare.Read | FileShare.Delete };
-            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = _OwnerFile;
+            if (!OperatingSystem.IsWindows() && mode != FileMode.Open) options.UnixCreateMode = _OwnerFile;
             FileStream stream = new FileStream(path, options);
             if (OperatingSystem.IsWindows())
             {

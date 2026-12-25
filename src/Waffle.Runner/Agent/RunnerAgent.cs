@@ -200,7 +200,6 @@ namespace Waffle.Runner.Agent
                 Commands = policy.Commands.Select(c => c.Name).ToList(),
                 Packs = policy.Packs.Select(p => new RunnerPackRef { Name = p.Name, Sha256 = p.Sha256 }).ToList(),
                 ActiveRuns = Snapshot().Select(r => r.Describe()).Take(1000).ToList(),
-                Reconnects = _Link == null ? 0 : _Link.Reconnects,
                 HeartbeatIntervalMs = (int)Math.Clamp(_Timings.HeartbeatInterval.TotalMilliseconds, 1, 3600000)
             };
         }
