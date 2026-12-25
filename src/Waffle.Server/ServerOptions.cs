@@ -6,6 +6,7 @@ namespace Waffle.Server
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Server.Core;
+    using Waffle.Server.Core.Runners;
     using Waffle.Server.Core.Runs;
 
     /// <summary>
@@ -15,8 +16,10 @@ namespace Waffle.Server
     {
         private List<Func<ServerServices, IRunExecutor>> _Executors = new List<Func<ServerServices, IRunExecutor>>
         {
-            services => new ServerRunExecutor(services.Subjects, services.Settings.Current.Runs, services.Logging)
+            services => new ServerRunExecutor(services.Subjects, services.Settings.Current.Runs, services.Logging),
+            services => new RunnerRunExecutor(services.Database, services.RunnerHub, services.Subjects)
         };
+        private RunnerLinkSettings _RunnerLink = new RunnerLinkSettings();
         private double _AuthenticationSeconds = 10;
         private double _HeartbeatSeconds = 15;
         private double _RecheckSeconds = 30;
@@ -29,6 +32,15 @@ namespace Waffle.Server
         {
             get { return _Executors; }
             set { _Executors = Require.NotNull(value, nameof(Executors)); }
+        }
+
+        /// <summary>
+        /// Times of the runner link. Defaults of the runner protocol, never null.
+        /// </summary>
+        public RunnerLinkSettings RunnerLink
+        {
+            get { return _RunnerLink; }
+            set { _RunnerLink = Require.NotNull(value, nameof(RunnerLink)); }
         }
 
         /// <summary>

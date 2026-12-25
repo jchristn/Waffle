@@ -9,6 +9,7 @@ namespace Waffle.Server.Core.Services
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runners;
     using Waffle.Server.Core.Security;
     using RunnerProtocol = Waffle.Runner.Protocol.RunnerProtocol;
 
@@ -24,16 +25,19 @@ namespace Waffle.Server.Core.Services
 
         private readonly IDatabase _Database;
         private readonly ChangeLog _Changes;
+        private readonly RunnerHub _Hub;
 
         /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="database">Database.</param>
         /// <param name="changes">Change log.</param>
-        public RunnerService(IDatabase database, ChangeLog changes)
+        /// <param name="hub">Connected runners.</param>
+        public RunnerService(IDatabase database, ChangeLog changes, RunnerHub hub)
         {
             _Database = Require.NotNull(database, nameof(database));
             _Changes = Require.NotNull(changes, nameof(changes));
+            _Hub = Require.NotNull(hub, nameof(hub));
         }
 
         /// <summary>List runners.</summary>
@@ -144,6 +148,7 @@ namespace Waffle.Server.Core.Services
             if (!await _Database.Runners.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("runner", id);
             await _Database.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = ret.TenantId, RunnerId = id, EventType = "revoked" }, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "runner", "revoked", id, ret.TenantId, token).ConfigureAwait(false);
+            await _Hub.RevokeAsync(id).ConfigureAwait(false);
             return ret;
         }
 

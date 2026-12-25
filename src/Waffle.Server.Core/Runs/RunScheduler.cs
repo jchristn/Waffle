@@ -20,6 +20,7 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Results;
+    using Waffle.Server.Core.Runners;
     using Waffle.Server.Core.Services;
     using Waffle.Server.Core.Settings;
     using Waffle.Suites;
@@ -34,6 +35,7 @@ namespace Waffle.Server.Core.Runs
         private readonly ReportStore _Reports;
         private readonly CatalogService _Catalog;
         private readonly ExecutorRouter _Router;
+        private readonly RunnerLeaseStore _Leases;
         private readonly RunsSettings _Settings;
         private readonly EventHub _Events;
         private readonly ServerMetrics _Metrics;
@@ -58,18 +60,20 @@ namespace Waffle.Server.Core.Runs
         /// <param name="store">Content store.</param>
         /// <param name="reports">Report store.</param>
         /// <param name="catalog">Catalog.</param>
+        /// <param name="leases">Leases of runners.</param>
         /// <param name="router">Executor router.</param>
         /// <param name="settings">Settings, read at every start.</param>
         /// <param name="events">Events.</param>
         /// <param name="metrics">Metrics.</param>
         /// <param name="logging">Log.</param>
-        public RunScheduler(IDatabase database, ContentStore store, ReportStore reports, CatalogService catalog, ExecutorRouter router, RunsSettings settings, EventHub events, ServerMetrics metrics, LoggingModule logging)
+        public RunScheduler(IDatabase database, ContentStore store, ReportStore reports, CatalogService catalog, ExecutorRouter router, RunnerLeaseStore leases, RunsSettings settings, EventHub events, ServerMetrics metrics, LoggingModule logging)
         {
             _Database = Require.NotNull(database, nameof(database));
             _Store = Require.NotNull(store, nameof(store));
             _Reports = Require.NotNull(reports, nameof(reports));
             _Catalog = Require.NotNull(catalog, nameof(catalog));
             _Router = Require.NotNull(router, nameof(router));
+            _Leases = Require.NotNull(leases, nameof(leases));
             _Settings = Require.NotNull(settings, nameof(settings));
             _Events = Require.NotNull(events, nameof(events));
             _Metrics = Require.NotNull(metrics, nameof(metrics));
@@ -149,11 +153,27 @@ namespace Waffle.Server.Core.Runs
             {
                 Subject = run.Source == RunSourceEnum.Replay ? null : await SubjectAsync(run.TenantId, run.SubjectId, token).ConfigureAwait(false),
                 JudgeSubject = judge == null ? named.FirstOrDefault() : named.FirstOrDefault(s => s.RunnerOnly) ?? await SubjectAsync(run.TenantId, judge.SubjectId, token).ConfigureAwait(false),
+                Run = run,
                 HasPacks = request?.PackIds?.Count > 0,
+                PackNames = await PackNamesAsync(run.TenantId, request?.PackIds, token).ConfigureAwait(false),
+                HasProfile = request?.Profile != null,
+                HasSuites = request?.SuiteIds?.Count > 0,
+                RunnerBlocker = RunnerOfferBuilder.Blocker(ProfileService.ParseSettings(request?.Settings), named.Count),
                 Executor = run.Executor,
                 RunnerId = request?.RunnerId,
                 RunnerLabels = request?.RunnerLabels ?? new List<string>()
             };
+        }
+
+        private async Task<List<string>> PackNamesAsync(string tenantId, List<string>? ids, CancellationToken token)
+        {
+            List<string> ret = new List<string>();
+            foreach (string id in ids ?? new List<string>())
+            {
+                Pack? pack = await _Database.Packs.ReadAsync(TenantScope.For(tenantId), id, token).ConfigureAwait(false);
+                if (pack != null) ret.Add(pack.Name);
+            }
+            return ret;
         }
 
         private static RunProfile? ProfileOf(RunRequest? request)
@@ -396,6 +416,8 @@ namespace Waffle.Server.Core.Runs
             Run? stored = await _Database.Runs.ReadAsync(TenantScope.All, run.Id).ConfigureAwait(false);
             if (stored == null || stored.Epoch != run.Epoch) return;
             RunStateEnum state = outcome?.State ?? (stored.State == RunStateEnum.Cancelling ? RunStateEnum.Cancelled : stored.State == RunStateEnum.Pausing ? RunStateEnum.Paused : RunStateEnum.Queued);
+            // A pause or cancellation that came last wins over waiting.
+            if (state == RunStateEnum.WaitingForRunner && stored.State != RunStateEnum.Running) state = stored.State == RunStateEnum.Cancelling ? RunStateEnum.Cancelled : RunStateEnum.Paused;
             if (RunStates.Ended.Contains(state))
             {
                 stored.CompletedUtc = Require.Now();
@@ -420,6 +442,8 @@ namespace Waffle.Server.Core.Runs
                 await _Database.Runs.UpdateResultAsync(stored).ConfigureAwait(false);
             }
             await MoveAsync(run.Id, RunStates.Active, state).ConfigureAwait(false);
+            // The results are stored, so what the runner sent for them is not needed any more.
+            if (RunStates.Ended.Contains(state)) await _Leases.SettleAsync(stored, state).ConfigureAwait(false);
         }
     }
 }

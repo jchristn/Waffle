@@ -16,6 +16,7 @@ namespace Waffle.Server
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Results;
+    using Waffle.Server.Core.Runners;
     using Waffle.Server.Core.Runs;
     using Waffle.Server.Core.Security;
     using Waffle.Server.Core.Services;
@@ -104,6 +105,11 @@ namespace Waffle.Server
         /// <summary>Runners.</summary>
         public RunnerService Runners { get; }
 
+        /// <summary>
+        /// Connected runners.
+        /// </summary>
+        public RunnerHub RunnerHub { get; }
+
         /// <summary>Chooses who does a run.</summary>
         public ExecutorRouter Router { get; }
 
@@ -144,22 +150,24 @@ namespace Waffle.Server
             ChangeLog changes = new ChangeLog(Audit, Events);
             Guard = new EndpointGuard(current.Security, options.Resolve);
             _Transport = new GuardedTransport(Guard);
-            Subjects = new SubjectService(Database, Protector, Guard, _Transport, changes);
+            RunnerHub = new RunnerHub(Database, new RunnerLeaseStore(Database, Events), Events, Logging, options.RunnerLink);
+            Subjects = new SubjectService(Database, Protector, Guard, _Transport, changes, RunnerHub);
             Catalog = new CatalogService(Database, Content, current.Rest, changes);
             Profiles = new ProfileService(Database, changes);
             Contents = new ContentService(Database, Content, Audit);
             Reports = new ReportStore(Database, Content, Contents);
             Results = new ResultService(Database, Reports, Audit);
             Analysis = new AnalysisService(Database, Reports, changes);
-            Runners = new RunnerService(Database, changes);
+            Runners = new RunnerService(Database, changes, RunnerHub);
             Jobs = new JobService(Database, Events, Metrics, Logging);
             Jobs.Register(new RetentionJob(Database, Content, current.Retention, Logging));
             Jobs.Register(new ImportJob(Database, Content, Reports, Events));
             Jobs.Register(new ExportJob(Database, Content, Reports));
             Transfer = new TransferService(Database, Content, Contents, Jobs, Audit, current.Rest);
             Router = new ExecutorRouter(current.Runs, options.Executors.Select(create => create(this)).ToList());
-            Scheduler = new RunScheduler(Database, Content, Reports, Catalog, Router, current.Runs, Events, Metrics, Logging);
-            Runs = new RunService(Database, Subjects, Catalog, Profiles, Reports, Router, Scheduler, current, Audit, Events);
+            Scheduler = new RunScheduler(Database, Content, Reports, Catalog, Router, RunnerHub.Leases, current.Runs, Events, Metrics, Logging);
+            Runs = new RunService(Database, Subjects, Catalog, Profiles, Reports, Router, Scheduler, RunnerHub.Leases, current, Audit, Events);
+            RunnerHub.Changed = Scheduler.Wake;
         }
 
         /// <summary>
@@ -184,6 +192,7 @@ namespace Waffle.Server
             await Profiles.SeedAsync(token).ConfigureAwait(false);
             History.Start();
             Jobs.Start();
+            await RunnerHub.StartAsync(token).ConfigureAwait(false);
             await Scheduler.StartAsync(token).ConfigureAwait(false);
             _Sweeping = Task.Run(SweepAsync, CancellationToken.None);
         }

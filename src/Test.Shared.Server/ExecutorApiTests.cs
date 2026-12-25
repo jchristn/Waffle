@@ -51,33 +51,33 @@ namespace Test.Shared.Server
             return suite.Build();
         }
 
-        private static Task<ModelHost> HostAsync(CancellationToken ct)
+        internal static Task<ModelHost> HostAsync(CancellationToken ct)
         {
             return ModelHost.StartAsync(FlawRunner.Request(_Dimensions, 2, 1), ct);
         }
 
-        private static async Task<string> SubjectAsync(ServerHost host, ModelHost model, CancellationToken ct, string name = "stub", string modelName = "stub")
+        internal static async Task<string> SubjectAsync(ServerHost host, ModelHost model, CancellationToken ct, string name = "stub", string modelName = "stub")
         {
             string secret = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "key " + Guid.NewGuid().ToString("N"), value = ModelHost.Key }, ct).ConfigureAwait(false);
             return await SampleWorld.IdAsync(host.Admin, "subjects", new { name = name + " " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = model.Endpoint, model = modelName, secretId = secret }, ct).ConfigureAwait(false);
         }
 
-        private static Dictionary<string, object> Settings(int variants = 2, int concurrency = 4)
+        internal static Dictionary<string, object> Settings(int variants = 2, int concurrency = 4)
         {
             return new Dictionary<string, object> { { "seed", FlawRunner.Seed }, { "trials", 1 }, { "variants", variants }, { "maxRetries", 0 }, { "retryBaseDelayMs", 0 }, { "maxContextTokens", 200000 }, { "concurrency", concurrency } };
         }
 
-        private static async Task<Run> StartAsync(ServerHost host, string subject, object settings, CancellationToken ct, object? profile = null, string? judge = null, List<string>? selection = null)
+        internal static async Task<Run> StartAsync(ServerHost host, string subject, object settings, CancellationToken ct, object? profile = null, string? judge = null, List<string>? selection = null)
         {
             return (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = selection ?? _Dimensions, settings, profile, judgeId = judge }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
         }
 
-        private static async Task<Run> ReadAsync(ServerHost host, string id, CancellationToken ct)
+        internal static async Task<Run> ReadAsync(ServerHost host, string id, CancellationToken ct)
         {
             return (await host.Admin.GetAsync("/api/v1/runs/" + id, ct).ConfigureAwait(false)).Expect(200).As<Run>();
         }
 
-        private static async Task<Run> WaitAsync(ServerHost host, string id, RunStateEnum state, CancellationToken ct)
+        internal static async Task<Run> WaitAsync(ServerHost host, string id, RunStateEnum state, CancellationToken ct)
         {
             Run run = await ReadAsync(host, id, ct).ConfigureAwait(false);
             for (int i = 0; i < 1200 && run.State != state; i++)
@@ -89,22 +89,22 @@ namespace Test.Shared.Server
             return run;
         }
 
-        private static async Task<EvaluationReport> ReportAsync(ServerHost host, string id, CancellationToken ct)
+        internal static async Task<EvaluationReport> ReportAsync(ServerHost host, string id, CancellationToken ct)
         {
             return TestReports.Parse((await host.Admin.GetAsync("/api/v1/runs/" + id + "/report", ct).ConfigureAwait(false)).Expect(200).Bytes);
         }
 
-        private static string Scores(EvaluationReport report)
+        internal static string Scores(EvaluationReport report)
         {
             return String.Join(";", report.Cases.Select(c => c.CaseId + "=" + String.Join(",", c.Trials.Select(t => t.Status + ":" + t.Score)))) + "|" + String.Join(";", report.Dimensions.Select(d => d.Id + "=" + d.Score + "/" + d.Low + "/" + d.High));
         }
 
-        private static async Task<long> JournalAsync(ServerHost host, string id, CancellationToken ct)
+        internal static async Task<long> JournalAsync(ServerHost host, string id, CancellationToken ct)
         {
             return await host.Server.Services.Database.RunJournal.CountAsync(TenantScope.All, new RunJournalEntryFilter { ParentId = id }, ct).ConfigureAwait(false);
         }
 
-        private static async Task UntilAsync(Func<bool> condition, string what, CancellationToken ct)
+        internal static async Task UntilAsync(Func<bool> condition, string what, CancellationToken ct)
         {
             for (int i = 0; i < 800 && !condition(); i++) await Task.Delay(10, ct).ConfigureAwait(false);
             CoreAssert.True(condition(), what);

@@ -11,12 +11,14 @@ namespace Waffle.Server
     using System.Threading;
     using System.Threading.Tasks;
     using Radiant;
+    using Waffle.Runner.Protocol;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Security;
     using Waffle.Server.Core.Settings;
     using Waffle.Server.Events;
     using Waffle.Server.Http;
     using Waffle.Server.Routes;
+    using Waffle.Server.Runners;
     using WatsonWebserver;
     using WatsonWebserver.Core;
     using WatsonWebserver.Core.OpenApi;
@@ -31,6 +33,7 @@ namespace Waffle.Server
         private readonly TaskCompletionSource<bool> _StopAsked = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly ApiDispatcher _Dispatcher;
         private readonly EventSocket _EventSocket;
+        private readonly RunnerSocket _RunnerSocket;
         private readonly HandlerMap _Handlers = new HandlerMap();
         private Webserver? _Listener = null;
         private PrometheusScrapeCollector? _HttpMetrics = null;
@@ -86,6 +89,7 @@ namespace Waffle.Server
             string version = typeof(WaffleServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
             int plus = version.IndexOf('+', StringComparison.Ordinal);
             Version = plus < 0 ? version : version.Substring(0, plus);
+            _RunnerSocket = new RunnerSocket(Services, Version, _Stopping.Token);
             Commit = plus < 0 ? null : version.Substring(plus + 1);
         }
 
@@ -144,6 +148,9 @@ namespace Waffle.Server
             while (_EventSocket.Active > 0 && watch.Elapsed < TimeSpan.FromSeconds(1)) await Task.Delay(20).ConfigureAwait(false);
             await _Stopping.CancelAsync().ConfigureAwait(false);
             await Services.StopAsync().ConfigureAwait(false);
+            // A link writes its end to the database, which closes next.
+            watch.Restart();
+            while (_RunnerSocket.Active > 0 && watch.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(20).ConfigureAwait(false);
             _Listener?.Stop();
         }
 
@@ -222,7 +229,8 @@ namespace Waffle.Server
             settings.IO.MaxRequestBodySize = Math.Max(rest.MaxUploadBytes, rest.MaxBodyBytes) + ApiDispatcher.MaxDiscard;
             settings.IO.EnableKeepAlive = true;
             settings.WebSockets.Enable = true;
-            settings.WebSockets.MaxMessageSize = 1048576;
+            // Runners send the largest messages.
+            settings.WebSockets.MaxMessageSize = RunnerProtocol.MaxMessageBytes;
             settings.Headers.DefaultHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             Webserver ret = new Webserver(settings, _Dispatcher.UnknownAsync);
             ret.Settings.Headers.DefaultHeaders.Remove("Host");
@@ -244,6 +252,7 @@ namespace Waffle.Server
                 else ret.Routes.PreAuthentication.Static.Add(method, route.Path, http => _Dispatcher.HandleAsync(http, route, handler), null, default, null, OpenApiDescriber.Describe(route));
             }
             ret.WebSocket(EventSocket.Path, _EventSocket.HandleAsync);
+            ret.WebSocket("/" + RunnerProtocol.LinkPath, _RunnerSocket.HandleAsync);
             OpenApiSettings openApi = OpenApiDescriber.Settings(Version);
             WatsonWebserver.Core.OpenApi.WebserverExtensions.UseOpenApi(ret, openApi);
             return ret;

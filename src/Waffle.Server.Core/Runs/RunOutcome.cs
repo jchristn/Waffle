@@ -36,7 +36,7 @@ namespace Waffle.Server.Core.Runs
         public RunOutcome(RunStateEnum state, EvaluationReport? report)
         {
             Require.Defined(state, nameof(state));
-            if (state != RunStateEnum.Paused && !IsEnd(state)) throw new System.ArgumentOutOfRangeException(nameof(state), "An outcome must be paused or ended.");
+            if (state != RunStateEnum.Paused && state != RunStateEnum.WaitingForRunner && !IsEnd(state)) throw new System.ArgumentOutOfRangeException(nameof(state), "An outcome must be paused, waiting for a runner or ended.");
             if (report == null && (state == RunStateEnum.Completed || state == RunStateEnum.Incomplete)) throw new System.ArgumentNullException(nameof(report));
             State = state;
             Report = report;

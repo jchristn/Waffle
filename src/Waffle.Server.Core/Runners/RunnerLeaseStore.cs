@@ -1,0 +1,299 @@
+namespace Waffle.Server.Core.Runners
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Linq;
+    using System.Text.Json;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Runner.Protocol;
+    using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Events;
+    using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Requests;
+    using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runs;
+
+    /// <summary>
+    /// Leases and the messages runners sent for them. Messages are stored as they came, once and without gaps, before they are
+    /// acknowledged. The results are made from them when the run ends, so neither a lost link nor a restart loses paid work.
+    /// </summary>
+    public sealed class RunnerLeaseStore
+    {
+        /// <summary>
+        /// Start of the journal kinds that belong to runner runs.
+        /// </summary>
+        internal const string KindPrefix = "runner";
+
+        private const string _LeaseKind = "runnerLease";
+        private const string _MessageKind = "runnerMessage";
+        private const int _MaxText = 2000;
+        private readonly IDatabase _Database;
+        private readonly EventHub _Events;
+        private readonly Dictionary<string, RunnerLease?> _Known = new Dictionary<string, RunnerLease?>();
+        private readonly SemaphoreSlim _Loading = new SemaphoreSlim(1, 1);
+
+        /// <summary>
+        /// Create.
+        /// </summary>
+        /// <param name="database">Database.</param>
+        /// <param name="events">Events.</param>
+        public RunnerLeaseStore(IDatabase database, EventHub events)
+        {
+            _Database = Require.NotNull(database, nameof(database));
+            _Events = Require.NotNull(events, nameof(events));
+        }
+
+        /// <summary>
+        /// The current lease of a run.
+        /// </summary>
+        /// <param name="run">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Lease, or null when no runner has the run.</returns>
+        public async Task<RunnerLease?> CurrentAsync(Run run, CancellationToken token = default)
+        {
+            Require.NotNull(run, nameof(run));
+            await _Loading.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                if (_Known.TryGetValue(run.Id, out RunnerLease? known)) return known;
+                RunnerLease? ret = await LoadAsync(run, token).ConfigureAwait(false);
+                // Only leases are remembered. Most runs never have one.
+                if (ret != null) _Known[run.Id] = ret;
+                return ret;
+            }
+            finally
+            {
+                _Loading.Release();
+            }
+        }
+
+        /// <summary>
+        /// Hand a run to a runner.
+        /// </summary>
+        /// <param name="run">Run. Its epoch becomes the number of the lease.</param>
+        /// <param name="runnerId">Runner.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Lease.</returns>
+        public async Task<RunnerLease> OpenAsync(Run run, string runnerId, CancellationToken token = default)
+        {
+            Require.NotNull(run, nameof(run));
+            Require.NotBlank(runnerId, nameof(runnerId));
+            await DropAsync(run.Id, Int32.MaxValue, token).ConfigureAwait(false);
+            RunnerLease ret = new RunnerLease(run.Id, run.TenantId, runnerId, run.Epoch, Require.Now());
+            RunJournalEntry entry = new RunJournalEntry { CreatedUtc = ret.OpenedUtc, TenantId = run.TenantId, RunId = run.Id, Epoch = run.Epoch, Kind = _LeaseKind, EntryKey = Number(run.Epoch), Document = JsonSerializer.Serialize(runnerId) };
+            await _Database.ApplyAsync(new WriteBatch().AddNew(new List<RunJournalEntry> { entry }), token).ConfigureAwait(false);
+            await _Loading.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                _Known[run.Id] = ret;
+            }
+            finally
+            {
+                _Loading.Release();
+            }
+            return ret;
+        }
+
+        /// <summary>
+        /// End leases of a run. Runners that still hold them are told to discard the run.
+        /// </summary>
+        /// <param name="runId">Run.</param>
+        /// <param name="upTo">Highest lease to end, so that a newer one is not hit.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task DropAsync(string runId, int upTo, CancellationToken token = default)
+        {
+            Require.NotBlank(runId, nameof(runId));
+            Require.Range(upTo, 0, Int32.MaxValue, nameof(upTo));
+            await _Loading.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                if (_Known.TryGetValue(runId, out RunnerLease? known) && known != null && known.Epoch > upTo) return;
+                _Known.Remove(runId);
+                await _Database.ApplyAsync(new WriteBatch().Step(sql => sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0 AND kind IN (@p1, @p2) AND epoch <= @p3", runId, _LeaseKind, _MessageKind, upTo)), token).ConfigureAwait(false);
+            }
+            finally
+            {
+                _Loading.Release();
+            }
+        }
+
+        /// <summary>
+        /// Clean up after a run ended. A lease whose runner has not heard of the end stays, so that the runner is told.
+        /// </summary>
+        /// <param name="run">Run that ended.</param>
+        /// <param name="state">How it ended.</param>
+        /// <returns>Task.</returns>
+        internal async Task SettleAsync(Run run, Enums.RunStateEnum state)
+        {
+            RunnerLease? lease = await CurrentAsync(Require.NotNull(run, nameof(run))).ConfigureAwait(false);
+            if (lease != null && (lease.Completed != null || lease.Refused != null || state == Enums.RunStateEnum.Failed)) await DropAsync(run.Id, lease.Epoch).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Get ready to continue a run that had ended. What was delivered but could not be stored as results is kept.
+        /// </summary>
+        /// <param name="run">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        internal async Task RestartAsync(Run run, CancellationToken token)
+        {
+            RunnerLease? lease = await CurrentAsync(Require.NotNull(run, nameof(run)), token).ConfigureAwait(false);
+            if (lease != null && (lease.Completed == null || lease.Completed.Outcome == RunnerRunOutcomeEnum.Cancelled)) await DropAsync(run.Id, lease.Epoch, token).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Store a message that came from a runner.
+        /// </summary>
+        /// <param name="runnerId">Runner that sent it.</param>
+        /// <param name="message">Message.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Answer: the last message stored without a gap, or a rejection when the lease is not current.</returns>
+        public async Task<RunnerTelemetryAck> StoreAsync(string runnerId, RunnerSequencedMessage message, CancellationToken token = default)
+        {
+            Require.NotBlank(runnerId, nameof(runnerId));
+            Require.NotNull(message, nameof(message));
+            RunnerTelemetryAck ret = new RunnerTelemetryAck { RunId = message.RunId, LeaseEpoch = message.LeaseEpoch };
+            Run? run = await _Database.Runs.ReadAsync(TenantScope.All, message.RunId, token).ConfigureAwait(false);
+            RunnerLease? lease = run == null ? null : await CurrentAsync(run, token).ConfigureAwait(false);
+            if (run == null || lease == null || lease.Epoch != message.LeaseEpoch || lease.RunnerId != runnerId) return Reject(ret);
+            await lease.Storing.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                // Nothing follows the end, and a gap is closed by the runner, which sends again after the last number.
+                if (message.Sequence == lease.LastSequence + 1 && lease.Completed == null)
+                {
+                    // Rows are read by creation time. A time made from the number keeps the order, whatever the clock does.
+                    RunJournalEntry entry = new RunJournalEntry { CreatedUtc = lease.OpenedUtc.AddMicroseconds(message.Sequence), TenantId = run.TenantId, RunId = run.Id, Epoch = lease.Epoch, Kind = _MessageKind, EntryKey = Number(lease.Epoch) + "-" + message.Sequence.ToString("D12", CultureInfo.InvariantCulture), Document = RunnerProtocol.Serialize(message) };
+                    List<RunEvent> events = Events(run, lease, message);
+                    try
+                    {
+                        await _Database.ApplyAsync(new WriteBatch().AddNew(new List<RunJournalEntry> { entry }).AddNew(events), token).ConfigureAwait(false);
+                    }
+                    catch (Errors.ServerException)
+                    {
+                        // The run may have been deleted since it was read. Other errors are for the caller.
+                        if (await _Database.Runs.ReadAsync(TenantScope.All, run.Id, token).ConfigureAwait(false) == null) return Reject(ret);
+                        throw;
+                    }
+                    lease.Apply(message);
+                    foreach (RunEvent item in events) _Events.Publish("run.event", run.TenantId, run.Id, item);
+                }
+                ret.Accepted = true;
+                ret.Sequence = lease.LastSequence;
+                return ret;
+            }
+            finally
+            {
+                lease.Storing.Release();
+            }
+        }
+
+        /// <summary>
+        /// Read the messages of a lease.
+        /// </summary>
+        /// <param name="lease">Lease.</param>
+        /// <param name="visit">Called with each message in order.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        internal async Task ReadAsync(RunnerLease lease, Action<RunnerSequencedMessage> visit, CancellationToken token)
+        {
+            Require.NotNull(lease, nameof(lease));
+            Require.NotNull(visit, nameof(visit));
+            string prefix = Number(lease.Epoch) + "-";
+            // Messages can be large, so pages are small.
+            await PagesAsync(lease.TenantId, lease.RunId, 50, entry =>
+            {
+                if (entry.Kind == _MessageKind && entry.EntryKey.StartsWith(prefix, StringComparison.Ordinal)) visit((RunnerSequencedMessage)RunnerProtocol.Deserialize(entry.Document));
+            }, token).ConfigureAwait(false);
+        }
+
+        private static string Number(int epoch)
+        {
+            return epoch.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static RunnerTelemetryAck Reject(RunnerTelemetryAck ack)
+        {
+            ack.Accepted = false;
+            ack.Code = RunnerErrorCodes.StaleLease;
+            ack.Sequence = 0;
+            return ack;
+        }
+
+        private static List<RunEvent> Events(Run run, RunnerLease lease, RunnerSequencedMessage message)
+        {
+            List<RunEvent> ret = new List<RunEvent>();
+            if (message is RunnerRunStateMessage state) Add("state", "info", "The runner reports: " + ServerJson.EnumText(state.State) + (state.Message == null ? "." : ". " + state.Message), null);
+            if (message is RunnerRunCompleted completed && completed.Outcome != RunnerRunOutcomeEnum.Completed) Add(completed.Outcome == RunnerRunOutcomeEnum.Failed ? "error" : "limit", "warning", completed.Reason ?? "The run is " + ServerJson.EnumText(completed.Outcome) + ".", null);
+            if (message is RunnerTelemetryBatch batch)
+            {
+                if (batch.Lost) Add("warning", "warning", "Records were damaged on the runner's disk and are lost.", null);
+                // TELEMETRY: records of the telemetry catalog arrive here as record.Kind and record.Data; give them to a ServerTelemetrySink of lease.Execution.
+                foreach (RunnerRecord record in batch.Records.Where(r => r.Data != null && r.Data.Value.ValueKind == JsonValueKind.Object))
+                {
+                    JsonElement data = record.Data!.Value;
+                    if (record.Kind == "event") Add(Text(data, "event") == "retry" ? "retry" : "warning", "warning", Text(data, "message"), null);
+                    else if (record.Kind == "trial" && data.TryGetProperty("result", out JsonElement result) && result.ValueKind == JsonValueKind.Object && Text(result, "error") is string error) Add("error", "error", error, Text(data, "caseId"));
+                }
+            }
+            return ret;
+
+            void Add(string kind, string severity, string? text, string? caseKey)
+            {
+                string value = (caseKey == null ? "" : caseKey + ": ") + (run.CaptureContent || (kind != "retry" && kind != "error") ? text : "removed");
+                int index = ret.Count;
+                ret.Add(new RunEvent
+                {
+                    // The same message gives the same rows. Numbers follow those the server gives in this attempt.
+                    Id = Ids.RunEvent + Security.Tokens.Hash(lease.RunId + "|" + lease.Epoch + "|" + message.Sequence + "|" + index).Substring(0, 24), TenantId = run.TenantId, RunId = run.Id, Kind = kind, Severity = severity,
+                    Message = value.Length > _MaxText ? value.Substring(0, _MaxText) : value, Sequence = Math.Max(run.Epoch, lease.Epoch) * 1000000000L + 100000000L + Math.Min(message.Sequence * 500 + index, 899999999L)
+                });
+            }
+        }
+
+        private static string? Text(JsonElement item, string name)
+        {
+            return item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        }
+
+        private async Task<RunnerLease?> LoadAsync(Run run, CancellationToken token)
+        {
+            RunnerLease? ret = null;
+            List<RunnerSequencedMessage> messages = new List<RunnerSequencedMessage>();
+            string prefix = "";
+            await PagesAsync(run.TenantId, run.Id, 200, entry =>
+            {
+                if (entry.Kind == _LeaseKind && (ret == null || entry.Epoch > ret.Epoch))
+                {
+                    ret = new RunnerLease(run.Id, run.TenantId, JsonSerializer.Deserialize<string>(entry.Document)!, entry.Epoch, entry.CreatedUtc);
+                    prefix = entry.EntryKey + "-";
+                    messages.Clear();
+                }
+                else if (entry.Kind == _MessageKind && ret != null && entry.EntryKey.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    RunnerSequencedMessage message = (RunnerSequencedMessage)RunnerProtocol.Deserialize(entry.Document);
+                    // Only the place of a batch matters here, not what it carries.
+                    if (message is RunnerTelemetryBatch batch) batch.Records.Clear();
+                    messages.Add(message);
+                }
+            }, token).ConfigureAwait(false);
+            foreach (RunnerSequencedMessage message in messages.OrderBy(m => m.Sequence)) ret!.Apply(message);
+            return ret;
+        }
+
+        private async Task PagesAsync(string tenantId, string runId, int size, Action<RunJournalEntry> visit, CancellationToken token)
+        {
+            RunJournalEntryFilter filter = new RunJournalEntryFilter { ParentId = runId, MaxResults = size, Ordering = Enums.EnumerationOrderEnum.CreatedAscending };
+            do
+            {
+                EnumerationResult<RunJournalEntry> page = await _Database.RunJournal.EnumerateAsync(TenantScope.For(tenantId), filter, true, token).ConfigureAwait(false);
+                foreach (RunJournalEntry entry in page.Objects) visit(entry);
+                filter.ContinuationToken = page.ContinuationToken;
+            }
+            while (filter.ContinuationToken != null);
+        }
+    }
+}

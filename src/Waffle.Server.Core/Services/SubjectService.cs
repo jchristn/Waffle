@@ -11,6 +11,7 @@ namespace Waffle.Server.Core.Services
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Hosting;
+    using Waffle.Runner.Protocol;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Endpoints;
     using Waffle.Server.Core.Enums;
@@ -18,6 +19,8 @@ namespace Waffle.Server.Core.Services
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runners;
+    using Waffle.Server.Core.Runs;
     using Waffle.Server.Core.Security;
     using Waffle.Subjects;
     using SubjectRequest = Waffle.Server.Core.Requests.SubjectRequest;
@@ -34,6 +37,7 @@ namespace Waffle.Server.Core.Services
         private readonly EndpointGuard _Guard;
         private readonly IHttpTransport _Transport;
         private readonly ChangeLog _Changes;
+        private readonly RunnerHub _Hub;
 
         /// <summary>
         /// Instantiate.
@@ -43,13 +47,15 @@ namespace Waffle.Server.Core.Services
         /// <param name="guard">Endpoint checks.</param>
         /// <param name="transport">Connections to endpoints.</param>
         /// <param name="changes">Change log.</param>
-        public SubjectService(IDatabase database, SecretProtector protector, EndpointGuard guard, IHttpTransport transport, ChangeLog changes)
+        /// <param name="hub">Connected runners, for subjects the server cannot reach.</param>
+        public SubjectService(IDatabase database, SecretProtector protector, EndpointGuard guard, IHttpTransport transport, ChangeLog changes, RunnerHub hub)
         {
             _Database = Require.NotNull(database, nameof(database));
             _Protector = Require.NotNull(protector, nameof(protector));
             _Guard = Require.NotNull(guard, nameof(guard));
             _Transport = Require.NotNull(transport, nameof(transport));
             _Changes = Require.NotNull(changes, nameof(changes));
+            _Hub = Require.NotNull(hub, nameof(hub));
         }
 
         /// <summary>List secrets, without values.</summary>
@@ -240,13 +246,12 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Require.NotNull(query, nameof(query));
             Subject subject = await ReadSubjectAsync(caller, id, token).ConfigureAwait(false);
-            if (subject.RunnerOnly || subject.Access != SubjectAccessEnum.Api) throw new ServerException(ErrorCodes.SubjectInvalid, "Only a runner can reach this subject.").With("reason", "runnerRequired");
+            if (subject.RunnerOnly || subject.Access != SubjectAccessEnum.Api) return EnumerationResult<ModelInfo>.FromList(Models(await AskModelsAsync(subject, token).ConfigureAwait(false), query), query);
             SubjectSpec spec = await BuildSpecAsync(subject, token).ConfigureAwait(false);
             try
             {
                 List<string> models = await ModelDiscovery.ListAsync(spec, name => null, token).ConfigureAwait(false);
-                List<ModelInfo> found = models.Where(m => query.Search == null || m.Contains(query.Search, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).OrderBy(m => m, StringComparer.OrdinalIgnoreCase).Select(m => new ModelInfo { Id = m }).ToList();
-                return EnumerationResult<ModelInfo>.FromList(found, query);
+                return EnumerationResult<ModelInfo>.FromList(Models(models, query), query);
             }
             catch (WaffleConfigurationException e)
             {
@@ -460,13 +465,68 @@ namespace Waffle.Server.Core.Services
             if (subject.Access != SubjectAccessEnum.Api) throw ServerException.Invalid("subjectId", "invalid", "A judge needs a subject with `api` access.");
         }
 
+        private static List<ModelInfo> Models(List<string> models, EnumerationQuery query)
+        {
+            return models.Where(m => query.Search == null || m.Contains(query.Search, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).OrderBy(m => m, StringComparer.OrdinalIgnoreCase).Select(m => new ModelInfo { Id = m }).ToList();
+        }
+
+        private async Task<RunnerSession?> FindRunnerAsync(Subject subject, CancellationToken token)
+        {
+            RunWork work = new RunWork(subject.TenantId) { Subject = subject };
+            EnumerationResult<Runner> runners = await _Database.Runners.EnumerateAsync(TenantScope.For(subject.TenantId), new RunnerFilter { State = RunnerStateEnum.Online, MaxResults = 100 }, true, token).ConfigureAwait(false);
+            // A test needs no free run.
+            return runners.Objects.Where(r => RunnerRunExecutor.Refusal(work, r, 0) is null or RunnerRunExecutor.AtCapacityReason).Select(r => _Hub.Find(r.Id)).FirstOrDefault(s => s != null);
+        }
+
+        private async Task<List<string>> AskModelsAsync(Subject subject, CancellationToken token)
+        {
+            RunnerSession? session = subject.Access == SubjectAccessEnum.Api ? await FindRunnerAsync(subject, token).ConfigureAwait(false) : null;
+            if (session == null) throw new ServerException(ErrorCodes.SubjectInvalid, "Only a runner can reach this subject, and no connected runner can.").With("reason", "runnerRequired");
+            RunnerModelListResult found = await _Hub.AskAsync<RunnerModelListResult>(session, new RunnerModelListRequest { Subject = await RunnerOfferBuilder.SubjectAsync(subject, this, token).ConfigureAwait(false) }, token).ConfigureAwait(false);
+            if (!found.Success) throw new ServerException(ErrorCodes.EndpointFailed, Say(found.Reason, found.Remedy));
+            return found.Models;
+        }
+
+        private async Task AskAsync(Subject subject, SubjectTestResponse ret, CancellationToken token)
+        {
+            RunnerSession? session = await FindRunnerAsync(subject, token).ConfigureAwait(false);
+            if (session == null)
+            {
+                Fail(ret, "runnerRequired", "Only a runner can reach this subject, and no connected runner can test it.");
+                return;
+            }
+            try
+            {
+                RunnerSubjectTestResult found = await _Hub.AskAsync<RunnerSubjectTestResult>(session, new RunnerSubjectTestRequest { Subject = await RunnerOfferBuilder.SubjectAsync(subject, this, token).ConfigureAwait(false) }, token).ConfigureAwait(false);
+                ret.DurationMs = found.DurationMs;
+                ret.ServedModel = found.ServedModel;
+                ret.Reply = found.Reply != null && found.Reply.Length > 200 ? found.Reply.Substring(0, 200) : found.Reply;
+                ret.Succeeded = found.Success;
+                if (found.Success) ret.Message = "The subject answered on the runner " + session.Runner.Name + ".";
+                else Fail(ret, found.Code ?? "endpointUnreachable", Say(found.Reason, found.Remedy));
+            }
+            catch (ServerException e) when (e.Code == ErrorCodes.EndpointFailed)
+            {
+                Fail(ret, "endpointUnreachable", e.Message);
+            }
+            catch (ServerException e) when (e.Code == ErrorCodes.SubjectInvalid)
+            {
+                Fail(ret, e.Code, e.Message);
+            }
+        }
+
+        private static string Say(string? reason, string? remedy)
+        {
+            string text = String.Join(" ", new string?[] { reason ?? "The runner could not reach the subject.", remedy }.Where(t => !String.IsNullOrWhiteSpace(t)));
+            return text.Length > 1000 ? text.Substring(0, 1000) : text;
+        }
+
         private async Task<SubjectTestResponse> TryAsync(Subject subject, CancellationToken token)
         {
             SubjectTestResponse ret = new SubjectTestResponse();
             if (subject.Access != SubjectAccessEnum.Api || subject.RunnerOnly)
             {
-                ret.ErrorCode = "runnerRequired";
-                ret.Message = "Only a runner can reach this subject, and no connected runner can test it.";
+                await AskAsync(subject, ret, token).ConfigureAwait(false);
                 return ret;
             }
             if (subject.Endpoint != null && Uri.TryCreate(subject.Endpoint, UriKind.Absolute, out Uri? uri) && uri.IsLoopback) ret.Warnings.Add("This address points to the computer or container that runs the server, not to your own computer.");
