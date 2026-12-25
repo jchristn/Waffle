@@ -122,7 +122,7 @@ namespace Waffle.Runner.Agent
         }
 
         /// <summary>
-        /// Server clock less runner clock, or null when no server answered. Any value is valid.
+        /// Server clock less runner clock, or null when no server answered. Any finite value is valid; another one becomes null.
         /// </summary>
         public double? ClockDifferenceSeconds
         {
