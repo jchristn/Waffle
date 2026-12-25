@@ -96,6 +96,36 @@ namespace Waffle.Cli.Commands
         }
 
         /// <summary>
+        /// Build the judge a run profile names, from the saved subject profile of the same name.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <param name="name">Name. Not blank.</param>
+        /// <param name="subjectModel">Model under test, for the same-family warning, or null.</param>
+        /// <param name="secrets">Receives the judge's secret values. Not null.</param>
+        /// <returns>Judge, or null when no profile has that name.</returns>
+        /// <exception cref="CliUsageException">The saved profile is invalid.</exception>
+        public static SubjectJudge? BuildNamedJudge(CliEnvironment env, string name, string? subjectModel, List<string> secrets)
+        {
+            ArgumentNullException.ThrowIfNull(env);
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            ArgumentNullException.ThrowIfNull(secrets);
+            SubjectSpec? spec;
+            try
+            {
+                spec = new ProfileStore(env.ResolveConfigDirectory()).Get(name);
+            }
+            catch (InvalidDataException e)
+            {
+                throw new CliUsageException(e.Message);
+            }
+            if (spec == null) return null;
+            spec.EnableTools = false;
+            SubjectBuildResult built = Build(env, spec);
+            secrets.AddRange(built.SecretValues);
+            return new SubjectJudge(built.Subject!, new JudgeOptions { SubjectModel = subjectModel });
+        }
+
+        /// <summary>
         /// Build the judge when --judge-model is given.
         /// </summary>
         /// <param name="env">Environment.</param>

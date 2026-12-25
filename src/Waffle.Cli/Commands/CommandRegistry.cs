@@ -18,6 +18,7 @@ namespace Waffle.Cli.Commands
             return new List<ICliCommand>
             {
                 new RunCommand(),
+                new ResumeCommand(),
                 new ListCommand(),
                 new CheckCommand(),
                 new ValidateCommand(),
@@ -27,7 +28,8 @@ namespace Waffle.Cli.Commands
                 new JudgeCommand(),
                 new ViewCommand(),
                 new TuiCommand(),
-                new ProfileCommand()
+                new ProfileCommand(),
+                new RunProfileCommand()
             };
         }
 

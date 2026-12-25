@@ -86,6 +86,16 @@ namespace Waffle.Cli.Tui.Services
         public string? ReportPath { get; internal set; } = null;
 
         /// <summary>
+        /// Journal of the run, or null when it is complete, when none is kept, or when another run continues it.
+        /// </summary>
+        public string? JournalPath { get; internal set; } = null;
+
+        /// <summary>
+        /// Journal this run continues, or null for a new run.
+        /// </summary>
+        public string? ResumeFrom { get; }
+
+        /// <summary>
         /// Why the run failed, or null.
         /// </summary>
         public string? Error { get; internal set; } = null;
@@ -105,8 +115,10 @@ namespace Waffle.Cli.Tui.Services
         /// </summary>
         /// <param name="id">Session-unique number.</param>
         /// <param name="draft">Settings; the handle keeps its own copy.</param>
-        public RunHandle(int id, EvaluationDraft draft)
+        /// <param name="resumeFrom">Journal to continue, or null for a new run.</param>
+        public RunHandle(int id, EvaluationDraft draft, string? resumeFrom = null)
         {
+            ResumeFrom = resumeFrom;
             ArgumentNullException.ThrowIfNull(draft);
             Id = id;
             Draft = draft.Clone();

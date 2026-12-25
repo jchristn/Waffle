@@ -5,6 +5,8 @@ namespace Waffle.Cli.Tui
     using System.Globalization;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Cli.Arguments;
+    using Waffle.Configuration;
     using Waffle.Subjects;
 
     /// <summary>
@@ -124,6 +126,25 @@ namespace Waffle.Cli.Tui
         public int? Seed { get; set; } = null;
 
         /// <summary>
+        /// File or name of the run profile, as typed, or empty for none.
+        /// </summary>
+        public string RunProfileName { get; set; } = "";
+
+        /// <summary>
+        /// The loaded run profile, or null. With one, the depth and the concurrency of the draft are not used, and the
+        /// profile's selection replaces an untouched quick selection. Shared between copies, never changed.
+        /// </summary>
+        public RunProfile? Profile { get; set; } = null;
+
+        /// <summary>
+        /// True when the dimensions come from the run profile.
+        /// </summary>
+        public bool SelectionFromProfile
+        {
+            get { return Profile != null && Profile.Selection != null && Selection.Count == 1 && Selection[0] == "quick"; }
+        }
+
+        /// <summary>
         /// A copy that shares nothing with this draft.
         /// </summary>
         /// <returns>Copy.</returns>
@@ -209,11 +230,14 @@ namespace Waffle.Cli.Tui
         public EvaluationRequest ToRequest()
         {
             EvaluationRequest request = new EvaluationRequest();
-            request.Dimensions = new List<string>(Selection);
-            request.Variants = null;
-            request.Targets = Targets;
-            request.Trials = Trials;
-            request.Concurrency = Concurrency;
+            request.Profile = Profile;
+            if (!SelectionFromProfile) request.Dimensions = new List<string>(Selection);
+            if (Profile == null)
+            {
+                request.Targets = Targets;
+                request.Trials = Trials;
+                request.Concurrency = Concurrency;
+            }
             request.MaxCostUsd = MaxCostUsd;
             request.Label = String.IsNullOrWhiteSpace(Label) ? null : Label.Trim();
             request.SandboxRoot = SandboxRoot;
@@ -221,6 +245,47 @@ namespace Waffle.Cli.Tui
             request.Seed = Seed;
             request.CommandLine = "waffle tui";
             return request;
+        }
+
+        /// <summary>
+        /// The options of 'waffle run' that give the same run, stored in its journal so that 'waffle resume' can continue
+        /// it. The seed is not among them, the journal has it.
+        /// </summary>
+        /// <param name="resultsDirectory">Folder for the reports, or null.</param>
+        /// <returns>Arguments.</returns>
+        public ParsedArguments ToArguments(string? resultsDirectory)
+        {
+            List<string> args = new List<string>();
+            void Add(string option, string? value)
+            {
+                if (!String.IsNullOrWhiteSpace(value)) args.Add(option + "=" + value.Trim());
+            }
+
+            Add("--model", Model);
+            Add("--access", Access);
+            if (Access == "api") Add("--provider", Provider);
+            Add("--endpoint", Endpoint);
+            Add("--api-key-env", ApiKeyEnv);
+            Add("--harness", Harness);
+            Add("--command", Command);
+            if (!SelectionFromProfile) Add("--dimensions", String.Join(",", Selection));
+            if (Profile != null) Add("--run-profile", RunProfileName);
+            else
+            {
+                Add("--depth", DepthOrDefault(Depth));
+                Add("--concurrency", Concurrency.ToString(CultureInfo.InvariantCulture));
+            }
+            if (JudgeEnabled)
+            {
+                Add("--judge-model", JudgeModel);
+                Add("--judge-provider", JudgeProvider);
+                Add("--judge-endpoint", JudgeEndpoint);
+                Add("--judge-api-key-env", JudgeApiKeyEnv);
+            }
+            Add("--label", Label);
+            foreach (string dir in SuiteDirectories) Add("--suite-dir", dir);
+            Add("--results-dir", resultsDirectory);
+            return ArgumentParser.Parse(args, OptionTables.Run(), 0);
         }
 
         /// <summary>
@@ -236,6 +301,7 @@ namespace Waffle.Cli.Tui
             if (Access == "harness" && !HarnessConfirmed) errors.Add("Confirm the harness sandbox step.");
             if (Selection.Count < 1 || Selection.All(s => s.StartsWith("-", StringComparison.Ordinal))) errors.Add("Select at least one dimension.");
             if (Concurrency < 1 || Concurrency > 64) errors.Add("Concurrency must be between 1 and 64.");
+            if (!String.IsNullOrWhiteSpace(RunProfileName) && Profile == null) errors.Add("The run profile " + RunProfileName + " cannot be used. Check it with 'waffle run-profile validate'.");
             if (JudgeEnabled && String.IsNullOrWhiteSpace(JudgeModel)) errors.Add("Enter a judge model or turn the judge off.");
             return errors;
         }
@@ -253,13 +319,18 @@ namespace Waffle.Cli.Tui
             if (Access == "command") lines.Add("Command: " + Command);
             lines.Add("Model: " + Model);
             lines.Add("API key: " + (String.IsNullOrWhiteSpace(ApiKeyEnv) ? "none or WAFFLE_API_KEY" : "env:" + ApiKeyEnv));
-            lines.Add("Dimensions: " + String.Join(",", Selection));
+            lines.Add("Dimensions: " + (SelectionFromProfile ? String.Join(",", Profile!.Selection!) + " (from the run profile)" : String.Join(",", Selection)));
             if (SuiteDirectories.Count > 0) lines.Add("Suite folders: " + String.Join("; ", SuiteDirectories));
+            if (Profile != null)
+            {
+                lines.Add("Run profile: " + RunProfileName + (String.IsNullOrWhiteSpace(Profile.Description) ? "" : " (" + Profile.Description + ")"));
+                lines.Add("Depth and concurrency: from the run profile");
+            }
             CaseTargets t = Targets;
-            lines.Add("Depth: " + Depth + " (at least " + t.MinPerDimension.ToString(CultureInfo.InvariantCulture) + " cases per dimension"
+            if (Profile == null) lines.Add("Depth: " + Depth + " (at least " + t.MinPerDimension.ToString(CultureInfo.InvariantCulture) + " cases per dimension"
                 + (t.MinPerSubDimension > 0 ? " and " + t.MinPerSubDimension.ToString(CultureInfo.InvariantCulture) + " per sub-dimension" : "")
                 + ", " + Trials.ToString(CultureInfo.InvariantCulture) + " trials each)");
-            lines.Add("Concurrency: " + Concurrency.ToString(CultureInfo.InvariantCulture));
+            if (Profile == null) lines.Add("Concurrency: " + Concurrency.ToString(CultureInfo.InvariantCulture));
             lines.Add("Cost cap: " + (MaxCostUsd == null ? "none" : "$" + MaxCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture)));
             lines.Add("Judge: " + (JudgeEnabled ? JudgeProvider + " " + JudgeModel : "none (rubric checks not graded)"));
             if (!String.IsNullOrWhiteSpace(Label)) lines.Add("Label: " + Label);
