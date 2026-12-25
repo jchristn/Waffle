@@ -17,6 +17,7 @@ namespace Test.Shared.Telemetry
     using Waffle.Cases;
     using Waffle.Graders;
     using Waffle.Hosting;
+    using Waffle.Reporting;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
     using Waffle.Telemetry;
@@ -40,7 +41,8 @@ namespace Test.Shared.Telemetry
             return new TestSuiteDescriptor(_Suite, "Telemetry volume", new List<TestCaseDescriptor>
             {
                 new TestCaseDescriptor(_Suite, "Size", "The trace of real cases stays within its size limits at every level", SizeAsync),
-                new TestCaseDescriptor(_Suite, "Overhead", "Full recording adds little to the time of a trial", OverheadAsync)
+                new TestCaseDescriptor(_Suite, "Overhead", "Full recording adds little to the time of a trial", OverheadAsync),
+                new TestCaseDescriptor(_Suite, "Runs", "Whole runs take little longer at every level and stay within the size limits", RunsAsync)
             });
         }
 
@@ -129,6 +131,62 @@ namespace Test.Shared.Telemetry
                         CoreAssert.True(b <= a * 1.25 + 5, "a trial took " + b + " ms with recording and " + a + " ms without");
                     }).ConfigureAwait(false);
                 }
+            }
+        }
+
+        // Whole evaluations against a server that takes 20 ms. One trial at a time, so that the time from one finished trial to
+        // the next is everything a trial costs.
+        private static async Task RunsAsync(CancellationToken token)
+        {
+            int rounds = _Report == null ? 1 : 6;
+            string[] modes = { "Off", "Summary", "Standard", "Full" };
+            Dictionary<string, List<double>> times = modes.ToDictionary(m => m, m => new List<double>());
+            Dictionary<string, double> sizes = modes.ToDictionary(m => m, m => 0.0);
+            using (StubModelServer server = new StubModelServer(r => new StubReply { Content = "The answer is 42. " + new string('x', 400), DelayMs = 20 }))
+            using (OpenAiCompatibleSubject subject = new OpenAiCompatibleSubject(new ApiSubjectOptions { Endpoint = server.OpenAiEndpoint, Model = "stub-model-a" }))
+            {
+                for (int i = 0; i < rounds; i++)
+                {
+                    for (int m = 0; m < modes.Length; m++)
+                    {
+                        string mode = modes[(m + i) % modes.Length];
+                        await TelemetryAssert.InFolderAsync(async folder =>
+                        {
+                            string path = Path.Combine(folder, "a" + JsonLinesTelemetrySink.Extension);
+                            EvaluationRequest request = new EvaluationRequest { Subject = subject, Seed = 1234, Variants = 1, Trials = 1, Concurrency = 1, MaxErrorRate = 1 };
+                            if (_Report == null) request.Dimensions = new List<string> { "output" };
+                            request.Scoring.BootstrapResamples = 100;
+                            if (mode != "Off")
+                            {
+                                request.Telemetry = new TelemetryOptions { Level = Enum.Parse<TelemetryLevelEnum>(mode) };
+                                request.TelemetrySink = new JsonLinesTelemetrySink(path);
+                            }
+                            int trials = 0;
+                            long last = 0;
+                            WaffleEvaluator ev = new WaffleEvaluator();
+                            ev.Events.TrialMeasured = t =>
+                            {
+                                long now = Stopwatch.GetTimestamp();
+                                // Several requests in a trial would mix long and short trials, so times are per request.
+                                if (trials++ > 5 && t.Attempts.Count > 0) times[mode].Add(Stopwatch.GetElapsedTime(last, now).TotalMilliseconds / t.Attempts.Count);
+                                last = now;
+                            };
+                            EvaluationReport report = await ev.RunAsync(request, null, token).ConfigureAwait(false);
+                            CoreAssert.True(report.Complete && trials > 5, mode + " run: " + report.IncompleteReason);
+                            CoreAssert.True(!report.Warnings.Any(w => w.Contains("elemetry", StringComparison.Ordinal)), String.Join("; ", report.Warnings));
+                            if (mode != "Off") sizes[mode] = new FileInfo(path).Length / (double)trials;
+                        }).ConfigureAwait(false);
+                    }
+                }
+            }
+            double off = Median(times["Off"]);
+            double summary = Median(times["Summary"]);
+            foreach (string mode in modes)
+            {
+                double t = Median(times[mode]);
+                Note("whole runs, 20 ms model, " + mode + ": " + times[mode].Count + " trials, median " + Text(t) + " ms per request (" + Text((t - off) / off * 100) + "% above off, " + Text((t - summary) / summary * 100) + "% above summary), " + Text(sizes[mode] / 1024) + " KB per trial");
+                CoreAssert.True(t <= off * 1.25 + 5, "a request took " + t + " ms at " + mode + " and " + off + " ms without");
+                CoreAssert.True(sizes[mode] < (mode == "Full" ? 50000 : 15000), mode + " takes " + sizes[mode] + " bytes per trial");
             }
         }
 
