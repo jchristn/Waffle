@@ -985,7 +985,9 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 ### Phase 8: Docker and release
 
 - [ ] Images, compose, scripts, Grafana dashboards and CI jobs.
-- [ ] Trial Armada branch against the packed package.
+- [x] Trial Armada branch against the packed package. Local branch `trial/waffle-0.2.0`, never pushed. The relevant Armada suites pass before (397) and after (440), and no Waffle code had to be copied or changed.
+- [ ] Library changes the trial asked for: check the token budget before sending; limiter leases for a whole run; a "workspace unavailable" outcome; verdict readers and output schemas registered by the host for packs; a small core `IWorkspace` with optional parts; explicit meaning of cached and reasoning tokens; grading text and building prompts without a workspace; request context for subjects; public context discovery.
+- [ ] Decide after 0.2.0: a checker that sees every trial of a case, and dimensions defined by the host. Both change scoring.
 - [ ] Documentation, simulated user session and agreed fixes.
 - [ ] With Joel's approval: NuGet packages, container images, tag and release.
 
@@ -1019,7 +1021,7 @@ Steps:
 5. Map new results to model profiles. Old probe scores and new behavior scores use different scales and must not share a trend line.
 6. Delete the replaced code after a release with both paths.
 
-Armada's workspace interface reads text only. Its adapter needs a byte-reading operation from Harbor for `byteComparison`, or must keep comparing Git hashes on the remote computer. Confirm which during phase 4.
+Armada's workspace interface reads text only. Its adapter needs a byte-reading operation from Harbor for `byteComparison`, or must keep comparing Git hashes on the remote computer. The trial confirmed that Harbor's file interface reads text only and drops a byte order mark. The trial adapter checks the text against `git hash-object` on the Harbor, which works for UTF-8 files and refuses others.
 
 ## Risks
 
