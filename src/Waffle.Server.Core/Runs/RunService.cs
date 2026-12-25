@@ -98,6 +98,7 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
             EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
+            Level(draft, false);
             RunPlanResponse ret = new RunPlanResponse
             {
                 Selection = plan.Dimensions,
@@ -312,8 +313,12 @@ namespace Waffle.Server.Core.Runs
             ResolvedSettings resolved = RunProfileResolver.Resolve(draft.Profile, draft.Settings, RunStepEnum.Behavior, null);
             // The evaluator's own default says nothing about this server, so the level of the server counts instead.
             string wanted = resolved.Origins["telemetryLevel"].Rank() < 1 ? _Settings.Runs.TelemetryLevel : resolved.Values.TelemetryLevel ?? _Settings.Runs.TelemetryLevel;
-            int most = Math.Min(levels.IndexOf(_Settings.Runs.TelemetryLevel), full ? 1 : 2);
-            return levels[Math.Min(levels.IndexOf(wanted), most)];
+            if (levels.IndexOf(wanted) > levels.IndexOf(_Settings.Runs.TelemetryLevel))
+            {
+                string field = draft.Settings?.TelemetryLevel != null ? "settings" : draft.Request.ProfileId != null ? "profileId" : "profile";
+                throw ServerException.Invalid(field, "outOfRange", "The telemetry level " + wanted + " is above " + _Settings.Runs.TelemetryLevel + ", the highest this server allows.");
+            }
+            return full && wanted == "full" ? "standard" : wanted;
         }
 
         private static RunSettings Behavior(RunDraft draft)

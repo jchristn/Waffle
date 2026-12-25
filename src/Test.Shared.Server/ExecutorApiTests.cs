@@ -42,6 +42,7 @@ namespace Test.Shared.Server
             suite.Add("Restart", "A run goes on after the server restarted, with the same scores", RestartAsync);
             suite.Add("Cancel", "A cancelled run stops at once and can be continued", CancelAsync);
             suite.Add("Errors", "A run stops when the endpoint fails, and failed trials run again later", ErrorsAsync);
+            suite.Add("FailedTrials", "Failed trials stay failed after a pause, a cancellation and a restart, so the scores are the same", FailedTrialsAsync);
             suite.Add("Limits", "Request limits of a run and of the server hold", LimitsAsync);
             suite.Add("Judge", "Judges grade rubrics, also those a profile names", JudgeAsync);
             suite.Add("Replay", "Stored conversations are judged again without the model", ReplayAsync);
@@ -223,6 +224,42 @@ namespace Test.Shared.Server
             CoreAssert.True(done.ErrorCount == 0 && done.OverallScore >= 0.98 && done.IncompleteReason == null, "after the endpoint came back: " + done.ErrorCount + " errors, " + done.OverallScore);
         }
 
+        private static async Task FailedTrialsAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
+            model.FailsSome = true;
+            Dictionary<string, object> settings = Settings(2, 2);
+            settings["maxErrorRate"] = 1;
+            settings["stopAfterIdenticalErrors"] = 1000;
+            string subject = await SubjectAsync(host, model, ct).ConfigureAwait(false);
+            Run plain = await WaitAsync(host, (await StartAsync(host, subject, settings, ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            string whole = Scores(await ReportAsync(host, plain.Id, ct).ConfigureAwait(false));
+            int needed = model.Count;
+            CoreAssert.True(plain.ErrorCount > 1 && plain.ErrorCount < plain.TrialCount, "some trials fail: " + plain.ErrorCount);
+            foreach (string how in new string[] { "pause", "cancel", "restart" })
+            {
+                int before = model.Count;
+                model.DelayMs = 40;
+                Run run = await StartAsync(host, subject, settings, ct).ConfigureAwait(false);
+                await UntilAsync(() => model.Count >= before + needed / 2, "the run is under way", ct).ConfigureAwait(false);
+                if (how == "restart") await host.RestartAsync(ct).ConfigureAwait(false);
+                else (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/" + how, null, ct).ConfigureAwait(false)).Expect(202);
+                model.DelayMs = 0;
+                if (how != "restart")
+                {
+                    await WaitAsync(host, run.Id, how == "pause" ? RunStateEnum.Paused : RunStateEnum.Cancelled, ct).ConfigureAwait(false);
+                    EnumerationResult<RunJournalEntry> journal = await host.Server.Services.Database.RunJournal.EnumerateAsync(TenantScope.All, new RunJournalEntryFilter { ParentId = run.Id, MaxResults = 1000 }, true, ct).ConfigureAwait(false);
+                    CoreAssert.True(journal.Objects.Any(e => e.Kind == "trial" && e.Document.Contains("\"Error\"", StringComparison.OrdinalIgnoreCase)), "a failed trial comes before the " + how);
+                    (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+                }
+                Run done = await WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                CoreAssert.Equal(whole, Scores(await ReportAsync(host, run.Id, ct).ConfigureAwait(false)), "scores and statuses after " + how);
+                CoreAssert.Equal(plain.ErrorCount, done.ErrorCount, "errors after " + how);
+                int most = needed + (how == "pause" ? 0 : 4);
+                CoreAssert.True(model.Count - before <= most, "requests after " + how + ": " + (model.Count - before) + " for " + needed);
+            }
+        }
+
         private static async Task LimitsAsync(ServerHost host, CancellationToken ct)
         {
             using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
@@ -282,7 +319,19 @@ namespace Test.Shared.Server
         {
             using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
             string subject = await SubjectAsync(host, model, ct).ConfigureAwait(false);
-            foreach (string[] item in new string[][] { new string[] { "full", "", "full" }, new string[] { "full", "standard", "standard" }, new string[] { "standard", "full", "standard" }, new string[] { "summary", "", "summary" }, new string[] { "summary", "standard", "summary" }, new string[] { "standard", "summary", "summary" } })
+            foreach (string[] item in new string[][] { new string[] { "standard", "full" }, new string[] { "summary", "standard" }, new string[] { "summary", "full" } })
+            {
+                (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string> { { "runs.telemetryLevel", item[0] } } }, ct).ConfigureAwait(false)).Expect(200);
+                object profile = new { schemaVersion = "1.0", name = "p", defaults = new { telemetryLevel = item[1] } };
+                foreach (string path in new string[] { "/api/v1/runs", "/api/v1/runs/plan" })
+                {
+                    ApiReply refused = await host.Admin.PostAsync(path, new { subjectId = subject, selection = _Dimensions, settings = new { telemetryLevel = item[1] } }, ct).ConfigureAwait(false);
+                    refused.Fails(400, "validationFailed", "settings");
+                    CoreAssert.True(refused.Text.Contains("above " + item[0], StringComparison.Ordinal), "the answer names the maximum: " + refused.Text);
+                    (await host.Admin.PostAsync(path, new { subjectId = subject, selection = _Dimensions, profile }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "profile");
+                }
+            }
+            foreach (string[] item in new string[][] { new string[] { "full", "", "full" }, new string[] { "full", "standard", "standard" }, new string[] { "summary", "", "summary" }, new string[] { "standard", "summary", "summary" } })
             {
                 (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string> { { "runs.telemetryLevel", item[0] } } }, ct).ConfigureAwait(false)).Expect(200);
                 Dictionary<string, object> settings = Settings(1);

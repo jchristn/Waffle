@@ -53,7 +53,7 @@ namespace Waffle.Server.Core.Settings
         }
 
         /// <summary>
-        /// Highest telemetry level a run may use, and the level of runs that name none. Default full.
+        /// Highest telemetry level a run may ask for, and the level of runs that name none. A request above it is refused. Default full.
         /// </summary>
         public string TelemetryLevel
         {

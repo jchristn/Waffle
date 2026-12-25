@@ -132,7 +132,7 @@ namespace Waffle.Server.Core.Runs
             RunnerPauseGate gate = new RunnerPauseGate();
             RunEventWriter events = new RunEventWriter(execution, _Logging);
             using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(token);
-            RunJournalStore journal = new RunJournalStore(execution, run.CaptureContent, () => Stop(stop));
+            RunJournalStore journal = new RunJournalStore(execution, run.CaptureContent, run.IncompleteReason != null, () => Stop(stop));
             request.Limiter = new PausingLimiter(gate, _Limiter);
             using CancellationTokenRegistration pause = execution.PauseRequested.Register(() =>
             {

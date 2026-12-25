@@ -16,6 +16,7 @@ namespace Waffle.Server.Core.Runs
     {
         private readonly RunExecution _Execution;
         private readonly bool _CaptureContent;
+        private readonly bool _RepeatErrors;
         private readonly Action _Lost;
         private long _Count = 0;
         private int _IsLost = 0;
@@ -33,11 +34,14 @@ namespace Waffle.Server.Core.Runs
         /// </summary>
         /// <param name="execution">Execution.</param>
         /// <param name="captureContent">Whether evidence and error texts may be stored.</param>
+        /// <param name="repeatErrors">Whether trials that ended with an error run again. False after an interruption, so that
+        /// the scores equal those of a run without one. True for a run that had ended as incomplete by itself.</param>
         /// <param name="lost">Called once when another attempt took over the run.</param>
-        public RunJournalStore(RunExecution execution, bool captureContent, Action lost)
+        public RunJournalStore(RunExecution execution, bool captureContent, bool repeatErrors, Action lost)
         {
             _Execution = Require.NotNull(execution, nameof(execution));
             _CaptureContent = captureContent;
+            _RepeatErrors = repeatErrors;
             _Lost = Require.NotNull(lost, nameof(lost));
         }
 
@@ -64,8 +68,7 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
-        /// Read what earlier attempts finished. Trials that ended with an error are left out, so they run again: a run is
-        /// often continued because the endpoint was away.
+        /// Read what earlier attempts finished. Trials that ended with an error are left out when they shall run again.
         /// </summary>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Entries, oldest first. Empty when the run has no plan yet.</returns>
@@ -76,7 +79,7 @@ namespace Waffle.Server.Core.Runs
             foreach (StoredEntry stored in await _Execution.ReadJournalAsync(token).ConfigureAwait(false))
             {
                 RunJournalEntry entry = RunJournalJson.Deserialize(stored.Document);
-                if (entry.Kind == RunJournalEntryKindEnum.Trial && entry.Result?.Status == TrialStatusEnum.Error) continue;
+                if (_RepeatErrors && entry.Kind == RunJournalEntryKindEnum.Trial && entry.Result?.Status == TrialStatusEnum.Error) continue;
                 planned |= entry.Kind == RunJournalEntryKindEnum.Plan;
                 ret.Add(entry);
             }
