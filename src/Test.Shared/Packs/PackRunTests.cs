@@ -424,19 +424,28 @@ namespace Test.Shared.Packs
         {
             Dictionary<string, int> running = new Dictionary<string, int>(StringComparer.Ordinal);
             Dictionary<string, int> most = new Dictionary<string, int>(StringComparer.Ordinal);
+            // Held until the step is full, so that a slow computer cannot keep the trials from overlapping. More than five would still show.
+            TaskCompletionSource full = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            int now = 0;
             FakeAgent agent = new FakeAgent(async (r, _, t) =>
             {
                 string[] keys = new string[] { r.Prompt, r.Prompt.StartsWith("Do s", StringComparison.Ordinal) ? "small" : "other" };
                 lock (running)
                 {
+                    if (++now >= 5) full.TrySetResult();
                     foreach (string k in keys)
                     {
                         running[k] = running.GetValueOrDefault(k) + 1;
                         most[k] = Math.Max(most.GetValueOrDefault(k), running[k]);
                     }
                 }
-                await Task.Delay(100, t).ConfigureAwait(false);
-                lock (running) foreach (string k in keys) running[k]--;
+                await Task.WhenAny(full.Task, Task.Delay(20000, t)).ConfigureAwait(false);
+                await Task.Delay(30, t).ConfigureAwait(false);
+                lock (running)
+                {
+                    now--;
+                    foreach (string k in keys) running[k]--;
+                }
                 return "";
             });
             RunProfile profile = new RunProfile();

@@ -26,6 +26,13 @@ namespace Test.Automated
             suites = suites.Concat(Test.Shared.Server.ServerSuites.All).ToList();
 #endif
             List<string> rest = args.ToList();
+            // A wrong name would run nothing and still pass.
+            List<string> unknown = Unknown(rest, "--suite", suites.Select(s => s.SuiteId)).Concat(Unknown(rest, "--test", suites.SelectMany(s => s.Cases.Select(c => s.SuiteId + "." + c.CaseId)))).ToList();
+            if (unknown.Count > 0)
+            {
+                Console.Error.WriteLine("No such suite or test: " + String.Join(", ", unknown) + ". Names must match exactly, and server suites need net10.0.");
+                return 3;
+            }
             int at = rest.IndexOf("--shard");
             if (at >= 0)
             {
@@ -43,6 +50,12 @@ namespace Test.Automated
                 rest.RemoveRange(at, 2);
             }
             return await ConsoleRunner.RunMainAsync(suites, rest.ToArray()).ConfigureAwait(false);
+        }
+
+        private static List<string> Unknown(List<string> args, string option, IEnumerable<string> known)
+        {
+            HashSet<string> names = new HashSet<string>(known, StringComparer.Ordinal);
+            return args.Where((a, i) => i > 0 && args[i - 1] == option).SelectMany(a => a.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)).Where(a => !names.Contains(a)).ToList();
         }
     }
 }
