@@ -3,6 +3,7 @@
 !src
 !suites
 !run-profiles
+!schemas
 !README.md
 !LICENSE.md
 !assets/logo-nuget.png
