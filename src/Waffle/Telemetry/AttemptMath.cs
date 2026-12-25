@@ -25,13 +25,13 @@ namespace Waffle.Telemetry
                 a.OutputTokensPerSecond = a.OutputTokens * 1000.0 / streaming;
                 if (estimated) a.SetOrigin(TelemetryOriginEnum.Estimated, "outputTokensPerSecond");
             }
-            if (a.OutputTokensPerSecond == null) Explain(a, a.Streamed == true ? TelemetryMissingEnum.NotApplicable : a.Streamed == false ? TelemetryMissingEnum.EndpointDidNotStream : TelemetryMissingEnum.NotRecorded, "outputTokensPerSecond");
+            if (a.OutputTokensPerSecond == null) Explain(a, a.ErrorClass != null ? TelemetryMissingEnum.NoResponse : a.Streamed == true ? TelemetryMissingEnum.NotApplicable : a.Streamed == false ? TelemetryMissingEnum.EndpointDidNotStream : TelemetryMissingEnum.NotRecorded, "outputTokensPerSecond");
             if (a.EndToEndTokensPerSecond == null && a.OutputTokens > 0 && a.TotalMs > 0)
             {
                 a.EndToEndTokensPerSecond = a.OutputTokens * 1000.0 / a.TotalMs;
                 if (estimated) a.SetOrigin(TelemetryOriginEnum.Estimated, "endToEndTokensPerSecond");
             }
-            if (a.EndToEndTokensPerSecond == null) Explain(a, a.OutputTokens == null || a.TotalMs == null ? TelemetryMissingEnum.NotRecorded : TelemetryMissingEnum.NotApplicable, "endToEndTokensPerSecond");
+            if (a.EndToEndTokensPerSecond == null) Explain(a, a.ErrorClass != null ? TelemetryMissingEnum.NoResponse : a.OutputTokens == null || a.TotalMs == null ? TelemetryMissingEnum.NotRecorded : TelemetryMissingEnum.NotApplicable, "endToEndTokensPerSecond");
 
             a.InputPricePerMillion ??= prices?.InputPerMillionTokens;
             a.OutputPricePerMillion ??= prices?.OutputPerMillionTokens;

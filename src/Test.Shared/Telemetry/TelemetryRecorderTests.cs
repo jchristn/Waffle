@@ -37,6 +37,7 @@ namespace Test.Shared.Telemetry
                 new TestCaseDescriptor(_Suite, "Retention", "By default only failed trials keep their content", RetentionAsync),
                 new TestCaseDescriptor(_Suite, "ContentSwitch", "Content off leaves sizes and hashes at every level", ContentSwitchAsync),
                 new TestCaseDescriptor(_Suite, "Endpoint", "Endpoint hosts are removed on request", EndpointAsync),
+                new TestCaseDescriptor(_Suite, "HeldOrder", "A turn that waits for the outcome of its trial still comes before its session", HeldOrderAsync),
                 new TestCaseDescriptor(_Suite, "Votes", "Votes land below their check with agreement", VotesAsync),
                 new TestCaseDescriptor(_Suite, "Retries", "A repeated attempt has its error, delay and event", RetriesAsync),
                 new TestCaseDescriptor(_Suite, "Body", "A request body is stored once", BodyAsync),
@@ -207,6 +208,35 @@ namespace Test.Shared.Telemetry
             CoreAssert.Equal(TelemetryMissingEnum.Redacted, TelemetryAssert.Final<RunTelemetry>(records).Single().Missing!["endpointHost"], "reason");
             records = await PlayAsync().ConfigureAwait(false);
             CoreAssert.Equal("endpoint.test:8000", TelemetryAssert.Final<AttemptTelemetry>(records).First().EndpointHost, "endpoint");
+        }
+
+        private static async Task HeldOrderAsync(CancellationToken token)
+        {
+            MemoryTelemetrySink sink = new MemoryTelemetrySink();
+            await using (TelemetryRecorder recorder = new TelemetryRecorder("r", null, sink))
+            {
+                TelemetryScope<CaseTelemetry> c = recorder.Run.Begin(new CaseTelemetry { CaseId = "c" });
+                foreach (TelemetryStatusEnum end in new TelemetryStatusEnum[] { TelemetryStatusEnum.Ok, TelemetryStatusEnum.Failed })
+                {
+                    using (TelemetryScope<TrialTelemetry> t = c.Begin(new TrialTelemetry { Trial = end == TelemetryStatusEnum.Ok ? 1 : 2 }))
+                    {
+                        using (TelemetryScope<SessionTelemetry> s = t.Begin(new SessionTelemetry { Index = 0 }))
+                        {
+                            using (TelemetryScope<TurnTelemetry> u = s.Begin(CaseMapper.Turn("question", 0)))
+                            {
+                                u.Event(TelemetryEventEnum.Pause, null);
+                                u.End();
+                            }
+                            s.End();
+                        }
+                        t.End(end);
+                    }
+                }
+                c.End();
+                recorder.Run.End();
+            }
+            TelemetryAssert.Tree(sink.Records());
+            CoreAssert.True(TelemetryAssert.Final<TurnTelemetry>(sink.Records()).Single(t => t.Trial == 2).UserText == "question", "the failed trial lost its text");
         }
 
         private static async Task VotesAsync(CancellationToken token)

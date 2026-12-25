@@ -7,6 +7,7 @@ namespace Waffle.Telemetry
     using Waffle.Configuration;
     using Waffle.Provenance;
     using Waffle.Reporting;
+    using Waffle.Subjects;
 
     /// <summary>
     /// Fills the run record. Thread safe (stateless).
@@ -34,6 +35,28 @@ namespace Waffle.Telemetry
             run.TimeZoneOffsetMinutes = (long)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes;
             run.Gpu = Gpu();
             if (run.Gpu == null) run.SetMissing(TelemetryMissingEnum.NotAvailableOnPlatform, "gpu");
+        }
+
+        /// <summary>
+        /// Fill in what is evaluated. Call it before the first phase, so that a trace that ends early still says so.
+        /// </summary>
+        /// <param name="run">Record. Not null.</param>
+        /// <param name="subject">Subject. Not null.</param>
+        /// <param name="judge">Judge, or null.</param>
+        /// <exception cref="ArgumentNullException">Run or subject is null.</exception>
+        public static void Subject(RunTelemetry run, SubjectInfo subject, ReportJudge? judge)
+        {
+            ArgumentNullException.ThrowIfNull(run);
+            ArgumentNullException.ThrowIfNull(subject);
+            Uri? uri;
+            run.Access = subject.Access.ToString().ToLowerInvariant();
+            run.Provider = subject.Provider ?? subject.Harness;
+            run.RequestedModel = subject.Model;
+            run.EndpointHost = Uri.TryCreate(subject.Endpoint, UriKind.Absolute, out uri) ? uri.Authority : null;
+            run.JudgeModel = judge?.Model;
+            run.JudgeProvider = judge?.Provider;
+            if (run.EndpointHost == null) run.SetMissing(TelemetryMissingEnum.NotApplicable, "endpointHost");
+            if (judge == null) run.SetMissing(TelemetryMissingEnum.NotApplicable, "judgeModel", "judgeProvider");
         }
 
         /// <summary>

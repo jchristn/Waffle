@@ -69,7 +69,7 @@ namespace Waffle.Telemetry
                 ReferenceHash = Hash(references),
                 Status = reason == null ? TelemetryStatusEnum.Ok : TelemetryStatusEnum.Skipped
             };
-            if (reason == null) r.SetMissing(TelemetryMissingEnum.NotApplicable, "applicabilityReason");
+            r.SetMissing(TelemetryMissingEnum.NotApplicable, reason == null ? "applicabilityReason" : "durationMs");
             return r;
         }
 

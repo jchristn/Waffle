@@ -40,8 +40,7 @@ namespace Test.Shared.Telemetry
             await using (TelemetryRecorder recorder = new TelemetryRecorder("run_test", options, sink))
             {
                 RunMapper.Environment(recorder.Run.Record);
-                recorder.Run.Record.RequestedModel = "model-a";
-                recorder.Run.Record.EndpointHost = "endpoint.test:8000";
+                RunMapper.Subject(recorder.Run.Record, Subject(), new ReportJudge { Model = "judge" });
                 using (TelemetryScope<PhaseTelemetry> load = recorder.Run.Begin(new PhaseTelemetry { Phase = TelemetryPhaseEnum.Load, ItemsPlanned = 1, ItemsCompleted = 1 })) load.End();
                 using (TelemetryScope<PhaseTelemetry> evaluate = recorder.Run.Begin(new PhaseTelemetry { Phase = TelemetryPhaseEnum.Evaluate }))
                 {

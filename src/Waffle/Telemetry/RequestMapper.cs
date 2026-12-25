@@ -205,7 +205,7 @@ namespace Waffle.Telemetry
             a.Streamed = exchange.Streamed;
             a.StreamRefused = exchange.StreamRefused;
             a.ProviderRequestId = exchange.ProviderRequestId;
-            a.Parts = exchange.Parts == null ? null : new List<StreamPart>(exchange.Parts);
+            a.Parts = exchange.Parts == null || (!exchange.Streamed && exchange.Parts.Count == 0) ? null : new List<StreamPart>(exchange.Parts);
             a.RequestBody = exchange.RequestBody;
             a.ResponseBody = exchange.ResponseBody;
 

@@ -58,7 +58,7 @@ namespace Waffle.Telemetry
                     r.ContextGrowthTokens ??= r.ContextEndTokens - r.ContextStartTokens;
                     if (t.Estimated) r.SetOrigin(TelemetryOriginEnum.Estimated, "contextStartTokens", "contextEndTokens", "contextGrowthTokens");
                     if (r.Error == null && r.Status != TelemetryStatusEnum.Error) AttemptMath.Explain(r, TelemetryMissingEnum.NotApplicable, "error");
-                    if (r.StopReason == null && r.Status == TelemetryStatusEnum.Ok) AttemptMath.Explain(r, TelemetryMissingEnum.NotApplicable, "stopReason");
+                    if (r.StopReason == null && (r.Status == TelemetryStatusEnum.Ok || r.Status == TelemetryStatusEnum.Failed)) AttemptMath.Explain(r, TelemetryMissingEnum.NotApplicable, "stopReason");
                     Usage(r, t);
                     break;
                 case TurnTelemetry r:

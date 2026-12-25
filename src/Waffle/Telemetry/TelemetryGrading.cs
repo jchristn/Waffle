@@ -71,7 +71,8 @@ namespace Waffle.Telemetry
             foreach (TelemetryScope<CheckTelemetry> c in _Checks.Where(c => c.Record.Outcome == null))
             {
                 c.Record.Outcome = CheckStatusEnum.NotGraded;
-                c.Record.SetMissing(TelemetryMissingEnum.NotApplicable, "observed", "evidence", "matchedPositions");
+                c.Record.SetMissing(TelemetryMissingEnum.NotApplicable, "judged", "observed", "evidence", "matchedPositions");
+                c.Record.ChecksInCall = results.Count;
                 c.End(TelemetryStatusEnum.NotGraded);
             }
             Leave();

@@ -29,6 +29,9 @@ waffle trace export run.trace.jsonl.gz --below "case:<caseId>" --output case.jso
 waffle trace check run.trace.jsonl.gz                        # does every record fit into the tree?
 ```
 
+`summary` and `list` can also be filtered with `--status`, `--dimension`, `--case`, `--trial` and `--below`, and `--format` gives JSON or CSV.
+An export is a trace again.
+
 `schemas/waffle-telemetry-1.0.schema.json` describes a line. New fields and kinds may be added within 1.x; readers
 should skip kinds they do not know.
 
@@ -67,6 +70,8 @@ was in progress. `waffle trace` shows such work with status `Interrupted`.
 
 `sequence` gives the order in which records were made. A gap means that a record was lost. `offsetMs` and `durationMs` come from
 a clock that never jumps; `startUtc` is the start of the run plus the offset.
+
+The duration of a trial includes the time it waited for its turn, which `queueMs` gives.
 
 A failed trial or check has status `Failed`: the model gave a wrong answer. `Error` and `TimedOut` mean that the work could
 not be done.

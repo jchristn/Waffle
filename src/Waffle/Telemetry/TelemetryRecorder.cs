@@ -235,7 +235,7 @@ namespace Waffle.Telemetry
 
         private void Send(TelemetryRecord record, TelemetryScope? trial)
         {
-            if (HoldsContent && trial != null && !ReferenceEquals(trial.Record, record) && TelemetryAccess.ContentSize(record) > 0 && trial.Hold(record)) return;
+            if (HoldsContent && trial != null && trial.Holds(record)) return;
             TelemetryStatusEnum outcome = trial == null ? TelemetryStatusEnum.Ok : trial.Record.Status;
             _Pipeline?.Enqueue(record, outcome != TelemetryStatusEnum.Ok);
         }

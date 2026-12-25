@@ -105,6 +105,8 @@ namespace Test.Shared.Telemetry
             Reason(Map(null), TelemetryMissingEnum.NotMeasuredBySubject, "totalMs", "statusCode", "connectionReused", "parts", "requestBody");
             SubjectExchange plain = new SubjectExchange { StatusCode = 200, ConnectionOpened = false, TotalMs = 5 };
             Reason(Map(plain), TelemetryMissingEnum.EndpointDidNotStream, "firstOutputMs", "gapMaxMs", "chunks", "parts");
+            plain.Parts = new List<StreamPart>();
+            CoreAssert.True(Map(plain).Parts == null, "an empty list of parts without a stream");
             Reason(Map(plain), TelemetryMissingEnum.ConnectionReused, "dnsMs", "connectMs", "tlsMs");
             Reason(Map(plain), TelemetryMissingEnum.NotReportedByProvider, "providerRequestId", "rateLimitHeaders");
             Reason(Map(plain), TelemetryMissingEnum.CaptureDisabled, "requestBody", "responseBody");

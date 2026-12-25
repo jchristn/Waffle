@@ -386,6 +386,22 @@ namespace Waffle.Telemetry
             }
         }
 
+        /// <summary>
+        /// Keep a record whose content depends on how this trial ends. Records after it wait too, because they may be its
+        /// parents.
+        /// </summary>
+        /// <returns>False when nothing is waiting and the record has no content.</returns>
+        internal bool Holds(TelemetryRecord record)
+        {
+            lock (_Lock)
+            {
+                if (_Ended || (_Held == null && TelemetryAccess.ContentSize(record) == 0)) return false;
+                _Held ??= new List<TelemetryRecord>();
+                _Held.Add(record);
+                return true;
+            }
+        }
+
         internal void AddTotals(TelemetryRecord record, bool judge)
         {
             lock (_Lock) _Totals.Add(record, judge);

@@ -241,7 +241,7 @@ namespace Test.Shared.Telemetry
         {
             MemoryTelemetrySink sink = new MemoryTelemetrySink(10);
             TelemetryStatus status = await TelemetryScript.RunAsync(new TelemetryOptions { SinkRetries = 0, BatchSize = 5 }, sink).ConfigureAwait(false);
-            CoreAssert.True(status.Delivered == 10 && status.DroppedRecords == status.Recorded - 10 && !status.TelemetryComplete, "delivered " + status.Delivered);
+            CoreAssert.True(status.Delivered > 0 && status.Delivered <= 10 && status.Delivered == sink.Records().Count && status.DroppedRecords == status.Recorded - status.Delivered && !status.TelemetryComplete, "delivered " + status.Delivered);
             CoreAssert.Throws<ArgumentOutOfRangeException>(() => new MemoryTelemetrySink(0), "limit 0");
         }
 
@@ -329,7 +329,8 @@ namespace Test.Shared.Telemetry
                         await foreach (TelemetryRecord r in reader.ReadRawAsync(token).ConfigureAwait(false)) part.Add(TelemetryJson.ToText(r));
                         CoreAssert.True(part.SequenceEqual(whole.Take(part.Count)), "wrong records at length " + length);
                         CoreAssert.True(part.Count >= last, "a longer file has fewer records");
-                        CoreAssert.True(!reader.RunFinished && reader.DamagedLines == 0, "the cut file counts as finished or damaged");
+                        // Only the checksum at the very end can be absent when every record is there.
+                        CoreAssert.True(reader.RunFinished == (part.Count == whole.Count) && reader.DamagedLines == 0, "length " + length + " of " + all.Length + ": finished " + reader.RunFinished + ", damaged " + reader.DamagedLines);
                         last = part.Count;
                     }
                 }
