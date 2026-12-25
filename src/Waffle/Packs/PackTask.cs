@@ -112,6 +112,15 @@ namespace Waffle.Packs
         public PackReference? Reference { get; set; }
 
         /// <summary>
+        /// True when grading reads or runs something in the workspace. False when the final message alone is graded, by
+        /// seededSet and rubric.
+        /// </summary>
+        public bool NeedsWorkspace
+        {
+            get { return RunsCommands || Grader.Type == PackGraderTypeEnum.ByteComparison; }
+        }
+
+        /// <summary>
         /// True when grading runs commands.
         /// </summary>
         public bool RunsCommands

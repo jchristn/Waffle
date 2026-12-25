@@ -176,6 +176,10 @@ await using (workspace)
 }
 ```
 
+`DescribeTask(pack, id)` returns the same prompt without a workspace and writes nothing. `GradeOutputAsync(pack, id, answer,
+token)` grades a final message alone. That is all `seededSet` and `rubric` tasks need (`PackTask.NeedsWorkspace` is
+false); other tasks are `couldNotRun`.
+
 Use `EvaluatePacksAsync` when Waffle should run the agent too (its request takes a limiter, a lease
 scope and a shared budget like the other evaluators, see [Library](LIBRARY.md#run-profiles-limits-and-journals)), and `ValidatePackAsync` in a pack's own tests.
 Implement `IWorkspaceProvider` and `IWorkspace` to work on another computer. When that computer cannot be reached, throw

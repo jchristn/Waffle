@@ -4,6 +4,7 @@ namespace Test.Shared.Packs
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -45,6 +46,9 @@ namespace Test.Shared.Packs
                 Case("Manifest", "The manifest refuses wrong names and combinations", ManifestAsync),
                 Case("Convert", "The converter keeps a schema name, every verdict and the reader's name", ConvertAsync),
                 Case("ConvertPlain", "Without options a conversion declares what the manifest names", ConvertPlainAsync),
+                Case("OutputOnly", "Output is graded without a workspace, with the same result", OutputOnlyAsync),
+                Case("OutputNeedsWorkspace", "A task whose grader reads files is couldNotRun without a workspace", OutputNeedsWorkspaceAsync),
+                Case("Describe", "A prompt is built without writing a file, the same as when preparing", DescribeAsync),
                 Case("Setters", "Setters check their values", SettersAsync)
             });
         }
@@ -347,6 +351,63 @@ namespace Test.Shared.Packs
                 PackConversionResult r = await ConvertAsync(x, Old("").Replace("the-plan", "the plan", StringComparison.Ordinal), null, token).ConfigureAwait(false);
                 CoreAssert.True(r.Problems.Any(p => p.Path == "$.tasks[1].grader.outputSchemaName"), "a name that cannot be registered is a problem");
             }
+        }
+
+        private static async Task OutputOnlyAsync(CancellationToken token)
+        {
+            TaskPackEvaluator e = new TaskPackEvaluator { Judge = new CountingJudge() };
+            foreach (string task in new[] { "review", "plan" }) PackAssert.Outcome(TaskOutcomeEnum.CouldNotRun, await e.GradeOutputAsync(Pack(), task, "PLAN", token).ConfigureAwait(false));
+            e.RegisterVerdictReader("signal", new SignalReader());
+            e.RegisterOutputSchema("plan", new PlanSchema());
+            foreach (string task in new[] { "review", "plan" })
+            {
+                foreach (string? output in new string?[] { "PLAN a", "## Findings\n1. off by one\n2. odd\n@@ fail", "## Findings\n1. off by one\n@@ fail", "", null })
+                {
+                    TaskResult alone = await e.GradeOutputAsync(Pack(), task, output, token).ConfigureAwait(false);
+                    TaskResult with = await GradeAsync(e, Pack(), task, output!, token).ConfigureAwait(false);
+                    alone.GradingMs = with.GradingMs = 0;
+                    CoreAssert.Equal(JsonSerializer.Serialize(with, PackJsonContext.Default.TaskResult), JsonSerializer.Serialize(alone, PackJsonContext.Default.TaskResult), task + " " + output);
+                }
+            }
+            using (CancellationTokenSource stop = new CancellationTokenSource())
+            {
+                await stop.CancelAsync().ConfigureAwait(false);
+                await PackAssert.ThrowsAsync<OperationCanceledException>(() => e.GradeOutputAsync(Pack(), "plan", "x", stop.Token), "canceled").ConfigureAwait(false);
+            }
+            await PackAssert.ThrowsAsync<ArgumentNullException>(() => e.GradeOutputAsync(null!, "plan", "x", token), "null pack").ConfigureAwait(false);
+            await PackAssert.ThrowsAsync<WaffleConfigurationException>(() => e.GradeOutputAsync(Pack(), "none", "x", token), "no such task").ConfigureAwait(false);
+        }
+
+        private static async Task OutputNeedsWorkspaceAsync(CancellationToken token)
+        {
+            TaskPack pack = new PackBuilder().Add("r.md", "x").Task("a", "{'type':'command','commands':[{'executable':'x'}]}").Task("b", "{'type':'mutation','commands':[{'executable':'x'}],'mutants':[{'id':'m','file':'value.txt','find':'old','replace':'n'}]}")
+                .Task("c", "{'type':'byteComparison','files':[{'path':'value.txt','expected':'fixture/value.txt'}]}").Task("d", "{'type':'rubric','rubric':'r.md'}").Task("e", "{'type':'seededSet','seeded':[{'id':'s','keywords':['k']}]}").Valid();
+            CoreAssert.Equal("a,b,c", String.Join(",", pack.Manifest.Tasks.Where(t => t.NeedsWorkspace).Select(t => t.Id)), "tasks that need one");
+            foreach (PackTask task in pack.Manifest.Tasks.Where(t => t.NeedsWorkspace))
+            {
+                TaskResult r = await new TaskPackEvaluator().GradeOutputAsync(pack, task.Id, "done", token).ConfigureAwait(false);
+                PackAssert.Outcome(TaskOutcomeEnum.CouldNotRun, r);
+                CoreAssert.True(r.Score == null && r.Summary == "needs a workspace" && r.Output == "done", task.Id);
+            }
+        }
+
+        private static string Text(PreparedTask t)
+        {
+            return String.Join("|", t.Pack, t.Task, t.ContentHash, t.System, t.Prompt, String.Join(",", t.Labels), t.TimeoutSeconds, t.Problem);
+        }
+
+        private static async Task DescribeAsync(CancellationToken token)
+        {
+            TaskPack pack = new PackBuilder().Add("notes.md", "Read me.").Task("t", "{'type':'command','commands':[{'executable':'x'}]}", ",'system':'Be brief.','attachments':['notes.md'],'labels':{'role':'coder'},'timeoutSeconds':9").Valid();
+            PreparedTask d = new TaskPackEvaluator().DescribeTask(pack, "t");
+            CoreAssert.True(d.Prompt.Contains("Do t.", StringComparison.Ordinal) && d.Prompt.Contains("Read me.", StringComparison.Ordinal), d.Prompt);
+            CoreAssert.Equal("Be brief.,coder,9,small,t," + pack.ContentHash, d.System + "," + d.Labels["role"] + "," + d.TimeoutSeconds + "," + d.Pack + "," + d.Task + "," + d.ContentHash, "fields");
+            CoreAssert.True(!d.ToolchainChecked && d.Problem == null, "nothing was checked");
+            IWorkspace w = await PackAssert.NewAsync(token).ConfigureAwait(false);
+            await using (w.ConfigureAwait(false)) CoreAssert.Equal(Text(await new TaskPackEvaluator().PrepareTaskAsync(pack, "t", w, token).ConfigureAwait(false)), Text(d), "the same as prepared");
+            PackAssert.Contains(new TaskPackEvaluator().DescribeTask(Pack(), "plan").Problem, "'plan' is not registered", "problem");
+            CoreAssert.Throws<ArgumentNullException>(() => new TaskPackEvaluator().DescribeTask(null!, "t"), "null pack");
+            CoreAssert.Throws<WaffleConfigurationException>(() => new TaskPackEvaluator().DescribeTask(pack, "none"), "no such task");
         }
 
         private static Task SettersAsync(CancellationToken token)
