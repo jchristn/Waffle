@@ -19,6 +19,11 @@ namespace Test.Shared
             {
                 RunnerProtocolTests.Suite(),
                 RunnerSpoolTests.Suite(),
+                RunnerLinkTests.Suite(),
+                RunnerPolicyTests.Suite(),
+                RunnerEnrollmentTests.Suite(),
+                RunnerServiceTests.Suite(),
+                RunnerExecutionTests.Suite(),
                 RunnerAgentTests.Suite()
             };
         }

@@ -14,6 +14,7 @@ namespace Test.Shared.Core
     public static class SourceGuardTests
     {
         private const string _Suite = "SourceGuards";
+        private static readonly string[] _Libraries = new string[] { "Waffle", "Waffle.Runner" };
 
         /// <summary>
         /// The suite.
@@ -31,9 +32,9 @@ namespace Test.Shared.Core
                     Scan(root!, "*.cs", (file, line, text) => v.IsMatch(StripStrings(text)) ? "var" : null);
                     return Task.CompletedTask;
                 }, null, skip),
-                new TestCaseDescriptor(_Suite, "NoConsoleInLibrary", "No Console calls in src/Waffle", ct =>
+                new TestCaseDescriptor(_Suite, "NoConsoleInLibrary", "No Console calls in the libraries", ct =>
                 {
-                    Scan(Path.Combine(root!, "src", "Waffle"), "*.cs", (file, line, text) => text.Contains("Console.", StringComparison.Ordinal) && !text.TrimStart().StartsWith("///", StringComparison.Ordinal) ? "Console" : null);
+                    foreach (string library in _Libraries) Scan(Path.Combine(root!, "src", library), "*.cs", (file, line, text) => text.Contains("Console.", StringComparison.Ordinal) && !text.TrimStart().StartsWith("///", StringComparison.Ordinal) ? "Console" : null);
                     return Task.CompletedTask;
                 }, null, skip),
                 new TestCaseDescriptor(_Suite, "NoEmDash", "No U+2014 in any tracked text file", ct =>
@@ -72,9 +73,9 @@ namespace Test.Shared.Core
                     if (bad.Count > 0) throw new InvalidOperationException("Usings outside the namespace: " + String.Join(", ", bad.Take(20)));
                     return Task.CompletedTask;
                 }, null, skip),
-                new TestCaseDescriptor(_Suite, "GuardedProperties", "Every property in src/Waffle checks for null and range", ct =>
+                new TestCaseDescriptor(_Suite, "GuardedProperties", "Every property in the libraries checks for null and range", ct =>
                 {
-                    List<string> found = UnguardedProperties(Path.Combine(root!, "src", "Waffle")).OrderBy(f => f, StringComparer.Ordinal).ToList();
+                    List<string> found = _Libraries.SelectMany(l => UnguardedProperties(Path.Combine(root!, "src", l)).Select(f => l + "/" + f)).OrderBy(f => f, StringComparer.Ordinal).ToList();
                     if (found.Count > 0) throw new InvalidOperationException("Use a backing field with a null, range or clamp check (Guard): " + String.Join(", ", found.Take(20)));
                     return Task.CompletedTask;
                 }, null, skip),

@@ -22,6 +22,7 @@ namespace Waffle.Runner.Agent
         private RunnerRunStateEnum _State = RunnerRunStateEnum.Accepted;
         private RunnerStopReasonEnum _Stop = RunnerStopReasonEnum.None;
         private CancellationTokenSource? _Cancel = null;
+        private volatile Task _Work = Task.CompletedTask;
         private bool _Ending = false;
         private long _Sent = 0;
         private long _SentChars = 0;
@@ -36,7 +37,11 @@ namespace Waffle.Runner.Agent
 
         internal RunnerPauseGate Gate { get; } = new RunnerPauseGate();
 
-        internal Task Work { get; set; } = Task.CompletedTask;
+        internal Task Work
+        {
+            get { return _Work; }
+            set { _Work = RunnerGuard.NotNull(value); }
+        }
 
         internal string RunId
         {
