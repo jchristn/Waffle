@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0",
+  "name": "standard",
+  "description": "The usual run: at least 60 cases per dimension, three trials each. The same as --depth standard.",
+  "defaults": { "trials": 3 },
+  "steps": {
+    "behavior": { "minCases": 60, "minCasesPerSubDimension": 0 }
+  }
+}

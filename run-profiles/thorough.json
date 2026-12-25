@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0",
+  "name": "thorough",
+  "description": "For decisions: at least 120 cases per dimension and 30 per sub-dimension, five trials each. The same as --depth thorough.",
+  "defaults": { "trials": 5 },
+  "steps": {
+    "behavior": { "minCases": 120, "minCasesPerSubDimension": 30 }
+  }
+}
