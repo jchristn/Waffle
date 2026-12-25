@@ -1,5 +1,6 @@
 namespace Waffle.Runner.Execution
 {
+    using Waffle.Packs;
     using Waffle.Reporting;
     using Waffle.Runner.Protocol;
 
@@ -39,5 +40,10 @@ namespace Waffle.Runner.Execution
         /// The report, whole or partial, or null.
         /// </summary>
         public EvaluationReport? Report { get; set; }
+
+        /// <summary>
+        /// The results of task packs, or null.
+        /// </summary>
+        public PackEvaluation? Packs { get; set; }
     }
 }

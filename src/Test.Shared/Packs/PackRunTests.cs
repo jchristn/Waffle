@@ -12,6 +12,7 @@ namespace Test.Shared.Packs
     using Touchstone.Core;
     using Waffle.Configuration;
     using Waffle.Exceptions;
+    using Waffle.Hosting;
     using Waffle.Packs;
     using Waffle.Subjects;
     using Waffle.Workspaces;
@@ -53,6 +54,9 @@ namespace Test.Shared.Packs
                 new TestCaseDescriptor(_Suite, "NotGraded", "Trials without a verdict stay out of the pass rate", NotGradedAsync),
                 new TestCaseDescriptor(_Suite, "UnexpectedError", "A bug in a subject surfaces and leaves no workspace", UnexpectedAsync),
                 new TestCaseDescriptor(_Suite, "Json", "Results are written as camelCase JSON", JsonAsync),
+                new TestCaseDescriptor(_Suite, "Finished", "Finished trials are taken over, count toward limits and are not run again", FinishedAsync),
+                new TestCaseDescriptor(_Suite, "LimiterWait", "Waiting for the shared limiter does not count toward a trial's time and takes one place", LimiterWaitAsync),
+                new TestCaseDescriptor(_Suite, "Observer", "The process observer hears about commands in a workspace", ObserverAsync),
                 new TestCaseDescriptor(_Suite, "BadRequests", "Duplicate, invalid and unknown packs and tasks are refused", BadRequestsAsync)
             });
         }
@@ -73,6 +77,85 @@ namespace Test.Shared.Packs
             s.Trials ??= 1;
             s.RetryBaseDelayMs ??= 1;
             return new PackEvaluationRequest { Packs = packs.ToList(), Settings = s };
+        }
+
+        private static async Task FinishedAsync(CancellationToken ct)
+        {
+            TaskPack pack = Tasks("a", "b").Load();
+            List<TaskResult> seen = new List<TaskResult>();
+            FakeAgent first = new FakeAgent(async (r, n, t) =>
+            {
+                if (n % 2 == 0) await SolveAsync(r).ConfigureAwait(false);
+                return "";
+            }) { Usage = new TokenUsage { InputTokens = 100, OutputTokens = 10 } };
+            PackEvaluationRequest request = Request(new RunSettings { Trials = 2, Concurrency = 1 }, pack);
+            PackEvaluation whole = await new TaskPackEvaluator().EvaluatePacksAsync(request, first, ct).ConfigureAwait(false);
+            seen.AddRange(whole.Packs[0].Tasks.SelectMany(t => t.Trials));
+            CoreAssert.Equal(4, seen.Count, "four trials");
+
+            FakeAgent second = new FakeAgent((r, n, t) => Task.FromResult("")) { Usage = new TokenUsage { InputTokens = 100, OutputTokens = 10 } };
+            request.Finished = seen.Where(r => r.Task == "a").Append(new TaskResult { Pack = pack.Id, Task = "gone", Trial = 0 }).Append(new TaskResult { Pack = pack.Id, Task = "a", Trial = 40 }).ToList();
+            List<TaskResult> reported = new List<TaskResult>();
+            request.Progress = new ListProgress(reported);
+            PackEvaluation resumed = await new TaskPackEvaluator().EvaluatePacksAsync(request, second, ct).ConfigureAwait(false);
+            CoreAssert.Equal(2, second.Calls, "only b runs");
+            CoreAssert.Equal("b,b", String.Join(",", reported.Select(r => r.Task)), "only new trials are reported");
+            CoreAssert.Equal("4 True 440 4", resumed.PlannedTrials + " " + resumed.Complete + " " + (resumed.InputTokens + resumed.OutputTokens) + " " + resumed.Requests, "totals");
+            CoreAssert.True(ReferenceEquals(resumed.Packs[0].Tasks[0].Trials[0], seen.First(r => r.Task == "a")), "the old result is used");
+
+            request.Settings!.Limits = new RunLimits { MaxTokens = 200 };
+            FakeAgent none = new FakeAgent((r, n, t) => Task.FromResult(""));
+            PackEvaluation spent = await new TaskPackEvaluator().EvaluatePacksAsync(request, none, ct).ConfigureAwait(false);
+            CoreAssert.Equal("0 False", none.Calls + " " + spent.Complete, "tokens from before count toward the limit");
+            CoreAssert.Throws<ArgumentNullException>(() => request.Finished = null!, "null");
+            CoreAssert.Throws<ArgumentException>(() => request.Finished = new List<TaskResult> { null! }, "a null item");
+        }
+
+        private static async Task LimiterWaitAsync(CancellationToken ct)
+        {
+            TaskPack pack = Tasks("a").Load();
+            HostConcurrencyLimiter limiter = new HostConcurrencyLimiter(1, 1);
+            IDisposable held = await limiter.AcquireAsync(new ConcurrencyRequest { Host = "x" }, ct).ConfigureAwait(false);
+            FakeAgent agent = new FakeAgent(async (r, n, t) =>
+            {
+                await SolveAsync(r).ConfigureAwait(false);
+                return "";
+            });
+            PackEvaluationRequest request = Request(new RunSettings { TrialTimeoutSeconds = 1 }, pack);
+            request.Limiter = limiter;
+            Task<PackEvaluation> run = new TaskPackEvaluator().EvaluatePacksAsync(request, agent, ct);
+            await Task.Delay(1500, ct).ConfigureAwait(false);
+            CoreAssert.Equal(0, agent.Calls, "the subject waits for a place");
+            held.Dispose();
+            PackEvaluation result = await run.ConfigureAwait(false);
+            CoreAssert.Equal(1, result.Packs[0].Passed, "passed after the wait");
+            using (await limiter.AcquireAsync(new ConcurrencyRequest { Host = "x" }, ct).WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false))
+            {
+                // The place was given back.
+            }
+        }
+
+        private static async Task ObserverAsync(CancellationToken ct)
+        {
+            CountingObserver observer = new CountingObserver();
+            IProcessObserver? before = ProcessRunner.Observer;
+            ProcessRunner.Observer = observer;
+            try
+            {
+                IWorkspace workspace = await new LocalWorkspaceProvider().CreateAsync("observer", ct).ConfigureAwait(false);
+                await using (workspace.ConfigureAwait(false))
+                {
+                    WorkspaceCommandResult done = await workspace.RunAsync(new WorkspaceCommand("dotnet", new string[] { "--version" }), ct).ConfigureAwait(false);
+                    CoreAssert.True(done.Started && done.ExitCode == 0, done.StandardError);
+                    CoreAssert.Equal("1 1", observer.StartedCount + " " + observer.EndedCount, "started and ended");
+                    await workspace.RunAsync(new WorkspaceCommand("no-such-program-here", null), ct).ConfigureAwait(false);
+                    CoreAssert.Equal("1 1", observer.StartedCount + " " + observer.EndedCount, "a command that never started");
+                }
+            }
+            finally
+            {
+                ProcessRunner.Observer = before;
+            }
         }
 
         private static Task SolveAsync(EpisodeRequest request)

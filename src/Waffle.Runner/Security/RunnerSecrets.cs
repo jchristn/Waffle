@@ -19,6 +19,11 @@ namespace Waffle.Runner.Security
         /// </summary>
         public const string Mask = "***";
 
+        private static readonly HashSet<string> _Fixed = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "type", "correlationId", "traceParent", "runId", "runnerId", "deliveryId", "code", "state", "outcome", "protocolVersion", "capabilities", "telemetryLevel"
+        };
+
         private readonly object _Lock = new object();
         private volatile string[] _Values = Array.Empty<string>();
 
@@ -50,6 +55,19 @@ namespace Waffle.Runner.Security
         }
 
         /// <summary>
+        /// Remove known secrets from the texts of a protocol message. Its field names, ids, codes and states stay, because the
+        /// server could otherwise make its messages unreadable with a secret that equals one of them.
+        /// </summary>
+        /// <param name="json">Message as JSON. Not null.</param>
+        /// <returns>The message without secrets.</returns>
+        /// <exception cref="ArgumentNullException">Json is null.</exception>
+        /// <exception cref="JsonException">Json is not valid.</exception>
+        public string ScrubMessage(string json)
+        {
+            return Scrub(json, true);
+        }
+
+        /// <summary>
         /// Remove known secrets from the names and text values of a JSON document. The result is valid JSON.
         /// </summary>
         /// <param name="json">Valid JSON. Not null.</param>
@@ -57,6 +75,11 @@ namespace Waffle.Runner.Security
         /// <exception cref="ArgumentNullException">Json is null.</exception>
         /// <exception cref="JsonException">The text is not valid JSON.</exception>
         public string ScrubJson(string json)
+        {
+            return Scrub(json, false);
+        }
+
+        private string Scrub(string json, bool message)
         {
             ArgumentNullException.ThrowIfNull(json);
             string[] values = _Values;
@@ -66,22 +89,22 @@ namespace Waffle.Runner.Security
             if (!escaped && !values.Any(v => json.Contains(v, StringComparison.Ordinal))) return json;
             JsonNode? node = JsonNode.Parse(json, null, new JsonDocumentOptions { MaxDepth = 256 });
             bool changed = false;
-            node = Walk(node, ref changed);
+            node = Walk(node, message, ref changed);
             if (!changed) return json;
             return node == null ? "null" : node.ToJsonString();
         }
 
-        private JsonNode? Walk(JsonNode? node, ref bool changed)
+        private JsonNode? Walk(JsonNode? node, bool message, ref bool changed)
         {
             if (node is JsonObject obj)
             {
                 JsonObject copy = new JsonObject();
                 foreach (KeyValuePair<string, JsonNode?> p in obj.ToList())
                 {
-                    string name = Scrub(p.Key);
+                    string name = message ? p.Key : Scrub(p.Key);
                     if (!String.Equals(name, p.Key, StringComparison.Ordinal)) changed = true;
                     obj.Remove(p.Key);
-                    copy[name] = Walk(p.Value, ref changed);
+                    copy[name] = message && _Fixed.Contains(p.Key) ? p.Value : Walk(p.Value, message, ref changed);
                 }
                 return copy;
             }
@@ -91,7 +114,7 @@ namespace Waffle.Runner.Security
                 {
                     JsonNode? item = array[i];
                     array[i] = null;
-                    array[i] = Walk(item, ref changed);
+                    array[i] = Walk(item, message, ref changed);
                 }
                 return array;
             }

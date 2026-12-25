@@ -196,9 +196,12 @@ namespace Test.Shared.Runner
         /// <returns>Task.</returns>
         public async Task CrashAsync()
         {
+            // Messages that the copy lacks must not arrive: a real process writes each one to disk before it sends it.
+            Server.Stop();
             string copy = TempFolder();
             foreach (string folder in Directory.EnumerateDirectories(Folder, "*", SearchOption.AllDirectories)) Directory.CreateDirectory(Path.Combine(copy, Path.GetRelativePath(Folder, folder)));
-            foreach (string file in Directory.EnumerateFiles(Folder, "*", SearchOption.AllDirectories))
+            // The keys of the spool last, because they are written before their messages.
+            foreach (string file in Directory.EnumerateFiles(Folder, "*", SearchOption.AllDirectories).OrderBy(n => Path.GetFileName(n) == "keys" ? 1 : 0).ToList())
             {
                 if (file.EndsWith(".lock", StringComparison.Ordinal) || file.EndsWith(".tmp", StringComparison.Ordinal)) continue;
                 string target = Path.Combine(copy, Path.GetRelativePath(Folder, file));
@@ -209,6 +212,7 @@ namespace Test.Shared.Runner
             await StopAsync().ConfigureAwait(false);
             Directory.Delete(Folder, true);
             Folder = copy;
+            Server.Start();
         }
 
         /// <summary>

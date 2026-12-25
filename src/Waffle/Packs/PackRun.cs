@@ -51,6 +51,7 @@ namespace Waffle.Packs
                 if (step.Limits?.MaxCostUsd != null && _Request.Pricing == null) _Result.Warnings.Add("limits.maxCostUsd has no effect without prices");
                 _MaxRequests = step.Limits?.MaxRequests ?? Int64.MaxValue;
                 _Result.PlannedTrials = units.Sum(u => u.Results.Length);
+                Restore(units);
 
                 int seconds = Math.Min(step.StepTimeoutSeconds ?? Int32.MaxValue, step.RunTimeoutSeconds ?? Int32.MaxValue);
                 using (CancellationTokenSource deadline = new CancellationTokenSource())
@@ -58,13 +59,14 @@ namespace Waffle.Packs
                 {
                     if (seconds < Int32.MaxValue) deadline.CancelAfter(TimeSpan.FromSeconds(seconds));
                     int rounds = units.Count < 1 ? 0 : units.Max(u => u.Results.Length);
+                    bool pending = !IsStopped() && units.Any(u => u.Results.Any(r => r == null));
                     try
                     {
-                        using (IDisposable? lease = rounds > 0 && _Request.LimiterScope == LimiterScopeEnum.Run ? await LeaseAsync(LimiterScopeEnum.Run, _Request.Labels, run.Token).ConfigureAwait(false) : null)
+                        using (IDisposable? lease = pending && _Request.LimiterScope == LimiterScopeEnum.Run ? await LeaseAsync(LimiterScopeEnum.Run, _Request.Labels, run.Token).ConfigureAwait(false) : null)
                         {
                             List<Task> trials = new List<Task>();
                             for (int trial = 0; trial < rounds; trial++)
-                                foreach (PackRunUnit unit in units) if (trial < unit.Results.Length) trials.Add(TrialAsync(unit, trial, deadline.Token, run.Token, token));
+                                foreach (PackRunUnit unit in units) if (trial < unit.Results.Length && unit.Results[trial] == null) trials.Add(TrialAsync(unit, trial, deadline.Token, run.Token, token));
                             await Task.WhenAll(trials).ConfigureAwait(false);
                         }
                     }
@@ -85,6 +87,18 @@ namespace Waffle.Packs
             finally
             {
                 foreach (IDisposable d in _Owned) d.Dispose();
+            }
+        }
+
+        private void Restore(List<PackRunUnit> units)
+        {
+            foreach (TaskResult done in _Request.Finished)
+            {
+                PackRunUnit? unit = units.Find(u => u.Pack.Id == done.Pack && u.Task.Id == done.Task);
+                if (unit == null || done.Trial >= unit.Results.Length || unit.Results[done.Trial] != null) continue;
+                unit.Results[done.Trial] = done;
+                _Requests += done.Attempts;
+                if (_Budget.Add(done.InputTokens, done.OutputTokens)) Stop("the token or cost limit was reached");
             }
         }
 
@@ -215,11 +229,13 @@ namespace Waffle.Packs
         private async Task<TaskResult?> AttemptsAsync(PackRunUnit unit, CancellationToken run)
         {
             TaskResult usage = new TaskResult();
-            using (CancellationTokenSource trialTime = new CancellationTokenSource())
+            using (TrialClock clock = new TrialClock(unit.TimeoutSeconds))
             {
                 int attempt = 0;
                 while (true)
                 {
+                    // Waiting for a workspace, the rate limit or a place is not the subject's doing.
+                    clock.Pause();
                     // A new workspace each time: a failed attempt may have left half of its work behind.
                     IWorkspace workspace;
                     try
@@ -257,10 +273,10 @@ namespace Waffle.Packs
                             {
                                 if (room == null) return null;
                                 usage.Attempts++;
-                                // The clock starts with the first attempt, after the waits for a place and for the rate limit.
-                                if (usage.Attempts == 1) trialTime.CancelAfter(TimeSpan.FromSeconds(unit.TimeoutSeconds));
+                                // Waiting for a place and for the rate limit is not the subject's time.
+                                clock.Resume();
                                 watch.Start();
-                                episode = await EpisodeAsync(unit, prepared, workspace, trialTime.Token, run).ConfigureAwait(false);
+                                episode = await EpisodeAsync(unit, prepared, workspace, clock.Token, run).ConfigureAwait(false);
                                 usage.SubjectMs += watch.ElapsedMilliseconds;
                                 Count(usage, prepared, episode, room);
                             }
@@ -290,7 +306,7 @@ namespace Waffle.Packs
                             attempt++;
                         }
                     }
-                    using (CancellationTokenSource both = CancellationTokenSource.CreateLinkedTokenSource(run, trialTime.Token))
+                    using (CancellationTokenSource both = CancellationTokenSource.CreateLinkedTokenSource(run, clock.Token))
                     {
                         try
                         {
@@ -316,7 +332,7 @@ namespace Waffle.Packs
         private async Task<IDisposable?> LeaseAsync(LimiterScopeEnum scope, IReadOnlyDictionary<string, string> labels, CancellationToken run)
         {
             if (_Request.Limiter == null) return null;
-            string host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Harness ?? "subject");
+            string host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Harness ?? _Subject.Info.Command ?? "subject");
             return await _Request.Limiter.AcquireAsync(new ConcurrencyRequest { Host = host, RunId = _Request.RunId, Scope = scope, Labels = labels }, run).ConfigureAwait(false);
         }
 

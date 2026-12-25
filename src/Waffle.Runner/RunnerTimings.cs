@@ -22,6 +22,7 @@ namespace Waffle.Runner
         private TimeSpan _CloseTimeout = TimeSpan.FromSeconds(5);
         private TimeSpan _BatchInterval = TimeSpan.FromSeconds(1);
         private TimeSpan _TestTimeout = TimeSpan.FromSeconds(60);
+        private TimeSpan _PackValidateTimeout = TimeSpan.FromMinutes(15);
         private TimeSpan _MinuteLength = TimeSpan.FromMinutes(1);
         private TimeSpan _StopTimeout = TimeSpan.FromSeconds(30);
 
@@ -126,13 +127,23 @@ namespace Waffle.Runner
         }
 
         /// <summary>
-        /// Limit of a subject test, model list or pack validation.
+        /// Limit of a subject test or model list.
         /// Default 60 seconds, minimum 1 millisecond, maximum 1 day.
         /// </summary>
         public TimeSpan TestTimeout
         {
             get { return _TestTimeout; }
             set { _TestTimeout = RunnerGuard.Range(value, _Min, _Max); }
+        }
+
+        /// <summary>
+        /// Limit of a pack validation, which runs the commands of the pack.
+        /// Default 15 minutes, minimum 1 millisecond, maximum 1 day.
+        /// </summary>
+        public TimeSpan PackValidateTimeout
+        {
+            get { return _PackValidateTimeout; }
+            set { _PackValidateTimeout = RunnerGuard.Range(value, _Min, _Max); }
         }
 
         /// <summary>

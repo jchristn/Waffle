@@ -15,6 +15,7 @@ namespace Waffle.Subjects
         private int? _AttemptTimeoutSeconds = null;
         private int? _FirstOutputTimeoutSeconds = null;
         private int? _IdleTimeoutSeconds = null;
+        private string? _WorkingDirectory = null;
 
         /// <summary>
         /// System prompt, or null.
@@ -94,5 +95,16 @@ namespace Waffle.Subjects
         /// Whether to keep request and response bodies in SubjectResponse.Exchange.
         /// </summary>
         public bool CaptureContent { get; set; } = false;
+
+        /// <summary>
+        /// Folder that a subject which starts a process runs it in, or null (the default) for the current folder. Other
+        /// subjects ignore it. Not empty when given.
+        /// </summary>
+        /// <exception cref="System.ArgumentException">Empty.</exception>
+        public string? WorkingDirectory
+        {
+            get { return _WorkingDirectory; }
+            set { _WorkingDirectory = value == null ? null : Guard.NotBlank(value); }
+        }
     }
 }
