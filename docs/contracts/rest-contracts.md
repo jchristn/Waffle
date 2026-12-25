@@ -773,6 +773,7 @@ One evaluation, started here or imported.
 | `droppedRecords` | integer | no | Telemetry records lost. |
 | `complete` | boolean | no | Whether every planned trial ran. |
 | `incompleteReason` | string | yes | Why it is incomplete. |
+| `trialsToRepeat` | integer | yes | Only in the answer to `resume`: errored trials that run again, because errors had ended the run. 0 when none do. 0 to 2147483647. |
 | `errorCode` | string | yes | Stable code when it failed. |
 | `errorMessage` | string | yes | Message when it failed. |
 | `warnings` | string[] | no | Warnings, at most 200. |

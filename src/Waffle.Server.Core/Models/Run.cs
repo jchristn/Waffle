@@ -41,6 +41,7 @@ namespace Waffle.Server.Core.Models
         private decimal? _MaxCostUsd = null;
         private long? _MaxRequests = null;
         private long _DroppedRecords = 0;
+        private int? _TrialsToRepeat = null;
         private List<string> _Warnings = new List<string>();
         private List<string> _Strengths = new List<string>();
         private List<string> _Weaknesses = new List<string>();
@@ -475,6 +476,15 @@ namespace Waffle.Server.Core.Models
         /// Why it is incomplete.
         /// </summary>
         public string? IncompleteReason { get; set; }
+
+        /// <summary>
+        /// Only in the answer to <c>resume</c>: errored trials that run again, because errors had ended the run. 0 when none do. Minimum 0, maximum 2147483647.
+        /// </summary>
+        public int? TrialsToRepeat
+        {
+            get { return _TrialsToRepeat; }
+            set { _TrialsToRepeat = Require.Range(value, 0, 2147483647); }
+        }
 
         /// <summary>
         /// Stable code when it failed.
