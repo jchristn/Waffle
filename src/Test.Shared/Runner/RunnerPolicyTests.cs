@@ -9,11 +9,13 @@ namespace Test.Shared.Runner
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
+    using Test.Shared.Packs;
     using Touchstone.Core;
     using Waffle.Exceptions;
     using Waffle.Runner.Execution;
     using Waffle.Runner.Link;
     using Waffle.Runner.Logging;
+    using Waffle.Packs;
     using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
@@ -41,7 +43,7 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "Harness", "A harness uses the local program and arguments only", HarnessAsync),
                 new TestCaseDescriptor(_Suite, "Command", "A command uses the local definition only", CommandAsync),
                 new TestCaseDescriptor(_Suite, "Limits", "Limits are the smaller of both sides", LimitsAsync),
-                new TestCaseDescriptor(_Suite, "PackHash", "The hash of a pack follows names and content, and links are refused", PackHashAsync),
+                new TestCaseDescriptor(_Suite, "PackHash", "A pack is identified by the hash of the library, and a changed one is refused", PackHashAsync),
                 new TestCaseDescriptor(_Suite, "KeysFile", "keys.env is read only when it is private", KeysFileAsync),
                 new TestCaseDescriptor(_Suite, "Secrets", "Secrets are removed from text and JSON in every spelling", SecretsAsync),
                 new TestCaseDescriptor(_Suite, "Addresses", "Server addresses need TLS except on loopback", AddressesAsync),
@@ -67,18 +69,17 @@ namespace Test.Shared.Runner
             return checker.Resolve(subject).Decision.Code ?? "allowed";
         }
 
-        private static Task DefaultsAsync(CancellationToken ct)
+        private static async Task DefaultsAsync(CancellationToken ct)
         {
             RunnerPolicyChecker c = Checker();
             CoreAssert.Equal("allowed", Code(c, Api("http://10.0.0.5:8080/v1")), "endpoint");
             CoreAssert.Equal("harnessNotAllowed", Code(c, new RunnerSubject { Access = RunnerAccessEnum.Harness, Harness = "claude-code", Model = "m" }), "harness");
             CoreAssert.Equal("commandNotAllowed", Code(c, new RunnerSubject { Access = RunnerAccessEnum.Command, Command = "sh" }), "command");
-            CoreAssert.Equal("packNotAllowed", c.CheckPack(new RunnerPackRef { Name = "p", Sha256 = new string('0', 64) }).Code, "pack");
-            CoreAssert.Equal("api,judge,suites", String.Join(",", c.Capabilities(new EvaluatorRunnerExecutor().Capabilities).OrderBy(x => x, StringComparer.Ordinal)), "capabilities");
+            CoreAssert.Equal("packNotAllowed", (await c.CheckPackAsync(new RunnerPackRef { Name = "p", Sha256 = new string('0', 64) }, ct).ConfigureAwait(false)).Code, "pack");
+            CoreAssert.Equal("api,judge,profiles,resume,suites", String.Join(",", c.Capabilities(new EvaluatorRunnerExecutor().Capabilities).OrderBy(x => x, StringComparer.Ordinal)), "capabilities");
             CoreAssert.Equal("", String.Join(",", Checker(p => p.Endpoints = new List<string>()).Capabilities(new List<string> { "api", "judge" })), "without endpoints");
             RunnerPolicy d = new RunnerPolicy();
             CoreAssert.Equal("1 4 16 1440 10 Full", d.MaxRuns + " " + d.MaxConcurrency + " " + d.MaxRequests + " " + d.MaxRunMinutes + " " + d.MaxAttempts + " " + d.MaxTelemetryLevel, "limits");
-            return Task.CompletedTask;
         }
 
         private static Task FileAsync(CancellationToken ct)
@@ -186,30 +187,28 @@ namespace Test.Shared.Runner
             return Task.CompletedTask;
         }
 
-        private static Task PackHashAsync(CancellationToken ct)
+        private static async Task PackHashAsync(CancellationToken ct)
         {
             string folder = RunnerFixture.TempFolder();
-            CoreAssert.Throws<WaffleConfigurationException>(() => RunnerPackHash.Compute(folder), "an empty folder");
-            CoreAssert.Throws<WaffleConfigurationException>(() => RunnerPackHash.Compute(folder + "-none"), "a missing folder");
-            Directory.CreateDirectory(Path.Combine(folder, "b"));
-            File.WriteAllText(Path.Combine(folder, "b", "x"), "1");
-            File.WriteAllText(Path.Combine(folder, "a"), "2");
-            string first = RunnerPackHash.Compute(folder);
-            CoreAssert.Equal(first, RunnerPackHash.Compute(folder + Path.DirectorySeparatorChar), "stable");
-            HashSet<string> seen = new HashSet<string> { first };
-            File.WriteAllText(Path.Combine(folder, "a"), "3");
-            CoreAssert.True(seen.Add(RunnerPackHash.Compute(folder)), "content");
-            File.Move(Path.Combine(folder, "a"), Path.Combine(folder, "c"));
-            CoreAssert.True(seen.Add(RunnerPackHash.Compute(folder)), "name");
-            File.WriteAllText(Path.Combine(folder, "new"), "");
-            CoreAssert.True(seen.Add(RunnerPackHash.Compute(folder)), "an added empty file");
-            if (!OperatingSystem.IsWindows())
+            PackBuilder builder = new PackBuilder().Task("t", "{'type':'command','commands':[{'executable':'x'}]}");
+            RunnerPackRule rule = new RunnerPackRule { Name = "p", Path = folder, Sha256 = builder.Save(folder) };
+            TaskPack loaded = await RunnerPackFiles.LoadApprovedAsync(rule, ct).ConfigureAwait(false);
+            CoreAssert.Equal((await TaskPackLoader.LoadAsync(folder, ct).ConfigureAwait(false)).ContentHash, "sha256:" + RunnerPackFiles.Sha256(loaded), "the hash of the library");
+            RunnerPackRef wanted = new RunnerPackRef { Name = "p", Sha256 = rule.Sha256 };
+            RunnerPolicyChecker checker = Checker(p => p.Packs = new List<RunnerPackRule> { rule });
+            CoreAssert.True((await checker.CheckPackAsync(wanted, ct).ConfigureAwait(false)).Allowed, "as approved");
+            foreach (string change in new string[] { "fixture/value.txt", "fixture/new.txt", TaskPack.ManifestFileName })
             {
-                File.CreateSymbolicLink(Path.Combine(folder, "link"), "/etc/hosts");
-                CoreAssert.Throws<WaffleConfigurationException>(() => RunnerPackHash.Compute(folder), "a link");
+                string file = Path.Combine(folder, change);
+                string? before = File.Exists(file) ? File.ReadAllText(file) : null;
+                File.WriteAllText(file, before == null ? "x" : before + " ");
+                CoreAssert.Equal(RunnerErrorCodes.PackChanged, (await checker.CheckPackAsync(wanted, ct).ConfigureAwait(false)).Code, change);
+                if (before == null) File.Delete(file);
+                else File.WriteAllText(file, before);
             }
+            CoreAssert.True((await checker.CheckPackAsync(wanted, ct).ConfigureAwait(false)).Allowed, "changed back");
             Directory.Delete(folder, true);
-            return Task.CompletedTask;
+            CoreAssert.Equal(RunnerErrorCodes.PackChanged, (await checker.CheckPackAsync(wanted, ct).ConfigureAwait(false)).Code, "the folder is gone");
         }
 
         private static Task KeysFileAsync(CancellationToken ct)

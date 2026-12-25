@@ -107,6 +107,12 @@ namespace Waffle.Runner.Protocol
         public bool HasReport { get; set; } = false;
 
         /// <summary>
+        /// Whether a packs record was sent in this attempt.
+        /// Default false.
+        /// </summary>
+        public bool HasPacks { get; set; } = false;
+
+        /// <summary>
         /// Whether every record was sent whole.
         /// Default true.
         /// </summary>

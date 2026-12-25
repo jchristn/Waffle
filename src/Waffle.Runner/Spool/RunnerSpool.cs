@@ -19,6 +19,7 @@ namespace Waffle.Runner.Spool
     {
         private const string _Prefix = "spool-";
         private const string _Suffix = ".log";
+        private const string _KeysFile = "keys";
         private readonly object _Lock = new object();
         private readonly string _Folder;
         private readonly string _RunId;
@@ -28,6 +29,8 @@ namespace Waffle.Runner.Spool
         private readonly long _SegmentBytes;
         private readonly SortedDictionary<long, RunnerSpoolEntry> _Entries = new SortedDictionary<long, RunnerSpoolEntry>();
         private readonly SortedDictionary<long, long> _Segments = new SortedDictionary<long, long>();
+        private readonly HashSet<string> _Keys = new HashSet<string>(StringComparer.Ordinal);
+        private long _KeyedUpTo = 0;
         private FileStream? _Active = null;
         private long _ActiveFirst = 1;
         private long _Last = 0;
@@ -93,8 +96,20 @@ namespace Waffle.Runner.Spool
         }
 
         /// <summary>
-        /// Number a message and write it. Known secrets are removed first, except from telemetry batches, whose records were
-        /// cleaned when they were made.
+        /// Whether a message with this key was written, in this or an earlier process.
+        /// </summary>
+        /// <param name="key">Key. Not null.</param>
+        /// <returns>True when it was.</returns>
+        /// <exception cref="ArgumentNullException">Key is null.</exception>
+        public bool HasKey(string key)
+        {
+            ArgumentNullException.ThrowIfNull(key);
+            lock (_Lock) return _Keys.Contains(key);
+        }
+
+        /// <summary>
+        /// Number a message and write it. Known secrets are removed from its texts first, except from telemetry batches,
+        /// whose records were cleaned when they were made.
         /// </summary>
         /// <param name="message">Message. Not null. Its run, lease and sequence are set here.</param>
         /// <returns>The sequence.</returns>
@@ -104,17 +119,35 @@ namespace Waffle.Runner.Spool
         /// <exception cref="ObjectDisposedException">The spool is closed.</exception>
         public long Append(RunnerSequencedMessage message)
         {
+            return Append(message, null);
+        }
+
+        /// <summary>
+        /// Number a message and write it, together with keys that HasKey then knows, also after a restart.
+        /// </summary>
+        /// <param name="message">Message, as for the other overload. Not null.</param>
+        /// <param name="keys">Keys of 1 to 64 letters, digits, _ or -, or null.</param>
+        /// <returns>The sequence.</returns>
+        /// <exception cref="ArgumentException">A key is invalid.</exception>
+        /// <exception cref="InvalidOperationException">The run has already ended.</exception>
+        /// <exception cref="IOException">The message could not be written. The spool is unchanged.</exception>
+        /// <exception cref="ObjectDisposedException">The spool is closed.</exception>
+        public long Append(RunnerSequencedMessage message, IReadOnlyCollection<string>? keys)
+        {
             ArgumentNullException.ThrowIfNull(message);
             lock (_Lock)
             {
                 ObjectDisposedException.ThrowIf(_Disposed, this);
                 if (_Ended) throw new InvalidOperationException("Run " + _RunId + " has already ended.");
+                if (keys != null) foreach (string key in keys) RunnerGuard.Id(key, nameof(keys));
                 message.RunId = _RunId;
                 message.LeaseEpoch = _LeaseEpoch;
                 message.Sequence = _Last + 1;
                 message.DeliveryId = DeliveryId(message.Sequence);
+                // The text fields only: names and ids are not secrets, and the message must stay readable. Records were cleaned before.
+                if (message is RunnerRunStateMessage state) state.Message = Clean(state.Message);
+                if (message is RunnerRunCompleted end) end.Reason = Clean(end.Reason);
                 string json = RunnerProtocol.Serialize(message);
-                if (message is not RunnerTelemetryBatch) json = _Secrets.ScrubJson(json);
 
                 if (_Active == null || _Segments[_ActiveFirst] >= _SegmentBytes)
                 {
@@ -126,6 +159,7 @@ namespace Waffle.Runner.Spool
                 long offset = _Segments[_ActiveFirst];
                 try
                 {
+                    WriteKeys(message.Sequence, keys);
                     _Active!.Seek(offset, SeekOrigin.Begin);
                     _Active.Write(line, 0, line.Length);
                     _Active.Flush(true);
@@ -142,6 +176,7 @@ namespace Waffle.Runner.Spool
                 _Last = message.Sequence;
                 _Entries[_Last] = new RunnerSpoolEntry(_Last, SegmentPath(_ActiveFirst), offset + header, line.Length - header - 1, null);
                 _Ended = message is RunnerRunCompleted;
+                if (keys != null) _Keys.UnionWith(keys);
                 return _Last;
             }
         }
@@ -203,6 +238,7 @@ namespace Waffle.Runner.Spool
                     _Last = sequence;
                     _Damaged++;
                     StartSegment(sequence + 1);
+                    ReadKeys(Array.Empty<long>());
                 }
                 Acknowledge(sequence);
             }
@@ -231,6 +267,44 @@ namespace Waffle.Runner.Spool
                 _Active?.Dispose();
                 _Budget.Add(-_Segments.Values.Sum());
             }
+        }
+
+        private string? Clean(string? text)
+        {
+            return text == null ? null : _Secrets.Scrub(text);
+        }
+
+        // Written before the message, with the sequence number the message will have. After a crash the keys count only when
+        // the message was written too, so a key is never known without its record or the other way round.
+        private void WriteKeys(long sequence, IReadOnlyCollection<string>? keys)
+        {
+            // A line without keys takes back the one of a message that was never written.
+            if ((keys == null || keys.Count < 1) && _KeyedUpTo < sequence) return;
+            using (FileStream stream = RunnerFiles.Create(Path.Combine(_Folder, _KeysFile), FileMode.Append))
+            {
+                // Starts a line of its own even when a crash cut off the one before.
+                byte[] line = Encoding.ASCII.GetBytes("\n" + sequence.ToString(CultureInfo.InvariantCulture) + (keys == null ? "" : String.Concat(keys.Select(k => " " + k))) + " .\n");
+                stream.Write(line, 0, line.Length);
+                stream.Flush(true);
+            }
+            _KeyedUpTo = sequence;
+        }
+
+        private void ReadKeys(IReadOnlyCollection<long> lost)
+        {
+            string path = Path.Combine(_Folder, _KeysFile);
+            if (!File.Exists(path)) return;
+            Dictionary<long, string[]> lines = new Dictionary<long, string[]>();
+            foreach (string line in File.ReadAllLines(path))
+            {
+                string[] parts = line.Split(' ');
+                long sequence;
+                if (parts.Length < 2 || parts[parts.Length - 1] != "." || !Int64.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out sequence)) continue;
+                lines[sequence] = parts;
+                _KeyedUpTo = Math.Max(_KeyedUpTo, sequence);
+            }
+            foreach (KeyValuePair<long, string[]> line in lines)
+                if (line.Key <= _Last && !lost.Contains(line.Key)) _Keys.UnionWith(line.Value.Skip(1).Take(line.Value.Length - 2));
         }
 
         private static string Header(long sequence, string json)
@@ -295,10 +369,12 @@ namespace Waffle.Runner.Spool
             // The acknowledgement can be ahead when the disk lost messages that the server has.
             if (_Acknowledged > _Last) Synchronize(_Acknowledged);
 
+            HashSet<long> gone = new HashSet<long>();
             for (long missing = _Acknowledged + 1; missing <= _Last; missing++)
             {
                 if (_Entries.ContainsKey(missing)) continue;
                 _Damaged++;
+                gone.Add(missing);
                 RunnerTelemetryBatch lost = new RunnerTelemetryBatch { RunId = _RunId, LeaseEpoch = _LeaseEpoch, Sequence = missing, DeliveryId = DeliveryId(missing), Lost = true };
                 _Entries[missing] = new RunnerSpoolEntry(missing, null, 0, 0, RunnerProtocol.Serialize(lost));
             }
@@ -307,6 +383,7 @@ namespace Waffle.Runner.Spool
             _Ended = tail != null && RunnerProtocol.Deserialize(tail) is RunnerRunCompleted;
             foreach (long key in _Entries.Keys.TakeWhile(k => k <= _Acknowledged).ToList()) _Entries.Remove(key);
             DeleteDelivered();
+            ReadKeys(gone);
         }
 
         private void ScanSegment(long first)

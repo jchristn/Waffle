@@ -4,6 +4,9 @@ namespace Waffle.Runner.Policy
     using System.Collections.Generic;
     using System.Linq;
     using System.Net;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Runner.Execution;
     using Waffle.Runner.Protocol;
@@ -16,6 +19,12 @@ namespace Waffle.Runner.Policy
     /// </summary>
     public class RunnerPolicyChecker
     {
+        // With these the server could address another site behind an allowed host, or change where a request ends.
+        private static readonly HashSet<string> _Reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Host", "Connection", "Content-Length", "Transfer-Encoding", "TE", "Trailer", "Upgrade", "Keep-Alive", "Expect"
+        };
+
         private readonly RunnerPolicy _Policy;
         private readonly RunnerEnvironment _Environment;
 
@@ -62,14 +71,14 @@ namespace Waffle.Runner.Policy
             ArgumentNullException.ThrowIfNull(offer);
             return new RunnerRunLimits
             {
-                Concurrency = Math.Min(offer.Settings.Concurrency ?? 4, _Policy.MaxConcurrency),
+                Concurrency = Math.Min(Wanted(offer), _Policy.MaxConcurrency),
                 MaxRunMinutes = _Policy.MaxRunMinutes,
                 TelemetryLevel = (RunnerTelemetryLevelEnum)Math.Min((int)offer.TelemetryLevel, (int)_Policy.MaxTelemetryLevel)
             };
         }
 
         /// <summary>
-        /// Check everything an offer asks for.
+        /// Check everything an offer asks for, except whether the approved packs still have the approved content.
         /// </summary>
         /// <param name="offer">Offer. Not null.</param>
         /// <param name="executor">Abilities of the executor. Not null.</param>
@@ -86,11 +95,7 @@ namespace Waffle.Runner.Policy
                 RunnerDecision judge = Resolve(offer.Judge.Subject).Decision;
                 if (!judge.Allowed) return judge;
             }
-            foreach (RunnerPackRef pack in offer.Packs)
-            {
-                RunnerDecision allowed = CheckPack(pack);
-                if (!allowed.Allowed) return allowed;
-            }
+            foreach (RunnerPackRef pack in offer.Packs) if (_Policy.FindPack(pack.Sha256) == null) return NotApproved(pack);
             string access = offer.Subject.Access == RunnerAccessEnum.Api ? RunnerCapabilities.Api : offer.Subject.Access == RunnerAccessEnum.Harness ? RunnerCapabilities.Harness : RunnerCapabilities.Command;
             List<string> needed = new List<string> { access };
             if (offer.Judge != null) needed.Add(RunnerCapabilities.Judge);
@@ -99,8 +104,13 @@ namespace Waffle.Runner.Policy
             if (offer.Settings.Suites.Count > 0) needed.Add(RunnerCapabilities.Suites);
             string? missing = needed.FirstOrDefault(n => !executor.Contains(n, StringComparer.Ordinal));
             if (missing != null) return RunnerDecision.Refuse(RunnerErrorCodes.Unsupported, "This runner does not support '" + missing + "'.");
+            if (offer.Packs.Count > 0 && offer.Subject.Access == RunnerAccessEnum.Api)
+                return RunnerDecision.Refuse(RunnerErrorCodes.Unsupported, "Task packs need a harness or a command that works on files. An API endpoint cannot run them.");
+            if (offer.Packs.Select(p => p.Sha256).Distinct(StringComparer.Ordinal).Count() != offer.Packs.Count)
+                return RunnerDecision.Refuse(RunnerErrorCodes.InvalidConfiguration, "The offer names a pack more than once.");
             try
             {
+                RunnerProfileReader.Read(offer);
                 RunnerRequestMapper.ToRequest(offer.Settings);
             }
             catch (Exception ex) when (ex is WaffleConfigurationException || ex is ArgumentException)
@@ -114,25 +124,42 @@ namespace Waffle.Runner.Policy
         /// Check a pack: it must be approved, and the folder must still have the approved content.
         /// </summary>
         /// <param name="pack">Pack. Not null.</param>
+        /// <param name="token">Cancellation token.</param>
         /// <returns>Decision.</returns>
         /// <exception cref="ArgumentNullException">Pack is null.</exception>
-        public RunnerDecision CheckPack(RunnerPackRef pack)
+        public async Task<RunnerDecision> CheckPackAsync(RunnerPackRef pack, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(pack);
             RunnerPackRule? rule = _Policy.FindPack(pack.Sha256);
-            if (rule == null) return RunnerDecision.Refuse(RunnerErrorCodes.PackNotAllowed, "Pack '" + pack.Name + "' with this content is not approved on this runner.", "waffle runner allow pack <folder>");
-            string actual;
+            if (rule == null) return NotApproved(pack);
             try
             {
-                actual = RunnerPackHash.Compute(rule.Path);
+                await RunnerPackFiles.LoadApprovedAsync(rule, token).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is WaffleConfigurationException || ex is System.IO.IOException || ex is UnauthorizedAccessException)
+            catch (WaffleConfigurationException ex)
             {
-                return RunnerDecision.Refuse(RunnerErrorCodes.PackChanged, "The approved pack '" + rule.Name + "' cannot be read.", "waffle runner allow pack <folder>");
+                return RunnerDecision.Refuse(RunnerErrorCodes.PackChanged, ex.Message, "waffle runner allow pack <folder>");
             }
-            if (!String.Equals(actual, rule.Sha256, StringComparison.Ordinal))
-                return RunnerDecision.Refuse(RunnerErrorCodes.PackChanged, "The approved pack '" + rule.Name + "' changed since it was approved.", "waffle runner allow pack <folder>");
             return RunnerDecision.Allow;
+        }
+
+        /// <summary>
+        /// Check everything an offer asks for, including the content of the packs on disk.
+        /// </summary>
+        /// <param name="offer">Offer. Not null.</param>
+        /// <param name="executor">Abilities of the executor. Not null.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Decision.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public async Task<RunnerDecision> CheckOfferAsync(RunnerRunOffer offer, IReadOnlyCollection<string> executor, CancellationToken token)
+        {
+            RunnerDecision ret = CheckOffer(offer, executor);
+            foreach (RunnerPackRef pack in offer.Packs)
+            {
+                if (!ret.Allowed) return ret;
+                ret = await CheckPackAsync(pack, token).ConfigureAwait(false);
+            }
+            return ret;
         }
 
         /// <summary>
@@ -150,6 +177,27 @@ namespace Waffle.Runner.Policy
                 case RunnerAccessEnum.Command: return Command(subject);
                 default: return Api(subject);
             }
+        }
+
+        private static RunnerDecision NotApproved(RunnerPackRef pack)
+        {
+            return RunnerDecision.Refuse(RunnerErrorCodes.PackNotAllowed, "Pack '" + pack.Name + "' with this content is not approved on this runner.", "waffle runner allow pack <folder>");
+        }
+
+        private static int Wanted(RunnerRunOffer offer)
+        {
+            if (offer.Settings.Concurrency != null) return offer.Settings.Concurrency.Value;
+            RunProfile? profile = null;
+            try
+            {
+                profile = RunnerProfileReader.Read(offer);
+            }
+            catch (WaffleConfigurationException)
+            {
+                // The offer is refused for it.
+            }
+            int wanted = RunnerProfileReader.Concurrency(profile, RunStepEnum.Behavior) ?? 4;
+            return offer.Packs.Count < 1 ? wanted : Math.Max(wanted, RunnerProfileReader.Concurrency(profile, RunStepEnum.Packs) ?? 4);
         }
 
         private static RunnerResolvedSubject Refused(string code, string reason, string? remedy)
@@ -255,6 +303,11 @@ namespace Waffle.Runner.Policy
             {
                 spec.ApiKey = subject.ApiKey;
             }
+            foreach (string name in subject.Headers.Select(h => h.Name).Append(subject.AuthHeader ?? "x"))
+            {
+                if (_Reserved.Contains(name) || name.StartsWith("Proxy-", StringComparison.OrdinalIgnoreCase))
+                    return Refused(RunnerErrorCodes.InvalidConfiguration, "The header " + name + " belongs to the connection and cannot be set.", null);
+            }
             foreach (RunnerHeader h in subject.Headers)
             {
                 if (h.ValueRef != null)
@@ -277,6 +330,9 @@ namespace Waffle.Runner.Policy
             RunnerKeyRule? rule = _Policy.FindKey(variable);
             if (rule == null || !RunnerHostPattern.Matches(endpoint, rule.Hosts))
                 return RunnerDecision.Refuse(RunnerErrorCodes.KeyNotAllowed, "The key " + variable + " may not be sent to " + host + ".", "waffle runner allow key " + variable + " --host " + host);
+            string withPort = endpoint.Host + ":" + endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (endpoint.Scheme != Uri.UriSchemeHttps && !endpoint.IsLoopback && (endpoint.Port == 443 || !rule.Hosts.Contains(withPort, StringComparer.OrdinalIgnoreCase)))
+                return RunnerDecision.Refuse(RunnerErrorCodes.KeyNotAllowed, "The key " + variable + " would cross the network unencrypted to " + withPort + ". Use https, or allow this host with its port.", "waffle runner allow key " + variable + " --host " + withPort);
             return HasValue(variable, "The key " + variable + " has no value on this runner. Set it in the environment or in keys.env.");
         }
 

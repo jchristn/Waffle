@@ -51,6 +51,7 @@ namespace Waffle.Packs
                 if (step.Limits?.MaxCostUsd != null && _Request.Pricing == null) _Result.Warnings.Add("limits.maxCostUsd has no effect without prices");
                 _MaxRequests = step.Limits?.MaxRequests ?? Int64.MaxValue;
                 _Result.PlannedTrials = units.Sum(u => u.Results.Length);
+                Restore(units);
 
                 int seconds = Math.Min(step.StepTimeoutSeconds ?? Int32.MaxValue, step.RunTimeoutSeconds ?? Int32.MaxValue);
                 using (CancellationTokenSource deadline = new CancellationTokenSource())
@@ -60,7 +61,7 @@ namespace Waffle.Packs
                     List<Task> trials = new List<Task>();
                     int rounds = units.Count < 1 ? 0 : units.Max(u => u.Results.Length);
                     for (int trial = 0; trial < rounds; trial++)
-                        foreach (PackRunUnit unit in units) if (trial < unit.Results.Length) trials.Add(TrialAsync(unit, trial, deadline.Token, run.Token, token));
+                        foreach (PackRunUnit unit in units) if (trial < unit.Results.Length && unit.Results[trial] == null) trials.Add(TrialAsync(unit, trial, deadline.Token, run.Token, token));
                     try
                     {
                         await Task.WhenAll(trials).ConfigureAwait(false);
@@ -78,6 +79,18 @@ namespace Waffle.Packs
             finally
             {
                 foreach (IDisposable d in _Owned) d.Dispose();
+            }
+        }
+
+        private void Restore(List<PackRunUnit> units)
+        {
+            foreach (TaskResult done in _Request.Finished)
+            {
+                PackRunUnit? unit = units.Find(u => u.Pack.Id == done.Pack && u.Task.Id == done.Task);
+                if (unit == null || done.Trial >= unit.Results.Length || unit.Results[done.Trial] != null) continue;
+                unit.Results[done.Trial] = done;
+                _Requests += done.Attempts;
+                if (_Budget.Add(done.InputTokens, done.OutputTokens)) Stop("the token or cost limit was reached");
             }
         }
 
@@ -198,11 +211,13 @@ namespace Waffle.Packs
         private async Task<TaskResult?> AttemptsAsync(PackRunUnit unit, CancellationToken run)
         {
             TaskResult usage = new TaskResult();
-            using (CancellationTokenSource trialTime = new CancellationTokenSource())
+            using (TrialClock clock = new TrialClock(unit.TimeoutSeconds))
             {
                 int attempt = 0;
                 while (true)
                 {
+                    // Waiting for a workspace, the rate limit or a place is not the subject's doing.
+                    clock.Pause();
                     // A new workspace each time: a failed attempt may have left half of its work behind.
                     IWorkspace workspace;
                     try
@@ -230,13 +245,14 @@ namespace Waffle.Packs
                         if (prepared.Problem != null) return CouldNotRun(usage, prepared.Problem, false);
                         if (!await StartAsync(unit, run).ConfigureAwait(false)) return null;
 
+                        IDisposable? lease = await PlaceAsync(unit, run).ConfigureAwait(false);
                         usage.Attempts++;
-                        // The clock starts with the first attempt, after the waits for a place and for the rate limit.
-                        if (usage.Attempts == 1) trialTime.CancelAfter(TimeSpan.FromSeconds(unit.TimeoutSeconds));
+                        clock.Resume();
                         Stopwatch watch = Stopwatch.StartNew();
                         try
                         {
-                            EpisodeResult episode = await EpisodeAsync(unit, prepared, workspace, trialTime.Token, run).ConfigureAwait(false);
+                            EpisodeResult episode;
+                            using (lease) episode = await EpisodeAsync(unit, prepared, workspace, clock.Token, run).ConfigureAwait(false);
                             usage.SubjectMs += watch.ElapsedMilliseconds;
                             Count(usage, prepared, episode);
                             return await GradeAsync(unit, workspace, before, episode, usage, run).ConfigureAwait(false);
@@ -259,7 +275,7 @@ namespace Waffle.Packs
                             attempt++;
                         }
                     }
-                    using (CancellationTokenSource both = CancellationTokenSource.CreateLinkedTokenSource(run, trialTime.Token))
+                    using (CancellationTokenSource both = CancellationTokenSource.CreateLinkedTokenSource(run, clock.Token))
                     {
                         try
                         {
@@ -290,15 +306,19 @@ namespace Waffle.Packs
             }
         }
 
+        private async Task<IDisposable?> PlaceAsync(PackRunUnit unit, CancellationToken run)
+        {
+            if (_Request.Limiter == null) return null;
+            return await _Request.Limiter.AcquireAsync(new ConcurrencyRequest
+            {
+                Host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Harness ?? _Subject.Info.Command ?? "subject"),
+                Labels = unit.Task.Labels
+            }, run).ConfigureAwait(false);
+        }
+
         private async Task<EpisodeResult> EpisodeAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, CancellationToken trialTime, CancellationToken run)
         {
             EpisodeRequest request = new EpisodeRequest { Prompt = prepared.Prompt, System = prepared.System, Workspace = workspace, SandboxDirectory = workspace.LocalPath ?? "", Sampling = _Request.Sampling };
-            IDisposable? lease = _Request.Limiter == null ? null : await _Request.Limiter.AcquireAsync(new ConcurrencyRequest
-            {
-                Host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Harness ?? "subject"),
-                Labels = unit.Task.Labels
-            }, run).ConfigureAwait(false);
-            using (lease)
             using (CancellationTokenSource attemptTime = new CancellationTokenSource())
             using (CancellationTokenSource all = CancellationTokenSource.CreateLinkedTokenSource(run, trialTime, attemptTime.Token))
             {

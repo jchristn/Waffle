@@ -79,7 +79,7 @@ namespace Waffle.Runner.Protocol
         public string? AuthHeader
         {
             get { return _AuthHeader; }
-            set { _AuthHeader = RunnerGuard.OptionalText(value, 128); }
+            set { _AuthHeader = value == null ? null : RunnerGuard.HeaderName(value); }
         }
 
         /// <summary>
