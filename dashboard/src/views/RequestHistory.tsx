@@ -87,7 +87,7 @@ export default function RequestHistory() {
       )}
       <DataTable
         id="history" version={version} defaultSort="-createdUtc" load={useCallback((q, sig) => api.list('request-history', q, sig), [api])} rowId={(r) => r.id} rowName={(r) => `${r.method} ${r.path}`} onOpen={setOpen} columns={columns}
-        filters={[searchFilter(), { ...choiceFilter('method', 'method', METHODS), choices: METHODS.map((m) => ({ value: m, label: m })) }, numberFilter('statusCode', 100, 599, true), { ...numberFilter('minStatusCode', 100, 599, true), label: t('history.minStatus') }, { ...numberFilter('maxStatusCode', 100, 599, true), label: t('history.maxStatus') }, textFilter('userId'), textFilter('requestId'), textFilter('traceId'), ...timeFilters()]}
+        filters={[searchFilter(), { ...choiceFilter('method', 'method', METHODS), choices: METHODS.map((m) => ({ value: m, label: m })) }, numberFilter('statusCode', 100, 599, true), numberFilter('minStatusCode', 100, 599, true), numberFilter('maxStatusCode', 100, 599, true), textFilter('userId'), textFilter('requestId'), textFilter('traceId'), ...timeFilters()]}
         actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => setOpen(r) }, { label: t('common.delete'), icon: 'close', danger: true, onSelect: () => void remove(r) }]}
         empty={{ title: t('resource.none', { page: t('nav.requestHistory') }), icon: 'history' }}
       />

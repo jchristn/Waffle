@@ -28,6 +28,15 @@ export function sampleEvenly<T>(items: readonly T[], limit: number): T[] {
   return Array.from({ length: limit }, (_, i) => items[Math.round((i * (items.length - 1)) / (limit - 1))]!);
 }
 
+/** Positions that leave at least `gap` pixels between labels. The first and last are always kept. */
+export function spacedTicks(items: readonly number[], at: (v: number) => number, gap: number): number[] {
+  const first = items[0], last = items.at(-1);
+  if (first === undefined || last === undefined || items.length === 1) return [...items];
+  const kept = [first];
+  for (const v of items.slice(1, -1)) if (at(v) - at(kept.at(-1)!) >= gap && at(last) - at(v) >= gap) kept.push(v);
+  return at(last) - at(first) >= gap ? [...kept, last] : [first];
+}
+
 export interface Bin { from: number; to: number; count: number }
 
 /** Equal-width bins on round edges. */

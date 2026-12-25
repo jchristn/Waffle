@@ -845,7 +845,7 @@ export interface Trial {
   /** Sub-dimension id. */
   subDimension: string;
   /** Trial number, from 1. */
-  trial: number;
+  trialNumber: number;
   /** `graded`, `error`, `notApplicable` or `notRun`. */
   status: string;
   /** Score, 0 to 1. */
@@ -1001,7 +1001,7 @@ export interface TaskResult {
   /** Task id. */
   task: string;
   /** Trial number, from 1. */
-  trial: number;
+  trialNumber: number;
   /** `passed`, `failed`, `couldNotRun` or `notGraded`. */
   outcome: string;
   /** Score, 0 to 1. */

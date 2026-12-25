@@ -104,7 +104,7 @@ export function Timeline({ run }: { run: Run }) {
     ]);
     const bars: (Bar & { trialId?: string | null })[] = [
       ...phases.objects.map((p) => ({ id: p.id, kind: 'phase', name: labelFor('phase', p.name), status: p.status, start: p.startOffsetMs, duration: p.durationMs })),
-      ...trials.objects.map((x) => ({ id: x.id, kind: 'trial', name: `${x.caseKey} #${x.trial}`, status: x.status, start: x.startOffsetMs, duration: x.durationMs, depth: 1, trialId: x.id })),
+      ...trials.objects.map((x) => ({ id: x.id, kind: 'trial', name: `${x.caseKey} #${x.trialNumber}`, status: x.status, start: x.startOffsetMs, duration: x.durationMs, depth: 1, trialId: x.id })),
       ...(requests?.objects.map((x) => ({ id: x.id, kind: 'request', name: x.servedModel ?? x.requestedModel ?? labelFor('purpose', x.purpose), status: x.status, start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),
       ...(tools?.objects.map((x) => ({ id: x.id, kind: 'toolCall', name: x.name, status: x.isError ? 'failed' : null, start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),
       ...(commands?.objects.map((x) => ({ id: x.id, kind: 'command', name: x.executable, status: x.exitCode ? 'failed' : null, start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),

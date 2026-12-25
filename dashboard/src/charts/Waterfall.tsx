@@ -99,7 +99,7 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
                   <div key={b.id} id={`wf-${b.id}`} role="option" aria-selected={b.id === selected} aria-label={text} title={text} className="wf-row wf-item" style={{ top: (first + i) * ROW, height: ROW }} onClick={() => onSelect(b.id)}>
                     <span className="wf-name" style={{ paddingInlineStart: (b.depth ?? 0) * 12 }}>{bad && <Icon name="alert" size={12} />}<span dir="auto">{b.name}</span></span>
                     <span className="wf-track" dir="ltr">
-                      {visible ? <span className={b.duration === null ? 'wf-bar wf-point' : 'wf-bar'} style={{ left: `${left}%`, width: `max(3px, ${Math.min(100, at(b.start! + (b.duration ?? 0))) - left}%)`, background: KIND_COLOR[b.kind] ?? 'var(--series-8)' }} /> : b.start === null ? <span className="muted small">{t('missing.notRecorded')}</span> : null}
+                      {visible ? <span className={b.duration === null ? 'wf-bar wf-point' : 'wf-bar'} style={{ left: `min(${left}%, calc(100% - ${b.duration === null ? 9 : 3}px))`, width: `max(3px, ${Math.min(100, at(b.start! + (b.duration ?? 0))) - left}%)`, background: KIND_COLOR[b.kind] ?? 'var(--series-8)' }} /> : b.start === null ? <span className="muted small">{t('missing.notRecorded')}</span> : null}
                     </span>
                   </div>
                 );

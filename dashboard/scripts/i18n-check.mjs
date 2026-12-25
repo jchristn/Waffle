@@ -48,6 +48,7 @@ export function scan(name, text) {
         else if (node.arguments[1] && ts.isStringLiteralLike(node.arguments[1])) used.add(`${first.text}.${node.arguments[1].text}`);
         else groups.add(first.text);
       }
+      if (/^(textFilter|numberFilter|yesNoFilter|choiceFilter)$/.test(callee) && first && ts.isStringLiteralLike(first)) used.add(`field.${first.text}`);
       if (callee === 'columnsFor') {
         groups.add('field');
         for (const a of node.arguments) if (ts.isStringLiteralLike(a)) used.add(`field.${a.text.replace(/^[!-]/, '').replace(/=.*$/, '')}`);
@@ -65,7 +66,7 @@ export function scan(name, text) {
 }
 
 /** Groups whose name is itself a variable in the code: FieldValue and the option helpers. */
-const DYNAMIC = ['dimension', 'role', 'step', 'source', 'access', 'kind', 'purpose', 'tokensSource', 'operation', 'sensitivity', 'status', 'provider', 'auth', 'confidence', 'record', 'probe', 'errorClass', 'template'];
+const DYNAMIC = ['dimension', 'role', 'step', 'source', 'access', 'kind', 'purpose', 'tokensSource', 'operation', 'sensitivity', 'status', 'provider', 'auth', 'confidence', 'record', 'probe', 'errorClass', 'template', 'eventType', 'retryDecision', 'choice', 'executor'];
 
 export function check() {
   const problems = [];

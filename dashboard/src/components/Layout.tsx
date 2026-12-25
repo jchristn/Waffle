@@ -16,6 +16,9 @@ import { useText } from '../i18n/useText.ts';
 export const REPOSITORY = 'https://github.com/jchristn/waffle';
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 
+/** Keeps the entry of the open page visible in a long menu. */
+const showInMenu = (link: HTMLAnchorElement | null) => { link?.scrollIntoView?.({ block: 'nearest' }); };
+
 export default function Layout() {
   const { t, label, locale } = useText();
   const { api, identity, can, signOut, link, tenantId, setTenantId } = useSession();
@@ -77,7 +80,7 @@ export default function Layout() {
               <div key={group.key} className="nav-group" role="group" aria-label={t(`navGroup.${group.key}`)}>
                 <div className="nav-title" aria-hidden="true">{t(`navGroup.${group.key}`)}</div>
                 {items.map((i) => (
-                  <Link key={i.key} to={i.path} className="nav-item" aria-current={item === i ? 'page' : undefined} aria-label={t(`nav.${i.key}`)} title={collapsed ? t(`nav.${i.key}`) : undefined}>
+                  <Link key={i.key} to={i.path} className="nav-item" aria-current={item === i ? 'page' : undefined} ref={item === i ? showInMenu : undefined} aria-label={t(`nav.${i.key}`)} title={collapsed ? t(`nav.${i.key}`) : undefined}>
                     <Icon name={i.icon} /><span className="nav-text">{t(`nav.${i.key}`)}</span>
                   </Link>
                 ))}

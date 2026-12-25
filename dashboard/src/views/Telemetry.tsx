@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { choiceFilter, columnsFor, searchFilter, textFilter, timeFilters, withCell, yesNoFilter } from '../components/columns.tsx';
 import DataTable, { type Filter } from '../components/DataTable.tsx';
 import PageHeader from '../components/PageHeader.tsx';
+import TabLinks from '../components/TabLinks.tsx';
 import RecordInspector from '../components/RecordInspector.tsx';
 import type { RecordKind } from '../api/records.ts';
 import type { ModelRequest, TelemetryField } from '../api/types.ts';
@@ -30,7 +31,7 @@ export default function Telemetry() {
   return (
     <>
       <PageHeader page="telemetry" />
-      <nav className="tabs" aria-label={t('telemetry.kinds')}>{KINDS.map((k) => <Link key={k} to={`/telemetry/${k}`} aria-current={k === kind ? 'page' : undefined}>{t(`telemetry.${k}`)}</Link>)}</nav>
+      <TabLinks name={t('telemetry.kinds')} active={kind} tabs={KINDS.map((k) => ({ key: k, to: `/telemetry/${k}`, label: t(`telemetry.${k}`) }))} />
       {kind === 'catalog' ? <Catalog /> : <Search key={kind} kind={kind} />}
     </>
   );

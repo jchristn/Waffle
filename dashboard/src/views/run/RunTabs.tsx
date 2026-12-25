@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Badge from '../../components/Badge.tsx';
+import FieldValue from '../../components/FieldValue.tsx';
 import { choiceFilter, columnsFor, numberFilter, searchFilter, textFilter, withCell, yesNoFilter } from '../../components/columns.tsx';
 import { JsonViewer, DiffViewer } from '../../components/CodeViewer.tsx';
 import { CopyableId } from '../../components/CopyButton.tsx';
@@ -112,8 +113,8 @@ export function Cases({ run }: Props) {
         />
       ) : (
         <RunTable
-          runId={run.id} kind="trials" record="Trial" prefix="t." title={label('field', 'trialCount')} name={(x) => `${x.caseKey} #${x.trial}`} onOpen={openTrial}
-          specs={['!caseKey', 'trial', 'dimension', 'status', 'score=score', 'checksPassed', 'checksTotal', 'durationMs=duration', 'errorClass', 'inputTokens=tokens', '-outputTokens', '-modelMs', '-toolMs', '-queueMs', '-gradingMs', '-retries', '-stopReason', '-error']}
+          runId={run.id} kind="trials" record="Trial" prefix="t." title={label('field', 'trialCount')} name={(x) => `${x.caseKey} #${x.trialNumber}`} onOpen={openTrial}
+          specs={['!caseKey', 'trialNumber', 'dimension', 'status', 'score=score', 'checksPassed', 'checksTotal', 'durationMs=duration', 'errorClass', 'inputTokens=tokens', '-outputTokens', '-modelMs', '-toolMs', '-queueMs', '-gradingMs', '-retries', '-stopReason', '-error']}
           filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), textFilter('errorClass'), numberFilter('minScore', 0, 1), numberFilter('maxScore', 0, 1), yesNoFilter('hasTranscript')]}
         />
       )}
@@ -139,7 +140,7 @@ function CaseTrials({ run, row }: { run: Run; row: RunCase }) {
     <section>
       <h3>{t('run.trials')}</h3>
       {data.objects.length > 1 && <p className="muted small">{t(same ? 'run.stable' : 'run.unstable')}</p>}
-      <ul className="run-list">{data.objects.map((x) => <li key={x.id}><Link to={`/runs/${run.id}/trials/${x.id}`}>{t('explain.trial', { number: formatNumber(x.trial) })}</Link><span className="num small">{formatNumber(x.checksPassed)} / {formatNumber(x.checksTotal)}, {formatDuration(x.durationMs)}</span><b className="num">{x.status === 'graded' ? formatPercent(x.score) : '-'}</b><Badge status={x.status} /></li>)}</ul>
+      <ul className="run-list">{data.objects.map((x) => <li key={x.id}><Link to={`/runs/${run.id}/trials/${x.id}`}>{t('explain.trial', { number: formatNumber(x.trialNumber) })}</Link><span className="num small">{formatNumber(x.checksPassed)} / {formatNumber(x.checksTotal)}, {formatDuration(x.durationMs)}</span><b className="num">{x.status === 'graded' ? formatPercent(x.score) : '-'}</b><Badge status={x.status} /></li>)}</ul>
     </section>
   );
 }
@@ -250,7 +251,7 @@ function performanceColumns() {
 
 export function Tasks({ run }: Props) {
   const { t } = useText();
-  return <RunTable runId={run.id} kind="tasks" record="TaskResult" title={t('run.tab.tasks')} sort="-createdUtc" name={(x: TaskResult) => x.task} specs={['!task=name', 'packName', 'trial', 'outcome', 'score=score', 'reason', 'durationMs', '-packHash', '-createdUtc=created']} filters={[searchFilter(), textFilter('packName'), choiceFilter('outcome', 'status', ['passed', 'failed', 'couldNotRun', 'notGraded'])]} />;
+  return <RunTable runId={run.id} kind="tasks" record="TaskResult" title={t('run.tab.tasks')} sort="-createdUtc" name={(x: TaskResult) => x.task} specs={['!task=name', 'packName', 'trialNumber', 'outcome', 'score=score', 'reason', 'durationMs', '-packHash', '-createdUtc=created']} filters={[searchFilter(), textFilter('packName'), choiceFilter('outcome', 'status', ['passed', 'failed', 'couldNotRun', 'notGraded'])]} />;
 }
 
 export function JudgeTab({ run }: Props) {
@@ -339,7 +340,7 @@ export function Environment({ run }: Props) {
   const names = ['executor', 'executorName', 'runnerId', 'machine', 'operatingSystem', 'processor', 'runtime', 'waffleVersion', 'provider', 'endpointHost', 'model', 'servedModel', 'harness', 'judgeModel', 'commandLine', 'queuedUtc', 'startedUtc', 'completedUtc'] as const;
   return (
     <>
-      <section className="panel"><h2>{t('run.tab.environment')}</h2><dl className="facts">{names.map((n) => <div key={n}><dt>{label('field', n)}</dt><dd className="wrap-anywhere">{run[n] === null || run[n] === '' ? <span className="muted">{t('missing.notRecorded')}</span> : n.endsWith('Utc') ? new Date(run[n]).toISOString() : n === 'runnerId' ? <CopyableId value={run[n]} /> : n === 'executor' ? label('executor', run[n]) : <span className="ltr">{run[n]}</span>}</dd></div>)}</dl></section>
+      <section className="panel"><h2>{t('run.tab.environment')}</h2><dl className="facts">{names.map((n) => <div key={n}><dt>{label('field', n)}</dt><dd className="wrap-anywhere">{run[n] === null || run[n] === '' ? <span className="muted">{t('missing.notRecorded')}</span> : <FieldValue name={n} value={run[n]} />}</dd></div>)}</dl></section>
       <section className="panel"><h2>{label('field', 'suiteHashes')}</h2>{Object.keys(run.suiteHashes).length === 0 ? <p className="muted">{t('missing.notRecorded')}</p> : <dl className="pairs">{Object.entries(run.suiteHashes).map(([k, v]) => <div key={k}><dt className="ltr">{k}</dt><dd><CopyableId value={v} short /></dd></div>)}</dl>}</section>
     </>
   );

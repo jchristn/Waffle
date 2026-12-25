@@ -54,6 +54,7 @@ function Pages() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Navigate to="/home" replace />} />
+        <Route path="/login" element={<Navigate to="/home" replace />} />
         {PAGES.map(([path, View, role]) => <Route key={path} path={path} element={<RequireRole role={role}><Suspense fallback={<Loading />}><View /></Suspense></RequireRole>} />)}
         <Route path="*" element={<Suspense fallback={<Loading />}><NotFound /></Suspense>} />
       </Route>

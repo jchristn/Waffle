@@ -59,11 +59,11 @@ export default function ExplainScore({ run, start = {}, onClose }: { run: Run; s
       )}
       {path.caseId && (
         <Level name={row?.caseKey ?? path.caseId} value={row?.score ?? null} rule={t('explain.caseRule', { count: trials.data?.totalRecords ?? 0 })} state={trials}>
-          {trials.data?.objects.map((x) => <Input key={x.id} name={t('explain.trial', { number: formatNumber(x.trial) })} value={x.score} note={x.status === 'graded' ? undefined : label('status', x.status)} chosen={x.id === path.trialId} onPick={() => setPath({ ...path, trialId: x.id, checkId: undefined })} />)}
+          {trials.data?.objects.map((x) => <Input key={x.id} name={t('explain.trial', { number: formatNumber(x.trialNumber) })} value={x.score} note={x.status === 'graded' ? undefined : label('status', x.status)} chosen={x.id === path.trialId} onPick={() => setPath({ ...path, trialId: x.id, checkId: undefined })} />)}
         </Level>
       )}
       {path.trialId && (
-        <Level name={t('explain.trial', { number: formatNumber(trial?.trial ?? 0) })} value={trial?.score ?? null} rule={trial?.status === 'error' ? t('explain.errorRule') : t('explain.trialRule', { passed: formatNumber(counted.filter((c) => c.status === 'passed').length), count: counted.length })} state={checks}>
+        <Level name={t('explain.trial', { number: formatNumber(trial?.trialNumber ?? 0) })} value={trial?.score ?? null} rule={trial?.status === 'error' ? t('explain.errorRule') : t('explain.trialRule', { passed: formatNumber(counted.filter((c) => c.status === 'passed').length), count: counted.length })} state={checks}>
           {checks.data?.objects.map((c) => <li key={c.id} className={c.id === path.checkId ? 'explain-check explain-chosen' : 'explain-check'}><Badge status={c.status} /><code className="ltr wrap-anywhere">{c.checkKey}</code><span className="muted small">{!c.required ? t('explain.notRequired') : c.status === 'notGraded' ? t('explain.leftOut') : ''}</span></li>)}
           <li><Link to={`/runs/${run.id}/trials/${path.trialId}`} onClick={onClose}>{t('request.openTrial')}</Link></li>
         </Level>

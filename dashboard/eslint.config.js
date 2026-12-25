@@ -27,6 +27,7 @@ export default ts.config(
   js.configs.recommended,
   ...ts.configs.recommended,
   { files: ['**/*.{mjs,js}', 'mock/**/*.ts', 'tests/**/*.{ts,tsx}', '*.ts'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  { rules: { '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^_', argsIgnorePattern: '^_', ignoreRestSiblings: true }] } },
   production,
   // Only the API client may call fetch or open a socket.
   {

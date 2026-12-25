@@ -31,7 +31,10 @@ export default function ColumnChart({ title, note, parts, data, xName, format, o
   const [ref, width] = useWidth();
   const [at, setAt] = useState<number | null>(null);
   const totals = data.map((d) => d.values.reduce((a, b) => a + b, 0));
-  const ticks = niceTicks(0, Math.max(...totals, 0) || 1);
+  // Counts have no half steps.
+  const whole = data.every((d) => d.values.every((v) => Number.isInteger(v)));
+  const ticks = niceTicks(0, Math.max(...totals, 0) || 1).filter((v) => !whole || Number.isInteger(v));
+  if (whole && ticks.length < 2) ticks.push(1);
   const slot = (width - PAD.left - PAD.right) / Math.max(1, data.length);
   const bar = Math.max(1.5, Math.min(24, slot - 2));
   const y = linear([0, ticks.at(-1)!], [height - PAD.bottom, PAD.top]);

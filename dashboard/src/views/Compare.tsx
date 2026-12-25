@@ -95,20 +95,22 @@ function ComparisonPage({ id }: { id: string }) {
   const { t, label } = useText();
   const { api } = useSession();
   const navigate = useNavigate();
+  const runs = useChoices('runs');
   const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => api.get('comparisons', id, s), [api, id]));
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Loading />;
   const report = (data.report ?? {}) as Report;
   const dims = report.dimensions ?? [];
   const subs = report.subDimensions ?? [];
+  const nameOf = (runId: string) => runs.find((r) => r.id === runId)?.name ?? runId;
   const matched = dims.reduce((n, d) => n + d.matchedCases, 0);
   return (
     <>
       <PageHeader title={data.name} crumbs={[{ label: t('nav.compare'), to: '/compare' }]} summary={<div className="row"><Badge status={data.regression ? 'regressed' : 'ok'} /><span>{t('compare.verdict', { tolerance: formatNumber(data.tolerance * 100, 1) })}</span></div>} />
       {data.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{w}</span></Notice>)}
       <div className="tiles">
-        <Tile label={label('field', 'baselineRunId')} value={report.baselineModel ?? data.baselineRunId} to={`/runs/${data.baselineRunId}`} />
-        <Tile label={label('field', 'candidateRunId')} value={report.candidateModel ?? data.candidateRunId} to={`/runs/${data.candidateRunId}`} />
+        <Tile label={label('field', 'baselineRunId')} value={nameOf(data.baselineRunId)} note={report.baselineModel} to={`/runs/${data.baselineRunId}`} />
+        <Tile label={label('field', 'candidateRunId')} value={nameOf(data.candidateRunId)} note={report.candidateModel} to={`/runs/${data.candidateRunId}`} />
         <Tile label={t('compare.regressions')} value={formatNumber(dims.filter((d) => d.regression).length)} />
         <Tile label={t('compare.improvements')} value={formatNumber(dims.filter((d) => d.improvement).length)} />
         <Tile label={t('compare.matched')} value={formatNumber(matched)} note={report.unmatchedCases?.length ? t('compare.unmatched', { count: report.unmatchedCases.length }) : undefined} />

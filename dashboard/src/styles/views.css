@@ -94,6 +94,7 @@ details[open] > summary { margin-bottom: 10px; }
 /* Trial */
 .trial-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
 .messages { display: grid; gap: 12px; max-height: 760px; overflow-y: auto; margin: 10px 0; padding: 3px; }
+.conversation .btn { justify-self: start; }
 .turn { display: grid; gap: 8px; padding-inline-start: 8px; border-inline-start: 3px solid transparent; grid-template-columns: minmax(0, 1fr); }
 .turn-active { border-inline-start-color: var(--accent); }
 .message { border-radius: var(--radius); padding: 6px 8px 8px; background: var(--surface-alt); }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Field, FormSummary, useForm, type FieldSpec } from '../components/Form.tsx';
 import Icon from '../components/Icon.tsx';
@@ -110,6 +110,8 @@ export default function NewRun() {
 
 function Review({ plan, request, subject, busy, failure, onBack, onStart }: { plan: RunPlanResponse; request: RunRequest; subject: string; busy: boolean; failure: ApiError | null; onBack: () => void; onStart: () => void }) {
   const { t, label } = useText();
+  // The plan replaces a long form, so it starts at its top.
+  useEffect(() => { document.getElementById('main')?.scrollTo?.(0, 0); }, []);
   const eligible = plan.executors.some((e) => e.eligible);
   return (
     <>

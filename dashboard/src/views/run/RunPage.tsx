@@ -6,6 +6,7 @@ import { CopyableId } from '../../components/CopyButton.tsx';
 import Icon from '../../components/Icon.tsx';
 import PageHeader from '../../components/PageHeader.tsx';
 import { Empty, ErrorState, Loading, Notice } from '../../components/States.tsx';
+import TabLinks from '../../components/TabLinks.tsx';
 import type { Run } from '../../api/types.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useLive } from '../../hooks/useLive.ts';
@@ -58,7 +59,7 @@ export default function RunPage() {
       {run.incompleteReason && <Notice tone="warning"><strong>{t('run.incomplete')}</strong> <span dir="auto">{run.incompleteReason}</span></Notice>}
       {!run.telemetryComplete && <Notice tone="warning">{t('run.telemetryGap', { count: run.droppedRecords })}</Notice>}
       {run.contentExpiredUtc && <Notice>{t('payload.expired', { date: formatDateTime(run.contentExpiredUtc) })}</Notice>}
-      <nav className="tabs" aria-label={t('run.sections')}>{RUN_TABS.map((x) => <Link key={x} to={`/runs/${run.id}${x === 'overview' ? '' : `/${x}`}`} aria-current={x === current ? 'page' : undefined}>{t(`run.tab.${x}`)}</Link>)}</nav>
+      <TabLinks name={t('run.sections')} active={current ?? ''} tabs={RUN_TABS.map((x) => ({ key: x, to: `/runs/${run.id}${x === 'overview' ? '' : `/${x}`}`, label: t(`run.tab.${x}`) }))} />
       <div className="stack" key={current}>
         {current === 'overview' && <Overview run={run} onExplain={() => setExplain(true)} />}
         {current === 'live' && <Live run={run} />}

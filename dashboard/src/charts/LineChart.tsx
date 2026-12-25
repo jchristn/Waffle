@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import ChartFrame, { ChartTip } from './ChartFrame.tsx';
-import { linear, niceTicks, sampleEvenly, seriesColor } from './scale.ts';
+import { linear, niceTicks, spacedTicks, seriesColor } from './scale.ts';
 import { useWidth } from '../hooks/useWidth.ts';
 import { NO_VALUE } from '../i18n/formatters.ts';
 
@@ -22,7 +22,7 @@ interface Props {
   height?: number;
 }
 
-const PAD = { top: 14, right: 18, bottom: 28, left: 58 };
+const EDGE = { top: 14, right: 18, bottom: 28 };
 
 /** Lines over time or size, with a crosshair that reads every series at once. Arrow keys move it. */
 export default function LineChart({ title, note, series, xName, formatX, formatY, formatXAxis = formatX, range, reference, onPick, height = 240 }: Props) {
@@ -33,6 +33,8 @@ export default function LineChart({ title, note, series, xName, formatX, formatY
   const ys = series.flatMap((s) => s.points.flatMap((p) => [p.y, p.low, p.high])).filter((v): v is number => typeof v === 'number');
   if (reference) ys.push(reference.value);
   const ticks = range ? niceTicks(range[0], range[1]) : niceTicks(0, Math.max(...ys, 0) || 1);
+  // Room for the longest label, whatever its unit is called in the active language.
+  const PAD = { ...EDGE, left: Math.max(44, ...ticks.map((v) => formatY(v).length * 6.6 + 14)) };
   const x = linear(xs.length > 1 ? [xs[0]!, xs.at(-1)!] : [(xs[0] ?? 0) - 1, (xs[0] ?? 0) + 1], [PAD.left, width - PAD.right]);
   const y = linear([ticks[0]!, ticks.at(-1)!], [height - PAD.bottom, PAD.top]);
   const color = (s: LineSeries, i: number) => seriesColor(s.slot ?? i);
@@ -64,7 +66,7 @@ export default function LineChart({ title, note, series, xName, formatX, formatY
           <clipPath id={clip}><rect x={PAD.left - 6} y={PAD.top - 6} width={Math.max(0, width - PAD.left - PAD.right + 12)} height={height - PAD.top - PAD.bottom + 12} /></clipPath>
           {ticks.map((v) => <g key={v}><line className="grid" x1={PAD.left} x2={width - PAD.right} y1={y(v)} y2={y(v)} /><text className="axis" x={PAD.left - 8} y={y(v) + 4} textAnchor="end">{formatY(v)}</text></g>)}
           <line className="base" x1={PAD.left} x2={width - PAD.right} y1={height - PAD.bottom} y2={height - PAD.bottom} />
-          {sampleEvenly(xs, Math.max(2, Math.floor((width - PAD.left) / 110))).map((v, i, all) => <text key={v} className="axis" x={x(v)} y={height - 9} textAnchor={all.length > 1 && i === 0 ? 'start' : all.length > 1 && i === all.length - 1 ? 'end' : 'middle'}>{formatXAxis(v)}</text>)}
+          {spacedTicks(xs, x, 80).map((v, i, all) => <text key={v} className="axis" x={x(v)} y={height - 9} textAnchor={all.length > 1 && i === 0 ? 'start' : all.length > 1 && i === all.length - 1 ? 'end' : 'middle'}>{formatXAxis(v)}</text>)}
           {reference && <g><line className="reference" x1={PAD.left} x2={width - PAD.right} y1={y(reference.value)} y2={y(reference.value)} /><text className="axis" x={width - PAD.right} y={y(reference.value) - 5} textAnchor="end">{`${reference.name} ${formatY(reference.value)}`}</text></g>}
           <g clipPath={`url(#${clip})`}>
             {series.map((s, i) => {

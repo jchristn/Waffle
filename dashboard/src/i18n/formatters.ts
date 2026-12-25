@@ -99,7 +99,7 @@ export function formatRelativeTime(value: Maybe<string | number | Date>, now = D
 }
 
 function unit(value: number, name: string, digits: number, locale?: string): string {
-  return number(value, { style: 'unit', unit: name, unitDisplay: 'short', maximumFractionDigits: digits }, locale);
+  return number(value, { style: 'unit', unit: name, unitDisplay: name === 'byte' ? 'long' : 'short', maximumFractionDigits: digits }, locale);
 }
 
 /** A duration in milliseconds, in the largest unit that reads well: 420 ms, 3.2 sec, 4 min, 5 sec. */

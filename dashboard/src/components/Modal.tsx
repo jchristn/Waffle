@@ -54,7 +54,7 @@ export default function Modal({ title, subtitle, size = 'medium', footer, childr
     };
     document.addEventListener('keydown', onKey);
     if (!panel.current?.contains(document.activeElement)) {
-      const field = panel.current?.querySelector<HTMLElement>('[data-autofocus], .modal-body input, .modal-body select, .modal-body textarea');
+      const field = panel.current?.querySelector<HTMLElement>('[data-autofocus], .modal-body form input, .modal-body form select, .modal-body form textarea');
       (field ?? panel.current)?.focus();
     }
     return () => {

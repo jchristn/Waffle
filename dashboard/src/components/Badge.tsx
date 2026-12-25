@@ -5,7 +5,7 @@ export type Tone = 'good' | 'bad' | 'warn' | 'info' | 'neutral';
 
 const TONES: Record<string, Tone> = {
   completed: 'good', passed: 'good', graded: 'good', ready: 'good', healthy: 'good', online: 'good', connected: 'good', success: 'good', succeeded: 'good', valid: 'good', active: 'good', high: 'good', met: 'good', ok: 'good', improved: 'good',
-  failed: 'bad', error: 'bad', invalid: 'bad', revoked: 'bad', unhealthy: 'bad', insufficient: 'bad', regressed: 'bad', timeout: 'bad',
+  failed: 'bad', failure: 'bad', denied: 'warn', error: 'bad', invalid: 'bad', revoked: 'bad', unhealthy: 'bad', insufficient: 'bad', regressed: 'bad', timeout: 'bad',
   incomplete: 'warn', cancelled: 'warn', cancelling: 'warn', paused: 'warn', pausing: 'warn', waitingForRunner: 'warn', couldNotRun: 'warn', warning: 'warn', degraded: 'warn', low: 'warn', offline: 'warn', disconnected: 'warn', abandoned: 'warn', expired: 'warn', retried: 'warn',
   running: 'info', queued: 'info', pending: 'info', medium: 'info', info: 'info',
 };

@@ -94,7 +94,7 @@ export default function TrialPage() {
   return (
     <>
       <PageHeader
-        title={`${x.caseKey} #${x.trial}`} crumbs={[{ label: t('nav.runs'), to: '/runs' }, { label: run.data.name, to: `/runs/${id}` }, { label: t('run.tab.cases'), to: `/runs/${id}/cases` }]}
+        title={`${x.caseKey} #${x.trialNumber}`} crumbs={[{ label: t('nav.runs'), to: '/runs' }, { label: run.data.name, to: `/runs/${id}` }, { label: t('run.tab.cases'), to: `/runs/${id}/cases` }]}
         summary={<div className="row"><Badge status={x.status} /><span>{label('dimension', x.dimension)}</span><code className="ltr">{x.subDimension}</code></div>}
       >
         <button type="button" className="btn" onClick={() => setExplain(path)}><Icon name="info" />{t('explain.title')}</button>

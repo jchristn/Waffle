@@ -34,7 +34,7 @@ const PATHS = {
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   check: 'M5 12.500l4.500 4.500L19 7',
   close: 'M6 6l12 12M18 6L6 18',
-  more: 'M12 5h.01M12 12h.01M12 19h.01',
+  more: 'M12 4.5v.9M12 11.6v.9M12 18.6v.9',
   columns: 'M4 4h16v16H4zM9.300 4v16M14.700 4v16',
   first: 'M18 6l-6 6 6 6M7 6v12',
   prev: 'M15 6l-6 6 6 6',
