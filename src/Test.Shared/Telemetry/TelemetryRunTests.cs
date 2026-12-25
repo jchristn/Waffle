@@ -458,7 +458,7 @@ namespace Test.Shared.Telemetry
             CoreAssert.True(finished.Count == finished.Distinct().Count(), "a trial ran twice");
             CoreAssert.Equal(reports[1].Cases.Sum(c => c.Trials.Count(t => t.Status != TrialStatusEnum.NotApplicable)), finished.Count, "trials of both parts");
             EventTelemetry resumed = TelemetryAssert.Final<EventTelemetry>(b.Records()).Single(e => e.EventType == TelemetryEventEnum.Resumed);
-            CoreAssert.True(resumed.Attributes!["part"] == "1" && Int32.Parse(resumed.Attributes["finishedTrials"], CultureInfo.InvariantCulture) > 0, "resumed event");
+            CoreAssert.True(resumed.Attributes!["part"] == "1" && Int32.Parse(resumed.Attributes["finishedTrials"], CultureInfo.InvariantCulture) > 0, "resumed event after " + reports[0].IncompleteReason);
             CoreAssert.True(!(TelemetryAssert.Final<EventTelemetry>(a.Records()).Any(e => e.EventType == TelemetryEventEnum.Resumed)), "the first part says it was resumed");
         }
 
@@ -589,7 +589,7 @@ namespace Test.Shared.Telemetry
             MemoryTelemetrySink sink = new MemoryTelemetrySink();
             await RecordedRuns.StoppedAndResumedAsync(sink, null, null, token).ConfigureAwait(false);
             EventTelemetry limit = TelemetryAssert.Final<EventTelemetry>(sink.Records()).Single(e => e.EventType == TelemetryEventEnum.Limit);
-            CoreAssert.True(limit.Limit == "limits.maxTokens" && limit.Attributes!["used"].EndsWith(" of 20", StringComparison.Ordinal), "limit " + limit.Limit);
+            CoreAssert.True(limit.Limit == "limits.maxTokens" && limit.Attributes!["used"].EndsWith(" of 1060", StringComparison.Ordinal), "limit " + limit.Limit);
             CoreAssert.Equal("limits.maxTokens", String.Join(",", TelemetryAssert.Final<PhaseTelemetry>(sink.Records()).Single(p => p.Phase == TelemetryPhaseEnum.Evaluate).LimitsReached!), "phase");
             foreach (string name in new[] { "limits.maxRequests", "stepTimeoutSeconds", "runTimeoutSeconds", "trialTimeoutSeconds", "stopAfterIdenticalErrors" })
             {

@@ -14,11 +14,12 @@ namespace Waffle.Performance
         private const string _Failed = "the request failed";
         private const string _NotMeasured = "the subject does not measure it";
 
-        internal static void Succeed(PerformanceSample sample, SubjectRequest request, SubjectResponse response, string? provider, double elapsedMs, double minimumWindowMs)
+        internal static void Succeed(PerformanceSample sample, SubjectRequest request, SubjectResponse response, SubjectCapabilities counts, double elapsedMs, double minimumWindowMs)
         {
             ArgumentNullException.ThrowIfNull(sample);
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(response);
+            ArgumentNullException.ThrowIfNull(counts);
             sample.Succeeded = true;
             sample.FinishReason = response.FinishReason;
             SubjectExchange? x = response.Exchange;
@@ -29,7 +30,7 @@ namespace Waffle.Performance
                 sample.Missing["firstOutputMs"] = reason;
                 sample.Missing["lastOutputMs"] = reason;
             }
-            Tokens(sample, request, response, provider);
+            Tokens(sample, request, response, counts);
             Rates(sample, x, minimumWindowMs);
         }
 
@@ -68,12 +69,11 @@ namespace Waffle.Performance
             return x.StreamRefused || !x.StreamRequested ? "the endpoint refused streaming" : "the endpoint did not stream";
         }
 
-        private static void Tokens(PerformanceSample sample, SubjectRequest request, SubjectResponse response, string? provider)
+        private static void Tokens(PerformanceSample sample, SubjectRequest request, SubjectResponse response, SubjectCapabilities counts)
         {
             TokenUsage? u = response.Usage;
             long input = u == null ? 0 : u.InputTokens;
-            // Anthropic counts cached input apart from the rest; the other providers include it.
-            if (u != null && provider == "anthropic") input += (u.CachedInputTokens ?? 0) + (u.CacheWriteTokens ?? 0);
+            if (u != null && !counts.InputIncludesCached) input += (u.CachedInputTokens ?? 0) + (u.CacheWriteTokens ?? 0);
             sample.InputTokensSource = input > 0 ? TokenCountSourceEnum.Reported : TokenCountSourceEnum.Estimated;
             sample.InputTokens = input > 0 ? input : RequestGateway.EstimateTokens(request);
             sample.CachedInputTokens = u?.CachedInputTokens;
@@ -84,8 +84,7 @@ namespace Waffle.Performance
             sample.ReasoningTokens = u?.ReasoningTokens;
             if (sample.ReasoningTokens == null) sample.Missing["reasoningTokens"] = "not reported by the endpoint";
             sample.OutputTokensSource = reported ? TokenCountSourceEnum.Reported : TokenCountSourceEnum.Estimated;
-            // Gemini counts thinking apart from the answer; the other providers include it.
-            sample.OutputTokens = reported ? u!.OutputTokens + (provider == "gemini" ? u.ReasoningTokens ?? 0 : 0) : seen;
+            sample.OutputTokens = reported ? u!.OutputTokens + (counts.OutputIncludesReasoning ? 0 : u.ReasoningTokens ?? 0) : seen;
         }
 
         private static void Rates(PerformanceSample sample, SubjectExchange? x, double minimumWindowMs)

@@ -33,7 +33,8 @@ namespace Waffle.Packs
         }
 
         /// <summary>
-        /// SHA-256 of the expected bytes. Never null.
+        /// SHA-256 of the expected bytes, or their hash of the workspace's own kind when only hashes could be compared. Never
+        /// null.
         /// </summary>
         public string ExpectedHash
         {
@@ -42,7 +43,7 @@ namespace Waffle.Packs
         }
 
         /// <summary>
-        /// SHA-256 of the actual bytes, or null when the file is missing.
+        /// The same hash of the actual bytes, or null when the file is missing.
         /// </summary>
         public string? ActualHash { get; set; }
     }

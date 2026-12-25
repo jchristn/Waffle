@@ -9,6 +9,7 @@ namespace Waffle.Judging
     using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Execution;
+    using Waffle.Hosting;
     using Waffle.Graders;
     using Waffle.Telemetry;
 
@@ -54,6 +55,11 @@ namespace Waffle.Judging
         public RequestPolicy? Policy { get; set; }
 
         /// <summary>
+        /// Context of the trial that is judged, or null (the default).
+        /// </summary>
+        public RequestContext? Origin { get; set; }
+
+        /// <summary>
         /// Called with the measurement of each judge attempt, or null.
         /// </summary>
         public Action<AttemptMeasurement>? AttemptEnded { get; set; }
@@ -82,7 +88,7 @@ namespace Waffle.Judging
             for (int i = 0; i < Votes; i++)
             {
                 token.ThrowIfCancellationRequested();
-                JudgeRequest request = new JudgeRequest { Criterion = criterion, Context = context, Response = response, Vote = i, Policy = Policy, AttemptEnded = AttemptEnded };
+                JudgeRequest request = new JudgeRequest { Criterion = criterion, Context = context, Response = response, Vote = i, Policy = Policy, Origin = Origin, AttemptEnded = AttemptEnded };
                 try
                 {
                     JudgeVerdict v = await VoteRecorder.EvaluateAsync(Judge, request, spec.Id, Meter, token).ConfigureAwait(false);

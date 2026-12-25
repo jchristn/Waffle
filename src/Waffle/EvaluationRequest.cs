@@ -65,6 +65,7 @@ namespace Waffle
         private string? _OnTrialTimeout = null;
         private int? _PauseBetweenTrialsMs = null;
         private long? _MaxRequests = null;
+        private LimiterScopeEnum _LimiterScope = LimiterScopeEnum.Request;
 
         /// <summary>
         /// The model under test. Required.
@@ -229,7 +230,9 @@ namespace Waffle
         }
 
         /// <summary>
-        /// Stop cleanly when total tokens reach this, or null.
+        /// Token budget, or null. A request is sent only when the tokens used, the requests in flight and the most this
+        /// request may use fit in it; otherwise the run stops cleanly and is incomplete. Without Sampling.MaxTokens an
+        /// estimate is used (RunBudget.DefaultOutputTokens).
         /// Minimum 1.
         /// </summary>
         public long? MaxTokensTotal
@@ -239,7 +242,7 @@ namespace Waffle
         }
 
         /// <summary>
-        /// Stop cleanly when estimated cost reaches this, or null. Needs pricing.
+        /// Cost budget, or null. Checked before each request like MaxTokensTotal. Needs pricing.
         /// Minimum 0.
         /// </summary>
         public decimal? MaxCostUsd
@@ -340,6 +343,23 @@ namespace Waffle
         /// disposed by Waffle.
         /// </summary>
         public IConcurrencyLimiter? Limiter { get; set; }
+
+        /// <summary>
+        /// What one lease of Limiter covers. Request (the default): one attempt of the subject or the judge. Run: the
+        /// whole run, so that no other work of the limiter gets in between; the limiter is then asked once.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public LimiterScopeEnum LimiterScope
+        {
+            get { return _LimiterScope; }
+            set { _LimiterScope = Guard.Defined(value); }
+        }
+
+        /// <summary>
+        /// Budget shared with other evaluators, or null (the default). It is asked before every request to the subject, in
+        /// addition to the limits of this request, and told the real use afterwards. Judge requests are not counted.
+        /// </summary>
+        public ITokenBudget? TokenBudget { get; set; }
 
         /// <summary>
         /// Labels stored in the report and passed to the limiter. Waffle does not interpret them. Default empty.

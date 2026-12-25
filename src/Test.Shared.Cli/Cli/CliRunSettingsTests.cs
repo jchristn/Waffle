@@ -6,6 +6,7 @@ namespace Test.Shared.Cli
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
+    using Test.Shared.Stub;
     using Touchstone.Core;
     using Waffle;
     using Waffle.Cli;
@@ -42,6 +43,7 @@ namespace Test.Shared.Cli
                 Case("ProfileProblems", "validate prints every problem and exits 1", ProfileProblemsAsync),
                 Case("DryRunOrigins", "A dry run shows each given setting with its origin", DryRunOriginsAsync),
                 Case("RunWithProfile", "A run uses the profile and records it", RunWithProfileAsync),
+                Case("SeedNotSent", "--seed is also sent to a provider that takes one, and a run against an Anthropic subject warns once", SeedNotSentAsync),
                 Case("NamedJudge", "A profile's judge comes from the saved subject profile of that name", NamedJudgeAsync),
                 Case("JournalDeleted", "The default journal is gone after a complete run, one given with --journal stays", JournalDeletedAsync),
                 Case("ResumeEqual", "An interrupted run resumed by the command has the scores of a whole run", ResumeEqualAsync),
@@ -219,6 +221,38 @@ namespace Test.Shared.Cli
         {
             string folder = Path.Combine(dir, "config", "journals");
             return Directory.Exists(folder) ? Directory.GetFiles(folder) : Array.Empty<string>();
+        }
+
+        private static async Task SeedNotSentAsync(CancellationToken token)
+        {
+            string dir = await SmallAsync(token).ConfigureAwait(false);
+            try
+            {
+                foreach (string provider in new[] { "anthropic", "openai" })
+                {
+                    foreach (bool seeded in new[] { true, false })
+                    {
+                        using (StubModelServer server = new StubModelServer(q => StubReply.Text("{}")))
+                        {
+                            string endpoint = (provider == "anthropic" ? server.AnthropicEndpoint : server.OpenAiEndpoint).ToString();
+                            CliRunResult r = await CliHarness.RunAsync(new[] { "run", "--provider", provider, "--endpoint", endpoint, "--auth", "none", "--model", "m", "--run-profile", "small.json" }.Concat(seeded ? new[] { "--seed", "7" } : Array.Empty<string>()).ToArray(), env =>
+                            {
+                                env.CurrentDirectory = dir;
+                                env.ConfigDirectory = Path.Combine(dir, "config");
+                            }, token).ConfigureAwait(false);
+                            string what = provider + ", seed " + seeded;
+                            EvaluationReport report = JsonReportWriter.Deserialize(r.Stdout);
+                            CliHarness.Assert(report.Complete && (!seeded || report.Settings.Seed == 7) && server.Requests.Count > 0, what + ": " + r.Stderr);
+                            CliHarness.Assert(report.Warnings.Count(w => w.StartsWith("The sampling seed is not sent to m,", StringComparison.Ordinal)) == (seeded && provider == "anthropic" ? 1 : 0), what + ": " + String.Join("; ", report.Warnings));
+                            CliHarness.Assert(server.Requests.All(q => q.RawBody.Contains("\"seed\":7", StringComparison.Ordinal) == (seeded && provider == "openai")), what + ": " + server.Requests[0].RawBody);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
         }
 
         private static async Task RunWithProfileAsync(CancellationToken token)

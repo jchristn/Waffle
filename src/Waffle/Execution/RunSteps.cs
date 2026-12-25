@@ -82,7 +82,12 @@ namespace Waffle.Execution
             PerformanceRequest r = _Request.Performance!.Copy();
             r.Subject ??= _Request.Subject;
             r.Profile ??= _Request.Profile;
-            r.Limiter ??= _Request.Limiter;
+            if (r.Limiter == null)
+            {
+                r.Limiter = _Request.Limiter;
+                r.LimiterScope = _Request.LimiterScope;
+            }
+            r.TokenBudget ??= _Request.TokenBudget;
             r.RunId = _RunId;
             if (r.Pricing.InputPerMillionTokens == null && r.Pricing.OutputPerMillionTokens == null) r.Pricing = _Request.Pricing;
             if (r.Labels.Count < 1) r.Labels = _Request.Labels;
@@ -108,6 +113,8 @@ namespace Waffle.Execution
                 Sampling = _Request.Sampling,
                 Pricing = _Request.Pricing.InputPerMillionTokens == null && _Request.Pricing.OutputPerMillionTokens == null ? null : _Request.Pricing,
                 Limiter = _Request.Limiter,
+                LimiterScope = _Request.LimiterScope,
+                TokenBudget = _Request.TokenBudget,
                 DefaultTimeoutSeconds = step.DefaultTimeoutSeconds,
                 Progress = step.Progress,
                 RunId = _RunId,

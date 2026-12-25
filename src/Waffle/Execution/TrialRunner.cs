@@ -155,7 +155,8 @@ namespace Waffle.Execution
                     System = session.System,
                     Messages = new List<ChatMessage>(history),
                     Tools = host != null ? host.Definitions : new List<ToolDefinition>(),
-                    Sampling = settings.Sampling
+                    Sampling = settings.Sampling,
+                    Context = settings.Context
                 };
                 settings.Policy?.Apply(request);
                 counters.At(counters.Session, turnIndex, step);
@@ -281,7 +282,8 @@ namespace Waffle.Execution
                     SandboxDirectory = sandbox.Directory,
                     Resume = turnIndex > 0,
                     AttemptTimeoutSeconds = settings.Policy?.AttemptTimeoutSeconds,
-                    Sampling = settings.Sampling
+                    Sampling = settings.Sampling,
+                    Context = settings.Context
                 };
                 counters.At(counters.Session, turnIndex, 0);
                 using (TelemetryScope<TurnTelemetry> told = TelemetryScope.Current.Begin(CaseMapper.Turn(prompt, turnIndex)))

@@ -8,6 +8,7 @@ namespace Waffle.Packs
     using System.Threading.Tasks;
     using Waffle.Exceptions;
     using Waffle.Graders;
+    using Waffle.Hosting;
     using Waffle.Judging;
 
     /// <summary>
@@ -18,7 +19,7 @@ namespace Waffle.Packs
     {
         private const int _JudgedChars = 65536;
 
-        internal static async Task GradeAsync(TaskPack pack, PackTask task, string output, IJudge? judge, TaskResult result, CancellationToken token)
+        internal static async Task GradeAsync(TaskPack pack, PackTask task, string output, IPackOutputSchema? schema, IJudge? judge, RequestContext? origin, TaskResult result, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(pack);
             ArgumentNullException.ThrowIfNull(task);
@@ -38,18 +39,40 @@ namespace Waffle.Packs
                     return;
                 }
             }
+            if (schema != null)
+            {
+                string? problem;
+                try
+                {
+                    problem = schema.FindProblem(output);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // The host's own code. Its mistakes are not the subject's.
+                    result.Outcome = TaskOutcomeEnum.CouldNotRun;
+                    result.Reason = "the output schema '" + task.Grader.OutputSchemaName + "' failed: " + ex.Message;
+                    result.Summary = "the output schema failed";
+                    return;
+                }
+                if (problem != null)
+                {
+                    Fail(result, "the output does not meet " + task.Grader.OutputSchemaName + ": " + problem);
+                    return;
+                }
+            }
             if (judge == null)
             {
                 result.Outcome = TaskOutcomeEnum.NotGraded;
                 result.Reason = "there is no judge";
-                result.Summary = task.Grader.OutputSchema == null ? "needs a judge" : "meets the output schema; needs a judge";
+                result.Summary = task.Grader.OutputSchema == null && schema == null ? "needs a judge" : "meets the output schema; needs a judge";
                 return;
             }
             JudgeRequest request = new JudgeRequest
             {
                 Criterion = PackText.Decode(pack.ReadFile(task.Grader.Rubric ?? "")),
                 Context = TaskPrompt.Build(pack, task),
-                Response = PackOutput.Head(output, _JudgedChars)
+                Response = PackOutput.Head(output, _JudgedChars),
+                Origin = origin
             };
             try
             {

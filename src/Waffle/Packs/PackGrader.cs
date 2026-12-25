@@ -18,6 +18,8 @@ namespace Waffle.Packs
         private List<string> _FindingSections = new List<string>();
         private List<string> _ExpectedVerdicts = new List<string>();
         private string _VerdictTag = "VERDICT";
+        private string? _VerdictReader = null;
+        private string? _OutputSchemaName = null;
 
         /// <summary>
         /// Kind of grader. Default command.
@@ -130,6 +132,16 @@ namespace Waffle.Packs
         }
 
         /// <summary>
+        /// seededSet: name of the verdict reader that the host registered, which then replaces VerdictTag, or null. Not blank.
+        /// </summary>
+        /// <exception cref="ArgumentException">Blank.</exception>
+        public string? VerdictReader
+        {
+            get { return _VerdictReader; }
+            set { _VerdictReader = value == null ? null : Guard.NotBlank(value); }
+        }
+
+        /// <summary>
         /// rubric: file in the pack with the criterion for the judge.
         /// </summary>
         public string? Rubric { get; set; }
@@ -138,5 +150,16 @@ namespace Waffle.Packs
         /// rubric: JSON Schema, as JSON text, that JSON in the output must meet before the judge sees it, or null.
         /// </summary>
         public string? OutputSchema { get; set; }
+
+        /// <summary>
+        /// rubric: name of an output schema that the host registered and that the output must meet before the judge sees it, or
+        /// null. Not blank.
+        /// </summary>
+        /// <exception cref="ArgumentException">Blank.</exception>
+        public string? OutputSchemaName
+        {
+            get { return _OutputSchemaName; }
+            set { _OutputSchemaName = value == null ? null : Guard.NotBlank(value); }
+        }
     }
 }

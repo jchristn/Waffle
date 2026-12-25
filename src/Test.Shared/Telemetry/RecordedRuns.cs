@@ -238,7 +238,8 @@ namespace Test.Shared.Telemetry
                 request.Votes = 3;
                 request.Journal = journal;
                 request.RunId = "run-in-parts";
-                request.MaxTokensTotal = 20;
+                // A request without a limit of its own needs room for 1024 output tokens, so this is enough for the first few.
+                request.MaxTokensTotal = 1060;
                 request.Telemetry = options;
                 request.TelemetrySink = first;
                 EvaluationReport stopped = await RunFixture.RunAsync(request, token).ConfigureAwait(false);

@@ -21,6 +21,13 @@ alpha and may contain breaking changes.
 - Runs, performance measurements and pack runs can write a telemetry trace: `--trace`, `--telemetry-level` and `--capture-content` on the command line, or `TelemetrySink` in the library. The server records every model request, attempt, phase and tool call of its runs, also of runs on a runner.
 - An evaluation can run the `performance` and `packs` steps of its profile and include their results in the report. They never change a score. `waffle run` does not run them yet and says so.
 - `waffle pack run` removes the subject's and judge's keys from its output.
+- Token and cost limits are checked before a request is sent, and one `SharedTokenBudget` can cover several runs. A run that used to pass its limit slightly now stops before it, and requests in flight finish. A request without a maximum output counts as 1,024 output tokens until larger ones were seen.
+- A run can hold one limiter lease from start to end. A limiter can say that exclusive use was not honored, and can hold back a run that has one lease for all of its requests (`IRunLease`).
+- A workspace that cannot be reached gives `couldNotRun`, never a failed task. Snapshots, deletes and hashes are optional parts of a workspace.
+- Hosts can register verdict readers and output schemas for packs, and grade an answer without a workspace.
+- Subjects are told the run, an opaque case key, the trial and the purpose of each request. They state how they count tokens and whether they send a sampling seed; a seed that is not sent gives a warning.
+- `ContextWindowDiscovery` and `ValidateSuiteSourceAsync` are public, and `SubjectException` takes both a cause and a retry delay.
+- The terminal user interface saves suite files, profiles and settings in one step, so a crash during a save no longer leaves a part of the file.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

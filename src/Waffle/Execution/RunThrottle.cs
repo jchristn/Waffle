@@ -22,6 +22,7 @@ namespace Waffle.Execution
         private readonly RunConfiguration _Configuration;
         private readonly EvaluationRequest _Request;
         private readonly string _RunId;
+        private readonly RunLeaseGate? _Gate;
         private readonly SemaphoreSlim _Global;
         private readonly RateLimiter _SubjectRate;
         private readonly RateLimiter _JudgeRate;
@@ -34,12 +35,29 @@ namespace Waffle.Execution
             _Configuration = Guard.NotNull(configuration, nameof(configuration));
             _Request = Guard.NotNull(request, nameof(request));
             _RunId = Guard.NotNull(runId, nameof(runId));
+            if (request.Limiter != null && request.LimiterScope == LimiterScopeEnum.Run) _Gate = new RunLeaseGate(request.Limiter);
             int places = configuration.Behavior.Concurrency ?? 4;
             _Global = new SemaphoreSlim(places, places);
             _SubjectRate = new RateLimiter(configuration.Behavior.RequestsPerMinute);
             // A rate given for the whole run in the profile covers the subject and the judge together.
             bool shared = SharedRate(configuration, RunStepEnum.Behavior) && SharedRate(configuration, RunStepEnum.Judging);
             _JudgeRate = shared ? _SubjectRate : new RateLimiter(configuration.Judging.RequestsPerMinute);
+        }
+
+        /// <summary>
+        /// Whether one lease covers the whole run.
+        /// </summary>
+        internal bool HoldsLease
+        {
+            get { return _Gate != null; }
+        }
+
+        /// <summary>
+        /// The lease of the whole run, or null when each request takes its own.
+        /// </summary>
+        internal async Task<IDisposable?> RunLeaseAsync(CancellationToken token)
+        {
+            return _Gate == null ? null : await _Gate.OpenAsync(Place(SubjectHost(), RequestPurposeEnum.Subject), token).ConfigureAwait(false);
         }
 
         internal async Task<List<SemaphoreSlim>> EnterAsync(TemplateSettings template, CancellationToken token)
@@ -72,9 +90,8 @@ namespace Waffle.Execution
         internal TrialRunSettings RunSettings(TemplateSettings template)
         {
             ArgumentNullException.ThrowIfNull(template);
-            SubjectInfo info = _Request.Subject!.Info;
             RequestPolicy policy = Policy(template.Behavior);
-            policy.Pacer = Pacer(RunStepEnum.Behavior, template, _SubjectRate, RequestPurposeEnum.Subject, ConcurrencyRequest.HostOf(info.Endpoint, info.Provider ?? info.Harness ?? info.Command ?? info.Model));
+            policy.Pacer = Pacer(RunStepEnum.Behavior, template, _SubjectRate, RequestPurposeEnum.Subject, SubjectHost());
             return new TrialRunSettings
             {
                 Sampling = SettingText.Sampling(template.Behavior),
@@ -144,7 +161,18 @@ namespace Waffle.Execution
                 }
             }
             rates.Add(widest);
-            return new RequestPacer(rates, _Request.Limiter, new ConcurrencyRequest { Host = host, Purpose = purpose, RunId = _RunId, Labels = new Dictionary<string, string>(_Request.Labels, StringComparer.Ordinal) });
+            return new RequestPacer(rates, _Gate ?? _Request.Limiter, Place(host, purpose));
+        }
+
+        private ConcurrencyRequest Place(string host, RequestPurposeEnum purpose)
+        {
+            return new ConcurrencyRequest { Host = host, Purpose = purpose, RunId = _RunId, Labels = new Dictionary<string, string>(_Request.Labels, StringComparer.Ordinal) };
+        }
+
+        private string SubjectHost()
+        {
+            SubjectInfo info = _Request.Subject!.Info;
+            return ConcurrencyRequest.HostOf(info.Endpoint, info.Provider ?? info.Harness ?? info.Command ?? info.Model);
         }
 
         private List<SemaphoreSlim> Gates(TemplateSettings template)

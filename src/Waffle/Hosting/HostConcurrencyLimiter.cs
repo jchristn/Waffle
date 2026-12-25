@@ -101,7 +101,7 @@ namespace Waffle.Hosting
             {
                 await waiter.Signal.Task.ConfigureAwait(false);
             }
-            return new ConcurrencyLease(() => Release(waiter));
+            return new ConcurrencyLease(() => Release(waiter), waiter.Exclusive);
         }
 
         private void Abandon(ConcurrencyWaiter waiter, CancellationToken token)

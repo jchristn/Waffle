@@ -993,7 +993,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 
 - [ ] Images, compose, scripts, Grafana dashboards and CI jobs.
 - [x] Trial Armada branch against the packed package. Local branch `trial/waffle-0.2.0`, never pushed. The relevant Armada suites pass before (397) and after (440), and no Waffle code had to be copied or changed.
-- [ ] Library changes the trial asked for: check the token budget before sending; limiter leases for a whole run; a "workspace unavailable" outcome; verdict readers and output schemas registered by the host for packs; a small core `IWorkspace` with optional parts; explicit meaning of cached and reasoning tokens; grading text and building prompts without a workspace; request context for subjects; public context discovery.
+- [x] Library changes the trial asked for: check the token budget before sending; limiter leases for a whole run; a "workspace unavailable" outcome; verdict readers and output schemas registered by the host for packs; a small core `IWorkspace` with optional parts; explicit meaning of cached and reasoning tokens; grading text and building prompts without a workspace; request context for subjects; public context discovery.
 - [ ] Decide after 0.2.0: a checker that sees every trial of a case, and dimensions defined by the host. Both change scoring.
 - [ ] Documentation, simulated user session and agreed fixes.
 - [ ] With Joel's approval: NuGet packages, container images, tag and release.

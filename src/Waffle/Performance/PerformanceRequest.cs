@@ -21,6 +21,7 @@ namespace Waffle.Performance
         private TimeoutSuggestionSettings _TimeoutSuggestions = new TimeoutSuggestionSettings();
         private int _StopAfterFailures = 3;
         private double _MinimumRateWindowMs = 10;
+        private LimiterScopeEnum _LimiterScope = LimiterScopeEnum.Request;
         private TimeProvider _TimeProvider = TimeProvider.System;
 
         /// <summary>
@@ -85,6 +86,23 @@ namespace Waffle.Performance
         /// attempt, or one for a whole workload that sends simultaneous requests.
         /// </summary>
         public IConcurrencyLimiter? Limiter { get; set; }
+
+        /// <summary>
+        /// What one lease of Limiter covers. Request (the default): as Limiter says. Run: the
+        /// whole run, so that no other work of the limiter gets in between; the limiter is then asked once.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public LimiterScopeEnum LimiterScope
+        {
+            get { return _LimiterScope; }
+            set { _LimiterScope = Guard.Defined(value); }
+        }
+
+        /// <summary>
+        /// Budget shared with other evaluators, or null (the default). It is asked before every request to the subject, in
+        /// addition to the limits of this request, and told the real use afterwards.
+        /// </summary>
+        public ITokenBudget? TokenBudget { get; set; }
 
         /// <summary>
         /// Run id for the limiter and the result, or null.

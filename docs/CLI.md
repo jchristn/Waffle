@@ -119,7 +119,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--sub-cases <n>` | from depth | Minimum distinct applicable cases per sub-dimension, 0 to 1000. Overrides depth. |
 | `--variants <n>` | case targets | Give every template exactly n variants (1 to 50) instead of generating up to the case targets; repeated cases are kept. Cannot be combined with `--cases` or `--sub-cases`. |
 | `--trials <n>` | from depth | Trials per case, 1 to 50. Overrides depth. |
-| `--seed <n>` | random, recorded | Seed for every random choice. Also sent to providers that accept a sampling seed. |
+| `--seed <n>` | random, recorded | Seed for every random choice. Also sent to providers that accept a sampling seed; for the others the run warns that answers can differ. |
 | `--temperature <t>` | provider default | 0 to 2. |
 | `--top-p <p>` | provider default | 0 to 1. |
 | `--max-tokens <n>` | provider default | Maximum output tokens per response, at least 1. |
@@ -153,8 +153,8 @@ These options are shared by `run`, `check` and `profile save`.
 | `--max-tool-iterations <n>` | 12 | Tool loop limit per episode, 1 to 100. A case may raise the limit for itself (for example the long `agency` tasks), up to 100; it never lowers it. |
 | `--max-error-rate <0..1>` | 0.05 | Above this the run is incomplete (exit 3). |
 | `--stop-after-errors <n>` | 5 | Stop early when the first n trials all fail with the same error (for example a wrong model name or endpoint); 0 never stops. |
-| `--max-tokens-total <n>` | none | Token budget; the run stops cleanly and is marked incomplete when reached. |
-| `--max-cost-usd <x>` | none | Cost budget; needs `--price-input` or `--price-output`. |
+| `--max-tokens-total <n>` | none | Token budget, checked before each request with the most it may use (its prompt and `--max-tokens`, or an estimate). When there is no room the run stops cleanly and is marked incomplete. |
+| `--max-cost-usd <x>` | none | Cost budget, checked the same way; needs `--price-input` or `--price-output`. |
 | `--price-input <usd per MTok>` | none | Enables cost estimates. |
 | `--price-output <usd per MTok>` | none | Enables cost estimates. |
 | `--keep-sandboxes` | off | Keep harness sandboxes for inspection. |

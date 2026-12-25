@@ -4,6 +4,7 @@ namespace Waffle.Cli.Profiles
     using System.IO;
     using System.Text;
     using System.Text.Json;
+    using Waffle.Cli.Commands;
 
     /// <summary>
     /// Reads and writes settings.json in the config folder. Not thread safe across processes.
@@ -63,7 +64,7 @@ namespace Waffle.Cli.Profiles
             ArgumentNullException.ThrowIfNull(settings);
             Directory.CreateDirectory(_Directory);
             string json = JsonSerializer.Serialize(settings, CliJsonContext.Default.CliSettings);
-            File.WriteAllText(FilePath, json, new UTF8Encoding(false));
+            SafeFile.WriteText(FilePath, json);
         }
     }
 }

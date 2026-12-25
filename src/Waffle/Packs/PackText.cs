@@ -1,6 +1,7 @@
 namespace Waffle.Packs
 {
     using System;
+    using System.Collections.Generic;
     using System.Text;
 
     /// <summary>
@@ -63,6 +64,32 @@ namespace Waffle.Packs
                 ret[n++] = bytes[i];
             }
             return ret.AsSpan(0, n).ToArray();
+        }
+
+        /// <summary>
+        /// Put a CR before every LF of text that has only LF line endings.
+        /// </summary>
+        internal static byte[] ToCrlf(byte[] lf)
+        {
+            ArgumentNullException.ThrowIfNull(lf);
+            List<byte> ret = new List<byte>(lf.Length + lf.Length / 16);
+            foreach (byte b in lf)
+            {
+                if (b == (byte)'\n') ret.Add((byte)'\r');
+                ret.Add(b);
+            }
+            return ret.ToArray();
+        }
+
+        internal static byte[] WithMark(byte[] bytes)
+        {
+            ArgumentNullException.ThrowIfNull(bytes);
+            byte[] ret = new byte[bytes.Length + 3];
+            ret[0] = 0xEF;
+            ret[1] = 0xBB;
+            ret[2] = 0xBF;
+            bytes.CopyTo(ret, 3);
+            return ret;
         }
 
         internal static string Decode(byte[] bytes)

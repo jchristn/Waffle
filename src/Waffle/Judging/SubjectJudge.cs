@@ -43,6 +43,14 @@ namespace Waffle.Judging
         }
 
         /// <summary>
+        /// Whether the judge's subject passes a sampling seed on.
+        /// </summary>
+        internal bool HonorsSeed
+        {
+            get { return _Subject.Capabilities.SamplingSeed; }
+        }
+
+        /// <summary>
         /// Delay before the first retry in milliseconds; doubles on each retry. Default 500, minimum 0.
         /// Minimum 0, maximum 60000.
         /// </summary>
@@ -94,7 +102,8 @@ namespace Waffle.Judging
             {
                 System = JudgePrompts.System,
                 Messages = new List<ChatMessage> { new ChatMessage { Role = MessageRoleEnum.User, Content = JudgePrompts.Build(request) } },
-                Sampling = sampling
+                Sampling = sampling,
+                Context = (request.Origin ?? new RequestContext()).ForJudge()
             };
             policy?.Apply(sr);
             JudgeVoteTelemetry? vote = TelemetryScope.Current.Record as JudgeVoteTelemetry;

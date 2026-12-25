@@ -151,7 +151,7 @@ namespace Waffle.Execution
         {
             ArgumentNullException.ThrowIfNull(budget);
             foreach (KeyValuePair<string, string> reached in budget.Reached())
-                Limit(reached.Key, "The limit of the run was reached: " + budget.Describe() + ".", new Dictionary<string, string>(StringComparer.Ordinal) { ["used"] = reached.Value });
+                Limit(reached.Key, "The limit of the run was reached: " + budget.Describe() + ".", budget.Details(reached.Value));
         }
 
         internal void Paused(double milliseconds)

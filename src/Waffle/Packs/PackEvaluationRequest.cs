@@ -18,6 +18,7 @@ namespace Waffle.Packs
         private IWorkspaceProvider _Workspaces = new LocalWorkspaceProvider();
         private SamplingSettings _Sampling = new SamplingSettings();
         private int _DefaultTimeoutSeconds = 3600;
+        private LimiterScopeEnum _LimiterScope = LimiterScopeEnum.Request;
         private IReadOnlyDictionary<string, string> _Labels = new Dictionary<string, string>(StringComparer.Ordinal);
         private List<string> _SecretValues = new List<string>();
         private List<TaskResult> _Finished = new List<TaskResult>();
@@ -81,6 +82,24 @@ namespace Waffle.Packs
         /// Limiter shared with other work, or null. Waiting for it does not count toward the time limit of a trial.
         /// </summary>
         public IConcurrencyLimiter? Limiter { get; set; }
+
+        /// <summary>
+        /// What one lease of Limiter covers. Request (the default): one episode of the agent. Run: the
+        /// whole run, so that no other work of the limiter gets in between; the limiter is then asked once.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public LimiterScopeEnum LimiterScope
+        {
+            get { return _LimiterScope; }
+            set { _LimiterScope = Guard.Defined(value); }
+        }
+
+        /// <summary>
+        /// Budget shared with other evaluators, or null (the default). It is asked before every episode, in
+        /// addition to the limits of this request, and told the real use afterwards. Judge requests are
+        /// not counted.
+        /// </summary>
+        public ITokenBudget? TokenBudget { get; set; }
 
         /// <summary>
         /// Trials that ran before an interruption. They are taken over instead of being run again, and their tokens and

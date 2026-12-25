@@ -8,7 +8,7 @@ namespace Test.Shared.Packs
     /// <summary>
     /// Passes everything to another workspace, after calling a hook that may throw or cancel.
     /// </summary>
-    public sealed class HookedWorkspace : IWorkspace
+    public sealed class HookedWorkspace : IWorkspace, IWorkspaceSnapshots, IWorkspaceDeletes
     {
         private readonly IWorkspace _Inner;
 
@@ -46,6 +46,11 @@ namespace Test.Shared.Packs
         public Action<string>? AfterWrite { get; set; }
 
         /// <summary>
+        /// Called before every operation, with its name: run, read, write, delete, snapshot or dispose.
+        /// </summary>
+        public Action<string>? Before { get; set; }
+
+        /// <summary>
         /// Wrap a workspace.
         /// </summary>
         /// <param name="inner">Workspace.</param>
@@ -58,6 +63,7 @@ namespace Test.Shared.Packs
         /// <inheritdoc />
         public Task<WorkspaceCommandResult> RunAsync(WorkspaceCommand command, CancellationToken token)
         {
+            Before?.Invoke("run");
             BeforeRun?.Invoke(command);
             return _Inner.RunAsync(command, token);
         }
@@ -65,12 +71,14 @@ namespace Test.Shared.Packs
         /// <inheritdoc />
         public Task<byte[]?> ReadAsync(string relativePath, CancellationToken token)
         {
+            Before?.Invoke("read");
             return _Inner.ReadAsync(relativePath, token);
         }
 
         /// <inheritdoc />
         public async Task WriteAsync(string relativePath, byte[] content, CancellationToken token)
         {
+            Before?.Invoke("write");
             BeforeWrite?.Invoke(relativePath);
             await _Inner.WriteAsync(relativePath, content, token).ConfigureAwait(false);
             AfterWrite?.Invoke(relativePath);
@@ -79,19 +87,22 @@ namespace Test.Shared.Packs
         /// <inheritdoc />
         public Task DeleteAsync(string relativePath, CancellationToken token)
         {
+            Before?.Invoke("delete");
             return _Inner.DeleteAsync(relativePath, token);
         }
 
         /// <inheritdoc />
         public Task<WorkspaceSnapshot> SnapshotAsync(CancellationToken token)
         {
+            Before?.Invoke("snapshot");
             return _Inner.SnapshotAsync(token);
         }
 
         /// <inheritdoc />
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
-            return _Inner.DisposeAsync();
+            await _Inner.DisposeAsync().ConfigureAwait(false);
+            Before?.Invoke("dispose");
         }
     }
 }

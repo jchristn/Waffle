@@ -92,13 +92,15 @@ Commands are a program and a list of arguments. No shell reads them, so `&&`, `*
 | `mutation` | The tests pass, and fail for each mutant. | Mutants killed |
 | `byteComparison` | Each file has exactly the expected bytes. | Files that match |
 | `seededSet` | The final message names enough seeded items, few others, and the right verdict. | Items found |
-| `rubric` | The JSON meets `outputSchema`, if there is one, and a judge accepts the message. | 0 or 1 |
+| `rubric` | The output meets `outputSchema` or `outputSchemaName`, if there is one, and a judge accepts the message. | 0 or 1 |
 
 - `overlay` holds files the agent never sees, such as hidden tests. It is written after the agent stops.
 - A mutant whose text is gone counts as survived. An agent must not gain by rewriting the code under test.
 - `byteComparison` says what happened: a lost byte order mark, changed line endings or different content.
 - `seededSet` reads numbered findings under the headings in `findingSections`. Without sections, each list item is a
   finding. Code blocks are ignored. The verdict is a line such as `VERDICT: PASS`; two different verdicts count as none.
+  A verdict from the pack's `verdicts` that the task did not expect is reported as that verdict.
+- `verdictReader` and `outputSchemaName` name parts that the host registers, see [below](#verdicts-and-schemas-of-your-own).
 - Every file that a grader writes is put back, also after a failure or cancellation. What the commands themselves
   create, such as build output, stays.
 
@@ -108,10 +110,12 @@ Each trial has one outcome:
 |---|---|---|
 | `passed` | The grader accepted the work. | Yes |
 | `failed` | It did not, or the agent ran out of time. | Yes |
-| `couldNotRun` | A tool is missing, or the agent could not be reached. | No |
+| `couldNotRun` | A tool or a registered part is missing, or the agent or the workspace could not be reached. | No |
 | `notGraded` | A rubric has no judge, or the judge gave no verdict. | No |
 
-Tools are checked before the agent starts. An agent that breaks its workspace afterwards fails.
+Tools are checked before the agent starts. An agent that breaks its workspace afterwards fails. When the workspace itself
+is out of reach, while preparing, grading or putting files back, nobody can tell whether the work is good, so the trial is
+`couldNotRun`.
 
 ## Settings and results
 
@@ -124,6 +128,9 @@ where they came from.
   covers the agent and its retries, not the grading.
 - `onTrialTimeout` is `fail` for packs. Set it to `error` to report `couldNotRun` instead.
 - Each trial and each retry gets a new workspace.
+- Token and cost limits are checked before an agent starts. Nothing bounds an episode, so Waffle expects each one to use
+  at least as much as the largest before it (at first the prompt and 1,024 tokens of output). The first episodes can
+  therefore still pass a small limit. Agents that are already at work finish and are graded.
 
 A pack's pass rate is the mean of its tasks' pass rates. The 95% Wilson interval counts tasks, not trials, because
 trials of one task are not independent. Pack results never change the dimension scores or the overall score.
@@ -147,7 +154,12 @@ judge. `scripts/validate-packs.sh --docker` proves all shipped packs, with Java,
 ## Converting a pack
 
 `waffle pack convert <folder> <target>` reads a similar format with one manifest named `*pack.json`. It copies the files
-unchanged and lists every field it could not map and every task that still needs a reference.
+unchanged and lists every field it could not map, every field it left out on purpose (a fixture's `defaultBranch`: a
+workspace is a folder, not a repository) and every task that still needs a reference.
+
+A rubric's named `schema` becomes `outputSchemaName`. The original names only the verdicts that its tasks expect. List all
+that the tool knows with `--verdicts PASS,FAIL,NEEDS_WORK`, or an unexpected one is reported as unclear. In code,
+`PackConversionOptions` takes the same list and the name of a verdict reader for every `seededSet` task.
 
 ## In code
 
@@ -165,10 +177,46 @@ await using (workspace)
 }
 ```
 
-Use `EvaluatePacksAsync` when Waffle should run the agent too, and `ValidatePackAsync` in a pack's own tests.
-Implement `IWorkspaceProvider` and `IWorkspace` to work on another computer. `AllowCommands` is false by default, and
+`DescribeTask(pack, id)` returns the same prompt without a workspace and writes nothing. `GradeOutputAsync(pack, id, answer,
+token)` grades a final message alone. That is all `seededSet` and `rubric` tasks need (`PackTask.NeedsWorkspace` is
+false); other tasks are `couldNotRun`.
+
+Use `EvaluatePacksAsync` when Waffle should run the agent too (its request takes a limiter, a lease
+scope and a shared budget like the other evaluators, see [Library](LIBRARY.md#run-profiles-limits-and-journals)), and `ValidatePackAsync` in a pack's own tests.
+Implement `IWorkspaceProvider` and `IWorkspace` to work on another computer. When that computer cannot be reached, throw
+`WorkspaceUnavailableException`: `PrepareTaskAsync` then returns the reason in `Problem`, and grading returns
+`couldNotRun`. Throw `SandboxException` for a file that is in the way, which counts as the subject's failure.
+
+`IWorkspace` only runs commands and reads and writes files. The rest is optional:
+
+| Interface | Without it |
+|---|---|
+| `IWorkspaceSnapshots` | `Changes` is empty, and the run warns once. |
+| `IWorkspaceDeletes` | Files that a grader adds, such as hidden tests, stay and are listed in `RestoreProblems`. The outcome is the same. Do not let an agent continue in such a workspace after grading. |
+| `IWorkspaceHashes` | Only `byteComparison` uses it, for files whose bytes cannot be read. Without it they are `couldNotRun`. |
+
+`HashAsync` returns a SHA-256 or the blob id of `git hash-object --no-filters`. When a workspace can never do what it is
+asked, for example return bytes over a connection that carries only text, throw `WorkspaceUnsupportedException`. The task
+is then `couldNotRun`, or compared by hash. `AllowCommands` is false by default, and
 grading a task that runs commands then throws `CommandsNotAllowedException`. `EvaluationRequest.Packs` runs packs after the
 cases of an evaluation.
 
 `LocalWorkspace` refuses absolute paths, `..` and links that lead outside. It stops a command and its child processes
 on a timeout or cancellation. A process that detaches from a parent that has already ended is not tracked.
+
+### Verdicts and schemas of your own
+
+A host whose agents end a review in another way, or whose output format is not JSON, registers the code that reads it:
+
+```csharp
+TaskPackEvaluator evaluator = new TaskPackEvaluator { AllowCommands = true };
+evaluator.RegisterVerdictReader("signal", new SignalReader());                 // IPackVerdictReader
+evaluator.RegisterOutputSchema("plan", new PlanSchema());                      // IPackOutputSchema
+evaluator.RegisterOutputSchema("steps", new JsonPackOutputSchema(schemaJson)); // a JSON Schema
+```
+
+A pack asks for them with `"verdictReader": "signal"` in a `seededSet` grader (instead of `verdictTag`) and
+`"outputSchemaName": "plan"` in a `rubric` grader (instead of `outputSchema`). The reader returns the verdict, and the
+output without its protocol lines, so that those are not counted as findings. When a name is not registered, or the
+host's code throws, the task is `couldNotRun`; the agent is not started for a name that is missing. The `waffle` tool
+registers none, so such tasks could not run there and the rest of the pack does.

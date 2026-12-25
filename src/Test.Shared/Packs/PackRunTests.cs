@@ -377,9 +377,10 @@ namespace Test.Shared.Packs
         private static async Task TokensAsync(CancellationToken token)
         {
             FakeAgent agent = Solver();
+            // Each trial uses 1,000 and reserves 600 of input, as the one before used, and 1,024 of output.
             agent.Usage = new TokenUsage { InputTokens = 600, OutputTokens = 400 };
-            PackEvaluation e = await RunAsync(Request(new RunSettings { Trials = 10, Concurrency = 1, Limits = new RunLimits { MaxTokens = 2500 } }, Tasks("a").Valid()), agent, token).ConfigureAwait(false);
-            CoreAssert.Equal("3,1800,1200", agent.Calls + "," + e.InputTokens + "," + e.OutputTokens, "the trial that crosses the limit finishes");
+            PackEvaluation e = await RunAsync(Request(new RunSettings { Trials = 10, Concurrency = 1, Limits = new RunLimits { MaxTokens = 3700 } }, Tasks("a").Valid()), agent, token).ConfigureAwait(false);
+            CoreAssert.Equal("3,1800,1200", agent.Calls + "," + e.InputTokens + "," + e.OutputTokens, "a trial that could cross the limit is not started");
             CoreAssert.True(!e.Complete, "incomplete");
             CoreAssert.True(!e.Packs[0].Tasks[0].Trials[0].TokensEstimated, "reported usage");
             PackEvaluation free = await RunAsync(Request(new RunSettings { Limits = new RunLimits { MaxCostUsd = 0.01m } }, Tasks("a").Valid()), agent, token).ConfigureAwait(false);

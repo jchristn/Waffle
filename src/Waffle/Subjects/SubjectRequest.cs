@@ -2,6 +2,7 @@ namespace Waffle.Subjects
 {
     using System.Collections.Generic;
     using Waffle.Cases;
+    using Waffle.Hosting;
 
     /// <summary>
     /// One request to a subject: the conversation so far and the tools on offer.
@@ -90,6 +91,12 @@ namespace Waffle.Subjects
             get { return _IdleTimeoutSeconds; }
             set { _IdleTimeoutSeconds = Guard.Range(value, 1, 7200); }
         }
+
+        /// <summary>
+        /// Where the request belongs, for the host's own subject, or null (the default) when nobody said. Never pass it on to the
+        /// model or agent.
+        /// </summary>
+        public RequestContext? Context { get; set; }
 
         /// <summary>
         /// Whether to keep request and response bodies in SubjectResponse.Exchange.

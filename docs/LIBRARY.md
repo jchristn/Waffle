@@ -126,7 +126,7 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `MaxToolIterations` | 12 | Tool loop limit per turn, 1 to 100. |
 | `MaxErrorRate` | 0.05 | Above this share of errored trials the report is marked incomplete. |
 | `StopAfterIdenticalErrors` | 5 | Stop early when this many trials in a row fail with the same error before any trial succeeds. 0 never stops early. |
-| `MaxTokensTotal`, `MaxCostUsd`, `Pricing` | none | Budget caps. `MaxCostUsd` needs `Pricing`. When a cap is reached the run stops cleanly and the report is marked incomplete. |
+| `MaxTokensTotal`, `MaxCostUsd`, `Pricing` | none | Budgets, checked before each request. `MaxCostUsd` needs `Pricing`. When a request has no room the run stops cleanly and the report is marked incomplete. See [Budgets](#budgets). |
 | `SuiteDirectories` | empty | Extra suite folders. |
 | `SuiteSources` | empty | Extra suites implemented in code (`ISuiteSource`). |
 | `IncludeBuiltInSuites` | true | Load the suites embedded in the library. |
@@ -145,7 +145,8 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `StepTimeoutSeconds`, `RunTimeoutSeconds` | null | When reached, the run stops and is marked incomplete. |
 | `MaxRequests` | null | Request budget, retries included. |
 | `PauseBetweenTrialsMs` | 0 | Pause before a trial's place goes to the next. |
-| `Limiter` | null | `IConcurrencyLimiter` shared by runs in the same host. |
+| `Limiter`, `LimiterScope` | null, `Request` | `IConcurrencyLimiter` shared by runs in the same host, and whether a lease covers one request or the whole run. |
+| `TokenBudget` | null | `ITokenBudget` shared by several evaluators, see [Budgets](#budgets). |
 | `Journal` | null | `IRunJournal` that makes the run resumable. |
 | `Telemetry`, `TelemetrySink` | null | What to record and where the records go (`ITelemetrySink`). Without a sink nothing is recorded. See [Telemetry](TELEMETRY.md#use-from-net). |
 | `Performance` | null | `PerformanceRequest` for the `performance` step of the profile. Its subject, prices, labels and limiter default to those of the run. |
@@ -191,6 +192,76 @@ first.Limiter = limiter;
 second.Limiter = limiter;
 await Task.WhenAll(evaluator.RunAsync(first, null, token), evaluator.RunAsync(second, null, token)).ConfigureAwait(false);
 ```
+
+With `LimiterScope = LimiterScopeEnum.Run` the run asks once and holds that lease from its first request until its last
+trial is graded. Use it when no other work may come in between, for example on a computer that has to load each model.
+`EvaluationRequest`, `PerformanceRequest` and `PackEvaluationRequest` have the same property.
+
+- The lease is for the subject's host. It covers the judge too: nothing inside the run asks the limiter again, so a run
+  cannot block itself at a limit of 1. Do not hold a lease of the same limiter yourself while you start a run.
+- The run still sends up to `Concurrency` requests at a time inside its lease.
+- `ConcurrencyRequest.Scope` tells the limiter that the lease may last long.
+- Waiting for the lease counts toward `StepTimeoutSeconds` and `RunTimeoutSeconds`. A run with nothing to send does not
+  ask.
+- An evaluation passes its limiter, scope and token budget on to its performance and packs steps. Each step takes a lease
+  of its own, so another run can come in between two steps.
+- A limiter that must be able to hold back a run under such a lease, for example to pause it, returns a lease that
+  implements `IRunLease`. Waffle calls its `EnterAsync` before every request, outside the time limits of the trial and the
+  attempt. A paused run keeps its lease, so other work waits until it goes on or stops. The runner and the server pause
+  such runs this way.
+
+`ConcurrencyRequest.Exclusive` asks for a host without other work. Performance measurements set it. A limiter that cannot
+promise this grants a normal lease and says so: its lease implements `IConcurrencyLease` and returns false from
+`Exclusive`, for example `new ConcurrencyLease(release, false)`. The measurement then has a warning, which telemetry records
+as a `Warning` event. `HostConcurrencyLimiter` always honors it.
+
+### Budgets
+
+`MaxTokensTotal`, `MaxCostUsd` and `limits` in a run profile are checked before a request is sent. A request goes out only
+when these fit in the limit together:
+
+- the tokens used so far,
+- the tokens reserved for requests in flight, and
+- the most this request may use: its input at four characters per token, plus its maximum output.
+
+Afterwards the real use replaces the reserved amount. The maximum output is `Sampling.MaxTokens`, else the limit that the
+subject says it sends by itself (`SubjectCapabilities.DefaultMaxOutputTokens`, which the Anthropic subject sets), else an
+estimate: 1,024 tokens (`RunBudget.DefaultOutputTokens`) or the largest output of the run so far, whichever is more. An agent
+episode sends requests of its own, so nothing bounds it. It reserves at least the largest input and output of an earlier
+episode of the run.
+
+When a request has no room, nothing more is sent. Requests in flight finish, count and are graded. The report is
+incomplete and `IncompleteReason` says what was used and what the next request could have used. Set `Sampling.MaxTokens` to
+get the most out of a small budget. A request can still pass the limit when it uses more than was reserved, for example
+with a tokenizer that makes more tokens of a text than the estimate.
+
+> **Different from 0.1.0.** Version 0.1.0 sent requests until the limit had been reached, so a run could pass it by
+> everything that was in flight, and it canceled the rest. A run that used to pass its budget slightly and complete now
+> stops before it and is incomplete. Give it the room for one more request: the prompt plus the maximum output.
+> Runs without a budget are not affected.
+
+One budget can cover several runs, of any kind. `EvaluationRequest`, `PerformanceRequest` and `PackEvaluationRequest`
+take one, in addition to their own limits:
+
+```csharp
+SharedTokenBudget budget = new SharedTokenBudget(2000000, 25m);
+evaluation.TokenBudget = budget;
+performance.TokenBudget = budget;
+packs.TokenBudget = budget;
+// Afterwards: budget.InputTokens, budget.OutputTokens, budget.CostUsd
+```
+
+A request that is refused by the shared budget ends its own run only. The limits can be raised at any time for later
+runs. Cost uses each run's own `Pricing`. Judge requests are in neither budget. Tokens that `ResumeAsync` reads from a
+journal count toward the limits of the request, not toward the shared budget. To keep the budget elsewhere, implement
+`ITokenBudget`: `ReserveAsync` returns a reservation or null, and the reservation is settled with the real use or
+disposed to give it back.
+
+Telemetry records a `Limit` event for each limit that ended a run. `limit` is `limits.maxTokens`, `limits.maxCostUsd`,
+`limits.maxRequests` or, for the shared budget, `tokenBudget`. Its attributes are `used` and, when a request was refused,
+`refused` with the reason.
+
+### Journals
 
 A journal makes a run resumable:
 
@@ -342,6 +413,7 @@ namespace Example
 | `ReplayAsync(report, judge, token)` | Re-grades the stored transcripts with the evaluator's current graders and checkers, without calling the model, and returns a new report. Needs a report written with `Transcripts = All`. Suites are reloaded from the built-in set and from the folder paths recorded in the report. |
 | `ReplayAsync(report, judge, suiteSources, token)` | The same, also loading suites from the given `ISuiteSource` list, for runs that used `EvaluationRequest.SuiteSources`. |
 | `ValidateSuitesAsync(directory, token)` | Loads a suite folder (null for the built-in suites), generates the cases of a thorough run and plays every reference through its own checks. Returns a `SuiteValidationResult` with `Valid`, counts, `Errors` and `Warnings` (dimensions that run out of distinct cases). See [CASE_FORMAT.md](CASE_FORMAT.md#validation). |
+| `ValidateSuiteSourceAsync(source, token)` | The same for the suites of an `ISuiteSource`. Its name must not be `embedded`. |
 | `LoadSuitesAsync(request, token)` | Loads and structurally validates the suites a request would use. Throws `SuiteValidationException` listing every error. |
 | `GenerateCases(loaded, selection, targets, seed, maxContextTokens, counts)` | Generates cases up to `CaseTargets`, counting only cases for which `counts` returns true (null counts all), and returns a `CaseGeneration` with `Cases`, `Warnings`, `VariantsPerTemplate` and `RepeatsSkipped`. Overloads take a fixed variant count, or the variants to generate per template id. |
 | `SelfTestAsync(cases, phrases, token)` | Plays the references of the given cases through the graders; use it for suites that come from an `ISuiteSource`. |
@@ -486,7 +558,28 @@ namespace Example
 
 `Capabilities` decides which cases can run: set `MultiTurn`, `SimulatedTools` (the subject handles tool definitions
 and returns tool calls), `SandboxTools` and `TokenUsage` truthfully. Without token usage, Waffle estimates tokens at
-four characters per token. `Info.Access` should be `AccessKindEnum.Custom`.
+four characters per token. When the reported input leaves out cached tokens, set `InputIncludesCached` to false; when the
+output leaves out reasoning, set `OutputIncludesReasoning` to false. Performance results then add them. Set `SamplingSeed` to
+false when the seed of a request does not reach the model: a run that sets one then warns that answers can differ between
+runs, instead of ignoring it in silence. The Anthropic, harness and command subjects do so. `Info.Access`
+should be `AccessKindEnum.Custom`.
+
+#### Where a request belongs
+
+`SubjectRequest.Context` and `EpisodeRequest.Context` tell a host's own subject what a request is for, so that it can
+label, route and log it:
+
+| Member | Meaning |
+|---|---|
+| `Purpose`, `Warmup` | `Subject`, `Judge` or `Performance`, and whether a performance request is a warm-up. |
+| `RunId`, `Labels` | From the evaluation, performance or pack request. |
+| `CaseKey` | Same for every request of a case. `RequestContext.KeyOf(report.RunId, case.CaseId)` gives it for the cases of a report, with `pack/task` or a workload name for the other two. |
+| `Trial` | As the result numbers it: from 1 in an evaluation, from 0 in a pack run, and the iteration from 0 for performance. |
+
+It never holds an expected answer, a check, or a suite, template or case id. A case id names its template and can tell a
+trap from its control, which is why there is only a key. Even so it is meant for the host. Do not pass it on to the model
+or agent, for example in a prompt, a header or a variable, and do not answer differently because of it: a subject that
+does so measures something else. The built-in subjects send none of it. It is null when the caller sends requests itself.
 
 ### Agent harnesses
 
@@ -836,7 +929,7 @@ Every exception Waffle throws derives from `WaffleException`.
 |---|---|
 | `WaffleConfigurationException` | A request, option or subject setting is invalid, or a selection matches nothing. |
 | `SuiteValidationException` | A suite cannot be read, parsed or validated, or a generator fails. The message lists every error. |
-| `SubjectException` | A request to a subject failed. `IsTransient`, `StatusCode` and `RetryAfter` describe it. Caught per trial during a run. |
+| `SubjectException` | A request to a subject failed. `IsTransient`, `StatusCode`, `RetryAfter` and `Failure` describe it; one constructor takes both a retry delay and an inner exception. Caught per trial during a run. |
 | `ToolsUnsupportedException` | A `SubjectException` meaning the model does not support tool calling. Tool cases become not applicable. |
 | `SandboxException` | A harness sandbox could not be created, written or read. Caught per trial during a run. |
 | `GraderException` | A check is written wrong for its grader. Caught per grader during a run. |

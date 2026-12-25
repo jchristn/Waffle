@@ -17,6 +17,7 @@ namespace Waffle
     using Waffle.Generators;
     using Waffle.Graders;
     using Waffle.Hashing;
+    using Waffle.Hosting;
     using Waffle.Journaling;
     using Waffle.Judging;
     using Waffle.Provenance;
@@ -162,7 +163,7 @@ namespace Waffle
             Dictionary<string, string?> notApplicable = new Dictionary<string, string?>(StringComparer.Ordinal);
             foreach (CaseInstance c in cases) notApplicable[c.CaseId] = config.Applicability(c, subject.Capabilities);
 
-            RunBudget budget = new RunBudget(config.Caps(), request.Pricing);
+            RunBudget budget = new RunBudget(config.Caps(), request.Pricing, request.TokenBudget, new TokenBudgetRequest { RunId = runId, Labels = new Dictionary<string, string>(request.Labels, StringComparer.Ordinal) });
             RequestGateway gateway = new RequestGateway(subject, new RateLimiter(null), budget, config.Behavior.MaxRetries ?? 4, config.Behavior.RetryBaseDelayMs ?? 1000);
             List<string> warnings = new List<string>(config.Warnings);
             warnings.AddRange(generation.Warnings);
@@ -175,12 +176,14 @@ namespace Waffle
             using (CancellationTokenSource runLimit = Limit(config.Behavior.RunTimeoutSeconds, sw.Elapsed))
             using (CancellationTokenSource stepLimit = Limit(config.Behavior.StepTimeoutSeconds, TimeSpan.Zero))
             using (CancellationTokenSource runCts = CancellationTokenSource.CreateLinkedTokenSource(token, runLimit.Token, stepLimit.Token))
+            using (CancellationTokenSource sendCts = CancellationTokenSource.CreateLinkedTokenSource(runCts.Token))
             {
+                gateway.Stopping = sendCts.Token;
                 gateway.OnBudgetExceeded = () =>
                 {
                     state.BudgetExceeded = true;
                     recorded.Budget(budget);
-                    try { runCts.Cancel(); } catch (ObjectDisposedException) { }
+                    try { sendCts.Cancel(); } catch (ObjectDisposedException) { }
                 };
                 state.OnStop = () =>
                 {
@@ -218,8 +221,11 @@ namespace Waffle
                 recorded.Resumed(history?.Finished.Count ?? 0, pending.Count);
                 recorded.BeginTrials(pending.Count, votes, config.JudgeConfigured);
                 caseScopes = recorded.Cases(generation, state.NotApplicable, left, c => config.For(c.TemplateId).Trials, c => settings[c.TemplateId].Policy?.Telemetry);
-                List<Task> tasks = pending.Select(start => start()).ToList();
-                await Task.WhenAll(tasks).ConfigureAwait(false);
+                using (IDisposable? lease = await LeaseAsync(throttle, recorded, pending.Count, sendCts.Token).ConfigureAwait(false))
+                {
+                    List<Task> tasks = pending.Select(start => start()).ToList();
+                    await Task.WhenAll(tasks).ConfigureAwait(false);
+                }
                 state.RunTimedOut = runLimit.IsCancellationRequested;
                 state.StepTimedOut = stepLimit.IsCancellationRequested;
             }
@@ -356,11 +362,35 @@ namespace Waffle
         /// <param name="directory">Suite folder, or null for the built-in suites.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Validation result.</returns>
-        public async Task<SuiteValidationResult> ValidateSuitesAsync(string? directory, CancellationToken token)
+        public Task<SuiteValidationResult> ValidateSuitesAsync(string? directory, CancellationToken token)
         {
-            SuiteValidationResult result = new SuiteValidationResult();
             EvaluationRequest request = new EvaluationRequest();
             if (directory != null) request.SuiteDirectories.Add(directory);
+            return ValidateAsync(request, directory == null ? null : "No suite file found in '" + directory + "'. A suite is a .json file with schemaVersion, id, version, dimension and templates (see CASE_FORMAT.md); check the folder path.", token);
+        }
+
+        /// <summary>
+        /// Validate the suites of a source as ValidateSuitesAsync does for a folder. The built-in suites are loaded with it, so
+        /// that an id used twice is found, but only the suites of the source are played and counted.
+        /// </summary>
+        /// <param name="source">Source. Not null. Its name must not be "embedded", which stands for the built-in suites.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Result. Problems in the suites are in Errors.</returns>
+        /// <exception cref="ArgumentNullException">Source is null.</exception>
+        /// <exception cref="ArgumentException">The source is named "embedded".</exception>
+        public Task<SuiteValidationResult> ValidateSuiteSourceAsync(ISuiteSource source, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(source);
+            if (String.Equals(source.Name, "embedded", StringComparison.Ordinal)) throw new ArgumentException("The name 'embedded' stands for the built-in suites.", nameof(source));
+            EvaluationRequest request = new EvaluationRequest();
+            request.SuiteSources.Add(source);
+            return ValidateAsync(request, "The source '" + source.Name + "' holds no suite. A suite is a JSON document with schemaVersion, id, version, dimension and templates (see CASE_FORMAT.md).", token);
+        }
+
+        // Without a message for an empty set, the built-in suites are the ones to validate.
+        private async Task<SuiteValidationResult> ValidateAsync(EvaluationRequest request, string? whenEmpty, CancellationToken token)
+        {
+            SuiteValidationResult result = new SuiteValidationResult();
 
             LoadedSuites loaded;
             try
@@ -374,13 +404,13 @@ namespace Waffle
                 return result;
             }
 
-            List<LoadedSuite> targets = directory == null ? loaded.Suites : loaded.Suites.Where(s => !String.Equals(s.Source, "embedded", StringComparison.Ordinal)).ToList();
+            List<LoadedSuite> targets = whenEmpty == null ? loaded.Suites : loaded.Suites.Where(s => !String.Equals(s.Source, "embedded", StringComparison.Ordinal)).ToList();
             result.Suites = targets.Count;
             result.Templates = targets.Sum(s => s.Suite.Templates.Count);
-            if (directory != null && targets.Count == 0)
+            if (whenEmpty != null && targets.Count == 0)
             {
                 result.Valid = false;
-                result.Errors.Add("No suite file found in '" + directory + "'. A suite is a .json file with schemaVersion, id, version, dimension and templates (see CASE_FORMAT.md); check the folder path.");
+                result.Errors.Add(whenEmpty);
                 return result;
             }
 
@@ -843,12 +873,32 @@ namespace Waffle
 
         #region Private-Methods
 
+        private static async Task<IDisposable?> LeaseAsync(RunThrottle throttle, RunRecorder recorded, int trials, CancellationToken token)
+        {
+            if (trials < 1) return null;
+            long asked = System.Diagnostics.Stopwatch.GetTimestamp();
+            try
+            {
+                return await throttle.RunLeaseAsync(token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                // The trials see the same token, so none of them runs and the report says why.
+                return null;
+            }
+            finally
+            {
+                if (throttle.HoldsLease) recorded.Trials.Waited(System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
+            }
+        }
+
         private async Task RunOneAsync(TrialContext context, TelemetryScope<CaseTelemetry> caseScope, CaseInstance testCase, int trial, TemplateSettings template, TrialRunSettings settings, CancellationToken token)
         {
             EvaluationRequest request = context.Request;
             RunState state = context.State;
             TrialResult result = new TrialResult { Trial = trial, Status = TrialStatusEnum.NotRun };
             TrialOutcome outcome = new TrialOutcome();
+            settings = settings.WithContext(new RequestContext { RunId = context.RunId, CaseKey = RequestContext.KeyOf(context.RunId, testCase.CaseId), Trial = trial, Labels = request.Labels });
             TrialMeasurement m = new TrialMeasurement { RunId = context.RunId, CaseId = testCase.CaseId, Template = testCase.TemplateId, Dimension = testCase.Dimension, SubDimension = testCase.SubDimension, Trial = trial, Result = result };
             List<AttemptMeasurement> judging = new List<AttemptMeasurement>();
             List<SemaphoreSlim> held = new List<SemaphoreSlim>();
@@ -860,7 +910,7 @@ namespace Waffle
                 long queued = System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
-                    held = await context.Throttle.EnterAsync(template, token).ConfigureAwait(false);
+                    held = await context.Throttle.EnterAsync(template, context.Gateway.Stopping).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -871,7 +921,7 @@ namespace Waffle
                     context.Telemetry.Trials.Enter();
                 }
                 m.StartedUtc = DateTime.UtcNow;
-                if (token.IsCancellationRequested) return;
+                if (token.IsCancellationRequested || context.Gateway.Budget.Exceeded) return;
                 bool usesTools = settings.ToolsEnabled && testCase.Sessions.Any(x => x.Tools != null);
                 string? toolsReason = state.ToolsUnsupportedReason;
                 if (usesTools && toolsReason != null)
@@ -915,6 +965,7 @@ namespace Waffle
                         {
                             JudgePanel panel = context.Throttle.Panel(template);
                             panel.AttemptEnded = judging.Add;
+                            panel.Origin = settings.Context;
                             panel.Meter = context.Telemetry.Votes;
                             result.Checks = await TrialGrader.GradeWithPanelAsync(testCase, outcome.Transcript, Graders, Checkers, context.Phrases, panel, context.Warnings, token).ConfigureAwait(false);
                         }

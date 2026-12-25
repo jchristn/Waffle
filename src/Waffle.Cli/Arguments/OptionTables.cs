@@ -345,6 +345,7 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Flag("--allow-commands", "Let the packs run their commands on this computer. The commands and the content hash are printed first."),
                 OptionDefinition.Str("--packs-dir", "<dir>", "Folder that holds packs.", "./packs, else the packs shipped with waffle"),
                 OptionDefinition.Flag("--require-complete", "validate: fail when a task could not run or was skipped."),
+                OptionDefinition.Str("--verdicts", "<list>", "convert: every verdict the original tool knows, comma separated."),
                 OptionDefinition.Num("--trials", OptionKindEnum.Int, "<n>", "run: trials per task.", 1, 50, "3, or the run profile"),
                 OptionDefinition.Num("--trial-timeout", OptionKindEnum.Int, "<seconds>", "run: longest the agent may work on one trial.", 1, 86400, "the pack, else 3600"),
                 OptionDefinition.Num("--concurrency", OptionKindEnum.Int, "<n>", "Trials, or tasks per validated pack, at the same time.", 1, 64, "4"),

@@ -3,6 +3,7 @@ namespace Waffle.Performance
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Net.Http;
     using System.Text.Json;
     using System.Text.Json.Nodes;
     using System.Threading;
@@ -11,82 +12,110 @@ namespace Waffle.Performance
     using Waffle.Subjects;
 
     /// <summary>
-    /// Asks an OpenAI-compatible server for the context it serves. The model list comes first, because every server has
-    /// it; the lookups that only one kind of server answers follow until one gives a limit.
+    /// Asks an OpenAI-compatible server for the context it serves: vLLM, OpenRouter, Ollama, llama.cpp, LM Studio and
+    /// text-generation-inference. The model list comes first, because every server has it; the lookups that only one kind of
+    /// server answers follow until one gives a limit. No tokens are used.
+    /// A subject of a host's own can use it to implement <see cref="IContextWindowSource"/>. Thread safe.
     /// </summary>
-    internal sealed class ContextWindowDiscovery
+    public sealed class ContextWindowDiscovery
     {
         private const int _LookupTimeoutSeconds = 10;
 
         private readonly string _BaseUrl;
         private readonly string _Root;
         private readonly string _Model;
-        private readonly Func<string, string?, CancellationToken, Task<JsonDocument>> _Fetch;
-        private readonly ContextWindowReport _Report = new ContextWindowReport();
-        private string? _Unreachable = null;
+        private readonly Func<Uri, string?, CancellationToken, Task<JsonDocument>> _Fetch;
 
         /// <summary>
         /// Instantiate.
         /// </summary>
-        /// <param name="baseUrl">Endpoint base URL without a trailing slash.</param>
-        /// <param name="model">Model name.</param>
-        /// <param name="fetch">Fetches a URL: POST when a body is given, else GET.</param>
-        internal ContextWindowDiscovery(string baseUrl, string model, Func<string, string?, CancellationToken, Task<JsonDocument>> fetch)
+        /// <param name="endpoint">Endpoint base URL, for example http://localhost:11434/v1. Absolute, http or https. A query is
+        /// not used.</param>
+        /// <param name="model">Model name. Not empty.</param>
+        /// <param name="fetch">Fetches a URL on the endpoint's host with the caller's own client and authentication: POST with a
+        /// JSON body when one is given, else GET. It returns the JSON document, which is disposed here, and throws for any
+        /// other answer. A SubjectException whose Failure is Connection or Timeout, or an HttpRequestException without a
+        /// status, means that the host cannot be reached and ends the search; other SubjectException, HttpRequestException
+        /// and JsonException mean that the server does not have this route. Further exceptions are passed on.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        /// <exception cref="ArgumentException">The endpoint is not an absolute http or https URL, or the model is empty.</exception>
+        public ContextWindowDiscovery(Uri endpoint, string model, Func<Uri, string?, CancellationToken, Task<JsonDocument>> fetch)
         {
-            ArgumentNullException.ThrowIfNull(baseUrl);
-            ArgumentNullException.ThrowIfNull(model);
+            ArgumentNullException.ThrowIfNull(endpoint);
+            ArgumentException.ThrowIfNullOrWhiteSpace(model);
             ArgumentNullException.ThrowIfNull(fetch);
-            _BaseUrl = baseUrl;
-            _Root = new Uri(baseUrl).GetLeftPart(UriPartial.Authority);
+            if (!endpoint.IsAbsoluteUri || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
+                throw new ArgumentException("The endpoint must be an absolute http or https URL.", nameof(endpoint));
+            _BaseUrl = endpoint.GetLeftPart(UriPartial.Path).TrimEnd('/');
+            _Root = endpoint.GetLeftPart(UriPartial.Authority);
             _Model = model;
             _Fetch = fetch;
         }
 
-        internal async Task<ContextWindowReport> RunAsync(CancellationToken token)
+        /// <summary>
+        /// Ask the endpoint. Each lookup may take 10 seconds.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Report. Without findings it carries a reason.</returns>
+        /// <exception cref="OperationCanceledException">Canceled.</exception>
+        public async Task<ContextWindowReport> RunAsync(CancellationToken token)
         {
-            await LookAsync(_BaseUrl + "/models", null, r => ContextWindowParser.Models(r, _Model, new Uri(_BaseUrl).AbsolutePath.TrimEnd('/') + "/models"), token).ConfigureAwait(false);
-            if (!Done())
+            token.ThrowIfCancellationRequested();
+            ContextWindowReport report = new ContextWindowReport();
+            await LookAsync(report, _BaseUrl + "/models", null, r => ContextWindowParser.Models(r, _Model, new Uri(_BaseUrl).AbsolutePath.TrimEnd('/') + "/models"), token).ConfigureAwait(false);
+            if (!Done(report))
             {
                 JsonObject show = new JsonObject();
                 show["model"] = _Model;
-                bool ollama = await LookAsync(_Root + "/api/show", show.ToJsonString(), ContextWindowParser.OllamaShow, token).ConfigureAwait(false);
-                if (ollama) await LookAsync(_Root + "/api/ps", null, r => ContextWindowParser.OllamaLoaded(r, _Model), token).ConfigureAwait(false);
-                if (!ollama && !Done()) await LookAsync(_Root + "/props", null, ContextWindowParser.LlamaProps, token).ConfigureAwait(false);
-                if (!ollama && !Done()) await LookAsync(_Root + "/api/v0/models/" + Uri.EscapeDataString(_Model), null, r => ContextWindowParser.Model(r, "/api/v0/models"), token).ConfigureAwait(false);
-                if (!ollama && !Done()) await LookAsync(_Root + "/info", null, ContextWindowParser.TextGenerationInfo, token).ConfigureAwait(false);
+                bool ollama = await LookAsync(report, _Root + "/api/show", show.ToJsonString(), ContextWindowParser.OllamaShow, token).ConfigureAwait(false);
+                if (ollama) await LookAsync(report, _Root + "/api/ps", null, r => ContextWindowParser.OllamaLoaded(r, _Model), token).ConfigureAwait(false);
+                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/props", null, ContextWindowParser.LlamaProps, token).ConfigureAwait(false);
+                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/api/v0/models/" + Uri.EscapeDataString(_Model), null, r => ContextWindowParser.Model(r, "/api/v0/models"), token).ConfigureAwait(false);
+                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/info", null, ContextWindowParser.TextGenerationInfo, token).ConfigureAwait(false);
             }
-            if (_Report.Findings.Count < 1) _Report.Reason = _Unreachable ?? "the endpoint does not report a context size for " + _Model;
-            return _Report;
+            if (report.Findings.Count < 1) report.Reason ??= "the endpoint does not report a context size for " + _Model;
+            else report.Reason = null;
+            return report;
         }
 
-        private bool Done()
+        private static bool Done(ContextWindowReport report)
         {
-            return _Unreachable != null || _Report.Findings.Any(f => f.Kind == ContextWindowKindEnum.Served);
+            return report.Reason != null || report.Findings.Any(f => f.Kind == ContextWindowKindEnum.Served);
         }
 
-        private async Task<bool> LookAsync(string url, string? body, Func<JsonElement, List<ContextWindowFinding>> parse, CancellationToken token)
+        private async Task<bool> LookAsync(ContextWindowReport report, string url, string? body, Func<JsonElement, List<ContextWindowFinding>> parse, CancellationToken token)
         {
             using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
             {
                 timeout.CancelAfter(TimeSpan.FromSeconds(_LookupTimeoutSeconds));
                 try
                 {
-                    using (JsonDocument doc = await _Fetch(url, body, timeout.Token).ConfigureAwait(false))
+                    using (JsonDocument? doc = await _Fetch(new Uri(url), body, timeout.Token).ConfigureAwait(false))
                     {
+                        if (doc == null) return false;
                         List<ContextWindowFinding> found = parse(doc.RootElement);
-                        _Report.Findings.AddRange(found);
+                        report.Findings.AddRange(found);
                         return found.Count > 0;
                     }
                 }
                 catch (SubjectException ex)
                 {
                     // A server without this route answers with an error, which is the normal case here.
-                    if (ex.Failure == SubjectFailureEnum.Connection || ex.Failure == SubjectFailureEnum.Timeout) _Unreachable = "the endpoint could not be reached: " + ex.Message;
+                    if (ex.Failure == SubjectFailureEnum.Connection || ex.Failure == SubjectFailureEnum.Timeout) report.Reason = "the endpoint could not be reached: " + ex.Message;
+                    return false;
+                }
+                catch (HttpRequestException ex)
+                {
+                    if (ex.StatusCode == null) report.Reason = "the endpoint could not be reached: " + ex.Message;
+                    return false;
+                }
+                catch (JsonException)
+                {
                     return false;
                 }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested)
                 {
-                    _Unreachable = "the endpoint did not answer within " + _LookupTimeoutSeconds + " seconds";
+                    report.Reason = "the endpoint did not answer within " + _LookupTimeoutSeconds + " seconds";
                     return false;
                 }
             }

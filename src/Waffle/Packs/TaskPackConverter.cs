@@ -13,7 +13,7 @@ namespace Waffle.Packs
 
     /// <summary>
     /// Converts packs of another tool with the same layout: a manifest with a fixture, a toolchain and tasks. It copies the
-    /// files unchanged, writes waffle-pack.json and lists every field it could not carry over. Thread safe (stateless).
+    /// files unchanged, writes waffle-pack.json and lists every field it did not carry over. Thread safe (stateless).
     /// </summary>
     public static class TaskPackConverter
     {
@@ -27,8 +27,25 @@ namespace Waffle.Packs
         /// <exception cref="ArgumentException">A folder is null or blank.</exception>
         /// <exception cref="WaffleConfigurationException">The source cannot be read as a pack, or the target has files.</exception>
         /// <exception cref="OperationCanceledException">Canceled. The target may then be partly written.</exception>
-        public static async Task<PackConversionResult> ConvertAsync(string source, string target, CancellationToken token)
+        public static Task<PackConversionResult> ConvertAsync(string source, string target, CancellationToken token)
         {
+            return ConvertAsync(source, target, new PackConversionOptions(), token);
+        }
+
+        /// <summary>
+        /// Convert a pack and add what its manifest does not say.
+        /// </summary>
+        /// <param name="source">Folder with one manifest whose name ends in pack.json. Not blank and not changed.</param>
+        /// <param name="target">Folder for the new pack. Must be missing or empty.</param>
+        /// <param name="options">What to add. Not null.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>What was left out and what is still wrong.</returns>
+        /// <exception cref="ArgumentException">A folder is null or blank, or options is null.</exception>
+        /// <exception cref="WaffleConfigurationException">The source cannot be read as a pack, or the target has files.</exception>
+        /// <exception cref="OperationCanceledException">Canceled. The target may then be partly written.</exception>
+        public static async Task<PackConversionResult> ConvertAsync(string source, string target, PackConversionOptions options, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(options);
             Guard.NotBlank(source, nameof(source));
             Guard.NotBlank(target, nameof(target));
             string from = Path.GetFullPath(source);
@@ -46,7 +63,7 @@ namespace Waffle.Packs
             if (manifests[0] == TaskPack.ManifestFileName) throw new WaffleConfigurationException("Folder '" + from + "' is a Waffle pack already.");
 
             PackConversionResult ret = new PackConversionResult { Directory = to };
-            byte[] manifest = Manifest(files[manifests[0]], ret.Unmapped);
+            byte[] manifest = Manifest(files[manifests[0]], options, ret.Unmapped);
             files.Remove(manifests[0]);
             files[TaskPack.ManifestFileName] = manifest;
             Directory.CreateDirectory(to);
@@ -62,7 +79,7 @@ namespace Waffle.Packs
             return ret;
         }
 
-        private static byte[] Manifest(byte[] json, List<PackUnmappedField> unmapped)
+        private static byte[] Manifest(byte[] json, PackConversionOptions options, List<PackUnmappedField> unmapped)
         {
             ReadOnlyMemory<byte> text = PackText.HasMark(json) ? json.AsMemory(3) : json;
             try
@@ -72,7 +89,7 @@ namespace Waffle.Packs
                 {
                     using (Utf8JsonWriter w = new Utf8JsonWriter(memory, new JsonWriterOptions { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
                     {
-                        Root(doc.RootElement, w, unmapped);
+                        Root(doc.RootElement, w, options, unmapped);
                     }
                     memory.WriteByte((byte)'\n');
                     return memory.ToArray();
@@ -88,7 +105,7 @@ namespace Waffle.Packs
             }
         }
 
-        private static void Root(JsonElement root, Utf8JsonWriter w, List<PackUnmappedField> unmapped)
+        private static void Root(JsonElement root, Utf8JsonWriter w, PackConversionOptions options, List<PackUnmappedField> unmapped)
         {
             w.WriteStartObject();
             w.WriteString("schemaVersion", "1.0");
@@ -98,6 +115,7 @@ namespace Waffle.Packs
                 switch (p.Name.ToLowerInvariant())
                 {
                     case "schemaversion":
+                    case "verdicts":
                         break;
                     case "id":
                     case "name":
@@ -108,7 +126,12 @@ namespace Waffle.Packs
                         break;
                     case "fixture":
                         w.WriteStartObject("fixture");
-                        Fields(w, p.Value, path, unmapped, "path");
+                        foreach (JsonProperty f in p.Value.EnumerateObject())
+                        {
+                            if (String.Equals(f.Name, "path", StringComparison.OrdinalIgnoreCase)) Copy(w, "path", f.Value);
+                            else if (String.Equals(f.Name, "defaultBranch", StringComparison.OrdinalIgnoreCase)) Left(unmapped, path + "." + f.Name, f.Value, "not needed: a workspace is a folder of files, not a repository with branches", true);
+                            else Left(unmapped, path + "." + f.Name, f.Value, "Waffle has no such field");
+                        }
                         w.WriteEndObject();
                         break;
                     case "toolchain":
@@ -118,10 +141,10 @@ namespace Waffle.Packs
                         Checks(w, p.Value, path, unmapped);
                         break;
                     case "tasks":
-                        Verdicts(w, p.Value);
+                        Verdicts(w, options.Verdicts, Member(root, "verdicts"), p.Value);
                         w.WriteStartArray("tasks");
                         int i = 0;
-                        foreach (JsonElement task in p.Value.EnumerateArray()) Task(w, task, path + "[" + i++ + "]", unmapped);
+                        foreach (JsonElement task in p.Value.EnumerateArray()) Task(w, task, path + "[" + i++ + "]", options, unmapped);
                         w.WriteEndArray();
                         break;
                     default:
@@ -175,23 +198,32 @@ namespace Waffle.Packs
             return ret;
         }
 
-        private static void Verdicts(Utf8JsonWriter w, JsonElement tasks)
+        /// <summary>
+        /// Every word that the caller, the manifest or a task names, once each and without regard to case.
+        /// </summary>
+        private static void Verdicts(Utf8JsonWriter w, List<string> known, JsonElement? declared, JsonElement tasks)
         {
-            SortedSet<string> words = new SortedSet<string>(StringComparer.Ordinal);
+            SortedDictionary<string, string> words = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (string v in known) words.TryAdd(PackVerdict.Normalize(v), v.Trim());
+            Words(declared, words);
             foreach (JsonElement task in tasks.EnumerateArray())
             {
                 JsonElement? grader = Member(task, "grader");
-                JsonElement? expected = grader == null ? null : Member(grader.Value, "expectedVerdicts");
-                if (expected == null || expected.Value.ValueKind != JsonValueKind.Array) continue;
-                foreach (JsonElement v in expected.Value.EnumerateArray()) if (v.ValueKind == JsonValueKind.String) words.Add(v.GetString()!);
+                Words(grader == null ? null : Member(grader.Value, "expectedVerdicts"), words);
             }
             if (words.Count < 1) return;
             w.WriteStartArray("verdicts");
-            foreach (string v in words) w.WriteStringValue(v);
+            foreach (string v in words.Values) w.WriteStringValue(v);
             w.WriteEndArray();
         }
 
-        private static void Task(Utf8JsonWriter w, JsonElement task, string path, List<PackUnmappedField> unmapped)
+        private static void Words(JsonElement? list, SortedDictionary<string, string> words)
+        {
+            if (list == null || list.Value.ValueKind != JsonValueKind.Array) return;
+            foreach (JsonElement v in list.Value.EnumerateArray()) if (v.ValueKind == JsonValueKind.String) words.TryAdd(PackVerdict.Normalize(v.GetString()!), v.GetString()!);
+        }
+
+        private static void Task(Utf8JsonWriter w, JsonElement task, string path, PackConversionOptions options, List<PackUnmappedField> unmapped)
         {
             w.WriteStartObject();
             bool role = false;
@@ -228,7 +260,7 @@ namespace Waffle.Packs
                         else if (p.Value.ValueKind != JsonValueKind.Null) Left(unmapped, at, p.Value, "must be 1 to 1440 minutes");
                         break;
                     case "grader":
-                        Grader(w, p.Value, at, unmapped);
+                        Grader(w, p.Value, at, options, unmapped);
                         break;
                     default:
                         Left(unmapped, at, p.Value, "Waffle has no such field; use labels to keep it");
@@ -238,7 +270,7 @@ namespace Waffle.Packs
             w.WriteEndObject();
         }
 
-        private static void Grader(Utf8JsonWriter w, JsonElement grader, string path, List<PackUnmappedField> unmapped)
+        private static void Grader(Utf8JsonWriter w, JsonElement grader, string path, PackConversionOptions options, List<PackUnmappedField> unmapped)
         {
             w.WriteStartObject("grader");
             string type = Member(grader, "type")?.ToString().ToLowerInvariant() ?? "";
@@ -264,9 +296,10 @@ namespace Waffle.Packs
                 else if (type == "seededset" && name == "minmatched") Copy(w, "minMatched", p.Value);
                 else if (type == "seededset" && name == "maxfalsepositives") Copy(w, "maxFalsePositives", p.Value);
                 else if (type == "rubric" && name == "rubric") Copy(w, "rubric", p.Value);
-                else if (type == "rubric" && name == "schema") Left(unmapped, at, p.Value, "a named schema; write it as a JSON Schema in outputSchema");
+                else if (type == "rubric" && name == "schema") Copy(w, "outputSchemaName", p.Value);
                 else Left(unmapped, at, p.Value, "the " + type + " grader has no such field");
             }
+            if (type == "seededset" && options.VerdictReader != null) w.WriteString("verdictReader", options.VerdictReader);
             w.WriteEndObject();
         }
 
@@ -307,10 +340,10 @@ namespace Waffle.Packs
             return null;
         }
 
-        private static void Left(List<PackUnmappedField> unmapped, string path, JsonElement value, string note)
+        private static void Left(List<PackUnmappedField> unmapped, string path, JsonElement value, string note, bool ignored = false)
         {
             if (value.ValueKind == JsonValueKind.Null) return;
-            unmapped.Add(new PackUnmappedField { Path = path, Value = PackOutput.Head(value.GetRawText(), 200), Note = note });
+            unmapped.Add(new PackUnmappedField { Path = path, Value = PackOutput.Head(value.GetRawText(), 200), Note = note, Ignored = ignored });
         }
     }
 }

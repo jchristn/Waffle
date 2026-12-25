@@ -59,18 +59,23 @@ namespace Test.Shared.Telemetry
             {
                 TaskCompletionSource open = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 ScriptedSink sink = new ScriptedSink((call, ct) => open.Task);
-                TelemetryOptions options = new TelemetryOptions { Level = TelemetryLevelEnum.Full, QueueCapacity = 50000, MaxQueuedContentBytes = 200000, BatchSize = 64, FlushIntervalMs = 0, SpoolDirectory = folder };
+                TelemetryOptions options = new TelemetryOptions { Level = TelemetryLevelEnum.Full, QueueCapacity = 50000, MaxQueuedContentBytes = 400000, BatchSize = 64, FlushIntervalMs = 0, SpoolDirectory = folder };
                 TelemetryRecorder recorder = new TelemetryRecorder("r", options, sink);
                 Stopwatch sw = Stopwatch.StartNew();
                 string text = new string('x', 1000);
-                for (int i = 0; i < 3000; i++) recorder.Run.Write(new EventTelemetry { EventType = TelemetryEventEnum.Warning, Message = i.ToString() });
+                for (int i = 0; i < 12000; i++) recorder.Run.Write(new EventTelemetry { EventType = TelemetryEventEnum.Warning, Message = i.ToString() });
                 double ms = sw.Elapsed.TotalMilliseconds;
+                // At most 10000 records wait in memory, so from here on everything goes to the disk. Content is dropped when it comes
+                // faster than the disk takes it, so the content below waits for the disk:
+                // at most 100 records are behind when the next 50 come, and 200 of 2000 bytes fit.
+                Func<bool> onDisk = () => recorder.Status().Recorded - recorder.Status().SpooledRecords <= 10100;
+                await UntilAsync(onDisk, token).ConfigureAwait(false);
                 using (TelemetryScope<HarnessTelemetry> harness = recorder.Run.Begin(new RequestTelemetry()).Begin(new HarnessTelemetry()))
                 {
                     for (int i = 0; i < 400; i++)
                     {
                         harness.Write(new HarnessEventTelemetry { Index = i, Body = text });
-                        if (i % 50 == 0) await Task.Delay(10, token).ConfigureAwait(false);
+                        if (i % 50 == 0) await UntilAsync(onDisk, token).ConfigureAwait(false);
                     }
                     harness.End();
                     harness.Parent!.End();
@@ -85,7 +90,7 @@ namespace Test.Shared.Telemetry
                 TelemetryStatus status = await recorder.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
                 CoreAssert.True(status.TelemetryComplete && status.PeakSpoolBytes > 0, "not complete: " + String.Join("; ", status.Warnings));
                 List<TelemetryRecord> records = sink.Records();
-                CoreAssert.Equal(3406, records.Count, "records");
+                CoreAssert.Equal(12406, records.Count, "records");
                 for (int i = 0; i < records.Count; i++) CoreAssert.Equal((long)i + 1, records[i].Sequence, "order");
                 CoreAssert.True(records.OfType<HarnessEventTelemetry>().All(h => h.Body == text), "content was lost on the way through the disk");
                 CoreAssert.Equal(0, Directory.GetFiles(folder).Length, "spool files left behind");

@@ -26,8 +26,9 @@ waffle perf --model m --dry-run                                   # the plan, wi
 
 The default plan sends 66 requests with about 432,000 input tokens. Check `--dry-run` with `--price-input` and
 `--price-output` before you point it at a paid endpoint, and set `--max-requests`, `--max-tokens-total` or
-`--max-cost-usd` to bound it. Requests that are already in flight when the token or cost limit is reached still finish,
-so those two can be passed by the size of the requests in flight.
+`--max-cost-usd` to bound it. The token and cost limits are checked before each request, with the most it may use: the
+prompt and the whole `outputTokens`. A measurement therefore stops before the limit rather than after it. Requests in
+flight finish and count.
 
 ## Probes
 
@@ -69,7 +70,9 @@ the workload stops. When nothing has succeeded at all by then, the whole measure
 **Alone on the host.** With an `IConcurrencyLimiter`, each request holds an exclusive lease, so no other work of the
 same process runs on that host while it is timed. A workload with several clients holds one exclusive lease for all of
 them. Time spent waiting for a lease or a rate limit is stored as `waitMs` and is in no latency. Work that other
-programs send to the host is not seen.
+programs send to the host is not seen. With `LimiterScope` `Run` one exclusive lease covers the whole measurement, so other
+work cannot run between two requests either. When the limiter says that it could not honor an exclusive lease, the result
+has a warning.
 
 ## What the times mean
 
@@ -97,7 +100,8 @@ the first output. When all the output arrives within `MinimumRateWindowMs` (defa
 something between the model and Waffle collected it.
 
 **Reported or estimated tokens.** Token counts come from the endpoint when it reports them. Otherwise they are estimated
-at four characters per token. Each sample names its source (`inputTokensSource`, `outputTokensSource`), and a statistic
+at four characters per token. Samples count cached input and reasoning as part of the input and output. The subject says in
+its capabilities whether its own numbers do (`InputIncludesCached`, `OutputIncludesReasoning`). Each sample names its source (`inputTokensSource`, `outputTokensSource`), and a statistic
 that rests on any estimate has `estimated: true`.
 
 **Statistics.** Minimum, median, mean, maximum, and the sample standard deviation from two samples. Percentiles are
@@ -130,6 +134,20 @@ a loaded model, so Waffle asks again at the end when it had no such size at the 
 
 Each lookup has 10 seconds. Lookups do not count against request limits. Anthropic and Gemini endpoints are not asked,
 and the result says so.
+
+A host's own subject takes part by implementing `IContextWindowSource`. `ContextWindowDiscovery` does the lookups above
+through the host's client, so that its proxy, certificates and authentication apply:
+
+```csharp
+public Task<ContextWindowReport> DiscoverContextWindowAsync(CancellationToken token)
+{
+    // FetchAsync sends a POST when it gets a body, else a GET, and returns the JSON document.
+    return new ContextWindowDiscovery(_Endpoint, _Model, FetchAsync).RunAsync(token);
+}
+```
+
+`FetchAsync` throws for anything but JSON. An `HttpRequestException` with a status, or a `JsonException`, means that the
+server lacks the route, and the search goes on; one without a status means that the host cannot be reached.
 
 ## Cached prompts
 
@@ -213,6 +231,7 @@ string json = PerformanceJson.Serialize(result);
 - `RunAsync` does not throw when it is canceled, times out or reaches a limit. It returns what it has with
   `Complete` false and the reasons in `IncompleteReasons`.
 - It does not dispose the subject or the limiter.
+- `TokenBudget` shares one budget with other runs, see [Budgets](LIBRARY.md#budgets).
 - Progress is reported once for each attempt, from several threads when there are several clients.
 - A subject reports times through `SubjectResponse.Exchange`. For one that does not, only the total time is measured.
 - A subject that knows its context size can implement `IContextWindowSource`.

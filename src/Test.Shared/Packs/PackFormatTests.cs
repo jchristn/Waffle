@@ -240,7 +240,7 @@ namespace Test.Shared.Packs
                 await PackAssert.WriteAsync(w, "in/r.md", "rubric").ConfigureAwait(false);
                 WorkspaceSnapshot before = await w.SnapshotAsync(token).ConfigureAwait(false);
                 PackConversionResult r = await TaskPackConverter.ConvertAsync(Path.Combine(w.LocalPath!, "in"), Path.Combine(w.LocalPath!, "out"), token).ConfigureAwait(false);
-                CoreAssert.Equal("$.owner,$.fixture.defaultBranch,$.toolchain[0].url,$.stageChecks.testCommand,$.tasks[0].weight,$.tasks[0].grader.commands[0].cwd,$.tasks[0].grader.retries,$.tasks[1].timeoutMinutes,$.tasks[2].grader.schema",
+                CoreAssert.Equal("$.owner,$.fixture.defaultBranch,$.toolchain[0].url,$.stageChecks.testCommand,$.tasks[0].weight,$.tasks[0].grader.commands[0].cwd,$.tasks[0].grader.retries,$.tasks[1].timeoutMinutes",
                     String.Join(",", r.Unmapped.Select(u => u.Path)), "every unmapped field");
                 CoreAssert.Equal("$.tasks[0].reference,$.tasks[1].reference,$.tasks[2].reference", String.Join(",", r.Problems.Select(p => p.Path)), "still to do");
                 TaskPack pack = await TaskPackLoader.LoadAsync(r.Directory, token).ConfigureAwait(false);
@@ -250,6 +250,7 @@ namespace Test.Shared.Packs
                 CoreAssert.Equal("Coder", pack.Manifest.Tasks[0].Labels["role"], "role");
                 CoreAssert.Equal(300, pack.Manifest.Tasks[0].TimeoutSeconds, "minutes to seconds");
                 CoreAssert.Equal("Bugs", pack.Manifest.Tasks[1].Grader.FindingSections.Single(), "sections");
+                CoreAssert.Equal("named", pack.Manifest.Tasks[2].Grader.OutputSchemaName, "schema name");
                 CoreAssert.Equal("FAIL", pack.Manifest.Verdicts.Single(), "verdicts are declared");
                 CoreAssert.Equal(Convert.ToHexString(exact), Convert.ToHexString(pack.ReadFile("fixture/x.bin")), "bytes");
                 List<WorkspaceChange> changes = before.ChangesTo(await w.SnapshotAsync(token).ConfigureAwait(false));

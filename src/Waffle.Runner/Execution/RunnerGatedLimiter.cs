@@ -8,26 +8,28 @@ namespace Waffle.Runner.Execution
 
     /// <summary>
     /// The limiter of one run: a request waits for the pause gate, then takes one place under the limit that all runs share.
-    /// A paused run therefore holds no place. Thread safe.
+    /// A paused run therefore holds no place. One that asked for a lease for the whole run keeps it while it is paused, and its
+    /// trials wait for the gate alone; other requests of the run take no second place then. Thread safe.
     /// </summary>
     public class RunnerGatedLimiter : IConcurrencyLimiter
     {
         private readonly RunnerPauseGate _Gate;
         private readonly IConcurrencyLimiter _Shared;
-        private readonly string _RunId;
+        private readonly string? _RunId;
+        private int _RunLeases = 0;
 
         /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="gate">Pause gate of the run. Not null.</param>
         /// <param name="shared">Limit shared by all runs. Not null.</param>
-        /// <param name="runId">Run id. Not null.</param>
+        /// <param name="runId">Run id for the shared limit, or null to keep the one that is asked with.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public RunnerGatedLimiter(RunnerPauseGate gate, IConcurrencyLimiter shared, string runId)
+        public RunnerGatedLimiter(RunnerPauseGate gate, IConcurrencyLimiter shared, string? runId)
         {
             _Gate = RunnerGuard.NotNull(gate, nameof(gate));
             _Shared = RunnerGuard.NotNull(shared, nameof(shared));
-            _RunId = RunnerGuard.NotNull(runId, nameof(runId));
+            _RunId = runId;
         }
 
         /// <inheritdoc />
@@ -35,8 +37,12 @@ namespace Waffle.Runner.Execution
         {
             ArgumentNullException.ThrowIfNull(request);
             await _Gate.EnterAsync(token).ConfigureAwait(false);
-            ConcurrencyRequest mine = new ConcurrencyRequest { Host = request.Host, Purpose = request.Purpose, RunId = _RunId, Exclusive = request.Exclusive, Labels = request.Labels };
-            return await _Shared.AcquireAsync(mine, token).ConfigureAwait(false);
+            if (request.Scope == LimiterScopeEnum.Request && Volatile.Read(ref _RunLeases) > 0) return new ConcurrencyLease(() => { });
+            ConcurrencyRequest mine = new ConcurrencyRequest { Host = request.Host, Purpose = request.Purpose, RunId = _RunId ?? request.RunId, Exclusive = request.Exclusive, Scope = request.Scope, Labels = request.Labels };
+            IDisposable lease = await _Shared.AcquireAsync(mine, token).ConfigureAwait(false);
+            if (request.Scope != LimiterScopeEnum.Run) return lease;
+            Interlocked.Increment(ref _RunLeases);
+            return new RunnerRunLease(_Gate, lease, () => Interlocked.Decrement(ref _RunLeases));
         }
     }
 }

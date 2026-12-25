@@ -10,6 +10,7 @@ namespace Waffle.Cli.Tui.Screens
     using TUIKit.Modals;
     using Waffle.Cases;
     using Waffle.Catalog;
+    using Waffle.Cli.Commands;
     using Waffle.Cli.Tui.Catalog;
     using Waffle.Cli.Tui.Editor;
     using Waffle.Serialization;
@@ -271,7 +272,7 @@ namespace Waffle.Cli.Tui.Screens
                 {
                     SuiteFileText removed = SuiteFileText.Parse(file.Remove(span));
                     string updated = removed.Version.HasValue ? removed.WithVersion(removed.Version.Value + 1) : removed.Content;
-                    File.WriteAllText(full, updated, new UTF8Encoding(false));
+                    SafeFile.WriteText(full, updated);
                 }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)

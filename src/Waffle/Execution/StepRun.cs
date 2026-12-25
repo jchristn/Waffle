@@ -87,9 +87,9 @@ namespace Waffle.Execution
         /// <summary>
         /// A limit was reached. Only the first time counts for each limit.
         /// </summary>
-        internal void Limit(string name, string message)
+        internal void Limit(string name, string message, Dictionary<string, string>? details = null)
         {
-            if (Meter.Limit(name)) _Phase.Event(TelemetryEventEnum.Limit, message, name);
+            if (Meter.Limit(name)) _Phase.Event(TelemetryEventEnum.Limit, message, name, null, details);
         }
 
         /// <summary>
@@ -99,9 +99,10 @@ namespace Waffle.Execution
         {
             ArgumentNullException.ThrowIfNull(warnings);
             Meter.Fill(_Phase.Record);
+            // Inside another run, only this step knows its warnings.
+            foreach (string w in warnings) (_Owned ? _Recorder.Run : (TelemetryScope)_Phase).Event(TelemetryEventEnum.Warning, w);
             _Phase.End(status);
             if (!_Owned) return;
-            foreach (string w in warnings) _Recorder.Run.Event(TelemetryEventEnum.Warning, w);
             RunTelemetry run = _Recorder.Run.Record;
             run.Complete = incomplete == null;
             run.IncompleteReason = incomplete;

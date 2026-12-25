@@ -3,13 +3,14 @@ namespace Waffle.Runner.Execution
     using System;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Exceptions;
     using Waffle.Runner.Protocol;
     using Waffle.Workspaces;
 
     /// <summary>
     /// Passes everything on to another workspace and ends the trial when it is closed.
     /// </summary>
-    internal sealed class RunnerWorkspace : IWorkspace
+    internal sealed class RunnerWorkspace : IWorkspace, IWorkspaceDeletes, IWorkspaceSnapshots
     {
         private readonly IWorkspace _Inner;
         private readonly IDisposable _Trial;
@@ -52,12 +53,14 @@ namespace Waffle.Runner.Execution
 
         public Task DeleteAsync(string relativePath, CancellationToken token)
         {
-            return _Inner.DeleteAsync(relativePath, token);
+            IWorkspaceDeletes deletes = _Inner as IWorkspaceDeletes ?? throw new WorkspaceUnsupportedException("This workspace cannot delete '" + relativePath + "'.");
+            return deletes.DeleteAsync(relativePath, token);
         }
 
         public Task<WorkspaceSnapshot> SnapshotAsync(CancellationToken token)
         {
-            return _Inner.SnapshotAsync(token);
+            IWorkspaceSnapshots snapshots = _Inner as IWorkspaceSnapshots ?? throw new WorkspaceUnsupportedException("This workspace cannot take snapshots.");
+            return snapshots.SnapshotAsync(token);
         }
 
         public async ValueTask DisposeAsync()

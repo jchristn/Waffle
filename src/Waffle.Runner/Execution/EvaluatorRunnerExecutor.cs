@@ -486,6 +486,9 @@ namespace Waffle.Runner.Execution
                     Sampling = behavior.Sampling,
                     Pricing = behavior.Pricing,
                     Limiter = limiter,
+                    LimiterScope = behavior.LimiterScope,
+                    TokenBudget = behavior.TokenBudget,
+                    Labels = behavior.Labels,
                     Finished = finished,
                     // An id of its own, because the evaluation before it has written the record of the run.
                     RunId = context.Offer.RunId + PacksRunSuffix,

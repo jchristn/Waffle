@@ -57,7 +57,7 @@ namespace Waffle.Subjects.Command
                 Tools = "off",
                 Auth = new AuthInfo { Mode = "none" }
             };
-            Capabilities = new SubjectCapabilities { MultiTurn = false, SimulatedTools = false, SandboxTools = false, TokenUsage = false, AttemptTimeout = true };
+            Capabilities = new SubjectCapabilities { MultiTurn = false, SimulatedTools = false, SandboxTools = false, TokenUsage = false, AttemptTimeout = true, SamplingSeed = false };
         }
 
         /// <summary>

@@ -88,6 +88,7 @@ namespace Test.Shared.Runs
             r.Variants = 3;
             r.Concurrency = 1;
             r.Transcripts = TranscriptRetentionEnum.All;
+            r.Sampling.MaxTokens = 2;
             return r;
         }
 
@@ -252,14 +253,14 @@ namespace Test.Shared.Runs
         private static async Task BudgetOnceAsync(CancellationToken token)
         {
             MemoryJournal j = await PartialAsync(5, token).ConfigureAwait(false);
-            // 18 trials of 12 tokens are 216. Counting the first five twice would pass 217.
+            // 18 trials of 12 tokens are 216, and the last reserves 14. Counting the first five twice would pass 218.
             EvaluationRequest r = Request(Model());
-            r.MaxTokensTotal = 217;
+            r.MaxTokensTotal = 218;
             r.MaxRequests = 18;
             using (CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(token))
             {
                 EvaluationRequest first = Request(Model(n => { if (n == 4) cts.Cancel(); }));
-                first.MaxTokensTotal = 217;
+                first.MaxTokensTotal = 218;
                 await Evaluator().ResumeAsync(first, j, null, cts.Token).ConfigureAwait(false);
             }
             // The attempt that was canceled in flight is a request too.
@@ -270,12 +271,12 @@ namespace Test.Shared.Runs
             j = await PartialAsync(5, token).ConfigureAwait(false);
             RecordingSubject s = Model();
             r = Request(s);
-            r.MaxTokensTotal = 84;
+            r.MaxTokensTotal = 86;
             report = await Evaluator().ResumeAsync(r, j, null, token).ConfigureAwait(false);
-            CoreAssert.True(s.Received.Count == 2 && report.IncompleteReason == "budget cap reached (84 of 84 tokens)", s.Received.Count + " requests: " + report.IncompleteReason);
+            CoreAssert.True(s.Received.Count == 2 && report.IncompleteReason == "budget cap reached (84 of 86 tokens, the next request could use 14)", s.Received.Count + " requests: " + report.IncompleteReason);
             RecordingSubject none = Model();
             r = Request(none);
-            r.MaxTokensTotal = 84;
+            r.MaxTokensTotal = 86;
             report = await Evaluator().ResumeAsync(r, j, null, token).ConfigureAwait(false);
             CoreAssert.True(none.Received.Count == 0 && !report.Complete, "a spent limit sends nothing more");
         }

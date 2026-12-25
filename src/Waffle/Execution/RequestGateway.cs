@@ -35,9 +35,15 @@ namespace Waffle.Execution
         public Action<string>? OnRetry { get; set; } = null;
 
         /// <summary>
-        /// Called when the budget trips.
+        /// Called when the budget trips. May be called more than once.
         /// </summary>
         public Action? OnBudgetExceeded { get; set; } = null;
+
+        /// <summary>
+        /// Canceled when nothing new may be sent. Requests that wait for a place or a retry then give up; requests in flight
+        /// go on, because they are paid for. Any value is valid.
+        /// </summary>
+        internal CancellationToken Stopping { get; set; } = CancellationToken.None;
 
         /// <summary>
         /// The subject.
@@ -118,13 +124,14 @@ namespace Waffle.Execution
         /// <param name="token">Cancellation token.</param>
         /// <returns>Response.</returns>
         /// <exception cref="SubjectException">The request failed after its retries or with a non-transient error.</exception>
-        /// <exception cref="OperationCanceledException">Canceled, or the request limit is used up.</exception>
+        /// <exception cref="OperationCanceledException">Canceled, or the budget has no room for the request.</exception>
         public Task<SubjectResponse> SendAsync(SubjectRequest request, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(counters);
             request.CaptureContent |= TelemetryScope.Current.WantsBodies;
-            return RequestAsync(t => _Subject.SendAsync(request, t), (response, m) =>
+            Func<CancellationToken, Task<BudgetReservation?>> reserve = t => _Budget.ReserveAsync(EstimateTokens(request), request.Sampling.MaxTokens ?? _Subject.Capabilities.DefaultMaxOutputTokens, false, t);
+            return RequestAsync(reserve, t => _Subject.SendAsync(request, t), (response, m) =>
             {
                 m.Exchange = response.Exchange;
                 m.FinishReason = response.FinishReason;
@@ -165,13 +172,14 @@ namespace Waffle.Execution
         /// <param name="token">Cancellation token.</param>
         /// <returns>Episode result.</returns>
         /// <exception cref="SubjectException">The episode failed.</exception>
-        /// <exception cref="OperationCanceledException">Canceled, or the request limit is used up.</exception>
+        /// <exception cref="OperationCanceledException">Canceled, or the budget has no room for the request.</exception>
         public Task<EpisodeResult> RunEpisodeAsync(IEpisodeSubject subject, EpisodeRequest request, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(subject);
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(counters);
-            return RequestAsync(t => EpisodeRecorder.RunAsync(subject, request, t), (result, m) =>
+            Func<CancellationToken, Task<BudgetReservation?>> reserve = t => _Budget.ReserveAsync(EstimateTokens(request.Prompt) + EstimateTokens(request.System), request.Sampling.MaxTokens, true, t);
+            return RequestAsync(reserve, t => EpisodeRecorder.RunAsync(subject, request, t), (result, m) =>
             {
                 m.ServedModel = result.ServedModel;
                 if (result.Usage != null)
@@ -214,13 +222,13 @@ namespace Waffle.Execution
             return n;
         }
 
-        private async Task<T> RequestAsync<T>(Func<CancellationToken, Task<T>> send, Action<T, AttemptMeasurement> read, Action<T, AttemptTelemetry> describe, RequestTelemetry request, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
+        private async Task<T> RequestAsync<T>(Func<CancellationToken, Task<BudgetReservation?>> reserve, Func<CancellationToken, Task<T>> send, Action<T, AttemptMeasurement> read, Action<T, AttemptTelemetry> describe, RequestTelemetry request, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
         {
             using (TelemetryScope<RequestTelemetry> sent = TelemetryScope.Current.Begin(request))
             {
                 try
                 {
-                    T ret = await AttemptAsync(send, read, describe, counters, policy, token).ConfigureAwait(false);
+                    T ret = await AttemptAsync(reserve, send, read, describe, counters, policy, token).ConfigureAwait(false);
                     sent.End();
                     return ret;
                 }
@@ -232,7 +240,7 @@ namespace Waffle.Execution
             }
         }
 
-        private async Task<T> AttemptAsync<T>(Func<CancellationToken, Task<T>> send, Action<T, AttemptMeasurement> read, Action<T, AttemptTelemetry> describe, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
+        private async Task<T> AttemptAsync<T>(Func<CancellationToken, Task<BudgetReservation?>> reserve, Func<CancellationToken, Task<T>> send, Action<T, AttemptMeasurement> read, Action<T, AttemptTelemetry> describe, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
         {
             int maxRetries = policy?.MaxRetries ?? _MaxRetries;
             int attempt = 0;
@@ -245,11 +253,12 @@ namespace Waffle.Execution
                 bool retry = false;
                 TimeSpan delay = TimeSpan.Zero;
                 using (IDisposable? place = await AdmitAsync(m, counters, policy, token).ConfigureAwait(false))
+                using (BudgetReservation? room = await reserve(token).ConfigureAwait(false))
                 {
-                    if (!_Budget.TryRequest())
+                    if (room == null)
                     {
                         OnBudgetExceeded?.Invoke();
-                        throw new OperationCanceledException("The request limit is used up.");
+                        throw new OperationCanceledException("The request was not sent: " + _Budget.Reason() + ".");
                     }
                     counters.Requests++;
                     using (TelemetryScope<AttemptTelemetry> tried = TelemetryScope.Current.Begin(AttemptRecorder.Start(m)))
@@ -260,6 +269,7 @@ namespace Waffle.Execution
                         {
                             result = await AttemptLimit.RunAsync(send, _Subject.Capabilities, policy?.AttemptTimeoutSeconds, token).ConfigureAwait(false);
                             read(result, m);
+                            room.Settle(m.InputTokens, m.OutputTokens);
                         }
                         catch (SubjectException ex)
                         {
@@ -301,14 +311,15 @@ namespace Waffle.Execution
                     }
                     if (!String.IsNullOrEmpty(m.ServedModel)) NoteServedModel(m.ServedModel);
                     await counters.RecordAsync(m).ConfigureAwait(false);
-                    if (_Budget.Add(m.InputTokens, m.OutputTokens)) OnBudgetExceeded?.Invoke();
+                    if (_Budget.Exceeded) OnBudgetExceeded?.Invoke();
                     return result!;
                 }
                 await RecordFailureAsync(counters, m, retry).ConfigureAwait(false);
                 if (!retry) ExceptionDispatchInfo.Throw(failure);
                 attempt++;
                 OnRetry?.Invoke("retry " + attempt + " of " + maxRetries + " after " + failure.Message);
-                if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
+                if (delay <= TimeSpan.Zero) continue;
+                using (CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(token, Stopping)) await Task.Delay(delay, wait.Token).ConfigureAwait(false);
             }
         }
 
@@ -323,9 +334,12 @@ namespace Waffle.Execution
             counters.Clock?.Pause();
             try
             {
-                if (policy?.Pacer != null) return await policy.Pacer.AdmitAsync(m, token).ConfigureAwait(false);
-                await _Limiter.WaitAsync(token).ConfigureAwait(false);
-                return null;
+                using (CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(token, Stopping))
+                {
+                    if (policy?.Pacer != null) return await policy.Pacer.AdmitAsync(m, wait.Token).ConfigureAwait(false);
+                    await _Limiter.WaitAsync(wait.Token).ConfigureAwait(false);
+                    return null;
+                }
             }
             finally
             {

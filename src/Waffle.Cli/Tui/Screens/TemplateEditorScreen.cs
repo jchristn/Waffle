@@ -14,6 +14,7 @@ namespace Waffle.Cli.Tui.Screens
     using TUIKit.Layout;
     using TUIKit.Modals;
     using TUIKit.Widgets;
+    using Waffle.Cli.Commands;
     using Waffle.Cli.Tui.Catalog;
     using Waffle.Cli.Tui.Editor;
     using Waffle.Cli.Tui.Widgets;
@@ -459,7 +460,7 @@ namespace Waffle.Cli.Tui.Screens
                 string full = _Draft.FullPath;
                 string? dir = Path.GetDirectoryName(full);
                 if (!String.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                File.WriteAllText(full, content, new UTF8Encoding(false));
+                SafeFile.WriteText(full, content);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {

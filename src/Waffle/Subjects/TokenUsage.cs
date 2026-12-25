@@ -12,7 +12,7 @@ namespace Waffle.Subjects
         private long? _ReasoningTokens = null;
 
         /// <summary>
-        /// Input tokens.
+        /// Input tokens. SubjectCapabilities.InputIncludesCached says whether cached ones are among them.
         /// </summary>
         public long InputTokens
         {
@@ -21,7 +21,7 @@ namespace Waffle.Subjects
         }
 
         /// <summary>
-        /// Output tokens.
+        /// Output tokens. SubjectCapabilities.OutputIncludesReasoning says whether reasoning is among them.
         /// </summary>
         public long OutputTokens
         {

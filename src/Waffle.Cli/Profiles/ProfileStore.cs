@@ -6,6 +6,7 @@ namespace Waffle.Cli.Profiles
     using System.Linq;
     using System.Text;
     using System.Text.Json;
+    using Waffle.Cli.Commands;
     using Waffle.Subjects;
 
     /// <summary>
@@ -131,7 +132,7 @@ namespace Waffle.Cli.Profiles
         {
             Directory.CreateDirectory(_Directory);
             string json = JsonSerializer.Serialize(file, CliJsonContext.Default.ProfileFile);
-            File.WriteAllText(FilePath, json, new UTF8Encoding(false));
+            SafeFile.WriteText(FilePath, json);
         }
     }
 }

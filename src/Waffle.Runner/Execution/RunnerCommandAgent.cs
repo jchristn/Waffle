@@ -52,7 +52,7 @@ namespace Waffle.Runner.Execution
             ArgumentNullException.ThrowIfNull(request);
             if (request.Resume) throw new SubjectException("A command cannot resume an episode.");
             if (request.SandboxDirectory.Length < 1) throw new SubjectException("A command needs a workspace on this computer.");
-            SubjectRequest one = new SubjectRequest { System = request.System, Sampling = request.Sampling, WorkingDirectory = request.SandboxDirectory, AttemptTimeoutSeconds = request.AttemptTimeoutSeconds };
+            SubjectRequest one = new SubjectRequest { System = request.System, Sampling = request.Sampling, WorkingDirectory = request.SandboxDirectory, AttemptTimeoutSeconds = request.AttemptTimeoutSeconds, Context = request.Context };
             one.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = request.Prompt });
             SubjectResponse answer = await _Command.SendAsync(one, token).ConfigureAwait(false);
             return new EpisodeResult { FinalMessage = answer.Content ?? "", Usage = answer.Usage };

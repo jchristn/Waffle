@@ -227,7 +227,8 @@ namespace Waffle.Packs
         }
 
         /// <summary>
-        /// Files the subject changed. Empty when the caller only asked for grading. Never null.
+        /// Files the subject changed. Empty when the caller only asked for grading, or when the workspace
+        /// cannot take snapshots. Never null.
         /// </summary>
         /// <exception cref="ArgumentException">Null or contains null.</exception>
         public List<PackFileChange> Changes
