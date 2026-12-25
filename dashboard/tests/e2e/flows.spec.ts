@@ -233,12 +233,26 @@ test('the API explorer sends a call and never stores a secret', async ({ page })
 
 test('a server setting is checked, saved and applied by a restart', async ({ page }) => {
   await signIn(page);
+  await go(page, '/settings');
+  const port = page.locator('.field', { hasText: 'rest.port' }).locator('input');
+  await port.fill('70000');
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(port).toHaveAttribute('aria-invalid', 'true');
+  await port.fill('8850');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#main .notice').first()).toContainText(/restart/i);
+  await page.reload();
+  await expect(port).toHaveValue('8850');
   await go(page, '/server');
   const restart = page.getByRole('button', { name: /restart/i }).first();
   await restart.click();
   await page.getByRole('alertdialog').getByRole('button', { name: /restart/i }).click();
   await expect(page.locator('body')).toContainText('The server is back.', { timeout: 20000 });
   await expect(page.locator('header .chip[title="Live"]')).toBeVisible({ timeout: 20000 });
+  // Nothing is left that needs a restart.
+  await go(page, '/settings');
+  await expect(port).toHaveValue('8850');
+  await expect(page.locator('#main .notice', { hasText: /restart/i })).toHaveCount(0);
 });
 
 test('request history is deleted only after a question', async ({ page }) => {
