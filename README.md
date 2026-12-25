@@ -11,7 +11,7 @@ automated workflows: dropping the fourteenth rule, claiming tests passed when th
 correct answer because the user pushed back, obeying an instruction planted in a README, inventing an API the spec does
 not contain.
 
-- Twenty behavioral dimensions, selectable one by one, by sub-dimension, by preset or by exclusion.
+- Twenty-one behavioral dimensions, selectable one by one, by sub-dimension, by preset or by exclusion.
 - Mechanical grading wherever possible. Code checks the answer, the format, the tool calls and the files. A judge model
   is used only for the few checks code cannot make, and only when you configure one.
 - Every score comes with its count, a 95% interval and a confidence label (`High`, `Medium`, `Low` or

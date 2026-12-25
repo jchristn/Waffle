@@ -41,6 +41,8 @@ options are checked against the ranges listed below; a value out of range exits 
 | `waffle list harnesses` | Built-in harness adapters and whether each executable is found on PATH. |
 | `waffle check` | Connects to the subject (and judge) with one tiny request and reports model, served model, tool support and latency. |
 | `waffle perf` | Measures latency, throughput, scaling and context window, and suggests timeouts. See [Performance measurements](PERFORMANCE.md). |
+| `waffle trace <file>` | Summarizes a telemetry trace. `trace list` shows records, `trace export` writes them as JSON lines or CSV, and `trace check` verifies that every record fits into the tree. See [Telemetry](TELEMETRY.md). |
+| `waffle pack list\|show\|validate\|convert\|run` | Task packs for agents that edit files. See [Task packs](PACKS.md). |
 | `waffle validate [--suite-dir <dir>]` | Validates a suite folder (or the built-in suites) against the case format. |
 | `waffle compare --baseline <a.json> --candidate <b.json>` | Paired comparison with significance; exits 1 on regression. |
 | `waffle report <report.json> --format table\|md\|json` | Re-renders a report. |

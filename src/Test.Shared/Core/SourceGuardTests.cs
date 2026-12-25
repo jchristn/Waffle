@@ -78,12 +78,27 @@ namespace Test.Shared.Core
                     if (found.Count > 0) throw new InvalidOperationException("Use a backing field with a null, range or clamp check (Guard): " + String.Join(", ", found.Take(20)));
                     return Task.CompletedTask;
                 }, null, skip),
+                new TestCaseDescriptor(_Suite, "TelemetryIsWriteOnly", "Generation, grading and scoring never refer to telemetry", ct =>
+                {
+                    // The strings show that the search finds each way to refer to it.
+                    foreach (string s in new string[] { "using Waffle.Telemetry;", "Waffle.Telemetry.TelemetryScope.Current", "Telemetry.TelemetryScope x", "TelemetryRecorder r;", "TraceReader.Open(p)" })
+                        if (!RefersToTelemetry(s)) throw new InvalidOperationException("The search does not find: " + s);
+                    if (RefersToTelemetry("// Telemetry is recorded elsewhere.")) throw new InvalidOperationException("The search finds comments.");
+                    foreach (string folder in new string[] { "Cases", "Catalog", "Comparison", "Generators", "Graders", "Hashing", "Scoring", "Suites" })
+                        Scan(Path.Combine(root!, "src", "Waffle", folder), "*.cs", (file, line, text) => RefersToTelemetry(text) ? "telemetry in " + folder : null);
+                    return Task.CompletedTask;
+                }, null, skip),
                 new TestCaseDescriptor(_Suite, "NoGetHashCodeForSeeds", "Generators and hashing never use string.GetHashCode", ct =>
                 {
                     Scan(Path.Combine(root!, "src", "Waffle"), "*.cs", (file, line, text) => text.Contains(".GetHashCode()", StringComparison.Ordinal) ? "GetHashCode" : null);
                     return Task.CompletedTask;
                 }, null, skip)
             });
+        }
+
+        private static bool RefersToTelemetry(string line)
+        {
+            return Regex.IsMatch(StripStrings(line), @"\bTelemetry\w*\.|\.Telemetry\b|\bTelemetry[A-Z]\w*|\w+Telemetry\b|\bTrace(Reader|Summary|Filter|Validator|Summarizer)\b|\bWaffleDiagnostics\b", RegexOptions.CultureInvariant);
         }
 
         private static HashSet<string> UnguardedProperties(string dir)

@@ -10,6 +10,7 @@ namespace Test.Shared
     using Test.Shared.Packs;
     using Test.Shared.Performance;
     using Test.Shared.Subjects;
+    using Test.Shared.Telemetry;
     using Touchstone.Core;
 
     /// <summary>
@@ -51,7 +52,14 @@ namespace Test.Shared
                 WorkspaceTests.Suite(),
                 PackFormatTests.Suite(),
                 PackGraderTests.Suite(),
-                PackRunTests.Suite()
+                PackRunTests.Suite(),
+                TelemetryCatalogTests.Suite(),
+                TelemetryRecorderTests.Suite(),
+                TelemetryDeliveryTests.Suite(),
+                TelemetryRedactionTests.Suite(),
+                TelemetryMappingTests.Suite(),
+                TelemetryDiagnosticsTests.Suite(),
+                TelemetryVolumeTests.Suite()
             };
         }
     }

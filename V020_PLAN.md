@@ -947,7 +947,7 @@ This is the first point at which Armada can replace its Behavior evaluation and 
 - [ ] Packs section in the evaluation report (with the evaluator merge).
 - [x] Keep the harness sandbox from following links. Found during this work; 0.1.0 has the same defect.
 - [x] Add the `review` dimension, flawed models and baselines.
-- [ ] Check review matching against replies written by models that have not seen the keywords.
+- [x] Check review matching against replies from a model that has not seen the keywords: one model reviewed 33 generated changes, and all 31 findings it wrote were credited at the right lines, with no false finding counted. More models are needed before small differences mean anything.
 
 Exit: every pack with an available toolchain validates, and `Test.Consumer` grades a task in its own workspace. Both parts were met on 2026-12-25.
 

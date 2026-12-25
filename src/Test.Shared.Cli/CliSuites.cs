@@ -23,7 +23,8 @@ namespace Test.Shared
                 CliProfileTests.Suite(),
                 CliUserTestingTests.Suite(),
                 CliPerfTests.Suite(),
-                CliPackTests.Suite()
+                CliPackTests.Suite(),
+                CliTraceTests.Suite()
             };
         }
     }
