@@ -34,7 +34,7 @@ namespace Test.Shared.Server.Docs
             { "Identity", "Tenants, users, credentials and the audit log." },
             { "Subjects", "Models and agents to evaluate, the judges that grade them, and stored keys." },
             { "Catalog", "Dimensions, templates and graders of the built-in suites, and stored suites, packs and profiles." },
-            { "Runs", "Plan, start and control evaluations. The server runs evaluations of models behind an API. Harnesses, commands and task packs need a runner. The server does not run task packs or performance probes itself." },
+            { "Runs", "Plan, start and control evaluations. The server runs evaluations of models behind an API. Harnesses, commands and task packs need a runner. A run can also measure the performance of a model: name the step in `steps`, or turn it on in the profile." },
             { "Results", "Scores and settings of a run." },
             { "Trace", "What happened inside a run. How much a run records depends on its telemetry level: `summary` records trials and checks, `standard` adds model requests, attempts and tool calls with the content of failed trials, and `full` keeps all content. Commands and harness events exist only for runs with an agent on a runner. The examples of those lists, and of file changes and judge votes, show sample records that were put into the database." },
             { "Analysis", "Baselines, comparisons and trends. The example of an error group comes from a sample record that was put into the database." },

@@ -113,8 +113,9 @@ namespace Waffle.Server.Core.Results
             {
                 timed = await TimedAsync(run, token).ConfigureAwait(false);
                 stored = await StoredTrace.ReadAsync(_Database, run, token).ConfigureAwait(false);
-                batch.DeleteChildren<RunDimension>(run.Id).DeleteChildren<RunSubDimension>(run.Id).DeleteChildren<Check>(run.Id).DeleteChildren<Trial>(run.Id).DeleteChildren<RunCase>(run.Id)
-                    .DeleteChildren<PerformanceSample>(run.Id).DeleteChildren<PerformanceSummary>(run.Id);
+                batch.DeleteChildren<RunDimension>(run.Id).DeleteChildren<RunSubDimension>(run.Id).DeleteChildren<Check>(run.Id).DeleteChildren<Trial>(run.Id).DeleteChildren<RunCase>(run.Id);
+                // Without a result in the report, what the trace brought is all there is.
+                if (report.Performance != null) batch.DeleteChildren<PerformanceSample>(run.Id).DeleteChildren<PerformanceSummary>(run.Id);
             }
             if (create) batch.Add(new List<Run> { run }).Add(run.Labels.Select(l => new RunLabel { TenantId = run.TenantId, RunId = run.Id, Name = l.Key, Value = l.Value }).ToList());
             else batch.UpdateResult(run);
@@ -233,7 +234,7 @@ namespace Waffle.Server.Core.Results
             run.TokensEstimated = report.Usage.TokensEstimated;
             run.EstimatedCostUsd = report.Usage.EstimatedCostUsd;
             // The scores do not need the measurement, but a run that was asked for both is not whole without it.
-            string? unmeasured = PerformanceStep.Problem(report)?.Text;
+            string? unmeasured = PerformanceOutcome.Problem(report)?.Text;
             run.Complete = report.Complete && unmeasured == null;
             run.IncompleteReason = report.IncompleteReason ?? unmeasured;
             run.Warnings = report.Warnings.Take(200).ToList();

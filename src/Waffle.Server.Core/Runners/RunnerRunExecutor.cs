@@ -8,6 +8,7 @@ namespace Waffle.Server.Core.Runners
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Packs;
+    using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Runner.Execution;
     using Waffle.Runner.Protocol;
@@ -308,7 +309,7 @@ namespace Waffle.Server.Core.Runners
             if (end.Outcome == RunnerRunOutcomeEnum.Failed) return new RunOutcome(RunStateEnum.Failed, report) { ErrorCode = Short(end.Code, 64) ?? ErrorCodes.InternalError, ErrorMessage = Short(end.Reason, 2000) ?? "The run failed on the runner." };
             if (report == null && packs != null && damage == null) return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && packs.Complete ? RunStateEnum.Completed : RunStateEnum.Incomplete, null, true) { ErrorMessage = Short(packs.StopReason, 2000) };
             if (report == null) return new RunOutcome(RunStateEnum.Failed, null) { ErrorCode = ErrorCodes.ReportInvalid, ErrorMessage = "The runner ended the run, but its report is missing or damaged." + (damage == null ? "" : " " + Short(damage, 500)) };
-            return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && report.Complete && PerformanceStep.Problem(report) == null && packs?.Complete != false ? RunStateEnum.Completed : RunStateEnum.Incomplete, report);
+            return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && report.Complete && PerformanceOutcome.Problem(report) == null && packs?.Complete != false ? RunStateEnum.Completed : RunStateEnum.Incomplete, report);
         }
 
         private static DateTime Shift(DateTime utc, TimeSpan difference)

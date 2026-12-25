@@ -111,7 +111,7 @@ namespace Test.Shared.Server
                     Sent(1, "event", new { @event = "retry", code = "requestRetried", message = "said secret-text", parameters = new { @case = "a.b#1", trial = "2", attempt = "1", maxRetries = "3", errorClass = "timeout", error = "secret-text " + new string('x', 5000) } }),
                     Sent(2, "event", new { @event = "retry", code = "requestRetried", message = "m", parameters = new { @case = "a.b#1", trial = "-1", errorClass = "<b>made up</b>", attempt = 4 } }),
                     Sent(3, "event", new { @event = "notice", code = "fromTheFuture", message = "note", parameters = new { x = "y" } }),
-                    Sent(4, "event", new { @event = "notice", code = "performanceLeftOut", message = "left out", parameters = many }),
+                    Sent(4, "event", new { @event = "notice", code = "packTrialRepeats", message = "left out", parameters = many }),
                     Sent(5, "event", new { code = 5, message = new { }, parameters = "none" }),
                     Sent(6, "trial", new { caseId = "a.b#1", trial = 1, result = new { error = "secret-text" } }),
                     Sent(7, "trial", new { trial = "one", result = new { error = "secret-text" } })), ct).ConfigureAwait(false);
@@ -124,13 +124,13 @@ namespace Test.Shared.Server
                 await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Failed, ct).ConfigureAwait(false);
                 ApiReply reply = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/events?maxResults=100&ordering=createdAscending", ct).ConfigureAwait(false)).Expect(200);
                 List<RunEvent> events = reply.As<EnumerationResult<RunEvent>>().Objects.OrderBy(e => e.Sequence).ToList();
-                CoreAssert.Equal("requestRetried,requestRetried,,performanceLeftOut,,trialFailed,trialFailed,recordsLost,runnerRunEnded", String.Join(",", events.Where(e => e.Code != "runnerState").Select(e => e.Code)), "codes");
+                CoreAssert.Equal("requestRetried,requestRetried,,packTrialRepeats,,trialFailed,trialFailed,recordsLost,runnerRunEnded", String.Join(",", events.Where(e => e.Code != "runnerState").Select(e => e.Code)), "codes");
                 CoreAssert.True(events.All(e => e.Code == null || RunMessageCodes.All.Contains(e.Code)), "only codes of the contract");
                 RunEvent first = events.First(e => e.Code == "requestRetried");
                 CoreAssert.True(first.Parameters["case"] == "a.b#1" && first.Parameters["trial"] == "2" && first.Parameters["maxRetries"] == "3" && first.Parameters["errorClass"] == "timeout" && first.CaseId != null && first.TrialId != null, "values of a retry");
                 RunEvent second = events.Last(e => e.Code == "requestRetried");
                 CoreAssert.True(second.Parameters["errorClass"] == "unknown" && !second.Parameters.ContainsKey("attempt") && second.TrialId == null, "values that make no sense");
-                CoreAssert.Equal(20, events.Single(e => e.Code == "performanceLeftOut").Parameters.Count, "the number of values is limited");
+                CoreAssert.Equal(20, events.Single(e => e.Code == "packTrialRepeats").Parameters.Count, "the number of values is limited");
                 CoreAssert.True(events.Where(e => e.Code == null).All(e => e.Parameters.Count == 0), "an unknown code brings no values");
                 CoreAssert.Equal("failed", events.Single(e => e.Code == "runnerRunEnded").Parameters["outcome"], "outcome");
                 if (content) CoreAssert.True(first.Parameters["error"].Length == 2000 && events.Count(e => e.Parameters.ContainsKey("error")) == 4, "errors are kept, and cut");

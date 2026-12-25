@@ -247,3 +247,24 @@ string json = PerformanceJson.Serialize(result);
   result says so.
 - `PerformanceContent.Remove` takes error texts and bodies out of a result, and `RemoveBodies` only the bodies.
 - `PerformanceMath` and `TimeoutAdvisor` can be used alone.
+
+## On a server or a runner
+
+A run of the server measures too, when its profile turns the `performance` step on or the request names it:
+`"steps": ["behavior", "performance"]`. With `["performance"]` alone, the run has no cases and no scores. `POST
+/api/v1/runs/plan` shows what the step would send, with its cost. A harness is not measured, and the plan says so.
+
+- The limits of the run hold for the cases and the measurements together. The usage of the measurements is listed apart.
+- The server's own limits on requests at the same time also hold. A concurrency level above them is skipped with a reason
+  and not measured at a lower level.
+- A pause or cancel on the server stops the measurement at once, and a runner finishes the requests it has begun. After a
+  stop on the server, a restart of the server or a crash of the runner, the measurement starts over, so its numbers come
+  from one stretch of time. No case is sent again. What was used before counts against the limits.
+- When a limit is reached or requests keep failing, the run is `incomplete`. Its scores are final, what was measured can be
+  read, and the run can be continued.
+- A runner must have the capability `performance`. One without it gets no such run, and the server answers `noExecutor`
+  with the reason `performanceUnsupported`.
+
+Results are at `/api/v1/runs/{id}/performance` (statistics), `/performance/samples` and `/performance/overview` (completeness,
+usage, timeouts, context and cache), in the MCP tools `waffle_get_performance` and `waffle_get_performance_overview`, on the Performance tab of a run,
+and in its report. They stay until the run is deleted.

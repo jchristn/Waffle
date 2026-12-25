@@ -5,7 +5,6 @@ namespace Waffle.Server.Core.Runs
     using System.Linq;
     using Waffle.Configuration;
     using Waffle.Performance;
-    using Waffle.Reporting;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
@@ -121,37 +120,6 @@ namespace Waffle.Server.Core.Runs
             if (run != null) mine.TelemetryLevel = run.TelemetryLevel;
             if (run != null && !run.CaptureContent) mine.CaptureContent = false;
             return new PerformanceRequest { Settings = mine, MaxConcurrency = Math.Clamp(most, 1, 1024) };
-        }
-
-        /// <summary>
-        /// Why the performance step of a run has no complete result.
-        /// </summary>
-        /// <param name="report">Report. Not null.</param>
-        /// <returns>The warning that says so, or null when the step is complete, was not wanted or was left out on purpose.</returns>
-        internal static ReportMessage? Problem(EvaluationReport report)
-        {
-            Require.NotNull(report, nameof(report));
-            return report.Messages?.FirstOrDefault(m => IsProblem(m));
-        }
-
-        /// <summary>
-        /// Forget that the step was stopped, for a run that is only paused.
-        /// </summary>
-        /// <param name="report">Report. Not null.</param>
-        internal static void ForgetProblem(EvaluationReport report)
-        {
-            Require.NotNull(report, nameof(report));
-            foreach (ReportMessage message in (report.Messages ?? new List<ReportMessage>()).Where(IsProblem).ToList())
-            {
-                report.Messages!.Remove(message);
-                report.Warnings.Remove(message.Text);
-            }
-        }
-
-        private static bool IsProblem(ReportMessage message)
-        {
-            if (message == null || !message.Parameters.TryGetValue("step", out string? step) || step != Name) return false;
-            return message.Code == ReportMessageCodes.StepIncomplete || message.Code == ReportMessageCodes.StepFailed || message.Code == ReportMessageCodes.StepSkipped || message.Code == ReportMessageCodes.StepStopped;
         }
 
         private static void Turn(RunProfile profile, RunStepEnum step, bool on)

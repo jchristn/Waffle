@@ -5,6 +5,7 @@ namespace Waffle.Server.Core.Transfer
     using System.IO;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Database;
@@ -85,7 +86,7 @@ namespace Waffle.Server.Core.Transfer
                     TenantId = tenantId,
                     Name = input.Name ?? ReportStore.NameOf(report),
                     Source = RunSourceEnum.Import,
-                    State = report.Complete && PerformanceStep.Problem(report) == null ? RunStateEnum.Completed : RunStateEnum.Incomplete,
+                    State = report.Complete && PerformanceOutcome.Problem(report) == null ? RunStateEnum.Completed : RunStateEnum.Incomplete,
                     CreatedByUserId = context.Job.CreatedByUserId,
                     StartedUtc = started,
                     CompletedUtc = started.AddMilliseconds(Math.Clamp(report.DurationMs, 0, 315360000000)),

@@ -276,6 +276,7 @@
     "stepSkipped",
     "stepStopped",
     "stepFailed",
+    "stepIncomplete",
     "telemetryIncomplete"
    ]
   },
@@ -302,7 +303,6 @@
     "runnerState",
     "runnerRunEnded",
     "recordsLost",
-    "performanceLeftOut",
     "packTrialRepeats"
    ]
   },
@@ -3211,7 +3211,7 @@
      "name": "probe",
      "type": "string",
      "nullable": false,
-     "text": "`latency`, `throughput`, `inputScaling`, `concurrency` or `contextWindow`."
+     "text": "`latency`, `throughput`, `inputScaling`, `concurrency`, `contextWindow` or `cached`."
     },
     {
      "name": "workload",
@@ -3360,7 +3360,7 @@
      "name": "probe",
      "type": "string",
      "nullable": false,
-     "text": "Probe."
+     "text": "Probe, one of those of a `PerformanceSample`."
     },
     {
      "name": "workload",
@@ -6045,6 +6045,12 @@
      "text": "Dimensions, groups or templates. Default: the profile's selection, otherwise `all`."
     },
     {
+     "name": "steps",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access."
+    },
+    {
      "name": "suiteIds",
      "type": "string[]",
      "nullable": true,
@@ -6343,10 +6349,342 @@
      "text": "Codes and values of the sentences in `warnings`, matched by equal text. A sentence without a code has no entry."
     },
     {
+     "name": "performance",
+     "type": "RunPlanPerformance",
+     "nullable": true,
+     "text": "What the performance step would send, or null when it will not run. The estimates above leave it out."
+    },
+    {
      "name": "executors",
      "type": "RunExecutorOption[]",
      "nullable": false,
      "text": "Executors, at most 100."
+    }
+   ]
+  },
+  "RunPlanPerformance": {
+   "about": "What the performance step of a run would send.",
+   "fields": [
+    {
+     "name": "estimatedRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests before retries."
+    },
+    {
+     "name": "estimatedInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens."
+    },
+    {
+     "name": "estimatedOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Most output tokens."
+    },
+    {
+     "name": "estimatedCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Most cost in US dollars, when the subject has prices."
+    },
+    {
+     "name": "workloads",
+     "type": "RunPlanWorkload[]",
+     "nullable": false,
+     "text": "What is measured."
+    }
+   ]
+  },
+  "RunPlanWorkload": {
+   "about": "One set of timed requests a run would send.",
+   "fields": [
+    {
+     "name": "probe",
+     "type": "string",
+     "nullable": false,
+     "text": "Probe."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Name of the workload."
+    },
+    {
+     "name": "concurrency",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests at the same time."
+    },
+    {
+     "name": "targetInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input size asked for."
+    },
+    {
+     "name": "outputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Most output tokens of a request."
+    },
+    {
+     "name": "requests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests, warm-up included and before retries. 0 when it is skipped."
+    },
+    {
+     "name": "skipReason",
+     "type": "string",
+     "nullable": true,
+     "text": "Why it will not run, in English, or null when it will."
+    }
+   ]
+  },
+  "RunPerformance": {
+   "about": "What the performance step of a run found out besides its statistics and samples.",
+   "fields": [
+    {
+     "name": "measured",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the run has a result of the step. Without one, the other fields say nothing."
+    },
+    {
+     "name": "complete",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether everything planned was measured."
+    },
+    {
+     "name": "incompleteReasons",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Why it is not complete, in English."
+    },
+    {
+     "name": "warnings",
+     "type": "string[]",
+     "nullable": false,
+     "text": "What to know when reading the numbers, in English."
+    },
+    {
+     "name": "startedUtc",
+     "type": "time",
+     "nullable": true,
+     "text": "When the step started, or null."
+    },
+    {
+     "name": "durationMs",
+     "type": "number",
+     "nullable": false,
+     "text": "Milliseconds the step took."
+    },
+    {
+     "name": "requests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of the step, warm-up and retries included. They are not part of the usage of the run."
+    },
+    {
+     "name": "inputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens of the step."
+    },
+    {
+     "name": "outputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Output tokens of the step."
+    },
+    {
+     "name": "tokensEstimated",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether some tokens were estimated."
+    },
+    {
+     "name": "estimatedCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Cost of the step in US dollars, or null without prices."
+    },
+    {
+     "name": "requestTimeoutSeconds",
+     "type": "integer",
+     "nullable": true,
+     "text": "Suggested limit for a whole request in seconds, or null."
+    },
+    {
+     "name": "inactivityTimeoutSeconds",
+     "type": "integer",
+     "nullable": true,
+     "text": "Suggested limit for silence in a streamed answer, in seconds, or null."
+    },
+    {
+     "name": "stallTimeoutSeconds",
+     "type": "integer",
+     "nullable": true,
+     "text": "Silence in seconds after which work that uses the model counts as stuck, or null."
+    },
+    {
+     "name": "timeoutSamples",
+     "type": "integer",
+     "nullable": false,
+     "text": "Measured requests behind the suggestions."
+    },
+    {
+     "name": "timeoutReason",
+     "type": "string",
+     "nullable": true,
+     "text": "Why a suggestion is missing, in English, or null."
+    },
+    {
+     "name": "configuredContextTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Context size the run was set to, or null when it was not looked up."
+    },
+    {
+     "name": "reportedContextTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Context size the endpoint reports, or null."
+    },
+    {
+     "name": "contextSource",
+     "type": "string",
+     "nullable": true,
+     "text": "Where the endpoint reports it, or null."
+    },
+    {
+     "name": "contextComparison",
+     "type": "string",
+     "nullable": true,
+     "text": "`notReported`, `equal`, `reportedSmaller` or `reportedLarger`, or null when it was not looked up."
+    },
+    {
+     "name": "cacheColdMedianMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Median total time of new prompts, or null when the cache was not measured."
+    },
+    {
+     "name": "cacheWarmMedianMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Median total time of repeated prompts, or null when the cache was not measured."
+    },
+    {
+     "name": "workloads",
+     "type": "RunPerformanceWorkload[]",
+     "nullable": false,
+     "text": "What was measured."
+    },
+    {
+     "name": "contentWithheld",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether error texts are left out because the caller may not read content."
+    }
+   ]
+  },
+  "RunPerformanceWorkload": {
+   "about": "Outcome of one set of timed requests.",
+   "fields": [
+    {
+     "name": "probe",
+     "type": "string",
+     "nullable": false,
+     "text": "Probe."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Name of the workload."
+    },
+    {
+     "name": "concurrency",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests at the same time."
+    },
+    {
+     "name": "targetInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input size asked for."
+    },
+    {
+     "name": "requests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests without warm-up, retries included."
+    },
+    {
+     "name": "succeeded",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests that succeeded."
+    },
+    {
+     "name": "failed",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests that failed."
+    },
+    {
+     "name": "retries",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests that were sent again."
+    },
+    {
+     "name": "failures",
+     "type": "map of integer",
+     "nullable": false,
+     "text": "Failed requests by kind of failure."
+    },
+    {
+     "name": "complete",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether everything planned was measured."
+    },
+    {
+     "name": "skipReason",
+     "type": "string",
+     "nullable": true,
+     "text": "Why it was skipped, in English, or null."
+    },
+    {
+     "name": "incompleteReason",
+     "type": "string",
+     "nullable": true,
+     "text": "Why it is not complete, in English, or null."
+    },
+    {
+     "name": "requestsPerSecond",
+     "type": "number",
+     "nullable": true,
+     "text": "Successful requests per second, or null when it was not measured."
+    },
+    {
+     "name": "outputTokensPerSecond",
+     "type": "number",
+     "nullable": true,
+     "text": "Output tokens per second of all clients together, or null when it was not measured."
+    },
+    {
+     "name": "tokensEstimated",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether output tokens were estimated."
     }
    ]
   },
@@ -9183,6 +9521,18 @@
    "query": "PerformanceSummaryFilter",
    "status": 200,
    "response": "EnumerationResult<PerformanceSummary>",
+   "errors": [
+    "notFound"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/runs/{id}/performance/overview",
+   "role": "viewer",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "RunPerformance",
    "errors": [
     "notFound"
    ]

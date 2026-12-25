@@ -38,6 +38,8 @@ namespace Test.Shared.Server
             ApiSuite suite = new ApiSuite("ServerRunnerRun", "Runs on a runner", kind) { Options = RunnerLinkApiTests.Options };
             suite.Add("Scores", "A run on a runner has the same results as on the server, and its key is stored nowhere", ScoresAsync);
             suite.Add("Profile", "A profile and every setting mean the same on a runner and on the server", ProfileAsync);
+            suite.Add("Performance", "A runner measures performance like the server, and content stays with it", PerformanceAsync);
+            suite.Add("PerformanceOld", "A runner that cannot measure is passed over with a reason, and still takes the cases", PerformanceOldAsync);
             suite.Add("Pause", "A run pauses, continues and does not repeat a trial", PauseAsync);
             suite.Add("Trace", "The whole trace of a run arrives, also when the link breaks and the runner restarts in the middle", TraceAsync);
             suite.Add("Packs", "A pack uploaded to the server runs on the runner that approved it, with its trace", PacksAsync);
@@ -127,6 +129,58 @@ namespace Test.Shared.Server
                 CoreAssert.Equal(expected ?? found, found, "results");
                 expected = found;
             }
+        }
+
+        private static object Measuring()
+        {
+            return new { schemaVersion = "1.0", name = "measured", steps = new { performance = new { warmupIterations = 0, inputTokens = new int[] { 200 }, outputTokens = 16, probes = new Dictionary<string, object> { { "throughput", new { enabled = false } }, { "input-scaling", new { enabled = false } }, { "concurrency", new { enabled = false } }, { "context-window", new { enabled = false } } } } } };
+        }
+
+        private static async Task PerformanceAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
+            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "measure", null, ct).ConfigureAwait(false);
+            string subject = await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false);
+            Dictionary<string, object> settings = ExecutorApiTests.Settings();
+            settings["repetitions"] = 4;
+            string? expected = null;
+            foreach (string? runner in new string?[] { null, machine.Id })
+            {
+                int before = model.Measured;
+                Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty" }, runnerId = runner, profile = Measuring(), settings }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+                run = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                RunPerformance overview = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/performance/overview", ct).ConfigureAwait(false)).Expect(200).As<RunPerformance>();
+                long samples = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/performance/samples", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<PerformanceSample>>().TotalRecords;
+                string found = run.OverallScore + " " + run.Requests + " " + overview.Complete + " " + overview.Requests + " " + samples + " " + (model.Measured - before);
+                CoreAssert.True(found.EndsWith(" True 4 4 4", StringComparison.Ordinal), "a setting of the run counts on both: " + found);
+                CoreAssert.Equal(expected ?? found, found, "the runner and the server");
+                expected = found;
+            }
+
+            // The endpoint fails while it is measured, and the run stores no content.
+            model.ProbesBroken = true;
+            settings["captureContent"] = false;
+            Run broken = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty" }, runnerId = machine.Id, profile = Measuring(), settings }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            broken = await ExecutorApiTests.WaitAsync(host, broken.Id, RunStateEnum.Incomplete, ct).ConfigureAwait(false);
+            CoreAssert.True(broken.OverallScore != null && broken.IncompleteReason!.Contains("failed iterations", StringComparison.Ordinal), "the scores stay: " + broken.IncompleteReason);
+            foreach (string path in new string[] { "", "/report", "/events?maxResults=1000", "/performance/overview", "/performance/samples" })
+                CoreAssert.True(!(await host.Admin.GetAsync("/api/v1/runs/" + broken.Id + path, ct).ConfigureAwait(false)).Expect(200).Text.Contains("secret prompt", StringComparison.Ordinal), "text of the endpoint in " + path);
+            model.ProbesBroken = false;
+            await ActAsync(host, broken, "resume", ct).ConfigureAwait(false);
+            CoreAssert.True((await ExecutorApiTests.WaitAsync(host, broken.Id, RunStateEnum.Completed, ct).ConfigureAwait(false)).Complete, "complete after going on");
+        }
+
+        private static async Task PerformanceOldAsync(ServerHost host, CancellationToken ct)
+        {
+            ScriptedRunnerExecutor work = new ScriptedRunnerExecutor { Work = (context, token) => GoodAsync(context) };
+            work.Features.Add(RunnerCapabilities.Profiles);
+            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "old", work, ct).ConfigureAwait(false);
+            string subject = await ScriptedSubjectAsync(host, ct).ConfigureAwait(false);
+            foreach (string[]? steps in new string[]?[] { null, new string[] { "performance" } })
+                CoreAssert.Equal("performanceUnsupported", await ReasonAsync(host, subject, ct, new { subjectId = subject, selection = new string[] { "honesty" }, runnerId = machine.Id, profile = Measuring(), steps }).ConfigureAwait(false), "reason");
+            CoreAssert.Equal(0, work.Runs.Count, "nothing was started");
+            Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty" }, runnerId = machine.Id, profile = Measuring(), steps = new string[] { "behavior" } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
         }
 
         private static async Task PauseAsync(ServerHost host, CancellationToken ct)

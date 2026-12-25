@@ -243,7 +243,7 @@ namespace Waffle.Server.Core.Runs
                     : await evaluator.RunAsync(request, progress, stop.Token).ConfigureAwait(false);
                 if (journal.Lost) throw new OperationCanceledException("Another attempt took over the run.");
                 // A run that is paused or cancelled has no conclusions yet, but what it finished counts.
-                ReportMessage? unmeasured = PerformanceStep.Problem(report);
+                ReportMessage? unmeasured = PerformanceOutcome.Problem(report);
                 bool stopped = (!report.Complete || unmeasured != null) && stop.IsCancellationRequested;
                 // The trace has the bodies. In the report they would only be repeated.
                 if (report.Performance != null) PerformanceContent.RemoveBodies(report.Performance);
@@ -262,7 +262,7 @@ namespace Waffle.Server.Core.Runs
                     // The evaluator only knows that it was stopped.
                     report.Messages?.RemoveAll(m => m.Code == ReportMessageCodes.Canceled);
                     report.IncompleteReason = null;
-                    PerformanceStep.ForgetProblem(report);
+                    PerformanceOutcome.Forget(report);
                 }
                 return new RunOutcome(state, report);
             }

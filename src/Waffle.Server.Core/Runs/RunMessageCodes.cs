@@ -65,11 +65,6 @@ namespace Waffle.Server.Core.Runs
         public const string RecordsLost = "recordsLost";
 
         /// <summary>
-        /// Event: the runner left out the performance step of the profile.
-        /// </summary>
-        public const string PerformanceLeftOut = RunnerEventCodes.PerformanceLeftOut;
-
-        /// <summary>
         /// Event: a task trial could not be kept across a restart of the runner and runs again. Parameters `pack`, `task` and `error`.
         /// </summary>
         public const string PackTrialRepeats = RunnerEventCodes.PackTrialRepeats;
@@ -82,7 +77,7 @@ namespace Waffle.Server.Core.Runs
         /// <summary>
         /// Codes of run events that come from the server.
         /// </summary>
-        public static IReadOnlyList<string> Events { get; } = new List<string> { RunStarted, RunResumed, RunResumedRepeating, PauseRequested, RequestRetried, TrialFailed, EventsLeftOut, RunnerStartsOver, RunnerState, RunnerRunEnded, RecordsLost, PerformanceLeftOut, PackTrialRepeats };
+        public static IReadOnlyList<string> Events { get; } = new List<string> { RunStarted, RunResumed, RunResumedRepeating, PauseRequested, RequestRetried, TrialFailed, EventsLeftOut, RunnerStartsOver, RunnerState, RunnerRunEnded, RecordsLost, PackTrialRepeats };
 
         /// <summary>
         /// Every code of a sentence or event, those of reports first.

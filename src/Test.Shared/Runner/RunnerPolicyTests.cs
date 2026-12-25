@@ -76,7 +76,7 @@ namespace Test.Shared.Runner
             CoreAssert.Equal("harnessNotAllowed", Code(c, new RunnerSubject { Access = RunnerAccessEnum.Harness, Harness = "claude-code", Model = "m" }), "harness");
             CoreAssert.Equal("commandNotAllowed", Code(c, new RunnerSubject { Access = RunnerAccessEnum.Command, Command = "sh" }), "command");
             CoreAssert.Equal("packNotAllowed", (await c.CheckPackAsync(new RunnerPackRef { Name = "p", Sha256 = new string('0', 64) }, ct).ConfigureAwait(false)).Code, "pack");
-            CoreAssert.Equal("api,judge,profiles,resume,suites", String.Join(",", c.Capabilities(new EvaluatorRunnerExecutor().Capabilities).OrderBy(x => x, StringComparer.Ordinal)), "capabilities");
+            CoreAssert.Equal("api,judge,performance,profiles,resume,suites", String.Join(",", c.Capabilities(new EvaluatorRunnerExecutor().Capabilities).OrderBy(x => x, StringComparer.Ordinal)), "capabilities");
             CoreAssert.Equal("", String.Join(",", Checker(p => p.Endpoints = new List<string>()).Capabilities(new List<string> { "api", "judge" })), "without endpoints");
             RunnerPolicy d = new RunnerPolicy();
             CoreAssert.Equal("1 4 16 1440 10 Full", d.MaxRuns + " " + d.MaxConcurrency + " " + d.MaxRequests + " " + d.MaxRunMinutes + " " + d.MaxAttempts + " " + d.MaxTelemetryLevel, "limits");
