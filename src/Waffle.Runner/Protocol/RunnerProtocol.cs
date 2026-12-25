@@ -1,6 +1,7 @@
 namespace Waffle.Runner.Protocol
 {
     using System;
+    using System.Buffers;
     using System.Collections.Generic;
     using System.Globalization;
     using System.Text;
@@ -89,6 +90,20 @@ namespace Waffle.Runner.Protocol
             if (Encoding.UTF8.GetByteCount(json) > MaxMessageBytes)
                 throw new RunnerProtocolException(RunnerErrorCodes.MessageTooLarge, "A " + message.Type + " message is larger than " + MaxMessageBytes.ToString(CultureInfo.InvariantCulture) + " bytes.");
             return json;
+        }
+
+        /// <summary>
+        /// Bytes a value takes inside a message. Messages escape characters such as é and &lt;, so this can be six times the
+        /// size of the text it came from.
+        /// </summary>
+        /// <param name="value">Value.</param>
+        /// <returns>Bytes, 0 or more.</returns>
+        public static long SizeOf(JsonElement value)
+        {
+            if (value.ValueKind == JsonValueKind.Undefined) return 0;
+            ArrayBufferWriter<byte> buffer = new ArrayBufferWriter<byte>();
+            using (Utf8JsonWriter writer = new Utf8JsonWriter(buffer)) value.WriteTo(writer);
+            return buffer.WrittenCount;
         }
 
         /// <summary>

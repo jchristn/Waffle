@@ -902,6 +902,9 @@ namespace Test.Shared.Runner
                 await f.SendAsync(new RunnerPackValidateRequest { CorrelationId = "p2", Pack = new RunnerPackRef { Name = "p", Sha256 = hash } }).ConfigureAwait(false);
                 CoreAssert.Equal(RunnerErrorCodes.PackChanged, (await f.ReceivedAsync<RunnerPackValidateResult>(r => r.CorrelationId == "p2").ConfigureAwait(false)).Code, "a changed pack");
                 f.Policy(p => p.Endpoints = new List<string>());
+                // The runner connects again to tell the server about the new policy. A request sent on the old link would be lost.
+                await RunnerFixture.UntilAsync(() => f.Server.Messages.FindLastIndex(m => m is RunnerHandshake h && !h.Capabilities.Contains(RunnerCapabilities.Api)) is int at && at >= 0
+                    && f.Server.Messages.Skip(at).OfType<RunnerHeartbeat>().Any(), "the runner reports its new policy").ConfigureAwait(false);
                 await f.SendAsync(new RunnerSubjectTestRequest { CorrelationId = "t2", Subject = RunnerFixture.Offer("x").Subject }).ConfigureAwait(false);
                 CoreAssert.Equal(RunnerErrorCodes.EndpointNotAllowed, (await f.ReceivedAsync<RunnerSubjectTestResult>(r => r.CorrelationId == "t2").ConfigureAwait(false)).Code, "tests obey the policy");
             }
