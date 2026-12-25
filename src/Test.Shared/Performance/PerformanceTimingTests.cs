@@ -92,8 +92,11 @@ namespace Test.Shared.Performance
                 Between(600, w.LastOutput.Minimum, "last output");
                 Between(660, w.Total.Minimum, "total");
                 CoreAssert.True(w.Headers.Median <= w.FirstByte.Median && w.FirstByte.Median <= w.FirstOutput.Median && w.FirstOutput.Median < w.LastOutput.Median && w.LastOutput.Median < w.Total.Median, "times out of order");
-                // 40 tokens after the first over at least 400 ms, and 41 over at least 660 ms.
-                CoreAssert.True(w.OutputRate.Maximum <= 40 / 0.395 && w.OutputRate.Minimum >= 40 / 3.4, "rate " + w.OutputRate.Minimum + " to " + w.OutputRate.Maximum);
+                // The first part can be read late on a busy computer, which shortens the window, so 400 ms is no lower bound for
+                // it. The rate must be exactly 40 tokens over the window that was measured.
+                foreach (PerformanceSample s in r.Samples) PerformanceMathTests.Near(40 / ((s.LastOutputMs!.Value - s.FirstOutputMs!.Value) / 1000), s.OutputTokensPerSecond, "rate of a sample");
+                CoreAssert.True(w.OutputRate.Minimum >= 40 / 3.4, "rate " + w.OutputRate.Minimum);
+                // 41 tokens over at least 660 ms.
                 CoreAssert.True(w.EndToEndRate.Maximum <= 41 / 0.655 && w.EndToEndRate.Minimum >= 41 / 3.66, "end to end " + w.EndToEndRate.Minimum + " to " + w.EndToEndRate.Maximum);
                 CoreAssert.True(r.Samples[0].Warmup && r.Samples[0].HeadersMs >= 895, "the warm-up sample");
                 CoreAssert.True(r.Samples.All(s => s.Exchange!.Streamed && s.OutputTokens == 41 && s.InputTokens == 1000 && s.OutputTokensSource == TokenCountSourceEnum.Reported), "samples");

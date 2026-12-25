@@ -434,6 +434,11 @@ namespace Test.Shared.Performance
             ask.Settings!.Limits = new RunLimits { MaxRequests = 6, MaxTokens = 6 * 4101 };
             PerformanceResult r = await RunAsync(ask, token).ConfigureAwait(false);
             CoreAssert.True(r.Complete && subject.Requests.Count == 6, "reasons: " + String.Join("; ", r.IncompleteReasons));
+
+            // One request short: the warm-up must not stand in for the measured iteration that is missing.
+            ask.Settings.Limits = new RunLimits { MaxRequests = 5 };
+            r = await RunAsync(ask, token).ConfigureAwait(false);
+            CoreAssert.True(!r.Complete && !r.Workloads[0].Complete && r.Workloads[0].Succeeded == 4, "a workload that lacks one iteration looks complete");
         }
 
         private static async Task CancelAsync(CancellationToken token)
