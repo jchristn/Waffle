@@ -50,6 +50,7 @@ namespace Waffle.Server.Routes
             Child<TrialSessionFilter, TrialSession>(map, results, "sessions", db.TrialSessions);
             Child<TurnFilter, Turn>(map, results, "turns", db.Turns);
             Child<HarnessEventFilter, HarnessEvent>(map, results, "harness-events", db.HarnessEvents);
+            map.Bind("GET /api/v1/runs/{id}/performance/overview", c => results.PerformanceAsync(c.Caller, c.Id, c.Token));
             map.Bind("GET /api/v1/runs/{id}/usage", c => results.UsageAsync(c.Caller, c.Id, c.Token));
             map.Bind("GET /api/v1/cases/{id}", c => results.ReadAsync(c.Caller, db.RunCases, "case", c.Id, c.Token));
             map.Bind("GET /api/v1/trials/{id}", c => results.ReadAsync(c.Caller, db.Trials, "trial", c.Id, c.Token));

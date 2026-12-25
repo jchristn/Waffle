@@ -168,6 +168,11 @@ namespace Waffle.Reporting
         public const string StepFailed = "stepFailed";
 
         /// <summary>
+        /// Warning: a step has results, but not all of them. Parameters `step` and `error`.
+        /// </summary>
+        public const string StepIncomplete = "stepIncomplete";
+
+        /// <summary>
         /// Warning: telemetry was lost.
         /// </summary>
         public const string TelemetryIncomplete = "telemetryIncomplete";
@@ -181,7 +186,7 @@ namespace Waffle.Reporting
             Strong, Weak, WeakFrom, ToolsUnsupported, NothingApplicable, NothingEnabled,
             TrialsRepeated, JudgeFailed, TokensEstimated, SuiteMissing, SuiteChanged, Replayed,
             SubDimensionShort, DimensionShort, DimensionEmpty, JudgesMissing, SamplingUnsupported, JournalFailed,
-            GraderUnknown, GraderFailed, StepNotEnabled, StepNotGiven, StepLeftOut, StepSkipped, StepStopped, StepFailed, TelemetryIncomplete
+            GraderUnknown, GraderFailed, StepNotEnabled, StepNotGiven, StepLeftOut, StepSkipped, StepStopped, StepFailed, StepIncomplete, TelemetryIncomplete
         };
     }
 }

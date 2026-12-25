@@ -65,7 +65,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// <c>latency</c>, <c>throughput</c>, <c>inputScaling</c>, <c>concurrency</c> or <c>contextWindow</c>.
+        /// <c>latency</c>, <c>throughput</c>, <c>inputScaling</c>, <c>concurrency</c>, <c>contextWindow</c> or <c>cached</c>.
         /// </summary>
         public string Probe
         {

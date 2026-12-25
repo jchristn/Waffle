@@ -8,6 +8,7 @@ namespace Waffle.Server.Core.Runners
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Packs;
+    using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Runner.Execution;
     using Waffle.Runner.Protocol;
@@ -130,6 +131,7 @@ namespace Waffle.Server.Core.Runners
                 if (work.Subject.Access == SubjectAccessEnum.Command && !Has("command:" + work.Subject.Command)) return RunnerErrorCodes.CommandNotAllowed;
                 if (work.Subject.Access == SubjectAccessEnum.Api && !Has(RunnerCapabilities.Api)) return "unsupported";
                 if (work.HasProfile && !Has(RunnerCapabilities.Profiles)) return "profileUnsupported";
+                if (work.HasPerformance && !Has(RunnerCapabilities.Performance)) return "performanceUnsupported";
                 if (work.JudgeSubject != null && !Has(RunnerCapabilities.Judge)) return "unsupported";
                 if (work.HasSuites && !Has(RunnerCapabilities.Suites)) return "unsupported";
                 if (work.HasPacks && !Has(RunnerCapabilities.Packs)) return "unsupported";
@@ -300,14 +302,14 @@ namespace Waffle.Server.Core.Runners
             // The runner may not have known the setting, or not have kept to it.
             if (report != null && !run.CaptureContent)
             {
-                foreach (TrialResult trial in report.Cases.SelectMany(c => c.Trials)) ServerRunExecutor.RemoveContent(trial);
+                ServerRunExecutor.RemoveContent(report);
                 report.Transcripts.Clear();
             }
             if (end.Outcome == RunnerRunOutcomeEnum.Cancelled) return new RunOutcome(RunStateEnum.Cancelled, report) { ErrorCode = Short(end.Code, 64), ErrorMessage = Short(end.Reason, 2000) };
             if (end.Outcome == RunnerRunOutcomeEnum.Failed) return new RunOutcome(RunStateEnum.Failed, report) { ErrorCode = Short(end.Code, 64) ?? ErrorCodes.InternalError, ErrorMessage = Short(end.Reason, 2000) ?? "The run failed on the runner." };
             if (report == null && packs != null && damage == null) return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && packs.Complete ? RunStateEnum.Completed : RunStateEnum.Incomplete, null, true) { ErrorMessage = Short(packs.StopReason, 2000) };
             if (report == null) return new RunOutcome(RunStateEnum.Failed, null) { ErrorCode = ErrorCodes.ReportInvalid, ErrorMessage = "The runner ended the run, but its report is missing or damaged." + (damage == null ? "" : " " + Short(damage, 500)) };
-            return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && report.Complete && packs?.Complete != false ? RunStateEnum.Completed : RunStateEnum.Incomplete, report);
+            return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && report.Complete && PerformanceOutcome.Problem(report) == null && packs?.Complete != false ? RunStateEnum.Completed : RunStateEnum.Incomplete, report);
         }
 
         private static DateTime Shift(DateTime utc, TimeSpan difference)

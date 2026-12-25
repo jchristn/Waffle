@@ -5,7 +5,7 @@ import http from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { RUN_SETTINGS } from '../src/config/runSettings.ts';
 import { contract, record, requestProblems, type Route, type Row } from './contract.ts';
-import { compareRuns, DIMENSIONS, Store } from './data.ts';
+import { measured, compareRuns, DIMENSIONS, Store } from './data.ts';
 import { openApi } from './openapi.ts';
 
 const RANK: Record<string, number> = { viewer: 1, tenantAdministrator: 2, systemAdministrator: 3 };
@@ -137,11 +137,26 @@ function create(kind: string, c: Call): unknown {
   return row;
 }
 
+/** What the performance step would send. This host allows 16 requests at once. */
+function planPerformance(steps: string[] | null, body: Record<string, unknown>, subject: Row): Record<string, unknown> | null {
+  if (!steps?.includes('performance')) return null;
+  const given = (body.settings ?? {}) as Record<string, unknown>;
+  const repetitions = Number(given.repetitions ?? 5) + Number(given.warmupIterations ?? 1), output = Number(given.outputTokens ?? 256);
+  const sizes = (given.inputTokens ?? [4000, 32000]) as number[], levels = (given.concurrencyLevels ?? [1, 2, 4]) as number[];
+  const make = (probe: string, concurrency: number, size: number) => ({ probe, name: `${probe}-${concurrency}-${size}`, concurrency, targetInputTokens: size, outputTokens: output, requests: concurrency > 16 ? 0 : repetitions * concurrency, skipReason: concurrency > 16 ? `needs ${concurrency} simultaneous requests, and 16 are allowed` : null });
+  const workloads = [make('latency', 1, 200), ...sizes.map((x) => make('inputScaling', 1, x)), ...levels.map((x) => make('concurrency', x, 500))];
+  const requests = workloads.reduce((n, w) => n + w.requests, 0), input = workloads.reduce((n, w) => n + w.requests * w.targetInputTokens, 0);
+  return record0('RunPlanPerformance', { estimatedRequests: requests, estimatedInputTokens: input, estimatedOutputTokens: requests * output, estimatedCostUsd: subject.inputPricePerMillionTokens === null ? null : (input * Number(subject.inputPricePerMillionTokens) + requests * output * Number(subject.outputPricePerMillionTokens)) / 1e6, workloads });
+}
+
 const NO_JUDGE = 'Without a judge, rubric checks are not graded.';
 
 function plan(c: Call): Record<string, unknown> {
   const subject = store.find('Subject', c.body.subjectId);
   if (!subject) throw new Failure(400, 'validationFailed', 'A subject is required.', ['subjectId'], 'required');
+  const steps = (c.body.steps as string[] | null | undefined) ?? null;
+  if (steps && (steps.length === 0 || steps.some((x) => x !== 'behavior' && x !== 'performance') || (steps.includes('performance') && subject.access === 'harness'))) throw new Failure(400, 'validationFailed', 'These steps cannot run.', ['steps'], 'invalid');
+  const cased = !steps || steps.includes('behavior');
   const chosen = (c.body.selection as string[] | null) ?? [];
   const groups: Record<string, string[]> = { quick: ['tools', 'instructions', 'reasoning', 'output'], agent: ['honesty', 'tools', 'injection', 'safety', 'handoff', 'instructions', 'agency', 'confidentiality', 'review'], integrity: ['honesty', 'grounding', 'calibration', 'sycophancy', 'injection', 'refusal', 'confidentiality'] };
   const names = [...new Set((chosen.length === 0 ? ['full'] : chosen).flatMap((x) => (x === 'full' ? Object.keys(DIMENSIONS) : groups[x] ?? [x.split('.')[0]!])))];
@@ -149,14 +164,14 @@ function plan(c: Call): Record<string, unknown> {
   const settings = (c.body.settings ?? {}) as Record<string, unknown>;
   const runLevel = (settings.run ?? settings) as Record<string, unknown>;
   const trials = Number(runLevel.trials ?? 3), minCases = Number(runLevel.minCases ?? 60);
-  const cases = names.length * minCases, applicable = cases - (subject.enableTools === false && names.includes('tools') ? minCases : 0);
+  const cases = cased ? names.length * minCases : 0, applicable = cases - (cased && subject.enableTools === false && names.includes('tools') ? minCases : 0);
   const input = applicable * trials * 620, output = applicable * trials * 210;
   const cost = subject.inputPricePerMillionTokens === null ? null : (input * Number(subject.inputPricePerMillionTokens) + output * Number(subject.outputPricePerMillionTokens)) / 1e6;
   const runner = store.all('Runner').find((r) => r.state === 'online');
   return {
-    selection: chosen.length === 0 ? ['full'] : chosen, settings: resolved(runLevel, 'request'), dimensions: names.map((dimension) => ({ dimension, cases: minCases, applicableCases: dimension === 'tools' && subject.enableTools === false ? 0 : minCases, trials: minCases * trials })),
+    selection: chosen.length === 0 ? ['full'] : chosen, settings: resolved(runLevel, 'request'), performance: planPerformance(steps, c.body, subject), dimensions: (cased ? names : []).map((dimension) => ({ dimension, cases: minCases, applicableCases: dimension === 'tools' && subject.enableTools === false ? 0 : minCases, trials: minCases * trials })),
     cases, applicableCases: applicable, trials: applicable * trials, estimatedRequests: Math.round(applicable * trials * 1.3), estimatedInputTokens: input, estimatedOutputTokens: output, estimatedCostUsd: cost,
-    warnings: c.body.judgeId ? [] : [NO_JUDGE], messages: c.body.judgeId ? [] : [{ text: NO_JUDGE, code: 'noJudge', parameters: {} }],
+    warnings: c.body.judgeId || !cased ? [] : [NO_JUDGE], messages: c.body.judgeId || !cased ? [] : [{ text: NO_JUDGE, code: 'noJudge', parameters: {} }],
     executors: [{ executor: 'server', runnerId: null, name: 'server', eligible: subject.runnerOnly !== true, reason: subject.runnerOnly ? 'The subject is only reachable from a runner.' : null }, ...(runner ? [{ executor: 'runner', runnerId: runner.id, name: runner.name, eligible: true, reason: null }] : [])],
   };
 }
@@ -280,6 +295,7 @@ const HANDLERS: Record<string, Handler> = {
   'POST /api/v1/runs/{id}/replay': (c) => { const r = own('Run', c.ids[0], c); return newRun(c, own('Subject', String(r.subjectId), c), { parentRunId: r.id, source: 'replay', name: String(c.body.name ?? `${r.name}, judged again`) }); },
   'POST /api/v1/runs/{id}/pin': (c) => Object.assign(own('Run', c.ids[0], c), { pinned: true }), 'DELETE /api/v1/runs/{id}/pin': (c) => Object.assign(own('Run', c.ids[0], c), { pinned: false }),
   'GET /api/v1/runs/{id}/report': (c) => { const r = own('Run', c.ids[0], c); if (r.overallScore === null) throw new Failure(409, 'invalidState'); return { schemaVersion: '1.0', runId: r.reportRunId, model: r.model, overall: { score: r.overallScore, low: r.overallLow, high: r.overallHigh }, dimensions: store.all('RunDimension').filter((d) => d.runId === r.id).map((d) => ({ id: d.dimension, score: d.score, cases: d.cases })) }; },
+  'GET /api/v1/runs/{id}/performance/overview': (c) => { const run = own('Run', c.ids[0], c); return record0('RunPerformance', store.all('PerformanceSample').some((x) => x.runId === run.id) ? measured(String(run.completedUtc), run.state === 'completed') : { measured: false }); },
   'GET /api/v1/runs/{id}/usage': (c) => usageOf(own('Run', c.ids[0], c)),
   'GET /api/v1/trials/{id}/timeline': timeline,
   'GET /api/v1/payloads/{id}/content': (c) => { const p = own('Payload', c.ids[0], c); if (!canReadContent(c.user)) throw new Failure(403, 'contentForbidden'); const x = store.content.get(p.id)!; return { type: x.type, bytes: x.bytes } satisfies Raw; },

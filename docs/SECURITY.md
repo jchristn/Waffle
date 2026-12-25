@@ -96,6 +96,8 @@ them can read whatever your suites contain, including holdout cases.
 - `retention.contentDays` decides how long content stays. A pinned run keeps it.
 - Waffle replaces the API keys it knows with `***` before it stores a text. It cannot recognize a password that is part
   of a prompt or that a tool prints.
+- The results of a performance measurement hold no prompts and answers. The trace treats its requests like all others. An
+  error text of the endpoint counts as content: viewers do not see it, and a run with content capture off does not store it.
 - To store less, start a run with content capture off or with a lower telemetry level.
 
 Content files and the database are not encrypted, except for the stored API keys. Use an encrypted disk if that matters.

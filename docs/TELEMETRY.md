@@ -162,6 +162,25 @@ content and then whole records.
 The run record says whether everything arrived (`telemetryComplete`) and what was lost. A sink that fails is tried again and
 then adds a warning to the run. It never stops a run and never changes a score.
 
+## Size and retention
+
+A trace file holds about 0.45 KB per trial at `summary`, 2.5 KB at `standard` and 2.6 KB at `full`, compressed. The server
+stores rows instead. A run of 189 trials added this much to its database per trial, reports and scores included:
+
+| Level | SQLite | PostgreSQL |
+|---|---|---|
+| `summary` | 3 to 4 KB | 7 to 8 KB |
+| `standard` | 14 KB | 19 to 20 KB |
+| `full` | 13 KB | 14 to 22 KB |
+
+Both were measured with a stub model whose answers are short. Long prompts and answers add to `full`, and to failed trials
+at `standard`.
+
+The server deletes telemetry rows after `retention.telemetryDays`, 90 by default, and captured content after
+`retention.contentDays`, 30 by default, or earlier when content reaches its size limit. At the sizes above, a thorough run
+of 8,196 trials at `standard` every day keeps about 10 to 14 GB with 90 days. Raise the value for smaller or fewer
+runs. Pinned runs keep both. Scores, checks and performance results stay until the run is deleted.
+
 ## OpenTelemetry
 
 The library has an `ActivitySource` and a `Meter`, both named `Waffle`. They cost next to nothing until a host listens to them,

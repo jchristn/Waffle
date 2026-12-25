@@ -118,7 +118,7 @@ If a second link arrives for the same runner, the server keeps the new one and c
 | `harness` | At least one harness is allowed. |
 | `command` | At least one command is defined. |
 | `packs` | The runner runs approved task packs. |
-| `performance` | The runner takes performance measurements. |
+| `performance` | The runner takes performance measurements. A server gives it no run with a `performance` step without this. |
 | `profiles` | The runner applies run profiles. |
 | `suites` | The runner accepts suite files with an offer. |
 | `judge` | The runner grades judged checks. |
@@ -305,7 +305,10 @@ No decision depends on the two clocks agreeing. The runner reports a difference 
 - A key by reference goes over `http` to another computer only when the owner allowed that host with its port.
 - A profile obeys the limits at every scope: concurrency, telemetry level and content capture are lowered in the steps,
   dimensions, templates, packs and tasks too. A profile that names a judge is refused with `invalidConfiguration`,
-  because an offer carries one judge without a name. A `performance` step is left out, with a `notice` event.
+  because an offer carries one judge without a name.
+- A `performance` step runs after the cases when the profile has it and does not turn it off. The limits of the offer hold
+  for the cases and the measurements together, and a pause waits for the measurements that have begun. A step that could
+  not finish gives the outcome `incomplete`, and the report has the scores and what was measured.
 - The server can ask for less than the local limits allow, never more.
 
 ## Error codes

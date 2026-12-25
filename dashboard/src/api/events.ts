@@ -20,6 +20,9 @@ export interface RunProgress {
   requests: number;
   retries: number;
   estimatedCostUsd: number | null;
+  /** Requests of the performance step. An older server does not send them. */
+  measurements?: number;
+  totalMeasurements?: number;
   elapsedMs: number;
   message: string | null;
 }

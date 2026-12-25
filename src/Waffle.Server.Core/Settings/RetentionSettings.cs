@@ -6,7 +6,7 @@ namespace Waffle.Server.Core.Settings
     public class RetentionSettings
     {
         private int _ContentDays = 30;
-        private int _TelemetryDays = 180;
+        private int _TelemetryDays = 90;
         private int _RequestHistoryDays = 30;
         private int _AuditDays = 365;
         private int _JobDays = 30;
@@ -24,7 +24,7 @@ namespace Waffle.Server.Core.Settings
         }
 
         /// <summary>
-        /// Days to keep detailed telemetry rows. Scores are kept. Minimum 1, maximum 3650. Default 180.
+        /// Days to keep detailed telemetry rows. Scores, checks and performance results are kept. Minimum 1, maximum 3650. Default 90.
         /// </summary>
         public int TelemetryDays
         {

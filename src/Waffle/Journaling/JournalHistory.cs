@@ -4,6 +4,7 @@ namespace Waffle.Journaling
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Exceptions;
+    using Waffle.Performance;
     using Waffle.Reporting;
 
     /// <summary>
@@ -35,6 +36,15 @@ namespace Waffle.Journaling
 
         // Whether the last thing that happened is that errors ended the run.
         internal bool EndedByErrors { get; private set; } = false;
+
+        // The performance step when it was complete. It is not measured again.
+        internal PerformanceResult? Performance { get; private set; }
+
+        // The last performance step that was stopped. It stands when the limits leave nothing to measure again with.
+        internal PerformanceResult? PartialPerformance { get; private set; }
+
+        // What performance steps used that have to be measured again.
+        internal PerformanceUsage PerformanceUsed { get; } = new PerformanceUsage();
 
         // Errored trials that another attempt could change. One that ran out of its own time says something about the model.
         internal int RepeatableTrials
@@ -83,6 +93,15 @@ namespace Waffle.Journaling
                     case RunJournalEntryKindEnum.Ended:
                         EndedByErrors = e.EndedByErrors == true;
                         break;
+                    case RunJournalEntryKindEnum.Performance:
+                        if (e.Performance == null) throw new WaffleConfigurationException("The journal holds a performance step without a result.");
+                        if (e.Performance.Complete) Performance = e.Performance;
+                        else
+                        {
+                            PartialPerformance = e.Performance;
+                            Used(e.Performance.Usage);
+                        }
+                        break;
                     default:
                         break;
                 }
@@ -100,7 +119,22 @@ namespace Waffle.Journaling
                 Finished.Remove(key);
             }
             RepeatedTrials += keys.Count;
+            // The endpoint was in trouble, so its times say little. The step runs again with the trials.
+            if (keys.Count > 0 && Performance != null)
+            {
+                Used(Performance.Usage);
+                Performance = null;
+            }
             return keys.Count;
+        }
+
+        private void Used(PerformanceUsage usage)
+        {
+            PerformanceUsed.Requests += usage.Requests;
+            PerformanceUsed.InputTokens += usage.InputTokens;
+            PerformanceUsed.OutputTokens += usage.OutputTokens;
+            PerformanceUsed.Estimated |= usage.Estimated;
+            if (usage.CostUsd != null) PerformanceUsed.CostUsd = (PerformanceUsed.CostUsd ?? 0) + usage.CostUsd;
         }
 
         private static bool Repeatable(RunJournalEntry entry)

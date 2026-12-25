@@ -264,7 +264,7 @@ namespace Waffle
             string? stopped = token.IsCancellationRequested ? ReportMessageCodes.Canceled : state.RunTimedOut ? ReportMessageCodes.RunTimeLimit : state.BudgetExceeded ? ReportMessageCodes.BudgetReached : null;
             using (CancellationTokenSource rest = Limit(config.Behavior.RunTimeoutSeconds, sw.Elapsed))
             using (CancellationTokenSource steps = CancellationTokenSource.CreateLinkedTokenSource(token, rest.Token))
-                await new RunSteps(request, recorded, runId).RunAsync(report, stopped, steps.Token).ConfigureAwait(false);
+                await new RunSteps(request, recorded, runId, recorder, history).RunAsync(report, stopped, steps.Token).ConfigureAwait(false);
             sw.Stop();
             report.DurationMs = sw.ElapsedMilliseconds;
             report.Complete = incomplete == null;

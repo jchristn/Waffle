@@ -417,10 +417,11 @@ option you give replaces the stored one. Limits, time limits, concurrency, retri
 changes the result (model, seed, trials, sampling, suites, the run profile, the Waffle version) is refused, and the
 message names the difference.
 
-The [performance and packs steps](RUN_PROFILES.md#which-steps-run) of a run profile are not in the journal. They run after
-the remaining trials, from their start, each time a run is resumed. So a run that was stopped during such a step can be
-resumed too: it sends no case again and repeats the steps. A run that errors ended has already run them, and
-`--retry-errors` runs them once more. The limits of a step count from zero again.
+The [performance and packs steps](RUN_PROFILES.md#which-steps-run) of a run profile run after the remaining trials. A run that
+was stopped during such a step can be resumed too, and sends no case again. A complete performance result is in the journal and is
+not measured again. A measurement that was stopped starts over, and what it had used counts toward its limits. The packs step
+is not in the journal: it runs from its start each time, and its limits count from zero again. `--retry-errors` runs both
+steps once more.
 
 Journals never keep the permission to run commands. When the first run had `--allow-commands`, `waffle resume` exits with
 2 and asks you to give it again. The commands are printed before anything runs.

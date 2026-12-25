@@ -124,7 +124,7 @@ namespace Test.Shared.Server
             foreach (KeyValuePair<string, string> file in await SourcesAsync(ct).ConfigureAwait(false))
             {
                 foreach (Match m in Regex.Matches(file.Value, @"new RunEvent\s*\{[^{}]*\bMessage = [^{}]*\}")) CoreAssert.True(m.Value.Contains("Code = ", StringComparison.Ordinal), file.Key + " has an event with a sentence and no code: " + m.Value);
-                foreach (Match m in Regex.Matches(file.Value, @"new RunMessage\(([^,]+),")) CoreAssert.True(m.Groups[1].Value.StartsWith("RunMessageCodes.", StringComparison.Ordinal) || m.Groups[1].Value.StartsWith("string ", StringComparison.Ordinal), file.Key + " has a message with the code " + m.Groups[1].Value);
+                foreach (Match m in Regex.Matches(file.Value, @"new RunMessage\(([^,]+),")) CoreAssert.True(m.Groups[1].Value.StartsWith("RunMessageCodes.", StringComparison.Ordinal) || m.Groups[1].Value.StartsWith("ReportMessageCodes.", StringComparison.Ordinal) || m.Groups[1].Value.StartsWith("string ", StringComparison.Ordinal), file.Key + " has a message with the code " + m.Groups[1].Value);
             }
         }
 

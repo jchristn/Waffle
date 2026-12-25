@@ -148,6 +148,10 @@ Limits are in `runner.json` in the runner folder. The server can ask for less bu
 
 A run profile from the server cannot go around the limits: they hold for each step, dimension, template, pack and task.
 
+A runner also [measures the performance](PERFORMANCE.md#on-a-server-or-a-runner) of a model, after the cases or as the only
+step of a run. It never sends more than `maxConcurrency` requests at a time, so higher levels are not measured. A harness is
+not measured. An older runner cannot do this, and the server then says that it cannot measure performance.
+
 A misspelled setting makes the file invalid. The runner then allows nothing until it is repaired, and says so in its log.
 
 ## When something goes wrong

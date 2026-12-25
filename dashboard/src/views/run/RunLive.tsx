@@ -46,8 +46,12 @@ export function Live({ run }: { run: Run }) {
   });
   const events = useMemo(() => mergeEvents(stored.data?.objects ?? [], live), [stored.data, live]);
   const active = isActive(run);
-  const p = progress ?? { phase: active ? 'running' : 'done', totalTrials: run.trialCount, completedTrials: run.completedTrials, activeTrials: 0, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: run.durationMs ?? (run.startedUtc ? Date.now() - Date.parse(run.startedUtc) : 0) };
-  const share = p.totalTrials > 0 ? p.completedTrials / p.totalTrials : 0;
+  const p: Omit<RunProgress, 'message'> = progress ?? { phase: active ? 'running' : 'done', totalTrials: run.trialCount, completedTrials: run.completedTrials, activeTrials: 0, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: run.durationMs ?? (run.startedUtc ? Date.now() - Date.parse(run.startedUtc) : 0) };
+  // The cases are done when the performance step begins, so the bar then counts its requests.
+  const measuring = active && p.phase === 'performance' && (p.totalMeasurements ?? 0) > 0;
+  const total = measuring ? p.totalMeasurements ?? 0 : p.totalTrials;
+  const done = measuring ? Math.min(p.measurements ?? 0, total) : p.completedTrials;
+  const share = total > 0 ? done / total : 0;
   const rate = progress && from && active ? (p.elapsedMs > from.elapsedMs ? (p.outputTokens - from.outputTokens) / ((p.elapsedMs - from.elapsedMs) / 1000) : null) : !active && run.durationMs ? p.outputTokens / (run.durationMs / 1000) : null;
   const phase = active && run.state !== 'running' ? label('status', run.state) : label('phase', active ? p.phase : 'done');
   const waiting = Math.max(0, p.totalTrials - p.completedTrials - p.activeTrials);
@@ -56,8 +60,8 @@ export function Live({ run }: { run: Run }) {
       {active && link !== 'live' && <Notice tone="warning">{t('live.disconnected')}</Notice>}
       {!active && <Notice>{t('live.finished')}</Notice>}
       <section className="panel stack-sm">
-        <div className="row spread"><strong>{phase}</strong><span className="num">{formatOf(p.completedTrials, p.totalTrials)} ({formatPercent(share, 0)})</span></div>
-        <div className="meter meter-big" role="progressbar" aria-label={t('run.progress')} aria-valuemin={0} aria-valuemax={Math.max(1, p.totalTrials)} aria-valuenow={p.completedTrials}><span style={{ width: `${share * 100}%` }} /></div>
+        <div className="row spread"><strong>{phase}</strong><span className="num">{formatOf(done, total)} ({formatPercent(share, 0)})</span></div>
+        <div className="meter meter-big" role="progressbar" aria-label={t('run.progress')} aria-valuemin={0} aria-valuemax={Math.max(1, total)} aria-valuenow={done}><span style={{ width: `${share * 100}%` }} /></div>
       </section>
       <div className="tiles">
         <Tile label={t('live.active')} value={formatNumber(p.activeTrials)} />

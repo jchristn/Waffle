@@ -167,7 +167,7 @@ A job deletes old data every `retention.sweepMinutes`:
 | Data | Kept for | What stays |
 |---|---|---|
 | Captured content, and the journal of an unfinished run | `retention.contentDays`, 30 | Sizes and hashes of the texts |
-| Detailed telemetry rows | `retention.telemetryDays`, 180 | Scores and the report |
+| Detailed telemetry rows | `retention.telemetryDays`, 90 | Scores, performance results and the report. [Sizes](TELEMETRY.md#size-and-retention) |
 | Request history | `retention.requestHistoryDays`, 30 | |
 | Audit events | `retention.auditDays`, 365 | |
 | Finished jobs and exported files | `retention.jobDays`, 30 | |
@@ -287,6 +287,11 @@ line about it.
 The server's own executor sends requests to model endpoints. It does not start agent programs, commands or task packs.
 For those, connect a [runner](RUNNER.md).
 
+It also [measures performance](PERFORMANCE.md#on-a-server-or-a-runner), after the cases or as the only step of a run. The
+limits of a run hold for the cases and the measurements together. A measurement that needs more requests at the same time
+than `runs.maxModelRequests` or `runs.maxModelRequestsPerHost` is skipped, and the plan and the result say so. Other runs
+share these places, so measure while the server has nothing else to do.
+
 ## All settings
 
 "Limits" are the smallest and largest value, or the values that are allowed. The environment variable is `WAFFLE_` and
@@ -360,7 +365,7 @@ The table is written from `SettingsCatalog`. After a change there, run
 | Setting | Default | Limits | Applies | Meaning |
 |---|---|---|---|---|
 | `retention.contentDays` | `30` | 1 to 3,650 | at once | Days to keep captured content of runs that are not pinned, with the journal that an unfinished run is continued from. |
-| `retention.telemetryDays` | `180` | 1 to 3,650 | at once | Days to keep detailed telemetry rows. Scores are kept. |
+| `retention.telemetryDays` | `90` | 1 to 3,650 | at once | Days to keep detailed telemetry rows. Scores, checks and performance results are kept. |
 | `retention.requestHistoryDays` | `30` | 1 to 3,650 | at once | Days to keep request history. |
 | `retention.auditDays` | `365` | 1 to 3,650 | at once | Days to keep audit events. |
 | `retention.jobDays` | `30` | 1 to 3,650 | at once | Days to keep finished jobs and exported files. |

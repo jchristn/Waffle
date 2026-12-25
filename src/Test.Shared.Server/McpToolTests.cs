@@ -71,7 +71,7 @@ namespace Test.Shared.Server
         /// </summary>
         private static readonly Dictionary<string, string> _Values = new Dictionary<string, string>
         {
-            { "settings", "{\"trials\":1}" }, { "selection", "[\"agency\"]" }, { "runnerLabels", "[\"gpu\"]" }, { "labels", "{\"team\":\"x\"}" }, { "subDimension", "\"ambiguity.clear\"" }, { "template", "\"ambiguity.clear.basic\"" }
+            { "settings", "{\"trials\":1}" }, { "selection", "[\"agency\"]" }, { "steps", "[\"behavior\",\"performance\"]" }, { "runnerLabels", "[\"gpu\"]" }, { "labels", "{\"team\":\"x\"}" }, { "subDimension", "\"ambiguity.clear\"" }, { "template", "\"ambiguity.clear.basic\"" }
         };
 
         /// <summary>

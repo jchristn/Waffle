@@ -2,6 +2,7 @@ namespace Waffle.Journaling
 {
     using System;
     using Waffle.Execution;
+    using Waffle.Performance;
     using Waffle.Reporting;
 
     /// <summary>
@@ -119,5 +120,10 @@ namespace Waffle.Journaling
         /// For Ended: true when the run stopped after identical errors or passed its maximum error rate. Null otherwise.
         /// </summary>
         public bool? EndedByErrors { get; set; }
+
+        /// <summary>
+        /// For Performance: the result of the step. Null otherwise.
+        /// </summary>
+        public PerformanceResult? Performance { get; set; }
     }
 }

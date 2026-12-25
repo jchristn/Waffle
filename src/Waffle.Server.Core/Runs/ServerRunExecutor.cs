@@ -7,11 +7,14 @@ namespace Waffle.Server.Core.Runs
     using System.Threading;
     using System.Threading.Tasks;
     using SyslogLogging;
+    using Waffle.Configuration;
     using Waffle.Graders;
     using Waffle.Journaling;
     using Waffle.Judging;
+    using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Runner.Execution;
+    using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
@@ -19,6 +22,7 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Server.Core.Settings;
     using Waffle.Subjects;
     using Waffle.Telemetry;
+    using PerformanceSample = Waffle.Server.Core.Models.PerformanceSample;
     using RunJournalEntry = Waffle.Journaling.RunJournalEntry;
 
     /// <summary>
@@ -29,6 +33,7 @@ namespace Waffle.Server.Core.Runs
         private readonly SubjectService _Subjects;
         private readonly LoggingModule _Logging;
         private readonly ModelRequestLimiter _Limiter;
+        private readonly RunsSettings _Settings;
 
         /// <inheritdoc />
         public string Kind
@@ -53,7 +58,8 @@ namespace Waffle.Server.Core.Runs
         public ServerRunExecutor(SubjectService subjects, RunsSettings settings, LoggingModule logging)
         {
             _Subjects = Require.NotNull(subjects, nameof(subjects));
-            _Limiter = new ModelRequestLimiter(Require.NotNull(settings, nameof(settings)));
+            _Settings = Require.NotNull(settings, nameof(settings));
+            _Limiter = new ModelRequestLimiter(settings);
             _Logging = Require.NotNull(logging, nameof(logging));
         }
 
@@ -102,6 +108,12 @@ namespace Waffle.Server.Core.Runs
             request.Label = execution.Run.Name;
             request.Labels = new Dictionary<string, string>(execution.Run.Labels);
             request.Transcripts = Retention(execution.Run);
+            request.LimitsCoverSteps = true;
+            if (PerformanceStep.IsOn(execution.Profile))
+            {
+                if (PerformanceStep.CanMeasure(stored)) request.Performance = PerformanceStep.Request(execution.Settings, _Settings, execution.Run);
+                else request.SkippedSteps[RunStepEnum.Performance] = PerformanceStep.HarnessReason;
+            }
             return await EvaluateAsync(execution, request, token).ConfigureAwait(false);
         }
 
@@ -156,9 +168,16 @@ namespace Waffle.Server.Core.Runs
         {
             Require.NotNull(report, nameof(report));
             foreach (TrialResult trial in report.Cases.SelectMany(c => c.Trials)) RemoveContent(trial);
+            if (report.Performance != null)
+            {
+                PerformanceContent.RemoveFromWarnings(report);
+                PerformanceContent.Remove(report.Performance);
+            }
             foreach (ReportMessage message in report.Messages ?? new List<ReportMessage>())
             {
                 string before = message.Text;
+                // Its reasons are Waffle's own, now that the errors of the endpoint are out.
+                if (message.Code == ReportMessageCodes.StepIncomplete) continue;
                 if (!message.Parameters.Remove("error", out string? error) || error.Length < 1) continue;
                 message.Text = before.Replace(error, "removed", StringComparison.Ordinal);
                 if (report.IncompleteReason == before) report.IncompleteReason = message.Text;
@@ -205,6 +224,7 @@ namespace Waffle.Server.Core.Runs
             };
             evaluator.Events.Error = e => events.Add("error", "error", Describe(RunMessageCodes.TrialFailed, e.CaseId + " trial " + e.Trial + (run.CaptureContent ? ": " + e.Message : ""), e, run.CaptureContent), e.CaseId, e.Trial);
             evaluator.Events.TrialMeasured = m => progress.TrialEnded();
+            if (request.Performance != null) request.Performance.Progress = progress;
             request.TelemetrySink = new ServerTelemetrySink(execution);
             request.Telemetry = Telemetry(run);
             try
@@ -215,25 +235,34 @@ namespace Waffle.Server.Core.Runs
                 request.RetryErroredTrials = repeat > 0;
                 events.Add(resumed ? "resumed" : "state", "info", Started(resumed, repeat));
                 if (!resumed) request.Journal = journal;
+                // What an earlier attempt measured is measured again, and would otherwise be listed twice.
+                if (resumed && request.Performance != null && !entries.Exists(e => e.Performance?.Complete == true))
+                    await execution.WriteAsync(new WriteBatch().DeleteChildren<PerformanceSample>(run.Id).DeleteChildren<PerformanceSummary>(run.Id), new List<string> { "performance" }, token).ConfigureAwait(false);
                 EvaluationReport report = resumed
                     ? await evaluator.ResumeAsync(request, journal, progress, stop.Token).ConfigureAwait(false)
                     : await evaluator.RunAsync(request, progress, stop.Token).ConfigureAwait(false);
                 if (journal.Lost) throw new OperationCanceledException("Another attempt took over the run.");
                 // A run that is paused or cancelled has no conclusions yet, but what it finished counts.
-                bool stopped = !report.Complete && stop.IsCancellationRequested;
+                ReportMessage? unmeasured = PerformanceOutcome.Problem(report);
+                bool stopped = (!report.Complete || unmeasured != null) && stop.IsCancellationRequested;
+                // The trace has the bodies. In the report they would only be repeated.
+                if (report.Performance != null) PerformanceContent.RemoveBodies(report.Performance);
                 if (!run.CaptureContent) RemoveContent(report);
+                else PerformanceContent.RemoveFromWarnings(report);
                 if (!stopped)
                 {
                     List<RunMessage> messages = RunMessage.From(report.Messages, report.Warnings.Append(report.IncompleteReason));
                     if (!report.Complete) events.Add("limit", "warning", Find(messages, report.IncompleteReason));
                     foreach (string warning in report.Warnings.Take(200)) events.Add("warning", "warning", Find(messages, warning));
                 }
-                RunStateEnum state = report.Complete ? RunStateEnum.Completed : !stopped ? RunStateEnum.Incomplete : token.IsCancellationRequested ? RunStateEnum.Cancelled : RunStateEnum.Paused;
+                // The scores are final without the measurement, but the run was asked for both and can be continued.
+                RunStateEnum state = report.Complete && unmeasured == null ? RunStateEnum.Completed : !stopped ? RunStateEnum.Incomplete : token.IsCancellationRequested ? RunStateEnum.Cancelled : RunStateEnum.Paused;
                 if (state == RunStateEnum.Paused)
                 {
                     // The evaluator only knows that it was stopped.
                     report.Messages?.RemoveAll(m => m.Code == ReportMessageCodes.Canceled);
                     report.IncompleteReason = null;
+                    PerformanceOutcome.Forget(report);
                 }
                 return new RunOutcome(state, report);
             }

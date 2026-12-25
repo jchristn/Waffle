@@ -30,6 +30,8 @@ namespace Waffle.Performance
                 plan.Probes[probe] = settings;
                 if (probe != PerformanceProbes.ContextWindow) AddWorkloads(plan.Workloads, probe, settings);
             }
+            foreach (PlannedWorkload w in plan.Workloads.Where(w => w.SkipReason == null && w.Concurrency > request.MaxConcurrency))
+                w.SkipReason = "needs " + Text(w.Concurrency) + " simultaneous requests, and " + Text(request.MaxConcurrency!.Value) + " are allowed";
             if (plan.Probes.Count < 1) throw new WaffleConfigurationException("Every selected performance probe is disabled.");
             plan.EstimatedCostUsd = RunBudget.Cost(plan.EstimatedInputTokens, plan.EstimatedOutputTokens, request.Pricing.InputPerMillionTokens, request.Pricing.OutputPerMillionTokens);
             return plan;

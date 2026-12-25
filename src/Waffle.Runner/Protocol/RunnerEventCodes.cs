@@ -12,11 +12,6 @@ namespace Waffle.Runner.Protocol
         public const string RequestRetried = "requestRetried";
 
         /// <summary>
-        /// The runner left out the performance step of the profile. No parameters.
-        /// </summary>
-        public const string PerformanceLeftOut = "performanceLeftOut";
-
-        /// <summary>
         /// A task trial could not be kept across a restart and runs again. Parameters `pack`, `task` and `error`.
         /// </summary>
         public const string PackTrialRepeats = "packTrialRepeats";

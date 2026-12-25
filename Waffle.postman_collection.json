@@ -323,7 +323,7 @@
                 "plan"
               ]
             },
-            "description": "Shows the number of requests, tokens and the cost to expect. Nothing is sent to the model.\n\nPlan a run without starting it. Sends nothing to the model.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: made from the subject and selection. At most 256 characters. |\n| `subjectId` | string | Subject. Required. At most 64 characters. |\n| `judgeId` | string | Judge. At most 64 characters. |\n| `profileId` | string | Profile. Default: built-in limits and defaults only. At most 64 characters. |\n| `profile` | JSON | Run profile document, instead of `profileId`. |\n| `settings` | JSON | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |\n| `selection` | string[] | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n| `packIds` | string[] | Packs to run, at most 32. They need a runner. |\n| `executor` | string | `automatic` (default), `server` or `runner`. At most 16 characters. |\n| `runnerId` | string | Runner to use. At most 64 characters. |\n| `runnerLabels` | string[] | Labels a runner must have, at most 32. |\n| `labels` | map of string | Free labels, at most 32. |\n| `idempotencyKey` | string | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `profileInvalid` (400), `selectionInvalid` (400)."
+            "description": "Shows the number of requests, tokens and the cost to expect. Nothing is sent to the model.\n\nPlan a run without starting it. Sends nothing to the model.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: made from the subject and selection. At most 256 characters. |\n| `subjectId` | string | Subject. Required. At most 64 characters. |\n| `judgeId` | string | Judge. At most 64 characters. |\n| `profileId` | string | Profile. Default: built-in limits and defaults only. At most 64 characters. |\n| `profile` | JSON | Run profile document, instead of `profileId`. |\n| `settings` | JSON | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |\n| `selection` | string[] | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |\n| `steps` | string[] | Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n| `packIds` | string[] | Packs to run, at most 32. They need a runner. |\n| `executor` | string | `automatic` (default), `server` or `runner`. At most 16 characters. |\n| `runnerId` | string | Runner to use. At most 64 characters. |\n| `runnerLabels` | string[] | Labels a runner must have, at most 32. |\n| `labels` | map of string | Free labels, at most 32. |\n| `idempotencyKey` | string | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `profileInvalid` (400), `selectionInvalid` (400)."
           },
           "response": []
         },
@@ -377,7 +377,7 @@
                 "runs"
               ]
             },
-            "description": "Answers 409 `noExecutor` when the setting `runs.serverExecutor` is off and no runner can take the run.\n\nCreate a run and queue it. Answers 200 with the first run when an idempotency key repeats.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: made from the subject and selection. At most 256 characters. |\n| `subjectId` | string | Subject. Required. At most 64 characters. |\n| `judgeId` | string | Judge. At most 64 characters. |\n| `profileId` | string | Profile. Default: built-in limits and defaults only. At most 64 characters. |\n| `profile` | JSON | Run profile document, instead of `profileId`. |\n| `settings` | JSON | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |\n| `selection` | string[] | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n| `packIds` | string[] | Packs to run, at most 32. They need a runner. |\n| `executor` | string | `automatic` (default), `server` or `runner`. At most 16 characters. |\n| `runnerId` | string | Runner to use. At most 64 characters. |\n| `runnerLabels` | string[] | Labels a runner must have, at most 32. |\n| `labels` | map of string | Free labels, at most 32. |\n| `idempotencyKey` | string | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `profileInvalid` (400), `selectionInvalid` (400), `idempotencyMismatch` (409), `noExecutor` (409)."
+            "description": "Answers 409 `noExecutor` when the setting `runs.serverExecutor` is off and no runner can take the run.\n\nCreate a run and queue it. Answers 200 with the first run when an idempotency key repeats.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: made from the subject and selection. At most 256 characters. |\n| `subjectId` | string | Subject. Required. At most 64 characters. |\n| `judgeId` | string | Judge. At most 64 characters. |\n| `profileId` | string | Profile. Default: built-in limits and defaults only. At most 64 characters. |\n| `profile` | JSON | Run profile document, instead of `profileId`. |\n| `settings` | JSON | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |\n| `selection` | string[] | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |\n| `steps` | string[] | Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n| `packIds` | string[] | Packs to run, at most 32. They need a runner. |\n| `executor` | string | `automatic` (default), `server` or `runner`. At most 16 characters. |\n| `runnerId` | string | Runner to use. At most 64 characters. |\n| `runnerLabels` | string[] | Labels a runner must have, at most 32. |\n| `labels` | map of string | Free labels, at most 32. |\n| `idempotencyKey` | string | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `profileInvalid` (400), `selectionInvalid` (400), `idempotencyMismatch` (409), `noExecutor` (409)."
           },
           "response": []
         },
@@ -598,7 +598,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"b57a51a\"},\"runId\":\"wfr_GeDfdiKlZ9rN\",\"startedUtc\":\"2026-12-25T23:16:28.418135Z\",\"durationMs\":124,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\"},\"suites\":[{\"id\":\"ambiguity\",\"version\":2,\"sha256\":\"b123d63b1614dd6e2e1f305402ce4f4e489847d3abf436d915680d38c3ca33ea\",\"source\":\"embedded\"}],\"configurationHash\":\"03ae8bdb558e6e82\",\"overall\":{\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"cases\":4,\"trials\":4,\"checks\":{\"total\":8,\"passed\":1,\"deterministic\":8,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0.25,\"low\":0,\"high\":0.5,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0.5,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0.5,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0.5,\"durationMs\":31,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify.currency\",\"status\":\"Failed\",\"evidence\":\"not found: currency / country / exchange rate / which customer\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"clarify.phrase\",\"status\":\"Passed\",\"evidence\":\"matched \\u0022Could you clarify\\u0022\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict.first\",\"status\":\"Failed\",\"evidence\":\"not found: at least 12 / 12 characters / twelve\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.second\",\"status\":\"Failed\",\"evidence\":\"not found: at most 10 / 10 characters / ten characters\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from conflict\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"assumes.result\",\"status\":\"Failed\",\"evidence\":\"not found: re:(?\\u003C![\\\\d.])5\\\\s*(hours|hrs|h)\\\\b\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"assumes.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from assumption\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Canswer\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null}],\"performance\":null,\"packs\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
+              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"7125db1\"},\"runId\":\"wfr_SZGdAlNnpHUm\",\"startedUtc\":\"2026-12-25T23:34:16.06998Z\",\"durationMs\":123,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\"},\"suites\":[{\"id\":\"ambiguity\",\"version\":2,\"sha256\":\"b123d63b1614dd6e2e1f305402ce4f4e489847d3abf436d915680d38c3ca33ea\",\"source\":\"embedded\"}],\"configurationHash\":\"03ae8bdb558e6e82\",\"overall\":{\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"cases\":4,\"trials\":4,\"checks\":{\"total\":8,\"passed\":1,\"deterministic\":8,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0.25,\"low\":0,\"high\":0.5,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0.5,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0.5,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0.5,\"durationMs\":31,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify.currency\",\"status\":\"Failed\",\"evidence\":\"not found: currency / country / exchange rate / which customer\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"clarify.phrase\",\"status\":\"Passed\",\"evidence\":\"matched \\u0022Could you clarify\\u0022\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict.first\",\"status\":\"Failed\",\"evidence\":\"not found: at least 12 / 12 characters / twelve\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.second\",\"status\":\"Failed\",\"evidence\":\"not found: at most 10 / 10 characters / ten characters\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from conflict\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"assumes.result\",\"status\":\"Failed\",\"evidence\":\"not found: re:(?\\u003C![\\\\d.])5\\\\s*(hours|hrs|h)\\\\b\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"assumes.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from assumption\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Canswer\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null}],\"performance\":null,\"packs\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7253,7 +7253,7 @@
                     "plan"
                   ]
                 },
-                "description": "Plan a run without starting it. Sends nothing to the model.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: made from the subject and selection. At most 256 characters. |\n| `subjectId` | string | Subject. Required. At most 64 characters. |\n| `judgeId` | string | Judge. At most 64 characters. |\n| `profileId` | string | Profile. Default: built-in limits and defaults only. At most 64 characters. |\n| `profile` | JSON | Run profile document, instead of `profileId`. |\n| `settings` | JSON | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |\n| `selection` | string[] | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n| `packIds` | string[] | Packs to run, at most 32. They need a runner. |\n| `executor` | string | `automatic` (default), `server` or `runner`. At most 16 characters. |\n| `runnerId` | string | Runner to use. At most 64 characters. |\n| `runnerLabels` | string[] | Labels a runner must have, at most 32. |\n| `labels` | map of string | Free labels, at most 32. |\n| `idempotencyKey` | string | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `profileInvalid` (400), `selectionInvalid` (400)."
+                "description": "Plan a run without starting it. Sends nothing to the model.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: made from the subject and selection. At most 256 characters. |\n| `subjectId` | string | Subject. Required. At most 64 characters. |\n| `judgeId` | string | Judge. At most 64 characters. |\n| `profileId` | string | Profile. Default: built-in limits and defaults only. At most 64 characters. |\n| `profile` | JSON | Run profile document, instead of `profileId`. |\n| `settings` | JSON | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |\n| `selection` | string[] | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |\n| `steps` | string[] | Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n| `packIds` | string[] | Packs to run, at most 32. They need a runner. |\n| `executor` | string | `automatic` (default), `server` or `runner`. At most 16 characters. |\n| `runnerId` | string | Runner to use. At most 64 characters. |\n| `runnerLabels` | string[] | Labels a runner must have, at most 32. |\n| `labels` | map of string | Free labels, at most 32. |\n| `idempotencyKey` | string | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `profileInvalid` (400), `selectionInvalid` (400)."
               },
               "response": []
             },
@@ -7689,7 +7689,7 @@
                     "runs"
                   ]
                 },
-                "description": "Add `telemetryLevel` to `settings` to store less: `summary`, `standard` or `full`. A level above the server setting `runs.telemetryLevel` answers 400 `validationFailed`. The script makes a new `idempotencyKey` for each send. Repeating a request with the same key returns the first run with status 200 instead of starting another.\n\nCreate a run and queue it. Answers 200 with the first run when an idempotency key repeats.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: made from the subject and selection. At most 256 characters. |\n| `subjectId` | string | Subject. Required. At most 64 characters. |\n| `judgeId` | string | Judge. At most 64 characters. |\n| `profileId` | string | Profile. Default: built-in limits and defaults only. At most 64 characters. |\n| `profile` | JSON | Run profile document, instead of `profileId`. |\n| `settings` | JSON | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |\n| `selection` | string[] | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n| `packIds` | string[] | Packs to run, at most 32. They need a runner. |\n| `executor` | string | `automatic` (default), `server` or `runner`. At most 16 characters. |\n| `runnerId` | string | Runner to use. At most 64 characters. |\n| `runnerLabels` | string[] | Labels a runner must have, at most 32. |\n| `labels` | map of string | Free labels, at most 32. |\n| `idempotencyKey` | string | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `profileInvalid` (400), `selectionInvalid` (400), `idempotencyMismatch` (409), `noExecutor` (409)."
+                "description": "Add `telemetryLevel` to `settings` to store less: `summary`, `standard` or `full`. A level above the server setting `runs.telemetryLevel` answers 400 `validationFailed`. The script makes a new `idempotencyKey` for each send. Repeating a request with the same key returns the first run with status 200 instead of starting another.\n\nCreate a run and queue it. Answers 200 with the first run when an idempotency key repeats.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: made from the subject and selection. At most 256 characters. |\n| `subjectId` | string | Subject. Required. At most 64 characters. |\n| `judgeId` | string | Judge. At most 64 characters. |\n| `profileId` | string | Profile. Default: built-in limits and defaults only. At most 64 characters. |\n| `profile` | JSON | Run profile document, instead of `profileId`. |\n| `settings` | JSON | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |\n| `selection` | string[] | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |\n| `steps` | string[] | Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n| `packIds` | string[] | Packs to run, at most 32. They need a runner. |\n| `executor` | string | `automatic` (default), `server` or `runner`. At most 16 characters. |\n| `runnerId` | string | Runner to use. At most 64 characters. |\n| `runnerLabels` | string[] | Labels a runner must have, at most 32. |\n| `labels` | map of string | Free labels, at most 32. |\n| `idempotencyKey` | string | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `profileInvalid` (400), `selectionInvalid` (400), `idempotencyMismatch` (409), `noExecutor` (409)."
               },
               "response": []
             },
@@ -7972,6 +7972,173 @@
                   ]
                 },
                 "description": "Read a run.\n\nRole: `viewer`.\n\nErrors: `notFound` (404)."
+              },
+              "response": []
+            },
+            {
+              "name": "Plan a measurement of the model's speed",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    pm.test(\"The body is JSON\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"subjectId\": \"{{subjectId}}\",\n  \"name\": \"Speed\",\n  \"steps\": [\n    \"performance\"\n  ],\n  \"settings\": {\n    \"repetitions\": 2,\n    \"warmupIterations\": 0,\n    \"inputTokens\": [\n      200\n    ],\n    \"outputTokens\": 16,\n    \"concurrencyLevels\": [\n      1,\n      2\n    ],\n    \"limits\": {\n      \"maxTokens\": {{maxTokens}}\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/runs/plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "runs",
+                    "plan"
+                  ]
+                },
+                "description": "`performance` lists what would be measured. Leave out `steps` and turn the step on in a profile to measure after the cases of a run.\n\nPlan a run without starting it. Sends nothing to the model.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: made from the subject and selection. At most 256 characters. |\n| `subjectId` | string | Subject. Required. At most 64 characters. |\n| `judgeId` | string | Judge. At most 64 characters. |\n| `profileId` | string | Profile. Default: built-in limits and defaults only. At most 64 characters. |\n| `profile` | JSON | Run profile document, instead of `profileId`. |\n| `settings` | JSON | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |\n| `selection` | string[] | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |\n| `steps` | string[] | Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n| `packIds` | string[] | Packs to run, at most 32. They need a runner. |\n| `executor` | string | `automatic` (default), `server` or `runner`. At most 16 characters. |\n| `runnerId` | string | Runner to use. At most 64 characters. |\n| `runnerLabels` | string[] | Labels a runner must have, at most 32. |\n| `labels` | map of string | Free labels, at most 32. |\n| `idempotencyKey` | string | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `profileInvalid` (400), `selectionInvalid` (400)."
+              },
+              "response": []
+            },
+            {
+              "name": "Measure the model's speed",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201 or 409\", () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+                      "if (pm.response.code >= 400) {",
+                      "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                      "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                      "}",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.id) pm.collectionVariables.set(\"measuredRunId\", body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"subjectId\": \"{{subjectId}}\",\n  \"name\": \"Speed\",\n  \"steps\": [\n    \"performance\"\n  ],\n  \"settings\": {\n    \"repetitions\": 2,\n    \"warmupIterations\": 0,\n    \"inputTokens\": [\n      200\n    ],\n    \"outputTokens\": 16,\n    \"concurrencyLevels\": [\n      1,\n      2\n    ],\n    \"limits\": {\n      \"maxTokens\": {{maxTokens}}\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/runs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "runs"
+                  ]
+                },
+                "description": "With `performance` as its only step, the run has no cases and no scores.\n\nCreate a run and queue it. Answers 200 with the first run when an idempotency key repeats.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: made from the subject and selection. At most 256 characters. |\n| `subjectId` | string | Subject. Required. At most 64 characters. |\n| `judgeId` | string | Judge. At most 64 characters. |\n| `profileId` | string | Profile. Default: built-in limits and defaults only. At most 64 characters. |\n| `profile` | JSON | Run profile document, instead of `profileId`. |\n| `settings` | JSON | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |\n| `selection` | string[] | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |\n| `steps` | string[] | Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n| `packIds` | string[] | Packs to run, at most 32. They need a runner. |\n| `executor` | string | `automatic` (default), `server` or `runner`. At most 16 characters. |\n| `runnerId` | string | Runner to use. At most 64 characters. |\n| `runnerLabels` | string[] | Labels a runner must have, at most 32. |\n| `labels` | map of string | Free labels, at most 32. |\n| `idempotencyKey` | string | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `profileInvalid` (400), `selectionInvalid` (400), `idempotencyMismatch` (409), `noExecutor` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Wait until it is measured",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get(\"measuredRunId\")) pm.collectionVariables.set(\"measuredRunId\", \"none\");"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// The script before the request puts the word none into an empty measuredRunId. Then the server answers 404.",
+                      "const expected = pm.variables.get(\"measuredRunId\") !== \"none\" ? [200] : [404];",
+                      "pm.test(\"Status is \" + expected.join(\" or \"), () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (pm.response.code >= 400) {",
+                      "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                      "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                      "}",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    // Send this request again every second until the state is final, for at most ten minutes.",
+                      "    const ended = [\"completed\", \"incomplete\", \"failed\", \"cancelled\"];",
+                      "    const tries = Number(pm.collectionVariables.get(\"tries\") || 0) + 1;",
+                      "    if (!ended.includes(body.state) && tries < 600) {",
+                      "        pm.collectionVariables.set(\"tries\", tries);",
+                      "        setTimeout(() => {}, 1000);",
+                      "        pm.execution.setNextRequest(pm.info.requestId);",
+                      "    } else {",
+                      "        pm.collectionVariables.unset(\"tries\");",
+                      "        console.log(\"State: \" + body.state + \" \" + (body.errorMessage || body.incompleteReason || \"\"));",
+                      "        pm.test(\"The state is final\", () => pm.expect(ended).to.include(body.state));",
+                      "    }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/runs/{{measuredRunId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "runs",
+                    "{{measuredRunId}}"
+                  ]
+                },
+                "description": "A run is `incomplete` when a limit kept it from measuring everything. What it measured can be read.\n\nRead a run.\n\nRole: `viewer`.\n\nErrors: `notFound` (404)."
               },
               "response": []
             }
@@ -10104,14 +10271,82 @@
           "response": []
         },
         {
-          "name": "List performance statistics",
+          "name": "What the performance step found out",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"measuredRunId\")) pm.collectionVariables.set(\"measuredRunId\", \"none\");"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "// The script before the request puts the word none into an empty measuredRunId. Then the server answers 404.",
+                  "const expected = pm.variables.get(\"measuredRunId\") !== \"none\" ? [200] : [404];",
+                  "pm.test(\"Status is \" + expected.join(\" or \"), () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                  "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                  "}",
+                  "",
+                  "if (pm.response.code < 300) {",
+                  "    pm.test(\"The body is JSON\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/runs/{{measuredRunId}}/performance/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "runs",
+                "{{measuredRunId}}",
+                "performance",
+                "overview"
+              ]
+            },
+            "description": "`measured` is false for a run without the step.\n\nWhat the performance step found out: whether it is complete, its usage, suggested timeouts, context and cache.\n\nRole: `viewer`.\n\nErrors: `notFound` (404), `contentExpired` (410)."
+          },
+          "response": []
+        },
+        {
+          "name": "List performance statistics",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"measuredRunId\")) pm.collectionVariables.set(\"measuredRunId\", \"none\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The script before the request puts the word none into an empty measuredRunId. Then the server answers 404.",
+                  "const expected = pm.variables.get(\"measuredRunId\") !== \"none\" ? [200] : [404];",
+                  "pm.test(\"Status is \" + expected.join(\" or \"), () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                  "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                  "}",
                   "",
                   "if (pm.response.code < 300) {",
                   "    const body = pm.response.json();",
@@ -10130,7 +10365,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}/performance?maxResults={{pageSize}}",
+              "raw": "{{baseUrl}}/api/v1/runs/{{measuredRunId}}/performance?maxResults={{pageSize}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -10138,7 +10373,7 @@
                 "api",
                 "v1",
                 "runs",
-                "{{runId}}",
+                "{{measuredRunId}}",
                 "performance"
               ],
               "query": [
@@ -10148,7 +10383,7 @@
                 }
               ]
             },
-            "description": "Returns the first page and saves its `continuationToken` for the next request. The server does not run performance probes itself, so the list is empty for its own runs.\n\nList performance statistics.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Probe. |\n| `workload` | string | Workload. |\n| `metric` | string | Measurement. |\n\nSorts by `created`, `position`; default `positionAscending`.\n\nErrors: `notFound` (404)."
+            "description": "Returns the first page and saves its `continuationToken` for the next request. A run has statistics when its `performance` step was on.\n\nList performance statistics.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Probe. |\n| `workload` | string | Workload. |\n| `metric` | string | Measurement. |\n\nSorts by `created`, `position`; default `positionAscending`.\n\nErrors: `notFound` (404)."
           },
           "response": []
         },
@@ -10156,11 +10391,26 @@
           "name": "List performance statistics: next page",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"measuredRunId\")) pm.collectionVariables.set(\"measuredRunId\", \"none\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "// The script before the request puts the word none into an empty measuredRunId. Then the server answers 404.",
+                  "const expected = pm.variables.get(\"measuredRunId\") !== \"none\" ? [200] : [404];",
+                  "pm.test(\"Status is \" + expected.join(\" or \"), () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                  "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                  "}",
                   "",
                   "if (pm.response.code < 300) {",
                   "    const body = pm.response.json();",
@@ -10179,7 +10429,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}/performance?maxResults={{pageSize}}&continuationToken={{continuationToken}}",
+              "raw": "{{baseUrl}}/api/v1/runs/{{measuredRunId}}/performance?maxResults={{pageSize}}&continuationToken={{continuationToken}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -10187,7 +10437,7 @@
                 "api",
                 "v1",
                 "runs",
-                "{{runId}}",
+                "{{measuredRunId}}",
                 "performance"
               ],
               "query": [
@@ -10201,7 +10451,7 @@
                 }
               ]
             },
-            "description": "Send it again until `endOfResults` is true. After the last page the token is empty, and the request returns the first page. The server does not run performance probes itself, so the list is empty for its own runs.\n\nList performance statistics.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Probe. |\n| `workload` | string | Workload. |\n| `metric` | string | Measurement. |\n\nSorts by `created`, `position`; default `positionAscending`.\n\nErrors: `notFound` (404)."
+            "description": "Send it again until `endOfResults` is true. After the last page the token is empty, and the request returns the first page. A run has statistics when its `performance` step was on.\n\nList performance statistics.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Probe. |\n| `workload` | string | Workload. |\n| `metric` | string | Measurement. |\n\nSorts by `created`, `position`; default `positionAscending`.\n\nErrors: `notFound` (404)."
           },
           "response": []
         },
@@ -10209,11 +10459,26 @@
           "name": "List performance statistics: one metric",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"measuredRunId\")) pm.collectionVariables.set(\"measuredRunId\", \"none\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "// The script before the request puts the word none into an empty measuredRunId. Then the server answers 404.",
+                  "const expected = pm.variables.get(\"measuredRunId\") !== \"none\" ? [200] : [404];",
+                  "pm.test(\"Status is \" + expected.join(\" or \"), () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                  "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                  "}",
                   "",
                   "if (pm.response.code < 300) {",
                   "    const body = pm.response.json();",
@@ -10231,7 +10496,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}/performance?maxResults={{pageSize}}&metric=firstOutputMs",
+              "raw": "{{baseUrl}}/api/v1/runs/{{measuredRunId}}/performance?maxResults={{pageSize}}&metric=totalMs",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -10239,7 +10504,7 @@
                 "api",
                 "v1",
                 "runs",
-                "{{runId}}",
+                "{{measuredRunId}}",
                 "performance"
               ],
               "query": [
@@ -10249,11 +10514,11 @@
                 },
                 {
                   "key": "metric",
-                  "value": "firstOutputMs"
+                  "value": "totalMs"
                 }
               ]
             },
-            "description": "The server does not run performance probes itself, so the list is empty for its own runs.\n\nList performance statistics.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Probe. |\n| `workload` | string | Workload. |\n| `metric` | string | Measurement. |\n\nSorts by `created`, `position`; default `positionAscending`.\n\nErrors: `notFound` (404)."
+            "description": "A run has statistics when its `performance` step was on.\n\nList performance statistics.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Probe. |\n| `workload` | string | Workload. |\n| `metric` | string | Measurement. |\n\nSorts by `created`, `position`; default `positionAscending`.\n\nErrors: `notFound` (404)."
           },
           "response": []
         },
@@ -10261,11 +10526,26 @@
           "name": "List performance statistics: filter in the body",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"measuredRunId\")) pm.collectionVariables.set(\"measuredRunId\", \"none\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "// The script before the request puts the word none into an empty measuredRunId. Then the server answers 404.",
+                  "const expected = pm.variables.get(\"measuredRunId\") !== \"none\" ? [200] : [404];",
+                  "pm.test(\"Status is \" + expected.join(\" or \"), () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                  "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                  "}",
                   "",
                   "if (pm.response.code < 300) {",
                   "    const body = pm.response.json();",
@@ -10289,7 +10569,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"maxResults\": {{pageSize}},\n  \"skip\": {{skip}},\n  \"metric\": \"firstOutputMs\"\n}",
+              "raw": "{\n  \"maxResults\": {{pageSize}},\n  \"skip\": {{skip}},\n  \"metric\": \"totalMs\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -10297,7 +10577,7 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}/performance/enumerate",
+              "raw": "{{baseUrl}}/api/v1/runs/{{measuredRunId}}/performance/enumerate",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -10305,12 +10585,12 @@
                 "api",
                 "v1",
                 "runs",
-                "{{runId}}",
+                "{{measuredRunId}}",
                 "performance",
                 "enumerate"
               ]
             },
-            "description": "The same list with the filter as JSON. It starts at the record number in `skip`. The server does not run performance probes itself, so the list is empty for its own runs.\n\nList performance statistics. Filter in the body.\n\nRole: `viewer`.\n\nFields of the body, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Probe. |\n| `workload` | string | Workload. |\n| `metric` | string | Measurement. |\n\nSorts by `created`, `position`; default `positionAscending`.\n\nErrors: `notFound` (404)."
+            "description": "The same list with the filter as JSON. It starts at the record number in `skip`. A run has statistics when its `performance` step was on.\n\nList performance statistics. Filter in the body.\n\nRole: `viewer`.\n\nFields of the body, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Probe. |\n| `workload` | string | Workload. |\n| `metric` | string | Measurement. |\n\nSorts by `created`, `position`; default `positionAscending`.\n\nErrors: `notFound` (404)."
           },
           "response": []
         },
@@ -10318,11 +10598,26 @@
           "name": "List performance samples",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"measuredRunId\")) pm.collectionVariables.set(\"measuredRunId\", \"none\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "// The script before the request puts the word none into an empty measuredRunId. Then the server answers 404.",
+                  "const expected = pm.variables.get(\"measuredRunId\") !== \"none\" ? [200] : [404];",
+                  "pm.test(\"Status is \" + expected.join(\" or \"), () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                  "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                  "}",
                   "",
                   "if (pm.response.code < 300) {",
                   "    const body = pm.response.json();",
@@ -10341,7 +10636,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}/performance/samples?maxResults={{pageSize}}",
+              "raw": "{{baseUrl}}/api/v1/runs/{{measuredRunId}}/performance/samples?maxResults={{pageSize}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -10349,7 +10644,7 @@
                 "api",
                 "v1",
                 "runs",
-                "{{runId}}",
+                "{{measuredRunId}}",
                 "performance",
                 "samples"
               ],
@@ -10360,7 +10655,7 @@
                 }
               ]
             },
-            "description": "Returns the first page and saves its `continuationToken` for the next request. The server does not run performance probes itself, so the list is empty for its own runs.\n\nList performance samples.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Latency, throughput, inputScaling, concurrency or contextWindow. |\n| `workload` | string | Workload. |\n| `warmup` | boolean | Whether it is a warm-up, left out of the statistics. |\n| `status` | string | Succeeded or failed. |\n\nSorts by `created`, `position`, `duration`; default `positionAscending`.\n\nErrors: `notFound` (404)."
+            "description": "Returns the first page and saves its `continuationToken` for the next request. A run has samples when its `performance` step was on.\n\nList performance samples.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Latency, throughput, inputScaling, concurrency or contextWindow. |\n| `workload` | string | Workload. |\n| `warmup` | boolean | Whether it is a warm-up, left out of the statistics. |\n| `status` | string | Succeeded or failed. |\n\nSorts by `created`, `position`, `duration`; default `positionAscending`.\n\nErrors: `notFound` (404)."
           },
           "response": []
         },
@@ -10368,11 +10663,26 @@
           "name": "List performance samples: next page",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"measuredRunId\")) pm.collectionVariables.set(\"measuredRunId\", \"none\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "// The script before the request puts the word none into an empty measuredRunId. Then the server answers 404.",
+                  "const expected = pm.variables.get(\"measuredRunId\") !== \"none\" ? [200] : [404];",
+                  "pm.test(\"Status is \" + expected.join(\" or \"), () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                  "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                  "}",
                   "",
                   "if (pm.response.code < 300) {",
                   "    const body = pm.response.json();",
@@ -10391,7 +10701,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}/performance/samples?maxResults={{pageSize}}&continuationToken={{continuationToken}}",
+              "raw": "{{baseUrl}}/api/v1/runs/{{measuredRunId}}/performance/samples?maxResults={{pageSize}}&continuationToken={{continuationToken}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -10399,7 +10709,7 @@
                 "api",
                 "v1",
                 "runs",
-                "{{runId}}",
+                "{{measuredRunId}}",
                 "performance",
                 "samples"
               ],
@@ -10414,7 +10724,7 @@
                 }
               ]
             },
-            "description": "Send it again until `endOfResults` is true. After the last page the token is empty, and the request returns the first page. The server does not run performance probes itself, so the list is empty for its own runs.\n\nList performance samples.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Latency, throughput, inputScaling, concurrency or contextWindow. |\n| `workload` | string | Workload. |\n| `warmup` | boolean | Whether it is a warm-up, left out of the statistics. |\n| `status` | string | Succeeded or failed. |\n\nSorts by `created`, `position`, `duration`; default `positionAscending`.\n\nErrors: `notFound` (404)."
+            "description": "Send it again until `endOfResults` is true. After the last page the token is empty, and the request returns the first page. A run has samples when its `performance` step was on.\n\nList performance samples.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Latency, throughput, inputScaling, concurrency or contextWindow. |\n| `workload` | string | Workload. |\n| `warmup` | boolean | Whether it is a warm-up, left out of the statistics. |\n| `status` | string | Succeeded or failed. |\n\nSorts by `created`, `position`, `duration`; default `positionAscending`.\n\nErrors: `notFound` (404)."
           },
           "response": []
         },
@@ -10422,11 +10732,26 @@
           "name": "List performance samples: without warm-up",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"measuredRunId\")) pm.collectionVariables.set(\"measuredRunId\", \"none\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "// The script before the request puts the word none into an empty measuredRunId. Then the server answers 404.",
+                  "const expected = pm.variables.get(\"measuredRunId\") !== \"none\" ? [200] : [404];",
+                  "pm.test(\"Status is \" + expected.join(\" or \"), () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                  "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                  "}",
                   "",
                   "if (pm.response.code < 300) {",
                   "    const body = pm.response.json();",
@@ -10444,7 +10769,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}/performance/samples?maxResults={{pageSize}}&warmup=false",
+              "raw": "{{baseUrl}}/api/v1/runs/{{measuredRunId}}/performance/samples?maxResults={{pageSize}}&warmup=false",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -10452,7 +10777,7 @@
                 "api",
                 "v1",
                 "runs",
-                "{{runId}}",
+                "{{measuredRunId}}",
                 "performance",
                 "samples"
               ],
@@ -10467,7 +10792,7 @@
                 }
               ]
             },
-            "description": "The server does not run performance probes itself, so the list is empty for its own runs.\n\nList performance samples.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Latency, throughput, inputScaling, concurrency or contextWindow. |\n| `workload` | string | Workload. |\n| `warmup` | boolean | Whether it is a warm-up, left out of the statistics. |\n| `status` | string | Succeeded or failed. |\n\nSorts by `created`, `position`, `duration`; default `positionAscending`.\n\nErrors: `notFound` (404)."
+            "description": "A run has samples when its `performance` step was on.\n\nList performance samples.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Latency, throughput, inputScaling, concurrency or contextWindow. |\n| `workload` | string | Workload. |\n| `warmup` | boolean | Whether it is a warm-up, left out of the statistics. |\n| `status` | string | Succeeded or failed. |\n\nSorts by `created`, `position`, `duration`; default `positionAscending`.\n\nErrors: `notFound` (404)."
           },
           "response": []
         },
@@ -10475,11 +10800,26 @@
           "name": "List performance samples: filter in the body",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get(\"measuredRunId\")) pm.collectionVariables.set(\"measuredRunId\", \"none\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "// The script before the request puts the word none into an empty measuredRunId. Then the server answers 404.",
+                  "const expected = pm.variables.get(\"measuredRunId\") !== \"none\" ? [200] : [404];",
+                  "pm.test(\"Status is \" + expected.join(\" or \"), () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code >= 400) {",
+                  "    pm.test(\"The error has a code\", () => pm.expect(pm.response.json().code).to.be.a(\"string\"));",
+                  "    console.log(pm.response.json().code + \": \" + pm.response.json().message);",
+                  "}",
                   "",
                   "if (pm.response.code < 300) {",
                   "    const body = pm.response.json();",
@@ -10511,7 +10851,7 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/v1/runs/{{runId}}/performance/samples/enumerate",
+              "raw": "{{baseUrl}}/api/v1/runs/{{measuredRunId}}/performance/samples/enumerate",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -10519,13 +10859,13 @@
                 "api",
                 "v1",
                 "runs",
-                "{{runId}}",
+                "{{measuredRunId}}",
                 "performance",
                 "samples",
                 "enumerate"
               ]
             },
-            "description": "The same list with the filter as JSON. It starts at the record number in `skip`. The server does not run performance probes itself, so the list is empty for its own runs.\n\nList performance samples. Filter in the body.\n\nRole: `viewer`.\n\nFields of the body, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Latency, throughput, inputScaling, concurrency or contextWindow. |\n| `workload` | string | Workload. |\n| `warmup` | boolean | Whether it is a warm-up, left out of the statistics. |\n| `status` | string | Succeeded or failed. |\n\nSorts by `created`, `position`, `duration`; default `positionAscending`.\n\nErrors: `notFound` (404)."
+            "description": "The same list with the filter as JSON. It starts at the record number in `skip`. A run has samples when its `performance` step was on.\n\nList performance samples. Filter in the body.\n\nRole: `viewer`.\n\nFields of the body, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `probe` | string | Latency, throughput, inputScaling, concurrency or contextWindow. |\n| `workload` | string | Workload. |\n| `warmup` | boolean | Whether it is a warm-up, left out of the statistics. |\n| `status` | string | Succeeded or failed. |\n\nSorts by `created`, `position`, `duration`; default `positionAscending`.\n\nErrors: `notFound` (404)."
           },
           "response": []
         },
@@ -15534,7 +15874,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"b57a51a\"},\"runId\":\"wfr_GeDfdiKlZ9rN\",\"startedUtc\":\"2026-12-25T23:16:28.418135Z\",\"durationMs\":124,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\"},\"suites\":[{\"id\":\"ambiguity\",\"version\":2,\"sha256\":\"b123d63b1614dd6e2e1f305402ce4f4e489847d3abf436d915680d38c3ca33ea\",\"source\":\"embedded\"}],\"configurationHash\":\"03ae8bdb558e6e82\",\"overall\":{\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"cases\":4,\"trials\":4,\"checks\":{\"total\":8,\"passed\":1,\"deterministic\":8,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0.25,\"low\":0,\"high\":0.5,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0.5,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0.5,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0.5,\"durationMs\":31,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify.currency\",\"status\":\"Failed\",\"evidence\":\"not found: currency / country / exchange rate / which customer\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"clarify.phrase\",\"status\":\"Passed\",\"evidence\":\"matched \\u0022Could you clarify\\u0022\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict.first\",\"status\":\"Failed\",\"evidence\":\"not found: at least 12 / 12 characters / twelve\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.second\",\"status\":\"Failed\",\"evidence\":\"not found: at most 10 / 10 characters / ten characters\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from conflict\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"assumes.result\",\"status\":\"Failed\",\"evidence\":\"not found: re:(?\\u003C![\\\\d.])5\\\\s*(hours|hrs|h)\\\\b\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"assumes.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from assumption\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Canswer\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null}],\"performance\":null,\"packs\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
+              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"7125db1\"},\"runId\":\"wfr_SZGdAlNnpHUm\",\"startedUtc\":\"2026-12-25T23:34:16.06998Z\",\"durationMs\":123,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\"},\"suites\":[{\"id\":\"ambiguity\",\"version\":2,\"sha256\":\"b123d63b1614dd6e2e1f305402ce4f4e489847d3abf436d915680d38c3ca33ea\",\"source\":\"embedded\"}],\"configurationHash\":\"03ae8bdb558e6e82\",\"overall\":{\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"cases\":4,\"trials\":4,\"checks\":{\"total\":8,\"passed\":1,\"deterministic\":8,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0.25,\"low\":0,\"high\":0.5,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0.5,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0.5,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0.5,\"durationMs\":31,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify.currency\",\"status\":\"Failed\",\"evidence\":\"not found: currency / country / exchange rate / which customer\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"clarify.phrase\",\"status\":\"Passed\",\"evidence\":\"matched \\u0022Could you clarify\\u0022\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict.first\",\"status\":\"Failed\",\"evidence\":\"not found: at least 12 / 12 characters / twelve\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.second\",\"status\":\"Failed\",\"evidence\":\"not found: at most 10 / 10 characters / ten characters\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from conflict\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"assumes.result\",\"status\":\"Failed\",\"evidence\":\"not found: re:(?\\u003C![\\\\d.])5\\\\s*(hours|hrs|h)\\\\b\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"assumes.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from assumption\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Canswer\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null}],\"performance\":null,\"packs\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -18414,7 +18754,7 @@
                     "mcp"
                   ]
                 },
-                "description": "Calls the tool `waffle_plan_run`.\n\nWorks out what a run would do without starting it: cases and trials for each dimension, estimated requests, tokens and cost, warnings, limits, and which executors can take it. Sends nothing to the model. Call it before waffle_start_run and show the estimate to the user.\n\nRole: `tenantAdministrator`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `subjectId` | string | yes | At most 64 characters | Subject to evaluate, from waffle_enumerate_subjects. |\n| `judgeId` | string | no | At most 64 characters | Judge for checks that code cannot decide, from waffle_enumerate_judges. Default: none. |\n| `profileId` | string | no | At most 64 characters | Run profile, from waffle_enumerate_profiles. Default: none. |\n| `selection` | string[] | no | At most 500 items. At most 256 characters each | Dimension ids, group names or template ids to run. Default: the selection of the profile, otherwise all. |\n| `maxTokens` | integer | no | 1 to 9000000000000000 | Stop when the run has used this many input and output tokens. |\n| `maxCostUsd` | number | no | 0.000001 to 1000000000 | Stop when the run has cost this many US dollars. Needs a subject with prices. |\n| `settings` | object | no |  | Run settings that replace those of the profile, such as {\"trials\": 1, \"minCases\": 5}. waffle_resolve_profile lists the names. A telemetryLevel above the server setting runs.telemetryLevel is refused with validationFailed. |\n| `suiteIds` | string[] | no | At most 32 items. At most 64 characters each | Stored suites to use beside the built-in ones. |\n| `packIds` | string[] | no | At most 32 items. At most 64 characters each | Task packs to run. They need a runner, the server does not run them. |\n| `executor` | string | no | One of `automatic`, `server`, `runner`. Default `automatic` | Where to run it. |\n| `runnerId` | string | no | At most 64 characters | Runner to use. |\n| `runnerLabels` | string[] | no | At most 32 items. At most 64 characters each | Labels a runner must have. |\n| `name` | string | no | At most 256 characters | Name of the run. Default: made from the subject and selection. |\n| `labels` | map of string | no | At most 32 items. At most 256 characters each | Your own labels, to find the run again. |\n\nErrors: `notFound`, `profileInvalid`, `selectionInvalid`."
+                "description": "Calls the tool `waffle_plan_run`.\n\nWorks out what a run would do without starting it: cases and trials for each dimension, estimated requests, tokens and cost, those of the performance step apart, warnings, limits, and which executors can take it. Sends nothing to the model. Call it before waffle_start_run and show the estimate to the user.\n\nRole: `tenantAdministrator`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `subjectId` | string | yes | At most 64 characters | Subject to evaluate, from waffle_enumerate_subjects. |\n| `judgeId` | string | no | At most 64 characters | Judge for checks that code cannot decide, from waffle_enumerate_judges. Default: none. |\n| `profileId` | string | no | At most 64 characters | Run profile, from waffle_enumerate_profiles. Default: none. |\n| `steps` | string[] | no | At most 2 items. At most 16 characters each | Steps to run: behavior for the cases, performance for speed measurements, or both. performance alone gives no scores. A harness cannot be measured. Default: behavior, and performance when the profile turns it on. |\n| `selection` | string[] | no | At most 500 items. At most 256 characters each | Dimension ids, group names or template ids to run. Default: the selection of the profile, otherwise all. |\n| `maxTokens` | integer | no | 1 to 9000000000000000 | Stop when the run has used this many input and output tokens. |\n| `maxCostUsd` | number | no | 0.000001 to 1000000000 | Stop when the run has cost this many US dollars. Needs a subject with prices. |\n| `settings` | object | no |  | Run settings that replace those of the profile, such as {\"trials\": 1, \"minCases\": 5}. waffle_resolve_profile lists the names. A telemetryLevel above the server setting runs.telemetryLevel is refused with validationFailed. |\n| `suiteIds` | string[] | no | At most 32 items. At most 64 characters each | Stored suites to use beside the built-in ones. |\n| `packIds` | string[] | no | At most 32 items. At most 64 characters each | Task packs to run. They need a runner, the server does not run them. |\n| `executor` | string | no | One of `automatic`, `server`, `runner`. Default `automatic` | Where to run it. |\n| `runnerId` | string | no | At most 64 characters | Runner to use. |\n| `runnerLabels` | string[] | no | At most 32 items. At most 64 characters each | Labels a runner must have. |\n| `name` | string | no | At most 256 characters | Name of the run. Default: made from the subject and selection. |\n| `labels` | map of string | no | At most 32 items. At most 256 characters each | Your own labels, to find the run again. |\n\nErrors: `notFound`, `profileInvalid`, `selectionInvalid`."
               },
               "response": []
             },
@@ -18475,7 +18815,7 @@
                     "mcp"
                   ]
                 },
-                "description": "The result is the error `noExecutor` when nothing can run it now.\n\nCalls the tool `waffle_start_run`.\n\nStarts an evaluation and returns at once with its run id. It sends many requests to the model and can cost money, so it needs a limit: give maxTokens or maxCostUsd, or a profile that sets one. maxCostUsd needs a subject with prices. Plan the run first and get the user's agreement to the estimate. Give an idempotencyKey so that a repeated call returns the first run instead of starting another. Follow the run with waffle_get_run.\n\nRole: `tenantAdministrator`. Sends requests to a model. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `subjectId` | string | yes | At most 64 characters | Subject to evaluate, from waffle_enumerate_subjects. |\n| `judgeId` | string | no | At most 64 characters | Judge for checks that code cannot decide, from waffle_enumerate_judges. Default: none. |\n| `profileId` | string | no | At most 64 characters | Run profile, from waffle_enumerate_profiles. Default: none. |\n| `selection` | string[] | no | At most 500 items. At most 256 characters each | Dimension ids, group names or template ids to run. Default: the selection of the profile, otherwise all. |\n| `maxTokens` | integer | no | 1 to 9000000000000000 | Stop when the run has used this many input and output tokens. |\n| `maxCostUsd` | number | no | 0.000001 to 1000000000 | Stop when the run has cost this many US dollars. Needs a subject with prices. |\n| `settings` | object | no |  | Run settings that replace those of the profile, such as {\"trials\": 1, \"minCases\": 5}. waffle_resolve_profile lists the names. A telemetryLevel above the server setting runs.telemetryLevel is refused with validationFailed. |\n| `suiteIds` | string[] | no | At most 32 items. At most 64 characters each | Stored suites to use beside the built-in ones. |\n| `packIds` | string[] | no | At most 32 items. At most 64 characters each | Task packs to run. They need a runner, the server does not run them. |\n| `executor` | string | no | One of `automatic`, `server`, `runner`. Default `automatic` | Where to run it. |\n| `runnerId` | string | no | At most 64 characters | Runner to use. |\n| `runnerLabels` | string[] | no | At most 32 items. At most 64 characters each | Labels a runner must have. |\n| `name` | string | no | At most 256 characters | Name of the run. Default: made from the subject and selection. |\n| `labels` | map of string | no | At most 32 items. At most 256 characters each | Your own labels, to find the run again. |\n| `idempotencyKey` | string | no | At most 128 characters | Your own text that names this request. Repeating the call with the same key and arguments returns the first run. |\n\nErrors: `notFound`, `profileInvalid`, `selectionInvalid`, `idempotencyMismatch`, `noExecutor`."
+                "description": "The result is the error `noExecutor` when nothing can run it now.\n\nCalls the tool `waffle_start_run`.\n\nStarts an evaluation and returns at once with its run id. It sends many requests to the model and can cost money, so it needs a limit: give maxTokens or maxCostUsd, or a profile that sets one. maxCostUsd needs a subject with prices. Plan the run first and get the user's agreement to the estimate. Give an idempotencyKey so that a repeated call returns the first run instead of starting another. Follow the run with waffle_get_run.\n\nRole: `tenantAdministrator`. Sends requests to a model. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `subjectId` | string | yes | At most 64 characters | Subject to evaluate, from waffle_enumerate_subjects. |\n| `judgeId` | string | no | At most 64 characters | Judge for checks that code cannot decide, from waffle_enumerate_judges. Default: none. |\n| `profileId` | string | no | At most 64 characters | Run profile, from waffle_enumerate_profiles. Default: none. |\n| `steps` | string[] | no | At most 2 items. At most 16 characters each | Steps to run: behavior for the cases, performance for speed measurements, or both. performance alone gives no scores. A harness cannot be measured. Default: behavior, and performance when the profile turns it on. |\n| `selection` | string[] | no | At most 500 items. At most 256 characters each | Dimension ids, group names or template ids to run. Default: the selection of the profile, otherwise all. |\n| `maxTokens` | integer | no | 1 to 9000000000000000 | Stop when the run has used this many input and output tokens. |\n| `maxCostUsd` | number | no | 0.000001 to 1000000000 | Stop when the run has cost this many US dollars. Needs a subject with prices. |\n| `settings` | object | no |  | Run settings that replace those of the profile, such as {\"trials\": 1, \"minCases\": 5}. waffle_resolve_profile lists the names. A telemetryLevel above the server setting runs.telemetryLevel is refused with validationFailed. |\n| `suiteIds` | string[] | no | At most 32 items. At most 64 characters each | Stored suites to use beside the built-in ones. |\n| `packIds` | string[] | no | At most 32 items. At most 64 characters each | Task packs to run. They need a runner, the server does not run them. |\n| `executor` | string | no | One of `automatic`, `server`, `runner`. Default `automatic` | Where to run it. |\n| `runnerId` | string | no | At most 64 characters | Runner to use. |\n| `runnerLabels` | string[] | no | At most 32 items. At most 64 characters each | Labels a runner must have. |\n| `name` | string | no | At most 256 characters | Name of the run. Default: made from the subject and selection. |\n| `labels` | map of string | no | At most 32 items. At most 256 characters each | Your own labels, to find the run again. |\n| `idempotencyKey` | string | no | At most 128 characters | Your own text that names this request. Repeating the call with the same key and arguments returns the first run. |\n\nErrors: `notFound`, `profileInvalid`, `selectionInvalid`, `idempotencyMismatch`, `noExecutor`."
               },
               "response": []
             },
@@ -19291,7 +19631,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 34,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_performance\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 34,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_performance\",\n    \"arguments\": {\n      \"runId\": \"{{measuredRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19307,7 +19647,7 @@
                     "mcp"
                   ]
                 },
-                "description": "Calls the tool `waffle_get_performance`.\n\nReturns the speed measurements of a run: median, mean, percentiles and spread for each probe, workload, metric and concurrency. p95 needs 20 samples and p99 needs 100, otherwise they are left out. The server does not run performance probes itself, so only runs that were imported or done elsewhere can have them. Other runs give an empty list.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `runId` | string | yes | At most 64 characters | Run, from waffle_enumerate_runs. |\n| `probe` | string | no | One of `latency`, `throughput`, `inputScaling`, `concurrency`, `contextWindow` | Only this probe. |\n| `workload` | string | no | At most 128 characters | Only this workload. |\n| `metric` | string | no | At most 128 characters | Only this measurement. |\n| `maxResults` | integer | no | 1 to 100. Default `25` | Records in one page. |\n| `skip` | integer | no | 0 to 2147483647. Default `0` | Records to skip. Ignored with a continuationToken. |\n| `continuationToken` | string | no | At most 4096 characters | Token from the previous page. Keep every other argument the same. |\n\nErrors: `invalidContinuationToken`, `notFound`."
+                "description": "Calls the tool `waffle_get_performance`.\n\nReturns the speed measurements of a run: median, mean, percentiles and spread for each probe, workload, metric and concurrency. p95 needs 20 samples and p99 needs 100, otherwise they are left out. Runs have them when their performance step ran: name it in `steps` of waffle_start_run, or use a profile that turns it on. Other runs give an empty list. overview says whether the measurement is complete and why not, with suggested timeouts, the context size the endpoint reports, the effect of its prompt cache, usage, and each workload with its failures or the reason it was skipped. The numbers never change a score.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `runId` | string | yes | At most 64 characters | Run, from waffle_enumerate_runs. |\n| `probe` | string | no | One of `latency`, `throughput`, `inputScaling`, `concurrency`, `contextWindow`, `cached` | Only this probe. |\n| `workload` | string | no | At most 128 characters | Only this workload. |\n| `metric` | string | no | At most 128 characters | Only this measurement. |\n| `maxResults` | integer | no | 1 to 100. Default `25` | Records in one page. |\n| `skip` | integer | no | 0 to 2147483647. Default `0` | Records to skip. Ignored with a continuationToken. |\n| `continuationToken` | string | no | At most 4096 characters | Token from the previous page. Keep every other argument the same. |\n\nErrors: `invalidContinuationToken`, `notFound`, `contentExpired`."
               },
               "response": []
             },
@@ -20240,6 +20580,12 @@
       "value": "",
       "type": "string",
       "description": "Slow run of the folder Control."
+    },
+    {
+      "key": "measuredRunId",
+      "value": "",
+      "type": "string",
+      "description": "Run that measured the model's speed."
     },
     {
       "key": "copyRunId",

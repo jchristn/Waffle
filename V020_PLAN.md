@@ -535,7 +535,7 @@ Batches carry a run id, executor epoch and sequence number. Repeating a batch ha
 | Model requests, overall and per endpoint host | 16 and 4 |
 | Maximum telemetry level | `full` |
 | Full content retention | 30 days |
-| Telemetry rows retention | 180 days |
+| Telemetry rows retention | 90 days |
 | Scores and reports retention | kept until deleted |
 | Request history retention | 30 days |
 | Content storage limit | 20 GB, with a warning at 80% |
@@ -938,7 +938,8 @@ Exit: measured delays match the stub within tolerance, and streaming and non-str
 - [x] Catalog, records, sinks, spool, redaction and trace file.
 - [x] Records in every subject, tool loop, harness, grader, judge and scoring step.
 - [x] OpenTelemetry spans and metrics; `waffle trace`.
-- [ ] Set retention defaults. Measured with short stub replies: 0.45 KB per trial at `summary`, 2.5 at `standard`, 2.6 at `full`; the time cost was below the noise on a busy machine, so repeat it on a quiet one.
+- [x] Retention defaults: content 30 days, telemetry rows 90 days. Measured in the database with short stub replies: 3 to 8 KB per trial at `summary`, 13 to 22 KB at `standard` and `full`. One thorough run a day (8,196 trials) keeps about 10 to 14 GB for 90 days.
+- [ ] Repeat the measurement of the time overhead of telemetry on a quiet machine.
 
 Exit: one run emits every applicable catalog field, canary keys appear nowhere and scores match a run with telemetry off.
 
@@ -964,7 +965,8 @@ At this point Armada can replace its battery grading.
 - [x] Host, settings, SQLite and PostgreSQL drivers, identity, audit and request history.
 - [x] Catalog, subjects, secrets, runs, built-in executor, ingest, reports, comparison, import, export and retention.
 - [x] Task packs of server runs. They run on runners only, because the server never runs pack commands.
-- [ ] Performance measurements on the server and on runners.
+- [x] Performance measurements on the server and on runners, in REST, MCP and the dashboard. Tested with stub models only.
+- [ ] Live progress of measurements on a runner, and codes for the reasons of skipped measurements, which are English only.
 - [x] REST, OpenAPI and WebSocket events.
 - [x] Live telemetry of runs. A resumed run keeps its earlier records and places new ones later on the timeline.
 - [x] Stable codes for run events, plans, warnings and findings, with a list of every code in the contract; the dashboard shows them in every language.

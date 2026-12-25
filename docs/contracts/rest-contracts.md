@@ -109,7 +109,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 409 | `pinned` | The run is pinned. |
 | 409 | `idempotencyMismatch` | The key was used with a different request. |
 | 409 | `settingOverridden` | The environment sets this value. |
-| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported` or `profileUnsupported`. A runner that is `offline` or `atCapacity` is waited for. |
+| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported` or `performanceUnsupported`. A runner that is `offline` or `atCapacity` is waited for. |
 | 410 | `contentExpired` | Retention deleted the content. |
 
 ## Events
@@ -162,10 +162,11 @@ Every other message is an event:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `phase` | string | `planning`, `running`, `judging`, `scoring` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped. |
+| `phase` | string | `planning`, `running`, `judging`, `scoring`, `performance` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped. |
 | `totalTrials`, `completedTrials`, `activeTrials`, `errors` | integer | Trials. A resumed run counts those that finished before. |
 | `inputTokens`, `outputTokens`, `requests`, `retries` | integer | Usage so far, also from before a pause. `retries` rises at once, the others when a trial ends. |
 | `estimatedCostUsd` | number or null | Cost so far. |
+| `measurements`, `totalMeasurements` | integer | Requests of the performance step that are done, and all it plans. 0 before that step. A runner does not report them while it works. |
 | `elapsedMs` | number | Time since the run first started, including pauses. |
 | `message` | string or null | What is happening. |
 
@@ -316,6 +317,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/runs/{id}/trials` | viewer | query `TrialFilter` | 200 `EnumerationResult<Trial>` | `notFound` | List trials. |
 | GET | `/api/v1/runs/{id}/checks` | viewer | query `CheckFilter` | 200 `EnumerationResult<Check>` | `notFound` | List checks. |
 | GET | `/api/v1/runs/{id}/performance` | viewer | query `PerformanceSummaryFilter` | 200 `EnumerationResult<PerformanceSummary>` | `notFound` | List performance statistics. |
+| GET | `/api/v1/runs/{id}/performance/overview` | viewer |  | 200 `RunPerformance` | `notFound` | What the performance step found out: whether it is complete, its usage, suggested timeouts, context and cache. |
 | GET | `/api/v1/runs/{id}/performance/samples` | viewer | query `PerformanceSampleFilter` | 200 `EnumerationResult<PerformanceSample>` | `notFound` | List performance samples. |
 | GET | `/api/v1/runs/{id}/tasks` | viewer | query `TaskResultFilter` | 200 `EnumerationResult<TaskResult>` | `notFound` | List pack task results. |
 | GET | `/api/v1/runs/{id}/usage` | viewer |  | 200 `RunUsage` | `notFound` | Tokens and cost by dimension, template and purpose. |
@@ -424,9 +426,9 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `refusedBy` | closed | `maxTokens`, `maxCostUsd`, `maxRequests`, `tokenBudget`, `limiter` |
 | `finishReason` | open | `stop`, `length`, `tool_calls`, `content_filter`, `function_call`, `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`, `OTHER` |
 | `settingOrigin` | closed | `default`, `run`, `step`, `dimension`, `subDimension`, `template`, `probe`, `pack`, `task`, `request`, `drawn`, `server`, `report` |
-| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `telemetryIncomplete` |
+| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete` |
 | `planMessage` | closed | `noJudge`, `subjectJudgesItself`, `packTasksLeftOut`, `contentStorageFull` |
-| `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `recordsLost`, `performanceLeftOut`, `packTrialRepeats` |
+| `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `recordsLost`, `packTrialRepeats` |
 | `healthStatus` | closed | `healthy`, `ready`, `notReady`, `restarting` |
 | `healthCheck` | closed | `database`, `server` |
 | `healthResult` | closed | `ok`, `databaseUnavailable`, `shuttingDown` |
@@ -1138,7 +1140,7 @@ One timed request.
 | `tenantId` | string | no | Tenant. |
 | `runId` | string | no | Run. |
 | `position` | integer | no | Order. |
-| `probe` | string | no | `latency`, `throughput`, `inputScaling`, `concurrency` or `contextWindow`. |
+| `probe` | string | no | `latency`, `throughput`, `inputScaling`, `concurrency`, `contextWindow` or `cached`. |
 | `workload` | string | yes | Workload. |
 | `warmup` | boolean | no | Whether it is a warm-up, left out of the statistics. |
 | `concurrency` | integer | no | Requests at the same time. |
@@ -1172,7 +1174,7 @@ Statistics of one measurement.
 | `tenantId` | string | no | Tenant. |
 | `runId` | string | no | Run. |
 | `position` | integer | no | Order. |
-| `probe` | string | no | Probe. |
+| `probe` | string | no | Probe, one of those of a `PerformanceSample`. |
 | `workload` | string | yes | Workload. |
 | `metric` | string | no | Measurement. |
 | `unit` | string | yes | Unit. |
@@ -1908,6 +1910,7 @@ Run to plan or start.
 | `profile` | JSON | yes | Run profile document, instead of `profileId`. |
 | `settings` | JSON | yes | Explicit run settings, for example `{ "trials": 5, "limits": { "maxCostUsd": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |
 | `selection` | string[] | yes | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |
+| `steps` | string[] | yes | Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. |
 | `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
 | `packIds` | string[] | yes | Packs to run, at most 32. They need a runner. |
 | `executor` | string | yes | `automatic` (default), `server` or `runner`. At most 16 characters. |
@@ -2007,7 +2010,89 @@ What a run would do.
 | `estimatedCostUsd` | number | yes | Estimated cost, when the subject has prices. |
 | `warnings` | string[] | no | Warnings. |
 | `messages` | `RunMessage[]` | no | Codes and values of the sentences in `warnings`, matched by equal text. A sentence without a code has no entry. |
+| `performance` | `RunPlanPerformance` | yes | What the performance step would send, or null when it will not run. The estimates above leave it out. |
 | `executors` | `RunExecutorOption[]` | no | Executors, at most 100. |
+
+### RunPlanPerformance
+
+What the performance step of a run would send.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `estimatedRequests` | integer | no | Requests before retries. |
+| `estimatedInputTokens` | integer | no | Input tokens. |
+| `estimatedOutputTokens` | integer | no | Most output tokens. |
+| `estimatedCostUsd` | number | yes | Most cost in US dollars, when the subject has prices. |
+| `workloads` | `RunPlanWorkload[]` | no | What is measured. |
+
+### RunPlanWorkload
+
+One set of timed requests a run would send.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `probe` | string | no | Probe. |
+| `name` | string | no | Name of the workload. |
+| `concurrency` | integer | no | Requests at the same time. |
+| `targetInputTokens` | integer | no | Input size asked for. |
+| `outputTokens` | integer | no | Most output tokens of a request. |
+| `requests` | integer | no | Requests, warm-up included and before retries. 0 when it is skipped. |
+| `skipReason` | string | yes | Why it will not run, in English, or null when it will. |
+
+### RunPerformance
+
+What the performance step of a run found out besides its statistics and samples.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `measured` | boolean | no | Whether the run has a result of the step. Without one, the other fields say nothing. |
+| `complete` | boolean | no | Whether everything planned was measured. |
+| `incompleteReasons` | string[] | no | Why it is not complete, in English. |
+| `warnings` | string[] | no | What to know when reading the numbers, in English. |
+| `startedUtc` | time | yes | When the step started, or null. |
+| `durationMs` | number | no | Milliseconds the step took. |
+| `requests` | integer | no | Requests of the step, warm-up and retries included. They are not part of the usage of the run. |
+| `inputTokens` | integer | no | Input tokens of the step. |
+| `outputTokens` | integer | no | Output tokens of the step. |
+| `tokensEstimated` | boolean | no | Whether some tokens were estimated. |
+| `estimatedCostUsd` | number | yes | Cost of the step in US dollars, or null without prices. |
+| `requestTimeoutSeconds` | integer | yes | Suggested limit for a whole request in seconds, or null. |
+| `inactivityTimeoutSeconds` | integer | yes | Suggested limit for silence in a streamed answer, in seconds, or null. |
+| `stallTimeoutSeconds` | integer | yes | Silence in seconds after which work that uses the model counts as stuck, or null. |
+| `timeoutSamples` | integer | no | Measured requests behind the suggestions. |
+| `timeoutReason` | string | yes | Why a suggestion is missing, in English, or null. |
+| `configuredContextTokens` | integer | yes | Context size the run was set to, or null when it was not looked up. |
+| `reportedContextTokens` | integer | yes | Context size the endpoint reports, or null. |
+| `contextSource` | string | yes | Where the endpoint reports it, or null. |
+| `contextComparison` | string | yes | `notReported`, `equal`, `reportedSmaller` or `reportedLarger`, or null when it was not looked up. |
+| `cacheColdMedianMs` | number | yes | Median total time of new prompts, or null when the cache was not measured. |
+| `cacheWarmMedianMs` | number | yes | Median total time of repeated prompts, or null when the cache was not measured. |
+| `workloads` | `RunPerformanceWorkload[]` | no | What was measured. |
+| `contentWithheld` | boolean | no | Whether error texts are left out because the caller may not read content. |
+
+A run without the step answers `measured: false`. Requests of the step count against the limits of the run, and its usage is kept apart from that of the cases.
+
+### RunPerformanceWorkload
+
+Outcome of one set of timed requests.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `probe` | string | no | Probe. |
+| `name` | string | no | Name of the workload. |
+| `concurrency` | integer | no | Requests at the same time. |
+| `targetInputTokens` | integer | no | Input size asked for. |
+| `requests` | integer | no | Requests without warm-up, retries included. |
+| `succeeded` | integer | no | Requests that succeeded. |
+| `failed` | integer | no | Requests that failed. |
+| `retries` | integer | no | Requests that were sent again. |
+| `failures` | map of integer | no | Failed requests by kind of failure. |
+| `complete` | boolean | no | Whether everything planned was measured. |
+| `skipReason` | string | yes | Why it was skipped, in English, or null. |
+| `incompleteReason` | string | yes | Why it is not complete, in English, or null. |
+| `requestsPerSecond` | number | yes | Successful requests per second, or null when it was not measured. |
+| `outputTokensPerSecond` | number | yes | Output tokens per second of all clients together, or null when it was not measured. |
+| `tokensEstimated` | boolean | no | Whether output tokens were estimated. |
 
 ### RunUsage
 

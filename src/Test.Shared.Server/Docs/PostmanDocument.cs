@@ -65,6 +65,7 @@ namespace Test.Shared.Server.Docs
             new string[] { "runId", "", "Run that the folders Results and Trace read." },
             new string[] { "importedRunId", "", "Run of the imported example report." },
             new string[] { "controlRunId", "", "Slow run of the folder Control." },
+            new string[] { "measuredRunId", "", "Run that measured the model's speed." },
             new string[] { "copyRunId", "", "Copy of a run." },
             new string[] { "replayRunId", "", "Run that judged stored conversations again." },
             new string[] { "caseId", "", "A case of the run." },

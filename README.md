@@ -227,7 +227,8 @@ A task pack gives an agent a folder with files and a task, and checks the result
 the project. `waffle pack list` shows the packs in `packs/`. They run commands on your computer, so read
 [docs/PACKS.md](https://github.com/jchristn/Waffle/blob/main/docs/PACKS.md) first.
 
-`waffle perf` measures latency, throughput and the context window of an endpoint and suggests time limits.
+`waffle perf` measures latency, throughput and the context window of an endpoint and suggests time limits. Runs of the
+server and of runners can measure them too, after the cases or alone, and the dashboard shows the results.
 [docs/PERFORMANCE.md](https://github.com/jchristn/Waffle/blob/main/docs/PERFORMANCE.md) explains the numbers.
 
 ## Documentation

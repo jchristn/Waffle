@@ -20,6 +20,7 @@ namespace Waffle.Runner.Execution
     using Waffle.Journaling;
     using Waffle.Judging;
     using Waffle.Packs;
+    using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
@@ -47,7 +48,7 @@ namespace Waffle.Runner.Execution
         public IReadOnlyCollection<string> Capabilities { get; } = new List<string>
         {
             RunnerCapabilities.Api, RunnerCapabilities.Harness, RunnerCapabilities.Command, RunnerCapabilities.Judge, RunnerCapabilities.Suites,
-            RunnerCapabilities.Profiles, RunnerCapabilities.Packs, RunnerCapabilities.Resume
+            RunnerCapabilities.Profiles, RunnerCapabilities.Performance, RunnerCapabilities.Packs, RunnerCapabilities.Resume
         };
 
         /// <inheritdoc />
@@ -61,16 +62,17 @@ namespace Waffle.Runner.Execution
                 if (request.Profile != null) RunnerProfileReader.Lower(request.Profile, context.Limits, context.Offer.CaptureContent);
                 // Read before anything runs, so that a changed pack ends the run at once, and from then on kept in memory.
                 List<TaskPack> packs = await LoadPacksAsync(context, token).ConfigureAwait(false);
-                if (RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Performance) && request.Profile != null && request.Profile.Steps.ContainsKey(RunStepEnum.Performance))
-                    WriteEvent(context, "notice", RunnerEventCodes.PerformanceLeftOut, null, "This runner takes no performance measurements. That step of the profile was left out.");
+                bool measures = request.Profile != null && request.Profile.Steps.ContainsKey(RunStepEnum.Performance) && RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Performance);
+                if (measures) Measure(context, request);
                 RunnerJournalFiles journals = new RunnerJournalFiles(context.WorkFolder);
                 RunnerGatedLimiter limiter = new RunnerGatedLimiter(context.Gate, context.Limiter, context.Offer.RunId);
-                if (packs.Count < 1 || RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Behavior))
+                if (packs.Count < 1 || measures || RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Behavior))
                 {
                     EvaluationReport report = await EvaluateAsync(context, request, limiter, journals, token).ConfigureAwait(false);
                     result.Report = report;
-                    result.Outcome = report.Complete ? RunnerRunOutcomeEnum.Completed : RunnerRunOutcomeEnum.Incomplete;
-                    result.Reason = report.IncompleteReason;
+                    ReportMessage? unmeasured = PerformanceOutcome.Problem(report);
+                    result.Outcome = report.Complete && unmeasured == null ? RunnerRunOutcomeEnum.Completed : RunnerRunOutcomeEnum.Incomplete;
+                    result.Reason = report.IncompleteReason ?? unmeasured?.Text;
                 }
                 if (packs.Count > 0 && !token.IsCancellationRequested && RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Packs))
                 {
@@ -304,8 +306,19 @@ namespace Waffle.Runner.Execution
             }
         }
 
+        // Whatever is left out here comes from the run and from the step of the profile.
+        private static void Measure(RunnerRunContext context, EvaluationRequest request)
+        {
+            // The limits of the offer hold for the whole run.
+            request.LimitsCoverSteps = true;
+            if (String.Equals(context.Subject.Access, "harness", StringComparison.OrdinalIgnoreCase)) request.SkippedSteps[RunStepEnum.Performance] = "it measures single requests, which a harness does not send";
+            else request.Performance = new PerformanceRequest { MaxConcurrency = Math.Clamp(context.Limits.Concurrency, 1, 1024) };
+        }
+
         private static void RemoveContent(EvaluationReport report)
         {
+            PerformanceContent.RemoveFromWarnings(report);
+            if (report.Performance != null) PerformanceContent.Remove(report.Performance);
             foreach (CaseResult c in report.Cases)
             {
                 foreach (TrialResult t in c.Trials)
@@ -378,6 +391,7 @@ namespace Waffle.Runner.Execution
             request.Seed = context.Seed;
             request.Concurrency = Math.Min(context.Offer.Settings.Concurrency ?? RunnerProfileReader.Concurrency(request.Profile, RunStepEnum.Behavior) ?? 4, context.Limits.Concurrency);
             request.Limiter = limiter;
+            if (request.Performance != null) request.Performance.Limiter = new RunnerPerformanceLimiter(context.Gate, limiter);
             request.SandboxRoot = Folder(context, "sandboxes");
             if (!context.Offer.CaptureContent) request.Transcripts = TranscriptRetentionEnum.None;
 
@@ -407,6 +421,8 @@ namespace Waffle.Runner.Execution
                     }
                 }
                 report ??= await EvaluateAsync(context, request, journals, false, null, token).ConfigureAwait(false);
+                // The trace has the bodies.
+                if (report.Performance != null) PerformanceContent.RemoveBodies(report.Performance);
                 if (!context.Offer.CaptureContent) RemoveContent(report);
                 return report;
             }
