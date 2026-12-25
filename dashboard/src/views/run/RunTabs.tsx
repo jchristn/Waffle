@@ -22,7 +22,7 @@ import { readAll } from '../../api/waffle.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useFeedback } from '../../context/FeedbackContext.tsx';
 import { useRemote } from '../../hooks/useRemote.ts';
-import { formatCompact, formatCurrency, formatDuration, formatNumber, formatPercent, formatRate } from '../../i18n/formatters.ts';
+import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatPercent, formatRate } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { saveBlob } from '../../utils/save.ts';
 import RequestInspector from './RequestInspector.tsx';
@@ -45,7 +45,7 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
         <button type="button" className="tile" onClick={onExplain} disabled={run.overallScore === null}><span className="tile-label">{t('run.overall')}</span><span className="tile-value num">{formatPercent(run.overallScore)}</span><span className="tile-note ltr">{run.overallScore === null ? t('run.noScore') : `${formatPercent(run.overallLow, 0)} - ${formatPercent(run.overallHigh, 0)}`}</span></button>
         <Tile label={label('field', 'caseCount')} value={formatNumber(run.caseCount)} note={run.notApplicableCount > 0 ? t('newRun.notApplicable', { count: run.notApplicableCount }) : undefined} to={`${base}/cases`} />
         <Tile label={label('field', 'trialCount')} value={formatNumber(run.trialCount)} note={t('run.trialsDone', { count: run.completedTrials, value: formatNumber(run.completedTrials) })} to={`${base}/cases`} />
-        <Tile label={t('run.checksPassed')} value={formatPercent(rate)} note={`${formatNumber(run.checksPassed)} / ${formatNumber(run.checksTotal)}`} />
+        <Tile label={t('run.checksPassed')} value={formatPercent(rate)} note={formatOf(run.checksPassed, run.checksTotal)} />
         <Tile label={label('field', 'errorCount')} value={formatNumber(run.errorCount)} to={`${base}/cases?t.status=error`} />
         <Tile label={label('field', 'durationMs')} value={formatDuration(run.durationMs)} to={`${base}/timeline`} />
         <Tile label={t('newRun.tokens')} value={formatCompact(run.inputTokens + run.outputTokens)} note={label('tokensSource', run.tokensEstimated ? 'estimated' : 'reported')} to={`${base}/usage`} />
@@ -140,7 +140,7 @@ function CaseTrials({ run, row }: { run: Run; row: RunCase }) {
     <section>
       <h3>{t('run.trials')}</h3>
       {data.objects.length > 1 && <p className="muted small">{t(same ? 'run.stable' : 'run.unstable')}</p>}
-      <ul className="run-list">{data.objects.map((x) => <li key={x.id}><Link to={`/runs/${run.id}/trials/${x.id}`}>{t('explain.trial', { number: formatNumber(x.trialNumber) })}</Link><span className="num small">{formatNumber(x.checksPassed)} / {formatNumber(x.checksTotal)}, {formatDuration(x.durationMs)}</span><b className="num">{x.status === 'graded' ? formatPercent(x.score) : '-'}</b><Badge status={x.status} /></li>)}</ul>
+      <ul className="run-list">{data.objects.map((x) => <li key={x.id}><Link to={`/runs/${run.id}/trials/${x.id}`}>{t('explain.trial', { number: formatNumber(x.trialNumber) })}</Link><span className="num small">{formatOf(x.checksPassed, x.checksTotal)}, {formatDuration(x.durationMs)}</span><b className="num">{x.status === 'graded' ? formatPercent(x.score) : '-'}</b><Badge status={x.status} /></li>)}</ul>
     </section>
   );
 }

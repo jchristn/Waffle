@@ -107,6 +107,11 @@ describe('formatters', () => {
     expect(f.formatCurrency(0.0123)).toBe('$0.0123');
     expect(f.formatCurrency(12)).toBe('$12.00');
   });
+  it('keep "done of total" in order on a right-to-left page', async () => {
+    expect(f.formatOf(79, 81)).toBe('79 / 81');
+    await setActiveLocale('ar');
+    expect(f.formatOf(79, 81)).toMatch(/^\u2066.*79.*\/.*81.*\u2069$/);
+  });
   it('follow the language', async () => {
     await setActiveLocale('de');
     expect(f.formatNumber(1234.5)).toBe('1.234,5');

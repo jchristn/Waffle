@@ -7,7 +7,7 @@ import type { Job } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
-import { formatNumber } from '../i18n/formatters.ts';
+import { formatNumber, formatOf } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { saveBlob } from '../utils/save.ts';
 
@@ -26,7 +26,7 @@ export default function Jobs() {
       <PageHeader page="jobs" />
       <DataTable
         id="jobs" version={version} defaultSort="-createdUtc" load={useCallback((q, s) => api.list('jobs', q, s), [api])} rowId={(j) => j.id} rowName={(j) => label('kind', j.kind)} onOpen={setView}
-        columns={withCell(columnsFor<Job>('createdUtc=created', 'kind', 'state', 'progressDone', 'fileName', 'errorMessage', '-attempts', '-runId', '-startedUtc', '-completedUtc'), 'progressDone', (j) => (j.progressTotal ? `${formatNumber(j.progressDone)} / ${formatNumber(j.progressTotal)}` : formatNumber(j.progressDone)), { label: t('job.progress') })}
+        columns={withCell(columnsFor<Job>('createdUtc=created', 'kind', 'state', 'progressDone', 'fileName', 'errorMessage', '-attempts', '-runId', '-startedUtc', '-completedUtc'), 'progressDone', (j) => (j.progressTotal ? formatOf(j.progressDone, j.progressTotal) : formatNumber(j.progressDone)), { label: t('job.progress') })}
         filters={[choiceFilter('kind', 'kind', ['import', 'export']), choiceFilter('state', 'status', ['queued', 'running', 'completed', 'failed', 'cancelled'])]}
         actions={(j) => [
           { label: t('common.view'), icon: 'eye', onSelect: () => setView(j) },

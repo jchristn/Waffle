@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Icon from '../components/Icon.tsx';
 import { formatDuration, formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
-import { niceTicks } from './scale.ts';
+import { useWidth } from '../hooks/useWidth.ts';
+import { niceTicks, spacedTicks } from './scale.ts';
 
 export interface Bar { id: string; kind: string; name: string; status?: string | null; start: number | null; duration: number | null; depth?: number }
 export interface Range { from: number; to: number }
@@ -44,7 +45,9 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
   const range = zoom ?? whole;
   const span = range.to - range.from;
   const at = (ms: number) => ((ms - range.from) / span) * 100;
-  const ticks = niceTicks(0, span, 5).filter((v) => v <= span);
+  const [axis, axisWidth] = useWidth(480);
+  // Labels such as "3 min, 20 sec" need room on a phone.
+  const ticks = spacedTicks(niceTicks(0, span, 5).filter((v) => v <= span), (v) => (v / span) * axisWidth, 88);
   const kinds = [...new Set(bars.map((b) => b.kind))];
   const first = Math.max(0, Math.floor(top / ROW) - OVERSCAN);
   const last = Math.min(bars.length, Math.ceil((top + maxHeight) / ROW) + OVERSCAN);
@@ -87,7 +90,7 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
       <ul className="legend">{kinds.map((k) => <li key={k}><span className="key-box" style={{ background: KIND_COLOR[k] ?? 'var(--series-8)' }} aria-hidden="true" />{label('kind', k)}</li>)}</ul>
       {bars.length === 0 ? <p className="chart-none muted">{t('chart.noData')}</p> : (
         <>
-          {placed.length > 0 && <div className="wf-row wf-axis" aria-hidden="true"><span /><span className="wf-track" dir="ltr">{ticks.map((v, i) => <span key={v} className="wf-tick" style={{ left: `${(v / span) * 100}%`, transform: i === 0 ? 'none' : undefined }}>{formatDuration(range.from - whole.from + v)}</span>)}</span></div>}
+          {placed.length > 0 && <div className="wf-row wf-axis" aria-hidden="true"><span /><span ref={axis} className="wf-track" dir="ltr">{ticks.map((v, i) => <span key={v} className="wf-tick" style={{ left: `${(v / span) * 100}%`, transform: i === 0 ? 'none' : undefined }}>{formatDuration(range.from - whole.from + v)}</span>)}</span></div>}
           <div ref={box} className="wf-body" style={{ maxHeight }} tabIndex={0} role="listbox" aria-label={title} aria-activedescendant={selected ? `wf-${selected}` : undefined} onScroll={(e) => setTop(e.currentTarget.scrollTop)} onKeyDown={key}>
             <div style={{ height: bars.length * ROW, position: 'relative' }}>
               {bars.slice(first, last).map((b, i) => {

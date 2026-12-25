@@ -15,7 +15,7 @@ import type { RecordKind } from '../api/records.ts';
 import { readAll } from '../api/waffle.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
-import { formatCompact, formatDuration, formatNumber, formatPercent } from '../i18n/formatters.ts';
+import { formatCompact, formatDuration, formatNumber, formatOf, formatPercent } from '../i18n/formatters.ts';
 import { labelFor, useText } from '../i18n/useText.ts';
 import ExplainScore, { type ScorePath } from './run/ExplainScore.tsx';
 import { AttemptTiming } from './run/RequestInspector.tsx';
@@ -103,7 +103,7 @@ export default function TrialPage() {
       {r.hidden > 0 && <Notice tone="warning">{t('common.moreNotShown', { count: r.hidden })}</Notice>}
       <div className="tiles">
         <Tile label={label('field', 'score')} value={x.status === 'graded' ? formatPercent(x.score) : '-'} note={x.status === 'graded' ? undefined : label('status', x.status)} />
-        <Tile label={t('run.checksPassed')} value={`${formatNumber(x.checksPassed)} / ${formatNumber(x.checksTotal)}`} />
+        <Tile label={t('run.checksPassed')} value={formatOf(x.checksPassed, x.checksTotal)} />
         <Tile label={label('field', 'durationMs')} value={formatDuration(x.durationMs)} />
         <Tile label={label('field', 'modelMs')} value={x.modelMs === null ? '-' : formatDuration(x.modelMs)} note={x.modelMs === null ? t('missing.notRecorded') : undefined} />
         <Tile label={label('field', 'toolMs')} value={x.toolMs === null ? '-' : formatDuration(x.toolMs)} note={x.toolMs === null ? t('missing.notRecorded') : undefined} />

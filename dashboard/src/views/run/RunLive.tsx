@@ -11,7 +11,7 @@ import { useSession } from '../../context/SessionContext.tsx';
 import { useLive } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
 import i18next from '../../i18n/index.ts';
-import { formatCompact, formatCurrency, formatDuration, formatNumber, formatPercent, formatRate, formatTime } from '../../i18n/formatters.ts';
+import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatPercent, formatRate, formatTime } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { isActive } from './runActions.tsx';
 
@@ -63,7 +63,7 @@ export function Live({ run }: { run: Run }) {
       {active && link !== 'live' && <Notice tone="warning">{t('live.disconnected')}</Notice>}
       {!active && <Notice>{t('live.finished')}</Notice>}
       <section className="panel stack-sm">
-        <div className="row spread"><strong>{phase}</strong><span className="num">{formatNumber(p.completedTrials)} / {formatNumber(p.totalTrials)} ({formatPercent(share, 0)})</span></div>
+        <div className="row spread"><strong>{phase}</strong><span className="num">{formatOf(p.completedTrials, p.totalTrials)} ({formatPercent(share, 0)})</span></div>
         <div className="meter meter-big" role="progressbar" aria-label={t('run.progress')} aria-valuemin={0} aria-valuemax={Math.max(1, p.totalTrials)} aria-valuenow={p.completedTrials}><span style={{ width: `${share * 100}%` }} /></div>
         {p.message && <p className="muted small" dir="auto">{p.message}</p>}
       </section>
@@ -82,7 +82,7 @@ export function Live({ run }: { run: Run }) {
         <section className="panel">
           <h2>{t('live.phases')}</h2>
           {phases.error && !phases.data ? <ErrorState error={phases.error} onRetry={phases.reload} /> : !phases.data ? <Loading /> : phases.data.objects.length === 0 ? <Empty title={active ? t('live.noPhases') : t('run.noneOfKind', { title: t('live.phases') })} /> : (
-            <ul className="run-list">{phases.data.objects.map((x) => <li key={x.id}><span><strong>{label('phase', x.name)}</strong> <span className="muted small">{formatNumber(x.completedCount)} / {formatNumber(x.itemCount)}{x.limitReached && <>, {t('live.limit', { limit: x.limitReached })}</>}</span></span><span className="num small">{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
+            <ul className="run-list">{phases.data.objects.map((x) => <li key={x.id}><span><strong>{label('phase', x.name)}</strong> <span className="muted small">{formatOf(x.completedCount, x.itemCount)}{x.limitReached && <>, {t('live.limit', { limit: x.limitReached })}</>}</span></span><span className="num small">{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
           )}
         </section>
         <section className="panel">

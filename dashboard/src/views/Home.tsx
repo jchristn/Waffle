@@ -12,7 +12,7 @@ import type { Page, Run } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote, type Remote } from '../hooks/useRemote.ts';
-import { formatBytes, formatCompact, formatCurrency, formatDate, formatNumber, formatRelativeTime } from '../i18n/formatters.ts';
+import { formatBytes, formatCompact, formatCurrency, formatDate, formatNumber, formatOf, formatRelativeTime } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { ScoreCell } from './Runs.tsx';
 
@@ -94,7 +94,7 @@ function RunCard({ title, state, rows, empty, progress = false }: { title: strin
           {rows.map((r) => (
             <li key={r.id}>
               <Link to={`/runs/${r.id}`}><strong className="wrap-anywhere">{r.name}</strong><span className="muted small wrap-anywhere">{r.model ?? r.subjectName}, {formatRelativeTime(r.startedUtc ?? r.createdUtc)}</span></Link>
-              {progress ? <span className="run-progress"><span className="meter" role="progressbar" aria-label={t('run.progress')} aria-valuemin={0} aria-valuemax={Math.max(1, r.trialCount)} aria-valuenow={r.completedTrials}><span style={{ width: `${r.trialCount > 0 ? (r.completedTrials / r.trialCount) * 100 : 0}%` }} /></span><span className="small num">{formatNumber(r.completedTrials)} / {formatNumber(r.trialCount)}</span></span> : <ScoreCell run={r} />}
+              {progress ? <span className="run-progress"><span className="meter" role="progressbar" aria-label={t('run.progress')} aria-valuemin={0} aria-valuemax={Math.max(1, r.trialCount)} aria-valuenow={r.completedTrials}><span style={{ width: `${r.trialCount > 0 ? (r.completedTrials / r.trialCount) * 100 : 0}%` }} /></span><span className="small num">{formatOf(r.completedTrials, r.trialCount)}</span></span> : <ScoreCell run={r} />}
               <Badge status={r.state} />
             </li>
           ))}

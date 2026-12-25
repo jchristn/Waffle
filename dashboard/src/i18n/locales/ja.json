@@ -42,7 +42,7 @@
   "analytics.p95Note": "20 回以上の測定で表示されます。",
   "analytics.range": "期間",
   "analytics.scoreNote": "1 つの点が 1 つの評価です。点を選ぶと評価が開きます。",
-  "analytics.scoreOverTime": "{{name}} の推移",
+  "analytics.scoreOverTime": "{{name}}の推移",
   "applies.live": "すぐに反映",
   "applies.restart": "再起動後に反映",
   "auth.bearer": "Bearer トークン",

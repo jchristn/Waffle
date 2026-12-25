@@ -9,7 +9,7 @@ import type { Run, RunState } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
-import { formatNumber, formatPercent } from '../i18n/formatters.ts';
+import { formatOf, formatPercent } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { useRunActions } from './run/runActions.tsx';
 
@@ -29,7 +29,7 @@ export default function Runs() {
   const start = admin && <Link className="btn btn-primary" to="/runs/new"><Icon name="plus" />{t('nav.newRun')}</Link>;
   let columns = columnsFor<Run>('!name=name', 'state', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'inputTokens=tokens', '-outputTokens', 'estimatedCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
   columns = withCell(columns, 'overallScore', (r) => <ScoreCell run={r} />);
-  columns = withCell(columns, 'completedTrials', (r) => `${formatNumber(r.completedTrials)} / ${formatNumber(r.trialCount)}`, { label: t('run.trials'), numeric: true });
+  columns = withCell(columns, 'completedTrials', (r) => formatOf(r.completedTrials, r.trialCount), { label: t('run.trials'), numeric: true });
   return (
     <>
       <PageHeader page="runs">{admin && <button type="button" className="btn" onClick={() => setImporting(true)}><Icon name="upload" />{t('run.import')}</button>}{start}</PageHeader>

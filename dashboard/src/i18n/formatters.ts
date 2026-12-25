@@ -57,6 +57,12 @@ export function formatCompact(value: Maybe<number>, locale?: string): string {
 }
 
 /** A ratio from 0 to 1 as a percentage. */
+/** Done of total. Kept together, because a right-to-left page would otherwise show "79 / 81" as "81 / 79". */
+export function formatOf(done: Maybe<number>, total: Maybe<number>, locale?: string): string {
+  const text = `${formatNumber(done, undefined, locale)} / ${formatNumber(total, undefined, locale)}`;
+  return localeMeta(locale ?? i18next.language).dir === 'rtl' ? `\u2066${text}\u2069` : text;
+}
+
 export function formatPercent(ratio: Maybe<number>, digits = 1, locale?: string): string {
   return finite(ratio) ? number(ratio, { style: 'percent', maximumFractionDigits: digits }, locale) : NO_VALUE;
 }
