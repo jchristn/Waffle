@@ -1,0 +1,197 @@
+namespace Waffle.Server.Core.Catalog
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.IO.Compression;
+    using System.Linq;
+    using System.Security.Cryptography;
+    using System.Text;
+    using Waffle.Server.Core.Errors;
+    using Waffle.Server.Core.Requests;
+    using Waffle.Server.Core.Security;
+
+    /// <summary>
+    /// The files of an uploaded suite or pack, with safe relative paths.
+    /// </summary>
+    public sealed class FileSet
+    {
+        /// <summary>
+        /// Most files in one upload.
+        /// </summary>
+        public const int MaxFiles = 5000;
+
+        private const int _MaxPath = 512;
+        private readonly SortedDictionary<string, byte[]> _Files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
+        private readonly HashSet<string> _Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly long _MaxBytes;
+
+        /// <summary>
+        /// Path to content, ordered by path.
+        /// </summary>
+        public IReadOnlyDictionary<string, byte[]> Files
+        {
+            get { return _Files; }
+        }
+
+        /// <summary>
+        /// Total size in bytes.
+        /// </summary>
+        public long SizeBytes { get; private set; } = 0;
+
+        /// <summary>
+        /// SHA-256 over every path and content. The same files always give the same hash.
+        /// </summary>
+        public string Hash
+        {
+            get
+            {
+                StringBuilder text = new StringBuilder();
+                foreach (KeyValuePair<string, byte[]> file in _Files) text.Append(file.Key).Append('\n').Append(HashOf(file.Value)).Append('\n');
+                return Tokens.Hash(text.ToString());
+            }
+        }
+
+        private FileSet(long maxBytes)
+        {
+            _MaxBytes = Require.Range(maxBytes, 1L, Int64.MaxValue, nameof(maxBytes));
+        }
+
+        /// <summary>
+        /// Read files sent as JSON.
+        /// </summary>
+        /// <param name="files">Files.</param>
+        /// <param name="maxBytes">Largest total size, 1 or more.</param>
+        /// <returns>Files.</returns>
+        /// <exception cref="ServerException"><c>uploadInvalid</c>.</exception>
+        public static FileSet FromUpload(IReadOnlyList<UploadFile> files, long maxBytes)
+        {
+            Require.NotNull(files, nameof(files));
+            FileSet ret = new FileSet(maxBytes);
+            foreach (UploadFile file in files)
+            {
+                if (file == null || file.Path == null) throw Invalid("Every file needs a `path`.", null);
+                if (file.Content == null) throw Invalid("The file has no `content`.", file.Path);
+                if (file.Encoding != null && file.Encoding != "text" && file.Encoding != "base64") throw Invalid("`encoding` must be text or base64.", file.Path);
+                byte[] content;
+                try
+                {
+                    content = file.Encoding == "base64" ? Convert.FromBase64String(file.Content) : Encoding.UTF8.GetBytes(file.Content);
+                }
+                catch (FormatException)
+                {
+                    throw Invalid("The content is not base64.", file.Path);
+                }
+                ret.Add(file.Path, content);
+            }
+            return ret.Checked();
+        }
+
+        /// <summary>
+        /// Read a zip archive. A single top folder that holds everything is removed.
+        /// </summary>
+        /// <param name="archive">Archive.</param>
+        /// <param name="maxBytes">Largest total size after unpacking, 1 or more.</param>
+        /// <returns>Files.</returns>
+        /// <exception cref="ServerException"><c>uploadInvalid</c>.</exception>
+        public static FileSet FromZip(byte[] archive, long maxBytes)
+        {
+            Require.NotNull(archive, nameof(archive));
+            FileSet ret = new FileSet(maxBytes);
+            try
+            {
+                using ZipArchive zip = new ZipArchive(new MemoryStream(archive, false), ZipArchiveMode.Read);
+                List<ZipArchiveEntry> entries = zip.Entries.Where(e => !e.FullName.EndsWith('/') && !e.FullName.StartsWith("__MACOSX/", StringComparison.Ordinal) && e.Name != ".DS_Store").ToList();
+                if (entries.Count > MaxFiles) throw Invalid("There are more than " + MaxFiles + " files.", null);
+                string top = entries.Count > 0 && entries[0].FullName.Contains('/', StringComparison.Ordinal) ? entries[0].FullName.Substring(0, entries[0].FullName.IndexOf('/', StringComparison.Ordinal) + 1) : "";
+                if (!entries.All(e => e.FullName.StartsWith(top, StringComparison.Ordinal)) || top == "../" || top == "./") top = "";
+                foreach (ZipArchiveEntry entry in entries)
+                {
+                    // The upper half holds the Unix mode. 0xA000 marks a symbolic link.
+                    if (((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000) throw Invalid("Links are not allowed.", entry.FullName);
+                    ret.Add(entry.FullName.Substring(top.Length), ret.Unpack(entry));
+                }
+            }
+            catch (InvalidDataException e)
+            {
+                throw new ServerException(ErrorCodes.UploadInvalid, "This is not a readable zip file.", null, null, e);
+            }
+            return ret.Checked();
+        }
+
+        /// <summary>
+        /// Decode a file as UTF-8 text.
+        /// </summary>
+        /// <param name="path">Path.</param>
+        /// <returns>Text without a byte order mark.</returns>
+        /// <exception cref="ServerException"><c>uploadInvalid</c>: the file is not UTF-8 text.</exception>
+        public string Text(string path)
+        {
+            try
+            {
+                string text = new UTF8Encoding(false, true).GetString(_Files[Require.NotBlank(path, nameof(path))]);
+                if (text.Contains('\0', StringComparison.Ordinal)) throw Invalid("The file is not text.", path);
+                return text.StartsWith('\uFEFF') ? text.Substring(1) : text;
+            }
+            catch (DecoderFallbackException)
+            {
+                throw Invalid("The file is not UTF-8 text.", path);
+            }
+        }
+
+        /// <summary>
+        /// SHA-256 of content in lower case hexadecimal.
+        /// </summary>
+        /// <param name="content">Content.</param>
+        /// <returns>Hash.</returns>
+        public static string HashOf(byte[] content)
+        {
+            return Convert.ToHexStringLower(SHA256.HashData(Require.NotNull(content, nameof(content))));
+        }
+
+        private static ServerException Invalid(string message, string? path)
+        {
+            ServerException ret = new ServerException(ErrorCodes.UploadInvalid, message);
+            return path == null ? ret : ret.With("path", path.Length > _MaxPath ? path.Substring(0, _MaxPath) : path).Field("files", "invalid", message);
+        }
+
+        private byte[] Unpack(ZipArchiveEntry entry)
+        {
+            // The size in the archive may be wrong, so the unpacked bytes are counted.
+            using Stream source = entry.Open();
+            using MemoryStream ret = new MemoryStream();
+            byte[] buffer = new byte[65536];
+            int count;
+            while ((count = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (SizeBytes + ret.Length + count > _MaxBytes) throw Invalid("The files are larger than " + _MaxBytes + " bytes.", entry.FullName);
+                ret.Write(buffer, 0, count);
+            }
+            return ret.ToArray();
+        }
+
+        private void Add(string path, byte[] content)
+        {
+            string[] parts = path.Split('/');
+            bool safe = path.Length > 0 && path.Length <= _MaxPath && !path.Any(c => Char.IsControl(c) || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
+                && parts.All(p => p.Length > 0 && p != "." && p != ".." && !p.EndsWith('.') && !p.EndsWith(' ') && !p.StartsWith(' '));
+            if (!safe) throw Invalid("The path is not a safe relative path.", path);
+            // Two names that differ only in case overwrite each other on Windows and macOS.
+            if (!_Names.Add(path)) throw Invalid("The path appears twice.", path);
+            if (_Files.Count >= MaxFiles) throw Invalid("There are more than " + MaxFiles + " files.", null);
+            SizeBytes += content.LongLength;
+            if (SizeBytes > _MaxBytes) throw Invalid("The files are larger than " + _MaxBytes + " bytes.", path);
+            _Files.Add(path, content);
+        }
+
+        private FileSet Checked()
+        {
+            if (_Files.Count < 1) throw Invalid("There are no files.", null);
+            foreach (string path in _Files.Keys)
+            {
+                for (int at = path.IndexOf('/', StringComparison.Ordinal); at > 0; at = path.IndexOf('/', at + 1)) if (_Names.Contains(path.Substring(0, at))) throw Invalid("A file and a folder have the same path.", path);
+            }
+            return this;
+        }
+    }
+}

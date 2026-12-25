@@ -16,7 +16,7 @@ namespace Waffle.Server.Core.Services
             Field("name", "run", "text", null, "Display name.", "none"),
             Field("state", "run", "text", null, "State.", "none"),
             Field("source", "run", "text", null, "Where its results came from.", "none"),
-            Field("executor", "run", "text", null, "Requested executor: automatic, server or runner.\" default=\"automatic", "none"),
+            Field("executor", "run", "text", null, "Requested executor: automatic, server or runner.", "none"),
             Field("executorName", "run", "text", null, "Executor that ran it.", "none"),
             Field("runnerId", "run", "text", null, "Runner that ran it or was asked for.", "none"),
             Field("subjectId", "run", "text", null, "Subject.", "none"),

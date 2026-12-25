@@ -13,7 +13,7 @@ namespace Waffle.Server.Core.Models
         private string _TenantId = "";
         private string _Name = "";
         private SubjectAccessEnum _Access = default;
-        private string _Auth = "";
+        private string _Auth = "default";
         private Dictionary<string, string> _Headers = new Dictionary<string, string>();
         private int _TimeoutSeconds = 300;
         private decimal? _InputPricePerMillionTokens = null;
@@ -80,12 +80,12 @@ namespace Waffle.Server.Core.Models
         public string? Model { get; set; }
 
         /// <summary>
-        /// <c>default</c>, <c>bearer</c>, <c>header</c>, <c>query</c> or <c>none</c>." default="default
+        /// <c>default</c>, <c>bearer</c>, <c>header</c>, <c>query</c> or <c>none</c>. Default default.
         /// </summary>
         public string Auth
         {
             get { return _Auth; }
-            set { _Auth = value ?? ""; }
+            set { _Auth = value ?? "default"; }
         }
 
         /// <summary>

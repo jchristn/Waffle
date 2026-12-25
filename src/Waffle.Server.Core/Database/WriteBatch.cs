@@ -100,6 +100,19 @@ namespace Waffle.Server.Core.Database
             return this;
         }
 
+        /// <summary>
+        /// Remove the payload references of a record. Cleanup deletes payloads without references later.
+        /// </summary>
+        /// <param name="ownerType">Kind of record.</param>
+        /// <param name="ownerId">Record.</param>
+        /// <returns>This batch.</returns>
+        public WriteBatch ReleaseOwner(string ownerType, string ownerId)
+        {
+            Require.NotBlank(ownerType, nameof(ownerType));
+            Require.NotBlank(ownerId, nameof(ownerId));
+            return Step(sql => sql.ExecuteAsync("DELETE FROM payload_references WHERE owner_type = @p0 AND owner_id = @p1", ownerType, ownerId));
+        }
+
         internal WriteBatch Step(Func<SqlSession, Task> step)
         {
             _Steps.Add(Require.NotNull(step, nameof(step)));

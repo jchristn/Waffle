@@ -517,7 +517,7 @@ A model endpoint, harness or command that can be evaluated.
 | `provider` | string | yes | `openai`, `anthropic` or `gemini`. For `api` access. |
 | `endpoint` | string | yes | Base URL. Null uses the provider's public endpoint. |
 | `model` | string | yes | Model name. |
-| `auth` | string | no | `default`, `bearer`, `header`, `query` or `none`." default="default |
+| `auth` | string | no | `default`, `bearer`, `header`, `query` or `none`. |
 | `authHeader` | string | yes | Header name when `auth` is `header`. |
 | `secretId` | string | yes | Stored secret that holds the endpoint key. |
 | `keyReference` | string | yes | Key held by the runner, such as `env:OPENAI_API_KEY`. The server never sees the key. |
@@ -537,7 +537,7 @@ A model endpoint, harness or command that can be evaluated.
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
-`SubjectFilter`: `access`, `provider`, `model`, `active`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`, `model`, `endpoint`.
+`SubjectFilter`: `access`, `provider`, `model`, `secretId`, `active`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`, `model`, `endpoint`.
 
 ### Judge
 
@@ -724,7 +724,7 @@ One evaluation, started here or imported.
 | `name` | string | no | Display name. |
 | `state` | `RunState` | no | State. |
 | `source` | `RunSource` | no | Where its results came from. |
-| `executor` | string | no | Requested executor: `automatic`, `server` or `runner`." default="automatic |
+| `executor` | string | no | Requested executor: `automatic`, `server` or `runner`. |
 | `executorName` | string | yes | Executor that ran it. |
 | `runnerId` | string | yes | Runner that ran it or was asked for. |
 | `subjectId` | string | yes | Subject. |

@@ -11,6 +11,7 @@ namespace Waffle.Server.Core.Requests
         private SubjectAccessEnum? _Access = null;
         private string? _Provider = null;
         private string? _Model = null;
+        private string? _SecretId = null;
 
         /// <summary>
         /// Only records with this value: how it is reached.
@@ -40,6 +41,15 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
+        /// Only records with this value: stored secret that holds the endpoint key.
+        /// </summary>
+        public string? SecretId
+        {
+            get { return _SecretId; }
+            set { _SecretId = Require.MaxLength(value, 512); }
+        }
+
+        /// <summary>
         /// Only records with this value: whether it can be used in new runs.
         /// </summary>
         public bool? Active { get; set; }
@@ -51,6 +61,7 @@ namespace Waffle.Server.Core.Requests
             conditions.Equal("access", Access);
             conditions.Equal("provider", Provider);
             conditions.Equal("model", Model);
+            conditions.Equal("secret_id", SecretId);
             conditions.Equal("active", Active);
         }
     }

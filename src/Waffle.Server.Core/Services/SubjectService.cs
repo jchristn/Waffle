@@ -1,0 +1,519 @@
+namespace Waffle.Server.Core.Services
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Diagnostics;
+    using System.Linq;
+    using System.Net;
+    using System.Security.Cryptography;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Cases;
+    using Waffle.Exceptions;
+    using Waffle.Hosting;
+    using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Endpoints;
+    using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Errors;
+    using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Requests;
+    using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Security;
+    using Waffle.Subjects;
+    using SubjectRequest = Waffle.Server.Core.Requests.SubjectRequest;
+
+    /// <summary>
+    /// Subjects, judges and secrets.
+    /// </summary>
+    public sealed class SubjectService
+    {
+        private static readonly string[] _Providers = new string[] { "openai", "anthropic", "gemini" };
+        private static readonly string[] _Auths = new string[] { "default", "bearer", "header", "query", "none" };
+        private readonly IDatabase _Database;
+        private readonly SecretProtector _Protector;
+        private readonly EndpointGuard _Guard;
+        private readonly IHttpTransport _Transport;
+        private readonly ChangeLog _Changes;
+
+        /// <summary>
+        /// Instantiate.
+        /// </summary>
+        /// <param name="database">Database.</param>
+        /// <param name="protector">Encryption.</param>
+        /// <param name="guard">Endpoint checks.</param>
+        /// <param name="transport">Connections to endpoints.</param>
+        /// <param name="changes">Change log.</param>
+        public SubjectService(IDatabase database, SecretProtector protector, EndpointGuard guard, IHttpTransport transport, ChangeLog changes)
+        {
+            _Database = Require.NotNull(database, nameof(database));
+            _Protector = Require.NotNull(protector, nameof(protector));
+            _Guard = Require.NotNull(guard, nameof(guard));
+            _Transport = Require.NotNull(transport, nameof(transport));
+            _Changes = Require.NotNull(changes, nameof(changes));
+        }
+
+        /// <summary>List secrets, without values.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="filter">Filter.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page.</returns>
+        public Task<EnumerationResult<Secret>> ListSecretsAsync(Caller caller, SecretFilter filter, CancellationToken token = default)
+        {
+            return _Database.Secrets.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
+        }
+
+        /// <summary>Read a secret, without its value.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Secret.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Secret.</returns>
+        public async Task<Secret> ReadSecretAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller));
+            return await _Database.Secrets.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("secret", id);
+        }
+
+        /// <summary>Store a secret.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="request">Values.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Secret, without its value.</returns>
+        public async Task<Secret> CreateSecretAsync(Caller caller, SecretRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Secret ret = new Secret { TenantId = caller.WriteTenantId, Name = Input.Text(request.Name, "name", true)!, Description = Input.KeepOptional(request.Description, null) };
+            if (String.IsNullOrEmpty(request.Value)) throw ServerException.Invalid("value", "required", "`value` is required.");
+            SetValue(ret, request.Value);
+            await _Database.Secrets.CreateAsync(ret, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "secret", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            return ret;
+        }
+
+        /// <summary>Change a secret.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Secret.</param>
+        /// <param name="request">New values.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Secret, without its value.</returns>
+        public async Task<Secret> UpdateSecretAsync(Caller caller, string id, SecretRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Secret ret = await ReadSecretAsync(caller, id, token).ConfigureAwait(false);
+            ret.Name = Input.Keep(request.Name, ret.Name, "name");
+            ret.Description = Input.KeepOptional(request.Description, ret.Description);
+            if (request.Value != null)
+            {
+                if (request.Value.Length < 1) throw ServerException.Invalid("value", "required", "`value` must not be empty. Leave it out to keep the stored value.");
+                SetValue(ret, request.Value);
+            }
+            ret.UpdatedUtc = Require.Now();
+            if (!await _Database.Secrets.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("secret", id);
+            await _Changes.RecordAsync(caller, "secret", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            return ret;
+        }
+
+        /// <summary>Delete a secret that no subject uses.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Secret.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task DeleteSecretAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Secret secret = await ReadSecretAsync(caller, id, token).ConfigureAwait(false);
+            Subject? user = (await _Database.Subjects.EnumerateAsync(TenantScope.For(secret.TenantId), new SubjectFilter { SecretId = id, MaxResults = 1 }, false, token).ConfigureAwait(false)).Objects.FirstOrDefault();
+            if (user != null) throw InUse("The subject " + user.Name + " uses this secret.", user.Id);
+            await _Database.Secrets.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "secret", "deleted", id, secret.TenantId, token).ConfigureAwait(false);
+        }
+
+        /// <summary>List subjects.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="filter">Filter.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page.</returns>
+        public Task<EnumerationResult<Subject>> ListSubjectsAsync(Caller caller, SubjectFilter filter, CancellationToken token = default)
+        {
+            return _Database.Subjects.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
+        }
+
+        /// <summary>Read a subject.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Subject.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Subject.</returns>
+        public async Task<Subject> ReadSubjectAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller));
+            return await _Database.Subjects.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("subject", id);
+        }
+
+        /// <summary>Create a subject.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="request">Values.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Subject.</returns>
+        public async Task<Subject> CreateSubjectAsync(Caller caller, SubjectRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Subject ret = new Subject { TenantId = caller.WriteTenantId, Name = Input.Text(request.Name, "name", true)!, Provider = request.Provider == null ? "openai" : null };
+            await ApplyAsync(ret, request, token).ConfigureAwait(false);
+            await _Database.Subjects.CreateAsync(ret, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "subject", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            return ret;
+        }
+
+        /// <summary>Change a subject.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Subject.</param>
+        /// <param name="request">New values.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Subject.</returns>
+        public async Task<Subject> UpdateSubjectAsync(Caller caller, string id, SubjectRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Subject ret = await ReadSubjectAsync(caller, id, token).ConfigureAwait(false);
+            ret.Name = Input.Keep(request.Name, ret.Name, "name");
+            await ApplyAsync(ret, request, token).ConfigureAwait(false);
+            ret.UpdatedUtc = Require.Now();
+            if (!await _Database.Subjects.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("subject", id);
+            await _Changes.RecordAsync(caller, "subject", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            return ret;
+        }
+
+        /// <summary>Delete a subject that no judge and no unfinished run uses.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Subject.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task DeleteSubjectAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Subject subject = await ReadSubjectAsync(caller, id, token).ConfigureAwait(false);
+            TenantScope scope = TenantScope.For(subject.TenantId);
+            Judge? judge = (await _Database.Judges.EnumerateAsync(scope, new JudgeFilter { SubjectId = id, MaxResults = 1 }, false, token).ConfigureAwait(false)).Objects.FirstOrDefault();
+            if (judge != null) throw InUse("The judge " + judge.Name + " uses this subject.", judge.Id);
+            foreach (RunStateEnum state in Enum.GetValues<RunStateEnum>().Where(s => !RunStates.Ended.Contains(s)))
+            {
+                Run? run = (await _Database.Runs.EnumerateAsync(scope, new RunFilter { SubjectId = id, State = state, MaxResults = 1 }, false, token).ConfigureAwait(false)).Objects.FirstOrDefault();
+                if (run != null) throw InUse("The run " + run.Name + " uses this subject and has not ended.", run.Id);
+            }
+            await _Database.Subjects.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "subject", "deleted", id, subject.TenantId, token).ConfigureAwait(false);
+        }
+
+        /// <summary>Send one short request to a subject and store the outcome.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Subject.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Outcome. A failure of the endpoint is an outcome, not an exception.</returns>
+        public async Task<SubjectTestResponse> TestSubjectAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Subject subject = await ReadSubjectAsync(caller, id, token).ConfigureAwait(false);
+            SubjectTestResponse ret = await TryAsync(subject, token).ConfigureAwait(false);
+            // The record may have changed while the request ran, so only the outcome is written to a fresh copy.
+            Subject? stored = await _Database.Subjects.ReadAsync(caller.Scope, id, token).ConfigureAwait(false);
+            if (stored != null)
+            {
+                stored.LastTestUtc = Require.Now();
+                stored.LastTestSucceeded = ret.Succeeded;
+                stored.LastTestMessage = ret.Message.Length > 1000 ? ret.Message.Substring(0, 1000) : ret.Message;
+                await _Database.Subjects.UpdateAsync(stored, token).ConfigureAwait(false);
+                await _Changes.RecordAsync(caller, "subject", "tested", id, stored.TenantId, token).ConfigureAwait(false);
+            }
+            return ret;
+        }
+
+        /// <summary>List the models an endpoint offers.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Subject.</param>
+        /// <param name="query">Page and search.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page.</returns>
+        public async Task<EnumerationResult<ModelInfo>> ListModelsAsync(Caller caller, string id, EnumerationQuery query, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Require.NotNull(query, nameof(query));
+            Subject subject = await ReadSubjectAsync(caller, id, token).ConfigureAwait(false);
+            if (subject.RunnerOnly || subject.Access != SubjectAccessEnum.Api) throw new ServerException(ErrorCodes.SubjectInvalid, "Only a runner can reach this subject.").With("reason", "runnerRequired");
+            SubjectSpec spec = await BuildSpecAsync(subject, token).ConfigureAwait(false);
+            try
+            {
+                List<string> models = await ModelDiscovery.ListAsync(spec, name => null, token).ConfigureAwait(false);
+                List<ModelInfo> found = models.Where(m => query.Search == null || m.Contains(query.Search, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).OrderBy(m => m, StringComparer.OrdinalIgnoreCase).Select(m => new ModelInfo { Id = m }).ToList();
+                return EnumerationResult<ModelInfo>.FromList(found, query);
+            }
+            catch (WaffleConfigurationException e)
+            {
+                throw new ServerException(ErrorCodes.SubjectInvalid, e.Message, null, null, e);
+            }
+            catch (WaffleException e)
+            {
+                throw FindBlocked(e) ?? new ServerException(ErrorCodes.EndpointFailed, Clean(e.Message, spec), null, null, e);
+            }
+        }
+
+        /// <summary>
+        /// Build the library's description of a subject, with its decrypted key. Never log or return the result.
+        /// </summary>
+        /// <param name="subject">Stored subject with <c>api</c> access.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Description that uses the guarded transport.</returns>
+        /// <exception cref="ServerException"><c>subjectInvalid</c>: its secret is gone or cannot be decrypted.</exception>
+        public async Task<SubjectSpec> BuildSpecAsync(Subject subject, CancellationToken token = default)
+        {
+            Require.NotNull(subject, nameof(subject));
+            SubjectSpec ret = new SubjectSpec
+            {
+                Access = "api",
+                Provider = subject.Provider ?? "openai",
+                Endpoint = subject.Endpoint,
+                Model = subject.Model ?? "",
+                Auth = subject.Auth,
+                AuthHeader = subject.AuthHeader,
+                Headers = subject.Headers.Select(h => h.Key + ": " + h.Value).ToList(),
+                TimeoutSeconds = subject.TimeoutSeconds,
+                EnableTools = subject.EnableTools,
+                Transport = _Transport
+            };
+            if (subject.SecretId == null) return ret;
+            Secret secret = await _Database.Secrets.ReadAsync(TenantScope.For(subject.TenantId), subject.SecretId, token).ConfigureAwait(false) ?? throw new ServerException(ErrorCodes.SubjectInvalid, "The secret of this subject no longer exists.").With("reason", "secretMissing");
+            try
+            {
+                ret.ApiKey = _Protector.Unprotect(secret.ValueEncrypted, secret.TenantId, secret.Id);
+            }
+            catch (CryptographicException e)
+            {
+                throw new ServerException(ErrorCodes.SubjectInvalid, "The secret of this subject cannot be decrypted with the current master key. Set `security.previousMasterKey` or store the value again.", null, null, e).With("reason", "secretUnreadable");
+            }
+            return ret;
+        }
+
+        /// <summary>List judges.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="filter">Filter.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page.</returns>
+        public Task<EnumerationResult<Judge>> ListJudgesAsync(Caller caller, JudgeFilter filter, CancellationToken token = default)
+        {
+            return _Database.Judges.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
+        }
+
+        /// <summary>Read a judge.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Judge.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Judge.</returns>
+        public async Task<Judge> ReadJudgeAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller));
+            return await _Database.Judges.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("judge", id);
+        }
+
+        /// <summary>Create a judge.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="request">Values.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Judge.</returns>
+        public async Task<Judge> CreateJudgeAsync(Caller caller, JudgeRequestBody request, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Judge ret = new Judge { TenantId = caller.WriteTenantId, Name = Input.Text(request.Name, "name", true)!, SubjectId = Input.Text(request.SubjectId, "subjectId", true)! };
+            await ApplyAsync(ret, request, token).ConfigureAwait(false);
+            await _Database.Judges.CreateAsync(ret, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "judge", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            return ret;
+        }
+
+        /// <summary>Change a judge.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Judge.</param>
+        /// <param name="request">New values.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Judge.</returns>
+        public async Task<Judge> UpdateJudgeAsync(Caller caller, string id, JudgeRequestBody request, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Judge ret = await ReadJudgeAsync(caller, id, token).ConfigureAwait(false);
+            ret.Name = Input.Keep(request.Name, ret.Name, "name");
+            ret.SubjectId = Input.Keep(request.SubjectId, ret.SubjectId, "subjectId");
+            await ApplyAsync(ret, request, token).ConfigureAwait(false);
+            ret.UpdatedUtc = Require.Now();
+            if (!await _Database.Judges.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("judge", id);
+            await _Changes.RecordAsync(caller, "judge", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            return ret;
+        }
+
+        /// <summary>Delete a judge.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Judge.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task DeleteJudgeAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Judge judge = await ReadJudgeAsync(caller, id, token).ConfigureAwait(false);
+            await _Database.Judges.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "judge", "deleted", id, judge.TenantId, token).ConfigureAwait(false);
+        }
+
+        private static ServerException InUse(string message, string usedBy)
+        {
+            return new ServerException(ErrorCodes.InUse, message).With("usedBy", usedBy);
+        }
+
+        private static ServerException? FindBlocked(Exception exception)
+        {
+            for (Exception? e = exception; e != null; e = e.InnerException) if (e is ServerException server && server.Code == ErrorCodes.EndpointBlocked) return server;
+            return null;
+        }
+
+        private static string Clean(string message, SubjectSpec spec)
+        {
+            string ret = Redactor.Text(message);
+            return String.IsNullOrEmpty(spec.ApiKey) ? ret : ret.Replace(spec.ApiKey, Redactor.Mask, StringComparison.Ordinal);
+        }
+
+        private void SetValue(Secret secret, string value)
+        {
+            secret.ValueEncrypted = _Protector.Protect(value, secret.TenantId, secret.Id);
+            secret.KeyId = _Protector.KeyId;
+            secret.Last4 = value.Length >= 12 ? value.Substring(value.Length - 4) : null;
+        }
+
+        private async Task ApplyAsync(Subject subject, SubjectRequest request, CancellationToken token)
+        {
+            subject.Description = Input.KeepOptional(request.Description, subject.Description);
+            subject.Access = request.Access ?? subject.Access;
+            subject.Provider = Input.KeepOptional(request.Provider, subject.Provider)?.ToLowerInvariant();
+            subject.Endpoint = Input.KeepOptional(request.Endpoint, subject.Endpoint);
+            subject.Model = Input.KeepOptional(request.Model, subject.Model);
+            subject.Auth = Input.KeepOptional(request.Auth, subject.Auth)?.ToLowerInvariant() ?? "default";
+            subject.AuthHeader = Input.KeepOptional(request.AuthHeader, subject.AuthHeader);
+            subject.SecretId = Input.KeepOptional(request.SecretId, subject.SecretId);
+            subject.KeyReference = Input.KeepOptional(request.KeyReference, subject.KeyReference);
+            subject.Headers = Input.Map(request.Headers, subject.Headers, "headers");
+            subject.TimeoutSeconds = request.TimeoutSeconds ?? subject.TimeoutSeconds;
+            subject.EnableTools = request.EnableTools ?? subject.EnableTools;
+            subject.Harness = Input.KeepOptional(request.Harness, subject.Harness);
+            subject.Command = Input.KeepOptional(request.Command, subject.Command);
+            subject.RunnerOnly = subject.Access != SubjectAccessEnum.Api || (request.RunnerOnly ?? subject.RunnerOnly);
+            subject.InputPricePerMillionTokens = request.InputPricePerMillionTokens ?? subject.InputPricePerMillionTokens;
+            subject.OutputPricePerMillionTokens = request.OutputPricePerMillionTokens ?? subject.OutputPricePerMillionTokens;
+            subject.Labels = Input.Map(request.Labels, subject.Labels, "labels");
+            subject.Active = request.Active ?? subject.Active;
+
+            if (subject.Access == SubjectAccessEnum.Harness) Input.Text(subject.Harness, "harness", true);
+            if (subject.Access == SubjectAccessEnum.Command) Input.Text(subject.Command, "command", true);
+            if (subject.Access == SubjectAccessEnum.Api)
+            {
+                Input.Text(subject.Model, "model", true);
+                if (!_Providers.Contains(subject.Provider)) throw ServerException.Invalid("provider", "invalid", "`provider` must be openai, anthropic or gemini.");
+            }
+            if (!_Auths.Contains(subject.Auth)) throw ServerException.Invalid("auth", "invalid", "`auth` must be default, bearer, header, query or none.");
+            if (subject.Auth == "header" && subject.AuthHeader == null) throw ServerException.Invalid("authHeader", "required", "`authHeader` is required when `auth` is header.");
+            if (subject.AuthHeader != null && !IsHeaderName(subject.AuthHeader)) throw ServerException.Invalid("authHeader", "invalid", "`authHeader` is not a header name.");
+            foreach (KeyValuePair<string, string> header in subject.Headers)
+            {
+                if (!IsHeaderName(header.Key) || header.Value.Any(Char.IsControl)) throw ServerException.Invalid("headers", "invalid", "`" + header.Key + "` is not a valid header.");
+                // Headers are shown to viewers, so a key does not belong here.
+                if (Redactor.IsSecret(header.Key)) throw ServerException.Invalid("headers", "invalid", "`" + header.Key + "` holds a key. Store the key as a secret and set `auth` and `authHeader`.");
+            }
+            if (subject.KeyReference != null && !subject.RunnerOnly) throw ServerException.Invalid("keyReference", "invalid", "`keyReference` needs `runnerOnly`, because only a runner can read it.");
+            if (subject.KeyReference != null && subject.SecretId != null) throw ServerException.Invalid("keyReference", "invalid", "Use either `keyReference` or `secretId`.");
+            if (subject.Endpoint != null)
+            {
+                // A runner has its own network, so the server's rules about addresses do not apply there.
+                if (subject.RunnerOnly) CheckForm(subject.Endpoint);
+                else await _Guard.ResolveAsync(_Guard.CheckUrl(subject.Endpoint), token).ConfigureAwait(false);
+            }
+            if (subject.SecretId != null && await _Database.Secrets.ReadAsync(TenantScope.For(subject.TenantId), subject.SecretId, token).ConfigureAwait(false) == null) throw ServerException.Invalid("secretId", "notFound", "There is no such secret in this tenant.");
+        }
+
+        private static void CheckForm(string endpoint)
+        {
+            if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || uri.UserInfo.Length > 0) throw ServerException.Invalid("endpoint", "invalid", "The endpoint must be an http or https URL without a user name.");
+        }
+
+        private static bool IsHeaderName(string name)
+        {
+            return name.Length > 0 && name.All(c => Char.IsAsciiLetterOrDigit(c) || "!#$%&'*+-.^_`|~".Contains(c, StringComparison.Ordinal));
+        }
+
+        private async Task ApplyAsync(Judge judge, JudgeRequestBody request, CancellationToken token)
+        {
+            judge.Description = Input.KeepOptional(request.Description, judge.Description);
+            judge.Family = Input.KeepOptional(request.Family, judge.Family);
+            judge.Kappa = request.Kappa ?? judge.Kappa;
+            judge.MaxTokens = request.MaxTokens ?? judge.MaxTokens;
+            judge.MaxRetries = request.MaxRetries ?? judge.MaxRetries;
+            judge.Active = request.Active ?? judge.Active;
+            Subject? subject = await _Database.Subjects.ReadAsync(TenantScope.For(judge.TenantId), judge.SubjectId, token).ConfigureAwait(false);
+            if (subject == null) throw ServerException.Invalid("subjectId", "notFound", "There is no such subject in this tenant.");
+            if (subject.Access != SubjectAccessEnum.Api) throw ServerException.Invalid("subjectId", "invalid", "A judge needs a subject with `api` access.");
+        }
+
+        private async Task<SubjectTestResponse> TryAsync(Subject subject, CancellationToken token)
+        {
+            SubjectTestResponse ret = new SubjectTestResponse();
+            if (subject.Access != SubjectAccessEnum.Api || subject.RunnerOnly)
+            {
+                ret.ErrorCode = "runnerRequired";
+                ret.Message = "Only a runner can reach this subject, and no connected runner can test it.";
+                return ret;
+            }
+            if (subject.Endpoint != null && Uri.TryCreate(subject.Endpoint, UriKind.Absolute, out Uri? uri) && uri.IsLoopback) ret.Warnings.Add("This address points to the computer or container that runs the server, not to your own computer.");
+            Stopwatch watch = Stopwatch.StartNew();
+            SubjectSpec? spec = null;
+            using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+            limit.CancelAfter(TimeSpan.FromSeconds(Math.Min(subject.TimeoutSeconds, 60)));
+            try
+            {
+                spec = await BuildSpecAsync(subject, token).ConfigureAwait(false);
+                SubjectBuildResult built = SubjectFactory.Create(spec, name => null, null);
+                using ISubject client = built.Subject ?? throw new WaffleConfigurationException("The subject could not be built.");
+                ret.Warnings.AddRange(built.Warnings);
+                Waffle.Subjects.SubjectRequest request = new Waffle.Subjects.SubjectRequest();
+                request.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = "Reply with the word ready." });
+                SubjectResponse response = await client.SendAsync(request, limit.Token).ConfigureAwait(false);
+                ret.Succeeded = true;
+                ret.ServedModel = response.ServedModel;
+                ret.Reply = response.Content.Length > 200 ? response.Content.Substring(0, 200) : response.Content;
+                ret.Message = "The subject answered.";
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                Fail(ret, "endpointUnreachable", "The subject did not answer in time.");
+            }
+            catch (ServerException e)
+            {
+                Fail(ret, e.Code, e.Message);
+            }
+            catch (SubjectException e)
+            {
+                ServerException? blocked = FindBlocked(e);
+                if (blocked != null) Fail(ret, blocked.Code, blocked.Message);
+                else Fail(ret, e.StatusCode != null || e.Failure == SubjectFailureEnum.MalformedResponse ? "endpointRejected" : "endpointUnreachable", Clean(e.Message, spec!));
+            }
+            catch (WaffleException e)
+            {
+                Fail(ret, ErrorCodes.SubjectInvalid, spec == null ? e.Message : Clean(e.Message, spec));
+            }
+            ret.DurationMs = Math.Round(watch.Elapsed.TotalMilliseconds, 3);
+            return ret;
+        }
+
+        private static void Fail(SubjectTestResponse response, string code, string message)
+        {
+            response.ErrorCode = code;
+            response.Message = message;
+        }
+    }
+}

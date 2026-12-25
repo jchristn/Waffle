@@ -16,7 +16,7 @@ namespace Waffle.Server.Core.Models
         private string _Name = "";
         private RunStateEnum _State = default;
         private RunSourceEnum _Source = default;
-        private string _Executor = "";
+        private string _Executor = "automatic";
         private JsonElement? _RequestDocument = null;
         private List<string> _Selection = new List<string>();
         private int _Trials = 0;
@@ -102,12 +102,12 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Requested executor: <c>automatic</c>, <c>server</c> or <c>runner</c>." default="automatic
+        /// Requested executor: <c>automatic</c>, <c>server</c> or <c>runner</c>. Default automatic.
         /// </summary>
         public string Executor
         {
             get { return _Executor; }
-            set { _Executor = value ?? ""; }
+            set { _Executor = value ?? "automatic"; }
         }
 
         /// <summary>
