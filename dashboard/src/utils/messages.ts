@@ -7,7 +7,7 @@ import { labelFor } from '../i18n/useText.ts';
 type Values = Readonly<Record<string, string>>;
 
 /** Parameters that are the wire value of something with a translated name: parameter to catalog group. */
-const GROUPS: Readonly<Record<string, string>> = { confidence: 'confidence', dimension: 'dimension', errorClass: 'errorClass', id: 'dimension', reason: 'stepReason', step: 'step' };
+const GROUPS: Readonly<Record<string, string>> = { confidence: 'confidence', dimension: 'dimension', errorClass: 'errorClass', id: 'dimension', outcome: 'status', reason: 'stepReason', state: 'status', step: 'step' };
 /** Parameters that count something. Codes and names can be digits too, so a number is never guessed from its look. */
 const COUNTS: ReadonlySet<string> = new Set(['attempt', 'cases', 'compliant', 'contents', 'errors', 'failed', 'judged', 'left', 'maxRetries', 'records', 'target', 'tasks', 'trial', 'trials', 'value']);
 

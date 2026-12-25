@@ -9,25 +9,35 @@ namespace Waffle.Server.Core.Services
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runners;
     using Waffle.Server.Core.Security;
+    using RunnerProtocol = Waffle.Runner.Protocol.RunnerProtocol;
 
     /// <summary>
     /// Records of runners: enrollment tokens, lists and revocation. The link to the runners is separate.
     /// </summary>
     public sealed class RunnerService
     {
+        /// <summary>
+        /// Start of the credentials of runners.
+        /// </summary>
+        public const string RunnerCredentialPrefix = "wfr_";
+
         private readonly IDatabase _Database;
         private readonly ChangeLog _Changes;
+        private readonly RunnerHub _Hub;
 
         /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="database">Database.</param>
         /// <param name="changes">Change log.</param>
-        public RunnerService(IDatabase database, ChangeLog changes)
+        /// <param name="hub">Connected runners.</param>
+        public RunnerService(IDatabase database, ChangeLog changes, RunnerHub hub)
         {
             _Database = Require.NotNull(database, nameof(database));
             _Changes = Require.NotNull(changes, nameof(changes));
+            _Hub = Require.NotNull(hub, nameof(hub));
         }
 
         /// <summary>List runners.</summary>
@@ -105,6 +115,40 @@ namespace Waffle.Server.Core.Services
             return new RunnerEnrollmentResponse { Enrollment = enrollment, Token = secret };
         }
 
+        /// <summary>Exchange a one-time token for a new runner and its credential.</summary>
+        /// <param name="request">What the runner says about itself.</param>
+        /// <param name="info">Where the request came from.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Runner id and the credential, which is shown only here.</returns>
+        /// <exception cref="ServerException"><c>validationFailed</c>, <c>versionMismatch</c>, <c>tokenInvalid</c> or <c>conflict</c>.</exception>
+        public async Task<RunnerRedeemResponse> RedeemAsync(RunnerRedeemRequest request, RequestInfo info, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(info, nameof(info));
+            string secret = Input.Text(request.Token, "token", true)!;
+            string version = Input.Text(request.ProtocolVersion, "protocolVersion", true)!;
+            List<string> labels = Input.Texts(request.Labels, new List<string>(), "labels", 64);
+            if (!RunnerProtocol.IsCompatible(RunnerProtocol.Version, version)) throw new ServerException(ErrorCodes.VersionMismatch, "The server speaks protocol " + RunnerProtocol.Version + ". Install a Waffle version that matches the server.");
+            RunnerEnrollment? enrollment = await _Database.RunnerEnrollments.ReadByTokenHashAsync(Tokens.Hash(secret), token).ConfigureAwait(false);
+            if (enrollment == null || enrollment.UsedUtc != null || enrollment.ExpiresUtc <= Require.Now()) throw Unusable();
+            string credential = Tokens.New(RunnerCredentialPrefix);
+            Runner runner = new Runner
+            {
+                TenantId = enrollment.TenantId,
+                Name = enrollment.Name,
+                // What the administrator set wins over what the machine says about itself.
+                Labels = enrollment.Labels.Count > 0 ? enrollment.Labels : labels,
+                State = RunnerStateEnum.Offline,
+                Version = Input.Text(request.WaffleVersion, "waffleVersion", false),
+                Platform = ((request.Platform ?? "") + " " + (request.Architecture ?? "")).Trim(),
+                CredentialHash = Tokens.Hash(credential)
+            };
+            if (!await _Database.RunnerEnrollments.RedeemAsync(enrollment.Id, runner, Require.Now(), token).ConfigureAwait(false)) throw Unusable();
+            await _Database.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = runner.TenantId, RunnerId = runner.Id, EventType = "enrolled", Message = runner.Version }, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(info, "runner", "enrolled", runner.Id, runner.TenantId, token).ConfigureAwait(false);
+            return new RunnerRedeemResponse { RunnerId = runner.Id, Name = runner.Name, Credential = credential };
+        }
+
         /// <summary>Revoke the credential of a runner.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="id">Runner.</param>
@@ -122,7 +166,13 @@ namespace Waffle.Server.Core.Services
             if (!await _Database.Runners.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("runner", id);
             await _Database.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = ret.TenantId, RunnerId = id, EventType = "revoked" }, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "runner", "revoked", id, ret.TenantId, token).ConfigureAwait(false);
+            await _Hub.RevokeAsync(id).ConfigureAwait(false);
             return ret;
+        }
+
+        private static ServerException Unusable()
+        {
+            return new ServerException(ErrorCodes.TokenInvalid, "The enrollment token is unknown, was used before or has expired. Create a new one.");
         }
     }
 }

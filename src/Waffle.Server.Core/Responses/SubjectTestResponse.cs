@@ -26,7 +26,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Stable code when it failed: <c>endpointBlocked</c>, <c>endpointUnreachable</c>, <c>endpointRejected</c>, <c>subjectInvalid</c> or <c>runnerRequired</c>.
+        /// Stable code when it failed: <c>endpointBlocked</c>, <c>endpointUnreachable</c>, <c>endpointRejected</c>, <c>subjectInvalid</c>, <c>runnerRequired</c>, or a code of the runner protocol when a runner tested it.
         /// </summary>
         public string? ErrorCode { get; set; }
 

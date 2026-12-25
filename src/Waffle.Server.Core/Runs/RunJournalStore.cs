@@ -87,7 +87,7 @@ namespace Waffle.Server.Core.Runs
 
         private static List<RunJournalEntry> Entries(List<StoredEntry> stored)
         {
-            List<RunJournalEntry> ret = stored.ConvertAll(e => RunJournalJson.Deserialize(e.Document));
+            List<RunJournalEntry> ret = stored.FindAll(e => !e.Kind.StartsWith(Runners.RunnerLeaseStore.KindPrefix, StringComparison.Ordinal)).ConvertAll(e => RunJournalJson.Deserialize(e.Document));
             return ret.Exists(e => e.Kind == RunJournalEntryKindEnum.Plan) ? ret : new List<RunJournalEntry>();
         }
     }

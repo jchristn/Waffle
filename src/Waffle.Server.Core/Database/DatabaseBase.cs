@@ -51,7 +51,7 @@ namespace Waffle.Server.Core.Database
 
         public IEntityMethods<RunnerEvent> RunnerEvents { get; }
 
-        public IEntityMethods<RunnerEnrollment> RunnerEnrollments { get; }
+        public IRunnerEnrollmentMethods RunnerEnrollments { get; }
 
         public IRunMethods Runs { get; }
 
@@ -136,7 +136,7 @@ namespace Waffle.Server.Core.Database
             PackFiles = new EntityMethods<PackFile>(this, Tables.PackFileTable.Map);
             Runners = new EntityMethods<Runner>(this, Tables.RunnerTable.Map);
             RunnerEvents = new EntityMethods<RunnerEvent>(this, Tables.RunnerEventTable.Map);
-            RunnerEnrollments = new EntityMethods<RunnerEnrollment>(this, Tables.RunnerEnrollmentTable.Map);
+            RunnerEnrollments = new RunnerEnrollmentMethods(this);
             Runs = new RunMethods(this);
             RunSettings = new EntityMethods<RunSetting>(this, Tables.RunSettingTable.Map);
             RunPhases = new EntityMethods<RunPhase>(this, Tables.RunPhaseTable.Map);

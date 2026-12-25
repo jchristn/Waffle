@@ -96,6 +96,8 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 400 | `selectionInvalid` | A selected dimension, group or template does not exist. |
 | 400 | `comparisonInvalid` | The two runs cannot be compared. |
 | 400 | `reportInvalid` | The file is not a Waffle report. |
+| 400 | `tokenInvalid` | The enrollment token is unknown, used or expired. |
+| 400 | `versionMismatch` | The runner speaks another major version of the protocol. |
 | 403 | `roleTooHigh` | The role is above the caller's, or above the owner's for a credential. |
 | 403 | `contentForbidden` | The caller may not read captured content. |
 | 404 | `notFound` | No such record in this tenant. |
@@ -107,7 +109,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 409 | `pinned` | The run is pinned. |
 | 409 | `idempotencyMismatch` | The key was used with a different request. |
 | 409 | `settingOverridden` | The environment sets this value. |
-| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why. |
+| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported` or `profileUnsupported`. A runner that is `offline` or `atCapacity` is waited for. |
 | 410 | `contentExpired` | Retention deleted the content. |
 
 ## Events
@@ -169,7 +171,11 @@ Every other message is an event:
 
 Close codes: 4401 the session or credential is not valid or was revoked, 4403 the `Origin` is not allowed, 4408 no authentication in time, 1001 the server is stopping. The server checks the session again every 30 seconds.
 
-`GET /api/v1/runners/connect` is the runner link. Its messages are defined with the runner.
+`GET /api/v1/runners/connect` is the runner link. [RUNNER_PROTOCOL.md](../RUNNER_PROTOCOL.md) defines its messages.
+
+The reports of a runner run become results when the run ends. Until then its progress and events are live. A run that a runner took continues on that runner: when the runner is away for 60 minutes, the run is `waitingForRunner` until it comes back. Continuing a run that had ended starts it again from the beginning on a runner.
+
+The `errorCode` of a run that a runner refused or could not finish is a code of the runner protocol, such as `endpointNotAllowed`, and `errorMessage` has the command that would allow the work.
 
 ## Routes
 
@@ -378,6 +384,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/runners/{id}/events` | viewer | query `RunnerEventFilter` | 200 `EnumerationResult<RunnerEvent>` | `notFound` | List events of a runner. |
 | GET | `/api/v1/runner-enrollments` | tenantAdministrator | query `RunnerEnrollmentFilter` | 200 `EnumerationResult<RunnerEnrollment>` |  | List enrollments, without their tokens. |
 | POST | `/api/v1/runner-enrollments` | tenantAdministrator | `RunnerEnrollmentRequest` | 201 `RunnerEnrollmentResponse` | `validationFailed`, `conflict` | Create a one-time enrollment token. |
+| POST | `/api/v1/runner-enrollments/redeem` | anonymous | `RunnerRedeemRequest` | 201 `RunnerRedeemResponse` | `validationFailed`, `tokenInvalid`, `versionMismatch`, `conflict` | Exchange a one-time token for the credential of a new runner. `waffle runner enroll` does this. |
 | POST | `/api/v1/runners/{id}/revoke` | tenantAdministrator |  | 200 `Runner` | `notFound`, `invalidState` | Revoke the credential of a runner. |
 
 ### History
@@ -409,7 +416,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 
 | Name | List | Values |
 |---|---|---|
-| `auditEventType` | closed | `loginSucceeded`, `loginFailed`, `loginLimited`, `loggedOut`, `passwordChanged`, `accessDenied`, `contentRead`, `settingsChanged`, `restartRequested`, `tenantCreated`, `tenantUpdated`, `tenantDeleted`, `userCreated`, `userUpdated`, `userDeleted`, `credentialCreated`, `credentialUpdated`, `credentialDeleted`, `secretCreated`, `secretUpdated`, `secretDeleted`, `subjectCreated`, `subjectUpdated`, `subjectDeleted`, `subjectTested`, `judgeCreated`, `judgeUpdated`, `judgeDeleted`, `profileCreated`, `profileUpdated`, `profileDeleted`, `suiteCreated`, `suiteUpdated`, `suiteDeleted`, `packCreated`, `packUpdated`, `packDeleted`, `baselineCreated`, `baselineUpdated`, `baselineDeleted`, `comparisonCreated`, `comparisonUpdated`, `comparisonDeleted`, `runCreated`, `runUpdated`, `runDeleted`, `runPinned`, `runUnpinned`, `runPaused`, `runResumed`, `runCancelled`, `importStarted`, `exportStarted`, `exportDownloaded`, `runnerEnrollmentCreated`, `runnerRevoked` |
+| `auditEventType` | closed | `loginSucceeded`, `loginFailed`, `loginLimited`, `loggedOut`, `passwordChanged`, `accessDenied`, `contentRead`, `settingsChanged`, `restartRequested`, `tenantCreated`, `tenantUpdated`, `tenantDeleted`, `userCreated`, `userUpdated`, `userDeleted`, `credentialCreated`, `credentialUpdated`, `credentialDeleted`, `secretCreated`, `secretUpdated`, `secretDeleted`, `subjectCreated`, `subjectUpdated`, `subjectDeleted`, `subjectTested`, `judgeCreated`, `judgeUpdated`, `judgeDeleted`, `profileCreated`, `profileUpdated`, `profileDeleted`, `suiteCreated`, `suiteUpdated`, `suiteDeleted`, `packCreated`, `packUpdated`, `packDeleted`, `baselineCreated`, `baselineUpdated`, `baselineDeleted`, `comparisonCreated`, `comparisonUpdated`, `comparisonDeleted`, `runCreated`, `runUpdated`, `runDeleted`, `runPinned`, `runUnpinned`, `runPaused`, `runResumed`, `runCancelled`, `importStarted`, `exportStarted`, `exportDownloaded`, `runnerEnrollmentCreated`, `runnerEnrolled`, `runnerRevoked` |
 | `auditResourceType` | closed | `session`, `settings`, `tenant`, `user`, `credential`, `secret`, `subject`, `judge`, `profile`, `suite`, `pack`, `baseline`, `comparison`, `run`, `report`, `payload`, `job`, `runner`, `runnerEnrollment` |
 | `errorClass` | closed | `unknown`, `timeout`, `firstOutputTimeout`, `idleTimeout`, `connection`, `httpStatus`, `malformedResponse`, `streamError`, `streamIncomplete`, `toolsUnsupported` |
 | `missingReason` | closed | `notRecorded`, `notApplicable`, `noResponse`, `notInResponse`, `endpointDidNotStream`, `notReportedByProvider`, `notReportedByHarness`, `notReportedByTransport`, `notMeasuredBySubject`, `connectionReused`, `noPrice`, `notAvailableOnPlatform`, `captureDisabled`, `captureLevel`, `notRetained`, `onRequest`, `dropped`, `redacted` |
@@ -418,7 +425,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `settingOrigin` | closed | `default`, `run`, `step`, `dimension`, `subDimension`, `template`, `probe`, `pack`, `task`, `request`, `drawn`, `server`, `report` |
 | `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `telemetryIncomplete` |
 | `planMessage` | closed | `noJudge`, `subjectJudgesItself`, `packTasksLeftOut`, `contentStorageFull` |
-| `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut` |
+| `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `recordsLost`, `performanceLeftOut`, `packTrialRepeats` |
 | `healthStatus` | closed | `healthy`, `ready`, `notReady`, `restarting` |
 | `healthCheck` | closed | `database`, `server` |
 | `healthResult` | closed | `ok`, `databaseUnavailable`, `shuttingDown` |
@@ -428,7 +435,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 - `settingOrigin`: `default` is Waffle's own value, `request` a setting sent with the run, `drawn` a seed the server drew, `server` a value the server's settings changed, and `report` a value of an imported report. The rest are scopes of a run profile. `originName` has the name that belongs to `dimension`, `subDimension`, `template`, `probe`, `pack` and `task`.
 - `reportMessage` codes come from the report. `docs/REPORT_FORMAT.md` lists their parameters. They appear in `Run.messages`, `RunPlanResponse.messages` and in run events of the kinds `limit` and `warning`.
 - `planMessage` codes are warnings of the server about a plan or a new run. `packTasksLeftOut` has the parameter `tasks`. The others have none.
-- `eventCode` codes appear in run events. `runResumedRepeating` has the parameter `trials`. `requestRetried` has `case`, `trial`, `attempt`, `maxRetries`, `errorClass` and `error`. `trialFailed` has `case`, `trial`, `errorClass` and `error`. `error` is left out when the run keeps no content.
+- `eventCode` codes appear in run events. `runResumedRepeating` has the parameter `trials`. `requestRetried` has `case`, `trial`, `attempt`, `maxRetries`, `errorClass` and `error`. `trialFailed` has `case`, `trial`, `errorClass` and `error`. `runnerState` has `state` and `error`, a note of the runner. `runnerRunEnded` has `outcome` and `error`. `packTrialRepeats` has `pack`, `task` and `error`. `error` is left out when the run keeps no content.
 - `healthResult` lists the values in the map `checks` of `HealthResponse`, whose names are in `healthCheck`.
 
 ## Records
@@ -1682,7 +1689,7 @@ Result of a connection test.
 |---|---|---|---|
 | `succeeded` | boolean | no | Whether the subject answered. |
 | `message` | string | no | What happened. |
-| `errorCode` | string | yes | Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid` or `runnerRequired`. |
+| `errorCode` | string | yes | Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, or a code of the runner protocol when a runner tested it. |
 | `servedModel` | string | yes | Model that answered. |
 | `reply` | string | yes | First 200 characters of the reply. |
 | `durationMs` | number | no | Duration. |
@@ -2142,6 +2149,30 @@ A one-time token, shown only here.
 |---|---|---|---|
 | `enrollment` | `RunnerEnrollment` | no | Enrollment. |
 | `token` | string | no | Token for `waffle runner enroll`. |
+
+### RunnerRedeemRequest
+
+What a runner says about itself when it enrolls.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `token` | string | yes | One-time token. Required. At most 512 characters. |
+| `name` | string | yes | Name the runner proposes. The name of the enrollment wins. At most 128 characters. |
+| `protocolVersion` | string | yes | Protocol version, `major.minor`. Required. At most 16 characters. |
+| `waffleVersion` | string | yes | Waffle version of the runner. At most 64 characters. |
+| `platform` | string | yes | Operating system. At most 256 characters. |
+| `architecture` | string | yes | Processor architecture. At most 32 characters. |
+| `labels` | string[] | yes | Labels, at most 64. Used when the enrollment has none. |
+
+### RunnerRedeemResponse
+
+The new runner. The credential is shown only here.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `runnerId` | string | no | Runner. |
+| `name` | string | no | Name of the runner. |
+| `credential` | string | no | Secret for the runner link. |
 
 ### RequestHistoryBucket
 

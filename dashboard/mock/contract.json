@@ -121,6 +121,7 @@
     "exportStarted",
     "exportDownloaded",
     "runnerEnrollmentCreated",
+    "runnerEnrolled",
     "runnerRevoked"
    ]
   },
@@ -296,7 +297,13 @@
     "pauseRequested",
     "requestRetried",
     "trialFailed",
-    "eventsLeftOut"
+    "eventsLeftOut",
+    "runnerStartsOver",
+    "runnerState",
+    "runnerRunEnded",
+    "recordsLost",
+    "performanceLeftOut",
+    "packTrialRepeats"
    ]
   },
   "healthStatus": {
@@ -5411,7 +5418,7 @@
      "name": "errorCode",
      "type": "string",
      "nullable": true,
-     "text": "Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid` or `runnerRequired`."
+     "text": "Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, or a code of the runner protocol when a runner tested it."
     },
     {
      "name": "servedModel",
@@ -6797,6 +6804,76 @@
      "type": "string",
      "nullable": false,
      "text": "Token for `waffle runner enroll`."
+    }
+   ]
+  },
+  "RunnerRedeemRequest": {
+   "about": "What a runner says about itself when it enrolls.",
+   "fields": [
+    {
+     "name": "token",
+     "type": "string",
+     "nullable": true,
+     "text": "One-time token. Required. At most 512 characters."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": true,
+     "text": "Name the runner proposes. The name of the enrollment wins. At most 128 characters."
+    },
+    {
+     "name": "protocolVersion",
+     "type": "string",
+     "nullable": true,
+     "text": "Protocol version, `major.minor`. Required. At most 16 characters."
+    },
+    {
+     "name": "waffleVersion",
+     "type": "string",
+     "nullable": true,
+     "text": "Waffle version of the runner. At most 64 characters."
+    },
+    {
+     "name": "platform",
+     "type": "string",
+     "nullable": true,
+     "text": "Operating system. At most 256 characters."
+    },
+    {
+     "name": "architecture",
+     "type": "string",
+     "nullable": true,
+     "text": "Processor architecture. At most 32 characters."
+    },
+    {
+     "name": "labels",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Labels, at most 64. Used when the enrollment has none."
+    }
+   ]
+  },
+  "RunnerRedeemResponse": {
+   "about": "The new runner. The credential is shown only here.",
+   "fields": [
+    {
+     "name": "runnerId",
+     "type": "string",
+     "nullable": false,
+     "text": "Runner."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Name of the runner."
+    },
+    {
+     "name": "credential",
+     "type": "string",
+     "nullable": false,
+     "text": "Secret for the runner link."
     }
    ]
   },
@@ -9675,6 +9752,21 @@
    "response": "RunnerEnrollmentResponse",
    "errors": [
     "validationFailed",
+    "conflict"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/runner-enrollments/redeem",
+   "role": "anonymous",
+   "request": "RunnerRedeemRequest",
+   "query": null,
+   "status": 201,
+   "response": "RunnerRedeemResponse",
+   "errors": [
+    "validationFailed",
+    "tokenInvalid",
+    "versionMismatch",
     "conflict"
    ]
   },

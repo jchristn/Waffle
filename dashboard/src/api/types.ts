@@ -1836,7 +1836,7 @@ export interface SubjectTestResponse {
   succeeded: boolean;
   /** What happened. */
   message: string;
-  /** Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid` or `runnerRequired`. */
+  /** Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, or a code of the runner protocol when a runner tested it. */
   errorCode: string | null;
   /** Model that answered. */
   servedModel: string | null;
@@ -2386,6 +2386,34 @@ export interface RunnerEnrollmentResponse {
   enrollment: RunnerEnrollment;
   /** Token for `waffle runner enroll`. */
   token: string;
+}
+
+/** What a runner says about itself when it enrolls. */
+export interface RunnerRedeemRequest {
+  /** One-time token. Required. At most 512 characters. */
+  token?: string | null;
+  /** Name the runner proposes. The name of the enrollment wins. At most 128 characters. */
+  name?: string | null;
+  /** Protocol version, `major.minor`. Required. At most 16 characters. */
+  protocolVersion?: string | null;
+  /** Waffle version of the runner. At most 64 characters. */
+  waffleVersion?: string | null;
+  /** Operating system. At most 256 characters. */
+  platform?: string | null;
+  /** Processor architecture. At most 32 characters. */
+  architecture?: string | null;
+  /** Labels, at most 64. Used when the enrollment has none. */
+  labels?: string[] | null;
+}
+
+/** The new runner. The credential is shown only here. */
+export interface RunnerRedeemResponse {
+  /** Runner. */
+  runnerId: string;
+  /** Name of the runner. */
+  name: string;
+  /** Secret for the runner link. */
+  credential: string;
 }
 
 /** Requests in one time bucket. */

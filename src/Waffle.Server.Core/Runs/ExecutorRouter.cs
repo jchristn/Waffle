@@ -7,6 +7,7 @@ namespace Waffle.Server.Core.Runs
     using System.Threading.Tasks;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runners;
     using Waffle.Server.Core.Settings;
 
     /// <summary>
@@ -76,7 +77,7 @@ namespace Waffle.Server.Core.Runs
         {
             Require.NotNull(work, nameof(work));
             List<RunExecutorOption> options = await OptionsAsync(work, token).ConfigureAwait(false);
-            RunExecutorOption? ret = options.FirstOrDefault(o => o.Eligible) ?? options.FirstOrDefault(o => o.Reason == OfflineReason);
+            RunExecutorOption? ret = options.FirstOrDefault(o => o.Eligible) ?? options.FirstOrDefault(o => o.Reason == RunnerRunExecutor.AtCapacityReason) ?? options.FirstOrDefault(o => o.Reason == OfflineReason);
             if (ret != null) return ret;
             string reason = options.LastOrDefault(o => o.Executor == "runner")?.Reason ?? (work.NeedsRunner ? "noRunner" : options.FirstOrDefault()?.Reason) ?? "noRunner";
             throw new ServerException(ErrorCodes.NoExecutor, "Nothing can do this run now (" + reason + ").").With("reason", reason);

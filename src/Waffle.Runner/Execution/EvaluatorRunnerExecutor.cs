@@ -62,7 +62,7 @@ namespace Waffle.Runner.Execution
                 // Read before anything runs, so that a changed pack ends the run at once, and from then on kept in memory.
                 List<TaskPack> packs = await LoadPacksAsync(context, token).ConfigureAwait(false);
                 if (RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Performance) && request.Profile != null && request.Profile.Steps.ContainsKey(RunStepEnum.Performance))
-                    WriteEvent(context, "notice", "This runner takes no performance measurements. That step of the profile was left out.");
+                    WriteEvent(context, "notice", RunnerEventCodes.PerformanceLeftOut, null, "This runner takes no performance measurements. That step of the profile was left out.");
                 RunnerJournalFiles journals = new RunnerJournalFiles(context.WorkFolder);
                 RunnerGatedLimiter limiter = new RunnerGatedLimiter(context.Gate, context.Limiter, context.Offer.RunId);
                 if (packs.Count < 1 || RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Behavior))
@@ -316,7 +316,21 @@ namespace Waffle.Runner.Execution
             }
         }
 
-        private static void WriteEvent(RunnerRunContext context, string type, string? message)
+        private static Dictionary<string, string> Values(TrialEvent e)
+        {
+            Dictionary<string, string> ret = new Dictionary<string, string>
+            {
+                { "case", e.CaseId },
+                { "trial", e.Trial.ToString(CultureInfo.InvariantCulture) },
+                { "errorClass", JsonNamingPolicy.CamelCase.ConvertName((e.Failure ?? SubjectFailureEnum.Unknown).ToString()) }
+            };
+            if (e.Attempt != null) ret["attempt"] = e.Attempt.Value.ToString(CultureInfo.InvariantCulture);
+            if (e.MaxRetries != null) ret["maxRetries"] = e.MaxRetries.Value.ToString(CultureInfo.InvariantCulture);
+            if (e.Error != null) ret["error"] = e.Error;
+            return ret;
+        }
+
+        private static void WriteEvent(RunnerRunContext context, string type, string code, Dictionary<string, string>? values, string? message)
         {
             if (context.Records == null || context.Limits.TelemetryLevel == RunnerTelemetryLevelEnum.Summary) return;
             using (MemoryStream stream = new MemoryStream())
@@ -326,6 +340,14 @@ namespace Waffle.Runner.Execution
                     json.WriteStartObject();
                     json.WriteString("event", type);
                     json.WriteString("message", message ?? "");
+                    json.WriteString("code", code);
+                    if (values != null)
+                    {
+                        json.WriteStartObject("parameters");
+                        // An error can quote a prompt or a reply.
+                        foreach (KeyValuePair<string, string> value in values) if (value.Key != "error" || context.Offer.CaptureContent) json.WriteString(value.Key, value.Value);
+                        json.WriteEndObject();
+                    }
                     json.WriteEndObject();
                 }
                 context.Records.Write("event", Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length), null);
@@ -406,7 +428,7 @@ namespace Waffle.Runner.Execution
                 string? key = WriteTrial(context, start, m.CaseId, m.Dimension, m.Trial, m.Result);
                 if (key != null) written[key] = true;
             };
-            evaluator.Events.Retry = e => WriteEvent(context, "retry", e.Message);
+            evaluator.Events.Retry = e => WriteEvent(context, "retry", RunnerEventCodes.RequestRetried, Values(e), e.Message);
             RunnerProgress progress = new RunnerProgress(p =>
             {
                 // The evaluator reports in the flow of the trial that just ended.
@@ -503,7 +525,7 @@ namespace Waffle.Runner.Execution
                         }
                         catch (IOException ex)
                         {
-                            WriteEvent(context, "notice", "A trial of " + r.Pack + "/" + r.Task + " is not in the journal and runs again after a restart: " + ex.Message);
+                            WriteEvent(context, "notice", RunnerEventCodes.PackTrialRepeats, new Dictionary<string, string> { { "pack", r.Pack }, { "task", r.Task }, { "error", ex.Message } }, "A trial of " + r.Pack + "/" + r.Task + " is not in the journal and runs again after a restart: " + ex.Message);
                         }
                         WritePackTrial(context, start, r);
                     })

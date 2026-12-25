@@ -19,7 +19,7 @@ namespace Test.Shared.Server.Docs
     internal sealed class StoryPlayer
     {
         private static readonly HttpClient _Http = new HttpClient();
-        private static readonly string[] _Hidden = new string[] { "sessionToken", "userToken", "secretKey", "userPassword", "newPassword", "modelKey" };
+        private static readonly string[] _Hidden = new string[] { "sessionToken", "userToken", "secretKey", "userPassword", "newPassword", "modelKey", "enrollmentToken", "runnerCredential" };
         private static int _Counter = 0;
         private readonly string _BaseUrl;
         private readonly Dictionary<string, string> _Hides = new Dictionary<string, string>();

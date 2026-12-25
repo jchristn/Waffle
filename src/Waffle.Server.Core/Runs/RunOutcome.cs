@@ -33,11 +33,12 @@ namespace Waffle.Server.Core.Runs
         /// </summary>
         /// <param name="state">State that is not in progress.</param>
         /// <param name="report">Report. Required for <c>completed</c> and <c>incomplete</c>.</param>
-        public RunOutcome(RunStateEnum state, EvaluationReport? report)
+        /// <param name="onlyPacks">Whether the run had only task packs, which have no report. Default false.</param>
+        public RunOutcome(RunStateEnum state, EvaluationReport? report, bool onlyPacks = false)
         {
             Require.Defined(state, nameof(state));
-            if (state != RunStateEnum.Paused && !IsEnd(state)) throw new System.ArgumentOutOfRangeException(nameof(state), "An outcome must be paused or ended.");
-            if (report == null && (state == RunStateEnum.Completed || state == RunStateEnum.Incomplete)) throw new System.ArgumentNullException(nameof(report));
+            if (state != RunStateEnum.Paused && state != RunStateEnum.WaitingForRunner && !IsEnd(state)) throw new System.ArgumentOutOfRangeException(nameof(state), "An outcome must be paused, waiting for a runner or ended.");
+            if (report == null && !onlyPacks && (state == RunStateEnum.Completed || state == RunStateEnum.Incomplete)) throw new System.ArgumentNullException(nameof(report));
             State = state;
             Report = report;
         }

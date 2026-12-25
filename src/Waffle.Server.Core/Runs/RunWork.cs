@@ -9,6 +9,7 @@ namespace Waffle.Server.Core.Runs
     public sealed class RunWork
     {
         private List<string> _RunnerLabels = new List<string>();
+        private List<string> _PackHashes = new List<string>();
         private string _Executor = "automatic";
 
         /// <summary>
@@ -30,6 +31,35 @@ namespace Waffle.Server.Core.Runs
         /// Whether packs run, which executes code.
         /// </summary>
         public bool HasPacks { get; set; } = false;
+
+        /// <summary>
+        /// Stored run, or null when it is only planned. A run that a runner has goes back to that runner.
+        /// </summary>
+        public Run? Run { get; set; }
+
+        /// <summary>
+        /// Whether a profile was sent. Default false.
+        /// </summary>
+        public bool HasProfile { get; set; } = false;
+
+        /// <summary>
+        /// Whether the run has suites of its own. Default false.
+        /// </summary>
+        public bool HasSuites { get; set; } = false;
+
+        /// <summary>
+        /// Why no runner can do the work, or null.
+        /// </summary>
+        public string? RunnerBlocker { get; set; }
+
+        /// <summary>
+        /// Content hashes of the packs, as runners know them. Default empty, never null.
+        /// </summary>
+        public List<string> PackHashes
+        {
+            get { return _PackHashes; }
+            set { _PackHashes = value ?? new List<string>(); }
+        }
 
         /// <summary>
         /// <c>automatic</c>, <c>server</c> or <c>runner</c>. Default <c>automatic</c>.

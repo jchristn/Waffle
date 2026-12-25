@@ -33,6 +33,9 @@ namespace Test.Shared.Server
                     ret.Add(McpToolTests.Suite(kind));
                     ret.Add(McpApiTests.Suite(kind));
                     ret.Add(TraceApiTests.Suite(kind));
+                    ret.Add(RunnerApiTests.Suite(kind));
+                    ret.Add(RunnerLinkApiTests.Suite(kind));
+                    ret.Add(RunnerRunApiTests.Suite(kind));
                 }
                 return ret;
             }

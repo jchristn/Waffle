@@ -26,11 +26,12 @@ namespace Waffle.Server.Core.Results
             List<TaskResult> ret = new List<TaskResult>();
             foreach (PackResult pack in packs.Packs)
             {
+                // Packs count trials from 0, the server from 1.
                 foreach (Waffle.Packs.TaskResult trial in pack.Tasks.SelectMany(t => t.Trials))
                 {
                     ret.Add(new TaskResult
                     {
-                        TenantId = run.TenantId, RunId = run.Id, PackId = ids?.GetValueOrDefault(pack.ContentHash), PackName = Name(pack.Name.Length > 0 ? pack.Name : pack.Id), PackHash = String.IsNullOrWhiteSpace(pack.ContentHash) ? null : pack.ContentHash, Task = Name(trial.Task), TrialNumber = trial.Trial,
+                        TenantId = run.TenantId, RunId = run.Id, PackId = ids?.GetValueOrDefault(pack.ContentHash), PackName = Name(pack.Name.Length > 0 ? pack.Name : pack.Id), PackHash = String.IsNullOrWhiteSpace(pack.ContentHash) ? null : Cut(pack.ContentHash, 128), Task = Name(trial.Task), TrialNumber = Math.Min(trial.Trial, Int32.MaxValue - 1) + 1,
                         Outcome = ServerJson.EnumText(trial.Outcome), Score = trial.Score, Reason = run.CaptureContent && trial.Reason.Length > 0 ? Cut(trial.Reason, 2000) : null, DurationMs = trial.SubjectMs + trial.GradingMs,
                         Mutants = TaskMutant.From(trial.Mutants, run.CaptureContent)
                     });

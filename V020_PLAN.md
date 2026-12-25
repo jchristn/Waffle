@@ -975,7 +975,10 @@ Exit: Newman completes the "Start here" flow, and an MCP client plans, starts an
 ### Phase 6: runner
 
 - [x] Protocol, enrollment, policy, spool, leases and reconnect, tested with a fake server.
-- [ ] The same against the real server.
+- [x] The same against the real server: enrollment, link, leases, reconnect, delivery without duplicates, packs and profiles. The events of a runner have the same codes as those of the server.
+- [ ] Show the trace of a runner's run while it runs. Today the trace appears when the run ends; events and progress are live.
+- [ ] Limit the attempts to redeem an enrollment token.
+- [ ] End-to-end tests of a pack run with a disconnect, and of a harness with a pack.
 - [x] API, harness and command execution.
 - [x] Pack execution, run profiles, and resuming a run after the runner restarts.
 - [x] Telemetry from runs and packs on a runner. Every record that starts also ends, checked in the runner's tests.

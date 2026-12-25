@@ -41,6 +41,8 @@ namespace Waffle.Server.Core.Errors
         public const string Pinned = "pinned";
         public const string IdempotencyMismatch = "idempotencyMismatch";
         public const string SettingOverridden = "settingOverridden";
+        public const string TokenInvalid = "tokenInvalid";
+        public const string VersionMismatch = "versionMismatch";
         public const string NoExecutor = "noExecutor";
         public const string ContentExpired = "contentExpired";
 #pragma warning restore CS1591
@@ -56,7 +58,7 @@ namespace Waffle.Server.Core.Errors
             { AccessDenied, 403 }, { RoleTooHigh, 403 }, { ContentForbidden, 403 }, { RouteNotFound, 404 },
             { TenantNotFound, 404 }, { NotFound, 404 }, { TenantRequired, 409 }, { Conflict, 409 }, { Protected, 409 },
             { BuiltIn, 409 }, { InUse, 409 }, { InvalidState, 409 }, { Pinned, 409 }, { IdempotencyMismatch, 409 },
-            { SettingOverridden, 409 }, { NoExecutor, 409 }, { ContentExpired, 410 }, { TooLarge, 413 },
+            { SettingOverridden, 409 }, { TokenInvalid, 400 }, { VersionMismatch, 400 }, { NoExecutor, 409 }, { ContentExpired, 410 }, { TooLarge, 413 },
             { TooManyAttempts, 429 }, { InternalError, 500 }, { EndpointFailed, 502 }, { DatabaseUnavailable, 503 },
             { ShuttingDown, 503 }
         };

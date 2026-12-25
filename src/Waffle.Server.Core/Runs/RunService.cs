@@ -20,6 +20,7 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Results;
     using Waffle.Server.Core.Security;
+    using Waffle.Server.Core.Runners;
     using Waffle.Server.Core.Services;
     using Waffle.Server.Core.Settings;
     using Waffle.Subjects;
@@ -36,6 +37,7 @@ namespace Waffle.Server.Core.Runs
         private readonly ReportStore _Reports;
         private readonly ExecutorRouter _Router;
         private readonly RunScheduler _Scheduler;
+        private readonly RunnerLeaseStore _Leases;
         private readonly ServerSettings _Settings;
         private readonly AuditService _Audit;
         private readonly EventHub _Events;
@@ -51,10 +53,11 @@ namespace Waffle.Server.Core.Runs
         /// <param name="reports">Report store.</param>
         /// <param name="router">Executor router.</param>
         /// <param name="scheduler">Scheduler.</param>
+        /// <param name="leases">Leases of runners.</param>
         /// <param name="settings">Settings.</param>
         /// <param name="audit">Audit log.</param>
         /// <param name="events">Events.</param>
-        public RunService(IDatabase database, SubjectService subjects, CatalogService catalog, ProfileService profiles, ReportStore reports, ExecutorRouter router, RunScheduler scheduler, ServerSettings settings, AuditService audit, EventHub events)
+        public RunService(IDatabase database, SubjectService subjects, CatalogService catalog, ProfileService profiles, ReportStore reports, ExecutorRouter router, RunScheduler scheduler, RunnerLeaseStore leases, ServerSettings settings, AuditService audit, EventHub events)
         {
             _Database = Require.NotNull(database, nameof(database));
             _Subjects = Require.NotNull(subjects, nameof(subjects));
@@ -63,6 +66,7 @@ namespace Waffle.Server.Core.Runs
             _Reports = Require.NotNull(reports, nameof(reports));
             _Router = Require.NotNull(router, nameof(router));
             _Scheduler = Require.NotNull(scheduler, nameof(scheduler));
+            _Leases = Require.NotNull(leases, nameof(leases));
             _Settings = Require.NotNull(settings, nameof(settings));
             _Audit = Require.NotNull(audit, nameof(audit));
             _Events = Require.NotNull(events, nameof(events));
@@ -277,6 +281,7 @@ namespace Waffle.Server.Core.Runs
             if (!RunStates.Resumable.Contains(run.State)) throw Wrong(run, "Only a paused, incomplete, failed or cancelled run can be continued.");
             if (run.ContentExpiredUtc != null) throw Wrong(run, "Retention deleted the journal of this run, so continuing would repeat all of it. Start a new run instead.");
             int repeat = run.IncompleteReason == null ? 0 : ServerRunExecutor.TrialsToRepeat(await RunJournalStore.ReadAsync(_Database, run, token).ConfigureAwait(false));
+            if (run.State != RunStateEnum.Paused) await _Leases.RestartAsync(run, token).ConfigureAwait(false);
             RunExecutorOption option = await _Router.ChooseAsync(await _Scheduler.WorkAsync(run, token).ConfigureAwait(false), token).ConfigureAwait(false);
             if (await _Database.Runs.TransitionAsync(id, RunStates.Resumable, Start(option), false, token).ConfigureAwait(false) == null) throw Wrong(await ReadAsync(caller, id, token).ConfigureAwait(false), "The run is already on its way.");
             Run ret = await ChangedAsync(caller, id, "runResumed", "run.stateChanged", token, repeat > 0 ? "repeats " + repeat + " errored trials" : null).ConfigureAwait(false);
@@ -385,6 +390,8 @@ namespace Waffle.Server.Core.Runs
                 Pack pack = await _Catalog.ReadPackAsync(inTenant, id, token).ConfigureAwait(false);
                 packs.Add(pack.Valid ? pack : throw ServerException.Invalid("packIds", "invalid", "The pack " + pack.Name + " did not pass validation."));
             }
+            List<string> hashes = new List<string>();
+            foreach (Pack pack in packs) hashes.Add(await _Catalog.RunnerHashAsync(pack, token).ConfigureAwait(false));
             RunProfile? profile = await _Profiles.FindAsync(inTenant, Input.Text(request.ProfileId, "profileId", false), request.Profile, token).ConfigureAwait(false);
             RunSettings? settings = ProfileService.ParseSettings(request.Settings);
             if (settings?.Judge != null) throw ServerException.Invalid("settings", "invalid", "Send the judge of a run as `judgeId`.");
@@ -394,7 +401,7 @@ namespace Waffle.Server.Core.Runs
             List<string> selection = Input.Texts(request.Selection, new List<string>(), "selection", 500);
             if (selection.Count < 1) selection = profile?.Selection?.ToList() ?? new List<string>();
             if (selection.Count < 1) selection.Add("all");
-            RunWork work = new RunWork(caller.WriteTenantId) { Subject = subject, JudgeSubject = named.Values.Select(n => n.Subject).FirstOrDefault(n => n.RunnerOnly) ?? judgeSubject, HasPacks = packs.Count > 0, Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
+            RunWork work = new RunWork(caller.WriteTenantId) { Subject = subject, JudgeSubject = named.Values.Select(n => n.Subject).FirstOrDefault(n => n.RunnerOnly) ?? judgeSubject, HasPacks = packs.Count > 0, PackHashes = hashes, HasProfile = profile != null, HasSuites = request.SuiteIds?.Count > 0, RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count), Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
             Input.Map(request.Labels, new Dictionary<string, string>(), "labels", 256);
             return new RunDraft(request, subject, work)
             {

@@ -108,7 +108,9 @@ namespace Test.Shared.Core
         private static MethodBase? Close(MethodBase method)
         {
             if (!method.ContainsGenericParameters) return method;
-            foreach (Type candidate in new Type[] { typeof(object), typeof(string), typeof(DayOfWeek), typeof(int) }.Concat(method.DeclaringType!.Assembly.GetTypes().Where(t => t.IsClass && !t.IsAbstract && !t.ContainsGenericParameters)))
+            // A constraint can name a type of another assembly, whose subclasses are there too.
+            IEnumerable<Assembly> assemblies = method.GetGenericArguments().SelectMany(g => g.GetGenericParameterConstraints()).Select(c => c.Assembly).Prepend(method.DeclaringType!.Assembly).Distinct();
+            foreach (Type candidate in new Type[] { typeof(object), typeof(string), typeof(DayOfWeek), typeof(int) }.Concat(assemblies.SelectMany(a => a.GetTypes()).Where(t => t.IsClass && !t.IsAbstract && !t.ContainsGenericParameters)))
             {
                 try
                 {

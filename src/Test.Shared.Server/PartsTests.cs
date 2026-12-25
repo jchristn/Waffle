@@ -43,7 +43,8 @@ namespace Test.Shared.Server
                 ServerSuites.Case(_Suite, "Hub", "The event hub keeps order and tells a slow client that it lost events", Hub),
                 ServerSuites.Case(_Suite, "Router", "The router prefers what can start now and gives reasons", RouterAsync),
                 ServerSuites.Case(_Suite, "PausingLimiter", "A run is held back by a pause with a lease for each request and with one for the whole run", ct => HostTelemetryTests.PausedRunAsync((gate, shared) => new PausingLimiter(gate, shared), ct)),
-                ServerSuites.Case(_Suite, "Outcome", "An outcome must be an end or a pause, with a report when results are claimed", Outcome)
+                ServerSuites.Case(_Suite, "Outcome", "An outcome must be an end or a pause, with a report when results are claimed", Outcome),
+                ServerSuites.Case(_Suite, "PackRows", "Results of packs become rows that count trials from 1, with bounded texts", Rows)
             });
         }
 
@@ -169,6 +170,22 @@ namespace Test.Shared.Server
             foreach (RunStateEnum bad in new RunStateEnum[] { RunStateEnum.Queued, RunStateEnum.Running, RunStateEnum.Pausing, RunStateEnum.Cancelling }) CoreAssert.Throws<ArgumentOutOfRangeException>(() => new RunOutcome(bad, null), "outcome " + bad);
             CoreAssert.Throws<ArgumentNullException>(() => new RunOutcome(RunStateEnum.Completed, null), "completed without a report");
             CoreAssert.Equal(RunStateEnum.Paused, new RunOutcome(RunStateEnum.Paused, null).State, "paused");
+            return Task.CompletedTask;
+        }
+
+        private static Task Rows(CancellationToken ct)
+        {
+            Waffle.Packs.PackEvaluation packs = new Waffle.Packs.PackEvaluation();
+            Waffle.Packs.PackTaskSummary task = new Waffle.Packs.PackTaskSummary { Task = "t" };
+            foreach (int trial in new int[] { 0, 1, Int32.MaxValue }) task.Trials.Add(new Waffle.Packs.TaskResult { Task = "t", Trial = trial, Reason = new string('r', 3000), SubjectMs = 2, GradingMs = 3 });
+            packs.Packs.Add(new Waffle.Packs.PackResult { Id = "p", ContentHash = "sha256:" + new string('a', 500), Tasks = new List<Waffle.Packs.PackTaskSummary> { task } });
+            Run run = new Run { TenantId = "ten_a", CaptureContent = true };
+            Dictionary<string, string> ids = new Dictionary<string, string> { { packs.Packs[0].ContentHash, "pck_1" } };
+            List<TaskResult> rows = Waffle.Server.Core.Results.PackRows.From(run, packs, ids);
+            CoreAssert.Equal("1,2," + Int32.MaxValue, String.Join(",", rows.Select(r => r.TrialNumber)), "trials");
+            CoreAssert.True(rows.All(r => r.PackId == "pck_1" && r.PackName == "p" && r.PackHash!.Length == 128 && r.Reason!.Length == 2000 && r.DurationMs == 5), "values");
+            run.CaptureContent = false;
+            CoreAssert.True(Waffle.Server.Core.Results.PackRows.From(run, packs).All(r => r.Reason == null && r.PackId == null), "without content and without known packs");
             return Task.CompletedTask;
         }
     }
