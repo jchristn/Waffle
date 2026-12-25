@@ -37,7 +37,7 @@
         "name": "level",
         "label": "Level",
         "type": "custom",
-        "query": "Debug,Info,Warn,Error,Fatal",
+        "query": "Debug,Information,Warning,Error,Critical",
         "options": [],
         "includeAll": true,
         "multi": true,
@@ -304,7 +304,7 @@
     {
       "type": "timeseries",
       "title": "Warnings and errors by part",
-      "description": "Lines at Warn, Error or Fatal.",
+      "description": "Lines of the levels Warning, Error and Critical.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -322,7 +322,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (component) (count_over_time({service_name=\"waffle-server\"} | component=~\"$component\" | severity_text=~\"Warn|Error|Fatal\" [$__auto]))",
+          "expr": "sum by (component) (count_over_time({service_name=\"waffle-server\"} | component=~\"$component\" | severity_text=~\"Warning|Error|Critical\" [$__auto]))",
           "legendFormat": "{{component}}",
           "queryType": "range"
         }

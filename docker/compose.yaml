@@ -29,6 +29,8 @@ services:
       WAFFLE_DATABASE_NAME: waffle
       WAFFLE_DATABASE_USERNAME: waffle
       WAFFLE_DATABASE_PASSWORD: ${WAFFLE_DATABASE_PASSWORD:-}
+      # Telemetry is sent again when the collector is away for a moment, as while the stack starts.
+      OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: in_memory
     volumes:
       - server-data:/app/data
       - ./waffle:/app/factory:ro
@@ -55,6 +57,7 @@ services:
     environment:
       WAFFLE_SERVER_URL: http://server:8840
       WAFFLE_GRAFANA_URL: http://127.0.0.1:${WAFFLE_GRAFANA_PORT:-8842}
+      WAFFLE_GRAFANA_SIGN_IN: ${WAFFLE_GRAFANA_SIGN_IN:-}
       WAFFLE_PROMETHEUS_URL: http://127.0.0.1:${WAFFLE_PROMETHEUS_PORT:-8843}
       WAFFLE_TEMPO_URL: http://127.0.0.1:${WAFFLE_TEMPO_PORT:-8844}/status
       WAFFLE_LOKI_URL: http://127.0.0.1:${WAFFLE_LOKI_PORT:-8845}/services

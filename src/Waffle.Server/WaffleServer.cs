@@ -70,6 +70,14 @@ namespace Waffle.Server
         }
 
         /// <summary>
+        /// Collected metrics, or null before the start.
+        /// </summary>
+        internal MetricsCollector? Metrics
+        {
+            get { return _Telemetry?.Metrics; }
+        }
+
+        /// <summary>
         /// Instantiate. Nothing starts yet.
         /// </summary>
         /// <param name="settings">Settings.</param>

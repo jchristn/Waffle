@@ -13,14 +13,15 @@ processors:
     traces:
       span:
         - IsMatch(attributes["url.path"], "^/(health|ready|metrics)$")
-  batch: { timeout: 2s, send_batch_size: 2048, send_batch_max_size: 4096 }
 
 exporters:
-  otlp/tempo:
+  otlp_grpc/tempo:
     endpoint: tempo:4317
     tls: { insecure: true }
-  otlphttp/loki:
+    sending_queue: { batch: { flush_timeout: 2s, sizer: items, min_size: 1000, max_size: 4000 } }
+  otlp_http/loki:
     endpoint: http://loki:3100/otlp
+    sending_queue: { batch: { flush_timeout: 2s, sizer: items, min_size: 1000, max_size: 4000 } }
 
 service:
   telemetry:
@@ -29,9 +30,9 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, filter/probes, batch]
-      exporters: [otlp/tempo]
+      processors: [memory_limiter, filter/probes]
+      exporters: [otlp_grpc/tempo]
     logs:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [otlphttp/loki]
+      processors: [memory_limiter]
+      exporters: [otlp_http/loki]
