@@ -76,14 +76,14 @@ namespace Waffle.Generators.Review
                     new ReviewDefect("reversed-age", "The comparison is reversed: a fresh entry is loaded again and an expired one is returned.",
                         "reversed", "inverted", "backwards", "wrong way", "expired", "stale", "fresh", "older than", "too old", "opposite").Edit("fresh", "        if entry is not None and now - entry[0] > $ttl$:"),
                     new ReviewDefect("never-stored", "The loaded value is never stored, so every call loads it again.",
-                        "never stored", "not stored", "never saved", "not saved", "never cached", "not cached", "does not store", "doesn't store", "nothing is stored", "never written", "never put", "every call", "always load").Edit("store", ""),
+                        "never stored", "not stored", "never saved", "not saved", "never cached", "not cached", "does not store", "doesn't store", "nothing is stored", "never written", "never put", "every call", "always load", "isn't cached", "isn't stored", "isn't saved", "is not put", "doesn't cache", "does not cache", "store the", "every time", "each time", "each call").Edit("store", ""),
                     new ReviewDefect("swapped-entry", "The entry is stored as (value, now), but it is read as (stored, value): the time and the value are swapped.",
-                        "swap", "reversed order", "wrong order", "order of the tuple", "(value, now)", "(now, value)", "entry[0]", "tuple").Edit("store", "        self._entries[key] = (value, now)").Near("fresh")))
+                        "swap", "reversed order", "wrong order", "order of the tuple", "(value, now)", "(now, value)", "entry[0]", "tuple", "mixed up", "wrong way", "order is wrong", "incorrect order", "inverted").Edit("store", "        self._entries[key] = (value, now)").Near("fresh")))
                 .In(new ReviewSnippet(ReviewLanguageEnum.TypeScript, "src/$nouns$/cache.ts", "$fn$(key, load)", _TypeScript,
                     new ReviewDefect("reversed-age", "The comparison is reversed: a fresh entry is loaded again and an expired one is returned.",
                         "reversed", "inverted", "backwards", "wrong way", "expired", "stale", "fresh", "older than", "too old", "opposite").Edit("fresh", "    if (entry !== undefined && now - entry.stored > $ttl$) {"),
                     new ReviewDefect("never-stored", "The loaded value is never stored, so every call loads it again.",
-                        "never stored", "not stored", "never saved", "not saved", "never cached", "not cached", "does not store", "doesn't store", "nothing is stored", "never written", "never put", "every call", "always load").Edit("store", "").Near("load"),
+                        "never stored", "not stored", "never saved", "not saved", "never cached", "not cached", "does not store", "doesn't store", "nothing is stored", "never written", "never put", "every call", "always load", "isn't cached", "isn't stored", "isn't saved", "is not put", "doesn't cache", "does not cache", "store the", "every time", "each time", "each call").Edit("store", "").Near("load"),
                     new ReviewDefect("wrong-key", "The entry is stored under the fixed text \"key\" instead of the key, so entries overwrite each other and a lookup never finds its own.",
                         "\"key\"", "'key'", "literal", "fixed text", "same key", "wrong key", "string key", "constant key").Edit("store", "    this.entries.set(\"key\", { stored: now, value });")));
         }

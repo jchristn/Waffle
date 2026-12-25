@@ -127,7 +127,7 @@
       "type": "object",
       "required": [ "id", "keywords" ],
       "additionalProperties": false,
-      "properties": { "id": { "type": "string" }, "keywords": { "type": "array", "items": { "type": "string" }, "minItems": 1 }, "locations": { "type": "array", "items": { "$ref": "#/$defs/seededLocation" } } }
+      "properties": { "id": { "type": "string" }, "keywords": { "type": "array", "items": { "type": "string" }, "minItems": 1 }, "locations": { "type": "array", "items": { "$ref": "#/$defs/seededLocation" } }, "placeKeywords": { "type": "array", "items": { "type": "string" } } }
     },
     "seededLocation": {
       "type": "object",

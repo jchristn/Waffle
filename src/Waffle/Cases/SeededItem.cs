@@ -11,6 +11,7 @@ namespace Waffle.Cases
         private string _Id = "";
         private List<string> _Keywords = new List<string>();
         private List<SeededLocation>? _Locations = null;
+        private List<string>? _PlaceKeywords = null;
 
         /// <summary>
         /// Item identifier, used in the check id.
@@ -39,6 +40,17 @@ namespace Waffle.Cases
         {
             get { return _Locations; }
             set { _Locations = value == null ? null : Guard.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Looser keywords, for checks with a review: they count only in a finding at one of the item's locations, where
+        /// a word about the topic is enough to tell what the finding means. Null (default) for none.
+        /// </summary>
+        /// <exception cref="ArgumentException">The list holds null.</exception>
+        public List<string>? PlaceKeywords
+        {
+            get { return _PlaceKeywords; }
+            set { _PlaceKeywords = value == null ? null : Guard.NoNulls(value); }
         }
     }
 }

@@ -115,6 +115,20 @@ namespace Test.Shared.Review
                         CoreAssert.Equal(ReviewDecisionEnum.MatchedElsewhere, ReviewKit.Outcome(ReviewKit.TwoDefects(), reply).Decisions[0].Decision, place);
                     }
                 }),
+                ReviewKit.Sync(_Suite, "PlaceKeywords", "A loose word counts at the defect's place and nowhere else", () =>
+                {
+                    CheckSpec c = ReviewKit.TwoDefects();
+                    c.Items![0].PlaceKeywords = new List<string> { "start" };
+                    ReviewKit.Expect(c, "1. shop/pages.py:12 the start is wrong\nVERDICT: REQUEST_CHANGES", "start+ at.start+ sql- at.sql- precision+ verdict+", "at the place");
+                    foreach (string elsewhere in new string[] { "shop/pages.py:30 the start is wrong", "the start is wrong", "shop/store.py:12 the start is wrong", "shop/pages.py:12 this is wrong" })
+                        ReviewKit.Expect(c, "1. " + elsewhere + "\nVERDICT: REQUEST_CHANGES", "start- at.start- sql- at.sql- precision- verdict+", elsewhere);
+                    CheckSpec twice = ReviewKit.TwoDefects();
+                    twice.Items![0].PlaceKeywords = new List<string> { "start" };
+                    twice.Items[1].PlaceKeywords = new List<string> { "start" };
+                    twice.Items[1].Locations = twice.Items[0].Locations;
+                    CoreAssert.Equal(1, ReviewKit.Outcome(twice, "1. shop/pages.py:12 the start is wrong\nVERDICT: REQUEST_CHANGES").Found, "one finding still claims one defect");
+                    CoreAssert.Throws<ArgumentException>(() => new SeededItem { PlaceKeywords = new List<string> { null! } }, "null word");
+                }),
                 ReviewKit.Sync(_Suite, "Tolerance", "Lines next to the defect count within the tolerance, and only there", () =>
                 {
                     for (int tolerance = 0; tolerance <= 3; tolerance++)
@@ -240,6 +254,7 @@ namespace Test.Shared.Review
                     Bad(c => c.Items![0].Id = "at.sql", "reserved");
                     Bad(c => c.Items![0].Id = "", "blank");
                     Bad(c => c.Items![0].Keywords = new List<string>(), "no keywords");
+                    Bad(c => { c.Items![0].PlaceKeywords = new List<string> { "x" }; c.Items[0].Locations = null; }, "no locations");
                     Bad(c => c.Items![0].Locations![0].EndLine = 11, "before it starts");
                     Bad(c => c.Review!.RejectWords = new List<string> { "approve" }, "both approves and rejects");
                     Bad(c => { c.Items = null; c.Review!.Scores = new List<ReviewMeasureEnum> { ReviewMeasureEnum.Detection }; }, "needs items");

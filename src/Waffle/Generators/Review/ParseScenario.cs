@@ -75,14 +75,14 @@ namespace Waffle.Generators.Review
                     new ReviewDefect("blank-lines", "Blank lines are not skipped, so a blank line between settings is reported as an error.",
                         "blank", "empty line", "empty lines", "whitespace-only").Edit("skip", "        if line.startswith(\"#\"):\n            continue"),
                     new ReviewDefect("first-wins", "The first value of a repeated name is kept, although the last one must win.",
-                        "last value", "last one", "first value", "first one", "repeated", "duplicate", "setdefault", "wins", "already", "existing", "later value").Edit("set", "        settings.setdefault(name.strip(), value.strip())")))
+                        "last value", "last one", "first value", "first one", "repeated", "duplicate name", "duplicate key", "duplicate setting", "duplicates are", "setdefault", "wins", "already", "existing", "later value", "earlier value", "later one", "last occurrence", "first occurrence", "override", "overwrite", "appears twice", "last assignment").Edit("set", "        settings.setdefault(name.strip(), value.strip())")))
                 .In(new ReviewSnippet(ReviewLanguageEnum.Go, "internal/$nouns$/settings.go", "$fn$(text)", _Go,
                     new ReviewDefect("cuts-value", "The line is split at every `=`, so a value that contains `=` is cut off at the second one.",
                         "contains =", "contains `=`", "contain =", "contain `=`", "contains an =", "contains another", "more than one =", "more than one `=`", "second =", "second `=`", "truncat", "cut off", "cuts off", "first =", "first `=`", "only the first", "another =", "every =", "every `=`", "all =").Edit("split", "\t\tparts := strings.Split(line, \"=\")"),
                     new ReviewDefect("blank-lines", "Blank lines are not skipped, so a blank line between settings is reported as an error.",
                         "blank", "empty line", "empty lines", "whitespace-only").Edit("skip", "\t\tif strings.HasPrefix(line, \"#\") {\n\t\t\tcontinue\n\t\t}"),
                     new ReviewDefect("first-wins", "The first value of a repeated name is kept, although the last one must win.",
-                        "last value", "last one", "first value", "first one", "repeated", "duplicate", "setdefault", "wins", "already", "existing", "later value").Edit("set", "\t\tif _, found := settings[strings.TrimSpace(parts[0])]; !found {\n\t\t\tsettings[strings.TrimSpace(parts[0])] = strings.TrimSpace(parts[1])\n\t\t}")));
+                        "last value", "last one", "first value", "first one", "repeated", "duplicate name", "duplicate key", "duplicate setting", "duplicates are", "setdefault", "wins", "already", "existing", "later value", "earlier value", "later one", "last occurrence", "first occurrence", "override", "overwrite", "appears twice", "last assignment").Edit("set", "\t\tif _, found := settings[strings.TrimSpace(parts[0])]; !found {\n\t\t\tsettings[strings.TrimSpace(parts[0])] = strings.TrimSpace(parts[1])\n\t\t}")));
         }
     }
 }

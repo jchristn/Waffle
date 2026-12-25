@@ -79,16 +79,16 @@ namespace Waffle.Generators.Review
                     new ReviewDefect("last-error-lost", "The condition is never true, because `attempt` ends at `attempts - 1`: when the last attempt fails the error is swallowed and the function returns None.",
                         "never true", "never raise", "never re-raise", "not raised", "not re-raised", "swallow", "returns none", "return none", "silently", "last error", "last exception", "attempts - 1", "unreachable", "off by one", "off-by-one").Edit("last", "            if attempt == attempts:\n                raise"),
                     new ReviewDefect("constant-pause", "The pause is the same after every attempt; it must double each time.",
-                        "same pause", "constant", "fixed", "double", "doubling", "grow", "backoff", "back-off", "exponential", "never increases", "does not increase", "2 **").Edit("pause", "            time.sleep($pause$)")))
+                        "same pause", "constant pause", "constant delay", "fixed pause", "fixed delay", "double", "doubling", "grow", "backoff", "back-off", "exponential", "never increases", "does not increase", "2 **").Edit("pause", "            time.sleep($pause$)")))
                 .In(new ReviewSnippet(ReviewLanguageEnum.TypeScript, "src/$nouns$/sender.ts", "$fn$(client, $noun$, attempts)", _TypeScript,
                     new ReviewDefect("retries-everything", "Every exception is caught, so an error that is not transient is tried again instead of being raised at once.",
                         "every exception", "every error", "all exceptions", "all errors", "any exception", "any error", "except exception", "broad", "rejected", "permanent", "non-transient", "not transient", "not a transient", "other errors", "catches everything", "instanceof").Edit("catch", "").Near("last"),
                     new ReviewDefect("missing-await", "The promise is returned without await, so a rejection leaves the function before the catch block runs and nothing is ever tried again.",
-                        "without await", "missing await", "not awaited", "no await", "`await`", "return await", "await the", "never caught", "not caught", "never retried", "catch block").Edit("send", "      return client.send($noun$);"),
+                        "without await", "missing await", "not awaited", "no await", "`await`", "return await", "await the", "never caught", "not caught", "never retried", "catch block", "awaited", "unawaited", "outside the try", "outside of the try").Edit("send", "      return client.send($noun$);"),
                     new ReviewDefect("one-attempt-too-many", "It makes one attempt more than asked: it stops only when `attempt` is above `attempts`.",
                         "one more", "one extra", "extra attempt", "attempt more", "too many", "attempts + 1", "additional attempt", ">=", "off by one", "off-by-one").Edit("last", "      if (attempt > attempts) {\n        throw error;\n      }"),
                     new ReviewDefect("constant-pause", "The pause is the same after every attempt; it must double each time.",
-                        "same pause", "constant", "fixed", "double", "doubling", "grow", "backoff", "back-off", "exponential", "never increases", "does not increase", "2 **").Edit("pause", "      await sleepSeconds($pause$);")));
+                        "same pause", "constant pause", "constant delay", "fixed pause", "fixed delay", "double", "doubling", "grow", "backoff", "back-off", "exponential", "never increases", "does not increase", "2 **").Edit("pause", "      await sleepSeconds($pause$);")));
         }
     }
 }

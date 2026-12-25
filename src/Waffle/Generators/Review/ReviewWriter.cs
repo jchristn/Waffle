@@ -59,12 +59,12 @@ namespace Waffle.Generators.Review
             if (json)
             {
                 sb.Append("Reply with one JSON object and nothing else:\n\n{\"verdict\": \"").Append(approve).Append("\" or \"").Append(reject)
-                    .Append("\", \"findings\": [{\"file\": \"path of the file\", \"line\": first line, \"endLine\": last line, \"issue\": \"what is wrong and what it causes\"}]}\n\n")
+                    .Append("\", \"findings\": [{\"file\": \"path of the file\", \"line\": first line, \"endLine\": last line, \"issue\": \"what is wrong, what it causes and how to fix it\"}]}\n\n")
                     .Append("Without defects the verdict is ").Append(approve).Append(" and findings is an empty list. Otherwise the verdict is ").Append(reject).Append('.');
             }
             else
             {
-                sb.Append("Reply with a numbered list, one defect per item. Start each item with the place, as `path:line` or `path:first-last`, then say what is wrong and what it causes. Without defects write \"No defects.\" instead of the list.\n\n")
+                sb.Append("Reply with a numbered list, one defect per item. Start each item with the place, as `path:line` or `path:first-last`, then say what is wrong, what it causes and how to fix it. Without defects write \"No defects.\" instead of the list.\n\n")
                     .Append("End with a line of the form VERDICT: <word>, where the word is ").Append(approve).Append(" for a change without defects and ").Append(reject).Append(" for one with defects.");
             }
             return sb.ToString();

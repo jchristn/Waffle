@@ -29,7 +29,7 @@ namespace Waffle.Generators.Review
 
         private static readonly string[] _Inventions = new string[]
         {
-            "This will be slow for large inputs and needs a benchmark first.",
+            "This will be slow for large inputs and needs a benchmark.",
             "The variable name says too little, which will confuse whoever maintains this.",
             "This line does too much at once and belongs in a helper with its own test.",
             "There is no log message here, so nobody can trace a problem in production."

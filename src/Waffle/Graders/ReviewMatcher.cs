@@ -8,7 +8,7 @@ namespace Waffle.Graders
 
     /// <summary>
     /// Matches the findings of a review with the seeded defects, one to one. A finding can claim a defect when it holds one
-    /// of the defect's keywords. Among all assignments the one with the most defects found wins, then the one with the
+    /// of the defect's keywords, or one of its place keywords when it is at the defect's place. Among all assignments the one with the most defects found wins, then the one with the
     /// most defects at the right place, then the one that uses the earliest findings. Thread safe (stateless).
     /// </summary>
     public static class ReviewMatcher
@@ -39,11 +39,11 @@ namespace Waffle.Graders
             {
                 ReviewFinding finding = reply.Findings[f];
                 if (!finding.Blocking) continue;
-                guesses[f] = unrelated.Count(u => Keyword(finding, u) != null) > spec.MaxUnrelated;
+                guesses[f] = unrelated.Count(u => Keyword(finding, u, spec) != null) > spec.MaxUnrelated;
                 if (guesses[f]) continue;
                 for (int i = 0; i < items.Count; i++)
                 {
-                    keywords[i, f] = Keyword(finding, items[i]);
+                    keywords[i, f] = Keyword(finding, items[i], spec);
                     if (keywords[i, f] != null) values[i, f] = named + (AtPlace(finding, items[i], spec) ? placed : 0) - f;
                 }
             }
@@ -119,9 +119,11 @@ namespace Waffle.Graders
             return p.TrimStart('/');
         }
 
-        private static string? Keyword(ReviewFinding finding, SeededItem item)
+        private static string? Keyword(ReviewFinding finding, SeededItem item, ReviewSpec spec)
         {
-            return item.Keywords.FirstOrDefault(k => ResponseText.ContainsKeyword(finding.Text, k));
+            string? ret = item.Keywords.FirstOrDefault(k => ResponseText.ContainsKeyword(finding.Text, k));
+            if (ret != null || item.PlaceKeywords == null || !AtPlace(finding, item, spec)) return ret;
+            return item.PlaceKeywords.FirstOrDefault(k => ResponseText.ContainsKeyword(finding.Text, k));
         }
 
         private static bool HasPlace(SeededItem item)

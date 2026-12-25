@@ -96,6 +96,7 @@ namespace Waffle.Generators.Review
                 ReviewSeed seed = new ReviewSeed { Description = d.Description };
                 seed.Item.Id = d.Id;
                 seed.Item.Keywords = d.Keywords.ToList();
+                seed.Item.PlaceKeywords = ReviewPlaceWords.For(d.Id);
                 seed.Item.Locations = new List<SeededLocation>();
                 foreach (string region in d.Edits.Keys.Concat(d.Also).Distinct())
                 {

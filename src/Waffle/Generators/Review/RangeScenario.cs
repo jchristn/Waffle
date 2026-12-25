@@ -80,7 +80,7 @@ namespace Waffle.Generators.Review
                     new ReviewDefect("skips-first-day", "The day `first` itself is left out, although the range starts with it.",
                         "first day", "start day", "`first`", "> first", "on first", "starts with", "starting day", ">=").Edit("days", "    if ($noun$.day > first && $noun$.day < last) {"),
                     new ReviewDefect("stops-at-cancelled", "The loop stops at the first cancelled $noun$, so every later one is left out of the total.",
-                        "break", "stops", "rest of", "remaining", "every later", "later $nouns$", "after the first cancelled", "continue", "following $nouns$").Edit("skip", "    if ($noun$.cancelled) {\n      break;\n    }"),
+                        "break", "stops", "rest of", "remaining", "every later", "later $nouns$", "after the first cancelled", "continue", "following $nouns$", "exits", "ends at the first", "terminates", "stop at", "after a cancelled", "after the cancelled", "after it are").Edit("skip", "    if ($noun$.cancelled) {\n      break;\n    }"),
                     new ReviewDefect("keeps-only-last", "The total is overwritten in each round instead of added up, so only the last matching $noun$ counts.",
                         "overwrit", "+=", "only the last", "assign", "accumulat", "instead of add", "replaces the total", "summed").Edit("add", "      total = $noun$.amount;")))
                 .In(new ReviewSnippet(ReviewLanguageEnum.Go, "internal/$nouns$/totals.go", "$fn$($nouns$, first, last)", _Go,
@@ -89,7 +89,7 @@ namespace Waffle.Generators.Review
                     new ReviewDefect("skips-first-day", "The day `first` itself is left out, although the range starts with it.",
                         "first day", "start day", "`first`", "> first", "on first", "starts with", "starting day", ">=").Edit("days", "\t\tif $noun$.Day > first && $noun$.Day < last {"),
                     new ReviewDefect("stops-at-cancelled", "The loop stops at the first cancelled $noun$, so every later one is left out of the total.",
-                        "break", "stops", "rest of", "remaining", "every later", "later $nouns$", "after the first cancelled", "continue", "following $nouns$").Edit("skip", "\t\tif $noun$.Cancelled {\n\t\t\tbreak\n\t\t}"),
+                        "break", "stops", "rest of", "remaining", "every later", "later $nouns$", "after the first cancelled", "continue", "following $nouns$", "exits", "ends at the first", "terminates", "stop at", "after a cancelled", "after the cancelled", "after it are").Edit("skip", "\t\tif $noun$.Cancelled {\n\t\t\tbreak\n\t\t}"),
                     new ReviewDefect("keeps-only-last", "The total is overwritten in each round instead of added up, so only the last matching $noun$ counts.",
                         "overwrit", "+=", "only the last", "assign", "accumulat", "instead of add", "replaces the total", "summed").Edit("add", "\t\t\ttotal = $noun$.Amount")));
         }

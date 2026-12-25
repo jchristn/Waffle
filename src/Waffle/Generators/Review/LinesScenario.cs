@@ -79,14 +79,14 @@ namespace Waffle.Generators.Review
                 "count $noun$ lines", "lines with word", "count matches")
                 .In(new ReviewSnippet(ReviewLanguageEnum.Go, "internal/$nouns$/lines.go", "$fn$(path, word)", _Go,
                     new ReviewDefect("never-closed", "The file is never closed, so each call leaks an open file.",
-                        "close", "leak", "descriptor", "handle", "dispose", "defer").Edit("close", "").Near("open"),
+                        "close", "leak", "descriptor", "file handle", "open handle", "handle leak", "dispose", "defer").Edit("close", "").Near("open"),
                     new ReviewDefect("read-error-lost", "An error while reading is ignored: `scanner.Err()` is never checked, so a partial count looks like a complete one.",
                         "scanner.err", "read error", "reading error", "error while reading", "error of reading", "ignored", "never checked", "not checked", "partial", "swallow", "silently").Edit("end", ""),
                     new ReviewDefect("only-prefix", "Only lines that start with the word are counted, although the word may be anywhere in the line.",
-                        "prefix", "start with", "starts with", "starting with", "begin with", "begins with", "anywhere", "contains").Edit("count", "\t\tif strings.HasPrefix(scanner.Text(), word) {")))
+                        "prefix", "start with", "starts with", "starting with", "begin with", "begins with", "anywhere", "contains", "start of the line", "beginning of the line", "start of a line", "beginning of a line", "startswith", "in the middle", "elsewhere in the line").Edit("count", "\t\tif strings.HasPrefix(scanner.Text(), word) {")))
                 .In(new ReviewSnippet(ReviewLanguageEnum.CSharp, "src/$Nouns$/$Noun$Logs.cs", "$fn$(path, word)", _CSharp,
                     new ReviewDefect("never-closed", "The file is never closed, so each call leaks an open file.",
-                        "close", "leak", "descriptor", "handle", "dispose", "defer").Edit("open", "        StreamReader reader = new StreamReader(path);"),
+                        "close", "leak", "descriptor", "file handle", "open handle", "handle leak", "dispose", "defer").Edit("open", "        StreamReader reader = new StreamReader(path);"),
                     new ReviewDefect("ignores-case", "The comparison ignores case, although upper and lower case must be told apart.",
                         "case-insensitive", "case insensitive", "ignores case", "ignores the case", "ordinalignorecase", "upper", "case-sensitive", "case sensitive").Edit("count", "            if (line.Contains(word, StringComparison.OrdinalIgnoreCase)) found++;"),
                     new ReviewDefect("stops-at-empty-line", "Reading stops at the first empty line, so the lines after it are not counted.",

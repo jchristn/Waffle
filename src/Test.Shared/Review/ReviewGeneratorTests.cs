@@ -136,6 +136,22 @@ namespace Test.Shared.Review
                     int all = ReviewScenarios.All.Sum(s => s.Snippets.Sum(x => x.Defects.Count));
                     CoreAssert.True(seen.Count >= all, "all " + all + " defects appear, saw " + seen.Count);
                 }),
+                ReviewKit.Sync(_Suite, "LabeledFindings", "Findings worded by hand are credited at the right place, and vague remarks there are not", () =>
+                {
+                    List<ReviewChange> changes = ReviewFixedChanges.All(true);
+                    for (int i = 0; i < 4000; i++) changes.Add(ReviewBuilder.Build(SeededRandom.From(8, "labeled", i.ToString(System.Globalization.CultureInfo.InvariantCulture)), 1, 1));
+                    HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (ReviewChange c in changes)
+                        foreach (ReviewSeed s in c.Seeds.Where(x => seen.Add(c.Language + c.Id + x.Item.Id)))
+                        {
+                            CoreAssert.True(LabeledFindings.Right.ContainsKey(s.Item.Id), "no labeled findings for " + s.Item.Id);
+                            foreach (string text in LabeledFindings.Right[s.Item.Id]) CoreAssert.Equal(1, FoundAtPlace(s.Item, text), c.Language + " " + s.Item.Id + ": " + text);
+                            foreach (string text in LabeledFindings.Vague) CoreAssert.Equal(0, FoundAtPlace(s.Item, text), c.Language + " " + s.Item.Id + ": " + text);
+                        }
+                    CoreAssert.True(seen.Count >= 60, "defects looked at: " + seen.Count);
+                    CoreAssert.True(ReviewPlaceWords.For("no such defect") == null, "unknown defect");
+                    CoreAssert.Throws<ArgumentNullException>(() => ReviewPlaceWords.For(null!), "null defect");
+                }),
                 ReviewKit.Sync(_Suite, "CleanIsClean", "A clean change is the verified source of its scenario: no defect's text is in it", () =>
                 {
                     for (int i = 0; i < 2000; i++)
@@ -190,6 +206,12 @@ namespace Test.Shared.Review
                     CoreAssert.Throws<ArgumentNullException>(() => new ReviewGenerator().Generate(null!), "null");
                 })
             });
+        }
+
+        private static int FoundAtPlace(SeededItem item, string text)
+        {
+            ReviewFinding f = new ReviewFinding { Text = text, File = item.Locations![0].File, StartLine = item.Locations[0].StartLine };
+            return ReviewMatcher.Match(new ReviewReply { Findings = new List<ReviewFinding> { f } }, new List<SeededItem> { item }, new List<SeededItem>(), new ReviewSpec()).Found;
         }
 
         private static List<CaseInstance> Generate(string options)

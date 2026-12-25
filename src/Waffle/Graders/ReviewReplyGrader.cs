@@ -75,6 +75,7 @@ namespace Waffle.Graders
                 if (String.IsNullOrWhiteSpace(item.Id) || _Reserved.Contains(item.Id) || item.Id.StartsWith("at.", StringComparison.Ordinal) || !ids.Add(item.Id))
                     throw new GraderException(where + "item id '" + item.Id + "' is blank, reserved or used twice.");
                 if (!item.Keywords.Any(k => !String.IsNullOrWhiteSpace(k))) throw new GraderException(where + "item '" + item.Id + "' has no keywords.");
+                if (item.PlaceKeywords != null && (item.Locations == null || item.Locations.Count < 1)) throw new GraderException(where + "item '" + item.Id + "' has place keywords, but no locations.");
                 foreach (SeededLocation l in item.Locations ?? new List<SeededLocation>())
                     if (l.EndLine < l.StartLine) throw new GraderException(where + "item '" + item.Id + "' has a location that ends at line " + N(l.EndLine.Value) + ", before it starts at line " + N(l.StartLine) + ".");
             }
