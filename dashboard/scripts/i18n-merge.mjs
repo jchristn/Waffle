@@ -1,7 +1,7 @@
-// Builds catalogs from the numbered or sectioned text files in i18n-work/ (not in git).
-//   node scripts/i18n-merge.mjs en            sectioned files en*.txt -> locales/en.json
-//   node scripts/i18n-merge.mjs list          numbered English source, one text per line, to translate from
-//   node scripts/i18n-merge.mjs <language>    <language>*.txt with lines `N|text` or `key|text` -> locales/<language>.json
+// Moves texts between the catalogs and plain files in i18n-work/ (not in git), one `key|text` per line.
+//   node scripts/i18n-merge.mjs list <language>   texts that are missing or stale in a language, with their English source
+//   node scripts/i18n-merge.mjs <language>        i18n-work/<language>*.txt -> locales/<language>.json and status.json
+//   node scripts/i18n-merge.mjs reviewed <language> <reviewer>   marks a language as reviewed by a person
 // Only texts given are replaced, and only their source hashes move, so an old translation stays marked as stale.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,26 +27,21 @@ export function wanted(english, code) {
   return result;
 }
 
-if (command === 'en') {
-  const catalog = {};
-  let group = '';
-  for (const line of lines('en')) {
-    if (line.startsWith('#')) { group = line.slice(1).trim(); continue; }
-    const at = line.indexOf('|');
-    if (at < 1) throw new Error(`Not a text line: ${line}`);
-    const key = `${group}.${line.slice(0, at)}`;
-    if (catalog[key] !== undefined && catalog[key] !== line.slice(at + 1)) throw new Error(`Twice: ${key}`);
-    catalog[key] = line.slice(at + 1);
-  }
-  write(path.join(locales, 'en.json'), Object.fromEntries(Object.entries(catalog).sort(([a], [b]) => (a < b ? -1 : 1))));
-  console.log(`${Object.keys(catalog).length} English texts.`);
+if (command === 'reviewed') {
+  const [language, reviewer] = process.argv.slice(3);
+  const file = path.join(root, 'src/i18n/status.json');
+  const status = read(file);
+  if (!status[language] || !reviewer?.trim()) throw new Error('Give a language that has a catalog and the reviewer.');
+  Object.assign(status[language], { reviewed: true, reviewer: reviewer.trim(), reviewedUtc: new Date().toISOString() });
+  write(file, status);
 } else if (command) {
   const english = read(path.join(locales, 'en.json'));
-  // Plural forms are asked for by key, everything else by number.
-  const single = Object.keys(english).filter((k) => baseKey(k) === k || english[`${baseKey(k)}_other`] === undefined);
   if (command === 'list') {
-    single.forEach((k, i) => console.log(`${i + 1}|${k}|${english[k]}`));
-    Object.keys(english).filter((k) => !single.includes(k)).forEach((k) => console.log(`${k}|${english[k]}`));
+    const language = process.argv[3] ?? '';
+    const catalog = read(path.join(locales, `${language}.json`));
+    const sources = read(path.join(root, 'src/i18n/status.json'))[language]?.sources ?? {};
+    const stale = (key) => Object.keys(english).some((k) => (k === key || (baseKey(k) === baseKey(key) && baseKey(k) !== k)) && sources[k] !== sourceHash(english[k]));
+    for (const [key, text] of wanted(english, language)) if (catalog[key] === undefined || stale(key)) console.log(`${key}|${text}`);
   } else {
     const file = path.join(locales, `${command}.json`);
     const catalog = read(file);
@@ -55,8 +50,7 @@ if (command === 'en') {
     const need = wanted(english, command);
     for (const line of lines(command)) {
       const at = line.indexOf('|');
-      const name = line.slice(0, at);
-      const key = /^\d+$/.test(name) ? single[Number(name) - 1] : name;
+      const key = line.slice(0, at);
       if (at < 1 || !key || !need.has(key)) throw new Error(`Unknown key: ${line.slice(0, 80)}`);
       const text = line.slice(at + 1);
       if (catalog[key] !== text) { entry.reviewed = false; entry.reviewer = null; entry.reviewedUtc = null; }
