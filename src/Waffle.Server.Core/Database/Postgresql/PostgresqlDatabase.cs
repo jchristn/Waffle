@@ -1,5 +1,6 @@
 namespace Waffle.Server.Core.Database.Postgresql
 {
+    using System;
     using System.Collections.Generic;
     using System.Data.Common;
     using System.Threading;
@@ -56,6 +57,11 @@ namespace Waffle.Server.Core.Database.Postgresql
         protected override Task PrepareAsync(CancellationToken token)
         {
             return Task.CompletedTask;
+        }
+
+        protected override Task<long> SizeAsync(SqlSession sql)
+        {
+            return sql.ScalarAsync("SELECT pg_database_size(current_database())", Array.Empty<object?>());
         }
 
         protected override Task LockSchemaAsync(SqlSession sql)

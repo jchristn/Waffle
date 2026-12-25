@@ -33,6 +33,7 @@ alpha and may contain breaking changes.
 - Warnings, findings and stop reasons of a report have stable codes with their values (`messages`), beside the English sentence. A reached limit also says what the next request could have used.
 - A step that the host leaves out gives the host's own reason in the report (`stepLeftOut`).
 - The server runs evaluations and task packs on connected runners: one-time enrollment, a WebSocket link, leases that survive disconnects, delivery without duplicates, and full traces placed on the server's clock.
+- Added a Docker stack with Prometheus, Grafana, Tempo and Loki, metrics, traces and logs from the server, and release archives with task packs.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

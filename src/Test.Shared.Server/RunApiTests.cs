@@ -233,6 +233,8 @@ namespace Test.Shared.Server
             // The state changes before the executor gets the run, so the state alone does not say that the first attempt began.
             await ExecutionAsync(executor, run.Id, 1, ct).ConfigureAwait(false);
             await WaitAsync(host.Admin, run.Id, RunStateEnum.Running, ct).ConfigureAwait(false);
+            // A run is in the state Running a moment before its executor gets it.
+            await ExecutionAsync(executor, run.Id, 1, ct).ConfigureAwait(false);
             await host.RestartAsync(ct).ConfigureAwait(false);
             RunExecution second = await ExecutionAsync(executor, run.Id, 2, ct).ConfigureAwait(false);
             CoreAssert.True(second.Run.Epoch == 2 && second.Settings!.Seed == run.Seed, "the second attempt has the same seed");

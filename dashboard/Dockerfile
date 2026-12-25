@@ -10,7 +10,7 @@ COPY . .
 # Types are checked by `npm run check`, which needs the tests and the mock API. Neither is copied into this image.
 RUN npx vite build && node scripts/check-dist.mjs
 
-FROM nginxinc/nginx-unprivileged:alpine
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine
 ENV WAFFLE_API_UPSTREAM="http://waffle-server:8840" \
     NGINX_ENVSUBST_FILTER="^WAFFLE_"
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template

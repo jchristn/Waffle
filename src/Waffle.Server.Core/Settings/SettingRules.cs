@@ -17,6 +17,14 @@ namespace Waffle.Server.Core.Settings
             return value!;
         }
 
+        internal static string? Address(string? value, string name)
+        {
+            if (String.IsNullOrEmpty(value)) return null;
+            Require.MaxLength(value, 1024, name);
+            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? address) || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps)) throw new FieldException(name, "invalid", name + " must be an address that starts with http:// or https://.");
+            return value;
+        }
+
         internal static string? Key(string? value, string name)
         {
             if (String.IsNullOrEmpty(value)) return null;

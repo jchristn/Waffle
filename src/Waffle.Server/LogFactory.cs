@@ -21,6 +21,8 @@ namespace Waffle.Server
             List<SyslogServer> servers = new List<SyslogServer>();
             if (settings.SyslogHost != null) servers.Add(new SyslogServer(settings.SyslogHost, settings.SyslogPort));
             LoggingModule ret = servers.Count > 0 ? new LoggingModule(servers, settings.Console) : new LoggingModule();
+            // Without this the module writes nothing when the output is a pipe or a file, as in a container.
+            ret.Settings.DetectConsole = false;
             ret.Settings.EnableConsole = settings.Console;
             ret.Settings.EnableColors = false;
             ret.Settings.UseUtcTime = true;

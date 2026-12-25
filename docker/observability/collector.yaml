@@ -1,0 +1,38 @@
+# Takes traces and logs from the server and passes them on. Prometheus reads metrics from the server itself.
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+
+processors:
+  memory_limiter: { check_interval: 1s, limit_mib: 512, spike_limit_mib: 128 }
+  # Health checks and scrapes come every few seconds and would hide everything else.
+  filter/probes:
+    error_mode: ignore
+    traces:
+      span:
+        - IsMatch(attributes["url.path"], "^/(health|ready|metrics)$")
+
+exporters:
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls: { insecure: true }
+    sending_queue: { batch: { flush_timeout: 2s, sizer: items, min_size: 1000, max_size: 4000 } }
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+    sending_queue: { batch: { flush_timeout: 2s, sizer: items, min_size: 1000, max_size: 4000 } }
+
+service:
+  telemetry:
+    metrics:
+      readers: [{ pull: { exporter: { prometheus: { host: 0.0.0.0, port: 8888 } } } }]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/probes]
+      exporters: [otlp_grpc/tempo]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_http/loki]

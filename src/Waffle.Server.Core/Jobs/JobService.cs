@@ -34,6 +34,14 @@ namespace Waffle.Server.Core.Jobs
         private readonly List<Task> _Tasks = new List<Task>();
 
         /// <summary>
+        /// Kinds of jobs that have a handler.
+        /// </summary>
+        public IReadOnlyCollection<string> Kinds
+        {
+            get { return _Handlers.Keys; }
+        }
+
+        /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="database">Database.</param>

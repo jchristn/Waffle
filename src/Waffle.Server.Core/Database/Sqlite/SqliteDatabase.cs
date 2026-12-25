@@ -87,6 +87,15 @@ namespace Waffle.Server.Core.Database.Sqlite
             }, token).ConfigureAwait(false);
         }
 
+        protected override async Task<long> SizeAsync(SqlSession sql)
+        {
+            long pages = await sql.ScalarAsync("PRAGMA page_count", Array.Empty<object?>()).ConfigureAwait(false);
+            long size = pages * await sql.ScalarAsync("PRAGMA page_size", Array.Empty<object?>()).ConfigureAwait(false);
+            // Changes wait in this file until SQLite copies them into the database.
+            FileInfo log = new FileInfo(_Path + "-wal");
+            return log.Exists ? size + log.Length : size;
+        }
+
         protected override Task LockSchemaAsync(SqlSession sql)
         {
             // Transactions begin immediate, so this one already holds the write lock.

@@ -67,10 +67,15 @@ namespace Test.Shared.Server
                         }
                         else
                         {
-                            string value = new string('k', 40);
+                            bool address = definition.Name == "metrics.otlpEndpoint";
+                            string value = address ? "http://collector:4317" : new string('k', 40);
                             definition.Set(settings, value);
                             CoreAssert.Equal(value, definition.Get(settings), definition.Name);
                             Rejects(definition, settings, new string('k', 1025));
+                            if (!address) continue;
+                            foreach (string bad in new string[] { "collector:4317", "ftp://collector", "/path", "http://", "http://c/" + new string('k', 1024) }) Rejects(definition, settings, bad);
+                            definition.Set(settings, "");
+                            CoreAssert.Equal(null, definition.Get(settings), "empty turns it off");
                         }
                     }
                     return Task.CompletedTask;

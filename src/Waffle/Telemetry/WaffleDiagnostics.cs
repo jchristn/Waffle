@@ -22,11 +22,15 @@ namespace Waffle.Telemetry
         internal static readonly ActivitySource Source = new ActivitySource(Name, EnvironmentCapture.Tool().Version);
 
         private static readonly Meter _Meter = new Meter(Name, EnvironmentCapture.Tool().Version);
-        private static readonly Histogram<double> _RequestDuration = _Meter.CreateHistogram<double>("waffle_request_duration_seconds", "s", "Duration of requests, retries included.");
-        private static readonly Histogram<double> _FirstOutput = _Meter.CreateHistogram<double>("waffle_first_output_seconds", "s", "Time to first output of streamed attempts.");
-        private static readonly Histogram<double> _TokensPerSecond = _Meter.CreateHistogram<double>("waffle_output_tokens_per_second", "{token}/s", "Output tokens per second after the first output.");
-        private static readonly Histogram<double> _StageDuration = _Meter.CreateHistogram<double>("waffle_trial_stage_duration_seconds", "s", "Time a trial spent in each stage.");
-        private static readonly Histogram<double> _GraderDuration = _Meter.CreateHistogram<double>("waffle_grader_duration_seconds", "s", "Duration of grader calls.");
+        // Bounds of the buckets that collectors should use. Their usual ones end where a slow model begins.
+        private static readonly double[] _ModelSeconds = new double[] { 0.05, 0.1, 0.25, 0.5, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600, 1200 };
+        private static readonly double[] _ShortSeconds = new double[] { 0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300 };
+        private static readonly double[] _Rates = new double[] { 1, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200, 300, 500, 1000, 2000 };
+        private static readonly Histogram<double> _RequestDuration = Histogram("waffle_request_duration_seconds", "s", "Duration of requests, retries included.", _ModelSeconds);
+        private static readonly Histogram<double> _FirstOutput = Histogram("waffle_first_output_seconds", "s", "Time to first output of streamed attempts.", _ModelSeconds);
+        private static readonly Histogram<double> _TokensPerSecond = Histogram("waffle_output_tokens_per_second", "{token}/s", "Output tokens per second after the first output.", _Rates);
+        private static readonly Histogram<double> _StageDuration = Histogram("waffle_trial_stage_duration_seconds", "s", "Time a trial spent in each stage.", _ModelSeconds);
+        private static readonly Histogram<double> _GraderDuration = Histogram("waffle_grader_duration_seconds", "s", "Duration of grader calls.", _ShortSeconds);
         private static readonly Counter<long> _Runs = _Meter.CreateCounter<long>("waffle_runs", "{run}", "Finished runs.");
         private static readonly Counter<long> _Trials = _Meter.CreateCounter<long>("waffle_trials", "{trial}", "Finished trials.");
         private static readonly Counter<long> _Attempts = _Meter.CreateCounter<long>("waffle_attempts", "{attempt}", "Attempts to send a request.");
@@ -60,6 +64,10 @@ namespace Waffle.Telemetry
         internal static void ChangeRuns(int delta)
         {
             Interlocked.Add(ref _ActiveRuns, delta);
+            if (delta < 1) return;
+            // A collector sees a loss only as a change, so the counts must be there before the first one.
+            _DroppedRecords.Add(0, Tag("what", "record"));
+            _DroppedRecords.Add(0, Tag("what", "content"));
         }
 
         internal static void ChangeQueue(int delta)
@@ -130,6 +138,16 @@ namespace Waffle.Telemetry
         internal static void GraderEnded(string? grader, double ms)
         {
             _GraderDuration.Record(ms / 1000, Tag("grader", TelemetryLabels.Grader(grader)));
+        }
+
+        private static Histogram<double> Histogram(string name, string unit, string description, double[] bounds)
+        {
+#if NET9_0_OR_GREATER
+            return _Meter.CreateHistogram<double>(name, unit, description, null, new InstrumentAdvice<double> { HistogramBucketBoundaries = bounds });
+#else
+            // .NET 8 has no way to say which bounds fit.
+            return _Meter.CreateHistogram<double>(name, unit, description);
+#endif
         }
 
         private static void Stage(double? ms, TelemetryStageEnum stage, KeyValuePair<string, object?> dimension)

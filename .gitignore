@@ -27,3 +27,7 @@ user-testing/evidence/
 
 # Agent worktrees
 .claude/worktrees/
+
+# Keys of the Docker stack
+docker/.env
+docker/.env.new

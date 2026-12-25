@@ -13,6 +13,7 @@ namespace Waffle.Server.Core.Runs
     {
         private readonly RunsSettings _Settings;
         private readonly HostConcurrencyLimiter _Limiter;
+        private int _Waiting = 0;
 
         /// <summary>
         /// Requests being sent now.
@@ -20,6 +21,14 @@ namespace Waffle.Server.Core.Runs
         public int Active
         {
             get { return _Limiter.Active; }
+        }
+
+        /// <summary>
+        /// Requests that wait for a place.
+        /// </summary>
+        public int Waiting
+        {
+            get { return Volatile.Read(ref _Waiting); }
         }
 
         /// <summary>
@@ -33,12 +42,20 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <inheritdoc />
-        public Task<IDisposable> AcquireAsync(ConcurrencyRequest request, CancellationToken token)
+        public async Task<IDisposable> AcquireAsync(ConcurrencyRequest request, CancellationToken token)
         {
             Require.NotNull(request, nameof(request));
             if (_Limiter.MaxOverall != _Settings.MaxModelRequests) _Limiter.MaxOverall = _Settings.MaxModelRequests;
             if (_Limiter.MaxPerHost != _Settings.MaxModelRequestsPerHost) _Limiter.MaxPerHost = _Settings.MaxModelRequestsPerHost;
-            return _Limiter.AcquireAsync(request, token);
+            Interlocked.Increment(ref _Waiting);
+            try
+            {
+                return await _Limiter.AcquireAsync(request, token).ConfigureAwait(false);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _Waiting);
+            }
         }
     }
 }

@@ -226,7 +226,7 @@ namespace Waffle.Server.Core.Runs
             Run? ret = await _Database.Runs.TransitionAsync(runId, from, to, newEpoch).ConfigureAwait(false);
             if (ret == null) return null;
             _Events.Publish("run.stateChanged", ret.TenantId, ret.Id, ret);
-            if (RunStates.Ended.Contains(to)) _Metrics.RunEnded(ServerJson.EnumText(to));
+            if (RunStates.Ended.Contains(to)) _Metrics.RunEnded(ServerJson.EnumText(to), ret.StartedUtc == null ? null : (Require.Now() - ret.StartedUtc.Value).TotalSeconds, ret.TelemetryComplete);
             return ret;
         }
 
@@ -324,6 +324,7 @@ namespace Waffle.Server.Core.Runs
             RunOutcome? outcome = null;
             try
             {
+                if (run.StartedUtc == null) _Metrics.RunStarted((Require.Now() - run.CreatedUtc).TotalSeconds);
                 run.StartedUtc ??= Require.Now();
                 run.ExecutorName = option.Name;
                 run.RunnerId = option.RunnerId;

@@ -1,0 +1,6 @@
+{
+  "metrics": {
+    "otlpEndpoint": "http://otel-collector:4317",
+    "otlpMetrics": false
+  }
+}

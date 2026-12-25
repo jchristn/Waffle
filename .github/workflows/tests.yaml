@@ -4,19 +4,28 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+# A new push to a branch ends the run of the one before.
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Full suite (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
             8.0.x
@@ -25,6 +34,7 @@ jobs:
       - name: Restore
         run: dotnet restore src/Waffle.sln
 
+      # Warnings are errors in every project, so a build with a warning fails.
       - name: Build
         run: dotnet build src/Waffle.sln --no-restore
 
@@ -33,6 +43,7 @@ jobs:
           dotnet pack src/Waffle/Waffle.csproj -c Release -o out/nuget
           dotnet pack src/Waffle.Cli/Waffle.Cli.csproj -c Release -o out/nuget
 
+      # The server suites for PostgreSQL are skipped here and run in the job "postgres".
       - name: Run console tests (net8.0)
         run: dotnet run --project src/Test.Automated -f net8.0 -- --results results-net8.0.json
 
@@ -46,32 +57,63 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ matrix.os }}
           path: results-*.json
 
+  postgres:
+    name: Server with PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      WAFFLE_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Username=postgres;Password=waffle-tests;Database=postgres
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_PASSWORD: waffle-tests
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      # Without a database these suites are skipped, which would look like a success.
+      - name: Check that the database is used
+        shell: bash
+        run: dotnet run --project src/Test.Automated -f net10.0 -- --no-color --suite ServerDatabasePostgresql | tee /dev/stderr | grep -E 'Passed. [1-9][0-9]* +Failed. 0 +Skipped. 0'
+      - name: Run every suite, with the ones for PostgreSQL
+        run: dotnet run --project src/Test.Automated -f net10.0 -- --results results-postgres.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results-postgres
+          path: results-postgres.json
+
   aot:
-    name: AOT suite (${{ matrix.os }})
+    name: AOT suite (${{ matrix.rid }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
+        # The platforms of the native programs in release.yaml.
         include:
-          - os: ubuntu-latest
-            rid: linux-x64
-            exe: Test.Aot
-          - os: windows-latest
-            rid: win-x64
-            exe: Test.Aot.exe
-          - os: macos-latest
-            rid: osx-arm64
-            exe: Test.Aot
+          - { os: windows-latest, rid: win-x64, exe: Test.Aot.exe }
+          - { os: windows-11-arm, rid: win-arm64, exe: Test.Aot.exe }
+          - { os: ubuntu-latest, rid: linux-x64, exe: Test.Aot }
+          - { os: ubuntu-24.04-arm, rid: linux-arm64, exe: Test.Aot }
+          - { os: macos-15-intel, rid: osx-x64, exe: Test.Aot }
+          - { os: macos-latest, rid: osx-arm64, exe: Test.Aot }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
             8.0.x
@@ -85,7 +127,122 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: test-results-aot-${{ matrix.os }}
+          name: test-results-aot-${{ matrix.rid }}
           path: results-aot.json
+
+  package:
+    name: Package consumer and task packs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - name: Build a host against the package
+        run: scripts/test-consumer.sh
+      # Go, JavaScript, Python and Ruby come from the runner. Java, PHP and Rust run in containers.
+      - name: Validate the task packs
+        run: |
+          command -v ruby || { sudo apt-get update && sudo apt-get install -y ruby; }
+          scripts/validate-packs.sh --docker
+
+  dashboard:
+    name: Dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - name: Types, lint, translations and tests
+        run: npm run check
+      - name: Compare the types with the contract
+        run: npm run contract:check
+      - name: Build
+        run: npm run build
+      - name: Install a browser
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: dashboard-e2e
+          path: dashboard/test-results
+
+  postman:
+    name: Postman collection
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+      - name: Run the collection against a real server
+        run: scripts/test-postman.sh
+
+  images:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the scripts and the Compose file
+        run: |
+          shellcheck -x -P SCRIPTDIR scripts/*/*.sh scripts/*.sh docker/*.sh docker/common/*.sh src/Waffle.Server/docker-entrypoint.sh
+          WAFFLE_SECURITY_MASTER_KEY=check docker compose -f docker/compose.yaml --profile postgres config --quiet
+      - name: Start the stack, sign in and look for metrics, then delete it
+        run: |
+          docker/start.sh
+          curl -fsS -o /dev/null -H 'Content-Type: application/json' -d '{"email":"admin@waffle","password":"password"}' http://127.0.0.1:8841/api/v1/auth/login
+          for _ in $(seq 1 30); do
+            up="$(curl -fsS -G http://127.0.0.1:8843/api/v1/query --data-urlencode 'query=sum(up)' | grep -o '"6"' || true)"
+            [ -z "$up" ] || break
+            sleep 2
+          done
+          [ -n "$up" ] || { echo "Prometheus does not reach every service."; exit 1; }
+      - name: Show the logs of a failure
+        if: failure()
+        run: docker compose -f docker/compose.yaml logs --tail 200
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f docker/compose.yaml down -v
+      # Built for both processors and thrown away. Nothing is pushed.
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: src/Waffle.Server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: false
+      - uses: docker/build-push-action@v7
+        with:
+          context: dashboard
+          platforms: linux/amd64,linux/arm64
+          push: false

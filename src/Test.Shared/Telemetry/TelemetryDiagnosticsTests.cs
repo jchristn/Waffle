@@ -111,6 +111,7 @@ namespace Test.Shared.Telemetry
                 CoreAssert.True(absent.Count == 0, "no measurement from " + String.Join(", ", absent));
                 CoreAssert.True(seen.All(s => _Instruments.Contains(s)), "an instrument the test does not know");
                 CoreAssert.Equal("dimension,grader,outcome,provider,purpose,reason,stage,type,what", String.Join(",", labels.Keys.OrderBy(k => k, StringComparer.Ordinal)), "label names");
+                CoreAssert.True(labels["what"].Contains("record") && labels["what"].Contains("content"), "both kinds of losses are there from the start, so that the first loss shows as a change");
                 CoreAssert.True(labels["stage"].Contains("queued") && labels["stage"].Contains("grading"), "stages: " + String.Join(",", labels["stage"]));
                 foreach (KeyValuePair<string, HashSet<string>> l in labels)
                     foreach (string v in l.Value) CoreAssert.True(!v.Contains("run_test", StringComparison.Ordinal) && !v.Contains('#') && !v.Contains("model-a", StringComparison.Ordinal), l.Key + " has the value " + v);

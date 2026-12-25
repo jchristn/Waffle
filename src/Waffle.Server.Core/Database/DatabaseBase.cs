@@ -201,6 +201,18 @@ namespace Waffle.Server.Core.Database
             }
         }
 
+        public Task<DatabaseLoad> LoadAsync(CancellationToken token = default)
+        {
+            return ReadAsync(async sql => new DatabaseLoad
+            {
+                Runs = await CountAsync(sql, "runs", Enum.GetValues<RunStateEnum>().Except(RunStates.Ended)).ConfigureAwait(false),
+                Jobs = await CountAsync(sql, "jobs", new List<JobStateEnum> { JobStateEnum.Queued, JobStateEnum.Running }).ConfigureAwait(false),
+                Runners = await CountAsync(sql, "runners", Enum.GetValues<RunnerStateEnum>()).ConfigureAwait(false),
+                ContentBytes = await sql.ScalarAsync("SELECT COALESCE(SUM(stored_bytes), 0) FROM payloads WHERE expired_utc IS NULL", Array.Empty<object?>()).ConfigureAwait(false),
+                SizeBytes = await SizeAsync(sql).ConfigureAwait(false)
+            }, token);
+        }
+
         public Task<BatchOutcomeEnum> ApplyAsync(WriteBatch batch, CancellationToken token = default)
         {
             Require.NotNull(batch, nameof(batch));
@@ -243,6 +255,8 @@ namespace Waffle.Server.Core.Database
             }
         }
 
+        protected abstract Task<long> SizeAsync(SqlSession sql);
+
         protected abstract Task<DbConnection> OpenAsync(CancellationToken token);
 
         protected abstract Task PrepareAsync(CancellationToken token);
@@ -252,6 +266,15 @@ namespace Waffle.Server.Core.Database
         protected abstract Task EnterWriteAsync(CancellationToken token);
 
         protected abstract void ExitWrite();
+
+        private static async Task<IReadOnlyDictionary<string, long>> CountAsync<T>(SqlSession sql, string table, IEnumerable<T> states) where T : struct, Enum
+        {
+            Dictionary<string, long> ret = states.ToDictionary(s => ServerJson.EnumText(s), s => 0L);
+            SqlConditions conditions = new SqlConditions();
+            conditions.In("state", ret.Keys.ToList());
+            foreach (KeyValuePair<string, long> row in await sql.QueryAsync("SELECT state, COUNT(*) FROM " + table + conditions.Where + " GROUP BY state", conditions.Values, r => new KeyValuePair<string, long>(r.Text(0), r.Long(1))).ConfigureAwait(false)) ret[row.Key] = row.Value;
+            return ret;
+        }
 
         private Exception Translate(DbException exception, CancellationToken token)
         {

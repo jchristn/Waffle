@@ -1,6 +1,7 @@
 namespace Waffle.Server
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
     using System.Runtime.InteropServices;
     using System.Threading;
@@ -119,6 +120,9 @@ namespace Waffle.Server
         /// <summary>Runs.</summary>
         public RunService Runs { get; }
 
+        /// <summary>Counts runs, runners and storage for the metrics.</summary>
+        public LoadSampler Load { get; }
+
         /// <summary>
         /// Whether the server is stopping and takes no more work.
         /// </summary>
@@ -164,10 +168,13 @@ namespace Waffle.Server
             Jobs.Register(new ImportJob(Database, Content, Reports, Events));
             Jobs.Register(new ExportJob(Database, Content, Reports));
             Transfer = new TransferService(Database, Content, Contents, Jobs, Audit, current.Rest);
-            Router = new ExecutorRouter(current.Runs, options.Executors.Select(create => create(this)).ToList());
+            List<IRunExecutor> executors = options.Executors.Select(create => create(this)).ToList();
+            Router = new ExecutorRouter(current.Runs, executors);
             Scheduler = new RunScheduler(Database, Content, Reports, Catalog, Router, RunnerHub.Leases, current.Runs, Events, Metrics, Logging);
             Runs = new RunService(Database, Subjects, Catalog, Profiles, Reports, Router, Scheduler, RunnerHub.Leases, current, Audit, Events);
             RunnerHub.Changed = Scheduler.Wake;
+            Load = new LoadSampler(Database, current.Metrics, Metrics, Logging);
+            AddGauges(current, executors.OfType<ServerRunExecutor>().FirstOrDefault()?.Limiter);
         }
 
         /// <summary>
@@ -194,6 +201,7 @@ namespace Waffle.Server
             Jobs.Start();
             await RunnerHub.StartAsync(token).ConfigureAwait(false);
             await Scheduler.StartAsync(token).ConfigureAwait(false);
+            Load.Start();
             _Sweeping = Task.Run(SweepAsync, CancellationToken.None);
         }
 
@@ -205,6 +213,7 @@ namespace Waffle.Server
         {
             await _Stop.CancelAsync().ConfigureAwait(false);
             await _Sweeping.ConfigureAwait(false);
+            await Load.StopAsync().ConfigureAwait(false);
             await Scheduler.StopAsync().ConfigureAwait(false);
             await Jobs.StopAsync().ConfigureAwait(false);
             await History.StopAsync().ConfigureAwait(false);
@@ -275,6 +284,18 @@ namespace Waffle.Server
                 ContentWarning = stored > content.LimitBytes / 100 * content.WarnPercent,
                 MaxPageSize = Core.Requests.EnumerationQuery.MaxPageSize
             };
+        }
+
+        private void AddGauges(ServerSettings current, ModelRequestLimiter? limiter)
+        {
+            Metrics.Gauge("waffle.history.dropped", "Request history entries that were lost.", () => History.Dropped);
+            Metrics.Gauge("waffle.events.subscribers", "Clients that receive events.", () => Events.Subscribers);
+            Metrics.Gauge("waffle.runs.limit", "Runs that may be in progress at the same time.", () => current.Runs.MaxActive);
+            Metrics.Gauge("waffle.content.limit", "Storage limit of the captured content.", () => current.Content.LimitBytes, "By");
+            if (limiter == null) return;
+            Metrics.Gauge("waffle.model.requests.active", "Model requests of the server's own runs that are being answered.", () => limiter.Active);
+            Metrics.Gauge("waffle.model.requests.waiting", "Model requests of the server's own runs that wait for a place.", () => limiter.Waiting);
+            Metrics.Gauge("waffle.model.requests.limit", "Model requests that may be in flight at the same time.", () => current.Runs.MaxModelRequests);
         }
 
         private async Task SweepAsync()

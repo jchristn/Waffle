@@ -1,0 +1,30 @@
+# Tempo as one process with local storage. Traces are kept for 7 days.
+server:
+  http_listen_port: 3200
+  log_level: warn
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc: { endpoint: 0.0.0.0:4317 }
+
+ingester:
+  max_block_duration: 5m
+
+compactor:
+  compaction: { block_retention: 168h }
+
+storage:
+  trace:
+    backend: local
+    local: { path: /var/tempo/blocks }
+    wal: { path: /var/tempo/wal }
+
+# A whole run is one trace, and a long run has tens of thousands of spans.
+overrides:
+  defaults:
+    global: { max_bytes_per_trace: 100000000 }
+    ingestion: { rate_limit_bytes: 50000000, burst_size_bytes: 100000000 }
+
+usage_report: { reporting_enabled: false }

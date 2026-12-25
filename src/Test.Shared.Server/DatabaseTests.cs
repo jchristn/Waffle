@@ -59,6 +59,7 @@ namespace Test.Shared.Server
             Add("Cancellation", "A cancelled call stops and the database stays usable", CancellationAsync);
             Add("PayloadReferences", "Only payloads without references can expire", PayloadReferencesAsync);
             Add("HistorySummary", "Requests are counted in the right buckets, with empty ones", HistorySummaryAsync);
+            Add("Load", "Runs, jobs, runners and storage are counted for the metrics", LoadAsync);
             Add("Analytics", "Scores, latency, usage and errors are computed as documented", AnalyticsAsync);
 
             return new TestSuiteDescriptor(suite, "Server storage on " + kind, cases, async ct =>
@@ -479,6 +480,33 @@ namespace Test.Shared.Server
                 return;
             }
             throw new InvalidOperationException("A cancelled call went through.");
+        }
+
+        private static async Task LoadAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
+        {
+            DatabaseLoad before = await db.LoadAsync(ct).ConfigureAwait(false);
+            CoreAssert.Equal("cancelling,paused,pausing,queued,running,waitingForRunner", String.Join(",", before.Runs.Keys.Order(StringComparer.Ordinal)), "states of runs that have not ended, also those without runs");
+            CoreAssert.Equal("queued,running", String.Join(",", before.Jobs.Keys.Order(StringComparer.Ordinal)), "states of jobs");
+            CoreAssert.Equal("offline,online,revoked", String.Join(",", before.Runners.Keys.Order(StringComparer.Ordinal)), "states of runners");
+            CoreAssert.True(before.SizeBytes > 4096, "size of the database: " + before.SizeBytes);
+            Tenant tenant = await TenantAsync(db, ct).ConfigureAwait(false);
+            Run running = await db.Runs.CreateAsync(NewRun(tenant.Id, "a"), ct).ConfigureAwait(false);
+            await db.Runs.TransitionAsync(running.Id, RunStates.Waiting, RunStateEnum.Running, true, ct).ConfigureAwait(false);
+            await db.Runs.CreateAsync(NewRun(tenant.Id, "b"), ct).ConfigureAwait(false);
+            Run ended = NewRun(tenant.Id, "c");
+            ended.State = RunStateEnum.Completed;
+            await db.Runs.CreateAsync(ended, ct).ConfigureAwait(false);
+            await db.Payloads.CreateAsync(new Payload { TenantId = tenant.Id, Hash = "load", StoredBytes = 7 }, ct).ConfigureAwait(false);
+            DatabaseLoad after = await db.LoadAsync(ct).ConfigureAwait(false);
+            CoreAssert.Equal(before.Runs["running"] + 1, after.Runs["running"], "running");
+            CoreAssert.Equal(before.Runs["queued"] + 1, after.Runs["queued"], "queued");
+            CoreAssert.Equal(before.Runs.Values.Sum() + 2, after.Runs.Values.Sum(), "ended runs do not count");
+            CoreAssert.Equal(before.ContentBytes + 7, after.ContentBytes, "content");
+            DatabaseLoad guarded = new DatabaseLoad { SizeBytes = -1, ContentBytes = -1 };
+            CoreAssert.True(guarded.SizeBytes == 0 && guarded.ContentBytes == 0, "negative sizes become 0");
+            CoreAssert.Throws<ArgumentNullException>(() => guarded.Runs = null!, "no runs");
+            CoreAssert.Throws<ArgumentNullException>(() => guarded.Jobs = null!, "no jobs");
+            CoreAssert.Throws<ArgumentNullException>(() => guarded.Runners = null!, "no runners");
         }
 
         private static async Task PayloadReferencesAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
