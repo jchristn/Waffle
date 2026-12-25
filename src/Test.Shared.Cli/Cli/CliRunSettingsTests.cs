@@ -48,6 +48,7 @@ namespace Test.Shared.Cli
                 Case("ResumeElsewhere", "A run resumes from another folder and writes where it was told to", ResumeElsewhereAsync),
                 Case("ResumeSecrets", "A key on the command line is not stored and must be given again", ResumeSecretsAsync),
                 Case("ResumeChanged", "An option that changes results is refused, a higher limit is not", ResumeChangedAsync),
+                Case("RetryErrors", "resume --retry-errors runs failed trials again, and is offered only when errors ended the run", RetryErrorsAsync),
                 Case("ResumeList", "resume without a journal lists the unfinished runs", ResumeListAsync),
                 Case("ResumeErrors", "Missing, foreign and incomplete journals are clear errors", ResumeErrorsAsync),
                 Case("UnwritableFolder", "A folder that cannot be written warns and does not stop the run", UnwritableFolderAsync)
@@ -357,6 +358,40 @@ namespace Test.Shared.Cli
             r = await InAsync(dir, new CliSubjectSource(), token, "resume", journal, "--concurrency", "8", "--max-requests", "1000", "--label", "second").ConfigureAwait(false);
             CliHarness.ExpectExit(r, 0);
             CliHarness.Assert(JsonReportWriter.Deserialize(r.Stdout).Settings.Label == "second", "an option given now replaces the stored one");
+        }
+
+        private static async Task RetryErrorsAsync(CancellationToken token)
+        {
+            string dir = await SmallAsync(token).ConfigureAwait(false);
+            string[] run = new[] { "run", "--model", "m", "--run-profile", "small.json", "--seed", "4" };
+            EvaluationReport whole = JsonReportWriter.Deserialize((await InAsync(dir, new CliSubjectSource(), token, run).ConfigureAwait(false)).Stdout);
+            int trials = whole.Cases.Sum(c => c.Trials.Count);
+            foreach (bool retry in new[] { false, true })
+            {
+                CliRunResult broken = await InAsync(dir, new CliSubjectSource { Subject = new EchoSubject("m") { FailEvery = 2 } }, token, run).ConfigureAwait(false);
+                CliHarness.ExpectExit(broken, 3);
+                string journal = Journals(dir).Single();
+                Has(broken.Stderr, "Continue this run with: waffle resume " + journal, "Add --retry-errors to run the " + (trials / 2) + " trial(s) again");
+                Has((await InAsync(dir, new CliSubjectSource(), token, "resume").ConfigureAwait(false)).Stdout, (trials / 2) + " ended with an error (--retry-errors)");
+                if (!retry)
+                {
+                    EchoSubject none = new EchoSubject("m");
+                    CliRunResult plain = await InAsync(dir, new CliSubjectSource { Subject = none }, token, "resume", journal).ConfigureAwait(false);
+                    CliHarness.ExpectExit(plain, 3);
+                    CliHarness.Assert(none.Calls == 0 && JsonReportWriter.Deserialize(plain.Stdout).RepeatedTrials == null, "without the option nothing is sent again: " + none.Calls);
+                    File.Delete(journal);
+                    continue;
+                }
+                EchoSubject back = new EchoSubject("m");
+                CliRunResult r = await InAsync(dir, new CliSubjectSource { Subject = back }, token, "resume", journal, "--retry-errors").ConfigureAwait(false);
+                CliHarness.ExpectExit(r, 0);
+                EvaluationReport report = JsonReportWriter.Deserialize(r.Stdout);
+                CliHarness.Assert(back.Calls == trials / 2 && report.RepeatedTrials == trials / 2 && report.Overall.Score == whole.Overall.Score && report.Usage.Requests == trials + trials / 2, "calls " + back.Calls + ", repeated " + report.RepeatedTrials);
+                CliHarness.Assert(report.Warnings.Any(w => w.Contains("can raise the scores", StringComparison.Ordinal)), "warning");
+            }
+            CliHarness.ExpectExit(await InAsync(dir, new CliSubjectSource(), token, run.Append("--retry-errors").ToArray()).ConfigureAwait(false), 2);
+            string canceled = await InterruptAsync(dir, 3, token).ConfigureAwait(false);
+            CliHarness.Assert(!(await InAsync(dir, new CliSubjectSource(), token, "resume").ConfigureAwait(false)).Stdout.Contains("--retry-errors", StringComparison.Ordinal), "not offered for a canceled run: " + canceled);
         }
 
         private static async Task ResumeListAsync(CancellationToken token)
