@@ -130,6 +130,7 @@ namespace Test.Shared.Runner
                     using (RunnerSpool spool = Open(folder))
                     {
                         CoreAssert.Equal(2L, spool.LastSequence, "last sequence with " + length + " bytes");
+                        CoreAssert.Equal((long)last, new FileInfo(file).Length, "the torn bytes are cut off, so the budget matches the disk");
                         CoreAssert.Equal(3L, spool.Append(State(30)), "next sequence");
                         CoreAssert.Equal("1@1,2@2,30@3", Attempts(spool), "content");
                         CoreAssert.Equal(0L, spool.DamagedMessages, "a torn line was never sent, so nothing was lost");

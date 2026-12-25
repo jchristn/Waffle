@@ -46,7 +46,8 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "Suites", "Suites sent with the offer are used, and bad ones fail the run", SuitesAsync),
                 new TestCaseDescriptor(_Suite, "BadSettings", "An unknown dimension fails the run with a reason", BadSettingsAsync),
                 new TestCaseDescriptor(_Suite, "SubjectRequests", "Subject tests and model lists work with the real executor", SubjectRequestsAsync),
-                new TestCaseDescriptor(_Suite, "Leftovers", "Processes that a crash left behind are stopped, and others are not", LeftoversAsync)
+                new TestCaseDescriptor(_Suite, "Leftovers", "Processes that a crash left behind are stopped, and others are not", LeftoversAsync),
+                new TestCaseDescriptor(_Suite, "LeftoversAtStart", "A starting runner stops what a crashed one left behind", LeftoversAtStartAsync)
             });
         }
 
@@ -329,6 +330,28 @@ namespace Test.Shared.Runner
                 await f.SendAsync(new RunnerSubjectTestRequest { CorrelationId = "bad", Subject = subject }).ConfigureAwait(false);
                 RunnerSubjectTestResult bad = await f.ReceivedAsync<RunnerSubjectTestResult>(r => r.CorrelationId == "bad").ConfigureAwait(false);
                 CoreAssert.True(!bad.Success && bad.Code == RunnerErrorCodes.SubjectFailed && (bad.Reason ?? "").Contains("404", StringComparison.Ordinal), bad.Code + " " + bad.Reason);
+            }
+        }
+
+        private static async Task LeftoversAtStartAsync(CancellationToken ct)
+        {
+            ProcessStartInfo info = new ProcessStartInfo("dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true };
+            foreach (string a in new string[] { FakeHarnessPaths.Dll(), "--behavior", "sleep" }) info.ArgumentList.Add(a);
+            using (RunnerFixture f = new RunnerFixture())
+            using (Process left = Process.Start(info)!)
+            {
+                try
+                {
+                    left.StandardInput.Close();
+                    new RunnerProcessLedger(f.Folder, new MemoryRunnerLog()).Started(left);
+                    await f.StartAsync().ConfigureAwait(false);
+                    CoreAssert.True(left.WaitForExit(10000), "the process still runs");
+                    CoreAssert.True(f.Log.Lines.Exists(l => l.Contains("Stopped process " + left.Id, StringComparison.Ordinal)), "the log says so");
+                }
+                finally
+                {
+                    if (!left.HasExited) left.Kill(true);
+                }
             }
         }
 
