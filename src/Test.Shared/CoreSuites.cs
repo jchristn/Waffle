@@ -47,6 +47,7 @@ namespace Test.Shared
                 RunLimitsTests.Suite(),
                 BudgetTests.Suite(),
                 JudgeVoteTests.Suite(),
+                ReportMessageTests.Suite(),
                 JournalTests.Suite(),
                 ReportSettingsTests.Suite(),
                 LimiterTests.Suite(),

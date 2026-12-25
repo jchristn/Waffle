@@ -2,6 +2,7 @@ namespace Waffle.Server.Core.Runs
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
@@ -17,8 +18,8 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Server.Core.Services;
     using Waffle.Server.Core.Settings;
     using Waffle.Subjects;
-    using RunJournalEntry = Waffle.Journaling.RunJournalEntry;
     using Waffle.Telemetry;
+    using RunJournalEntry = Waffle.Journaling.RunJournalEntry;
 
     /// <summary>
     /// Runs evaluations of API subjects inside the server.
@@ -148,6 +149,24 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
+        /// Remove texts that can quote a prompt or a reply, also from the sentences of the report.
+        /// </summary>
+        /// <param name="report">Report.</param>
+        internal static void RemoveContent(EvaluationReport report)
+        {
+            Require.NotNull(report, nameof(report));
+            foreach (TrialResult trial in report.Cases.SelectMany(c => c.Trials)) RemoveContent(trial);
+            foreach (ReportMessage message in report.Messages ?? new List<ReportMessage>())
+            {
+                string before = message.Text;
+                if (!message.Parameters.Remove("error", out string? error) || error.Length < 1) continue;
+                message.Text = before.Replace(error, "removed", StringComparison.Ordinal);
+                if (report.IncompleteReason == before) report.IncompleteReason = message.Text;
+                for (int i = 0; i < report.Warnings.Count; i++) if (report.Warnings[i] == before) report.Warnings[i] = message.Text;
+            }
+        }
+
+        /// <summary>
         /// Trials that run again when a user continues an incomplete run.
         /// </summary>
         /// <param name="entries">Journal.</param>
@@ -169,43 +188,89 @@ namespace Waffle.Server.Core.Runs
             request.Limiter = new PausingLimiter(gate, _Limiter);
             using CancellationTokenRegistration pause = execution.PauseRequested.Register(() =>
             {
-                events.Add("pause", "info", "No new trials start. Active trials are finished.");
+                events.Add("pause", "info", new RunMessage(RunMessageCodes.PauseRequested, "No new trials start. Active trials are finished."));
                 gate.Pause(() => Stop(stop));
             });
             WaffleEvaluator evaluator = new WaffleEvaluator();
-            evaluator.Events.TrialStarted = e => gate.BeginTrial();
-            evaluator.Events.Retry = e => events.Add("retry", "warning", run.CaptureContent ? e.Message : "A request was sent again.");
-            evaluator.Events.Error = e => events.Add("error", "error", e.CaseId + " trial " + e.Trial + (run.CaptureContent ? ": " + e.Message : ""));
+            EvaluatorProgress progress = new EvaluatorProgress(execution, gate.EndTrial, () => stop.IsCancellationRequested);
+            evaluator.Events.TrialStarted = e =>
+            {
+                gate.BeginTrial();
+                progress.TrialStarted();
+            };
+            evaluator.Events.Retry = e =>
+            {
+                progress.Retried();
+                events.Add("retry", "warning", Describe(RunMessageCodes.RequestRetried, run.CaptureContent ? e.Message : "A request was sent again.", e, run.CaptureContent), e.CaseId, e.Trial);
+            };
+            evaluator.Events.Error = e => events.Add("error", "error", Describe(RunMessageCodes.TrialFailed, e.CaseId + " trial " + e.Trial + (run.CaptureContent ? ": " + e.Message : ""), e, run.CaptureContent), e.CaseId, e.Trial);
+            evaluator.Events.TrialMeasured = m => progress.TrialEnded();
             request.TelemetrySink = new ServerTelemetrySink(execution);
             request.Telemetry = Telemetry(run);
-            EvaluatorProgress progress = new EvaluatorProgress(execution, gate.EndTrial);
             try
             {
                 List<RunJournalEntry> entries = await journal.ReadAsync(token).ConfigureAwait(false);
                 bool resumed = entries.Count > 0;
                 int repeat = execution.ContinuesIncomplete ? TrialsToRepeat(entries) : 0;
                 request.RetryErroredTrials = repeat > 0;
-                events.Add(resumed ? "resumed" : "state", "info", repeat > 0 ? "The run continues from its journal and repeats " + repeat + " trials that had ended with an error." : resumed ? "The run continues from its journal." : "The run started.");
+                events.Add(resumed ? "resumed" : "state", "info", Started(resumed, repeat));
                 if (!resumed) request.Journal = journal;
                 EvaluationReport report = resumed
                     ? await evaluator.ResumeAsync(request, journal, progress, stop.Token).ConfigureAwait(false)
                     : await evaluator.RunAsync(request, progress, stop.Token).ConfigureAwait(false);
                 if (journal.Lost) throw new OperationCanceledException("Another attempt took over the run.");
-                if (!report.Complete)
+                // A run that is paused or cancelled has no conclusions yet, but what it finished counts.
+                bool stopped = !report.Complete && stop.IsCancellationRequested;
+                if (!run.CaptureContent) RemoveContent(report);
+                if (!stopped)
                 {
-                    // The scheduler knows whether the run was cancelled or the server stops.
-                    token.ThrowIfCancellationRequested();
-                    if (stop.IsCancellationRequested) return new RunOutcome(RunStateEnum.Paused, null);
-                    events.Add("limit", "warning", report.IncompleteReason);
+                    List<RunMessage> messages = RunMessage.From(report.Messages, report.Warnings.Append(report.IncompleteReason));
+                    if (!report.Complete) events.Add("limit", "warning", Find(messages, report.IncompleteReason));
+                    foreach (string warning in report.Warnings.Take(200)) events.Add("warning", "warning", Find(messages, warning));
                 }
-                foreach (string warning in report.Warnings.Take(200)) events.Add("warning", "warning", warning);
-                if (!run.CaptureContent) foreach (TrialResult trial in report.Cases.SelectMany(c => c.Trials)) RemoveContent(trial);
-                return new RunOutcome(report.Complete ? RunStateEnum.Completed : RunStateEnum.Incomplete, report);
+                RunStateEnum state = report.Complete ? RunStateEnum.Completed : !stopped ? RunStateEnum.Incomplete : token.IsCancellationRequested ? RunStateEnum.Cancelled : RunStateEnum.Paused;
+                if (state == RunStateEnum.Paused)
+                {
+                    // The evaluator only knows that it was stopped.
+                    report.Messages?.RemoveAll(m => m.Code == ReportMessageCodes.Canceled);
+                    report.IncompleteReason = null;
+                }
+                return new RunOutcome(state, report);
             }
             finally
             {
                 await events.CompleteAsync().ConfigureAwait(false);
             }
+        }
+
+        private static RunMessage Started(bool resumed, int repeat)
+        {
+            if (repeat > 0)
+            {
+                RunMessage ret = new RunMessage(RunMessageCodes.RunResumedRepeating, "The run continues from its journal and repeats " + repeat + " trials that had ended with an error.");
+                ret.Parameters["trials"] = repeat.ToString(CultureInfo.InvariantCulture);
+                return ret;
+            }
+            return resumed ? new RunMessage(RunMessageCodes.RunResumed, "The run continues from its journal.") : new RunMessage(RunMessageCodes.RunStarted, "The run started.");
+        }
+
+        private static RunMessage Describe(string code, string? text, TrialEvent e, bool content)
+        {
+            RunMessage ret = new RunMessage { Code = code, Text = text ?? "" };
+            ret.Parameters["case"] = e.CaseId;
+            ret.Parameters["trial"] = e.Trial.ToString(CultureInfo.InvariantCulture);
+            if (e.Attempt != null) ret.Parameters["attempt"] = e.Attempt.Value.ToString(CultureInfo.InvariantCulture);
+            if (e.MaxRetries != null) ret.Parameters["maxRetries"] = e.MaxRetries.Value.ToString(CultureInfo.InvariantCulture);
+            ret.Parameters["errorClass"] = ServerJson.EnumText(e.Failure ?? SubjectFailureEnum.Unknown);
+            // An error can quote a prompt or a reply.
+            if (content && e.Error != null) ret.Parameters["error"] = e.Error;
+            return ret;
+        }
+
+        private static RunMessage Find(List<RunMessage> messages, string? text)
+        {
+            // A warning without a code is shown as it is.
+            return messages.Find(m => m.Text == text) ?? new RunMessage { Text = text ?? "" };
         }
 
         private async Task<IJudge> JudgeAsync(RunJudge judge, string? model, List<string> secrets, List<IDisposable> owned, CancellationToken token)

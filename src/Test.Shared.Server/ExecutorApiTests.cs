@@ -3,6 +3,7 @@ namespace Test.Shared.Server
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -13,11 +14,13 @@ namespace Test.Shared.Server
     using Waffle.Reporting;
     using Waffle.Runner.Execution;
     using Waffle.Runner.Protocol;
+    using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runs;
     using Waffle.Subjects;
 
     /// <summary>
@@ -41,6 +44,9 @@ namespace Test.Shared.Server
             suite.Add("Pause", "A paused run finishes active trials, and continues without sending a trial twice", PauseAsync);
             suite.Add("Restart", "A run goes on after the server restarted, with the same scores", RestartAsync);
             suite.Add("Cancel", "A cancelled run stops at once and can be continued", CancelAsync);
+            suite.Add("Progress", "Progress counts active trials, requests and retries, and goes on after a pause without looking done", ProgressAsync);
+            suite.Add("Partial", "What a paused or cancelled run finished can be read, marked as incomplete", PartialAsync);
+            suite.Add("Codes", "Events, warnings and reasons have codes with values, also without content", CodesAsync);
             suite.Add("Errors", "A run stops when the endpoint fails, and failed trials run again later", ErrorsAsync);
             suite.Add("FailedTrials", "Failed trials stay failed after a pause, a cancellation and a restart, so the scores are the same", FailedTrialsAsync);
             suite.Add("Limits", "Request limits of a run and of the server hold", LimitsAsync);
@@ -213,6 +219,120 @@ namespace Test.Shared.Server
             CoreAssert.True((await WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false)).OverallScore >= 0.98, "score after going on");
         }
 
+        private static async Task<List<RunProgress>> FollowAsync(EventClient client, string run, RunStateEnum state, CancellationToken ct)
+        {
+            List<RunProgress> ret = new List<RunProgress>();
+            while (true)
+            {
+                int before = client.Received.Count;
+                await client.NextAsync("run.stateChanged", ct).ConfigureAwait(false);
+                foreach (JsonElement item in client.Received.Skip(before))
+                {
+                    if (item.GetProperty("type").GetString() == "run.progress" && item.GetProperty("runId").GetString() == run) ret.Add(item.GetProperty("data").Deserialize<RunProgress>(ServerJson.Options)!);
+                    if (item.GetProperty("type").GetString() == "run.stateChanged" && item.GetProperty("runId").GetString() == run && item.GetProperty("data").GetProperty("state").GetString() == ServerJson.EnumText(state)) return ret;
+                }
+            }
+        }
+
+        private static async Task ProgressAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
+            model.DelayMs = 120;
+            model.FailsSome = true;
+            Dictionary<string, object> settings = Settings(2, 2);
+            settings["maxRetries"] = 1;
+            settings["maxErrorRate"] = 1;
+            settings["stopAfterIdenticalErrors"] = 1000;
+            using EventClient client = await EventClient.SignInAsync(host, host.Admin, ct).ConfigureAwait(false);
+            Run run = await StartAsync(host, await SubjectAsync(host, model, ct).ConfigureAwait(false), settings, ct).ConfigureAwait(false);
+            Task<List<RunProgress>> following = FollowAsync(client, run.Id, RunStateEnum.Paused, ct);
+            await UntilAsync(() => model.Count >= run.TrialCount / 2, "the run is under way", ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/pause", null, ct).ConfigureAwait(false)).Expect(202);
+            List<RunProgress> first = await following.ConfigureAwait(false);
+            string seen = String.Join("; ", first.Select(p => p.Phase + " " + p.CompletedTrials + "/" + p.TotalTrials + " active " + p.ActiveTrials + " requests " + p.Requests + " retries " + p.Retries));
+            CoreAssert.True(first.Count > 1 && first.All(p => p.TotalTrials == run.TrialCount), "the total is known from the start: " + seen);
+            CoreAssert.True(first.Any(p => p.ActiveTrials == 2) && first.All(p => p.ActiveTrials <= run.TrialCount) && first.Max(p => p.Requests) > 0, "active trials and requests: " + seen);
+            CoreAssert.True(first.All(p => p.Phase != "done" && p.Phase != "scoring"), "a paused run is not done: " + seen);
+            CoreAssert.Equal(0, first[^1].ActiveTrials, "nothing is active when it is paused: " + seen);
+
+            await Task.Delay(400, ct).ConfigureAwait(false);
+            following = FollowAsync(client, run.Id, RunStateEnum.Completed, ct);
+            model.DelayMs = 20;
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+            List<RunProgress> second = await following.ConfigureAwait(false);
+            seen = String.Join("; ", second.Select(p => p.Phase + " " + p.CompletedTrials + "/" + p.TotalTrials + " " + p.ElapsedMs + " requests " + p.Requests + " retries " + p.Retries));
+            CoreAssert.True(second[0].TotalTrials == run.TrialCount && second[0].CompletedTrials >= first[^1].CompletedTrials, "it goes on from " + first[^1].CompletedTrials + ": " + seen);
+            CoreAssert.True(second.All(p => p.Requests >= first[^1].Requests && p.Retries >= first[^1].Retries), "usage never falls back below " + first[^1].Requests + " requests and " + first[^1].Retries + " retries: " + seen);
+            CoreAssert.True(second[0].ElapsedMs >= first[^1].ElapsedMs + 400, "time counts from the first start, " + first[^1].ElapsedMs + ": " + seen);
+            Run done = await WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            CoreAssert.True(second[^1].Phase == "done" && second[^1].CompletedTrials == run.TrialCount && done.Retries > 0 && second[^1].Retries == done.Retries && second[^1].Requests == done.Requests, "the end agrees with the run (" + done.Requests + " requests, " + done.Retries + " retries): " + seen);
+        }
+
+        private static async Task PartialAsync(ServerHost host, CancellationToken ct)
+        {
+            foreach (string how in new string[] { "pause", "cancel" })
+            {
+                using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
+                model.DelayMs = 60;
+                Run run = await StartAsync(host, await SubjectAsync(host, model, ct).ConfigureAwait(false), Settings(2, 2), ct).ConfigureAwait(false);
+                await UntilAsync(() => model.Count >= 6, "the run is under way", ct).ConfigureAwait(false);
+                (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/" + how, null, ct).ConfigureAwait(false)).Expect(202);
+                Run stopped = await WaitAsync(host, run.Id, how == "pause" ? RunStateEnum.Paused : RunStateEnum.Cancelled, ct).ConfigureAwait(false);
+                CoreAssert.True(stopped.CompletedTrials > 0 && stopped.CompletedTrials < stopped.TrialCount && stopped.TrialCount == run.TrialCount && stopped.Requests >= stopped.CompletedTrials && stopped.InputTokens > 0, how + ": " + stopped.CompletedTrials + " of " + stopped.TrialCount + ", " + stopped.Requests + " requests");
+                CoreAssert.True(!stopped.Complete && stopped.OverallScore != null, how + ": the score is not complete");
+                CoreAssert.Equal(how == "pause" ? "" : "canceled", String.Join(",", stopped.Messages.Where(m => m.Text == stopped.IncompleteReason).Select(m => m.Code)), how + " reason: " + stopped.IncompleteReason);
+                List<Trial> trials = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/trials?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Trial>>().Objects;
+                CoreAssert.Equal(stopped.CompletedTrials, trials.Count(t => t.Status == "graded" || t.Status == "error"), how + " stored trials");
+                CoreAssert.True(trials.Where(t => t.Status == "graded").All(t => t.StartOffsetMs >= 0 && t.ChecksTotal > 0), how + " trials have their start and checks");
+                CoreAssert.True((await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/dimensions", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunDimension>>().TotalRecords > 0, how + " dimensions");
+                RunUsage usage = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/usage", ct).ConfigureAwait(false)).Expect(200).As<RunUsage>();
+                CoreAssert.True(usage.InputTokens > 0 && usage.ByPurpose.Any(g => g.Key == "subject" && g.Requests > 0), how + " usage");
+                // Paused runs can be cancelled, and keep what they had.
+                if (how == "pause")
+                {
+                    (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/cancel", null, ct).ConfigureAwait(false)).Expect(202);
+                    CoreAssert.Equal(stopped.CompletedTrials, (await WaitAsync(host, run.Id, RunStateEnum.Cancelled, ct).ConfigureAwait(false)).CompletedTrials, "trials after cancelling the paused run");
+                }
+                model.DelayMs = 0;
+                int before = model.Count;
+                (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+                Run done = await WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                CoreAssert.True(done.Complete && done.IncompleteReason == null && done.Messages.All(m => m.Code != "canceled") && done.CompletedTrials == run.TrialCount && done.OverallScore >= 0.98, how + ": complete after going on");
+                CoreAssert.True(model.Count - before < done.Requests, how + ": finished trials are not sent again: " + (model.Count - before) + " of " + done.Requests);
+            }
+        }
+
+        private static async Task CodesAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
+            model.Broken = true;
+            string subject = await SubjectAsync(host, model, ct).ConfigureAwait(false);
+            foreach (bool content in new bool[] { true, false })
+            {
+                Dictionary<string, object> settings = Settings(2, 1);
+                settings["maxRetries"] = 1;
+                settings["captureContent"] = content;
+                RunPlanResponse plan = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = _Dimensions, settings }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+                CoreAssert.True(plan.Messages.Any(m => m.Code == RunMessageCodes.NoJudge && plan.Warnings.Contains(m.Text)), "plan warnings: " + String.Join("; ", plan.Warnings));
+                Run started = await StartAsync(host, subject, settings, ct).ConfigureAwait(false);
+                CoreAssert.Equal(String.Join(";", started.Warnings), String.Join(";", started.Messages.Select(m => m.Text)), "a new run has a code for each warning");
+                Run run = await WaitAsync(host, started.Id, RunStateEnum.Incomplete, ct).ConfigureAwait(false);
+                RunMessage reason = run.Messages.Single(m => m.Text == run.IncompleteReason);
+                CoreAssert.True(reason.Code == "sameError" && reason.Parameters["trials"] == "5" && reason.Parameters.ContainsKey("error") == content, "reason: " + ServerJson.Serialize(reason));
+                List<RunEvent> events = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/events?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunEvent>>().Objects;
+                CoreAssert.True(events.All(e => e.OffsetMs != null && (e.Code == null || RunMessageCodes.All.Contains(e.Code))), "codes: " + String.Join(",", events.Select(e => e.Code).Distinct()));
+                CoreAssert.Equal("runStarted", events[0].Code!, "first event");
+                RunEvent retried = events.First(e => e.Kind == "retry");
+                CoreAssert.True(retried.Code == "requestRetried" && retried.Parameters["attempt"] == "1" && retried.Parameters["maxRetries"] == "1" && retried.Parameters["errorClass"] == "httpStatus" && retried.Parameters.ContainsKey("error") == content && retried.TrialId != null, "retry: " + ServerJson.Serialize(retried));
+                RunEvent failed = events.First(e => e.Kind == "error");
+                List<Trial> trials = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/trials?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Trial>>().Objects;
+                Trial trial = trials.Single(t => t.Id == failed.TrialId);
+                CoreAssert.True(failed.Code == "trialFailed" && failed.CaseId == trial.CaseId && failed.Parameters["case"] == trial.CaseKey && failed.Parameters["trial"] == "1" && trial.ErrorClass == "httpStatus", "error: " + ServerJson.Serialize(failed) + " " + trial.ErrorClass);
+                CoreAssert.Equal("sameError", events.Single(e => e.Kind == "limit").Code!, "limit");
+                if (!content) CoreAssert.True(!ServerJson.Serialize(events).Contains("broken", StringComparison.Ordinal) && !ServerJson.Serialize(run).Contains("broken", StringComparison.Ordinal), "the error text is not kept");
+            }
+        }
+
         private static async Task ErrorsAsync(ServerHost host, CancellationToken ct)
         {
             using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
@@ -318,6 +438,9 @@ namespace Test.Shared.Server
             Run run = await WaitAsync(host, (await StartAsync(host, subject, Settings(), ct, null, judge, selection).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             CoreAssert.True(model.Judged > 0 && run.JudgeRequests == model.Judged && run.JudgeModel == "judge", "judged " + model.Judged + ", counted " + run.JudgeRequests);
 
+            List<JudgeVote> votes = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/judge-votes?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<JudgeVote>>().Objects;
+            CoreAssert.True(votes.Count == model.Judged && votes.All(v => v.PromptPayloadId != null && v.JudgeModel == "judge"), "recorded votes are not doubled by the report: " + votes.Count);
+
             int before = model.Judged;
             await JudgeIdAsync(host, model, "named judge", ct).ConfigureAwait(false);
             object profile = new { schemaVersion = "1.0", name = "p", steps = new { judging = new { judge = "named judge" } } };
@@ -338,6 +461,8 @@ namespace Test.Shared.Server
             Run replay = (await host.Admin.PostAsync("/api/v1/runs/" + parent.Id + "/replay", new { judgeId = await JudgeIdAsync(host, model, "replay judge", ct).ConfigureAwait(false) }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
             replay = await WaitAsync(host, replay.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             CoreAssert.True(model.Count == sent && judged > 0 && model.Judged == judged * 2 && replay.OverallScore == parent.OverallScore, "only the judge was asked");
+            List<JudgeVote> votes = (await host.Admin.GetAsync("/api/v1/runs/" + replay.Id + "/judge-votes?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<JudgeVote>>().Objects;
+            CoreAssert.True(votes.Count == judged && votes.All(v => v.VoteNumber == 1 && v.Passed == true && v.Evidence == "clear" && v.JudgeModel == "judge" && v.CheckId != null), "a replay has the verdicts of its report: " + ServerJson.Serialize(votes));
         }
 
         private static async Task LevelAsync(ServerHost host, CancellationToken ct)

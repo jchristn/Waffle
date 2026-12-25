@@ -965,6 +965,8 @@ At this point Armada can replace its battery grading.
 - [ ] Performance probes and task packs on the server.
 - [x] REST, OpenAPI and WebSocket events.
 - [x] Live telemetry of runs. A resumed run keeps its earlier records and places new ones later on the timeline.
+- [x] Stable codes for run events, plans, warnings and findings, with a list of every code in the contract; the dashboard shows them in every language.
+- [x] Task diffs, mutants, judge votes, setting origins and live progress in the API, and partial results of paused and cancelled runs.
 - [x] MCP tools, `REST_API.md`, `MCP_API.md` and the Postman collection.
 - [x] Check the MCP client setup instructions against each client's current documentation. Tried with Claude Code, Codex and the bridge for Claude Desktop; Cursor and Visual Studio Code were only checked against their documentation.
 

@@ -2,6 +2,7 @@ namespace Waffle.Cases
 {
     using System;
     using System.Collections.Generic;
+    using Waffle.Reporting;
 
     /// <summary>
     /// Cases generated for a run, with notes about dimensions that could not reach their case targets.
@@ -9,7 +10,7 @@ namespace Waffle.Cases
     public class CaseGeneration
     {
         private List<CaseInstance> _Cases = new List<CaseInstance>();
-        private List<string> _Warnings = new List<string>();
+        private List<string> _Warnings = new MessageLog();
         private Dictionary<string, int> _VariantsPerTemplate = new Dictionary<string, int>();
         private Dictionary<string, int> _RepeatsSkipped = new Dictionary<string, int>();
 

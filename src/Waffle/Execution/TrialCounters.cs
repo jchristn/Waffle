@@ -70,6 +70,8 @@ namespace Waffle.Execution
 
         internal Func<AttemptMeasurement, Task>? AttemptEnded { get; set; }
 
+        internal Action<TrialEvent>? Retrying { get; set; }
+
         internal void At(int session, int turn, int round)
         {
             Session = Guard.AtLeastZero(session);

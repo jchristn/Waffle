@@ -13,6 +13,7 @@ import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
 import { formatCompact, formatCurrency, formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
+import { sentenceText } from '../utils/messages.ts';
 import { errorText, fieldErrorText, reasonText } from '../utils/errorText.ts';
 
 export const PRESETS: readonly string[] = ['full', 'quick', 'agent', 'integrity'];
@@ -122,7 +123,7 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
         <button type="button" className="btn btn-primary" disabled={busy || (!eligible && !waits) || (plan.trials === 0 && (request.packIds ?? []).length === 0)} onClick={onStart}><Icon name="play" />{t('newRun.start')}</button>
       </PageHeader>
       {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
-      {plan.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{w}</span></Notice>)}
+      {plan.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{sentenceText(w, plan.messages)}</span></Notice>)}
       {!eligible && <Notice tone="warning">{t(waits ? 'newRun.waitsForRunner' : 'newRun.noExecutor')}</Notice>}
       <div className="tiles">
         <Tile label={label('field', 'subjectId')} value={subject} />

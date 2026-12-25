@@ -194,6 +194,8 @@ namespace Waffle.Execution
             Recorder.Run.End(status);
             TelemetryStatus delivered = await Recorder.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
             report.Warnings.AddRange(delivered.Warnings);
+            ReportMessage incomplete = ReportMessages.TelemetryIncomplete(delivered.DroppedRecords, delivered.DroppedContent);
+            if (delivered.Warnings.Contains(incomplete.Text)) (report.Messages ??= new List<ReportMessage>()).Add(incomplete);
         }
 
         internal void Fail(Exception exception)

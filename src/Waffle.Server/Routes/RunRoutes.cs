@@ -54,6 +54,7 @@ namespace Waffle.Server.Routes
             map.BindList<RunnerFilter, Runner>("/api/v1/runners", (c, f) => services.Runners.ListAsync(c.Caller, f, c.Token));
             map.Bind("GET /api/v1/runners/{id}", c => services.Runners.ReadAsync(c.Caller, c.Id, c.Token));
             map.BindList<RunnerEventFilter, RunnerEvent>("/api/v1/runners/{id}/events", (c, f) => services.Runners.ListEventsAsync(c.Caller, c.Id, f, c.Token));
+            map.BindList<RunnerEnrollmentFilter, RunnerEnrollment>("/api/v1/runner-enrollments", (c, f) => services.Runners.ListEnrollmentsAsync(c.Caller, f, c.Token));
             map.Bind("POST /api/v1/runner-enrollments", c => services.Runners.EnrollAsync(c.Caller, c.Read<RunnerEnrollmentRequest>(), c.Token));
             map.Bind("POST /api/v1/runners/{id}/revoke", c => services.Runners.RevokeAsync(c.Caller, c.Id, c.Token));
         }

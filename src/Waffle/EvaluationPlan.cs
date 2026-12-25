@@ -19,6 +19,7 @@ namespace Waffle
         private long _EstimatedOutputTokens = 0;
         private decimal? _EstimatedCostUsd = null;
         private List<string> _Warnings = new List<string>();
+        private List<ReportMessage>? _Messages = null;
         private List<ResolvedSettingInfo> _Settings = new List<ResolvedSettingInfo>();
 
         /// <summary>
@@ -115,6 +116,15 @@ namespace Waffle
         {
             get { return _Warnings; }
             set { _Warnings = value ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// Codes and values of the sentences in Warnings, found by their text. Default null: none has a code. No item may be null.
+        /// </summary>
+        public List<ReportMessage>? Messages
+        {
+            get { return _Messages; }
+            set { _Messages = value == null ? null : Guard.NoNulls(value); }
         }
 
         /// <summary>

@@ -18,7 +18,7 @@ namespace Waffle.Journaling
     {
         private readonly IRunJournal? _Journal;
         private readonly List<string> _Secrets;
-        private readonly Action<string> _Warn;
+        private readonly Action<ReportMessage> _Warn;
         private int _Failed = 0;
 
         internal bool Active
@@ -26,7 +26,7 @@ namespace Waffle.Journaling
             get { return _Journal != null && Volatile.Read(ref _Failed) == 0; }
         }
 
-        internal JournalRecorder(IRunJournal? journal, IEnumerable<string> secrets, Action<string> warn)
+        internal JournalRecorder(IRunJournal? journal, IEnumerable<string> secrets, Action<ReportMessage> warn)
         {
             ArgumentNullException.ThrowIfNull(secrets);
             _Journal = journal;
@@ -96,7 +96,7 @@ namespace Waffle.Journaling
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ObjectDisposedException)
             {
-                if (Interlocked.Exchange(ref _Failed, 1) == 0) _Warn("The journal could not be written, so this run cannot be resumed from here on: " + ex.Message);
+                if (Interlocked.Exchange(ref _Failed, 1) == 0) _Warn(ReportMessages.JournalFailed(ex.Message));
             }
         }
     }

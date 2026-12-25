@@ -199,10 +199,10 @@ namespace Waffle.Server.Core.Models
         /// <inheritdoc />
         public void WithholdContent()
         {
+            ContentWithheld = !String.IsNullOrEmpty(Evidence) || !String.IsNullOrEmpty(Expected) || !String.IsNullOrEmpty(Observed);
             Evidence = null;
             Expected = null;
             Observed = null;
-            ContentWithheld = true;
         }
     }
 }

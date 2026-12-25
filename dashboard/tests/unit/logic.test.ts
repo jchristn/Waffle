@@ -5,10 +5,9 @@ import { prettyText, revealHidden } from '../../src/components/CodeViewer.tsx';
 import { isMissing, isWithheld, numberText } from '../../src/components/FieldValue.tsx';
 import { readPath, writePath } from '../../src/components/Form.tsx';
 import { missingReason } from '../../src/components/RecordInspector.tsx';
-import { originOf, originText, settingProblems, settingsAt, withSetting } from '../../src/components/SettingsEditor.tsx';
+import { originText, settingProblems, settingsAt, withSetting } from '../../src/components/SettingsEditor.tsx';
 import { activeItem, NAVIGATION } from '../../src/config/navigation.ts';
 import type { ModelRequest, RunEvent, ScorePoint, TimelineItem, Turn } from '../../src/api/types.ts';
-import i18next from '../../src/i18n/index.ts';
 import { diffLines, parseUnified } from '../../src/utils/diff.ts';
 import { buildPath, readOperations, sample, snippet } from '../../src/utils/openapi.ts';
 import { modelSeries } from '../../src/views/analytics/Quality.tsx';
@@ -20,11 +19,10 @@ import { placesIn, problemsIn, valuesAt, writeAt } from '../../src/views/Profile
 import { RANGES, rangeOf } from '../../src/views/RequestHistory.tsx';
 import { meanOf } from '../../src/views/run/ExplainScore.tsx';
 import { canDo, isActive } from '../../src/views/run/runActions.tsx';
-import { eventText, mergeEvents } from '../../src/views/run/RunLive.tsx';
+import { mergeEvents } from '../../src/views/run/RunLive.tsx';
 import { subjectRequest } from '../../src/views/subjectFields.ts';
 import { timelineBars, turnOf, type TrialRecords } from '../../src/views/TrialPage.tsx';
 
-const t = (key: string, p: Record<string, string> = {}): string => i18next.t(key, p);
 
 describe('scales', () => {
   it.each([[0, 97], [0, 1], [-5, 5], [3, 3], [0, 0], [0.001, 0.0042], [1e9, 5e9]])('covers %d to %d with round ticks', (min, max) => {
@@ -135,11 +133,11 @@ describe('values', () => {
 
 describe('settings and profiles', () => {
   const document = { schemaVersion: 1, name: 'x', defaults: { trials: 3 }, steps: { behavior: { trials: 4, dimensions: { safety: { trials: 5 } } } } };
-  it('reads both forms of origin', () => {
-    expect(['default', 'trials = 5 (run)', 'x = a (b) (dimension safety)', 'server'].map(originOf)).toEqual(['default', 'run', 'dimension safety', 'server']);
-    expect(originText('trials = 5 (dimension safety)', t)).toBe('Dimension: safety');
-    expect(originText('request', t)).toBe(originText('explicit', t));
-    expect(originText('somethingNew', t)).toBe('somethingNew');
+  it('names the origin of a value and the place it was set for', () => {
+    expect(originText({ origin: 'dimension', originName: 'safety' })).toBe('Dimension: Safety');
+    expect(originText({ origin: 'subDimension', originName: 'agency.efficient' })).toBe('Sub-dimension: agency.efficient');
+    expect([originText({ origin: 'request', originName: null }), originText({ origin: 'drawn', originName: null })]).toEqual(['Set for this run', 'Drawn by the server']);
+    expect(originText({ origin: 'somethingNew', originName: null })).toBe('Something New');
   });
   it('checks ranges and types of hand-written values', () => {
     const all = settingsAt(null, 'run');
@@ -232,7 +230,6 @@ describe('pages', () => {
     expect(mergeEvents([e(1), e(2)], [e(3), e(2)]).map((x) => x.sequence)).toEqual([3, 2, 1]);
     const many = mergeEvents([], Array.from({ length: 700 }, (_, i) => e(i)));
     expect([many.length, many[0]!.sequence]).toEqual([500, 699]);
-    expect(eventText({ code: null, message: 'As sent', parameters: {}, kind: 'x' } as RunEvent)).toBe('As sent');
   });
   it('gives a model the same color in every dimension', () => {
     const p = (model: string, dimension: string, atUtc: string) => ({ model, dimension, atUtc, score: 0.5, low: 0.4, high: 0.6 }) as ScorePoint;

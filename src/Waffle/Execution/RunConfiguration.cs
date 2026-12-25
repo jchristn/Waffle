@@ -7,6 +7,7 @@ namespace Waffle.Execution
     using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Judging;
+    using Waffle.Reporting;
     using Waffle.Subjects;
     using Waffle.Suites;
 
@@ -39,7 +40,7 @@ namespace Waffle.Execution
 
         internal List<ResolvedSettingInfo> Rows { get; } = new List<ResolvedSettingInfo>();
 
-        internal List<string> Warnings { get; } = new List<string>();
+        internal MessageLog Warnings { get; } = new MessageLog();
 
         internal RunProfile Profile
         {
@@ -94,9 +95,9 @@ namespace Waffle.Execution
             }
             if (_MissingJudges.Count > 0)
             {
-                string message = "The run profile names judges that EvaluationRequest.Judges does not hold: " + String.Join(", ", _MissingJudges) + ".";
-                if (requireJudges) throw new WaffleConfigurationException(message);
-                Warnings.Add(message);
+                ReportMessage message = ReportMessages.JudgesMissing(String.Join(", ", _MissingJudges));
+                if (requireJudges) throw new WaffleConfigurationException(message.Text);
+                MessageLog.Add(Warnings, message);
             }
             if (Judges.Count == 0 && Judge != null) Judges.Add(Judge);
             if (Judges.Count > 0) Rows.AddRange(judgingRows);
@@ -108,7 +109,7 @@ namespace Waffle.Execution
                 Templates = selected.Templates.Where(t => _Templates[t].Enabled).ToList(),
                 Dimensions = selected.Dimensions.Where(d => _Templates.Values.Any(t => t.Dimension == d && t.Enabled)).ToList()
             };
-            if (Selection.Templates.Count < 1) Warnings.Add("Every selected template is turned off by the run profile, so there is nothing to run.");
+            if (Selection.Templates.Count < 1) MessageLog.Add(Warnings, ReportMessages.NothingEnabled());
             if (request.Subject != null && !request.Subject.Capabilities.Sampling) WarnSampling();
             WarnSeed();
             if (request.MaxCostUsd == null && Caps().Any(c => c.Limits.MaxCostUsd != null)) RequirePrices();
@@ -142,8 +143,8 @@ namespace Waffle.Execution
             ret.Add(new BudgetCap("", given));
             StepProfile? step;
             _Profile.Steps.TryGetValue(RunStepEnum.Behavior, out step);
-            AddCap(ret, "run limit of the profile", _Profile.Defaults.Limits, given);
-            AddCap(ret, "behavior limit of the profile", step?.Settings.Limits, given);
+            AddCap(ret, "run limit of the profile", "run", _Profile.Defaults.Limits, given);
+            AddCap(ret, "behavior limit of the profile", "behavior", step?.Settings.Limits, given);
             return ret;
         }
 
@@ -154,7 +155,7 @@ namespace Waffle.Execution
             return CaseApplicability.Check(testCase, capabilities, t.ToolMode, t.JudgeConfigured, t.MaxContextTokens);
         }
 
-        private static void AddCap(List<BudgetCap> caps, string label, RunLimits? limits, RunLimits given)
+        private static void AddCap(List<BudgetCap> caps, string label, string scope, RunLimits? limits, RunLimits given)
         {
             if (limits == null) return;
             caps.Add(new BudgetCap(label, new RunLimits
@@ -162,7 +163,7 @@ namespace Waffle.Execution
                 MaxTokens = given.MaxTokens == null ? limits.MaxTokens : null,
                 MaxCostUsd = given.MaxCostUsd == null ? limits.MaxCostUsd : null,
                 MaxRequests = given.MaxRequests == null ? limits.MaxRequests : null
-            }));
+            }, scope));
         }
 
         private ResolvedSettings Narrow(RunStepEnum step, ResolvedSettings wider, List<SettingScopeRef> scopes, HashSet<string> seen, List<ResolvedSettingInfo> rows)
@@ -202,7 +203,7 @@ namespace Waffle.Execution
             List<string> given = Rows.Where(r => r.Step == "behavior" && r.Value != null && r.Value != r.Replaces && (r.Setting == "temperature" || r.Setting == "topP"))
                 .Select(r => r.Setting + " " + r.Value + " (" + r.Origin + ")").Distinct(StringComparer.Ordinal).ToList();
             if (given.Count > 0)
-                Warnings.Add("The model " + _Request.Subject!.Info.Model + " does not accept temperature or top-p, so requests may fail. Set: " + String.Join(", ", given) + ".");
+                MessageLog.Add(Warnings, ReportMessages.SamplingUnsupported(_Request.Subject!.Info.Model, String.Join(", ", given)));
         }
 
         private void WarnSeed()

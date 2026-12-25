@@ -33,6 +33,9 @@ namespace Waffle.Execution
         /// <summary>
         /// Run the steps the profile turns on.
         /// </summary>
+        /// <param name="report">Report to add to.</param>
+        /// <param name="stopped">Code of what stopped the run (`canceled`, `runTimeLimit` or `budgetReached`), or null when nothing did.</param>
+        /// <param name="token">Cancellation token.</param>
         internal async Task RunAsync(EvaluationReport report, string? stopped, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(report);
@@ -50,18 +53,24 @@ namespace Waffle.Execution
             string name = RunProfileResolver.StepName(step);
             if (!enabled)
             {
-                if (given) report.Warnings.Add("The " + name + " step did not run: " + property + " was given, but the run profile does not turn the step on.");
+                if (given) Warn(report, ReportMessages.StepNotEnabled(name, property));
                 return false;
             }
             string? skipped;
             if (_Request.SkippedSteps.TryGetValue(step, out skipped))
             {
-                report.Warnings.Add("The " + name + " step did not run: " + skipped + ".");
+                Warn(report, ReportMessages.StepLeftOut(name, skipped));
                 return false;
             }
-            if (!given) report.Warnings.Add("The " + name + " step of the run profile did not run: " + property + " was not given.");
-            else if (stopped != null) report.Warnings.Add("The " + name + " step did not run: " + stopped + ".");
+            if (!given) Warn(report, ReportMessages.StepNotGiven(name, property));
+            else if (stopped != null) Warn(report, ReportMessages.StepSkipped(name, stopped));
             return given && stopped == null;
+        }
+
+        private static void Warn(EvaluationReport report, ReportMessage message)
+        {
+            report.Warnings.Add(message.Text);
+            (report.Messages ??= new List<ReportMessage>()).Add(message);
         }
 
         private async Task GuardAsync(string name, EvaluationReport report, Func<Task> work)
@@ -72,14 +81,14 @@ namespace Waffle.Execution
             }
             catch (OperationCanceledException)
             {
-                report.Warnings.Add("The " + name + " step was stopped before it ended, so it has no result.");
+                Warn(report, ReportMessages.StepStopped(name));
             }
             catch (Exception ex)
             {
                 // Any failure: the steps call code of the host, and the results of the cases are already complete.
-                string message = "The " + name + " step failed: " + ex.Message;
-                _Recorded.Recorder.Run.Event(TelemetryEventEnum.Error, message);
-                report.Warnings.Add(message);
+                ReportMessage message = ReportMessages.StepFailed(name, ex.Message);
+                _Recorded.Recorder.Run.Event(TelemetryEventEnum.Error, message.Text);
+                Warn(report, message);
             }
         }
 

@@ -489,6 +489,7 @@ namespace Waffle.Server.Core.Database.Postgresql.Queries
                 warnings TEXT COLLATE "C" NOT NULL,
                 strengths TEXT COLLATE "C" NOT NULL,
                 weaknesses TEXT COLLATE "C" NOT NULL,
+                messages TEXT COLLATE "C" NOT NULL,
                 suite_hashes TEXT COLLATE "C" NOT NULL,
                 labels TEXT COLLATE "C" NOT NULL,
                 machine TEXT COLLATE "C",
@@ -540,6 +541,10 @@ namespace Waffle.Server.Core.Database.Postgresql.Queries
                 name TEXT COLLATE "C" NOT NULL,
                 value TEXT COLLATE "C",
                 origin TEXT COLLATE "C" NOT NULL,
+                origin_name TEXT COLLATE "C",
+                group_name TEXT COLLATE "C" NOT NULL,
+                unit TEXT COLLATE "C",
+                affects_results BOOLEAN,
                 created_utc TIMESTAMPTZ NOT NULL
             )
             """,
@@ -914,6 +919,7 @@ namespace Waffle.Server.Core.Database.Postgresql.Queries
                 reason TEXT COLLATE "C",
                 duration_ms DOUBLE PRECISION,
                 trial_id TEXT COLLATE "C",
+                mutants TEXT COLLATE "C" NOT NULL,
                 created_utc TIMESTAMPTZ NOT NULL
             )
             """,
@@ -1270,6 +1276,9 @@ namespace Waffle.Server.Core.Database.Postgresql.Queries
                 line_endings TEXT COLLATE "C",
                 before_payload_id TEXT COLLATE "C",
                 after_payload_id TEXT COLLATE "C",
+                diff_payload_id TEXT COLLATE "C",
+                lines_added INTEGER,
+                lines_removed INTEGER,
                 created_utc TIMESTAMPTZ NOT NULL
             )
             """,

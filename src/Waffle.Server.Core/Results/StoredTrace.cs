@@ -17,6 +17,7 @@ namespace Waffle.Server.Core.Results
     {
         private readonly Dictionary<string, List<TrialSession>> _Sessions = new Dictionary<string, List<TrialSession>>();
         private readonly Dictionary<string, List<FileChange>> _Files = new Dictionary<string, List<FileChange>>();
+        private readonly HashSet<string> _Voted = new HashSet<string>();
         private readonly Dictionary<string, Queue<Check>> _Checks = new Dictionary<string, Queue<Check>>();
 
         /// <summary>
@@ -48,6 +49,14 @@ namespace Waffle.Server.Core.Results
                 files.ContinuationToken = page.ContinuationToken;
             }
             while (files.ContinuationToken != null);
+            JudgeVoteFilter votes = new JudgeVoteFilter { ParentId = run.Id, MaxResults = EnumerationQuery.MaxPageSize };
+            do
+            {
+                EnumerationResult<JudgeVote> page = await database.JudgeVotes.EnumerateAsync(scope, votes, true, token).ConfigureAwait(false);
+                foreach (JudgeVote item in page.Objects) ret._Voted.Add(item.TrialId);
+                votes.ContinuationToken = page.ContinuationToken;
+            }
+            while (votes.ContinuationToken != null);
             List<Check> checks = new List<Check>();
             CheckFilter filter = new CheckFilter { ParentId = run.Id, MaxResults = EnumerationQuery.MaxPageSize };
             do
@@ -84,6 +93,16 @@ namespace Waffle.Server.Core.Results
         internal IReadOnlyList<FileChange> FilesOf(string trialId)
         {
             return _Files.GetValueOrDefault(Require.NotBlank(trialId, nameof(trialId))) ?? new List<FileChange>();
+        }
+
+        /// <summary>
+        /// Whether votes of a trial are stored, with their prompts and replies.
+        /// </summary>
+        /// <param name="trialId">Trial.</param>
+        /// <returns>True when there are.</returns>
+        internal bool HasVotes(string trialId)
+        {
+            return _Voted.Contains(Require.NotBlank(trialId, nameof(trialId)));
         }
 
         /// <summary>

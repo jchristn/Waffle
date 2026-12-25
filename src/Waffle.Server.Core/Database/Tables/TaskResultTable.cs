@@ -21,6 +21,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<TaskResult>("reason", x => x.Reason, (x, r, i) => x.Reason = r.TextOrNull(i)),
             new Column<TaskResult>("duration_ms", x => x.DurationMs, (x, r, i) => x.DurationMs = r.NumberOrNull(i)),
             new Column<TaskResult>("trial_id", x => x.TrialId, (x, r, i) => x.TrialId = r.TextOrNull(i)),
+            new Column<TaskResult>("mutants", x => x.Mutants, (x, r, i) => x.Mutants = r.Mutants(i)),
             new Column<TaskResult>("created_utc", x => x.CreatedUtc, (x, r, i) => x.CreatedUtc = r.Time(i))
         })
         {

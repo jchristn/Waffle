@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
-import { choiceFilter, columnsFor, searchFilter } from '../components/columns.tsx';
+import Badge from '../components/Badge.tsx';
+import { choiceFilter, columnsFor, searchFilter, withCell } from '../components/columns.tsx';
 import DataTable from '../components/DataTable.tsx';
 import Icon from '../components/Icon.tsx';
 import Modal from '../components/Modal.tsx';
 import PageHeader from '../components/PageHeader.tsx';
-import { RecordFields } from '../components/RecordInspector.tsx';
+import RecordInspector, { RecordFields } from '../components/RecordInspector.tsx';
 import { ResourceForm } from '../components/ResourcePage.tsx';
-import type { Runner, RunnerEvent } from '../api/types.ts';
+import type { Runner, RunnerEnrollment, RunnerEvent } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
@@ -39,6 +40,7 @@ export default function Runners() {
         actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => setView(r) }, ...(admin ? [{ label: t('runner.revoke'), icon: 'close' as const, danger: true, disabled: r.state === 'revoked', onSelect: () => void revoke(r) }] : [])]}
         empty={{ title: t('resource.none', { page: t('nav.runners') }), body: t('about.runners'), action: enroll, icon: 'server' }}
       />
+      {admin && <Enrollments version={version} />}
       {enrolling && (
         <ResourceForm
           title={t('runner.enroll')} source={null} action={t('runner.createToken')} onClose={() => setEnrolling(false)}
@@ -64,5 +66,23 @@ function Events({ id }: { id: string }) {
       id="runner-events" prefix="event." title={t('runner.events')} defaultSort="-createdUtc" load={useCallback((q, s) => api.runnerEvents(id, q, s), [api, id])} rowId={(e) => e.id} rowName={(e) => e.eventType}
       columns={columnsFor<RunnerEvent>('createdUtc=created', 'eventType', 'message')} empty={{ title: t('table.none') }}
     />
+  );
+}
+
+/** Tokens that were given out, and which runner used each. The token itself is never shown again. */
+function Enrollments({ version }: { version: number }) {
+  const { t } = useText();
+  const { api } = useSession();
+  const [view, setView] = useState<RunnerEnrollment | null>(null);
+  const state = (e: RunnerEnrollment) => (e.usedUtc ? 'used' : Date.parse(e.expiresUtc) <= Date.now() ? 'expired' : 'pending');
+  return (
+    <>
+      <DataTable
+        id="runner-enrollments" prefix="enrollment." version={version} title={t('runner.enrollments')} defaultSort="-createdUtc" load={useCallback((q, s) => api.runnerEnrollments(q, s), [api])} rowId={(e) => e.id} rowName={(e) => e.name} onOpen={setView}
+        columns={withCell(columnsFor<RunnerEnrollment & { state?: string }>('!name', 'state', 'labels', 'expiresUtc', 'usedUtc', 'runnerId', 'createdUtc=created'), 'state', (e) => <Badge status={state(e)} />)}
+        empty={{ title: t('resource.none', { page: t('runner.enrollments') }), body: t('runner.enrollmentsHelp') }}
+      />
+      {view && <RecordInspector kind="RunnerEnrollment" record={view} title={view.name} onClose={() => setView(null)} />}
+    </>
   );
 }

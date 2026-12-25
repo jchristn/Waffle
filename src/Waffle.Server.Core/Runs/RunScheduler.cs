@@ -394,8 +394,11 @@ namespace Waffle.Server.Core.Runs
 
         private async Task FinishAsync(Run run, RunExecution? execution, RunOutcome? outcome)
         {
+            execution?.EndProgress();
             Run? stored = await _Database.Runs.ReadAsync(TenantScope.All, run.Id).ConfigureAwait(false);
             if (stored == null || stored.Epoch != run.Epoch) return;
+            // A server that stops looks like a cancellation to the executor. The run goes on after the start.
+            if (outcome?.State == RunStateEnum.Cancelled && stored.State != RunStateEnum.Cancelling && _Stop.IsCancellationRequested) outcome = null;
             RunStateEnum state = outcome?.State ?? (stored.State == RunStateEnum.Cancelling ? RunStateEnum.Cancelled : stored.State == RunStateEnum.Pausing ? RunStateEnum.Paused : RunStateEnum.Queued);
             if (RunStates.Ended.Contains(state))
             {

@@ -10,10 +10,14 @@ namespace Waffle.Execution
     {
         internal string Label { get; }
 
+        // Code of the scope in the profile the limits are from, or null for limits of the request.
+        internal string? Scope { get; }
+
         internal RunLimits Limits { get; }
 
-        internal BudgetCap(string label, RunLimits limits)
+        internal BudgetCap(string label, RunLimits limits, string? scope = null)
         {
+            Scope = scope;
             Label = Guard.NotNull(label, nameof(label));
             Limits = Guard.NotNull(limits, nameof(limits));
         }

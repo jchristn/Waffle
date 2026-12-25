@@ -15,6 +15,7 @@ namespace Test.Shared.Server
     using Test.Shared.Stub;
     using Touchstone.Core;
     using Waffle.Server;
+    using Waffle.Server.Core;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
 
@@ -336,6 +337,12 @@ namespace Test.Shared.Server
             CoreAssert.Equal("5", resolved.Settings.First(s => s.Name == "seed").Value, "the profile's value");
             CoreAssert.Equal("default,request,run", String.Join(",", resolved.Settings.Select(s => s.Origin).Distinct().OrderBy(o => o, StringComparer.Ordinal)), "origins");
             CoreAssert.True(resolved.Settings.First(s => s.Name == "trials").Origin == "request" && resolved.Settings.First(s => s.Name == "seed").Origin == "run" && resolved.Settings.First(s => s.Name == "temperature").Origin == "default", "origin of one setting");
+            object scoped = new { schemaVersion = "1.0", name = "scoped", steps = new { behavior = new { trials = 2, dimensions = new Dictionary<string, object> { { "safety", new { variants = 7 } } }, subDimensions = new Dictionary<string, object> { { "agency.efficient", new { variants = 9 } } } } } };
+            ProfileResolveResponse named = (await host.Viewer.PostAsync("/api/v1/profiles/resolve", new { document = scoped, dimension = "safety", settings = new { seed = 1 } }, ct).ConfigureAwait(false)).Expect(200).As<ProfileResolveResponse>();
+            ResolvedSetting variants = named.Settings.First(s => s.Name == "variants" && s.Step == "behavior");
+            CoreAssert.True(variants.Value == "7" && variants.Origin == "dimension" && variants.OriginName == "safety", "scope name: " + ServerJson.Serialize(variants));
+            CoreAssert.True(named.Settings.All(s => Waffle.Server.Core.Runs.SettingOrigins.All.Contains(s.Origin) && (s.OriginName == null) == (s.Origin != "dimension")), "origins are codes: " + String.Join(",", named.Settings.Select(s => s.Origin).Distinct()));
+            CoreAssert.True(named.Settings.First(s => s.Name == "trials" && s.Step == "behavior").Origin == "step", "origin of the step");
             (await host.Viewer.PostAsync("/api/v1/profiles/resolve", new { profileId = profile.Id, document }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "profileId");
             (await host.Admin.PutAsync("/api/v1/profiles/" + profile.Id, new { name = "renamed" }, ct).ConfigureAwait(false)).Expect(200);
             (await host.Admin.DeleteAsync("/api/v1/profiles/" + profile.Id, ct).ConfigureAwait(false)).Expect(204);
@@ -349,6 +356,12 @@ namespace Test.Shared.Server
             CoreAssert.True(stored.TokenHash.Length == 64 && !stored.TokenHash.Contains(made.Token, StringComparison.Ordinal), "only the hash is stored");
             (await host.Admin.PostAsync("/api/v1/runner-enrollments", new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "name");
             (await host.Admin.PostAsync("/api/v1/runner-enrollments", new { name = "x", expiresMinutes = 0 }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "expiresMinutes");
+            (await host.Admin.PostAsync("/api/v1/runner-enrollments", new { name = "second box", expiresMinutes = 5 }, ct).ConfigureAwait(false)).Expect(201);
+            ApiReply listed = (await host.Admin.GetAsync("/api/v1/runner-enrollments?ordering=createdAscending", ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.Equal("box,second box", String.Join(",", listed.As<EnumerationResult<RunnerEnrollment>>().Objects.Select(e => e.Name)), "enrollments");
+            CoreAssert.True(!listed.Text.Contains(stored.TokenHash, StringComparison.Ordinal) && !listed.Text.Contains(made.Token, StringComparison.Ordinal) && !listed.Text.Contains("tokenHash", StringComparison.OrdinalIgnoreCase), "neither the token nor its hash is shown");
+            (await host.Viewer.GetAsync("/api/v1/runner-enrollments", ct).ConfigureAwait(false)).Fails(403, "accessDenied");
+            CoreAssert.Equal(0L, (await host.OtherAdmin.GetAsync("/api/v1/runner-enrollments", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunnerEnrollment>>().TotalRecords, "enrollments of another tenant");
             Runner runner = new Runner { TenantId = host.Admin.TenantId, Name = "box" };
             await host.Server.Services.Database.Runners.CreateAsync(runner, ct).ConfigureAwait(false);
             CoreAssert.True((await host.Admin.PostAsync("/api/v1/runners/" + runner.Id + "/revoke", null, ct).ConfigureAwait(false)).Expect(200).As<Runner>().RevokedUtc != null, "revoked");

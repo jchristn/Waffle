@@ -14,7 +14,7 @@ namespace Waffle.Server.Core.Runs
         public RunStateEnum State { get; }
 
         /// <summary>
-        /// Report, or null when there is none yet.
+        /// Report, or null when there is none yet. That of a paused or cancelled run holds what had finished.
         /// </summary>
         public EvaluationReport? Report { get; }
 

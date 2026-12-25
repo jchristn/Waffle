@@ -70,6 +70,18 @@ namespace Waffle.Server.Core.Services
             return await _Database.RunnerEvents.EnumerateAsync(TenantScope.For(runner.TenantId), filter, false, token).ConfigureAwait(false);
         }
 
+        /// <summary>List enrollments. Their tokens are not stored and not shown.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="filter">Filter.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page.</returns>
+        public Task<EnumerationResult<RunnerEnrollment>> ListEnrollmentsAsync(Caller caller, RunnerEnrollmentFilter filter, CancellationToken token = default)
+        {
+            Require.NotNull(filter, nameof(filter));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            return _Database.RunnerEnrollments.EnumerateAsync(caller.Scope, filter, false, token);
+        }
+
         /// <summary>Create a one-time enrollment token.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="request">Name, labels and lifetime.</param>

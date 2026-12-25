@@ -5,6 +5,7 @@ import CopyButton from '../components/CopyButton.tsx';
 import Icon from '../components/Icon.tsx';
 import PageHeader from '../components/PageHeader.tsx';
 import { Empty, ErrorState, Loading, Notice } from '../components/States.tsx';
+import CostTile from '../components/CostTile.tsx';
 import Tile from '../components/Tile.tsx';
 import BarList from '../charts/BarList.tsx';
 import ColumnChart from '../charts/ColumnChart.tsx';
@@ -12,7 +13,7 @@ import type { Page, Run } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote, type Remote } from '../hooks/useRemote.ts';
-import { formatBytes, formatCompact, formatCurrency, formatDate, formatNumber, formatOf, formatRelativeTime } from '../i18n/formatters.ts';
+import { formatBytes, formatCompact, formatDate, formatNumber, formatOf, formatRelativeTime } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { ScoreCell } from './Runs.tsx';
 
@@ -49,7 +50,7 @@ export default function Home() {
 
   const days = Array.from({ length: DAYS }, (_, i) => new Date(Date.parse(since) + i * 86400000).toISOString().slice(0, 10));
   const byDay = new Map(usage.data?.objects.map((g) => [g.key.slice(0, 10), g]));
-  const sum = (pick: (g: { runs: number; inputTokens: number; outputTokens: number; costUsd: number | null }) => number) => (usage.data ? usage.data.objects.reduce((n, g) => n + pick(g), 0) : null);
+  const sum = (pick: (g: { runs: number; inputTokens: number; outputTokens: number }) => number) => (usage.data ? usage.data.objects.reduce((n, g) => n + pick(g), 0) : null);
   const bad = problems.data?.flatMap((p) => p.objects) ?? [];
   const badTotal = problems.data?.reduce((n, p) => n + p.totalRecords, 0) ?? null;
 
@@ -60,7 +61,7 @@ export default function Home() {
         <Tile label={t('home.active')} value={active.data ? formatNumber(active.data.total) : '-'} to="/runs?state=running" />
         <Tile label={t('home.runs', { count: DAYS })} value={formatCompact(sum((g) => g.runs))} to="/runs" />
         <Tile label={t('home.tokens', { count: DAYS })} value={formatCompact(sum((g) => g.inputTokens + g.outputTokens))} to="/analytics/usage" />
-        <Tile label={t('home.cost', { count: DAYS })} value={formatCurrency(sum((g) => g.costUsd ?? 0))} note={label('tokensSource', 'estimated')} to="/analytics/usage" />
+        <CostTile label={t('home.cost', { count: DAYS })} groups={usage.data?.objects ?? null} to="/analytics/usage" />
         <Tile label={t('home.problems', { count: DAYS })} value={formatNumber(badTotal)} to="/runs?state=failed" />
       </div>
       <div className="grid-2">

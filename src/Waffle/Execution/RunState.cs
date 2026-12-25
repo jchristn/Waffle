@@ -21,6 +21,7 @@ namespace Waffle.Execution
         private readonly List<string> _DimensionOrder = new List<string>();
         private int _Total = 0;
         private int _Completed = 0;
+        private int _Active = 0;
         private int _Errors = 0;
         private int _Graded = 0;
         private string? _ToolsUnsupportedReason = null;
@@ -28,7 +29,7 @@ namespace Waffle.Execution
         private string? _LastError = null;
         private int _SameErrorRun = 0;
         private bool _AnySuccess = false;
-        private string? _StoppedReason = null;
+        private ReportMessage? _Stopped = null;
 
         /// <summary>
         /// Case id to not-applicable reason (null when applicable).
@@ -81,7 +82,15 @@ namespace Waffle.Execution
         {
             get
             {
-                lock (_Lock) return _StoppedReason;
+                lock (_Lock) return _Stopped?.Text;
+            }
+        }
+
+        internal ReportMessage? Stopped
+        {
+            get
+            {
+                lock (_Lock) return _Stopped;
             }
         }
 
@@ -102,7 +111,7 @@ namespace Waffle.Execution
                     _SameErrorRun = 0;
                     return false;
                 }
-                if (limit <= 0 || _AnySuccess || _StoppedReason != null) return false;
+                if (limit <= 0 || _AnySuccess || _Stopped != null) return false;
                 if (String.Equals(error, _LastError, StringComparison.Ordinal)) _SameErrorRun++;
                 else
                 {
@@ -110,7 +119,7 @@ namespace Waffle.Execution
                     _SameErrorRun = 1;
                 }
                 if (_SameErrorRun < limit) return false;
-                _StoppedReason = "stopped early: the first " + _SameErrorRun + " trials all failed with the same error, so nothing would be gained by sending the rest: " + error;
+                _Stopped = ReportMessages.SameError(_SameErrorRun, error);
                 return true;
             }
         }
@@ -289,6 +298,17 @@ namespace Waffle.Execution
             }
         }
 
+        // A trial is active from its first request until its result is recorded.
+        internal void Started()
+        {
+            lock (_Lock) _Active++;
+        }
+
+        internal void Ended()
+        {
+            lock (_Lock) _Active--;
+        }
+
         /// <summary>
         /// A progress snapshot.
         /// </summary>
@@ -305,7 +325,10 @@ namespace Waffle.Execution
                     Phase = phase,
                     TotalTrials = _Total,
                     CompletedTrials = _Completed,
+                    ActiveTrials = _Active,
                     Errors = _Errors,
+                    Requests = budget.Requests,
+                    Retries = budget.Retries,
                     InputTokens = budget.InputTokens,
                     OutputTokens = budget.OutputTokens,
                     EstimatedCostUsd = budget.CostUsd,

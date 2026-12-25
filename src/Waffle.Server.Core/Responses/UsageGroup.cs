@@ -12,6 +12,8 @@ namespace Waffle.Server.Core.Responses
         private long _InputTokens = 0;
         private long _OutputTokens = 0;
         private decimal? _CostUsd = null;
+        private long _PricedRuns = 0;
+        private long _UnpricedRuns = 0;
 
         /// <summary>
         /// Dimension, template, purpose, model or day.
@@ -74,6 +76,24 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _CostUsd; }
             set { _CostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Runs with a known cost, which <see cref="CostUsd"/> adds up. Minimum 0. Default 0.
+        /// </summary>
+        public long PricedRuns
+        {
+            get { return _PricedRuns; }
+            set { _PricedRuns = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Runs that used tokens but have no cost, because their subject has no prices. <see cref="CostUsd"/> leaves them out. Minimum 0. Default 0.
+        /// </summary>
+        public long UnpricedRuns
+        {
+            get { return _UnpricedRuns; }
+            set { _UnpricedRuns = Require.AtLeastZero(value); }
         }
     }
 }

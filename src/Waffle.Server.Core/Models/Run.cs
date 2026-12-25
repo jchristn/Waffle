@@ -45,6 +45,7 @@ namespace Waffle.Server.Core.Models
         private List<string> _Warnings = new List<string>();
         private List<string> _Strengths = new List<string>();
         private List<string> _Weaknesses = new List<string>();
+        private List<RunMessage> _Messages = new List<RunMessage>();
         private Dictionary<string, string> _SuiteHashes = new Dictionary<string, string>();
         private Dictionary<string, string> _Labels = new Dictionary<string, string>();
         private int _Epoch = 0;
@@ -521,6 +522,16 @@ namespace Waffle.Server.Core.Models
         {
             get { return _Weaknesses; }
             set { _Weaknesses = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Codes and values of the sentences in warnings, strengths, weaknesses and the reason why it is incomplete, matched by
+        /// equal text. A sentence without a code has no entry.
+        /// </summary>
+        public List<RunMessage> Messages
+        {
+            get { return _Messages; }
+            set { _Messages = Require.NoNulls(value); }
         }
 
         /// <summary>

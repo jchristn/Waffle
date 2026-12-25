@@ -100,11 +100,11 @@ namespace Waffle.Packs
             TelemetryStatusEnum status = TelemetryStatusEnum.Canceled;
             r.Outcome = result == null ? "NotRun" : result.Outcome.ToString();
             r.Score = result?.Score;
-            if (result == null) r.StopReason = "the run stopped";
+            if (result == null) r.StopReason = TrialStopReasons.RunStopped;
             else if (result.TimedOut)
             {
                 status = TelemetryStatusEnum.TimedOut;
-                r.StopReason = "trialTimeoutSeconds";
+                r.StopReason = TrialStopReasons.TrialTimeout;
                 scope.Event(TelemetryEventEnum.Limit, result.Reason, "trialTimeoutSeconds");
             }
             else if (result.Outcome == TaskOutcomeEnum.CouldNotRun)

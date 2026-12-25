@@ -18,6 +18,8 @@ namespace Waffle.Server.Core.Models
         private long? _SizeAfter = null;
         private int? _LinesBefore = null;
         private int? _LinesAfter = null;
+        private int? _LinesAdded = null;
+        private int? _LinesRemoved = null;
         private DateTime _CreatedUtc = Require.Now();
 
         /// <summary>
@@ -153,6 +155,29 @@ namespace Waffle.Server.Core.Models
         /// Content after.
         /// </summary>
         public string? AfterPayloadId { get; set; }
+
+        /// <summary>
+        /// Payload with the difference as text, in the unified format, or null for a binary file or when it was not kept.
+        /// </summary>
+        public string? DiffPayloadId { get; set; }
+
+        /// <summary>
+        /// Lines added, or null when they are not known. Minimum 0.
+        /// </summary>
+        public int? LinesAdded
+        {
+            get { return _LinesAdded; }
+            set { _LinesAdded = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Lines removed, or null when they are not known. Minimum 0.
+        /// </summary>
+        public int? LinesRemoved
+        {
+            get { return _LinesRemoved; }
+            set { _LinesRemoved = Require.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// When the record was created.

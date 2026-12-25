@@ -15,6 +15,7 @@ namespace Waffle.Server.Core.Services
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runs;
     using Waffle.Server.Core.Security;
 
     /// <summary>
@@ -186,6 +187,7 @@ namespace Waffle.Server.Core.Services
                 foreach (RunSettingDescriptor descriptor in RunSettingCatalog.All.Where(d => RunProfileResolver.Uses(d, step)))
                 {
                     object? value = descriptor.Get(resolved.Values);
+                    resolved.Origins.TryGetValue(descriptor.Name, out SettingOrigin? origin);
                     ret.Add(new ResolvedSetting
                     {
                         Step = RunProfileResolver.StepName(step),
@@ -193,7 +195,8 @@ namespace Waffle.Server.Core.Services
                         Name = descriptor.Name,
                         Group = descriptor.Group,
                         Value = value == null ? null : RunSettingDescriptor.Format(value),
-                        Origin = resolved.Origins.TryGetValue(descriptor.Name, out SettingOrigin? origin) ? origin.ToString() : "default",
+                        Origin = SettingOrigins.Of(origin),
+                        OriginName = SettingOrigins.NameOf(origin),
                         Unit = String.IsNullOrEmpty(descriptor.Unit) ? null : descriptor.Unit,
                         AffectsResults = descriptor.AffectsResults
                     });

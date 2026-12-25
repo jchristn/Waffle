@@ -14,6 +14,7 @@ namespace Waffle.Reporting
     {
         private string _SchemaVersion = "1.1";
         private int? _RepeatedTrials = null;
+        private List<ReportMessage>? _Messages = null;
         private ToolInfo _Tool = new ToolInfo();
         private string _RunId = "";
         private long _DurationMs = 0;
@@ -255,6 +256,16 @@ namespace Waffle.Reporting
         {
             get { return _RepeatedTrials; }
             set { _RepeatedTrials = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Codes and values of the sentences in Strengths, Weaknesses, Warnings and IncompleteReason, found by their text. A
+        /// sentence without one here has no code. Default null, which is also what reports of schema 1.0 give. No item may be null.
+        /// </summary>
+        public List<ReportMessage>? Messages
+        {
+            get { return _Messages; }
+            set { _Messages = value == null ? null : Guard.NoNulls(value); }
         }
     }
 }

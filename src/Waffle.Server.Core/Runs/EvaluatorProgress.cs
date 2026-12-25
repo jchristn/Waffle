@@ -1,21 +1,32 @@
 namespace Waffle.Server.Core.Runs
 {
     using System;
-    using System.Diagnostics;
 
     /// <summary>
-    /// Passes progress of the evaluator on, in the flow of the trial that just ended.
+    /// Passes progress of the evaluator on, in the flow of the trial that just ended. Thread safe.
     /// </summary>
     internal sealed class EvaluatorProgress : IProgress<EvaluationProgress>
     {
+        private readonly object _Lock = new object();
         private readonly RunExecution _Execution;
         private readonly Action _TrialEnded;
-        private readonly long _Start = Stopwatch.GetTimestamp();
+        private readonly Func<bool> _Stopping;
+        private EvaluationProgress _Last = new EvaluationProgress();
+        private long? _RetriesBefore = null;
+        private long _Retries = 0;
+        private int _Active = 0;
 
-        internal EvaluatorProgress(RunExecution execution, Action trialEnded)
+        /// <summary>
+        /// Instantiate.
+        /// </summary>
+        /// <param name="execution">Execution.</param>
+        /// <param name="trialEnded">Called in the flow of a trial when it ended.</param>
+        /// <param name="stopping">Whether the run is paused or cancelled, so that it does not look done.</param>
+        internal EvaluatorProgress(RunExecution execution, Action trialEnded, Func<bool> stopping)
         {
             _Execution = Require.NotNull(execution, nameof(execution));
             _TrialEnded = Require.NotNull(trialEnded, nameof(trialEnded));
+            _Stopping = Require.NotNull(stopping, nameof(stopping));
         }
 
         /// <inheritdoc />
@@ -23,17 +34,69 @@ namespace Waffle.Server.Core.Runs
         {
             Require.NotNull(value, nameof(value));
             _TrialEnded();
+            bool last = value.Phase == EvaluationPhaseEnum.Scoring || value.Phase == EvaluationPhaseEnum.Done;
+            if (last && _Stopping()) return;
+            lock (_Lock)
+            {
+                _Last = value;
+                // Retries of earlier attempts of the run. Nothing runs yet when the first snapshot is taken.
+                if (value.Phase == EvaluationPhaseEnum.Running) _RetriesBefore ??= value.Retries;
+                Publish();
+            }
+        }
+
+        /// <summary>
+        /// Count a trial that started.
+        /// </summary>
+        internal void TrialStarted()
+        {
+            lock (_Lock)
+            {
+                _Active++;
+                Publish();
+            }
+        }
+
+        /// <summary>
+        /// Count a trial that ended. The report that follows announces it.
+        /// </summary>
+        internal void TrialEnded()
+        {
+            lock (_Lock) _Active = Math.Max(_Active - 1, 0);
+        }
+
+        /// <summary>
+        /// Count a request that is sent again.
+        /// </summary>
+        internal void Retried()
+        {
+            lock (_Lock)
+            {
+                _Retries++;
+                Publish();
+            }
+        }
+
+        private void Publish()
+        {
+            Models.Run run = _Execution.Run;
+            // The evaluator reads the usage of a resumed run only after planning, but the run knows what it had when it stopped.
+            bool planning = _Last.Phase == EvaluationPhaseEnum.Planning;
             _Execution.Progress(new RunProgress
             {
-                Phase = ServerJson.EnumText(value.Phase),
-                TotalTrials = value.TotalTrials,
-                CompletedTrials = value.CompletedTrials,
-                Errors = value.Errors,
-                InputTokens = value.InputTokens,
-                OutputTokens = value.OutputTokens,
-                EstimatedCostUsd = value.EstimatedCostUsd,
-                ElapsedMs = Stopwatch.GetElapsedTime(_Start).TotalMilliseconds,
-                Message = _Execution.Run.CaptureContent ? value.Message : null
+                Phase = ServerJson.EnumText(_Last.Phase),
+                // Before the cases are generated, the evaluator does not know what the plan of the run said.
+                TotalTrials = planning && _Last.TotalTrials < 1 ? run.TrialCount : _Last.TotalTrials,
+                CompletedTrials = _Last.CompletedTrials,
+                ActiveTrials = _Active,
+                Errors = _Last.Errors,
+                InputTokens = planning ? run.InputTokens : _Last.InputTokens,
+                OutputTokens = planning ? run.OutputTokens : _Last.OutputTokens,
+                Requests = planning ? run.Requests : _Last.Requests,
+                Retries = planning ? run.Retries : (_RetriesBefore ?? _Last.Retries) + _Retries,
+                EstimatedCostUsd = planning ? run.EstimatedCostUsd : _Last.EstimatedCostUsd,
+                ElapsedMs = run.StartedUtc == null ? 0 : (Require.Now() - run.StartedUtc.Value).TotalMilliseconds,
+                Message = run.CaptureContent ? _Last.Message : null
             });
         }
     }

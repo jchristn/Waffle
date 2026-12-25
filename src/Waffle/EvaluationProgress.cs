@@ -9,7 +9,10 @@ namespace Waffle
     {
         private int _TotalTrials = 0;
         private int _CompletedTrials = 0;
+        private int _ActiveTrials = 0;
         private int _Errors = 0;
+        private long _Requests = 0;
+        private long _Retries = 0;
         private long _InputTokens = 0;
         private long _OutputTokens = 0;
         private decimal? _EstimatedCostUsd = null;
@@ -36,6 +39,33 @@ namespace Waffle
         {
             get { return _CompletedTrials; }
             set { _CompletedTrials = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Trials under way. Default 0, clamped to 0 or more.
+        /// </summary>
+        public int ActiveTrials
+        {
+            get { return _ActiveTrials; }
+            set { _ActiveTrials = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Requests sent to the subject so far, retries and those before a resume included. Default 0, clamped to 0 or more.
+        /// </summary>
+        public long Requests
+        {
+            get { return _Requests; }
+            set { _Requests = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Requests that were sent again so far, those before a resume included. Default 0, clamped to 0 or more.
+        /// </summary>
+        public long Retries
+        {
+            get { return _Retries; }
+            set { _Retries = Guard.AtLeastZero(value); }
         }
 
         /// <summary>

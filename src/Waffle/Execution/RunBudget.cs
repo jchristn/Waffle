@@ -34,12 +34,14 @@ namespace Waffle.Execution
         private long _Input = 0;
         private long _Output = 0;
         private long _Requests = 0;
+        private long _Retries = 0;
         private int _Exceeded = 0;
         private readonly ITokenBudget? _Shared;
         private readonly TokenBudgetRequest _Ask = new TokenBudgetRequest();
         private BudgetCap? _Tripped = null;
         private string? _TrippedLimit = null;
         private string? _Refusal = null;
+        private KeyValuePair<string, string>? _Next = null;
         private int _InFlight = 0;
         private decimal _HeldTokens = 0;
         private decimal _HeldCost = 0;
@@ -68,6 +70,14 @@ namespace Waffle.Execution
         public long Requests
         {
             get { return Interlocked.Read(ref _Requests); }
+        }
+
+        /// <summary>
+        /// Requests that were sent again so far.
+        /// </summary>
+        public long Retries
+        {
+            get { return Interlocked.Read(ref _Retries); }
         }
 
         /// <summary>
@@ -195,7 +205,11 @@ namespace Waffle.Execution
                 }
             }
             if (granted) return ret;
-            lock (_Lock) _Refusal ??= "the shared token budget has no room for " + ret.Tokens.ToString(CultureInfo.InvariantCulture) + " more tokens";
+            lock (_Lock)
+            {
+                _Refusal ??= "the shared token budget has no room for " + ret.Tokens.ToString(CultureInfo.InvariantCulture) + " more tokens";
+                _Next ??= new KeyValuePair<string, string>("nextTokens", ret.Tokens.ToString(CultureInfo.InvariantCulture));
+            }
             Trip(null, "shared");
             return null;
         }
@@ -211,6 +225,12 @@ namespace Waffle.Execution
         {
             Interlocked.Add(ref _Requests, Guard.AtLeastZero(requests));
             return Add(Guard.AtLeastZero(input), Guard.AtLeastZero(output));
+        }
+
+        // Retries never count toward a cap on their own: the requests they send do.
+        internal void AddRetries(long retries)
+        {
+            Interlocked.Add(ref _Retries, Guard.AtLeastZero(retries));
         }
 
         /// <summary>
@@ -232,6 +252,37 @@ namespace Waffle.Execution
             if (cap.Limits.MaxRequests != null) parts.Add(Requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c) + " requests");
             if (refusal != null) parts.Add(refusal);
             return String.Join(", ", parts) + (cap.Label.Length > 0 ? ", " + cap.Label : "");
+        }
+
+        // The numbers of Describe by name. Only limits that are set appear.
+        internal Dictionary<string, string> DescribeValues()
+        {
+            Dictionary<string, string> ret = new Dictionary<string, string>();
+            BudgetCap? cap;
+            lock (_Lock)
+            {
+                cap = _Tripped;
+                if (_Next != null) ret[_Next.Value.Key] = _Next.Value.Value;
+            }
+            if (cap == null) return ret;
+            CultureInfo c = CultureInfo.InvariantCulture;
+            if (cap.Limits.MaxTokens != null)
+            {
+                ret["tokens"] = (InputTokens + OutputTokens).ToString(c);
+                ret["maxTokens"] = cap.Limits.MaxTokens.Value.ToString(c);
+            }
+            if (cap.Limits.MaxCostUsd != null && CostUsd != null)
+            {
+                ret["costUsd"] = CostUsd.Value.ToString("0.######", c);
+                ret["maxCostUsd"] = cap.Limits.MaxCostUsd.Value.ToString("0.######", c);
+            }
+            if (cap.Limits.MaxRequests != null)
+            {
+                ret["requests"] = Requests.ToString(c);
+                ret["maxRequests"] = cap.Limits.MaxRequests.Value.ToString(c);
+            }
+            if (cap.Scope != null) ret["scope"] = cap.Scope;
+            return ret;
         }
 
         /// <summary>
@@ -337,6 +388,9 @@ namespace Waffle.Execution
                 string? limit = cap.Exceeded(used + _HeldTokens + tokens, cost + _HeldCost + price);
                 if (limit == null) continue;
                 CultureInfo c = CultureInfo.InvariantCulture;
+                _Next = limit == "maxTokens"
+                    ? new KeyValuePair<string, string>("nextTokens", tokens.ToString("0", c))
+                    : new KeyValuePair<string, string>("nextCostUsd", price!.Value.ToString("0.######", c));
                 _Refusal = limit == "maxTokens"
                     ? "the next request could use " + tokens.ToString(c) + (_HeldTokens > 0 ? " besides " + _HeldTokens.ToString(c) + " in flight" : "")
                     : "the next request could cost $" + price!.Value.ToString("0.######", c) + (_HeldCost > 0 ? " besides $" + _HeldCost.ToString("0.######", c) + " in flight" : "");

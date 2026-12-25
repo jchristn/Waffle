@@ -176,14 +176,17 @@ a.tile:hover { border-color: var(--accent); color: var(--text); }
 .tip-title { color: var(--text-muted); margin-bottom: 2px; }
 .tip-row { display: flex; align-items: center; gap: 6px; }
 .tip-row span:last-child:not(.key-line) { color: var(--text-muted); }
-.bars { list-style: none; padding: 0; display: grid; gap: 2px; }
-.bar-row { display: grid; grid-template-columns: minmax(90px, 34%) 1fr minmax(56px, auto); gap: 10px; align-items: center; width: 100%; padding: 4px 6px; border-radius: 4px; font-size: var(--fs-sm); text-align: start; }
+/* The columns belong to the list, so every bar has the same scale however long its value is. */
+.bars { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(90px, 34%) minmax(0, 1fr) minmax(56px, auto); gap: 2px 10px; }
+.bars > li, .bar-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.bar-row { row-gap: 2px; align-items: center; width: 100%; padding: 4px 6px; border-radius: 4px; font-size: var(--fs-sm); text-align: start; }
 button.bar-row:hover { background: var(--surface-hover); }
 .bar-track { height: 12px; }
 .bar-fill { display: block; height: 100%; min-width: 2px; background: var(--series-1); border-start-end-radius: 4px; border-end-end-radius: 4px; }
 .bar-value { text-align: end; }
-.scores { display: grid; }
-.score-row, .score-axis { display: grid; grid-template-columns: minmax(100px, 24%) 1fr 62px auto; gap: 12px; align-items: center; width: 100%; padding: 2px 6px; font-size: var(--fs-sm); text-align: start; border-radius: 4px; }
+/* The columns belong to the plot, so the axis and every row have the same track. */
+.scores { display: grid; grid-template-columns: minmax(100px, 24%) minmax(0, 1fr) 62px auto; column-gap: 12px; }
+.score-row, .score-axis { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; width: 100%; padding: 2px 6px; font-size: var(--fs-sm); text-align: start; border-radius: 4px; }
 button.score-row:hover { background: var(--surface-hover); }
 .score-badge { min-width: 98px; }
 .score-scale { position: relative; height: 16px; font-size: 11px; color: var(--text-muted); }
@@ -202,14 +205,15 @@ button.score-row:hover { background: var(--surface-hover); }
   .backdrop { padding: 0; place-items: end center; }
   .modal { max-height: 94dvh; border-end-start-radius: 0; border-end-end-radius: 0; }
   .modal-foot .btn { flex: 1; }
-  .score-row, .score-axis { grid-template-columns: 1fr 52px; gap: 2px 10px; padding-block: 5px; }
+  .scores { grid-template-columns: minmax(0, 1fr) minmax(52px, auto); column-gap: 10px; }
+  .score-row, .score-axis { row-gap: 2px; padding-block: 5px; }
   .score-row .score-track, .score-axis .score-scale { grid-row: 2; grid-column: 1; margin-inline: 8px; }
   .score-row .score-value { grid-row: 2; grid-column: 2; }
   .score-badge { min-width: 0; grid-column: 2; justify-self: end; }
   .score-name { grid-column: 1; grid-row: 1; }
   .chart { padding: 12px 10px; }
   .panel { padding: 12px; }
-  .bar-row { grid-template-columns: 1fr auto; }
+  .bars { grid-template-columns: minmax(0, 1fr) auto; }
   .bar-track { grid-row: 2; grid-column: 1 / -1; }
   .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
 }

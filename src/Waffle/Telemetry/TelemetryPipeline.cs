@@ -168,7 +168,7 @@ namespace Waffle.Telemetry
             status = Status();
             if (!closed) status.TelemetryComplete = false;
             if (!status.TelemetryComplete)
-                status.Warnings.Add("Telemetry is incomplete: " + status.DroppedRecords + " record(s) lost, " + status.DroppedContent + " record(s) without their content. Scores are not affected.");
+                status.Warnings.Add(ReportMessages.TelemetryIncomplete(status.DroppedRecords, status.DroppedContent).Text);
             return status;
         }
 

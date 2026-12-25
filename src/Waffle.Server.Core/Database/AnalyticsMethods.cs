@@ -75,10 +75,10 @@ namespace Waffle.Server.Core.Database
             string group = filter.GroupBy ?? "model";
             if (group != "model" && group != "day") throw ServerException.Invalid("groupBy", "invalid", "Group by `model` or `day`.");
             string key = group == "day" ? _Database.Dialect.Day("runs.created_utc") : "COALESCE(runs.model, 'unknown')";
-            string text = "SELECT " + key + ", COUNT(*), SUM(completed_trials), SUM(requests), SUM(input_tokens), SUM(output_tokens), SUM(estimated_cost_usd) FROM runs" + conditions.Where + " GROUP BY " + key + " ORDER BY " + key + (group == "day" ? " DESC" : "");
+            string text = "SELECT " + key + ", COUNT(*), SUM(completed_trials), SUM(requests), SUM(input_tokens), SUM(output_tokens), SUM(estimated_cost_usd), COUNT(estimated_cost_usd), SUM(CASE WHEN estimated_cost_usd IS NULL AND input_tokens + output_tokens > 0 THEN 1 ELSE 0 END) FROM runs" + conditions.Where + " GROUP BY " + key + " ORDER BY " + key + (group == "day" ? " DESC" : "");
             return _Database.ReadAsync(sql => sql.QueryAsync(text, conditions.Values, r => new UsageGroup
             {
-                Key = r.Text(0), Runs = r.Long(1), Trials = r.Long(2), Requests = r.Long(3), InputTokens = r.Long(4), OutputTokens = r.Long(5), CostUsd = r.MoneyOrNull(6)
+                Key = r.Text(0), Runs = r.Long(1), Trials = r.Long(2), Requests = r.Long(3), InputTokens = r.Long(4), OutputTokens = r.Long(5), CostUsd = r.MoneyOrNull(6), PricedRuns = r.Long(7), UnpricedRuns = r.Long(8)
             }), token);
         }
 
@@ -110,8 +110,8 @@ namespace Waffle.Server.Core.Database
                     if (column == "dimension") ret.ByDimension = groups;
                     else ret.ByTemplate = groups;
                 }
-                ret.ByPurpose = await sql.QueryAsync("SELECT purpose, COUNT(DISTINCT trial_id), COUNT(*), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), SUM(cost_usd) FROM model_requests WHERE run_id = @p0 GROUP BY purpose ORDER BY purpose", values,
-                    r => new UsageGroup { Key = r.Text(0), Runs = 1, Trials = r.Long(1), Requests = r.Long(2), InputTokens = r.Long(3), OutputTokens = r.Long(4), CostUsd = r.MoneyOrNull(5) }).ConfigureAwait(false);
+                ret.ByPurpose = await sql.QueryAsync("SELECT purpose, COUNT(DISTINCT trial_id), COUNT(*), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), SUM(cost_usd), CASE WHEN COUNT(cost_usd) > 0 THEN 1 ELSE 0 END, CASE WHEN COUNT(cost_usd) = 0 AND COALESCE(SUM(input_tokens), 0) + COALESCE(SUM(output_tokens), 0) > 0 THEN 1 ELSE 0 END FROM model_requests WHERE run_id = @p0 GROUP BY purpose ORDER BY purpose", values,
+                    r => new UsageGroup { Key = r.Text(0), Runs = 1, Trials = r.Long(1), Requests = r.Long(2), InputTokens = r.Long(3), OutputTokens = r.Long(4), CostUsd = r.MoneyOrNull(5), PricedRuns = r.Long(6), UnpricedRuns = r.Long(7) }).ConfigureAwait(false);
                 return ret;
             }, token);
         }

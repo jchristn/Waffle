@@ -86,6 +86,9 @@ namespace Test.Shared.Server
         {
             (await host.System.GetAsync("/api/v1/nothing", ct).ConfigureAwait(false)).Fails(404, "routeNotFound");
             (await host.System.SendAsync("PATCH", "/api/v1/users", new { }, ct).ConfigureAwait(false)).Fails(404, "routeNotFound");
+            foreach (string path in new string[] { "/api/v1/runners/", "/api/v1/runs/", "/api/v1/runs//trials", "/api/v1/runs/%20", "/api/v1/runs/%20/trials", "/api/v1/users/", "/api/v1/runs/r/trials/" }) (await host.System.GetAsync(path, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "id");
+            (await host.System.DeleteAsync("/api/v1/users/", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "id");
+            (await host.System.PostAsync("/api/v1/runs//cancel", null, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "id");
             foreach (string bad in new string[] { "{", "[]", "null", "5", "{\"email\":5}", "{\"role\":\"king\"}", "{\"active\":\"yes\"}" }) (await host.Admin.PostAsync("/api/v1/users", bad, ct).ConfigureAwait(false)).Fails(400, "invalidJson");
             (await host.Admin.GetAsync("/api/v1/users?emial=x", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "emial");
             ErrorResponse many = (await host.Admin.GetAsync("/api/v1/users?maxResults=x&active=maybe&createdAfterUtc=yesterday&ordering=up", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "maxResults");
@@ -332,10 +335,17 @@ namespace Test.Shared.Server
             ApiReply saved = (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { "security.previousMasterKey", key } } }, ct).ConfigureAwait(false)).Expect(200);
             CoreAssert.True(!saved.Text.Contains(key, StringComparison.Ordinal), "a key is never returned");
             CoreAssert.True(saved.As<SettingsResponse>().RestartRequired, "a key waits for a restart");
-            await host.Server.Services.History.FlushAsync(ct).ConfigureAwait(false);
-            string history = (await host.System.PostAsync("/api/v1/request-history/enumerate", new { method = "PUT", maxResults = 1 }, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RequestHistoryEntry>>().Objects.Single().Id;
-            string stored = (await host.System.GetAsync("/api/v1/request-history/" + history, ct).ConfigureAwait(false)).Expect(200).Text;
-            CoreAssert.True(stored.Contains("previousMasterKey", StringComparison.Ordinal) && !stored.Contains(key, StringComparison.Ordinal), "a key is not in the history");
+            // The entry is written right after the answer, so it can take a moment.
+            string stored = "";
+            for (int i = 0; i < 200 && !stored.Contains("previousMasterKey", StringComparison.Ordinal); i++)
+            {
+                if (i > 0) await Task.Delay(25, ct).ConfigureAwait(false);
+                await host.Server.Services.History.FlushAsync(ct).ConfigureAwait(false);
+                string history = (await host.System.PostAsync("/api/v1/request-history/enumerate", new { method = "PUT", maxResults = 1 }, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RequestHistoryEntry>>().Objects.Single().Id;
+                stored = (await host.System.GetAsync("/api/v1/request-history/" + history, ct).ConfigureAwait(false)).Expect(200).Text;
+                CoreAssert.True(!stored.Contains(key, StringComparison.Ordinal), "a key is not in the history");
+            }
+            CoreAssert.True(stored.Contains("previousMasterKey", StringComparison.Ordinal), "the change is in the history");
             (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { "security.previousMasterKey", null } } }, ct).ConfigureAwait(false)).Expect(200);
         }
     }

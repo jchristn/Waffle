@@ -54,6 +54,7 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 | `dimensions` | One entry per dimension, in catalog order (below). |
 | `strengths`, `weaknesses` | Text generated from the counts (see `SCORING.md`). |
 | `warnings` | Run-level warnings, for example a model without tool calling (its tool cases are not applicable), judge failures, or a run in which no case was applicable. |
+| `messages` | Codes and values of the sentences in `strengths`, `weaknesses`, `warnings` and `incompleteReason`, or null. See [Codes of sentences](#codes-of-sentences). New in 1.1. |
 | `usage` | `inputTokens`, `outputTokens`, `requests`, `retries`, `judgeRequests`, `estimatedCostUsd`, `tokensEstimated`. |
 | `provenance` | `machine`, `os`, `cpu`, `runtime`, `commandLine` (secrets replaced by `***`), `suiteDirectories`. |
 | `cases` | One entry per case (below). |
@@ -98,6 +99,49 @@ written), `approves` (true, false, or null when unclear), `problem` (why the res
 not fully pass. `replay` needs `all`. A transcript has one entry per session with `messages`, `turnResponses`,
 `toolCalls` (`turn`, `step`, `name`, `argumentsJson`, `result`, `isError`, `malformed`, `exitCode`), `filesBefore`,
 `filesAfter`, `commandLog`, `iterationLimitReached` and `malformedCalls`.
+
+## Codes of sentences
+
+Reports write their findings in English. `messages` repeats each of those sentences as `text` with a `code` and
+`parameters`, so a program can act on it or show it in another language. To translate a sentence, look for the message with
+the same `text`. Sentences without a message, and all sentences of a 1.0 report, have only their text. Values are strings;
+numbers have a decimal point and no separators. A newer version may add codes.
+
+| Code | Meaning and parameters |
+|---|---|
+| `canceled` | Incomplete: the run was canceled before every trial ran. No parameters. |
+| `runTimeLimit` | Incomplete: the run reached its time limit. Parameters `seconds` and `left`, the trials that did not run. |
+| `stepTimeLimit` | Incomplete: the behavior step reached its time limit. Parameters `seconds` and `left`. |
+| `budgetReached` | Incomplete: a limit on tokens, cost or requests was reached. Parameters `tokens`, `maxTokens`, `costUsd`, `maxCostUsd`, `requests` and `maxRequests`, each only when it applies, and `scope` (`run` or `behavior`) for a limit of the profile. When less than the limit was used, the next request could have passed it: `nextTokens` or `nextCostUsd` is what it could have used. |
+| `sameError` | Incomplete: the first trials all failed the same way. Parameters `trials` and `error`. |
+| `errorRate` | Incomplete: too many trials ended with an error. Parameters `errors`, `trials`, `percent` and `allowedPercent`. |
+| `strong` | Strength. Parameters `id` (dimension or sub-dimension), `compliant`, `cases` and `confidence`. |
+| `weak` | Weakness. Parameters `id`, `score`, `compliant`, `cases` and `confidence`. |
+| `weakFrom` | Weakness that starts at a load. Parameters `id`, `parameter`, `value`, `compliant`, `trials` and `threshold`. |
+| `toolsUnsupported` | Warning: the model has no tool calling. Parameter `cases`, the cases left out. |
+| `nothingApplicable` | Warning: no selected case applies to the subject. No parameters. |
+| `nothingEnabled` | Warning: the profile turns every selected template off. No parameters. |
+| `trialsRepeated` | Warning: errored trials ran again. Parameter `trials`. |
+| `judgeFailed` | Warning: the judge failed. Parameters `failed`, `judged` and `error`. |
+| `tokensEstimated` | Warning: the subject reports no usage, so token counts are estimates. No parameters. |
+| `suiteMissing` | Warning of a replay: a suite is gone. Parameter `suite`. |
+| `suiteChanged` | Warning of a replay: a suite is not the one of the run. Parameters `suite`, `from` and `to`, its versions. |
+| `replayed` | Warning: stored conversations were graded again. Parameter `runId`. |
+| `subDimensionShort` | Warning: too few distinct cases. Parameters `subDimension`, `cases` and `target`. |
+| `dimensionShort` | Warning: too few distinct cases. Parameters `dimension`, `cases` and `target`. |
+| `dimensionEmpty` | Warning: no case applies with these settings. Parameter `dimension`. |
+| `judgesMissing` | Warning of a plan: judges the profile names are not there. Parameter `judges`. |
+| `samplingUnsupported` | Warning: the model takes no temperature or top-p. Parameters `model` and `settings`. |
+| `journalFailed` | Warning: the run cannot be resumed. Parameter `error`. |
+| `graderUnknown` | Warning: a suite names a grader that does not exist. Parameters `case` and `grader`. |
+| `graderFailed` | Warning: a grader failed. Parameters `case`, `grader` and `error`. |
+| `stepNotEnabled` | Warning: a step has its input, but the profile does not turn it on. Parameters `step` (`performance` or `packs`) and `property`. |
+| `stepNotGiven` | Warning: the profile turns a step on that has no input. Parameters `step` and `property`. |
+| `stepLeftOut` | Warning: the program that started the run left the step out. Parameters `step` and `error`, its reason as text. |
+| `stepSkipped` | Warning: a step did not run because the run had stopped. Parameters `step` and `reason` (`canceled`, `runTimeLimit` or `budgetReached`). |
+| `stepStopped` | Warning: a step was stopped before it ended. Parameter `step`. |
+| `stepFailed` | Warning: a step failed. Parameters `step` and `error`. |
+| `telemetryIncomplete` | Warning: telemetry was lost. Parameters `records` and `contents`, the records without their content. |
 
 ## Markdown
 

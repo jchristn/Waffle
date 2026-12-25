@@ -17,6 +17,10 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<RunSetting>("name", x => x.Name, (x, r, i) => x.Name = r.Text(i)),
             new Column<RunSetting>("value", x => x.Value, (x, r, i) => x.Value = r.TextOrNull(i)),
             new Column<RunSetting>("origin", x => x.Origin, (x, r, i) => x.Origin = r.Text(i)),
+            new Column<RunSetting>("origin_name", x => x.OriginName, (x, r, i) => x.OriginName = r.TextOrNull(i)),
+            new Column<RunSetting>("group_name", x => x.Group, (x, r, i) => x.Group = r.Text(i)),
+            new Column<RunSetting>("unit", x => x.Unit, (x, r, i) => x.Unit = r.TextOrNull(i)),
+            new Column<RunSetting>("affects_results", x => x.AffectsResults, (x, r, i) => x.AffectsResults = r.FlagOrNull(i)),
             new Column<RunSetting>("created_utc", x => x.CreatedUtc, (x, r, i) => x.CreatedUtc = r.Time(i))
         })
         {

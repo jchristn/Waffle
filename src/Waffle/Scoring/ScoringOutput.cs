@@ -12,6 +12,7 @@ namespace Waffle.Scoring
         private OverallResult _Overall = new OverallResult();
         private List<string> _Strengths = new List<string>();
         private List<string> _Weaknesses = new List<string>();
+        private List<ReportMessage> _Messages = new List<ReportMessage>();
 
         /// <summary>
         /// Dimension results in catalog order.
@@ -47,6 +48,15 @@ namespace Waffle.Scoring
         {
             get { return _Weaknesses; }
             set { _Weaknesses = value ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// Codes and values of the sentences in Strengths and Weaknesses. Default empty; null is stored as empty.
+        /// </summary>
+        public List<ReportMessage> Messages
+        {
+            get { return _Messages; }
+            set { _Messages = value ?? new List<ReportMessage>(); }
         }
     }
 }

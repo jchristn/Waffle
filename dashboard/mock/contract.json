@@ -62,6 +62,268 @@
    "startedDescending"
   ]
  },
+ "codes": {
+  "auditEventType": {
+   "open": false,
+   "values": [
+    "loginSucceeded",
+    "loginFailed",
+    "loginLimited",
+    "loggedOut",
+    "passwordChanged",
+    "accessDenied",
+    "contentRead",
+    "settingsChanged",
+    "restartRequested",
+    "tenantCreated",
+    "tenantUpdated",
+    "tenantDeleted",
+    "userCreated",
+    "userUpdated",
+    "userDeleted",
+    "credentialCreated",
+    "credentialUpdated",
+    "credentialDeleted",
+    "secretCreated",
+    "secretUpdated",
+    "secretDeleted",
+    "subjectCreated",
+    "subjectUpdated",
+    "subjectDeleted",
+    "subjectTested",
+    "judgeCreated",
+    "judgeUpdated",
+    "judgeDeleted",
+    "profileCreated",
+    "profileUpdated",
+    "profileDeleted",
+    "suiteCreated",
+    "suiteUpdated",
+    "suiteDeleted",
+    "packCreated",
+    "packUpdated",
+    "packDeleted",
+    "baselineCreated",
+    "baselineUpdated",
+    "baselineDeleted",
+    "comparisonCreated",
+    "comparisonUpdated",
+    "comparisonDeleted",
+    "runCreated",
+    "runUpdated",
+    "runDeleted",
+    "runPinned",
+    "runUnpinned",
+    "runPaused",
+    "runResumed",
+    "runCancelled",
+    "importStarted",
+    "exportStarted",
+    "exportDownloaded",
+    "runnerEnrollmentCreated",
+    "runnerRevoked"
+   ]
+  },
+  "auditResourceType": {
+   "open": false,
+   "values": [
+    "session",
+    "settings",
+    "tenant",
+    "user",
+    "credential",
+    "secret",
+    "subject",
+    "judge",
+    "profile",
+    "suite",
+    "pack",
+    "baseline",
+    "comparison",
+    "run",
+    "report",
+    "payload",
+    "job",
+    "runner",
+    "runnerEnrollment"
+   ]
+  },
+  "errorClass": {
+   "open": false,
+   "values": [
+    "unknown",
+    "timeout",
+    "firstOutputTimeout",
+    "idleTimeout",
+    "connection",
+    "httpStatus",
+    "malformedResponse",
+    "streamError",
+    "streamIncomplete",
+    "toolsUnsupported"
+   ]
+  },
+  "missingReason": {
+   "open": false,
+   "values": [
+    "notRecorded",
+    "notApplicable",
+    "noResponse",
+    "notInResponse",
+    "endpointDidNotStream",
+    "notReportedByProvider",
+    "notReportedByHarness",
+    "notReportedByTransport",
+    "notMeasuredBySubject",
+    "connectionReused",
+    "noPrice",
+    "notAvailableOnPlatform",
+    "captureDisabled",
+    "captureLevel",
+    "notRetained",
+    "onRequest",
+    "dropped",
+    "redacted"
+   ]
+  },
+  "stopReason": {
+   "open": false,
+   "values": [
+    "trialTimeoutSeconds",
+    "maxToolIterations",
+    "runStopped",
+    "toolsUnsupported"
+   ]
+  },
+  "finishReason": {
+   "open": true,
+   "values": [
+    "stop",
+    "length",
+    "tool_calls",
+    "content_filter",
+    "function_call",
+    "end_turn",
+    "max_tokens",
+    "stop_sequence",
+    "tool_use",
+    "pause_turn",
+    "refusal",
+    "model_context_window_exceeded",
+    "STOP",
+    "MAX_TOKENS",
+    "SAFETY",
+    "RECITATION",
+    "LANGUAGE",
+    "BLOCKLIST",
+    "PROHIBITED_CONTENT",
+    "SPII",
+    "MALFORMED_FUNCTION_CALL",
+    "OTHER"
+   ]
+  },
+  "settingOrigin": {
+   "open": false,
+   "values": [
+    "default",
+    "run",
+    "step",
+    "dimension",
+    "subDimension",
+    "template",
+    "probe",
+    "pack",
+    "task",
+    "request",
+    "drawn",
+    "server",
+    "report"
+   ]
+  },
+  "reportMessage": {
+   "open": false,
+   "values": [
+    "canceled",
+    "runTimeLimit",
+    "stepTimeLimit",
+    "budgetReached",
+    "sameError",
+    "errorRate",
+    "strong",
+    "weak",
+    "weakFrom",
+    "toolsUnsupported",
+    "nothingApplicable",
+    "nothingEnabled",
+    "trialsRepeated",
+    "judgeFailed",
+    "tokensEstimated",
+    "suiteMissing",
+    "suiteChanged",
+    "replayed",
+    "subDimensionShort",
+    "dimensionShort",
+    "dimensionEmpty",
+    "judgesMissing",
+    "samplingUnsupported",
+    "journalFailed",
+    "graderUnknown",
+    "graderFailed",
+    "stepNotEnabled",
+    "stepNotGiven",
+    "stepLeftOut",
+    "stepSkipped",
+    "stepStopped",
+    "stepFailed",
+    "telemetryIncomplete"
+   ]
+  },
+  "planMessage": {
+   "open": false,
+   "values": [
+    "noJudge",
+    "subjectJudgesItself",
+    "packTasksLeftOut",
+    "contentStorageFull"
+   ]
+  },
+  "eventCode": {
+   "open": false,
+   "values": [
+    "runStarted",
+    "runResumed",
+    "runResumedRepeating",
+    "pauseRequested",
+    "requestRetried",
+    "trialFailed",
+    "eventsLeftOut"
+   ]
+  },
+  "healthStatus": {
+   "open": false,
+   "values": [
+    "healthy",
+    "ready",
+    "notReady",
+    "restarting"
+   ]
+  },
+  "healthCheck": {
+   "open": false,
+   "values": [
+    "database",
+    "server"
+   ]
+  },
+  "healthResult": {
+   "open": false,
+   "values": [
+    "ok",
+    "databaseUnavailable",
+    "shuttingDown"
+   ]
+  }
+ },
  "records": {
   "Tenant": {
    "about": "An isolated customer or team. Every other record belongs to one.",
@@ -277,7 +539,7 @@
      "name": "eventType",
      "type": "string",
      "nullable": false,
-     "text": "Event, for example `loginSucceeded`, `loginFailed`, `accessDenied`, `payloadRead`, `settingsChanged`."
+     "text": "Event, for example `loginSucceeded`, `loginFailed`, `accessDenied`, `contentRead`, `settingsChanged`. All are in the code list `auditEventType`."
     },
     {
      "name": "outcome",
@@ -319,7 +581,7 @@
      "name": "resourceType",
      "type": "string",
      "nullable": true,
-     "text": "Kind of record."
+     "text": "Kind of record, one of `auditResourceType` in the code lists."
     },
     {
      "name": "resourceId",
@@ -1558,6 +1820,12 @@
      "text": "Weaknesses from the report."
     },
     {
+     "name": "messages",
+     "type": "RunMessage[]",
+     "nullable": false,
+     "text": "Codes and values of the sentences in `warnings`, `strengths`, `weaknesses` and `incompleteReason`, matched by equal text. A sentence without a code has no entry."
+    },
+    {
      "name": "suiteHashes",
      "type": "map of string",
      "nullable": false,
@@ -1716,7 +1984,31 @@
      "name": "origin",
      "type": "string",
      "nullable": false,
-     "text": "Where the value came from, such as `default`, `profile` or `dimension safety`."
+     "text": "Where the value came from, one of `settingOrigin` in the code lists."
+    },
+    {
+     "name": "originName",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of the dimension, sub-dimension, template, probe, pack or task the value was set for."
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "nullable": false,
+     "text": "Group. Empty when it is not a setting of a profile."
+    },
+    {
+     "name": "unit",
+     "type": "string",
+     "nullable": true,
+     "text": "Unit."
+    },
+    {
+     "name": "affectsResults",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Whether it can change scores. Null when that is not known."
     },
     {
      "name": "createdUtc",
@@ -1864,7 +2156,7 @@
      "name": "code",
      "type": "string",
      "nullable": true,
-     "text": "Stable code for translation."
+     "text": "Stable code, one of `eventCode` or `reportMessage` in the code lists."
     },
     {
      "name": "message",
@@ -2490,13 +2782,13 @@
      "name": "errorClass",
      "type": "string",
      "nullable": true,
-     "text": "Kind of error."
+     "text": "Kind of error, one of `errorClass` in the code lists."
     },
     {
      "name": "stopReason",
      "type": "string",
      "nullable": true,
-     "text": "Why the trial ended."
+     "text": "Why the trial ended early, one of `stopReason` in the code lists."
     },
     {
      "name": "checksTotal",
@@ -2710,7 +3002,7 @@
      "name": "voteNumber",
      "type": "integer",
      "nullable": false,
-     "text": "Vote number, from 1."
+     "text": "Vote number, from 1. An imported report before 1.1 has one vote for each judged check."
     },
     {
      "name": "judgeModel",
@@ -2758,7 +3050,7 @@
      "name": "attempts",
      "type": "integer",
      "nullable": false,
-     "text": "Attempts needed."
+     "text": "Attempts needed. 0 when only a report is known, which does not say."
     },
     {
      "name": "parseFailures",
@@ -2866,6 +3158,12 @@
      "type": "string",
      "nullable": true,
      "text": "Trial that holds its trace."
+    },
+    {
+     "name": "mutants",
+     "type": "TaskMutant[]",
+     "nullable": false,
+     "text": "Deliberate mistakes that the tests written by the subject had to find. Empty for other tasks."
     },
     {
      "name": "createdUtc",
@@ -3008,7 +3306,7 @@
      "name": "missing",
      "type": "map of string",
      "nullable": false,
-     "text": "Reasons for missing fields."
+     "text": "Field to the reason why it has no value, one of `missingReason` in the code lists."
     },
     {
      "name": "contentWithheld",
@@ -3466,7 +3764,7 @@
      "name": "finishReason",
      "type": "string",
      "nullable": true,
-     "text": "Why the model stopped."
+     "text": "Why the model stopped, in the word of the provider."
     },
     {
      "name": "inputTokens",
@@ -3514,7 +3812,7 @@
      "name": "errorClass",
      "type": "string",
      "nullable": true,
-     "text": "Kind of error."
+     "text": "Kind of error, one of `errorClass` in the code lists."
     },
     {
      "name": "requestPayloadId",
@@ -3532,7 +3830,7 @@
      "name": "missing",
      "type": "map of string",
      "nullable": false,
-     "text": "Reasons for missing fields."
+     "text": "Field to the reason why it has no value, one of `missingReason` in the code lists."
     },
     {
      "name": "createdUtc",
@@ -3735,7 +4033,7 @@
      "name": "errorClass",
      "type": "string",
      "nullable": true,
-     "text": "Kind of error."
+     "text": "Kind of error, one of `errorClass` in the code lists."
     },
     {
      "name": "error",
@@ -3759,7 +4057,7 @@
      "name": "finishReason",
      "type": "string",
      "nullable": true,
-     "text": "Why the model stopped."
+     "text": "Why the model stopped, in the word of the provider."
     },
     {
      "name": "requestPayloadId",
@@ -3777,7 +4075,7 @@
      "name": "missing",
      "type": "map of string",
      "nullable": false,
-     "text": "Reasons for missing fields."
+     "text": "Field to the reason why it has no value, one of `missingReason` in the code lists."
     },
     {
      "name": "contentWithheld",
@@ -4177,6 +4475,24 @@
      "type": "string",
      "nullable": true,
      "text": "Content after."
+    },
+    {
+     "name": "diffPayloadId",
+     "type": "string",
+     "nullable": true,
+     "text": "Difference as text, in the unified format. Null for a binary file."
+    },
+    {
+     "name": "linesAdded",
+     "type": "integer",
+     "nullable": true,
+     "text": "Lines added."
+    },
+    {
+     "name": "linesRemoved",
+     "type": "integer",
+     "nullable": true,
+     "text": "Lines removed."
     },
     {
      "name": "createdUtc",
@@ -5545,7 +5861,13 @@
      "name": "origin",
      "type": "string",
      "nullable": false,
-     "text": "Where the value came from."
+     "text": "Where the value came from, one of `settingOrigin` in the code lists."
+    },
+    {
+     "name": "originName",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of the dimension, sub-dimension, template, probe, pack or task the value was set for."
     },
     {
      "name": "unit",
@@ -5886,6 +6208,58 @@
     }
    ]
   },
+  "RunMessage": {
+   "about": "A sentence with its code, so that it can be shown in another language.",
+   "fields": [
+    {
+     "name": "text",
+     "type": "string",
+     "nullable": false,
+     "text": "The sentence in English, exactly as in the list that shows it."
+    },
+    {
+     "name": "code",
+     "type": "string",
+     "nullable": false,
+     "text": "Stable code, one of `reportMessage` or `planMessage` in the code lists."
+    },
+    {
+     "name": "parameters",
+     "type": "map of string",
+     "nullable": false,
+     "text": "Values in the sentence."
+    }
+   ]
+  },
+  "TaskMutant": {
+   "about": "One deliberate mistake that tests had to find.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Id within the task."
+    },
+    {
+     "name": "applied",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the mistake could be put into the code."
+    },
+    {
+     "name": "killed",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the tests found it."
+    },
+    {
+     "name": "reason",
+     "type": "string",
+     "nullable": true,
+     "text": "Explanation. Null when the run keeps no content."
+    }
+   ]
+  },
   "RunPlanResponse": {
    "about": "What a run would do.",
    "fields": [
@@ -5956,6 +6330,12 @@
      "text": "Warnings."
     },
     {
+     "name": "messages",
+     "type": "RunMessage[]",
+     "nullable": false,
+     "text": "Codes and values of the sentences in `warnings`, matched by equal text. A sentence without a code has no entry."
+    },
+    {
      "name": "executors",
      "type": "RunExecutorOption[]",
      "nullable": false,
@@ -6024,7 +6404,7 @@
      "name": "byPurpose",
      "type": "UsageGroup[]",
      "nullable": false,
-     "text": "Usage of model requests by purpose. Empty when requests were not recorded."
+     "text": "Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge."
     }
    ]
   },
@@ -6071,7 +6451,19 @@
      "name": "costUsd",
      "type": "number",
      "nullable": true,
-     "text": "Estimated cost in US dollars."
+     "text": "Estimated cost in US dollars of the runs with prices. Null when none has a known cost."
+    },
+    {
+     "name": "pricedRuns",
+     "type": "integer",
+     "nullable": false,
+     "text": "Runs with a known cost, which `costUsd` adds up. Always 0 by dimension and template."
+    },
+    {
+     "name": "unpricedRuns",
+     "type": "integer",
+     "nullable": false,
+     "text": "Runs that used tokens but have no cost, because their subject has no prices. `costUsd` leaves them out. Always 0 by dimension and template."
     }
    ]
   },
@@ -6311,7 +6703,7 @@
      "name": "errorClass",
      "type": "string",
      "nullable": false,
-     "text": "Kind of error."
+     "text": "Kind of error, one of `errorClass` in the code lists."
     },
     {
      "name": "model",
@@ -6496,13 +6888,13 @@
      "name": "status",
      "type": "string",
      "nullable": false,
-     "text": "`healthy`, `ready` or `notReady`."
+     "text": "`healthy` from `/health`, `ready` or `notReady` from `/ready`, and `restarting` from the restart route."
     },
     {
      "name": "checks",
      "type": "map of string",
      "nullable": false,
-     "text": "Check name to `ok` or a stable code."
+     "text": "Check to its result. `/ready` has `database` (`ok` or `databaseUnavailable`) and `server` (`ok` or `shuttingDown`). Empty for the other routes."
     }
    ]
   },
@@ -7072,6 +7464,14 @@
    "filters": [
     "eventType"
    ],
+   "sorts": [
+    "created"
+   ],
+   "order": "createdDescending",
+   "search": false
+  },
+  "RunnerEnrollmentFilter": {
+   "filters": [],
    "sorts": [
     "created"
    ],
@@ -9254,6 +9654,16 @@
    "errors": [
     "notFound"
    ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/runner-enrollments",
+   "role": "tenantAdministrator",
+   "request": null,
+   "query": "RunnerEnrollmentFilter",
+   "status": 200,
+   "response": "EnumerationResult<RunnerEnrollment>",
+   "errors": []
   },
   {
    "method": "POST",

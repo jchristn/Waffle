@@ -2,7 +2,6 @@ namespace Waffle.Scoring
 {
     using System;
     using System.Collections.Generic;
-    using System.Globalization;
     using System.Linq;
     using Waffle.Reporting;
 
@@ -39,26 +38,25 @@ namespace Waffle.Scoring
             if (conf.Label != ConfidenceLabelEnum.High && conf.Label != ConfidenceLabelEnum.Medium) return;
             int passAll = cases.Count(c => c.PassAll);
             if (score.Value >= settings.StrongThreshold - 1e-12)
-                output.Strengths.Add("Strong: " + id + ". " + passAll + " of " + cases.Count + " cases fully compliant (" + conf.Label + ").");
+                Add(output, output.Strengths, ReportMessages.Strong(id, passAll, cases.Count, conf.Label));
             else if (score.Value <= settings.WeakThreshold + 1e-12)
             {
                 if (curve != null && curve.Knee != null)
                 {
                     CurvePoint? p = curve.Points.FirstOrDefault(x => Math.Abs(x.X - curve.Knee.Value) < 1e-9);
-                    string k = N(curve.Knee.Value) + " " + curve.Parameter;
-                    output.Weaknesses.Add("Weak: " + id + ". " + k + ": " + (p == null ? 0 : p.FullyCompliant) + " of " + (p == null ? 0 : p.Trials)
-                        + " trials fully compliant; compliance falls below " + N(curve.Threshold) + " at " + k + ".");
+                    Add(output, output.Weaknesses, ReportMessages.WeakFrom(id, curve.Parameter, curve.Knee.Value, p == null ? 0 : p.FullyCompliant, p == null ? 0 : p.Trials, curve.Threshold));
                 }
                 else
                 {
-                    output.Weaknesses.Add("Weak: " + id + ". Score " + score.Value.ToString("0.00", CultureInfo.InvariantCulture) + "; " + passAll + " of " + cases.Count + " cases fully compliant (" + conf.Label + ").");
+                    Add(output, output.Weaknesses, ReportMessages.Weak(id, score.Value, passAll, cases.Count, conf.Label));
                 }
             }
         }
 
-        private static string N(double v)
+        private static void Add(ScoringOutput output, List<string> list, ReportMessage message)
         {
-            return v.ToString("0.##", CultureInfo.InvariantCulture);
+            list.Add(message.Text);
+            output.Messages.Add(message);
         }
     }
 }
