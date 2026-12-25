@@ -15,10 +15,17 @@ namespace Waffle.Workspaces
     /// </summary>
     public class LocalWorkspaceProvider : IWorkspaceProvider
     {
+        private string? _RootDirectory = null;
+
         /// <summary>
         /// Folder the workspaces are created in, or null for the system's temporary folder. Default null.
         /// </summary>
-        public string? RootDirectory { get; set; }
+        /// <exception cref="ArgumentException">Blank.</exception>
+        public string? RootDirectory
+        {
+            get { return _RootDirectory; }
+            set { _RootDirectory = value == null ? null : Guard.NotBlank(value); }
+        }
 
         /// <summary>
         /// True to leave the folders behind for inspection. Default false.

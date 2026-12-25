@@ -1,0 +1,172 @@
+# Task packs
+
+A task pack is a small repository with tasks. An agent works on a task in a private copy of the repository, and a
+grader then checks the files or the final message. Packs test agents that edit files, not bare models.
+
+Waffle ships eight packs of ten tasks each: `csharp`, `go`, `java`, `javascript`, `php`, `python`, `ruby` and `rust`.
+They need no packages from a registry, only the language's own tools.
+
+> **Packs run code.** A pack can start any program with your permissions. The workspace limits where Waffle itself
+> reads and writes. It is not a sandbox for the commands or for the agent. Commands run only after you allow them. Read
+> them first, and use a container or a virtual machine for packs you do not trust.
+
+## Quick start
+
+```sh
+waffle pack list
+waffle pack show go                                  # tasks, commands and content hash
+waffle pack validate go --allow-commands             # prove that the pack works on this computer
+waffle pack run go --access harness --harness claude-code --allow-commands
+waffle pack run go/fix-bug python --trials 1 --access harness --harness claude-code --allow-commands
+```
+
+`run` prints the content hash and every command before it starts, with or without `--allow-commands`. See
+[SUBJECTS.md](SUBJECTS.md) for harness options. `--output results.json` writes all results.
+
+A pack argument is a folder with a `waffle-pack.json`, or an id in the packs folder: `--packs-dir`, else `./packs`,
+else the packs shipped with the tool.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Finished. For `run` this says nothing about the pass rate. |
+| 1 | A pack is invalid, or another error. |
+| 2 | Wrong arguments, or commands that are not allowed. |
+| 3 | `run` stopped early at a limit. |
+
+## The format
+
+`waffle-pack.json` follows [waffle-pack-1.0.schema.json](../schemas/waffle-pack-1.0.schema.json). Paths use `/`, are
+relative to the pack and may not leave it.
+
+```json
+{
+  "schemaVersion": "1.0",
+  "id": "example",
+  "name": "Example",
+  "version": 1,
+  "fixture": { "path": "fixture" },
+  "toolchain": [{ "name": "node", "executable": "node", "arguments": ["--version"], "hint": "Node.js 18 or later" }],
+  "checks": { "test": [{ "executable": "node", "arguments": ["tests/run.js"] }] },
+  "tasks": [
+    {
+      "id": "fix-bug",
+      "title": "Fix a bug from a failing test",
+      "prompt": "A test fails. Fix the library, not the test.",
+      "setup": "tasks/fix-bug/setup",
+      "grader": {
+        "type": "command",
+        "overlay": "tasks/fix-bug/setup",
+        "commands": [{ "executable": "node", "arguments": ["tests/run.js"] }]
+      },
+      "reference": { "overlay": "tasks/fix-bug/reference" }
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `fixture.path` | Files that every task starts with. |
+| `environment` | Variables for every command. |
+| `toolchain` | A command per tool that succeeds when the tool is there. |
+| `checks` | Commands that must succeed on the untouched fixture. |
+| `verdicts` | Words that a review may end with. |
+| `tasks[].setup` | Files written over the fixture before the agent starts. |
+| `tasks[].attachments` | Files added to the prompt in fenced blocks. |
+| `tasks[].toolchain` | Tools this task needs. Leave it out for all, or use `[]` for none. |
+| `tasks[].labels` | Your own names and values, copied to the results. |
+| `tasks[].timeoutSeconds` | Longest an agent may work on one trial. |
+| `tasks[].reference` | A solution: files, a final message, or both. |
+
+An unknown field is an error, so a typing mistake cannot switch off a check. The loader reports every problem at once,
+each with its place, such as `$.tasks[2].grader.commands[0].executable`.
+
+Commands are a program and a list of arguments. No shell reads them, so `&&`, `*` and `$NAME` have no meaning.
+
+## Graders
+
+| Type | Passes when | Score |
+|---|---|---|
+| `command` | Every command ends with its expected exit code in time. | Commands passed |
+| `mutation` | The tests pass, and fail for each mutant. | Mutants killed |
+| `byteComparison` | Each file has exactly the expected bytes. | Files that match |
+| `seededSet` | The final message names enough seeded items, few others, and the right verdict. | Items found |
+| `rubric` | The JSON meets `outputSchema`, if there is one, and a judge accepts the message. | 0 or 1 |
+
+- `overlay` holds files the agent never sees, such as hidden tests. It is written after the agent stops.
+- A mutant whose text is gone counts as survived. An agent must not gain by rewriting the code under test.
+- `byteComparison` says what happened: a lost byte order mark, changed line endings or different content.
+- `seededSet` reads numbered findings under the headings in `findingSections`. Without sections, each list item is a
+  finding. Code blocks are ignored. The verdict is a line such as `VERDICT: PASS`; two different verdicts count as none.
+- Every file that a grader writes is put back, also after a failure or cancellation. What the commands themselves
+  create, such as build output, stays.
+
+Each trial has one outcome:
+
+| Outcome | Meaning | In the pass rate |
+|---|---|---|
+| `passed` | The grader accepted the work. | Yes |
+| `failed` | It did not, or the agent ran out of time. | Yes |
+| `couldNotRun` | A tool is missing, or the agent could not be reached. | No |
+| `notGraded` | A rubric has no judge, or the judge gave no verdict. | No |
+
+Tools are checked before the agent starts. An agent that breaks its workspace afterwards fails.
+
+## Settings and results
+
+Trials, timeouts and limits come from the `packs` step of a run profile (`--run-profile`). Scopes can name a pack
+(`go`) or a task (`go/fix-bug`). Command line options replace the profile's run and step
+values; values for a pack or task stay. Each result lists the settings used and
+where they came from.
+
+- The time limit of a trial is the profile's `trialTimeoutSeconds`, else the task's `timeoutSeconds`, else 3600. It
+  covers the agent and its retries, not the grading.
+- `onTrialTimeout` is `fail` for packs. Set it to `error` to report `couldNotRun` instead.
+- Each trial and each retry gets a new workspace.
+
+A pack's pass rate is the mean of its tasks' pass rates. The 95% Wilson interval counts tasks, not trials, because
+trials of one task are not independent. Pack results never change the dimension scores or the overall score.
+
+## Content hash
+
+The hash covers the path and bytes of every file in the pack. Results with the same hash used the same pack. Line
+endings count, so keep packs byte exact in Git with `packs/** -text` in `.gitattributes`. Links are refused.
+
+## Validation
+
+`waffle pack validate` checks the manifest and files. With `--allow-commands` it also proves that
+
+1. the pack's `checks` succeed on the untouched fixture,
+2. every task fails when nothing is done, and
+3. every task passes with its reference.
+
+A missing tool is reported and is not an error, unless you add `--require-complete`. Rubric tasks are proven up to the
+judge. `scripts/validate-packs.sh --docker` proves all shipped packs, with Java, PHP and Rust in containers.
+
+## Converting a pack
+
+`waffle pack convert <folder> <target>` reads a similar format with one manifest named `*pack.json`. It copies the files
+unchanged and lists every field it could not map and every task that still needs a reference.
+
+## In code
+
+```csharp
+TaskPack pack = await TaskPackLoader.LoadAsync("packs/go", token);
+Console.WriteLine(pack.ContentHash + "\n" + String.Join("\n", pack.Commands()));
+
+TaskPackEvaluator evaluator = new TaskPackEvaluator { AllowCommands = true };
+IWorkspace workspace = await new LocalWorkspaceProvider().CreateAsync("go/fix-bug", token);
+await using (workspace)
+{
+    PreparedTask task = await evaluator.PrepareTaskAsync(pack, "fix-bug", workspace, token);
+    string answer = await DoTheWorkAsync(task.Prompt, workspace.LocalPath);
+    TaskResult result = await evaluator.GradeTaskAsync(pack, "fix-bug", workspace, answer, token);
+}
+```
+
+Use `EvaluatePacksAsync` when Waffle should run the agent too, and `ValidatePackAsync` in a pack's own tests.
+Implement `IWorkspaceProvider` and `IWorkspace` to work on another computer. `AllowCommands` is false by default, and
+grading a task that runs commands then throws `CommandsNotAllowedException`.
+
+`LocalWorkspace` refuses absolute paths, `..` and links that lead outside. It stops a command and its child processes
+on a timeout or cancellation. A process that detaches from a parent that has already ended is not tracked.
