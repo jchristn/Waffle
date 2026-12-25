@@ -20,7 +20,7 @@ function flush_block(    i, file, whole, member, body, usings) {
     else {
         printf "namespace Test.Consumer.Docs\n{\n" > file
         printf "    using System;\n    using System.Collections.Generic;\n    using System.Threading;\n    using System.Threading.Tasks;\n" > file
-        printf "    using Waffle;\n    using Waffle.Configuration;\n    using Waffle.Execution;\n    using Waffle.Hosting;\n    using Waffle.Journaling;\n    using Waffle.Packs;\n    using Waffle.Performance;\n    using Waffle.Workspaces;\n" > file
+        printf "    using Waffle;\n    using Waffle.Configuration;\n    using Waffle.Execution;\n    using Waffle.Hosting;\n    using Waffle.Journaling;\n    using Waffle.Packs;\n    using Waffle.Performance;\n    using Waffle.Reporting;\n    using Waffle.Telemetry;\n    using Waffle.Workspaces;\n" > file
         printf "%s", usings > file
         printf "    internal sealed class %sSample%d : SampleContext\n    {\n", doc, count > file
         if (!member) printf "        internal async Task RunAsync(CancellationToken token)\n        {\n" > file

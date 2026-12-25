@@ -706,8 +706,8 @@ A generated template names a generator instead of writing its prompt and checks:
   "subDimension": "reasoning.deduction",
   "kind": "standard",
   "requires": [ "text" ],
-  "generator": "logicGrid",
-  "options": { "size": [ 3, 4, 5 ] }
+  "generator": "reasoningDeductionGrid",
+  "options": { "sizes": [ 3, 4, 5 ] }
 }
 ```
 

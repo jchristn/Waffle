@@ -5,7 +5,7 @@ It replaces the small screen-stack TUI of 0.1.0 while keeping its detail screens
 
 The TUI adds no evaluation behavior of its own: every number comes from the `Waffle.Eval` library, as in the CLI.
 
-Status: implemented. [docs/TUI.md](docs/TUI.md) describes the TUI as built. Not built from this plan: a default
+Status: implemented. [docs/TUI.md](../docs/TUI.md) describes the TUI as built. Not built from this plan: a default
 endpoint setting and sidebar settings in Settings.
 
 ## Goals

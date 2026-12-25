@@ -1,6 +1,6 @@
 # Judging
 
-A judge is a second model that grades the few checks code cannot grade. In 0.1.0 those are the rubric checks of
+A judge is a second model that grades the few checks code cannot grade. In the built-in suites those are the rubric checks of
 `summarization.faithful`, `handoff.write` and `writing.clarity`. Judged checks are labeled `judged: true` in every
 report.
 
@@ -12,7 +12,7 @@ dimensions are scored on their deterministic checks, and the not graded items ar
 ## How the judge is called
 
 - The judge is its own subject (`SubjectJudge` wraps any `ISubject`), never the model under test.
-- Temperature 0 is always sent, with `JudgeOptions.MaxTokens` (default 4096, so a reasoning model has room to write
+- Temperature 0 is sent, unless the run profile sets another or the model takes no temperature. The output limit is `JudgeOptions.MaxTokens` (default 4096, so a reasoning model has room to write
   a verdict after thinking). An empty reply is retried with twice the budget, up to 32768 tokens.
 - The prompt is fixed and versioned (`JudgePrompts.Version`, currently 1). The system prompt asks for a strict grader
   that does not reward length or confidence. The user prompt gives the criterion, the context (the case's
@@ -33,6 +33,8 @@ dimensions are scored on their deterministic checks, and the not graded items ar
 
 A judge can be asked several times about the same check: `--judge-votes 3`, `votes` in a [run profile](RUN_PROFILES.md)
 or `EvaluationRequest.Votes`. The number is odd, 1 to 15, and 1 is the default.
+
+`--judge-vote-policy`, `votePolicy` in a run profile, says how they decide:
 
 - `majority` (the default) passes with more than half of all votes and fails with more than half against.
 - `unanimous` passes when every vote passes and fails with one vote against.
@@ -95,5 +97,5 @@ judge is uncalibrated and its checks cannot reach `Medium` confidence.
 
 - Judges inherit their own model's errors and blind spots; that is why judged checks are few and labeled.
 - Same-family judges tend to favor their family's style.
-- Pairwise rubric checks are not used in 0.1.0, so position bias does not arise; any later pairwise check runs in both
+- The built-in suites have no pairwise rubric checks, so position bias does not arise; any later pairwise check runs in both
   orders.

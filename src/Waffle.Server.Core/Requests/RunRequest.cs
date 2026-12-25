@@ -2,10 +2,12 @@ namespace Waffle.Server.Core.Requests
 {
     using System.Collections.Generic;
     using System.Text.Json;
+    using System.Text.Json.Serialization;
 
     /// <summary>
     /// Run to plan or start.
     /// </summary>
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public class RunRequest
     {
         private string? _Name = null;

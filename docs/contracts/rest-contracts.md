@@ -7,7 +7,7 @@ The interface of `Waffle.Server`. The dashboard, the Postman collection and the 
 | Topic | Rule |
 |---|---|
 | Base | `http://127.0.0.1:8840`. Routes start with `/api/v1`, except `/health`, `/ready`, `/metrics` and `/openapi.json`. |
-| Format | JSON in UTF-8 with camel case names. Null fields are present in responses. Unknown fields in a request are ignored. |
+| Format | JSON in UTF-8 with camel case names. Null fields are present in responses. Unknown fields in a request are ignored, except in `RunRequest` and `RunCloneRequest`: there they answer 400 `invalidJson` with the path, because a misspelled name would start a larger run than intended. |
 | Time | UTC in ISO 8601, for example `2026-12-25T09:30:00.123456Z`. |
 | Enumerations | Camel case text, such as `waitingForRunner`. |
 | Scores and shares | Numbers from 0 to 1. |

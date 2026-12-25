@@ -22,13 +22,13 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public string Summary
         {
-            get { return "Re-render a report as Markdown or JSON."; }
+            get { return "Re-render a report as a table, Markdown or JSON."; }
         }
 
         /// <inheritdoc />
         public string UsageLine
         {
-            get { return "report <report.json> [--format md|json] [--output <file>]"; }
+            get { return "report <report.json> [--format table|md|json] [--output <file>]"; }
         }
 
         /// <inheritdoc />

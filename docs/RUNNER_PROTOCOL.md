@@ -213,7 +213,7 @@ identify a record within the run.
   the last one that did not continue belong together.
 - The kind `report` holds the final report in the format of [REPORT_FORMAT.md](REPORT_FORMAT.md). The last attempt's
   report counts. Its `runId` is the one of the offer.
-- The kind `packs` holds the results of the task packs, a `PackEvaluation` as `waffle pack run --json` writes it. The last
+- The kind `packs` holds the results of the task packs, a `PackEvaluation` as `waffle pack run --output` writes it. The last
   attempt's counts.
 
 | Kind | Data |

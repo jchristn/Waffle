@@ -1,7 +1,9 @@
 # Library
 
-The `Waffle.Eval` package is the library behind the `waffle` CLI and terminal UI. It has the same capabilities: plan,
-run, compare, replay, validate suites and calibrate a judge. It targets net8.0 and net10.0, is AOT compatible and
+The `Waffle.Eval` package is the library behind the `waffle` tool and the server. It can plan, run, resume, compare and
+replay evaluations, validate suites, calibrate a judge, measure [performance](PERFORMANCE.md#library) and run
+[task packs](PACKS.md#in-code). To add it to an application that has its own HTTP client, limits or storage, start with
+[EMBEDDING.md](EMBEDDING.md). It targets net8.0 and net10.0, is AOT compatible and
 trimmable, and writes nothing to the console.
 
 ```bash

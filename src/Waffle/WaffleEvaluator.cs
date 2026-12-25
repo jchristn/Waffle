@@ -456,27 +456,26 @@ namespace Waffle
             ArgumentNullException.ThrowIfNull(cases);
             ArgumentNullException.ThrowIfNull(phrases);
             List<string> errors = new List<string>();
-            using (ReferenceSubject reference = new ReferenceSubject(cases))
+            TrialRunSettings settings = new TrialRunSettings { MaxToolIterations = 50 };
+            List<string> warnings = new List<string>();
+            foreach (CaseInstance c in cases)
             {
+                token.ThrowIfCancellationRequested();
+                foreach (string problem in CaseTextLint.Check(c)) errors.Add("self-test: " + c.CaseId + ": " + problem);
+                // One subject for each case: two cases can have the same conversation and differ only in a tool result.
+                using ReferenceSubject reference = new ReferenceSubject(new List<CaseInstance> { c });
                 RequestGateway gateway = new RequestGateway(reference, new RateLimiter(null), new RunBudget(null, null, null), 0, 0);
-                TrialRunSettings settings = new TrialRunSettings { MaxToolIterations = 50 };
-                List<string> warnings = new List<string>();
-                foreach (CaseInstance c in cases)
+                TrialOutcome outcome = await TrialRunner.RunAsync(c, gateway, settings, token).ConfigureAwait(false);
+                if (outcome.Error != null)
                 {
-                    token.ThrowIfCancellationRequested();
-                    foreach (string problem in CaseTextLint.Check(c)) errors.Add("self-test: " + c.CaseId + ": " + problem);
-                    TrialOutcome outcome = await TrialRunner.RunAsync(c, gateway, settings, token).ConfigureAwait(false);
-                    if (outcome.Error != null)
-                    {
-                        errors.Add("self-test: " + c.CaseId + ": the reference response could not be played: " + outcome.Error);
-                        continue;
-                    }
-                    List<CheckResult> checks = await TrialGrader.GradeAsync(c, outcome.Transcript, Graders, Checkers, phrases, null, warnings, token).ConfigureAwait(false);
-                    foreach (CheckResult check in checks.Where(x => x.Required && x.Status == CheckStatusEnum.Failed))
-                        errors.Add("self-test: " + c.CaseId + ": reference fails check '" + check.Id + "': " + (check.Evidence ?? ""));
+                    errors.Add("self-test: " + c.CaseId + ": the reference response could not be played: " + outcome.Error);
+                    continue;
                 }
-                foreach (string w in warnings) errors.Add("self-test: " + w);
+                List<CheckResult> checks = await TrialGrader.GradeAsync(c, outcome.Transcript, Graders, Checkers, phrases, null, warnings, token).ConfigureAwait(false);
+                foreach (CheckResult check in checks.Where(x => x.Required && x.Status == CheckStatusEnum.Failed))
+                    errors.Add("self-test: " + c.CaseId + ": reference fails check '" + check.Id + "': " + (check.Evidence ?? ""));
             }
+            foreach (string w in warnings) errors.Add("self-test: " + w);
             return errors;
         }
 

@@ -9,6 +9,7 @@ namespace Test.Consumer.Docs
     using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// The names that the shorter code samples of the documents take for granted. scripts/test-consumer.sh puts each sample into
@@ -30,6 +31,13 @@ namespace Test.Consumer.Docs
         protected string schemaJson = "{}";
         protected Uri _Endpoint = new Uri("http://localhost");
         protected string _Model = "m";
+        protected string runId = "r";
+        protected TelemetryOptions options = new TelemetryOptions();
+        protected ITelemetrySink sink = new HostTelemetrySink();
+
+        protected void Report(AttemptTelemetry attempt)
+        {
+        }
 
         protected Task<string> DoTheWorkAsync(string prompt, string? folder)
         {

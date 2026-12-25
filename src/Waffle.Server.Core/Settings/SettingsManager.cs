@@ -198,12 +198,10 @@ namespace Waffle.Server.Core.Settings
                 else group[name] = value;
             }
             string path = Path.GetFullPath(_Path!);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            PrivateFiles.CreateFolder(Path.GetDirectoryName(path)!);
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            FileStreamOptions options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
             // The file may hold keys, so only its owner may read it.
-            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            using (FileStream stream = new FileStream(temporary, options))
+            using (FileStream stream = PrivateFiles.CreateFile(temporary))
             {
                 await JsonSerializer.SerializeAsync(stream, root, _FileOptions, token).ConfigureAwait(false);
             }

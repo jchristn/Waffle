@@ -29,7 +29,7 @@ waffle trace export run.trace.jsonl.gz --below "case:<caseId>" --output case.jso
 waffle trace check run.trace.jsonl.gz                        # does every record fit into the tree?
 ```
 
-`summary` and `list` can also be filtered with `--status`, `--dimension`, `--case`, `--trial` and `--below`, and `--format` gives JSON or CSV.
+`list` prints at most 50 records; `--limit` sets another number. `summary` and `list` can also be filtered with `--status`, `--dimension`, `--case`, `--trial` and `--below`, and `--format` gives JSON or CSV.
 An export is a trace again.
 
 `waffle run`, `waffle resume`, `waffle perf` and `waffle pack run` write one with `--trace <file>`:

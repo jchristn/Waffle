@@ -136,7 +136,7 @@ test('performance is planned beside the cases or alone, and the request names th
   await page.getByRole('button', { name: 'Review plan' }).click();
   const measurements = page.locator('section', { has: page.getByRole('heading', { name: 'Performance measurements' }) });
   await expect(measurements).toContainText('needs 64 simultaneous requests, and 16 are allowed');
-  await expect(page.getByRole('region', { name: 'Quality' })).toContainText('Tools');
+  await expect(page.getByRole('region', { name: 'Quality' })).toContainText('Tool use');
   expect(await accessibility(page)).toEqual([]);
 
   await page.getByRole('button', { name: 'Change' }).click();
