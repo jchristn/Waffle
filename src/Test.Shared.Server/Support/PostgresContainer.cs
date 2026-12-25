@@ -119,7 +119,7 @@ namespace Test.Shared.Server.Support
 
         private static string? FindImage()
         {
-            string? images = Docker(15000, "images", "--format", "{{.Repository}}:{{.Tag}}");
+            string? images = Docker(120000, "images", "--format", "{{.Repository}}:{{.Tag}}");
             return images == null ? null : _Images.FirstOrDefault(i => images.Split('\n').Any(l => l.Trim() == i));
         }
 

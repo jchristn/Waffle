@@ -892,7 +892,7 @@
   "mcp.call": "调用工具",
   "mcp.choose": "请选择工具",
   "mcp.connect": "连接智能体",
-  "mcp.connectHelp": "将此内容连同访问密钥及其机密添加到 MCP 客户端的配置中。",
+  "mcp.connectHelp": "对于 Claude Code，请将此内容放入项目根目录的 .mcp.json 中。启动前，请将环境变量 WAFFLE_KEY 设置为访问密钥及其机密，中间用半角冒号连接。其他客户端请参阅 MCP_API.md。",
   "mcp.connecting": "正在连接 MCP 服务器...",
   "mcp.schema": "输入架构",
   "mcp.toolError": "工具报告了错误。",

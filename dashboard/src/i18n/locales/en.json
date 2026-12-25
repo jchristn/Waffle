@@ -909,7 +909,7 @@
   "mcp.call": "Call tool",
   "mcp.choose": "Choose a tool",
   "mcp.connect": "Connect an agent",
-  "mcp.connectHelp": "Add this to the configuration of an MCP client, with an access key and its secret.",
+  "mcp.connectHelp": "For Claude Code, put this into .mcp.json in the root of a project. Set the environment variable WAFFLE_KEY to an access key and its secret, joined with a colon, before you start it. MCP_API.md describes the other clients.",
   "mcp.connecting": "Connecting to the MCP server...",
   "mcp.schema": "Input schema",
   "mcp.toolError": "The tool reported an error.",

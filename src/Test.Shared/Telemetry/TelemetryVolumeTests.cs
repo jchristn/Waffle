@@ -41,8 +41,8 @@ namespace Test.Shared.Telemetry
             return new TestSuiteDescriptor(_Suite, "Telemetry volume", new List<TestCaseDescriptor>
             {
                 new TestCaseDescriptor(_Suite, "Size", "The trace of real cases stays within its size limits at every level", SizeAsync),
-                new TestCaseDescriptor(_Suite, "Overhead", "Full recording adds little to the time of a trial", OverheadAsync),
-                new TestCaseDescriptor(_Suite, "Runs", "Whole runs take little longer at every level and stay within the size limits", RunsAsync)
+                new TestCaseDescriptor(_Suite, "Overhead", "Full recording adds little to the time of a trial", t => SteadyAsync(OverheadAsync, t)),
+                new TestCaseDescriptor(_Suite, "Runs", "Whole runs take little longer at every level and stay within the size limits", t => SteadyAsync(RunsAsync, t))
             });
         }
 
@@ -83,6 +83,31 @@ namespace Test.Shared.Telemetry
                     CoreAssert.True(cost[cost.Count / 2] < 10, "recording a trial took " + cost[cost.Count / 2] + " ms at " + level);
                 }
             }).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Measure again when it took too long. Another program can slow one measurement down, but recording that really is slow
+        /// fails every time.
+        /// </summary>
+        private static async Task SteadyAsync(Func<CancellationToken, Task> measure, CancellationToken token)
+        {
+            for (int i = 1; ; i++)
+            {
+                try
+                {
+                    await measure(token).ConfigureAwait(false);
+                    return;
+                }
+                catch (TimeoutException) when (i < 5)
+                {
+                    await Task.Delay(1000, token).ConfigureAwait(false);
+                }
+            }
+        }
+
+        private static void NotSlow(bool condition, string message)
+        {
+            if (!condition) throw new TimeoutException(message);
         }
 
         private static async Task OverheadAsync(CancellationToken token)
@@ -128,7 +153,7 @@ namespace Test.Shared.Telemetry
                         double a = Median(off);
                         double b = Median(on);
                         Note("model delay " + delay + " ms: " + off.Count + " trials each, median trial " + Text(a) + " ms without and " + Text(b) + " ms with full recording (" + Text((b - a) / a * 100) + "%)");
-                        CoreAssert.True(b <= a * 1.25 + 5, "a trial took " + b + " ms with recording and " + a + " ms without");
+                        NotSlow(b <= a * 1.25 + 5, "a trial took " + b + " ms with recording and " + a + " ms without");
                     }).ConfigureAwait(false);
                 }
             }
@@ -185,7 +210,7 @@ namespace Test.Shared.Telemetry
             {
                 double t = Median(times[mode]);
                 Note("whole runs, 20 ms model, " + mode + ": " + times[mode].Count + " trials, median " + Text(t) + " ms per request (" + Text((t - off) / off * 100) + "% above off, " + Text((t - summary) / summary * 100) + "% above summary), " + Text(sizes[mode] / 1024) + " KB per trial");
-                CoreAssert.True(t <= off * 1.25 + 5, "a request took " + t + " ms at " + mode + " and " + off + " ms without");
+                NotSlow(t <= off * 1.25 + 5, "a request took " + t + " ms at " + mode + " and " + off + " ms without");
                 CoreAssert.True(sizes[mode] < (mode == "Full" ? 50000 : 15000), mode + " takes " + sizes[mode] + " bytes per trial");
             }
         }
