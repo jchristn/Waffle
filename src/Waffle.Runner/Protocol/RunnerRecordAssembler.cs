@@ -5,17 +5,19 @@ namespace Waffle.Runner.Protocol
     using System.Globalization;
     using System.IO;
     using System.IO.Compression;
-    using System.Linq;
     using System.Text;
     using System.Text.Json;
 
     /// <summary>
-    /// Joins the parts of large records of one run. Parts may arrive more than once and in any order. Not thread safe.
+    /// Joins the parts of large records of one run. Parts may arrive more than once and in any order. The parts that wait for
+    /// others are limited together, because whoever sends them decides how many there are. Not thread safe.
     /// </summary>
     public class RunnerRecordAssembler
     {
         private readonly int _MaxRecordBytes;
-        private readonly Dictionary<string, string?[]> _Parts = new Dictionary<string, string?[]>(StringComparer.Ordinal);
+        private readonly long _MaxPendingChars;
+        private readonly Dictionary<string, RunnerRecordParts> _Parts = new Dictionary<string, RunnerRecordParts>(StringComparer.Ordinal);
+        private long _PendingChars = 0;
 
         /// <summary>
         /// Records of which some parts are missing.
@@ -29,9 +31,11 @@ namespace Waffle.Runner.Protocol
         /// Instantiate.
         /// </summary>
         /// <param name="maxRecordBytes">Largest record after decompression. Default 256 MiB, minimum 1024.</param>
-        /// <exception cref="ArgumentOutOfRangeException">The limit is below 1024.</exception>
-        public RunnerRecordAssembler(int maxRecordBytes = 256 * 1024 * 1024)
+        /// <param name="maxPendingChars">Most characters of all parts that wait for others. Default 134217728, minimum 1024.</param>
+        /// <exception cref="ArgumentOutOfRangeException">A limit is below 1024.</exception>
+        public RunnerRecordAssembler(int maxRecordBytes = 256 * 1024 * 1024, long maxPendingChars = 128 * 1024 * 1024)
         {
+            _MaxPendingChars = RunnerGuard.Range(maxPendingChars, 1024, Int64.MaxValue, nameof(maxPendingChars));
             _MaxRecordBytes = RunnerGuard.Range(maxRecordBytes, 1024, Int32.MaxValue, nameof(maxRecordBytes));
         }
 
@@ -41,7 +45,7 @@ namespace Waffle.Runner.Protocol
         /// <param name="record">Record. Not null.</param>
         /// <returns>The whole record with its data, or null while parts are missing.</returns>
         /// <exception cref="ArgumentNullException">Record is null.</exception>
-        /// <exception cref="RunnerProtocolException">Parts disagree, or the content is damaged or too large.</exception>
+        /// <exception cref="RunnerProtocolException">Parts disagree, or the content is damaged or too large. What was kept of the record is forgotten.</exception>
         public RunnerRecord? Add(RunnerRecord record)
         {
             ArgumentNullException.ThrowIfNull(record);
@@ -49,20 +53,36 @@ namespace Waffle.Runner.Protocol
             if (record.Chunk == null) return record;
 
             string key = record.Attempt.ToString(CultureInfo.InvariantCulture) + ":" + record.Sequence.ToString(CultureInfo.InvariantCulture);
-            string?[]? parts;
-            if (!_Parts.TryGetValue(key, out parts)) _Parts[key] = parts = new string?[record.Chunk.Count];
-            if (parts.Length != record.Chunk.Count) throw new RunnerProtocolException(RunnerErrorCodes.InvalidMessage, "The parts of record " + key + " have different counts.");
-            parts[record.Chunk.Index] = record.Chunk.Content;
-            if (parts.Any(p => p == null)) return null;
+            RunnerRecordParts? parts;
+            if (!_Parts.TryGetValue(key, out parts))
+            {
+                if (_PendingChars + RunnerRecordParts.SizeFor(record.Chunk.Count) > _MaxPendingChars) throw TooMuch(key);
+                _Parts[key] = parts = new RunnerRecordParts(record.Chunk.Count);
+                _PendingChars += parts.Size;
+            }
+            if (parts.Count != record.Chunk.Count)
+            {
+                Forget(key, parts);
+                throw new RunnerProtocolException(RunnerErrorCodes.InvalidMessage, "The parts of record " + key + " have different counts.");
+            }
+            long before = parts.Size;
+            parts.Set(record.Chunk.Index, record.Chunk.Content);
+            _PendingChars += parts.Size - before;
+            if (!parts.IsComplete)
+            {
+                if (_PendingChars <= _MaxPendingChars) return null;
+                Forget(key, parts);
+                throw TooMuch(key);
+            }
 
-            _Parts.Remove(key);
+            Forget(key, parts);
             return new RunnerRecord
             {
                 Attempt = record.Attempt,
                 Sequence = record.Sequence,
                 Kind = record.Kind,
                 ContentDropped = record.ContentDropped,
-                Data = Decode(String.Concat(parts), key)
+                Data = Decode(parts.Join(), key)
             };
         }
 
@@ -105,6 +125,16 @@ namespace Waffle.Runner.Protocol
                 });
             }
             return ret;
+        }
+
+        private static RunnerProtocolException TooMuch(string key)
+        {
+            return new RunnerProtocolException(RunnerErrorCodes.MessageTooLarge, "Too many parts wait for others, so record " + key + " was given up.");
+        }
+
+        private void Forget(string key, RunnerRecordParts parts)
+        {
+            if (_Parts.Remove(key)) _PendingChars -= parts.Size;
         }
 
         private JsonElement Decode(string text, string key)

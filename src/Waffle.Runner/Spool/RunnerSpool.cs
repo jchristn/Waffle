@@ -217,8 +217,16 @@ namespace Waffle.Runner.Spool
                 if (_Disposed || upTo <= _Acknowledged) return false;
                 foreach (long key in _Entries.Keys.TakeWhile(k => k <= upTo).ToList()) _Entries.Remove(key);
                 _Acknowledged = upTo;
-                DeleteDelivered();
-                RunnerFiles.WriteAtomic(Path.Combine(_Folder, "acknowledged"), upTo.ToString(CultureInfo.InvariantCulture), false);
+                try
+                {
+                    // Noted before the files go: without the note, the next start would take the missing messages for damaged ones.
+                    RunnerFiles.WriteAtomic(Path.Combine(_Folder, "acknowledged"), upTo.ToString(CultureInfo.InvariantCulture), false);
+                    DeleteDelivered();
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    // The server has the messages, which is what counts. The files are tried again with the next acknowledgement.
+                }
                 return true;
             }
         }

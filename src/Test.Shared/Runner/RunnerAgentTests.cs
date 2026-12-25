@@ -166,7 +166,16 @@ namespace Test.Shared.Runner
         {
             using (RunnerFixture f = new RunnerFixture())
             {
-                f.Executor!.Work = Writes(100, 3);
+                // Waits for the server after every tenth record, so that there are at least ten batches however busy the machine is.
+                f.Executor!.Work = async (context, token) =>
+                {
+                    for (int i = 0; i < 100; i++)
+                    {
+                        context.Records!.Write("trial", "{\"n\":" + i + "}", null);
+                        if (i % 10 == 9) await RunnerFixture.UntilAsync(() => f.Server.Records("r1").Count > i, "record " + i + " arrives").WaitAsync(token).ConfigureAwait(false);
+                    }
+                    return new RunnerRunResult { Outcome = RunnerRunOutcomeEnum.Completed };
+                };
                 f.Server.EditAck = (handshake, ack) =>
                 {
                     // Like a server whose last writes are unknown to it: the runner starts again from what it knows.
