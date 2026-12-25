@@ -107,10 +107,12 @@ Each trial has one outcome:
 |---|---|---|
 | `passed` | The grader accepted the work. | Yes |
 | `failed` | It did not, or the agent ran out of time. | Yes |
-| `couldNotRun` | A tool is missing, or the agent could not be reached. | No |
+| `couldNotRun` | A tool is missing, or the agent or the workspace could not be reached. | No |
 | `notGraded` | A rubric has no judge, or the judge gave no verdict. | No |
 
-Tools are checked before the agent starts. An agent that breaks its workspace afterwards fails.
+Tools are checked before the agent starts. An agent that breaks its workspace afterwards fails. When the workspace itself
+is out of reach, while preparing, grading or putting files back, nobody can tell whether the work is good, so the trial is
+`couldNotRun`.
 
 ## Settings and results
 
@@ -169,7 +171,9 @@ await using (workspace)
 
 Use `EvaluatePacksAsync` when Waffle should run the agent too (its request takes a limiter, a lease
 scope and a shared budget like the other evaluators, see [Library](LIBRARY.md#run-profiles-limits-and-journals)), and `ValidatePackAsync` in a pack's own tests.
-Implement `IWorkspaceProvider` and `IWorkspace` to work on another computer. `AllowCommands` is false by default, and
+Implement `IWorkspaceProvider` and `IWorkspace` to work on another computer. When that computer cannot be reached, throw
+`WorkspaceUnavailableException`: `PrepareTaskAsync` then returns the reason in `Problem`, and grading returns
+`couldNotRun`. Throw `SandboxException` for a file that is in the way, which counts as the subject's failure. `AllowCommands` is false by default, and
 grading a task that runs commands then throws `CommandsNotAllowedException`.
 
 `LocalWorkspace` refuses absolute paths, `..` and links that lead outside. It stops a command and its child processes

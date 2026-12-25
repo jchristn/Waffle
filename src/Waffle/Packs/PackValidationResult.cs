@@ -52,6 +52,11 @@ namespace Waffle.Packs
         }
 
         /// <summary>
+        /// Why the pack's own checks could not run, or null. That is not a problem of the pack.
+        /// </summary>
+        public string? ChecksCouldNotRun { get; set; }
+
+        /// <summary>
         /// True when no problem was found. Tasks that could not run on this computer are not problems; see
         /// <see cref="Complete"/>.
         /// </summary>
@@ -61,11 +66,11 @@ namespace Waffle.Packs
         }
 
         /// <summary>
-        /// True when every task was tried with its untouched fixture and its reference.
+        /// True when the checks could run and every task was tried with its untouched fixture and its reference.
         /// </summary>
         public bool Complete
         {
-            get { return Tasks.Count > 0 && Tasks.TrueForAll(t => !t.Skipped && t.CouldNotRun == null && t.Baseline != null && t.Reference != null); }
+            get { return ChecksCouldNotRun == null && Tasks.Count > 0 && Tasks.TrueForAll(t => !t.Skipped && t.CouldNotRun == null && t.Baseline != null && t.Reference != null); }
         }
     }
 }

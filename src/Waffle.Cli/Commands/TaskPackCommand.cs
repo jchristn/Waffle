@@ -153,6 +153,7 @@ namespace Waffle.Cli.Commands
                         : "untouched " + Outcome(t.Baseline) + ", reference " + Outcome(t.Reference);
                     await env.Stdout.WriteLineAsync("  " + CliText.Printable(t.Task).PadRight(20) + CliText.Printable(line)).ConfigureAwait(false);
                 }
+                if (r.ChecksCouldNotRun != null) await env.Stdout.WriteLineAsync("  the pack's checks could not run: " + CliText.Printable(r.ChecksCouldNotRun)).ConfigureAwait(false);
                 foreach (PackProblem p in r.Problems) await env.Stdout.WriteLineAsync("  error: " + CliText.Printable(p.ToString())).ConfigureAwait(false);
                 good = good && r.Valid && (r.Complete || !a.GetFlag("--require-complete"));
                 await env.Stdout.WriteLineAsync((r.Valid ? r.Complete ? "VALID " : "VALID SO FAR " : "INVALID ") + CliText.Printable(r.Pack) + " " + r.ContentHash).ConfigureAwait(false);

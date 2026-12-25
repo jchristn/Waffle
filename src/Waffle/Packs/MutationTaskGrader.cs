@@ -66,6 +66,7 @@ namespace Waffle.Packs
 
             ret.Applied = true;
             List<PackCommandOutcome> runs = new List<PackCommandOutcome>();
+            WorkspaceUnavailableException? gone = null;
             PackCommandOutcome? stopped;
             try
             {
@@ -79,11 +80,16 @@ namespace Waffle.Packs
                 {
                     await workspace.WriteAsync(mutant.File, original, CancellationToken.None).ConfigureAwait(false);
                 }
+                catch (WorkspaceUnavailableException ex)
+                {
+                    gone = ex;
+                }
                 catch (SandboxException ex)
                 {
                     ret.Reason = "the file could not be restored: " + ex.Message;
                 }
             }
+            if (gone != null) throw new WorkspaceUnavailableException("Mutant " + mutant.Id + " could not be undone: " + gone.Message, gone);
             if (ret.Reason.Length > 0) throw new SandboxException("Mutant " + mutant.Id + ": " + ret.Reason);
             ret.Killed = stopped != null;
             ret.Reason = stopped == null ? "the tests still pass" : PackCommandRunner.Describe(stopped);

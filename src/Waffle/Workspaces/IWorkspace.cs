@@ -6,7 +6,8 @@ namespace Waffle.Workspaces
 
     /// <summary>
     /// A folder that a trial works in, on this computer or elsewhere. Paths are relative to it and use forward slashes.
-    /// Implementations must allow concurrent reads; callers do not write a file from two places at once.
+    /// Implementations must allow concurrent reads; callers do not write a file from two places at once. Every method throws
+    /// WorkspaceUnavailableException when the computer that holds the workspace cannot be reached.
     /// </summary>
     public interface IWorkspace : IAsyncDisposable
     {

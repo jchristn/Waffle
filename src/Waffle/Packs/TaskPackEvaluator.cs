@@ -75,7 +75,7 @@ namespace Waffle.Packs
             using (SemaphoreSlim slots = new SemaphoreSlim(ValidationConcurrency, ValidationConcurrency))
             using (CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(token))
             {
-                Task<List<PackProblem>> checks = SlotAsync(slots, () => CheckFixtureAsync(pack, workspaces, stop.Token), stop.Token);
+                Task<List<PackProblem>> checks = SlotAsync(slots, () => CheckFixtureAsync(pack, workspaces, ret, stop.Token), stop.Token);
                 List<Task<PackTaskValidation>> tasks = pack.Manifest.Tasks.Select(t => ValidateTaskAsync(pack, t, workspaces, slots, stop.Token)).ToList();
                 List<Task> all = new List<Task>(tasks) { checks };
                 try
@@ -109,7 +109,8 @@ namespace Waffle.Packs
         /// <param name="taskId">Task id.</param>
         /// <param name="workspace">Workspace. Not null.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>The prepared task. Problem says when it cannot run on this computer.</returns>
+        /// <returns>The prepared task. Problem says when it cannot run on this computer, or that the workspace could not be
+        /// reached.</returns>
         /// <exception cref="ArgumentNullException">Pack or workspace is null.</exception>
         /// <exception cref="WaffleConfigurationException">The pack is invalid or has no such task.</exception>
         /// <exception cref="SandboxException">A file cannot be written.</exception>
@@ -118,8 +119,6 @@ namespace Waffle.Packs
         {
             PackTask task = Find(pack, taskId);
             ArgumentNullException.ThrowIfNull(workspace);
-            await CopyAsync(pack, pack.Manifest.Fixture.Path, workspace, token).ConfigureAwait(false);
-            if (task.Setup != null) await CopyAsync(pack, task.Setup, workspace, token).ConfigureAwait(false);
             PreparedTask ret = new PreparedTask
             {
                 Pack = pack.Id,
@@ -130,11 +129,20 @@ namespace Waffle.Packs
                 Labels = new Dictionary<string, string>(task.Labels, StringComparer.Ordinal),
                 TimeoutSeconds = task.TimeoutSeconds
             };
-            if (!AllowCommands) return ret;
-            Dictionary<string, string> missing = await PackCommandRunner.ProbeAsync(pack, pack.ToolsFor(task), workspace, ProbeTimeoutSeconds, token).ConfigureAwait(false);
-            ret.ToolchainChecked = true;
-            ret.MissingTools = missing.Keys.ToList();
-            ret.Problem = MissingText(missing, workspace);
+            try
+            {
+                await CopyAsync(pack, pack.Manifest.Fixture.Path, workspace, token).ConfigureAwait(false);
+                if (task.Setup != null) await CopyAsync(pack, task.Setup, workspace, token).ConfigureAwait(false);
+                if (!AllowCommands) return ret;
+                Dictionary<string, string> missing = await PackCommandRunner.ProbeAsync(pack, pack.ToolsFor(task), workspace, ProbeTimeoutSeconds, token).ConfigureAwait(false);
+                ret.ToolchainChecked = true;
+                ret.MissingTools = missing.Keys.ToList();
+                ret.Problem = MissingText(missing, workspace);
+            }
+            catch (WorkspaceUnavailableException ex)
+            {
+                ret.Problem = Unreachable(ex.Message);
+            }
             return ret;
         }
 
@@ -147,7 +155,8 @@ namespace Waffle.Packs
         /// <param name="workspace">Workspace with the work. Not null.</param>
         /// <param name="finalOutput">Final message of whoever did the work. Null counts as empty.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>The result.</returns>
+        /// <returns>The result. It is couldNotRun when the workspace could not be reached while grading or putting files
+        /// back.</returns>
         /// <exception cref="ArgumentNullException">Pack or workspace is null.</exception>
         /// <exception cref="WaffleConfigurationException">The pack is invalid or has no such task.</exception>
         /// <exception cref="CommandsNotAllowedException">The grader runs commands and they are not allowed.</exception>
@@ -192,9 +201,11 @@ namespace Waffle.Packs
                 Grader = task.Grader.Type,
                 Output = PackOutput.Tail(output, 65536)
             };
-            if (task.RunsCommands && probe)
+            WorkspaceRestorer files = new WorkspaceRestorer(workspace);
+            try
             {
-                string? missing = MissingText(await PackCommandRunner.ProbeAsync(pack, pack.ToolsFor(task), workspace, ProbeTimeoutSeconds, token).ConfigureAwait(false), workspace);
+                string? missing = !task.RunsCommands || !probe ? null
+                    : MissingText(await PackCommandRunner.ProbeAsync(pack, pack.ToolsFor(task), workspace, ProbeTimeoutSeconds, token).ConfigureAwait(false), workspace);
                 if (missing != null)
                 {
                     result.Outcome = TaskOutcomeEnum.CouldNotRun;
@@ -202,11 +213,6 @@ namespace Waffle.Packs
                     result.Summary = "a tool is missing";
                     return result;
                 }
-            }
-
-            WorkspaceRestorer files = new WorkspaceRestorer(workspace);
-            try
-            {
                 switch (task.Grader.Type)
                 {
                     case PackGraderTypeEnum.Command:
@@ -226,6 +232,10 @@ namespace Waffle.Packs
                         break;
                 }
             }
+            catch (WorkspaceUnavailableException ex)
+            {
+                NotReached(result, ex.Message);
+            }
             catch (SandboxException ex)
             {
                 // The files were fine when the task was prepared, so what is in the way came from the work itself. Calling
@@ -238,9 +248,23 @@ namespace Waffle.Packs
             finally
             {
                 result.RestoreProblems = await files.RestoreAsync().ConfigureAwait(false);
+                if (files.Unreachable != null && result.Outcome != TaskOutcomeEnum.CouldNotRun) NotReached(result, files.Unreachable);
                 result.GradingMs = watch.ElapsedMilliseconds;
             }
             return result;
+        }
+
+        internal static string Unreachable(string message)
+        {
+            return "the workspace could not be reached: " + message;
+        }
+
+        private static void NotReached(TaskResult result, string message)
+        {
+            result.Outcome = TaskOutcomeEnum.CouldNotRun;
+            result.Score = null;
+            result.Reason = Unreachable(message);
+            result.Summary = "the workspace could not be reached";
         }
 
         internal static PackTask Find(TaskPack pack, string taskId)
@@ -295,7 +319,7 @@ namespace Waffle.Packs
             if (v.Reference != null && v.Reference.Outcome != TaskOutcomeEnum.Passed && v.Reference.Outcome != TaskOutcomeEnum.CouldNotRun && v.Reference.Outcome != TaskOutcomeEnum.NotGraded)
                 problems.Add(new PackProblem { Path = path + ".reference", Message = task.Id + " fails with its reference: " + v.Reference.Reason });
             foreach (TaskResult? r in new TaskResult?[] { v.Baseline, v.Reference })
-                if (r != null && r.RestoreProblems.Count > 0) problems.Add(new PackProblem { Path = path, Message = task.Id + " left files changed: " + String.Join("; ", r.RestoreProblems) });
+                if (r != null && r.Outcome != TaskOutcomeEnum.CouldNotRun && r.RestoreProblems.Count > 0) problems.Add(new PackProblem { Path = path, Message = task.Id + " left files changed: " + String.Join("; ", r.RestoreProblems) });
         }
 
         private static string Name(TaskOutcomeEnum outcome)
@@ -303,16 +327,30 @@ namespace Waffle.Packs
             return outcome == TaskOutcomeEnum.Passed ? "passed" : "not graded";
         }
 
-        private async Task<List<PackProblem>> CheckFixtureAsync(TaskPack pack, IWorkspaceProvider workspaces, CancellationToken token)
+        private async Task<List<PackProblem>> CheckFixtureAsync(TaskPack pack, IWorkspaceProvider workspaces, PackValidationResult result, CancellationToken token)
         {
             List<PackProblem> ret = new List<PackProblem>();
             PackChecks checks = pack.Manifest.Checks;
             if (!AllowCommands || checks.Build.Count + checks.Test.Count < 1) return ret;
+            try
+            {
+                PackProblem? problem = await RunChecksAsync(pack, checks, workspaces, token).ConfigureAwait(false);
+                if (problem != null) ret.Add(problem);
+            }
+            catch (WorkspaceUnavailableException ex)
+            {
+                result.ChecksCouldNotRun = Unreachable(ex.Message);
+            }
+            return ret;
+        }
+
+        private async Task<PackProblem?> RunChecksAsync(TaskPack pack, PackChecks checks, IWorkspaceProvider workspaces, CancellationToken token)
+        {
             IWorkspace workspace = await workspaces.CreateAsync(pack.Id + "/checks", token).ConfigureAwait(false);
-            await using (workspace.ConfigureAwait(false))
+            await using (new WorkspaceScope(workspace, null).ConfigureAwait(false))
             {
                 await CopyAsync(pack, pack.Manifest.Fixture.Path, workspace, token).ConfigureAwait(false);
-                if ((await PackCommandRunner.ProbeAsync(pack, pack.Manifest.Toolchain, workspace, ProbeTimeoutSeconds, token).ConfigureAwait(false)).Count > 0) return ret;
+                if ((await PackCommandRunner.ProbeAsync(pack, pack.Manifest.Toolchain, workspace, ProbeTimeoutSeconds, token).ConfigureAwait(false)).Count > 0) return null;
                 List<PackCommandOutcome> outcomes = new List<PackCommandOutcome>();
                 PackCommandOutcome? stopped = await PackCommandRunner.RunAllAsync(pack, checks.Build, workspace, outcomes, token).ConfigureAwait(false);
                 string path = "$.checks.build";
@@ -321,9 +359,8 @@ namespace Waffle.Packs
                     path = "$.checks.test";
                     stopped = await PackCommandRunner.RunAllAsync(pack, checks.Test, workspace, outcomes, token).ConfigureAwait(false);
                 }
-                if (stopped != null) ret.Add(new PackProblem { Path = path, Message = "fails on the untouched fixture, " + PackCommandRunner.Describe(stopped) + "\n" + stopped.Output });
+                return stopped == null ? null : new PackProblem { Path = path, Message = "fails on the untouched fixture, " + PackCommandRunner.Describe(stopped) + "\n" + stopped.Output };
             }
-            return ret;
         }
 
         private async Task<PackTaskValidation> ValidateTaskAsync(TaskPack pack, PackTask task, IWorkspaceProvider workspaces, SemaphoreSlim slots, CancellationToken token)
@@ -347,11 +384,23 @@ namespace Waffle.Packs
 
         private async Task<TaskResult> AttemptAsync(TaskPack pack, PackTask task, bool reference, IWorkspaceProvider workspaces, CancellationToken token)
         {
+            try
+            {
+                return await TryAsync(pack, task, reference, workspaces, token).ConfigureAwait(false);
+            }
+            catch (WorkspaceUnavailableException ex)
+            {
+                return new TaskResult { Pack = pack.Id, Task = task.Id, Grader = task.Grader.Type, Outcome = TaskOutcomeEnum.CouldNotRun, Reason = Unreachable(ex.Message) };
+            }
+        }
+
+        private async Task<TaskResult> TryAsync(TaskPack pack, PackTask task, bool reference, IWorkspaceProvider workspaces, CancellationToken token)
+        {
             IWorkspace workspace = await workspaces.CreateAsync(pack.Id + "/" + task.Id, token).ConfigureAwait(false);
-            await using (workspace.ConfigureAwait(false))
+            await using (new WorkspaceScope(workspace, null).ConfigureAwait(false))
             {
                 PreparedTask prepared = await PrepareTaskAsync(pack, task.Id, workspace, token).ConfigureAwait(false);
-                if (prepared.Problem != null && task.RunsCommands) return new TaskResult { Pack = pack.Id, Task = task.Id, Grader = task.Grader.Type, Outcome = TaskOutcomeEnum.CouldNotRun, Reason = prepared.Problem };
+                if (prepared.Problem != null && (task.RunsCommands || !prepared.ToolchainChecked)) return new TaskResult { Pack = pack.Id, Task = task.Id, Grader = task.Grader.Type, Outcome = TaskOutcomeEnum.CouldNotRun, Reason = prepared.Problem };
                 string output = "";
                 if (reference && task.Reference?.Overlay != null) await CopyAsync(pack, task.Reference.Overlay, workspace, token).ConfigureAwait(false);
                 if (reference && task.Reference?.Output != null) output = PackText.Decode(pack.ReadFile(task.Reference.Output));

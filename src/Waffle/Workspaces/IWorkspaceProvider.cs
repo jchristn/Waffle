@@ -17,6 +17,7 @@ namespace Waffle.Workspaces
         /// <returns>The workspace.</returns>
         /// <exception cref="ArgumentNullException">Label is null.</exception>
         /// <exception cref="Waffle.Exceptions.SandboxException">The workspace cannot be created.</exception>
+        /// <exception cref="Waffle.Exceptions.WorkspaceUnavailableException">Its computer cannot be reached.</exception>
         Task<IWorkspace> CreateAsync(string label, CancellationToken token);
     }
 }

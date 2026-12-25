@@ -164,6 +164,11 @@ namespace Waffle.Packs
             lock (_Lock) _Stopped ??= reason;
         }
 
+        private void Warn(string warning)
+        {
+            lock (_Lock) _Result.Warnings.Add(warning);
+        }
+
         private bool IsStopped()
         {
             lock (_Lock) return _Stopped != null;
@@ -221,7 +226,7 @@ namespace Waffle.Packs
                         return CouldNotRun(usage, ex.Message, false);
                     }
                     TimeSpan wait;
-                    await using (workspace.ConfigureAwait(false))
+                    await using (new WorkspaceScope(workspace, Warn).ConfigureAwait(false))
                     {
                         PreparedTask prepared;
                         WorkspaceSnapshot before;
@@ -253,6 +258,12 @@ namespace Waffle.Packs
                                 Count(usage, prepared, episode, room);
                             }
                             return await GradeAsync(unit, workspace, before, episode, usage, run).ConfigureAwait(false);
+                        }
+                        catch (WorkspaceUnavailableException ex)
+                        {
+                            // The agent lost its workspace. That says nothing about the agent.
+                            usage.SubjectMs += watch.ElapsedMilliseconds;
+                            return CouldNotRun(usage, TaskPackEvaluator.Unreachable(ex.Message), false);
                         }
                         catch (TimeoutException ex)
                         {
