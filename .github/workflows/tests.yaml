@@ -66,6 +66,8 @@ jobs:
     name: Server with PostgreSQL
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      WAFFLE_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Username=postgres;Password=waffle-tests;Database=postgres
     services:
       postgres:
         image: postgres:17.12-alpine
@@ -80,16 +82,12 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-      - name: Run every suite, with the ones for PostgreSQL
-        shell: bash
-        env:
-          WAFFLE_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Username=postgres;Password=waffle-tests;Database=postgres
-        run: dotnet run --project src/Test.Automated -f net10.0 -- --no-color --results results-postgres.json | tee postgres.log
       # Without a database these suites are skipped, which would look like a success.
-      - name: Check that the suites for PostgreSQL ran
-        run: |
-          if grep -E 'WAFFLE_TEST_POSTGRES|^No server suite' postgres.log; then exit 1; fi
-          grep -q 'on Postgresql' postgres.log
+      - name: Check that the database is used
+        shell: bash
+        run: dotnet run --project src/Test.Automated -f net10.0 -- --no-color --suite ServerDatabasePostgresql | tee /dev/stderr | grep -E 'Passed. [1-9][0-9]* +Failed. 0 +Skipped. 0'
+      - name: Run every suite, with the ones for PostgreSQL
+        run: dotnet run --project src/Test.Automated -f net10.0 -- --results results-postgres.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:
