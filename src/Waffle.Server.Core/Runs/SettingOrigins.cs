@@ -1,5 +1,6 @@
 namespace Waffle.Server.Core.Runs
 {
+    using System;
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Configuration;
@@ -27,7 +28,7 @@ namespace Waffle.Server.Core.Runs
         /// <summary>
         /// Every code. Those beside the constants are scopes of a run profile.
         /// </summary>
-        public static IReadOnlyList<string> All { get; } = System.Enum.GetValues<SettingScopeEnum>().Select(s => ServerJson.EnumText(s)).Append(Request).Append(Drawn).Append(Server).Append(Report).ToList();
+        public static IReadOnlyList<string> All { get; } = Enum.GetValues<SettingScopeEnum>().Select(s => ServerJson.EnumText(s)).Append(Request).Append(Drawn).Append(Server).Append(Report).ToList();
 
         /// <summary>
         /// Code of an origin.
@@ -37,6 +38,17 @@ namespace Waffle.Server.Core.Runs
         public static string Of(SettingOrigin? origin)
         {
             return origin == null ? Default : origin.FromRequest ? Request : ServerJson.EnumText(origin.Scope);
+        }
+
+        /// <summary>
+        /// Name of the dimension, template or other place an origin stands for.
+        /// </summary>
+        /// <param name="origin">Origin. Null for a built-in default.</param>
+        /// <returns>Name, or null for an origin without one, such as a whole step.</returns>
+        public static string? NameOf(SettingOrigin? origin)
+        {
+            if (origin == null || origin.FromRequest || String.IsNullOrEmpty(origin.Name)) return null;
+            return origin.Scope == SettingScopeEnum.Default || origin.Scope == SettingScopeEnum.Run || origin.Scope == SettingScopeEnum.Step ? null : origin.Name;
         }
     }
 }

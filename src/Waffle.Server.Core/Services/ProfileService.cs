@@ -188,7 +188,7 @@ namespace Waffle.Server.Core.Services
                         Group = descriptor.Group,
                         Value = value == null ? null : RunSettingDescriptor.Format(value),
                         Origin = SettingOrigins.Of(origin),
-                        OriginName = origin == null || origin.FromRequest || String.IsNullOrEmpty(origin.Name) ? null : origin.Name,
+                        OriginName = SettingOrigins.NameOf(origin),
                         Unit = String.IsNullOrEmpty(descriptor.Unit) ? null : descriptor.Unit,
                         AffectsResults = descriptor.AffectsResults
                     });
