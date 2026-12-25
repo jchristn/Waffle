@@ -124,6 +124,47 @@ test('a run is planned, reviewed, started, paused, resumed and cancelled', async
   expect(problems).toEqual([]);
 });
 
+test('performance is planned beside the cases or alone, and the request names the steps', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs/new');
+  const choices = await field(page, 'subjectId').locator('option').allInnerTexts();
+  await field(page, 'subjectId').selectOption({ label: choices.find((c) => /^large/i.test(c))! });
+  await expect(field(page, 'repetitions')).toHaveCount(0);
+  await field(page, 'steps').selectOption('both');
+  await field(page, 'repetitions').fill('3');
+  await field(page, 'concurrencyLevels').fill('1, 64');
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  const measurements = page.locator('section', { has: page.getByRole('heading', { name: 'Performance measurements' }) });
+  await expect(measurements).toContainText('needs 64 simultaneous requests, and 16 are allowed');
+  await expect(page.getByRole('region', { name: 'Quality' })).toContainText('Tools');
+  expect(await accessibility(page)).toEqual([]);
+
+  await page.getByRole('button', { name: 'Change' }).click();
+  await field(page, 'subjectId').selectOption({ label: choices.find((c) => /^large/i.test(c))! });
+  await field(page, 'steps').selectOption('performance');
+  await expect(page.getByRole('heading', { name: 'Dimensions' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  await expect(measurements).toBeVisible();
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/v1/runs'));
+  await page.getByRole('button', { name: 'Start run' }).click();
+  expect((JSON.parse((await sent).postData() ?? '{}') as { steps: string[] }).steps).toEqual(['performance']);
+  await expect(page).toHaveURL(/\/runs\/[^/]+\/live$/);
+});
+
+test('the performance tab shows what was measured, also when it is incomplete', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs/run_1008/performance');
+  await expect(page.getByRole('heading', { name: 'Suggested timeouts' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What was measured' })).toContainText('Skipped');
+  await expect(page.getByText('Not everything was measured.')).toHaveCount(0);
+  expect(await accessibility(page)).toEqual([]);
+  await go(page, '/runs/run_1009/performance');
+  await expect(page.getByText('Not everything was measured.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What was measured' })).toContainText('Incomplete');
+  await go(page, '/runs/run_1007/performance');
+  await expect(page.getByText('No performance was measured')).toBeVisible();
+});
+
 test('an incomplete run continues and says how many trials run again', async ({ page }) => {
   await signIn(page);
   let state = '';

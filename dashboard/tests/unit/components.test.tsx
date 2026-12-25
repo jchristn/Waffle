@@ -12,6 +12,9 @@ import Modal from '../../src/components/Modal.tsx';
 import { ErrorState } from '../../src/components/States.tsx';
 import { FeedbackProvider, useFeedback } from '../../src/context/FeedbackContext.tsx';
 import { ThemeProvider } from '../../src/context/ThemeContext.tsx';
+import type { RunPerformance } from '../../src/api/types.ts';
+import PerformanceOverview, { PerformanceNotices } from '../../src/views/run/PerformanceOverview.tsx';
+import { measured } from '../../mock/data.ts';
 
 function mount(node: ReactNode, at = '/') {
   const router = createMemoryRouter([{ path: '*', element: <ThemeProvider><FeedbackProvider>{node}</FeedbackProvider></ThemeProvider> }], { initialEntries: [at] });
@@ -185,5 +188,35 @@ describe('text and failures', () => {
     expect(screen.queryByText('Saved it')).toBeNull();
     expect(screen.getByText('Broke it')).toBeTruthy();
     vi.useRealTimers();
+  });
+});
+
+describe('performance overview', () => {
+  const found = (complete: boolean, extra: Partial<RunPerformance> = {}) => ({ ...measured('2026-07-01T00:00:00Z', complete), ...extra }) as unknown as RunPerformance;
+  const tile = (name: string) => screen.getByText(name, { selector: '.tile-label' }).parentElement!;
+
+  it('shows timeouts, context, cache and usage of a whole measurement', () => {
+    mount(<><PerformanceNotices found={found(true)} /><PerformanceOverview found={found(true)} /></>);
+    expect(tile('Whole request').textContent).toContain('1 min');
+    expect(tile('Context size of the endpoint').textContent).toContain('The endpoint allows less');
+    expect(tile('Requests').textContent).toContain('42');
+    expect(screen.queryByText('Not everything was measured.')).toBeNull();
+    expect(screen.getAllByText('Completed')).toHaveLength(4);
+    expect(screen.getByText('Skipped')).toBeTruthy();
+  });
+  it('says what is missing and why', () => {
+    mount(<><PerformanceNotices found={found(false)} /><PerformanceOverview found={found(false)} /></>);
+    expect(screen.getByText('Not everything was measured.')).toBeTruthy();
+    expect(screen.getByText('Incomplete')).toBeTruthy();
+    expect(screen.getByText(/Refused with an HTTP status: 3/)).toBeTruthy();
+  });
+  it('has a dash for what was not measured, and leaves out context and cache', () => {
+    mount(<PerformanceOverview found={found(true, { requestTimeoutSeconds: null, inactivityTimeoutSeconds: null, stallTimeoutSeconds: null, timeoutReason: 'needs 5 samples', contextComparison: null, cacheColdMedianMs: null, cacheWarmMedianMs: null, estimatedCostUsd: null, workloads: [] })} />);
+    expect(tile('Whole request').textContent).toContain('-');
+    expect(screen.getByText('needs 5 samples')).toBeTruthy();
+    expect(screen.queryByText('Context size of the endpoint')).toBeNull();
+    expect(screen.queryByText('Repeated prompts, median time')).toBeNull();
+    expect(screen.queryByText('What was measured')).toBeNull();
+    expect(tile('Estimated cost').textContent).toContain('The subject has no prices');
   });
 });

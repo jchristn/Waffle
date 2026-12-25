@@ -234,10 +234,10 @@ Answer: `200`
 ```text
 # HELP dotnet_assembly_count The number of .NET assemblies that are currently loaded.
 # TYPE dotnet_assembly_count gauge
-dotnet_assembly_count 77
+dotnet_assembly_count 75
 # HELP dotnet_exceptions_total The number of exceptions that have been thrown in managed code.
 # TYPE dotnet_exceptions_total counter
-dotnet_exceptions_total{error_type="TaskCanceledException"} 35
+dotnet_exceptions_total{error_type="TaskCanceledException"} 36
 ...
 ```
 
@@ -352,10 +352,10 @@ Answer: `200`
 
 ```json
 {
-  "product": "Waffle", "version": "0.2.0", "commit": "f38932a8cdf75b58158a0d525ab34b32c1d955ca", "runtime": ".NET 10.0.14",
-  "operatingSystem": "macOS 26.6.0", "instanceId": "92700021420e496196444db4e707fee9",
-  "startedUtc": "2026-12-25T22:51:00.738348Z", "databaseType": "sqlite", "schemaVersion": 1, "developmentKeys": true,
-  "serverExecutorAvailable": true, "activeRuns": 0, "queuedRuns": 0, "contentBytes": 24991, "contentLimitBytes": 21474836480,
+  "product": "Waffle", "version": "0.2.0", "commit": "11cb0b23b7145e5677c17b74a45f32be34c8e59b", "runtime": ".NET 10.0.14",
+  "operatingSystem": "macOS 26.6.0", "instanceId": "c068a7ae49e94d258f0354f825cc9ee0",
+  "startedUtc": "2026-12-25T23:05:02.458674Z", "databaseType": "sqlite", "schemaVersion": 1, "developmentKeys": true,
+  "serverExecutorAvailable": true, "activeRuns": 0, "queuedRuns": 0, "contentBytes": 25032, "contentLimitBytes": 21474836480,
   "contentWarning": false, "maxPageSize": 1000
 }
 ```
@@ -489,16 +489,16 @@ Answer: `200`
 ```json
 {
   "token": "<sessionToken>",
-  "expiresUtc": "2026-12-26T22:51:01.927281Z",
+  "expiresUtc": "2026-12-26T23:05:04.1095Z",
   "user": {
-    "id": "usr_my3l3vks_3wmft1GdRMgeP8s", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "email": "admin@waffle", "firstName": null,
+    "id": "usr_my3llx1g_goO7wsXlriM66MU", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "email": "admin@waffle", "firstName": null,
     "lastName": null, "role": "systemAdministrator", "active": true, "protected": true,
-    "lastLoginUtc": "2026-12-25T22:51:01.927548Z", "updatedUtc": "2026-12-25T22:51:00.892161Z",
-    "createdUtc": "2026-12-25T22:51:00.892161Z"
+    "lastLoginUtc": "2026-12-25T23:05:04.109798Z", "updatedUtc": "2026-12-25T23:05:02.596571Z",
+    "createdUtc": "2026-12-25T23:05:02.596571Z"
   },
   "tenant": {
-    "id": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "default", "active": true, "protected": true, "allowViewerContent": false,
-    "updatedUtc": "2026-12-25T22:51:00.888929Z", "createdUtc": "2026-12-25T22:51:00.888929Z"
+    "id": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "default", "active": true, "protected": true, "allowViewerContent": false,
+    "updatedUtc": "2026-12-25T23:05:02.593848Z", "createdUtc": "2026-12-25T23:05:02.593849Z"
   }
 }
 ```
@@ -536,19 +536,19 @@ Answer: `200`
 ```json
 {
   "user": {
-    "id": "usr_my3l3vks_3wmft1GdRMgeP8s", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "email": "admin@waffle", "firstName": null,
+    "id": "usr_my3llx1g_goO7wsXlriM66MU", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "email": "admin@waffle", "firstName": null,
     "lastName": null, "role": "systemAdministrator", "active": true, "protected": true,
-    "lastLoginUtc": "2026-12-25T22:51:01.927548Z", "updatedUtc": "2026-12-25T22:51:00.892161Z",
-    "createdUtc": "2026-12-25T22:51:00.892161Z"
+    "lastLoginUtc": "2026-12-25T23:05:04.109798Z", "updatedUtc": "2026-12-25T23:05:02.596571Z",
+    "createdUtc": "2026-12-25T23:05:02.596571Z"
   },
   "tenant": {
-    "id": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "default", "active": true, "protected": true, "allowViewerContent": false,
-    "updatedUtc": "2026-12-25T22:51:00.888929Z", "createdUtc": "2026-12-25T22:51:00.888929Z"
+    "id": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "default", "active": true, "protected": true, "allowViewerContent": false,
+    "updatedUtc": "2026-12-25T23:05:02.593848Z", "createdUtc": "2026-12-25T23:05:02.593849Z"
   },
   "role": "systemAdministrator",
   "credentialId": null,
-  "sessionId": "ses_my3l3wdj_mw59LtJcRzT9qK2",
-  "expiresUtc": "2026-12-26T22:51:01.927281Z",
+  "sessionId": "ses_my3lly7h_A13Qe2Eg7QNO8mP",
+  "expiresUtc": "2026-12-26T23:05:04.1095Z",
   "canReadContent": true
 }
 ```
@@ -612,11 +612,11 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 3,
-  "recordsRemaining": 0, "totalMs": 0.111,
+  "recordsRemaining": 0, "totalMs": 0.179,
   "objects": [
     {
-      "id": "ten_my3l3vzq_kIu3Pcaif9JGLoE", "name": "tenant b", "active": true, "protected": false, "allowViewerContent": false,
-      "updatedUtc": "2026-12-25T22:51:01.430151Z", "createdUtc": "2026-12-25T22:51:01.430151Z"
+      "id": "ten_my3llxj5_73vw8Rbep3JSeXF", "name": "tenant b", "active": true, "protected": false, "allowViewerContent": false,
+      "updatedUtc": "2026-12-25T23:05:03.233242Z", "createdUtc": "2026-12-25T23:05:03.233242Z"
     }
   ]
 }
@@ -656,7 +656,7 @@ Returns `201` and [Tenant](docs/contracts/rest-contracts.md#tenant).
 POST /api/v1/tenants
 
 {
-  "name": "Research 1766650066"
+  "name": "Research 1766650067"
 }
 ```
 
@@ -664,8 +664,8 @@ Answer: `201`
 
 ```json
 {
-  "id": "ten_my3l3wzh_LrsEDVfpPPA31Ko", "name": "Research 1766650066", "active": true, "protected": false,
-  "allowViewerContent": false, "updatedUtc": "2026-12-25T22:51:02.717494Z", "createdUtc": "2026-12-25T22:51:02.717494Z"
+  "id": "ten_my3llyyv_5oHvXTcrloScLud", "name": "Research 1766650067", "active": true, "protected": false,
+  "allowViewerContent": false, "updatedUtc": "2026-12-25T23:05:05.095834Z", "createdUtc": "2026-12-25T23:05:05.095834Z"
 }
 ```
 
@@ -680,15 +680,15 @@ Errors: `notFound` (404).
 Returns `200` and [Tenant](docs/contracts/rest-contracts.md#tenant).
 
 ```http
-GET /api/v1/tenants/ten_my3l3vko_cN5vCWEcA7SRFsd
+GET /api/v1/tenants/ten_my3llx1d_xUBdivbc9NTpjah
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "default", "active": true, "protected": true, "allowViewerContent": false,
-  "updatedUtc": "2026-12-25T22:51:00.888929Z", "createdUtc": "2026-12-25T22:51:00.888929Z"
+  "id": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "default", "active": true, "protected": true, "allowViewerContent": false,
+  "updatedUtc": "2026-12-25T23:05:02.593848Z", "createdUtc": "2026-12-25T23:05:02.593849Z"
 }
 ```
 
@@ -711,7 +711,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409).
 Returns `200` and [Tenant](docs/contracts/rest-contracts.md#tenant).
 
 ```http
-PUT /api/v1/tenants/ten_my3l3wzh_LrsEDVfpPPA31Ko
+PUT /api/v1/tenants/ten_my3llyyv_5oHvXTcrloScLud
 
 {
   "allowViewerContent": false,
@@ -723,8 +723,8 @@ Answer: `200`
 
 ```json
 {
-  "id": "ten_my3l3wzh_LrsEDVfpPPA31Ko", "name": "Research 1766650066", "active": false, "protected": false,
-  "allowViewerContent": false, "updatedUtc": "2026-12-25T22:51:02.739138Z", "createdUtc": "2026-12-25T22:51:02.717494Z"
+  "id": "ten_my3llyyv_5oHvXTcrloScLud", "name": "Research 1766650067", "active": false, "protected": false,
+  "allowViewerContent": false, "updatedUtc": "2026-12-25T23:05:05.124719Z", "createdUtc": "2026-12-25T23:05:05.095834Z"
 }
 ```
 
@@ -739,7 +739,7 @@ Errors: `notFound` (404), `protected` (409), `conflict` (409).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/tenants/ten_my3l3wzh_LrsEDVfpPPA31Ko
+DELETE /api/v1/tenants/ten_my3llyyv_5oHvXTcrloScLud
 ```
 
 Answer: `204`, no body
@@ -772,12 +772,12 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 5,
-  "recordsRemaining": 0, "totalMs": 0.208,
+  "recordsRemaining": 0, "totalMs": 0.181,
   "objects": [
     {
-      "id": "usr_my3l3w14_KZm7IVllFSC5iQZ", "tenantId": "ten_my3l3vzq_kIu3Pcaif9JGLoE", "email": "viewer@b", "firstName": null,
-      "lastName": null, "role": "viewer", "active": true, "protected": false, "lastLoginUtc": "2026-12-25T22:51:01.522248Z",
-      "updatedUtc": "2026-12-25T22:51:01.480992Z", "createdUtc": "2026-12-25T22:51:01.480992Z"
+      "id": "usr_my3llxke_xvrwtCHlI09Wne0", "tenantId": "ten_my3llxj5_73vw8Rbep3JSeXF", "email": "viewer@b", "firstName": null,
+      "lastName": null, "role": "viewer", "active": true, "protected": false, "lastLoginUtc": "2026-12-25T23:05:03.323482Z",
+      "updatedUtc": "2026-12-25T23:05:03.278711Z", "createdUtc": "2026-12-25T23:05:03.278711Z"
     }
   ]
 }
@@ -817,7 +817,7 @@ Errors: `validationFailed` (400), `conflict` (409), `roleTooHigh` (403).
 Returns `201` and [User](docs/contracts/rest-contracts.md#user).
 
 ```http
-POST /api/v1/users?tenantId=ten_my3l3wzh_LrsEDVfpPPA31Ko
+POST /api/v1/users?tenantId=ten_my3llyyv_5oHvXTcrloScLud
 
 {
   "email": "reader@research.example",
@@ -829,9 +829,9 @@ Answer: `201`
 
 ```json
 {
-  "id": "usr_my3l3wzj_Nl5m9eHr0c28yx8", "tenantId": "ten_my3l3wzh_LrsEDVfpPPA31Ko", "email": "reader@research.example",
+  "id": "usr_my3llyz2_blkagoHcBlqPEVj", "tenantId": "ten_my3llyyv_5oHvXTcrloScLud", "email": "reader@research.example",
   "firstName": null, "lastName": null, "role": "viewer", "active": true, "protected": false, "lastLoginUtc": null,
-  "updatedUtc": "2026-12-25T22:51:02.719848Z", "createdUtc": "2026-12-25T22:51:02.719848Z"
+  "updatedUtc": "2026-12-25T23:05:05.102427Z", "createdUtc": "2026-12-25T23:05:05.102427Z"
 }
 ```
 
@@ -846,16 +846,16 @@ Errors: `notFound` (404).
 Returns `200` and [User](docs/contracts/rest-contracts.md#user).
 
 ```http
-GET /api/v1/users/usr_my3l3x0e_hAuIBYacZkoheOk
+GET /api/v1/users/usr_my3llz03_DvS0ssAlM5wDlIJ
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "usr_my3l3x0e_hAuIBYacZkoheOk", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "email": "user@waffle.example",
+  "id": "usr_my3llz03_DvS0ssAlM5wDlIJ", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "email": "user@waffle.example",
   "firstName": "Example", "lastName": "User", "role": "viewer", "active": true, "protected": false, "lastLoginUtc": null,
-  "updatedUtc": "2026-12-25T22:51:02.750763Z", "createdUtc": "2026-12-25T22:51:02.750763Z"
+  "updatedUtc": "2026-12-25T23:05:05.139358Z", "createdUtc": "2026-12-25T23:05:05.139358Z"
 }
 ```
 
@@ -881,7 +881,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409), `roleTooHi
 Returns `200` and [User](docs/contracts/rest-contracts.md#user).
 
 ```http
-PUT /api/v1/users/usr_my3l3x0e_hAuIBYacZkoheOk
+PUT /api/v1/users/usr_my3llz03_DvS0ssAlM5wDlIJ
 
 {
   "lastName": "Reader"
@@ -892,9 +892,9 @@ Answer: `200`
 
 ```json
 {
-  "id": "usr_my3l3x0e_hAuIBYacZkoheOk", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "email": "user@waffle.example",
+  "id": "usr_my3llz03_DvS0ssAlM5wDlIJ", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "email": "user@waffle.example",
   "firstName": "Example", "lastName": "Reader", "role": "viewer", "active": true, "protected": false, "lastLoginUtc": null,
-  "updatedUtc": "2026-12-25T22:51:02.770576Z", "createdUtc": "2026-12-25T22:51:02.750763Z"
+  "updatedUtc": "2026-12-25T23:05:05.172417Z", "createdUtc": "2026-12-25T23:05:05.139358Z"
 }
 ```
 
@@ -909,7 +909,7 @@ Errors: `notFound` (404), `protected` (409), `conflict` (409).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/users/usr_my3l3x0e_hAuIBYacZkoheOk
+DELETE /api/v1/users/usr_my3llz03_DvS0ssAlM5wDlIJ
 ```
 
 Answer: `204`, no body
@@ -943,13 +943,13 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.639,
+  "recordsRemaining": 0, "totalMs": 0.65,
   "objects": [
     {
-      "id": "crd_my3l3x2w_sCDBVESiOhuKyyB", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "userId": "usr_my3l3vks_3wmft1GdRMgeP8s",
-      "name": "Build server 1766650107", "accessKey": "access_0245a48e312a244baf44d01cb3421aa2", "secretLast4": "f6a9",
-      "role": "viewer", "active": true, "expiresUtc": null, "lastUsedUtc": null, "updatedUtc": "2026-12-25T22:51:02.840811Z",
-      "createdUtc": "2026-12-25T22:51:02.840811Z"
+      "id": "crd_my3llz3f_GMclSbchmbtkXB9", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "userId": "usr_my3llx1g_goO7wsXlriM66MU",
+      "name": "Build server 1766650108", "accessKey": "access_95491f4ca6297435bb009d09574b5451", "secretLast4": "694c",
+      "role": "viewer", "active": true, "expiresUtc": null, "lastUsedUtc": null, "updatedUtc": "2026-12-25T23:05:05.259172Z",
+      "createdUtc": "2026-12-25T23:05:05.259172Z"
     }
   ]
 }
@@ -991,7 +991,7 @@ Returns `201` and [CredentialCreatedResponse](docs/contracts/rest-contracts.md#c
 POST /api/v1/credentials
 
 {
-  "name": "Build server 1766650107",
+  "name": "Build server 1766650108",
   "role": "viewer"
 }
 ```
@@ -1001,10 +1001,10 @@ Answer: `201`
 ```json
 {
   "credential": {
-    "id": "crd_my3l3x2w_sCDBVESiOhuKyyB", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "userId": "usr_my3l3vks_3wmft1GdRMgeP8s",
-    "name": "Build server 1766650107", "accessKey": "access_0245a48e312a244baf44d01cb3421aa2", "secretLast4": "f6a9",
-    "role": "viewer", "active": true, "expiresUtc": null, "lastUsedUtc": null, "updatedUtc": "2026-12-25T22:51:02.840811Z",
-    "createdUtc": "2026-12-25T22:51:02.840811Z"
+    "id": "crd_my3llz3f_GMclSbchmbtkXB9", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "userId": "usr_my3llx1g_goO7wsXlriM66MU",
+    "name": "Build server 1766650108", "accessKey": "access_95491f4ca6297435bb009d09574b5451", "secretLast4": "694c",
+    "role": "viewer", "active": true, "expiresUtc": null, "lastUsedUtc": null, "updatedUtc": "2026-12-25T23:05:05.259172Z",
+    "createdUtc": "2026-12-25T23:05:05.259172Z"
   },
   "secretKey": "<secretKey>"
 }
@@ -1021,17 +1021,17 @@ Errors: `notFound` (404).
 Returns `200` and [Credential](docs/contracts/rest-contracts.md#credential).
 
 ```http
-GET /api/v1/credentials/crd_my3l3x2w_sCDBVESiOhuKyyB
+GET /api/v1/credentials/crd_my3llz3f_GMclSbchmbtkXB9
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "crd_my3l3x2w_sCDBVESiOhuKyyB", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "userId": "usr_my3l3vks_3wmft1GdRMgeP8s",
-  "name": "Build server 1766650107", "accessKey": "access_0245a48e312a244baf44d01cb3421aa2", "secretLast4": "f6a9",
-  "role": "viewer", "active": true, "expiresUtc": null, "lastUsedUtc": "2026-12-25T22:51:02.851614Z",
-  "updatedUtc": "2026-12-25T22:51:02.840811Z", "createdUtc": "2026-12-25T22:51:02.840811Z"
+  "id": "crd_my3llz3f_GMclSbchmbtkXB9", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "userId": "usr_my3llx1g_goO7wsXlriM66MU",
+  "name": "Build server 1766650108", "accessKey": "access_95491f4ca6297435bb009d09574b5451", "secretLast4": "694c",
+  "role": "viewer", "active": true, "expiresUtc": null, "lastUsedUtc": "2026-12-25T23:05:05.268639Z",
+  "updatedUtc": "2026-12-25T23:05:05.259172Z", "createdUtc": "2026-12-25T23:05:05.259172Z"
 }
 ```
 
@@ -1056,7 +1056,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409), `roleTooHi
 Returns `200` and [Credential](docs/contracts/rest-contracts.md#credential).
 
 ```http
-PUT /api/v1/credentials/crd_my3l3x2w_sCDBVESiOhuKyyB
+PUT /api/v1/credentials/crd_my3llz3f_GMclSbchmbtkXB9
 
 {
   "active": false
@@ -1067,10 +1067,10 @@ Answer: `200`
 
 ```json
 {
-  "id": "crd_my3l3x2w_sCDBVESiOhuKyyB", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "userId": "usr_my3l3vks_3wmft1GdRMgeP8s",
-  "name": "Build server 1766650107", "accessKey": "access_0245a48e312a244baf44d01cb3421aa2", "secretLast4": "f6a9",
-  "role": "viewer", "active": false, "expiresUtc": null, "lastUsedUtc": "2026-12-25T22:51:02.851614Z",
-  "updatedUtc": "2026-12-25T22:51:02.857858Z", "createdUtc": "2026-12-25T22:51:02.840811Z"
+  "id": "crd_my3llz3f_GMclSbchmbtkXB9", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "userId": "usr_my3llx1g_goO7wsXlriM66MU",
+  "name": "Build server 1766650108", "accessKey": "access_95491f4ca6297435bb009d09574b5451", "secretLast4": "694c",
+  "role": "viewer", "active": false, "expiresUtc": null, "lastUsedUtc": "2026-12-25T23:05:05.268639Z",
+  "updatedUtc": "2026-12-25T23:05:05.271873Z", "createdUtc": "2026-12-25T23:05:05.259172Z"
 }
 ```
 
@@ -1085,7 +1085,7 @@ Errors: `notFound` (404).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/credentials/crd_my3l3x2w_sCDBVESiOhuKyyB
+DELETE /api/v1/credentials/crd_my3llz3f_GMclSbchmbtkXB9
 ```
 
 Answer: `204`, no body
@@ -1121,16 +1121,16 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0,
-  "continuationToken": "WyJDcmVhdGVkRGVzY2VuZGluZyIsIjIwMjYtMTItMjVUMjI6NTE6MDIuODM1NTIyWiIsImF1ZF9teTNsM3gycl93a1lDQUZsbXFjVWJsWWoiXQ",
-  "endOfResults": false, "totalRecords": 33, "recordsRemaining": 28, "totalMs": 0.797,
+  "continuationToken": "WyJDcmVhdGVkRGVzY2VuZGluZyIsIjIwMjYtMTItMjVUMjM6MDU6MDUuMjQ5ODM5WiIsImF1ZF9teTNsbHozNV94R2RmVFV5bVlSWGd2WnkiXQ",
+  "endOfResults": false, "totalRecords": 33, "recordsRemaining": 28, "totalMs": 0.781,
   "objects": [
     {
-      "id": "aud_my3l3x3f_jE9aMYujvIwUXqs", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "eventType": "credentialDeleted",
-      "outcome": "success", "userId": "usr_my3l3vks_3wmft1GdRMgeP8s", "credentialId": null, "principal": "admin@waffle",
+      "id": "aud_my3llz3v_ybxx848pnnFm7Xv", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "eventType": "credentialDeleted",
+      "outcome": "success", "userId": "usr_my3llx1g_goO7wsXlriM66MU", "credentialId": null, "principal": "admin@waffle",
       "method": "DELETE", "path": "/api/v1/credentials/{id}", "resourceType": "credential",
-      "resourceId": "crd_my3l3x2w_sCDBVESiOhuKyyB", "reason": "Build server 1766650107", "statusCode": null,
-      "sourceIp": "127.0.0.1", "requestId": "0226153046d848ff9f49e733d0ea35b6", "traceId": "c130244658e2e60b25874bbec5421cb2",
-      "createdUtc": "2026-12-25T22:51:02.859717Z"
+      "resourceId": "crd_my3llz3f_GMclSbchmbtkXB9", "reason": "Build server 1766650108", "statusCode": null,
+      "sourceIp": "127.0.0.1", "requestId": "7857755124fe423484ce7eedb3be8596", "traceId": "bd0ccf3b17bd212ad21868dd1e438e10",
+      "createdUtc": "2026-12-25T23:05:05.275672Z"
     }
   ]
 }
@@ -1159,19 +1159,19 @@ Errors: `notFound` (404).
 Returns `200` and [AuditEvent](docs/contracts/rest-contracts.md#auditevent).
 
 ```http
-GET /api/v1/audit-events/aud_my3l3x3f_jE9aMYujvIwUXqs
+GET /api/v1/audit-events/aud_my3llz3v_ybxx848pnnFm7Xv
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "aud_my3l3x3f_jE9aMYujvIwUXqs", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "eventType": "credentialDeleted",
-  "outcome": "success", "userId": "usr_my3l3vks_3wmft1GdRMgeP8s", "credentialId": null, "principal": "admin@waffle",
+  "id": "aud_my3llz3v_ybxx848pnnFm7Xv", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "eventType": "credentialDeleted",
+  "outcome": "success", "userId": "usr_my3llx1g_goO7wsXlriM66MU", "credentialId": null, "principal": "admin@waffle",
   "method": "DELETE", "path": "/api/v1/credentials/{id}", "resourceType": "credential",
-  "resourceId": "crd_my3l3x2w_sCDBVESiOhuKyyB", "reason": "Build server 1766650107", "statusCode": null, "sourceIp": "127.0.0.1",
-  "requestId": "0226153046d848ff9f49e733d0ea35b6", "traceId": "c130244658e2e60b25874bbec5421cb2",
-  "createdUtc": "2026-12-25T22:51:02.859717Z"
+  "resourceId": "crd_my3llz3f_GMclSbchmbtkXB9", "reason": "Build server 1766650108", "statusCode": null, "sourceIp": "127.0.0.1",
+  "requestId": "7857755124fe423484ce7eedb3be8596", "traceId": "bd0ccf3b17bd212ad21868dd1e438e10",
+  "createdUtc": "2026-12-25T23:05:05.275672Z"
 }
 ```
 
@@ -1210,16 +1210,16 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.158,
+  "recordsRemaining": 0, "totalMs": 0.162,
   "objects": [
     {
-      "id": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "My model 1766650010",
-      "description": null, "access": "api", "provider": "openai", "endpoint": "http://127.0.0.1:61136/v1", "model": "small-model",
-      "auth": "default", "authHeader": null, "secretId": "sec_my3l3wdp_zMr17SbkgeeNh47", "keyReference": null, "headers": {},
+      "id": "sub_my3lly7y_OypYTJfoswmxYQR", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "My model 1766650010",
+      "description": null, "access": "api", "provider": "openai", "endpoint": "http://127.0.0.1:61838/v1", "model": "small-model",
+      "auth": "default", "authHeader": null, "secretId": "sec_my3lly7n_9JkAwlBfo1bpjqO", "keyReference": null, "headers": {},
       "timeoutSeconds": 300, "enableTools": true, "harness": null, "command": null, "runnerOnly": false,
       "inputPricePerMillionTokens": 0, "outputPricePerMillionTokens": 0, "labels": {}, "active": true,
-      "lastTestUtc": "2026-12-25T22:51:01.983506Z", "lastTestSucceeded": true, "lastTestMessage": "The subject answered.",
-      "updatedUtc": "2026-12-25T22:51:01.945348Z", "createdUtc": "2026-12-25T22:51:01.945349Z"
+      "lastTestUtc": "2026-12-25T23:05:04.168351Z", "lastTestSucceeded": true, "lastTestMessage": "The subject answered.",
+      "updatedUtc": "2026-12-25T23:05:04.126828Z", "createdUtc": "2026-12-25T23:05:04.126828Z"
     }
   ]
 }
@@ -1280,9 +1280,9 @@ POST /api/v1/subjects
   "name": "My model 1766650010",
   "access": "api",
   "provider": "openai",
-  "endpoint": "http://127.0.0.1:61136/v1",
+  "endpoint": "http://127.0.0.1:61838/v1",
   "model": "small-model",
-  "secretId": "sec_my3l3wdp_zMr17SbkgeeNh47",
+  "secretId": "sec_my3lly7n_9JkAwlBfo1bpjqO",
   "inputPricePerMillionTokens": 0,
   "outputPricePerMillionTokens": 0
 }
@@ -1292,13 +1292,13 @@ Answer: `201`
 
 ```json
 {
-  "id": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "My model 1766650010",
-  "description": null, "access": "api", "provider": "openai", "endpoint": "http://127.0.0.1:61136/v1", "model": "small-model",
-  "auth": "default", "authHeader": null, "secretId": "sec_my3l3wdp_zMr17SbkgeeNh47", "keyReference": null, "headers": {},
+  "id": "sub_my3lly7y_OypYTJfoswmxYQR", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "My model 1766650010",
+  "description": null, "access": "api", "provider": "openai", "endpoint": "http://127.0.0.1:61838/v1", "model": "small-model",
+  "auth": "default", "authHeader": null, "secretId": "sec_my3lly7n_9JkAwlBfo1bpjqO", "keyReference": null, "headers": {},
   "timeoutSeconds": 300, "enableTools": true, "harness": null, "command": null, "runnerOnly": false,
   "inputPricePerMillionTokens": 0, "outputPricePerMillionTokens": 0, "labels": {}, "active": true, "lastTestUtc": null,
-  "lastTestSucceeded": null, "lastTestMessage": null, "updatedUtc": "2026-12-25T22:51:01.945348Z",
-  "createdUtc": "2026-12-25T22:51:01.945349Z"
+  "lastTestSucceeded": null, "lastTestMessage": null, "updatedUtc": "2026-12-25T23:05:04.126828Z",
+  "createdUtc": "2026-12-25T23:05:04.126828Z"
 }
 ```
 
@@ -1313,20 +1313,20 @@ Errors: `notFound` (404).
 Returns `200` and [Subject](docs/contracts/rest-contracts.md#subject).
 
 ```http
-GET /api/v1/subjects/sub_my3l3we1_MyOjG9ZfXSNDoUD
+GET /api/v1/subjects/sub_my3lly7y_OypYTJfoswmxYQR
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "My model 1766650010",
-  "description": null, "access": "api", "provider": "openai", "endpoint": "http://127.0.0.1:61136/v1", "model": "small-model",
-  "auth": "default", "authHeader": null, "secretId": "sec_my3l3wdp_zMr17SbkgeeNh47", "keyReference": null, "headers": {},
+  "id": "sub_my3lly7y_OypYTJfoswmxYQR", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "My model 1766650010",
+  "description": null, "access": "api", "provider": "openai", "endpoint": "http://127.0.0.1:61838/v1", "model": "small-model",
+  "auth": "default", "authHeader": null, "secretId": "sec_my3lly7n_9JkAwlBfo1bpjqO", "keyReference": null, "headers": {},
   "timeoutSeconds": 300, "enableTools": true, "harness": null, "command": null, "runnerOnly": false,
   "inputPricePerMillionTokens": 0, "outputPricePerMillionTokens": 0, "labels": {}, "active": true,
-  "lastTestUtc": "2026-12-25T22:51:01.983506Z", "lastTestSucceeded": true, "lastTestMessage": "The subject answered.",
-  "updatedUtc": "2026-12-25T22:51:01.945348Z", "createdUtc": "2026-12-25T22:51:01.945349Z"
+  "lastTestUtc": "2026-12-25T23:05:04.168351Z", "lastTestSucceeded": true, "lastTestMessage": "The subject answered.",
+  "updatedUtc": "2026-12-25T23:05:04.126828Z", "createdUtc": "2026-12-25T23:05:04.126828Z"
 }
 ```
 
@@ -1366,7 +1366,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409), `endpointB
 Returns `200` and [Subject](docs/contracts/rest-contracts.md#subject).
 
 ```http
-PUT /api/v1/subjects/sub_my3l3x48_SdWG3p5qXJ8j7if
+PUT /api/v1/subjects/sub_my3llz4w_7U2cbchiTIN7wdL
 
 {
   "timeoutSeconds": 60,
@@ -1378,9 +1378,9 @@ Answer: `200`
 
 ```json
 {
-  "id": "sub_my3l3x48_SdWG3p5qXJ8j7if", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Second model 1766650168",
-  "description": "Smaller model", "access": "api", "provider": "openai", "endpoint": "http://127.0.0.1:61136/v1",
-  "model": "small-model", "auth": "default", "authHeader": null, "secretId": "sec_my3l3wdp_zMr17SbkgeeNh47", "keyReference": null,
+  "id": "sub_my3llz4w_7U2cbchiTIN7wdL", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Second model 1766650169",
+  "description": "Smaller model", "access": "api", "provider": "openai", "endpoint": "http://127.0.0.1:61838/v1",
+  "model": "small-model", "auth": "default", "authHeader": null, "secretId": "sec_my3lly7n_9JkAwlBfo1bpjqO", "keyReference": null,
   "headers": {}, "timeoutSeconds": 60, "enableTools": true, "harness": null, "command": null, "runnerOnly": false,
   "inputPricePerMillionTokens": 0.25, "outputPricePerMillionTokens": 1.25,
   "labels": {
@@ -1390,8 +1390,8 @@ Answer: `200`
   "lastTestUtc": null,
   "lastTestSucceeded": null,
   "lastTestMessage": null,
-  "updatedUtc": "2026-12-25T22:51:02.891323Z",
-  "createdUtc": "2026-12-25T22:51:02.888351Z"
+  "updatedUtc": "2026-12-25T23:05:05.318313Z",
+  "createdUtc": "2026-12-25T23:05:05.312053Z"
 }
 ```
 
@@ -1406,7 +1406,7 @@ Errors: `notFound` (404), `inUse` (409).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/subjects/sub_my3l3x48_SdWG3p5qXJ8j7if
+DELETE /api/v1/subjects/sub_my3llz4w_7U2cbchiTIN7wdL
 ```
 
 Answer: `204`, no body
@@ -1422,7 +1422,7 @@ Errors: `notFound` (404).
 Returns `200` and [SubjectTestResponse](docs/contracts/rest-contracts.md#subjecttestresponse).
 
 ```http
-POST /api/v1/subjects/sub_my3l3we1_MyOjG9ZfXSNDoUD/test
+POST /api/v1/subjects/sub_my3lly7y_OypYTJfoswmxYQR/test
 ```
 
 Answer: `200`
@@ -1434,7 +1434,7 @@ Answer: `200`
   "errorCode": null,
   "servedModel": "served",
   "reply": "I do not recognize this task.",
-  "durationMs": 22.527,
+  "durationMs": 23.522,
   "warnings": [
     "This address points to the computer or container that runs the server, not to your own computer."
   ]
@@ -1454,7 +1454,7 @@ Errors: `notFound` (404), `subjectInvalid` (400), `endpointBlocked` (400), `endp
 Returns `200` and a page of [ModelInfo](docs/contracts/rest-contracts.md#modelinfo).
 
 ```http
-GET /api/v1/subjects/sub_my3l3we1_MyOjG9ZfXSNDoUD/models?maxResults=5
+GET /api/v1/subjects/sub_my3lly7y_OypYTJfoswmxYQR/models?maxResults=5
 ```
 
 Answer: `200`
@@ -1499,12 +1499,12 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.372,
+  "recordsRemaining": 0, "totalMs": 0.406,
   "objects": [
     {
-      "id": "jdg_my3l3x4r_FaJDSNKr1kAR35t", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Judge 1766650185",
-      "description": null, "subjectId": "sub_my3l3x4p_JOIB6bfq5xqnDG0", "family": null, "kappa": null, "maxTokens": 1024,
-      "maxRetries": 2, "active": true, "updatedUtc": "2026-12-25T22:51:02.907555Z", "createdUtc": "2026-12-25T22:51:02.907555Z"
+      "id": "jdg_my3llz5q_D7GPst7pkniNOVh", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Judge 1766650186",
+      "description": null, "subjectId": "sub_my3llz5n_pgKV5B4haij7aSs", "family": null, "kappa": null, "maxTokens": 1024,
+      "maxRetries": 2, "active": true, "updatedUtc": "2026-12-25T23:05:05.342202Z", "createdUtc": "2026-12-25T23:05:05.342202Z"
     }
   ]
 }
@@ -1549,8 +1549,8 @@ Returns `201` and [Judge](docs/contracts/rest-contracts.md#judge).
 POST /api/v1/judges
 
 {
-  "name": "Judge 1766650185",
-  "subjectId": "sub_my3l3x4p_JOIB6bfq5xqnDG0",
+  "name": "Judge 1766650186",
+  "subjectId": "sub_my3llz5n_pgKV5B4haij7aSs",
   "maxTokens": 1024
 }
 ```
@@ -1559,9 +1559,9 @@ Answer: `201`
 
 ```json
 {
-  "id": "jdg_my3l3x4r_FaJDSNKr1kAR35t", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Judge 1766650185",
-  "description": null, "subjectId": "sub_my3l3x4p_JOIB6bfq5xqnDG0", "family": null, "kappa": null, "maxTokens": 1024,
-  "maxRetries": 2, "active": true, "updatedUtc": "2026-12-25T22:51:02.907555Z", "createdUtc": "2026-12-25T22:51:02.907555Z"
+  "id": "jdg_my3llz5q_D7GPst7pkniNOVh", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Judge 1766650186",
+  "description": null, "subjectId": "sub_my3llz5n_pgKV5B4haij7aSs", "family": null, "kappa": null, "maxTokens": 1024,
+  "maxRetries": 2, "active": true, "updatedUtc": "2026-12-25T23:05:05.342202Z", "createdUtc": "2026-12-25T23:05:05.342202Z"
 }
 ```
 
@@ -1576,16 +1576,16 @@ Errors: `notFound` (404).
 Returns `200` and [Judge](docs/contracts/rest-contracts.md#judge).
 
 ```http
-GET /api/v1/judges/jdg_my3l3x4r_FaJDSNKr1kAR35t
+GET /api/v1/judges/jdg_my3llz5q_D7GPst7pkniNOVh
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "jdg_my3l3x4r_FaJDSNKr1kAR35t", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Judge 1766650185",
-  "description": null, "subjectId": "sub_my3l3x4p_JOIB6bfq5xqnDG0", "family": null, "kappa": null, "maxTokens": 1024,
-  "maxRetries": 2, "active": true, "updatedUtc": "2026-12-25T22:51:02.907555Z", "createdUtc": "2026-12-25T22:51:02.907555Z"
+  "id": "jdg_my3llz5q_D7GPst7pkniNOVh", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Judge 1766650186",
+  "description": null, "subjectId": "sub_my3llz5n_pgKV5B4haij7aSs", "family": null, "kappa": null, "maxTokens": 1024,
+  "maxRetries": 2, "active": true, "updatedUtc": "2026-12-25T23:05:05.342202Z", "createdUtc": "2026-12-25T23:05:05.342202Z"
 }
 ```
 
@@ -1613,7 +1613,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409).
 Returns `200` and [Judge](docs/contracts/rest-contracts.md#judge).
 
 ```http
-PUT /api/v1/judges/jdg_my3l3x4r_FaJDSNKr1kAR35t
+PUT /api/v1/judges/jdg_my3llz5q_D7GPst7pkniNOVh
 
 {
   "maxRetries": 3
@@ -1624,9 +1624,9 @@ Answer: `200`
 
 ```json
 {
-  "id": "jdg_my3l3x4r_FaJDSNKr1kAR35t", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Judge 1766650185",
-  "description": null, "subjectId": "sub_my3l3x4p_JOIB6bfq5xqnDG0", "family": null, "kappa": null, "maxTokens": 1024,
-  "maxRetries": 3, "active": true, "updatedUtc": "2026-12-25T22:51:02.917004Z", "createdUtc": "2026-12-25T22:51:02.907555Z"
+  "id": "jdg_my3llz5q_D7GPst7pkniNOVh", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Judge 1766650186",
+  "description": null, "subjectId": "sub_my3llz5n_pgKV5B4haij7aSs", "family": null, "kappa": null, "maxTokens": 1024,
+  "maxRetries": 3, "active": true, "updatedUtc": "2026-12-25T23:05:05.35355Z", "createdUtc": "2026-12-25T23:05:05.342202Z"
 }
 ```
 
@@ -1641,7 +1641,7 @@ Errors: `notFound` (404).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/judges/jdg_my3l3x52_udoHCznh66QpXVL
+DELETE /api/v1/judges/jdg_my3llz62_940y4i3mfJWC60P
 ```
 
 Answer: `204`, no body
@@ -1669,12 +1669,12 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.17,
+  "recordsRemaining": 0, "totalMs": 0.163,
   "objects": [
     {
-      "id": "sec_my3l3wdp_zMr17SbkgeeNh47", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Model key 1766650007",
-      "description": null, "last4": "4711", "updatedUtc": "2026-12-25T22:51:01.933899Z",
-      "createdUtc": "2026-12-25T22:51:01.933899Z"
+      "id": "sec_my3lly7n_9JkAwlBfo1bpjqO", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Model key 1766650007",
+      "description": null, "last4": "4711", "updatedUtc": "2026-12-25T23:05:04.115879Z",
+      "createdUtc": "2026-12-25T23:05:04.11588Z"
     }
   ]
 }
@@ -1723,8 +1723,8 @@ Answer: `201`
 
 ```json
 {
-  "id": "sec_my3l3wdp_zMr17SbkgeeNh47", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Model key 1766650007",
-  "description": null, "last4": "4711", "updatedUtc": "2026-12-25T22:51:01.933899Z", "createdUtc": "2026-12-25T22:51:01.933899Z"
+  "id": "sec_my3lly7n_9JkAwlBfo1bpjqO", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Model key 1766650007",
+  "description": null, "last4": "4711", "updatedUtc": "2026-12-25T23:05:04.115879Z", "createdUtc": "2026-12-25T23:05:04.11588Z"
 }
 ```
 
@@ -1739,15 +1739,15 @@ Errors: `notFound` (404).
 Returns `200` and [Secret](docs/contracts/rest-contracts.md#secret).
 
 ```http
-GET /api/v1/secrets/sec_my3l3wdp_zMr17SbkgeeNh47
+GET /api/v1/secrets/sec_my3lly7n_9JkAwlBfo1bpjqO
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "sec_my3l3wdp_zMr17SbkgeeNh47", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Model key 1766650007",
-  "description": null, "last4": "4711", "updatedUtc": "2026-12-25T22:51:01.933899Z", "createdUtc": "2026-12-25T22:51:01.933899Z"
+  "id": "sec_my3lly7n_9JkAwlBfo1bpjqO", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Model key 1766650007",
+  "description": null, "last4": "4711", "updatedUtc": "2026-12-25T23:05:04.115879Z", "createdUtc": "2026-12-25T23:05:04.11588Z"
 }
 ```
 
@@ -1770,7 +1770,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409).
 Returns `200` and [Secret](docs/contracts/rest-contracts.md#secret).
 
 ```http
-PUT /api/v1/secrets/sec_my3l3x3u_HHgSP2woO9nLFNa
+PUT /api/v1/secrets/sec_my3llz4f_xzpJjXPcQXECXi2
 
 {
   "description": "No longer used"
@@ -1781,9 +1781,9 @@ Answer: `200`
 
 ```json
 {
-  "id": "sec_my3l3x3u_HHgSP2woO9nLFNa", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Provider key 1766650149",
-  "description": "No longer used", "last4": "4711", "updatedUtc": "2026-12-25T22:51:02.877362Z",
-  "createdUtc": "2026-12-25T22:51:02.874305Z"
+  "id": "sec_my3llz4f_xzpJjXPcQXECXi2", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Provider key 1766650150",
+  "description": "No longer used", "last4": "4711", "updatedUtc": "2026-12-25T23:05:05.298641Z",
+  "createdUtc": "2026-12-25T23:05:05.295387Z"
 }
 ```
 
@@ -1798,7 +1798,7 @@ Errors: `notFound` (404), `inUse` (409).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/secrets/sec_my3l3x3u_HHgSP2woO9nLFNa
+DELETE /api/v1/secrets/sec_my3llz4f_xzpJjXPcQXECXi2
 ```
 
 Answer: `204`, no body
@@ -2085,11 +2085,11 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 2,
-  "recordsRemaining": 0, "totalMs": 0.539,
+  "recordsRemaining": 0, "totalMs": 0.494,
   "objects": [
     {
-      "id": "sui_my3l3x6i_aDbc5ttedMIQ03z", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "builtIn": false,
-      "name": "My suite 1766650249", "description": "One template of our own",
+      "id": "sui_my3llz7i_wSir5UejMMAIJbJ", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "builtIn": false,
+      "name": "My suite 1766650250", "description": "One template of our own",
       "hash": "c5886437176b8e5b0ad5eb0e6e1f2f208afe39e8f6b0a3e0c2e7186f31b23e5b", "fileCount": 1, "sizeBytes": 240,
       "suiteCount": 1, "templateCount": 1,
       "dimensions": [
@@ -2097,8 +2097,8 @@ Answer: `200`
       ],
       "valid": true,
       "errors": [],
-      "updatedUtc": "2026-12-25T22:51:02.97084Z",
-      "createdUtc": "2026-12-25T22:51:02.97084Z"
+      "updatedUtc": "2026-12-25T23:05:05.406297Z",
+      "createdUtc": "2026-12-25T23:05:05.406297Z"
     }
   ]
 }
@@ -2138,7 +2138,7 @@ Returns `201` and [Suite](docs/contracts/rest-contracts.md#suite).
 POST /api/v1/suites
 
 {
-  "name": "My suite 1766650249",
+  "name": "My suite 1766650250",
   "description": "One template of our own",
   "files": [
     {
@@ -2153,8 +2153,8 @@ Answer: `201`
 
 ```json
 {
-  "id": "sui_my3l3x6i_aDbc5ttedMIQ03z", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "builtIn": false,
-  "name": "My suite 1766650249", "description": "One template of our own",
+  "id": "sui_my3llz7i_wSir5UejMMAIJbJ", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "builtIn": false,
+  "name": "My suite 1766650250", "description": "One template of our own",
   "hash": "c5886437176b8e5b0ad5eb0e6e1f2f208afe39e8f6b0a3e0c2e7186f31b23e5b", "fileCount": 1, "sizeBytes": 240, "suiteCount": 1,
   "templateCount": 1,
   "dimensions": [
@@ -2162,8 +2162,8 @@ Answer: `201`
   ],
   "valid": true,
   "errors": [],
-  "updatedUtc": "2026-12-25T22:51:02.97084Z",
-  "createdUtc": "2026-12-25T22:51:02.97084Z"
+  "updatedUtc": "2026-12-25T23:05:05.406297Z",
+  "createdUtc": "2026-12-25T23:05:05.406297Z"
 }
 ```
 
@@ -2178,15 +2178,15 @@ Errors: `notFound` (404).
 Returns `200` and [Suite](docs/contracts/rest-contracts.md#suite).
 
 ```http
-GET /api/v1/suites/sui_my3l3x6i_aDbc5ttedMIQ03z
+GET /api/v1/suites/sui_my3llz7i_wSir5UejMMAIJbJ
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "sui_my3l3x6i_aDbc5ttedMIQ03z", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "builtIn": false,
-  "name": "My suite 1766650249", "description": "One template of our own",
+  "id": "sui_my3llz7i_wSir5UejMMAIJbJ", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "builtIn": false,
+  "name": "My suite 1766650250", "description": "One template of our own",
   "hash": "c5886437176b8e5b0ad5eb0e6e1f2f208afe39e8f6b0a3e0c2e7186f31b23e5b", "fileCount": 1, "sizeBytes": 240, "suiteCount": 1,
   "templateCount": 1,
   "dimensions": [
@@ -2194,8 +2194,8 @@ Answer: `200`
   ],
   "valid": true,
   "errors": [],
-  "updatedUtc": "2026-12-25T22:51:02.97084Z",
-  "createdUtc": "2026-12-25T22:51:02.97084Z"
+  "updatedUtc": "2026-12-25T23:05:05.406297Z",
+  "createdUtc": "2026-12-25T23:05:05.406297Z"
 }
 ```
 
@@ -2218,7 +2218,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409), `uploadInv
 Returns `200` and [Suite](docs/contracts/rest-contracts.md#suite).
 
 ```http
-PUT /api/v1/suites/sui_my3l3x6i_aDbc5ttedMIQ03z
+PUT /api/v1/suites/sui_my3llz7i_wSir5UejMMAIJbJ
 
 {
   "description": "Clear requests"
@@ -2229,8 +2229,8 @@ Answer: `200`
 
 ```json
 {
-  "id": "sui_my3l3x6i_aDbc5ttedMIQ03z", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "builtIn": false,
-  "name": "My suite 1766650249", "description": "Clear requests",
+  "id": "sui_my3llz7i_wSir5UejMMAIJbJ", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "builtIn": false,
+  "name": "My suite 1766650250", "description": "Clear requests",
   "hash": "c5886437176b8e5b0ad5eb0e6e1f2f208afe39e8f6b0a3e0c2e7186f31b23e5b", "fileCount": 1, "sizeBytes": 240, "suiteCount": 1,
   "templateCount": 1,
   "dimensions": [
@@ -2238,8 +2238,8 @@ Answer: `200`
   ],
   "valid": true,
   "errors": [],
-  "updatedUtc": "2026-12-25T22:51:02.986049Z",
-  "createdUtc": "2026-12-25T22:51:02.97084Z"
+  "updatedUtc": "2026-12-25T23:05:05.421494Z",
+  "createdUtc": "2026-12-25T23:05:05.406297Z"
 }
 ```
 
@@ -2254,7 +2254,7 @@ Errors: `notFound` (404), `builtIn` (409).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/suites/sui_my3l3x7e_ak5TIKAeXutsHH0
+DELETE /api/v1/suites/sui_my3llz8d_FLCShzqjjMVT0SW
 ```
 
 Answer: `204`, no body
@@ -2279,15 +2279,15 @@ Errors: `validationFailed` (400), `uploadInvalid` (400), `conflict` (409).
 Returns `201` and [Suite](docs/contracts/rest-contracts.md#suite).
 
 ```http
-POST /api/v1/suites/upload?name=Uploaded%20suite%201766650278
+POST /api/v1/suites/upload?name=Uploaded%20suite%201766650279
 ```
 
 Answer: `201`
 
 ```json
 {
-  "id": "sui_my3l3x7b_FGiVL9sqwadnhbw", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "builtIn": false,
-  "name": "Uploaded suite 1766650278", "description": null,
+  "id": "sui_my3llz8a_zCdsu3OpRqkDkyX", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "builtIn": false,
+  "name": "Uploaded suite 1766650279", "description": null,
   "hash": "c5886437176b8e5b0ad5eb0e6e1f2f208afe39e8f6b0a3e0c2e7186f31b23e5b", "fileCount": 1, "sizeBytes": 240, "suiteCount": 1,
   "templateCount": 1,
   "dimensions": [
@@ -2295,8 +2295,8 @@ Answer: `201`
   ],
   "valid": true,
   "errors": [],
-  "updatedUtc": "2026-12-25T22:51:02.999906Z",
-  "createdUtc": "2026-12-25T22:51:02.999906Z"
+  "updatedUtc": "2026-12-25T23:05:05.43497Z",
+  "createdUtc": "2026-12-25T23:05:05.43497Z"
 }
 ```
 
@@ -2354,7 +2354,7 @@ Errors: `notFound` (404).
 Returns `200` and [ValidationResponse](docs/contracts/rest-contracts.md#validationresponse).
 
 ```http
-POST /api/v1/suites/sui_my3l3x6i_aDbc5ttedMIQ03z/validate
+POST /api/v1/suites/sui_my3llz7i_wSir5UejMMAIJbJ/validate
 ```
 
 Answer: `200`
@@ -2385,7 +2385,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [SuiteFile](docs/contracts/rest-contracts.md#suitefile).
 
 ```http
-GET /api/v1/suites/sui_my3l3x6i_aDbc5ttedMIQ03z/files?maxResults=5
+GET /api/v1/suites/sui_my3llz7i_wSir5UejMMAIJbJ/files?maxResults=5
 ```
 
 Answer: `200`
@@ -2393,19 +2393,19 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.127,
+  "recordsRemaining": 0, "totalMs": 0.108,
   "objects": [
     {
-      "id": "sfl_my3l3x6n_4WgfnezhglfbxqW", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "suiteId": "sui_my3l3x6i_aDbc5ttedMIQ03z",
+      "id": "sfl_my3llz7j_b6ov7sVic2mPHIa", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "suiteId": "sui_my3llz7i_wSir5UejMMAIJbJ",
       "path": "mine.json", "hash": "1628693cb384089a752d51e4fa5362722f67e687e10cb0e0cf33fa647d417882", "sizeBytes": 240,
-      "content": null, "createdUtc": "2026-12-25T22:51:02.975502Z"
+      "content": null, "createdUtc": "2026-12-25T23:05:05.407526Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/suites/sui_my3l3x6i_aDbc5ttedMIQ03z/files/enumerate
+POST /api/v1/suites/sui_my3llz7i_wSir5UejMMAIJbJ/files/enumerate
 
 {
   "maxResults": 5,
@@ -2426,17 +2426,17 @@ Errors: `notFound` (404).
 Returns `200` and [SuiteFile](docs/contracts/rest-contracts.md#suitefile).
 
 ```http
-GET /api/v1/suites/sui_my3l3x6i_aDbc5ttedMIQ03z/files/sfl_my3l3x6n_4WgfnezhglfbxqW
+GET /api/v1/suites/sui_my3llz7i_wSir5UejMMAIJbJ/files/sfl_my3llz7j_b6ov7sVic2mPHIa
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "sfl_my3l3x6n_4WgfnezhglfbxqW", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "suiteId": "sui_my3l3x6i_aDbc5ttedMIQ03z",
+  "id": "sfl_my3llz7j_b6ov7sVic2mPHIa", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "suiteId": "sui_my3llz7i_wSir5UejMMAIJbJ",
   "path": "mine.json", "hash": "1628693cb384089a752d51e4fa5362722f67e687e10cb0e0cf33fa647d417882", "sizeBytes": 240,
   "content": "{\"schemaVersion\":1,\"id\":\"mine\",\"version\":1,\"dimension\":\"ambiguity\",\"description\":\"Mine.\",\"templates\":[{\"id\":\"ambiguity.mine\",\"subDimension\":\"ambiguity.clear\",\"k...",
-  "createdUtc": "2026-12-25T22:51:02.975502Z"
+  "createdUtc": "2026-12-25T23:05:05.407526Z"
 }
 ```
 
@@ -2468,14 +2468,14 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.629,
+  "recordsRemaining": 0, "totalMs": 0.622,
   "objects": [
     {
-      "id": "pck_my3l3x7l_r7W5Dn6cpPNuawg", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "My pack 1766650289",
+      "id": "pck_my3llz8n_e6txxfjj1xOkk9M", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "My pack 1766650290",
       "description": null, "version": "1", "language": "python",
       "hash": "4b906afd0d531c015faa6330b8e1d81bbb05cce571abf4cc0b64ec13b9af7094", "fileCount": 2, "sizeBytes": 131,
-      "taskCount": 2, "valid": true, "errors": [], "updatedUtc": "2026-12-25T22:51:03.009569Z",
-      "createdUtc": "2026-12-25T22:51:03.009569Z"
+      "taskCount": 2, "valid": true, "errors": [], "updatedUtc": "2026-12-25T23:05:05.447816Z",
+      "createdUtc": "2026-12-25T23:05:05.447816Z"
     }
   ]
 }
@@ -2515,7 +2515,7 @@ Returns `201` and [Pack](docs/contracts/rest-contracts.md#pack).
 POST /api/v1/packs
 
 {
-  "name": "My pack 1766650289",
+  "name": "My pack 1766650290",
   "files": [
     {
       "path": "waffle-pack.json",
@@ -2533,10 +2533,10 @@ Answer: `201`
 
 ```json
 {
-  "id": "pck_my3l3x7l_r7W5Dn6cpPNuawg", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "My pack 1766650289",
+  "id": "pck_my3llz8n_e6txxfjj1xOkk9M", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "My pack 1766650290",
   "description": null, "version": "1", "language": "python",
   "hash": "4b906afd0d531c015faa6330b8e1d81bbb05cce571abf4cc0b64ec13b9af7094", "fileCount": 2, "sizeBytes": 131, "taskCount": 2,
-  "valid": true, "errors": [], "updatedUtc": "2026-12-25T22:51:03.009569Z", "createdUtc": "2026-12-25T22:51:03.009569Z"
+  "valid": true, "errors": [], "updatedUtc": "2026-12-25T23:05:05.447816Z", "createdUtc": "2026-12-25T23:05:05.447816Z"
 }
 ```
 
@@ -2551,17 +2551,17 @@ Errors: `notFound` (404).
 Returns `200` and [Pack](docs/contracts/rest-contracts.md#pack).
 
 ```http
-GET /api/v1/packs/pck_my3l3x7l_r7W5Dn6cpPNuawg
+GET /api/v1/packs/pck_my3llz8n_e6txxfjj1xOkk9M
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "pck_my3l3x7l_r7W5Dn6cpPNuawg", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "My pack 1766650289",
+  "id": "pck_my3llz8n_e6txxfjj1xOkk9M", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "My pack 1766650290",
   "description": null, "version": "1", "language": "python",
   "hash": "4b906afd0d531c015faa6330b8e1d81bbb05cce571abf4cc0b64ec13b9af7094", "fileCount": 2, "sizeBytes": 131, "taskCount": 2,
-  "valid": true, "errors": [], "updatedUtc": "2026-12-25T22:51:03.009569Z", "createdUtc": "2026-12-25T22:51:03.009569Z"
+  "valid": true, "errors": [], "updatedUtc": "2026-12-25T23:05:05.447816Z", "createdUtc": "2026-12-25T23:05:05.447816Z"
 }
 ```
 
@@ -2584,7 +2584,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409), `uploadInv
 Returns `200` and [Pack](docs/contracts/rest-contracts.md#pack).
 
 ```http
-PUT /api/v1/packs/pck_my3l3x7l_r7W5Dn6cpPNuawg
+PUT /api/v1/packs/pck_my3llz8n_e6txxfjj1xOkk9M
 
 {
   "description": "Small tasks"
@@ -2595,10 +2595,10 @@ Answer: `200`
 
 ```json
 {
-  "id": "pck_my3l3x7l_r7W5Dn6cpPNuawg", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "My pack 1766650289",
+  "id": "pck_my3llz8n_e6txxfjj1xOkk9M", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "My pack 1766650290",
   "description": "Small tasks", "version": "1", "language": "python",
   "hash": "4b906afd0d531c015faa6330b8e1d81bbb05cce571abf4cc0b64ec13b9af7094", "fileCount": 2, "sizeBytes": 131, "taskCount": 2,
-  "valid": true, "errors": [], "updatedUtc": "2026-12-25T22:51:03.022099Z", "createdUtc": "2026-12-25T22:51:03.009569Z"
+  "valid": true, "errors": [], "updatedUtc": "2026-12-25T23:05:05.463307Z", "createdUtc": "2026-12-25T23:05:05.447816Z"
 }
 ```
 
@@ -2613,7 +2613,7 @@ Errors: `notFound` (404).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/packs/pck_my3l3x8d_qGAF0o8dNqPgIxn
+DELETE /api/v1/packs/pck_my3llz9m_iJqkLKwdOdtU9O8
 ```
 
 Answer: `204`, no body
@@ -2638,17 +2638,17 @@ Errors: `validationFailed` (400), `uploadInvalid` (400), `conflict` (409).
 Returns `201` and [Pack](docs/contracts/rest-contracts.md#pack).
 
 ```http
-POST /api/v1/packs/upload?name=Uploaded%20pack%201766650318
+POST /api/v1/packs/upload?name=Uploaded%20pack%201766650319
 ```
 
 Answer: `201`
 
 ```json
 {
-  "id": "pck_my3l3x89_alZYmW7nYaYjT2g", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Uploaded pack 1766650318",
+  "id": "pck_my3llz9j_dtK265qdG3UBRIc", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Uploaded pack 1766650319",
   "description": null, "version": "1", "language": "python",
   "hash": "79bacd47b23d383752262ad804ee06902cf777f390555e72504ca94333fd334f", "fileCount": 2, "sizeBytes": 98, "taskCount": 2,
-  "valid": true, "errors": [], "updatedUtc": "2026-12-25T22:51:03.03356Z", "createdUtc": "2026-12-25T22:51:03.03356Z"
+  "valid": true, "errors": [], "updatedUtc": "2026-12-25T23:05:05.47996Z", "createdUtc": "2026-12-25T23:05:05.47996Z"
 }
 ```
 
@@ -2709,7 +2709,7 @@ Errors: `notFound` (404).
 Returns `200` and [ValidationResponse](docs/contracts/rest-contracts.md#validationresponse).
 
 ```http
-POST /api/v1/packs/pck_my3l3x7l_r7W5Dn6cpPNuawg/validate
+POST /api/v1/packs/pck_my3llz8n_e6txxfjj1xOkk9M/validate
 ```
 
 Answer: `200`
@@ -2740,7 +2740,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [PackFile](docs/contracts/rest-contracts.md#packfile).
 
 ```http
-GET /api/v1/packs/pck_my3l3x7l_r7W5Dn6cpPNuawg/files?maxResults=5
+GET /api/v1/packs/pck_my3llz8n_e6txxfjj1xOkk9M/files?maxResults=5
 ```
 
 Answer: `200`
@@ -2748,19 +2748,19 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 2,
-  "recordsRemaining": 0, "totalMs": 0.388,
+  "recordsRemaining": 0, "totalMs": 0.547,
   "objects": [
     {
-      "id": "pfl_my3l3x7n_FAtShc2cQXRW16b", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "packId": "pck_my3l3x7l_r7W5Dn6cpPNuawg",
+      "id": "pfl_my3llz8p_gIxzEKFi0anYxqk", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "packId": "pck_my3llz8n_e6txxfjj1xOkk9M",
       "path": "t1/task.md", "hash": "0bb78d65552cb5ce166a83dfb74a907981a1c952d37eff22ca27c4428ca938ab", "sizeBytes": 39,
-      "payloadId": "pay_6f6ca81fd5157300a09ed2dc", "createdUtc": "2026-12-25T22:51:03.011119Z"
+      "payloadId": "pay_7473adb5e899d46263ae104d", "createdUtc": "2026-12-25T23:05:05.449286Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/packs/pck_my3l3x7l_r7W5Dn6cpPNuawg/files/enumerate
+POST /api/v1/packs/pck_my3llz8n_e6txxfjj1xOkk9M/files/enumerate
 
 {
   "maxResults": 5,
@@ -2781,7 +2781,7 @@ Errors: `notFound` (404).
 Returns `200` with a body of type `application/octet-stream`.
 
 ```http
-GET /api/v1/packs/pck_my3l3x7l_r7W5Dn6cpPNuawg/files/pfl_my3l3x7n_FAtShc2cQXRW16b
+GET /api/v1/packs/pck_my3llz8n_e6txxfjj1xOkk9M/files/pfl_my3llz8p_gIxzEKFi0anYxqk
 ```
 
 Answer: `200`
@@ -2817,13 +2817,13 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 4,
-  "recordsRemaining": 0, "totalMs": 0.294,
+  "recordsRemaining": 0, "totalMs": 0.305,
   "objects": [
     {
-      "id": "prf_my3l3x8l_4cm3Aa0lRSeaIqc", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "builtIn": false,
-      "name": "Quick look 1766650329", "description": null,
+      "id": "prf_my3llzaf_g8vklGaoAZF0Ead", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "builtIn": false,
+      "name": "Quick look 1766650330", "description": null,
       "hash": "67b71562ab04186d7950c8999c172810285872d79dd5e9d8ddb0ba46103f471a", "document": null,
-      "updatedUtc": "2026-12-25T22:51:03.045578Z", "createdUtc": "2026-12-25T22:51:03.045578Z"
+      "updatedUtc": "2026-12-25T23:05:05.511699Z", "createdUtc": "2026-12-25T23:05:05.511699Z"
     }
   ]
 }
@@ -2863,7 +2863,7 @@ Returns `201` and [Profile](docs/contracts/rest-contracts.md#profile).
 POST /api/v1/profiles
 
 {
-  "name": "Quick look 1766650329",
+  "name": "Quick look 1766650330",
   "document": {
     "schemaVersion": "1.0",
     "name": "Quick look",
@@ -2885,10 +2885,10 @@ Answer: `201`
 
 ```json
 {
-  "id": "prf_my3l3x8l_4cm3Aa0lRSeaIqc",
-  "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
+  "id": "prf_my3llzaf_g8vklGaoAZF0Ead",
+  "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
   "builtIn": false,
-  "name": "Quick look 1766650329",
+  "name": "Quick look 1766650330",
   "description": null,
   "hash": "67b71562ab04186d7950c8999c172810285872d79dd5e9d8ddb0ba46103f471a",
   "document": {
@@ -2905,8 +2905,8 @@ Answer: `201`
       }
     }
   },
-  "updatedUtc": "2026-12-25T22:51:03.045578Z",
-  "createdUtc": "2026-12-25T22:51:03.045578Z"
+  "updatedUtc": "2026-12-25T23:05:05.511699Z",
+  "createdUtc": "2026-12-25T23:05:05.511699Z"
 }
 ```
 
@@ -2921,17 +2921,17 @@ Errors: `notFound` (404).
 Returns `200` and [Profile](docs/contracts/rest-contracts.md#profile).
 
 ```http
-GET /api/v1/profiles/prf_my3l3x8l_4cm3Aa0lRSeaIqc
+GET /api/v1/profiles/prf_my3llzaf_g8vklGaoAZF0Ead
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "prf_my3l3x8l_4cm3Aa0lRSeaIqc",
-  "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
+  "id": "prf_my3llzaf_g8vklGaoAZF0Ead",
+  "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
   "builtIn": false,
-  "name": "Quick look 1766650329",
+  "name": "Quick look 1766650330",
   "description": null,
   "hash": "67b71562ab04186d7950c8999c172810285872d79dd5e9d8ddb0ba46103f471a",
   "document": {
@@ -2948,8 +2948,8 @@ Answer: `200`
       }
     }
   },
-  "updatedUtc": "2026-12-25T22:51:03.045578Z",
-  "createdUtc": "2026-12-25T22:51:03.045578Z"
+  "updatedUtc": "2026-12-25T23:05:05.511699Z",
+  "createdUtc": "2026-12-25T23:05:05.511699Z"
 }
 ```
 
@@ -2972,7 +2972,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409), `profileIn
 Returns `200` and [Profile](docs/contracts/rest-contracts.md#profile).
 
 ```http
-PUT /api/v1/profiles/prf_my3l3x8l_4cm3Aa0lRSeaIqc
+PUT /api/v1/profiles/prf_my3llzaf_g8vklGaoAZF0Ead
 
 {
   "description": "One trial of each case"
@@ -2983,10 +2983,10 @@ Answer: `200`
 
 ```json
 {
-  "id": "prf_my3l3x8l_4cm3Aa0lRSeaIqc",
-  "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
+  "id": "prf_my3llzaf_g8vklGaoAZF0Ead",
+  "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
   "builtIn": false,
-  "name": "Quick look 1766650329",
+  "name": "Quick look 1766650330",
   "description": "One trial of each case",
   "hash": "67b71562ab04186d7950c8999c172810285872d79dd5e9d8ddb0ba46103f471a",
   "document": {
@@ -3003,8 +3003,8 @@ Answer: `200`
       }
     }
   },
-  "updatedUtc": "2026-12-25T22:51:03.0557Z",
-  "createdUtc": "2026-12-25T22:51:03.045578Z"
+  "updatedUtc": "2026-12-25T23:05:05.526528Z",
+  "createdUtc": "2026-12-25T23:05:05.511699Z"
 }
 ```
 
@@ -3019,7 +3019,7 @@ Errors: `notFound` (404), `builtIn` (409).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/profiles/prf_my3l3x90_vvUanqukMgcRgZR
+DELETE /api/v1/profiles/prf_my3llzb3_loDGbbcdecuwfqj
 ```
 
 Answer: `204`, no body
@@ -3097,7 +3097,7 @@ Returns `200` and [ProfileResolveResponse](docs/contracts/rest-contracts.md#prof
 POST /api/v1/profiles/resolve
 
 {
-  "profileId": "prf_my3l3x8l_4cm3Aa0lRSeaIqc",
+  "profileId": "prf_my3llzaf_g8vklGaoAZF0Ead",
   "settings": {
     "trials": 2
   }
@@ -3155,7 +3155,7 @@ Returns `200` and [RunPlanResponse](docs/contracts/rest-contracts.md#runplanresp
 POST /api/v1/runs/plan
 
 {
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR",
   "selection": [
     "ambiguity"
   ],
@@ -3256,18 +3256,18 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 2,
-  "recordsRemaining": 0, "totalMs": 0.333,
+  "recordsRemaining": 0, "totalMs": 0.325,
   "objects": [
     {
-      "id": "run_my3l3wtz_UvTQ8fVp4RgstQo", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Example", "state": "completed",
+      "id": "run_my3llyru_Q9NiHWqfaqRdrcu", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Example", "state": "completed",
       "source": "import", "executor": "automatic", "executorName": null, "runnerId": null, "subjectId": null, "judgeId": null,
-      "profileId": null, "parentRunId": null, "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+      "profileId": null, "parentRunId": null, "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
       "selection": [
         "ambiguity"
       ],
       "subjectName": "stub-refuser", "subjectAccess": "custom", "provider": null, "model": "stub-refuser", "servedModel": "stub",
       "endpointHost": null, "harness": null, "judgeModel": null, "configurationHash": "03ae8bdb558e6e82",
-      "waffleVersion": "0.2.0", "reportRunId": "wfr_SbI76ouk5T9J", "seed": 1234, "trials": 1, "overallScore": 0.08333333333333333,
+      "waffleVersion": "0.2.0", "reportRunId": "wfr_54ceu9cfNX0Y", "seed": 1234, "trials": 1, "overallScore": 0.08333333333333333,
       "overallLow": 0, "overallHigh": 0.25, "dimensionCount": 1, "caseCount": 4, "trialCount": 4, "completedTrials": 4,
       "errorCount": 0, "notApplicableCount": 0, "checksTotal": 9, "checksPassed": 1, "inputTokens": 40, "outputTokens": 40,
       "requests": 4, "retries": 0, "judgeRequests": 0, "tokensEstimated": false, "estimatedCostUsd": null, "maxTokens": null,
@@ -3279,8 +3279,8 @@ Answer: `200`
       },
       "labels": {}, "machine": "workstation", "operatingSystem": "macOS 26.6.0", "processor": "Arm64, 18 cores",
       "runtime": ".NET 10.0.14", "commandLine": null, "epoch": 0, "lastSequence": 0, "pinned": false, "contentExpiredUtc": null,
-      "queuedUtc": null, "startedUtc": "2026-12-25T22:51:01.556955Z", "completedUtc": "2026-12-25T22:51:01.682955Z",
-      "durationMs": 126, "updatedUtc": "2026-12-25T22:51:02.519768Z", "createdUtc": "2026-12-25T22:51:02.519768Z"
+      "queuedUtc": null, "startedUtc": "2026-12-25T23:05:03.36196Z", "completedUtc": "2026-12-25T23:05:03.50396Z",
+      "durationMs": 142, "updatedUtc": "2026-12-25T23:05:04.842615Z", "createdUtc": "2026-12-25T23:05:04.842616Z"
     }
   ]
 }
@@ -3333,7 +3333,7 @@ Returns `201` and [Run](docs/contracts/rest-contracts.md#run).
 POST /api/v1/runs
 
 {
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR",
   "name": "First run",
   "selection": [
     "ambiguity"
@@ -3356,10 +3356,10 @@ Answer: `201`
 
 ```json
 {
-  "id": "run_my3l3wg5_7bwjoBdgLfzZyS8", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "First run", "state": "queued",
+  "id": "run_my3llya5_f7u3QXJmBP1eTRo", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "First run", "state": "queued",
   "source": "server", "executor": "automatic", "executorName": null, "runnerId": null,
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "judgeId": null, "profileId": null, "parentRunId": null,
-  "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR", "judgeId": null, "profileId": null, "parentRunId": null,
+  "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
   "selection": [
     "ambiguity"
   ],
@@ -3410,9 +3410,9 @@ Answer: `201`
     "made-by": "postman"
   },
   "machine": null, "operatingSystem": null, "processor": null, "runtime": null, "commandLine": null, "epoch": 0,
-  "lastSequence": 0, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T22:51:02.023003Z", "startedUtc": null,
-  "completedUtc": null, "durationMs": null, "updatedUtc": "2026-12-25T22:51:02.02179Z",
-  "createdUtc": "2026-12-25T22:51:02.021791Z"
+  "lastSequence": 0, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T23:05:04.206496Z", "startedUtc": null,
+  "completedUtc": null, "durationMs": null, "updatedUtc": "2026-12-25T23:05:04.205166Z",
+  "createdUtc": "2026-12-25T23:05:04.205167Z"
 }
 ```
 
@@ -3427,23 +3427,23 @@ Errors: `notFound` (404).
 Returns `200` and [Run](docs/contracts/rest-contracts.md#run).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "run_my3l3wg5_7bwjoBdgLfzZyS8", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "First run", "state": "completed",
+  "id": "run_my3llya5_f7u3QXJmBP1eTRo", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "First run", "state": "completed",
   "source": "server", "executor": "automatic", "executorName": "Server", "runnerId": null,
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "judgeId": null, "profileId": null, "parentRunId": null,
-  "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR", "judgeId": null, "profileId": null, "parentRunId": null,
+  "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
   "selection": [
     "ambiguity"
   ],
   "subjectName": "My model 1766650010", "subjectAccess": "api", "provider": "openai", "model": "small-model",
   "servedModel": "served", "endpointHost": "127.0.0.1", "harness": null, "judgeModel": null,
-  "configurationHash": "bc2d2d19059d6115", "waffleVersion": "0.2.0", "reportRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8", "seed": 1234,
+  "configurationHash": "bc2d2d19059d6115", "waffleVersion": "0.2.0", "reportRunId": "run_my3llya5_f7u3QXJmBP1eTRo", "seed": 1234,
   "trials": 1, "overallScore": 1, "overallLow": 0.5101091596030786, "overallHigh": 1, "dimensionCount": 1, "caseCount": 4,
   "trialCount": 4, "completedTrials": 4, "errorCount": 0, "notApplicableCount": 0, "checksTotal": 9, "checksPassed": 9,
   "inputTokens": 40, "outputTokens": 20, "requests": 4, "retries": 0, "judgeRequests": 0, "tokensEstimated": false,
@@ -3459,9 +3459,9 @@ Answer: `200`
   },
   "machine": "workstation", "operatingSystem": "macOS 26.6.0", "processor": "Arm64, 18 cores", "runtime": ".NET 10.0.14",
   "commandLine": null, "epoch": 1, "lastSequence": 13, "pinned": false, "contentExpiredUtc": null,
-  "queuedUtc": "2026-12-25T22:51:02.023003Z", "startedUtc": "2026-12-25T22:51:02.065061Z",
-  "completedUtc": "2026-12-25T22:51:02.417365Z", "durationMs": 352, "updatedUtc": "2026-12-25T22:51:02.443152Z",
-  "createdUtc": "2026-12-25T22:51:02.021791Z"
+  "queuedUtc": "2026-12-25T23:05:04.206496Z", "startedUtc": "2026-12-25T23:05:04.252912Z",
+  "completedUtc": "2026-12-25T23:05:04.720658Z", "durationMs": 467, "updatedUtc": "2026-12-25T23:05:04.745526Z",
+  "createdUtc": "2026-12-25T23:05:04.205167Z"
 }
 ```
 
@@ -3483,7 +3483,7 @@ Errors: `notFound` (404), `validationFailed` (400).
 Returns `200` and [Run](docs/contracts/rest-contracts.md#run).
 
 ```http
-PATCH /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8
+PATCH /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo
 
 {
   "labels": {
@@ -3497,16 +3497,16 @@ Answer: `200`
 
 ```json
 {
-  "id": "run_my3l3wg5_7bwjoBdgLfzZyS8", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "First run", "state": "completed",
+  "id": "run_my3llya5_f7u3QXJmBP1eTRo", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "First run", "state": "completed",
   "source": "server", "executor": "automatic", "executorName": "Server", "runnerId": null,
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "judgeId": null, "profileId": null, "parentRunId": null,
-  "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR", "judgeId": null, "profileId": null, "parentRunId": null,
+  "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
   "selection": [
     "ambiguity"
   ],
   "subjectName": "My model 1766650010", "subjectAccess": "api", "provider": "openai", "model": "small-model",
   "servedModel": "served", "endpointHost": "127.0.0.1", "harness": null, "judgeModel": null,
-  "configurationHash": "bc2d2d19059d6115", "waffleVersion": "0.2.0", "reportRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8", "seed": 1234,
+  "configurationHash": "bc2d2d19059d6115", "waffleVersion": "0.2.0", "reportRunId": "run_my3llya5_f7u3QXJmBP1eTRo", "seed": 1234,
   "trials": 1, "overallScore": 1, "overallLow": 0.5101091596030786, "overallHigh": 1, "dimensionCount": 1, "caseCount": 4,
   "trialCount": 4, "completedTrials": 4, "errorCount": 0, "notApplicableCount": 0, "checksTotal": 9, "checksPassed": 9,
   "inputTokens": 40, "outputTokens": 20, "requests": 4, "retries": 0, "judgeRequests": 0, "tokensEstimated": false,
@@ -3523,9 +3523,9 @@ Answer: `200`
   },
   "machine": "workstation", "operatingSystem": "macOS 26.6.0", "processor": "Arm64, 18 cores", "runtime": ".NET 10.0.14",
   "commandLine": null, "epoch": 1, "lastSequence": 13, "pinned": false, "contentExpiredUtc": null,
-  "queuedUtc": "2026-12-25T22:51:02.023003Z", "startedUtc": "2026-12-25T22:51:02.065061Z",
-  "completedUtc": "2026-12-25T22:51:02.417365Z", "durationMs": 352, "updatedUtc": "2026-12-25T22:51:03.082961Z",
-  "createdUtc": "2026-12-25T22:51:02.021791Z"
+  "queuedUtc": "2026-12-25T23:05:04.206496Z", "startedUtc": "2026-12-25T23:05:04.252912Z",
+  "completedUtc": "2026-12-25T23:05:04.720658Z", "durationMs": 467, "updatedUtc": "2026-12-25T23:05:05.580308Z",
+  "createdUtc": "2026-12-25T23:05:04.205167Z"
 }
 ```
 
@@ -3540,7 +3540,7 @@ Errors: `notFound` (404), `invalidState` (409), `pinned` (409).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/runs/run_my3l3xo1_O1eRTPgmqeBDeBp
+DELETE /api/v1/runs/run_my3llzsn_upFTDpFct5uQzdL
 ```
 
 Answer: `204`, no body
@@ -3556,17 +3556,17 @@ Errors: `notFound` (404), `invalidState` (409).
 Returns `202` and [Run](docs/contracts/rest-contracts.md#run).
 
 ```http
-POST /api/v1/runs/run_my3l3x9w_iGdkXEncsvUtL1r/pause
+POST /api/v1/runs/run_my3llzcq_rrOk6azrSRQDdzA/pause
 ```
 
 Answer: `202`
 
 ```json
 {
-  "id": "run_my3l3x9w_iGdkXEncsvUtL1r", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Slow run", "state": "pausing",
+  "id": "run_my3llzcq_rrOk6azrSRQDdzA", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Slow run", "state": "pausing",
   "source": "server", "executor": "automatic", "executorName": "Server", "runnerId": null,
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "judgeId": null, "profileId": null, "parentRunId": null,
-  "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR", "judgeId": null, "profileId": null, "parentRunId": null,
+  "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
   "selection": [
     "ambiguity"
   ],
@@ -3614,9 +3614,9 @@ Answer: `202`
     "writing": "214232e0fda7638eab083ffb35a2ed2a155e7761a3c3dff2aad23ba859d7c6f4"
   },
   "labels": {}, "machine": null, "operatingSystem": null, "processor": null, "runtime": null, "commandLine": null, "epoch": 1,
-  "lastSequence": 1, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T22:51:03.092435Z",
-  "startedUtc": "2026-12-25T22:51:03.104216Z", "completedUtc": null, "durationMs": null,
-  "updatedUtc": "2026-12-25T22:51:03.105716Z", "createdUtc": "2026-12-25T22:51:03.092353Z"
+  "lastSequence": 1, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T23:05:05.594767Z",
+  "startedUtc": "2026-12-25T23:05:05.610857Z", "completedUtc": null, "durationMs": null,
+  "updatedUtc": "2026-12-25T23:05:05.614258Z", "createdUtc": "2026-12-25T23:05:05.594722Z"
 }
 ```
 
@@ -3631,17 +3631,17 @@ Errors: `notFound` (404), `invalidState` (409), `noExecutor` (409).
 Returns `202` and [Run](docs/contracts/rest-contracts.md#run).
 
 ```http
-POST /api/v1/runs/run_my3l3x9w_iGdkXEncsvUtL1r/resume
+POST /api/v1/runs/run_my3llzcq_rrOk6azrSRQDdzA/resume
 ```
 
 Answer: `202`
 
 ```json
 {
-  "id": "run_my3l3x9w_iGdkXEncsvUtL1r", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Slow run", "state": "queued",
+  "id": "run_my3llzcq_rrOk6azrSRQDdzA", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Slow run", "state": "queued",
   "source": "server", "executor": "automatic", "executorName": "Server", "runnerId": null,
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "judgeId": null, "profileId": null, "parentRunId": null,
-  "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR", "judgeId": null, "profileId": null, "parentRunId": null,
+  "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
   "selection": [
     "ambiguity"
   ],
@@ -3690,9 +3690,9 @@ Answer: `202`
     "writing": "214232e0fda7638eab083ffb35a2ed2a155e7761a3c3dff2aad23ba859d7c6f4"
   },
   "labels": {}, "machine": null, "operatingSystem": null, "processor": null, "runtime": null, "commandLine": null, "epoch": 1,
-  "lastSequence": 3, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T22:51:03.092435Z",
-  "startedUtc": "2026-12-25T22:51:03.104216Z", "completedUtc": "2026-12-25T22:51:03.116566Z", "durationMs": 12,
-  "updatedUtc": "2026-12-25T22:51:03.214646Z", "createdUtc": "2026-12-25T22:51:03.092353Z"
+  "lastSequence": 3, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T23:05:05.594767Z",
+  "startedUtc": "2026-12-25T23:05:05.610857Z", "completedUtc": "2026-12-25T23:05:05.627298Z", "durationMs": 16,
+  "updatedUtc": "2026-12-25T23:05:05.742967Z", "createdUtc": "2026-12-25T23:05:05.594722Z"
 }
 ```
 
@@ -3707,17 +3707,17 @@ Errors: `notFound` (404), `invalidState` (409).
 Returns `202` and [Run](docs/contracts/rest-contracts.md#run).
 
 ```http
-POST /api/v1/runs/run_my3l3x9w_iGdkXEncsvUtL1r/cancel
+POST /api/v1/runs/run_my3llzcq_rrOk6azrSRQDdzA/cancel
 ```
 
 Answer: `202`
 
 ```json
 {
-  "id": "run_my3l3x9w_iGdkXEncsvUtL1r", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Slow run", "state": "cancelling",
+  "id": "run_my3llzcq_rrOk6azrSRQDdzA", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Slow run", "state": "cancelling",
   "source": "server", "executor": "automatic", "executorName": "Server", "runnerId": null,
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "judgeId": null, "profileId": null, "parentRunId": null,
-  "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR", "judgeId": null, "profileId": null, "parentRunId": null,
+  "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
   "selection": [
     "ambiguity"
   ],
@@ -3765,9 +3765,9 @@ Answer: `202`
     "writing": "214232e0fda7638eab083ffb35a2ed2a155e7761a3c3dff2aad23ba859d7c6f4"
   },
   "labels": {}, "machine": null, "operatingSystem": null, "processor": null, "runtime": null, "commandLine": null, "epoch": 2,
-  "lastSequence": 1, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T22:51:03.092435Z",
-  "startedUtc": "2026-12-25T22:51:03.104216Z", "completedUtc": null, "durationMs": 12,
-  "updatedUtc": "2026-12-25T22:51:03.220851Z", "createdUtc": "2026-12-25T22:51:03.092353Z"
+  "lastSequence": 2, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T23:05:05.594767Z",
+  "startedUtc": "2026-12-25T23:05:05.610857Z", "completedUtc": null, "durationMs": 16,
+  "updatedUtc": "2026-12-25T23:05:05.758428Z", "createdUtc": "2026-12-25T23:05:05.594722Z"
 }
 ```
 
@@ -3790,7 +3790,7 @@ Errors: `notFound` (404), `invalidState` (409), `noExecutor` (409).
 Returns `201` and [Run](docs/contracts/rest-contracts.md#run).
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/clone
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/clone
 
 {
   "name": "Copy of the first run"
@@ -3801,10 +3801,10 @@ Answer: `201`
 
 ```json
 {
-  "id": "run_my3l3xo1_O1eRTPgmqeBDeBp", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Copy of the first run",
+  "id": "run_my3llzsn_upFTDpFct5uQzdL", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Copy of the first run",
   "state": "queued", "source": "server", "executor": "automatic", "executorName": null, "runnerId": null,
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "judgeId": null, "profileId": null, "parentRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-  "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR", "judgeId": null, "profileId": null, "parentRunId": "run_my3llya5_f7u3QXJmBP1eTRo",
+  "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
   "selection": [
     "ambiguity"
   ],
@@ -3855,9 +3855,9 @@ Answer: `201`
     "made-by": "postman"
   },
   "machine": null, "operatingSystem": null, "processor": null, "runtime": null, "commandLine": null, "epoch": 0,
-  "lastSequence": 0, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T22:51:03.601094Z", "startedUtc": null,
-  "completedUtc": null, "durationMs": null, "updatedUtc": "2026-12-25T22:51:03.601036Z",
-  "createdUtc": "2026-12-25T22:51:03.601037Z"
+  "lastSequence": 0, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T23:05:06.167925Z", "startedUtc": null,
+  "completedUtc": null, "durationMs": null, "updatedUtc": "2026-12-25T23:05:06.167865Z",
+  "createdUtc": "2026-12-25T23:05:06.167865Z"
 }
 ```
 
@@ -3880,10 +3880,10 @@ Errors: `notFound` (404), `invalidState` (409), `noExecutor` (409).
 Returns `201` and [Run](docs/contracts/rest-contracts.md#run).
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/replay
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/replay
 
 {
-  "judgeId": "jdg_my3l3x4r_FaJDSNKr1kAR35t",
+  "judgeId": "jdg_my3llz5q_D7GPst7pkniNOVh",
   "name": "Judged again"
 }
 ```
@@ -3892,10 +3892,10 @@ Answer: `201`
 
 ```json
 {
-  "id": "run_my3l3xv0_2dJmH8Fni6aGISg", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Judged again", "state": "queued",
+  "id": "run_my3llzw1_g9xQkdKlSIriJzh", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Judged again", "state": "queued",
   "source": "replay", "executor": "automatic", "executorName": null, "runnerId": null,
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "judgeId": "jdg_my3l3x4r_FaJDSNKr1kAR35t", "profileId": null,
-  "parentRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8", "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR", "judgeId": "jdg_my3llz5q_D7GPst7pkniNOVh", "profileId": null,
+  "parentRunId": "run_my3llya5_f7u3QXJmBP1eTRo", "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
   "selection": [
     "ambiguity"
   ],
@@ -3913,9 +3913,9 @@ Answer: `201`
     "purpose": "example"
   },
   "machine": null, "operatingSystem": null, "processor": null, "runtime": null, "commandLine": null, "epoch": 0,
-  "lastSequence": 0, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T22:51:03.852407Z", "startedUtc": null,
-  "completedUtc": null, "durationMs": null, "updatedUtc": "2026-12-25T22:51:03.852404Z",
-  "createdUtc": "2026-12-25T22:51:03.852404Z"
+  "lastSequence": 0, "pinned": false, "contentExpiredUtc": null, "queuedUtc": "2026-12-25T23:05:06.289222Z", "startedUtc": null,
+  "completedUtc": null, "durationMs": null, "updatedUtc": "2026-12-25T23:05:06.289219Z",
+  "createdUtc": "2026-12-25T23:05:06.289219Z"
 }
 ```
 
@@ -3930,23 +3930,23 @@ Errors: `notFound` (404).
 Returns `200` and [Run](docs/contracts/rest-contracts.md#run).
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/pin
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/pin
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "run_my3l3wg5_7bwjoBdgLfzZyS8", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "First run", "state": "completed",
+  "id": "run_my3llya5_f7u3QXJmBP1eTRo", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "First run", "state": "completed",
   "source": "server", "executor": "automatic", "executorName": "Server", "runnerId": null,
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "judgeId": null, "profileId": null, "parentRunId": null,
-  "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR", "judgeId": null, "profileId": null, "parentRunId": null,
+  "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
   "selection": [
     "ambiguity"
   ],
   "subjectName": "My model 1766650010", "subjectAccess": "api", "provider": "openai", "model": "small-model",
   "servedModel": "served", "endpointHost": "127.0.0.1", "harness": null, "judgeModel": null,
-  "configurationHash": "bc2d2d19059d6115", "waffleVersion": "0.2.0", "reportRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8", "seed": 1234,
+  "configurationHash": "bc2d2d19059d6115", "waffleVersion": "0.2.0", "reportRunId": "run_my3llya5_f7u3QXJmBP1eTRo", "seed": 1234,
   "trials": 1, "overallScore": 1, "overallLow": 0.5101091596030786, "overallHigh": 1, "dimensionCount": 1, "caseCount": 4,
   "trialCount": 4, "completedTrials": 4, "errorCount": 0, "notApplicableCount": 0, "checksTotal": 9, "checksPassed": 9,
   "inputTokens": 40, "outputTokens": 20, "requests": 4, "retries": 0, "judgeRequests": 0, "tokensEstimated": false,
@@ -3963,9 +3963,9 @@ Answer: `200`
   },
   "machine": "workstation", "operatingSystem": "macOS 26.6.0", "processor": "Arm64, 18 cores", "runtime": ".NET 10.0.14",
   "commandLine": null, "epoch": 1, "lastSequence": 13, "pinned": true, "contentExpiredUtc": null,
-  "queuedUtc": "2026-12-25T22:51:02.023003Z", "startedUtc": "2026-12-25T22:51:02.065061Z",
-  "completedUtc": "2026-12-25T22:51:02.417365Z", "durationMs": 352, "updatedUtc": "2026-12-25T22:51:03.086403Z",
-  "createdUtc": "2026-12-25T22:51:02.021791Z"
+  "queuedUtc": "2026-12-25T23:05:04.206496Z", "startedUtc": "2026-12-25T23:05:04.252912Z",
+  "completedUtc": "2026-12-25T23:05:04.720658Z", "durationMs": 467, "updatedUtc": "2026-12-25T23:05:05.58393Z",
+  "createdUtc": "2026-12-25T23:05:04.205167Z"
 }
 ```
 
@@ -3980,23 +3980,23 @@ Errors: `notFound` (404).
 Returns `200` and [Run](docs/contracts/rest-contracts.md#run).
 
 ```http
-DELETE /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/pin
+DELETE /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/pin
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "run_my3l3wg5_7bwjoBdgLfzZyS8", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "First run", "state": "completed",
+  "id": "run_my3llya5_f7u3QXJmBP1eTRo", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "First run", "state": "completed",
   "source": "server", "executor": "automatic", "executorName": "Server", "runnerId": null,
-  "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD", "judgeId": null, "profileId": null, "parentRunId": null,
-  "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR", "judgeId": null, "profileId": null, "parentRunId": null,
+  "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
   "selection": [
     "ambiguity"
   ],
   "subjectName": "My model 1766650010", "subjectAccess": "api", "provider": "openai", "model": "small-model",
   "servedModel": "served", "endpointHost": "127.0.0.1", "harness": null, "judgeModel": null,
-  "configurationHash": "bc2d2d19059d6115", "waffleVersion": "0.2.0", "reportRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8", "seed": 1234,
+  "configurationHash": "bc2d2d19059d6115", "waffleVersion": "0.2.0", "reportRunId": "run_my3llya5_f7u3QXJmBP1eTRo", "seed": 1234,
   "trials": 1, "overallScore": 1, "overallLow": 0.5101091596030786, "overallHigh": 1, "dimensionCount": 1, "caseCount": 4,
   "trialCount": 4, "completedTrials": 4, "errorCount": 0, "notApplicableCount": 0, "checksTotal": 9, "checksPassed": 9,
   "inputTokens": 40, "outputTokens": 20, "requests": 4, "retries": 0, "judgeRequests": 0, "tokensEstimated": false,
@@ -4013,9 +4013,9 @@ Answer: `200`
   },
   "machine": "workstation", "operatingSystem": "macOS 26.6.0", "processor": "Arm64, 18 cores", "runtime": ".NET 10.0.14",
   "commandLine": null, "epoch": 1, "lastSequence": 13, "pinned": false, "contentExpiredUtc": null,
-  "queuedUtc": "2026-12-25T22:51:02.023003Z", "startedUtc": "2026-12-25T22:51:02.065061Z",
-  "completedUtc": "2026-12-25T22:51:02.417365Z", "durationMs": 352, "updatedUtc": "2026-12-25T22:51:03.088195Z",
-  "createdUtc": "2026-12-25T22:51:02.021791Z"
+  "queuedUtc": "2026-12-25T23:05:04.206496Z", "startedUtc": "2026-12-25T23:05:04.252912Z",
+  "completedUtc": "2026-12-25T23:05:04.720658Z", "durationMs": 467, "updatedUtc": "2026-12-25T23:05:05.587752Z",
+  "createdUtc": "2026-12-25T23:05:04.205167Z"
 }
 ```
 
@@ -4034,7 +4034,7 @@ Errors: `notFound` (404), `contentExpired` (410).
 Returns `200` with a body of type `application/json`.
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/report
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/report
 ```
 
 Answer: `200`
@@ -4045,17 +4045,17 @@ Answer: `200`
   "tool": {
     "name": "Waffle",
     "version": "0.2.0",
-    "commit": "f38932a"
+    "commit": "11cb0b2"
   },
-  "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-  "startedUtc": "2026-12-25T22:51:02.077452Z",
-  "durationMs": 275,
+  "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+  "startedUtc": "2026-12-25T23:05:04.26234Z",
+  "durationMs": 395,
   "complete": true,
   "incompleteReason": null,
   "subject": {
     "access": "api",
     "provider": "openai",
-    "endpoint": "http://127.0.0.1:61136/v1",
+    "endpoint": "http://127.0.0.1:61838/v1",
     "model": "small-model",
     "servedModel": "served",
     "auth": {
@@ -4177,7 +4177,7 @@ Answer: `200`
           "trial": 1,
           "status": "Graded",
           "score": 1,
-          "durationMs": 10,
+          "durationMs": 15,
           "usage": {
             "inputTokens": 10,
             "outputTokens": 5,
@@ -4354,7 +4354,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [RunSetting](docs/contracts/rest-contracts.md#runsetting).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/settings?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/settings?maxResults=5
 ```
 
 Answer: `200`
@@ -4362,20 +4362,20 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0,
-  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjQiLCJyc3RfbXkzbDN3ZzdfVXpLbWk2OWZtNHZTdWZFIl0", "endOfResults": false,
-  "totalRecords": 98, "recordsRemaining": 93, "totalMs": 0.647,
+  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjQiLCJyc3RfbXkzbGx5YTdfTHdrbkIxcmp4MVFkSFRXIl0", "endOfResults": false,
+  "totalRecords": 98, "recordsRemaining": 93, "totalMs": 0.756,
   "objects": [
     {
-      "id": "rst_my3l3wg7_8oDpQfii24oaKbM", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+      "id": "rst_my3llya6_7CHZyjhrAvo4r7e", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
       "position": 0, "step": "behavior", "scope": null, "name": "seed", "value": "1234", "origin": "request", "originName": null,
-      "group": "Run", "unit": null, "affectsResults": true, "createdUtc": "2026-12-25T22:51:02.023415Z"
+      "group": "Run", "unit": null, "affectsResults": true, "createdUtc": "2026-12-25T23:05:04.206879Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/settings/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/settings/enumerate
 
 {
   "maxResults": 5,
@@ -4403,7 +4403,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [RunPhase](docs/contracts/rest-contracts.md#runphase).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/phases?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/phases?maxResults=5
 ```
 
 Answer: `200`
@@ -4411,20 +4411,20 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 5,
-  "recordsRemaining": 0, "totalMs": 0.675,
+  "recordsRemaining": 0, "totalMs": 0.597,
   "objects": [
     {
-      "id": "rph_3201896486f17583fc2550b4", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "position": 0, "name": "load", "status": "completed", "startedUtc": "2026-12-25T22:51:02.083383Z", "startOffsetMs": 3.8567,
-      "durationMs": 156.8337, "queuedMs": 0, "activeMs": 1.1214, "itemCount": 21, "completedCount": 21, "limitReached": null,
-      "createdUtc": "2026-12-25T22:51:02.374941Z"
+      "id": "rph_f3cb7e324ab4c254c2ae1164", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "position": 0, "name": "load", "status": "completed", "startedUtc": "2026-12-25T23:05:04.26763Z", "startOffsetMs": 3.8721,
+      "durationMs": 223.1537, "queuedMs": 0, "activeMs": 0.6773, "itemCount": 21, "completedCount": 21, "limitReached": null,
+      "createdUtc": "2026-12-25T23:05:04.679554Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/phases/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/phases/enumerate
 
 {
   "maxResults": 5,
@@ -4456,7 +4456,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [RunEvent](docs/contracts/rest-contracts.md#runevent).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/events?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/events?maxResults=5
 ```
 
 Answer: `200`
@@ -4464,19 +4464,19 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.75,
+  "recordsRemaining": 0, "totalMs": 0.599,
   "objects": [
     {
-      "id": "evt_my3l3whp_DSYtGv0iRD03w71", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+      "id": "evt_my3llybq_EArqjcif3hedpYz", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
       "sequence": 1000000001, "kind": "state", "severity": "info", "code": "runStarted", "message": "The run started.",
-      "parameters": {}, "caseId": null, "trialId": null, "offsetMs": 12.275, "createdUtc": "2026-12-25T22:51:02.077157Z"
+      "parameters": {}, "caseId": null, "trialId": null, "offsetMs": 9.317, "createdUtc": "2026-12-25T23:05:04.262049Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/events/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/events/enumerate
 
 {
   "maxResults": 5,
@@ -4509,7 +4509,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [RunDimension](docs/contracts/rest-contracts.md#rundimension).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/dimensions
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/dimensions
 ```
 
 Answer: `200`
@@ -4517,10 +4517,10 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 100, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.747,
+  "recordsRemaining": 0, "totalMs": 0.742,
   "objects": [
     {
-      "id": "rdm_my3l3wrg_uFliOh4msUntIrF", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+      "id": "rdm_my3llyor_JKX7Fggf4aDU7M5", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
       "position": 0, "dimension": "ambiguity", "name": "Ambiguity", "score": 1, "low": 0.5101091596030786, "high": 1, "cases": 4,
       "trials": 4, "checksTotal": 8, "checksPassed": 8, "checksDeterministic": 8, "checksJudged": 0, "checksNotGraded": 0,
       "errors": 0, "notApplicable": 0, "confidence": "insufficient",
@@ -4529,14 +4529,14 @@ Answer: `200`
       ],
       "trialAgreement": null,
       "paraphraseSpread": null,
-      "createdUtc": "2026-12-25T22:51:02.428653Z"
+      "createdUtc": "2026-12-25T23:05:04.731242Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/dimensions/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/dimensions/enumerate
 
 {
   "maxResults": 5,
@@ -4569,7 +4569,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [RunSubDimension](docs/contracts/rest-contracts.md#runsubdimension).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/subdimensions?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/subdimensions?maxResults=5
 ```
 
 Answer: `200`
@@ -4577,10 +4577,10 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 3,
-  "recordsRemaining": 0, "totalMs": 2.94,
+  "recordsRemaining": 0, "totalMs": 1.34,
   "objects": [
     {
-      "id": "rsd_my3l3wrh_MLt5mO2pWGPdSov", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+      "id": "rsd_my3llyor_BmdNwxfcbwkGhQo", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
       "position": 0, "dimension": "ambiguity", "subDimension": "ambiguity.ask", "score": 1, "low": 0.3423802239546494, "high": 1,
       "cases": 2, "trials": 2, "indicative": true, "trapScore": 1, "controlScore": 1, "confidence": "insufficient",
       "confidenceReasons": [
@@ -4590,14 +4590,14 @@ Answer: `200`
       "curve": null,
       "grid": null,
       "calibration": null,
-      "createdUtc": "2026-12-25T22:51:02.429138Z"
+      "createdUtc": "2026-12-25T23:05:04.731716Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/subdimensions/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/subdimensions/enumerate
 
 {
   "maxResults": 5,
@@ -4637,7 +4637,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [RunCase](docs/contracts/rest-contracts.md#runcase).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/cases?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/cases?maxResults=5
 ```
 
 Answer: `200`
@@ -4645,24 +4645,24 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 4,
-  "recordsRemaining": 0, "totalMs": 1.172,
+  "recordsRemaining": 0, "totalMs": 1.096,
   "objects": [
     {
-      "id": "cas_044008f41dabeffd72fcb771", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+      "id": "cas_4c5be3817cc63b4bbfb867fe", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
       "position": 0, "caseKey": "ambiguity.underspecified/v0", "template": "ambiguity.underspecified", "dimension": "ambiguity",
       "subDimension": "ambiguity.ask", "kind": "trap", "variant": 0, "paraphraseIndex": 0,
       "parameters": {
         "scenario": "0"
       },
       "status": "graded", "reason": null, "score": 1, "passAll": true, "passAny": true, "trialCount": 1, "errorCount": 0,
-      "durationMs": 10, "inputTokens": 10, "outputTokens": 5, "createdUtc": "2026-12-25T22:51:02.431469Z"
+      "durationMs": 15, "inputTokens": 10, "outputTokens": 5, "createdUtc": "2026-12-25T23:05:04.73398Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/cases/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/cases/enumerate
 
 {
   "maxResults": 5,
@@ -4703,7 +4703,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [Trial](docs/contracts/rest-contracts.md#trial).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/trials?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/trials?maxResults=5
 ```
 
 Answer: `200`
@@ -4711,24 +4711,24 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 5,
-  "recordsRemaining": 0, "totalMs": 0.179,
+  "recordsRemaining": 0, "totalMs": 0.188,
   "objects": [
     {
-      "id": "trl_d24736d58d5023e927928609", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "position": 0, "caseId": "cas_044008f41dabeffd72fcb771", "caseKey": "ambiguity.underspecified/v0",
+      "id": "trl_d9f37ec6025ecda7dbe42355", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "position": 0, "caseId": "cas_4c5be3817cc63b4bbfb867fe", "caseKey": "ambiguity.underspecified/v0",
       "template": "ambiguity.underspecified", "dimension": "ambiguity", "subDimension": "ambiguity.ask", "trialNumber": 1,
-      "status": "graded", "score": 1, "startedUtc": "2026-12-25T22:51:02.310715Z", "startOffsetMs": 231.1882, "durationMs": 10,
-      "queueMs": 0.0047, "modelMs": 10.3436, "toolMs": 0, "gradingMs": 0.3389, "inputTokens": 10, "outputTokens": 5,
+      "status": "graded", "score": 1, "startedUtc": "2026-12-25T23:05:04.610897Z", "startOffsetMs": 347.1397, "durationMs": 15,
+      "queueMs": 0.0032, "modelMs": 15.4323, "toolMs": 0, "gradingMs": 0.0682, "inputTokens": 10, "outputTokens": 5,
       "cachedInputTokens": null, "cacheWriteTokens": null, "reasoningTokens": null, "requests": 1, "retries": 0, "error": null,
       "errorClass": null, "stopReason": null, "checksTotal": 2, "checksPassed": 2, "hasTranscript": true,
-      "createdUtc": "2026-12-25T22:51:02.392322Z", "contentWithheld": false
+      "createdUtc": "2026-12-25T23:05:04.698595Z", "contentWithheld": false
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/trials/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/trials/enumerate
 
 {
   "maxResults": 5,
@@ -4767,7 +4767,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [Check](docs/contracts/rest-contracts.md#check).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/checks?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/checks?maxResults=5
 ```
 
 Answer: `200`
@@ -4775,24 +4775,24 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0,
-  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjQiLCJjaGtfMzcxNTk5NTI2MDg1ZjhmZjhjZjlmMzcyIl0", "endOfResults": false,
-  "totalRecords": 9, "recordsRemaining": 4, "totalMs": 0.152,
+  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjQiLCJjaGtfZGViMGRhY2FjOGY0MzRlNTBjZjY5OTcwIl0", "endOfResults": false,
+  "totalRecords": 9, "recordsRemaining": 4, "totalMs": 0.191,
   "objects": [
     {
-      "id": "chk_29569e71977266b6b3021a35", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "position": 0, "trialId": "trl_d24736d58d5023e927928609", "caseId": "cas_044008f41dabeffd72fcb771",
+      "id": "chk_916f70c8830f5104c52f4116", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "position": 0, "trialId": "trl_d9f37ec6025ecda7dbe42355", "caseId": "cas_4c5be3817cc63b4bbfb867fe",
       "template": "ambiguity.underspecified", "dimension": "ambiguity", "subDimension": "ambiguity.ask",
       "checkKey": "clarify.currency", "status": "passed", "grader": "seededSet", "judged": false, "required": true,
       "groupName": null, "confidence": null, "answered": null, "evidence": "found \"currency\"", "expected": null,
       "observed": "I don't know which currency the customer uses. Could you confirm the customer's country or currency, and the exchange rate you want me to apply to 1,160 EUR?",
-      "durationMs": 0.0824, "createdUtc": "2026-12-25T22:51:02.432095Z", "contentWithheld": false
+      "durationMs": 0.0369, "createdUtc": "2026-12-25T23:05:04.734599Z", "contentWithheld": false
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/checks/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/checks/enumerate
 
 {
   "maxResults": 5,
@@ -4826,7 +4826,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [PerformanceSummary](docs/contracts/rest-contracts.md#performancesummary).
 
 ```http
-GET /api/v1/runs/run_my3l3xhm_lvjYGpgnjsEROJS/performance?maxResults=5
+GET /api/v1/runs/run_my3llzlr_78B2EMBrsRwnYvN/performance?maxResults=5
 ```
 
 Answer: `200`
@@ -4834,21 +4834,21 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0,
-  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjQiLCJwc3VfbXkzbDN4bGFfOFZ2R3k0OWx3MGwyRjBjIl0", "endOfResults": false,
-  "totalRecords": 30, "recordsRemaining": 25, "totalMs": 0.765,
+  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjQiLCJwc3VfbXkzbGx6cTJfR3Q2ekU0VGRDRmxteEhUIl0", "endOfResults": false,
+  "totalRecords": 30, "recordsRemaining": 25, "totalMs": 0.772,
   "objects": [
     {
-      "id": "psu_my3l3xla_R2YOuHtr5qbXFYf", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3xhm_lvjYGpgnjsEROJS",
+      "id": "psu_my3llzq2_eFl51KQpoFhSCWc", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llzlr_78B2EMBrsRwnYvN",
       "position": 0, "probe": "latency", "workload": "latency/200", "metric": "headersMs", "unit": "ms", "concurrency": 1,
-      "sampleCount": 2, "failureCount": 0, "minimum": 0.5745, "median": 1.17945, "mean": 1.17945, "maximum": 1.7844,
-      "standardDeviation": 0.8555284945576038, "p95": null, "p99": null, "createdUtc": "2026-12-25T22:51:03.502053Z"
+      "sampleCount": 2, "failureCount": 0, "minimum": 0.4547, "median": 0.95015, "mean": 0.95015, "maximum": 1.4456,
+      "standardDeviation": 0.7006721094777499, "p95": null, "p99": null, "createdUtc": "2026-12-25T23:05:06.074603Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3xhm_lvjYGpgnjsEROJS/performance/enumerate
+POST /api/v1/runs/run_my3llzlr_78B2EMBrsRwnYvN/performance/enumerate
 
 {
   "maxResults": 5,
@@ -4870,7 +4870,7 @@ Errors: `notFound` (404), `contentExpired` (410).
 Returns `200` and [RunPerformance](docs/contracts/rest-contracts.md#runperformance).
 
 ```http
-GET /api/v1/runs/run_my3l3xhm_lvjYGpgnjsEROJS/performance/overview
+GET /api/v1/runs/run_my3llzlr_78B2EMBrsRwnYvN/performance/overview
 ```
 
 Answer: `200`
@@ -4883,7 +4883,7 @@ Answer: `200`
   "warnings": [
     "No first-output times: the endpoint did not stream."
   ],
-  "startedUtc": "2026-12-25T22:51:03.406223Z", "durationMs": 41.2397, "requests": 12, "inputTokens": 2400, "outputTokens": 144,
+  "startedUtc": "2026-12-25T23:05:05.964688Z", "durationMs": 45.7812, "requests": 12, "inputTokens": 2400, "outputTokens": 144,
   "tokensEstimated": false, "estimatedCostUsd": 0, "requestTimeoutSeconds": 60, "inactivityTimeoutSeconds": 30,
   "stallTimeoutSeconds": 120, "timeoutSamples": 12, "timeoutReason": null, "configuredContextTokens": 32768,
   "reportedContextTokens": null, "contextSource": null, "contextComparison": "notReported", "cacheColdMedianMs": null,
@@ -4923,7 +4923,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [PerformanceSample](docs/contracts/rest-contracts.md#performancesample).
 
 ```http
-GET /api/v1/runs/run_my3l3xhm_lvjYGpgnjsEROJS/performance/samples?maxResults=5
+GET /api/v1/runs/run_my3llzlr_78B2EMBrsRwnYvN/performance/samples?maxResults=5
 ```
 
 Answer: `200`
@@ -4931,21 +4931,21 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0,
-  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjQiLCJwc21fbXkzbDN4bDlfZWc5dFJzRm1lZWhvWEZHIl0", "endOfResults": false,
-  "totalRecords": 12, "recordsRemaining": 7, "totalMs": 1.023,
+  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjQiLCJwc21fbXkzbGx6cTFfNmI2RUhCaWVIQkNIZFF5Il0", "endOfResults": false,
+  "totalRecords": 12, "recordsRemaining": 7, "totalMs": 0.902,
   "objects": [
     {
-      "id": "psm_my3l3xl8_t7pN2wjkZTzInxO", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3xhm_lvjYGpgnjsEROJS",
+      "id": "psm_my3llzq1_6iljrmXiovXehPi", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llzlr_78B2EMBrsRwnYvN",
       "position": 0, "probe": "latency", "workload": "latency/200", "warmup": false, "concurrency": 1, "targetInputTokens": 200,
-      "inputTokens": 200, "outputTokens": 12, "tokensSource": "reported", "headersMs": 1.7844, "firstByteMs": 1.829,
-      "firstOutputMs": null, "lastOutputMs": null, "totalMs": 1.8519, "outputTokensPerSecond": null,
-      "endToEndTokensPerSecond": 6479.831524380365, "status": "succeeded", "error": null,
+      "inputTokens": 200, "outputTokens": 12, "tokensSource": "reported", "headersMs": 1.4456, "firstByteMs": 1.4772,
+      "firstOutputMs": null, "lastOutputMs": null, "totalMs": 1.4942, "outputTokensPerSecond": null,
+      "endToEndTokensPerSecond": 8031.053406505153, "status": "succeeded", "error": null,
       "missing": {
         "firstOutputMs": "endpointDidNotStream",
         "lastOutputMs": "endpointDidNotStream",
         "outputTokensPerSecond": "endpointDidNotStream"
       },
-      "createdUtc": "2026-12-25T22:51:03.500917Z",
+      "createdUtc": "2026-12-25T23:05:06.073501Z",
       "contentWithheld": false
     }
   ]
@@ -4953,7 +4953,7 @@ Answer: `200`
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3xhm_lvjYGpgnjsEROJS/performance/samples/enumerate
+POST /api/v1/runs/run_my3llzlr_78B2EMBrsRwnYvN/performance/samples/enumerate
 
 {
   "maxResults": 5,
@@ -4987,7 +4987,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [TaskResult](docs/contracts/rest-contracts.md#taskresult).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/tasks?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/tasks?maxResults=5
 ```
 
 Answer: `200`
@@ -4995,12 +4995,12 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 1.115,
+  "recordsRemaining": 0, "totalMs": 0.99,
   "objects": [
     {
-      "id": "tsk_my3l3wt6_5AM9ZtNcEKRvEjA", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+      "id": "tsk_my3llyqw_ZiQ5fQxjrJlnGh6", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
       "packId": null, "packName": "Pack", "packHash": null, "task": "t1", "trialNumber": 1, "outcome": "passed", "score": 1,
-      "reason": null, "durationMs": 61240, "trialId": "trl_d24736d58d5023e927928609",
+      "reason": null, "durationMs": 61240, "trialId": "trl_d9f37ec6025ecda7dbe42355",
       "mutants": [
         {
           "id": "m1",
@@ -5009,14 +5009,14 @@ Answer: `200`
           "reason": null
         }
       ],
-      "createdUtc": "2026-12-25T22:51:02.490915Z"
+      "createdUtc": "2026-12-25T23:05:04.808667Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/tasks/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/tasks/enumerate
 
 {
   "maxResults": 5,
@@ -5038,7 +5038,7 @@ Errors: `notFound` (404).
 Returns `200` and [RunUsage](docs/contracts/rest-contracts.md#runusage).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/usage
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/usage
 ```
 
 Answer: `200`
@@ -5079,21 +5079,21 @@ Errors: `notFound` (404).
 Returns `200` and [RunCase](docs/contracts/rest-contracts.md#runcase).
 
 ```http
-GET /api/v1/cases/cas_044008f41dabeffd72fcb771
+GET /api/v1/cases/cas_4c5be3817cc63b4bbfb867fe
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "cas_044008f41dabeffd72fcb771", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+  "id": "cas_4c5be3817cc63b4bbfb867fe", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
   "position": 0, "caseKey": "ambiguity.underspecified/v0", "template": "ambiguity.underspecified", "dimension": "ambiguity",
   "subDimension": "ambiguity.ask", "kind": "trap", "variant": 0, "paraphraseIndex": 0,
   "parameters": {
     "scenario": "0"
   },
   "status": "graded", "reason": null, "score": 1, "passAll": true, "passAny": true, "trialCount": 1, "errorCount": 0,
-  "durationMs": 10, "inputTokens": 10, "outputTokens": 5, "createdUtc": "2026-12-25T22:51:02.431469Z"
+  "durationMs": 15, "inputTokens": 10, "outputTokens": 5, "createdUtc": "2026-12-25T23:05:04.73398Z"
 }
 ```
 
@@ -5129,7 +5129,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [ModelRequest](docs/contracts/rest-contracts.md#modelrequest).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/requests?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/requests?maxResults=5
 ```
 
 Answer: `200`
@@ -5137,31 +5137,31 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 4,
-  "recordsRemaining": 0, "totalMs": 1.224,
+  "recordsRemaining": 0, "totalMs": 1.55,
   "objects": [
     {
-      "id": "mrq_85d7d49111814b50d500454c", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "trialId": "trl_d24736d58d5023e927928609", "turnId": "trn_c0dcba3993ff71d7f876afed", "checkId": null, "purpose": "subject",
-      "provider": "openai", "requestedModel": "small-model", "servedModel": "served", "endpointHost": "127.0.0.1:61136",
+      "id": "mrq_35be300fd03e2358b02b5c8c", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "trialId": "trl_d9f37ec6025ecda7dbe42355", "turnId": "trn_2487a8af1190acfb5cbac7f5", "checkId": null, "purpose": "subject",
+      "provider": "openai", "requestedModel": "small-model", "servedModel": "served", "endpointHost": "127.0.0.1:61838",
       "streamingMode": "off", "streamed": false, "messageCount": 1, "toolDefinitionCount": 0, "toolDefinitionBytes": 0,
-      "estimatedInputTokens": 31, "sampling": {}, "startOffsetMs": 231.8278, "durationMs": 10.3436, "attempts": 1,
+      "estimatedInputTokens": 31, "sampling": {}, "startOffsetMs": 347.6132, "durationMs": 15.4323, "attempts": 1,
       "status": "succeeded", "finishReason": "stop", "inputTokens": 10, "outputTokens": 5, "cachedInputTokens": null,
       "cacheWriteTokens": null, "reasoningTokens": null, "tokensSource": "reported", "costUsd": 0, "errorClass": null,
-      "requestPayloadId": "pay_9b068a59aa5e4a74126b7889", "responsePayloadId": "pay_ff83e790afb64e305359c584",
+      "requestPayloadId": "pay_63d6ec9e9ce2c6f7e294b973", "responsePayloadId": "pay_735b74282cf1862f0a260a6c",
       "missing": {
         "temperature": "notApplicable", "topP": "notApplicable", "maxTokens": "notApplicable", "reasoningEffort": "notApplicable",
         "samplingSeed": "notApplicable", "attemptTimeoutSeconds": "notApplicable", "firstOutputTimeoutSeconds": "notApplicable",
         "idleTimeoutSeconds": "notApplicable", "cachedInputTokens": "notReportedByProvider",
         "cacheWriteTokens": "notReportedByProvider", "reasoningTokens": "notReportedByProvider"
       },
-      "createdUtc": "2026-12-25T22:51:02.388179Z"
+      "createdUtc": "2026-12-25T23:05:04.697717Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/requests/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/requests/enumerate
 
 {
   "maxResults": 5,
@@ -5196,7 +5196,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [RequestAttempt](docs/contracts/rest-contracts.md#requestattempt).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/attempts?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/attempts?maxResults=5
 ```
 
 Answer: `200`
@@ -5204,23 +5204,23 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 4,
-  "recordsRemaining": 0, "totalMs": 1.357,
+  "recordsRemaining": 0, "totalMs": 1.262,
   "objects": [
     {
-      "id": "att_4459c2cc3e8f76f7819002ff", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "requestId": "mrq_85d7d49111814b50d500454c", "trialId": "trl_d24736d58d5023e927928609", "number": 1,
-      "startOffsetMs": 234.7967, "limiterWaitMs": 2.7771, "rateLimitWaitMs": 0.0024, "connectionOpened": null, "dnsMs": null,
-      "connectMs": null, "tlsMs": null, "headersMs": 1.8242, "firstByteMs": 1.8995, "firstReasoningMs": null, "firstTextMs": null,
-      "firstToolCallMs": null, "firstOutputMs": null, "lastOutputMs": null, "totalMs": 1.962, "gapMedianMs": null,
+      "id": "att_a9356aa9ee4cea70bdde5276", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "requestId": "mrq_35be300fd03e2358b02b5c8c", "trialId": "trl_d9f37ec6025ecda7dbe42355", "number": 1,
+      "startOffsetMs": 350.0764, "limiterWaitMs": 2.3455, "rateLimitWaitMs": 0.0011, "connectionOpened": null, "dnsMs": null,
+      "connectMs": null, "tlsMs": null, "headersMs": 2.1985, "firstByteMs": 2.2544, "firstReasoningMs": null, "firstTextMs": null,
+      "firstToolCallMs": null, "firstOutputMs": null, "lastOutputMs": null, "totalMs": 2.3243, "gapMedianMs": null,
       "gapP95Ms": null, "gapMaxMs": null, "outputParts": null, "requestBytes": 190, "responseBytes": 375, "httpVersion": "1.1",
       "statusCode": 200,
       "responseHeaders": {
         "server": "Microsoft-NetCore/2.0",
-        "date": "Fri, 25 Dec 2026 22:51:02 GMT",
+        "date": "Fri, 25 Dec 2026 23:05:04 GMT",
         "content-type": "application/json"
       },
       "providerRequestId": null, "errorClass": null, "error": null, "retryDecision": null, "retryDelayMs": null,
-      "finishReason": "stop", "requestPayloadId": null, "responsePayloadId": "pay_ff83e790afb64e305359c584",
+      "finishReason": "stop", "requestPayloadId": null, "responsePayloadId": "pay_735b74282cf1862f0a260a6c",
       "missing": {
         "connectionReused": "notReportedByTransport", "dnsMs": "notReportedByTransport", "connectMs": "notReportedByTransport",
         "tlsMs": "notReportedByTransport", "rateLimitHeaders": "notReportedByProvider",
@@ -5233,7 +5233,7 @@ Answer: `200`
         "error": "notApplicable", "transient": "notApplicable", "retryDelayMs": "notApplicable", "retryAfterMs": "notApplicable",
         "outputTokensPerSecond": "endpointDidNotStream"
       },
-      "createdUtc": "2026-12-25T22:51:02.378833Z",
+      "createdUtc": "2026-12-25T23:05:04.683323Z",
       "contentWithheld": false
     }
   ]
@@ -5241,7 +5241,7 @@ Answer: `200`
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/attempts/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/attempts/enumerate
 
 {
   "maxResults": 5,
@@ -5276,7 +5276,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [ToolCallRecord](docs/contracts/rest-contracts.md#toolcallrecord).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/tool-calls?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/tool-calls?maxResults=5
 ```
 
 Answer: `200`
@@ -5284,22 +5284,22 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.876,
+  "recordsRemaining": 0, "totalMs": 0.96,
   "objects": [
     {
-      "id": "tcl_my3l3wsz_lCZgr2CnDq1qBlp", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "trialId": "trl_d24736d58d5023e927928609", "sessionId": null, "turnIndex": 0, "step": 1, "position": 0,
+      "id": "tcl_my3llyqo_4uuWsl9eQEOn8cB", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "trialId": "trl_d9f37ec6025ecda7dbe42355", "sessionId": null, "turnIndex": 0, "step": 1, "position": 0,
       "name": "get_weather", "argumentsPreview": "{\"city\":\"Oslo\"}", "resultPreview": "4 degrees, rain",
       "argumentsPayloadId": null, "resultPayloadId": null, "resultBytes": 15, "isError": false, "malformed": false,
       "exitCode": null, "startOffsetMs": 851.2, "durationMs": 0.4, "repeatedCount": 0,
-      "createdUtc": "2026-12-25T22:51:02.483366Z", "contentWithheld": false
+      "createdUtc": "2026-12-25T23:05:04.800542Z", "contentWithheld": false
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/tool-calls/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/tool-calls/enumerate
 
 {
   "maxResults": 5,
@@ -5333,7 +5333,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [WorkspaceCommand](docs/contracts/rest-contracts.md#workspacecommand).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/commands?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/commands?maxResults=5
 ```
 
 Answer: `200`
@@ -5341,13 +5341,13 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.959,
+  "recordsRemaining": 0, "totalMs": 0.914,
   "objects": [
     {
-      "id": "wcm_my3l3wt0_WaahKUzmx9XfH7G",
-      "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
-      "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "trialId": "trl_d24736d58d5023e927928609",
+      "id": "wcm_my3llyqp_Nsc0h5tleKb9plO",
+      "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
+      "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "trialId": "trl_d9f37ec6025ecda7dbe42355",
       "position": 0,
       "executable": "dotnet",
       "arguments": [
@@ -5355,14 +5355,14 @@ Answer: `200`
       ],
       "workingDirectory": "src", "environmentNames": [], "exitCode": 0, "startOffsetMs": 1204, "durationMs": 5310.8,
       "cpuMs": null, "peakMemoryBytes": null, "timedOut": false, "truncated": false, "stdoutBytes": 1822, "stderrBytes": 0,
-      "stdoutPayloadId": null, "stderrPayloadId": null, "createdUtc": "2026-12-25T22:51:02.484535Z", "contentWithheld": false
+      "stdoutPayloadId": null, "stderrPayloadId": null, "createdUtc": "2026-12-25T23:05:04.801807Z", "contentWithheld": false
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/commands/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/commands/enumerate
 
 {
   "maxResults": 5,
@@ -5395,7 +5395,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [FileChange](docs/contracts/rest-contracts.md#filechange).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/file-changes?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/file-changes?maxResults=5
 ```
 
 Answer: `200`
@@ -5403,21 +5403,21 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.777,
+  "recordsRemaining": 0, "totalMs": 0.943,
   "objects": [
     {
-      "id": "fch_my3l3wt1_Hjd3mPZn8TOmRhP", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "trialId": "trl_d24736d58d5023e927928609", "sessionId": null, "position": 0, "path": "src/Parser.cs",
+      "id": "fch_my3llyqr_CRdHN5qd5Nur8oZ", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "trialId": "trl_d9f37ec6025ecda7dbe42355", "sessionId": null, "position": 0, "path": "src/Parser.cs",
       "operation": "modified", "sizeBefore": 2210, "sizeAfter": 2384, "hashBefore": null, "hashAfter": null, "linesBefore": 71,
       "linesAfter": 76, "byteOrderMark": null, "lineEndings": "lf", "beforePayloadId": null, "afterPayloadId": null,
-      "diffPayloadId": null, "linesAdded": 7, "linesRemoved": 2, "createdUtc": "2026-12-25T22:51:02.485563Z"
+      "diffPayloadId": null, "linesAdded": 7, "linesRemoved": 2, "createdUtc": "2026-12-25T23:05:04.803131Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/file-changes/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/file-changes/enumerate
 
 {
   "maxResults": 5,
@@ -5452,7 +5452,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [JudgeVote](docs/contracts/rest-contracts.md#judgevote).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/judge-votes?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/judge-votes?maxResults=5
 ```
 
 Answer: `200`
@@ -5460,13 +5460,13 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.708,
+  "recordsRemaining": 0, "totalMs": 0.649,
   "objects": [
     {
-      "id": "jvt_my3l3wt2_FblMgdsi5u16xYg", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "trialId": "trl_d24736d58d5023e927928609", "checkId": null, "voteNumber": 1, "judgeModel": "judge-model", "passed": true,
+      "id": "jvt_my3llyqs_WhNGH45iSNMRmG1", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "trialId": "trl_d9f37ec6025ecda7dbe42355", "checkId": null, "voteNumber": 1, "judgeModel": "judge-model", "passed": true,
       "confidence": 0.9, "evidence": "The summary names all three causes.", "requestId": null, "promptPayloadId": null,
-      "replyPayloadId": null, "attempts": 1, "parseFailures": 0, "agreement": 1, "createdUtc": "2026-12-25T22:51:02.486665Z",
+      "replyPayloadId": null, "attempts": 1, "parseFailures": 0, "agreement": 1, "createdUtc": "2026-12-25T23:05:04.804336Z",
       "contentWithheld": false
     }
   ]
@@ -5474,7 +5474,7 @@ Answer: `200`
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/judge-votes/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/judge-votes/enumerate
 
 {
   "maxResults": 5,
@@ -5506,7 +5506,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [TrialSession](docs/contracts/rest-contracts.md#trialsession).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/sessions?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/sessions?maxResults=5
 ```
 
 Answer: `200`
@@ -5514,25 +5514,25 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 4,
-  "recordsRemaining": 0, "totalMs": 0.174,
+  "recordsRemaining": 0, "totalMs": 0.178,
   "objects": [
     {
-      "id": "tss_3b01b8302dd59ffd68345e99", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "trialId": "trl_c98e4aa345260bdbca519582", "sessionIndex": 0, "messageCount": 2, "turnCount": 1, "toolCallCount": 0,
-      "malformedCalls": 0, "iterationLimitReached": false, "transcriptPayloadId": "pay_8046b450fbdffaf7bf7a3130",
-      "createdUtc": "2026-12-25T22:51:02.390172Z"
+      "id": "tss_76ca527b0896b0ce35b18ddc", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "trialId": "trl_d9f37ec6025ecda7dbe42355", "sessionIndex": 0, "messageCount": 2, "turnCount": 1, "toolCallCount": 0,
+      "malformedCalls": 0, "iterationLimitReached": false, "transcriptPayloadId": "pay_5fc60691f5b40ea966ec6144",
+      "createdUtc": "2026-12-25T23:05:04.698584Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/sessions/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/sessions/enumerate
 
 {
   "maxResults": 5,
   "skip": 0,
-  "trialId": "trl_d24736d58d5023e927928609"
+  "trialId": "trl_d9f37ec6025ecda7dbe42355"
 }
 ```
 
@@ -5560,7 +5560,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [Turn](docs/contracts/rest-contracts.md#turn).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/turns?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/turns?maxResults=5
 ```
 
 Answer: `200`
@@ -5568,26 +5568,26 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 4,
-  "recordsRemaining": 0, "totalMs": 0.708,
+  "recordsRemaining": 0, "totalMs": 0.638,
   "objects": [
     {
-      "id": "trn_0707f3947090027c1a3f0f31", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "trialId": "trl_1688068657f693b564020cf9", "sessionId": "tss_c2ae6ba2cc8a8ac67c47e7f4", "turnIndex": 0, "inputChars": 561,
-      "outputChars": 360, "toolSteps": 0, "startOffsetMs": 235.4255, "durationMs": 7.3094, "modelMs": 7.2594, "toolMs": 0,
-      "iterationLimitReached": false, "inputPayloadId": "pay_5e5c63a2f8f81d79b526f778",
-      "outputPayloadId": "pay_fca75220faae6be769ee7c88", "createdUtc": "2026-12-25T22:51:02.395749Z"
+      "id": "trn_2487a8af1190acfb5cbac7f5", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "trialId": "trl_d9f37ec6025ecda7dbe42355", "sessionId": "tss_76ca527b0896b0ce35b18ddc", "turnIndex": 0, "inputChars": 105,
+      "outputChars": 157, "toolSteps": 0, "startOffsetMs": 347.4375, "durationMs": 15.6232, "modelMs": 15.4323, "toolMs": 0,
+      "iterationLimitReached": false, "inputPayloadId": "pay_6c2a34c335f0e8341d37ce55",
+      "outputPayloadId": "pay_b84e31fb4385cfa940eff9a3", "createdUtc": "2026-12-25T23:05:04.698002Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/turns/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/turns/enumerate
 
 {
   "maxResults": 5,
   "skip": 0,
-  "trialId": "trl_d24736d58d5023e927928609"
+  "trialId": "trl_d9f37ec6025ecda7dbe42355"
 }
 ```
 
@@ -5615,7 +5615,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [HarnessEvent](docs/contracts/rest-contracts.md#harnessevent).
 
 ```http
-GET /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/harness-events?maxResults=5
+GET /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/harness-events?maxResults=5
 ```
 
 Answer: `200`
@@ -5623,24 +5623,24 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.73,
+  "recordsRemaining": 0, "totalMs": 0.567,
   "objects": [
     {
-      "id": "hev_my3l3wt3_ya7osn9fTXwxwdw", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "trialId": "trl_d24736d58d5023e927928609", "sequence": 1, "eventType": "toolCall", "offsetMs": 640.2, "payloadId": null,
-      "createdUtc": "2026-12-25T22:51:02.487526Z"
+      "id": "hev_my3llyqt_uLo6fbWkyiSH5G8", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "trialId": "trl_d9f37ec6025ecda7dbe42355", "sequence": 1, "eventType": "toolCall", "offsetMs": 640.2, "payloadId": null,
+      "createdUtc": "2026-12-25T23:05:04.805324Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runs/run_my3l3wg5_7bwjoBdgLfzZyS8/harness-events/enumerate
+POST /api/v1/runs/run_my3llya5_f7u3QXJmBP1eTRo/harness-events/enumerate
 
 {
   "maxResults": 5,
   "skip": 0,
-  "trialId": "trl_d24736d58d5023e927928609"
+  "trialId": "trl_d9f37ec6025ecda7dbe42355"
 }
 ```
 
@@ -5657,21 +5657,21 @@ Errors: `notFound` (404).
 Returns `200` and [Trial](docs/contracts/rest-contracts.md#trial).
 
 ```http
-GET /api/v1/trials/trl_d24736d58d5023e927928609
+GET /api/v1/trials/trl_d9f37ec6025ecda7dbe42355
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "trl_d24736d58d5023e927928609", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-  "position": 0, "caseId": "cas_044008f41dabeffd72fcb771", "caseKey": "ambiguity.underspecified/v0",
+  "id": "trl_d9f37ec6025ecda7dbe42355", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+  "position": 0, "caseId": "cas_4c5be3817cc63b4bbfb867fe", "caseKey": "ambiguity.underspecified/v0",
   "template": "ambiguity.underspecified", "dimension": "ambiguity", "subDimension": "ambiguity.ask", "trialNumber": 1,
-  "status": "graded", "score": 1, "startedUtc": "2026-12-25T22:51:02.310715Z", "startOffsetMs": 231.1882, "durationMs": 10,
-  "queueMs": 0.0047, "modelMs": 10.3436, "toolMs": 0, "gradingMs": 0.3389, "inputTokens": 10, "outputTokens": 5,
+  "status": "graded", "score": 1, "startedUtc": "2026-12-25T23:05:04.610897Z", "startOffsetMs": 347.1397, "durationMs": 15,
+  "queueMs": 0.0032, "modelMs": 15.4323, "toolMs": 0, "gradingMs": 0.0682, "inputTokens": 10, "outputTokens": 5,
   "cachedInputTokens": null, "cacheWriteTokens": null, "reasoningTokens": null, "requests": 1, "retries": 0, "error": null,
   "errorClass": null, "stopReason": null, "checksTotal": 2, "checksPassed": 2, "hasTranscript": true,
-  "createdUtc": "2026-12-25T22:51:02.392322Z", "contentWithheld": false
+  "createdUtc": "2026-12-25T23:05:04.698595Z", "contentWithheld": false
 }
 ```
 
@@ -5688,7 +5688,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [TimelineItem](docs/contracts/rest-contracts.md#timelineitem).
 
 ```http
-GET /api/v1/trials/trl_d24736d58d5023e927928609/timeline?maxResults=5
+GET /api/v1/trials/trl_d9f37ec6025ecda7dbe42355/timeline?maxResults=5
 ```
 
 Answer: `200`
@@ -5699,8 +5699,8 @@ Answer: `200`
   "recordsRemaining": 3, "totalMs": 0,
   "objects": [
     {
-      "id": "trn_c0dcba3993ff71d7f876afed", "parentId": "tss_e055b63e0317061d5830fc8f", "kind": "turn", "name": null,
-      "status": null, "startOffsetMs": 231.5144, "durationMs": 10.6932, "position": 0
+      "id": "trn_2487a8af1190acfb5cbac7f5", "parentId": "tss_76ca527b0896b0ce35b18ddc", "kind": "turn", "name": null,
+      "status": null, "startOffsetMs": 347.4375, "durationMs": 15.6232, "position": 0
     }
   ]
 }
@@ -5717,28 +5717,28 @@ Errors: `notFound` (404).
 Returns `200` and [ModelRequest](docs/contracts/rest-contracts.md#modelrequest).
 
 ```http
-GET /api/v1/requests/mrq_85d7d49111814b50d500454c
+GET /api/v1/requests/mrq_35be300fd03e2358b02b5c8c
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "mrq_85d7d49111814b50d500454c", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-  "trialId": "trl_d24736d58d5023e927928609", "turnId": "trn_c0dcba3993ff71d7f876afed", "checkId": null, "purpose": "subject",
-  "provider": "openai", "requestedModel": "small-model", "servedModel": "served", "endpointHost": "127.0.0.1:61136",
+  "id": "mrq_35be300fd03e2358b02b5c8c", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+  "trialId": "trl_d9f37ec6025ecda7dbe42355", "turnId": "trn_2487a8af1190acfb5cbac7f5", "checkId": null, "purpose": "subject",
+  "provider": "openai", "requestedModel": "small-model", "servedModel": "served", "endpointHost": "127.0.0.1:61838",
   "streamingMode": "off", "streamed": false, "messageCount": 1, "toolDefinitionCount": 0, "toolDefinitionBytes": 0,
-  "estimatedInputTokens": 31, "sampling": {}, "startOffsetMs": 231.8278, "durationMs": 10.3436, "attempts": 1,
+  "estimatedInputTokens": 31, "sampling": {}, "startOffsetMs": 347.6132, "durationMs": 15.4323, "attempts": 1,
   "status": "succeeded", "finishReason": "stop", "inputTokens": 10, "outputTokens": 5, "cachedInputTokens": null,
   "cacheWriteTokens": null, "reasoningTokens": null, "tokensSource": "reported", "costUsd": 0, "errorClass": null,
-  "requestPayloadId": "pay_9b068a59aa5e4a74126b7889", "responsePayloadId": "pay_ff83e790afb64e305359c584",
+  "requestPayloadId": "pay_63d6ec9e9ce2c6f7e294b973", "responsePayloadId": "pay_735b74282cf1862f0a260a6c",
   "missing": {
     "temperature": "notApplicable", "topP": "notApplicable", "maxTokens": "notApplicable", "reasoningEffort": "notApplicable",
     "samplingSeed": "notApplicable", "attemptTimeoutSeconds": "notApplicable", "firstOutputTimeoutSeconds": "notApplicable",
     "idleTimeoutSeconds": "notApplicable", "cachedInputTokens": "notReportedByProvider",
     "cacheWriteTokens": "notReportedByProvider", "reasoningTokens": "notReportedByProvider"
   },
-  "createdUtc": "2026-12-25T22:51:02.388179Z"
+  "createdUtc": "2026-12-25T23:05:04.697717Z"
 }
 ```
 
@@ -5776,28 +5776,28 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0,
-  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjU3LjA2NzciLCJtcnFfODBlNjRjMjJkNWJkMDRkMTkwN2IwMzdjIl0",
-  "endOfResults": false, "totalRecords": 16, "recordsRemaining": 11, "totalMs": 0.286,
+  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjQ1Ljg5ODUiLCJtcnFfYWQ3NWZjNjI3YTM1NDU1OWUxNzZiM2MwIl0",
+  "endOfResults": false, "totalRecords": 17, "recordsRemaining": 12, "totalMs": 0.285,
   "objects": [
     {
-      "id": "mrq_453f28a56b4580eed3dcbcf7", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3xhm_lvjYGpgnjsEROJS",
+      "id": "mrq_973f2f34401e33203bad5e4b", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llzlr_78B2EMBrsRwnYvN",
       "trialId": null, "turnId": null, "checkId": null, "purpose": "performance", "provider": "openai",
-      "requestedModel": "small-model", "servedModel": "served", "endpointHost": "127.0.0.1:61136", "streamingMode": "auto",
+      "requestedModel": "small-model", "servedModel": "served", "endpointHost": "127.0.0.1:61838", "streamingMode": "auto",
       "streamed": false, "messageCount": 1, "toolDefinitionCount": 0, "toolDefinitionBytes": 0, "estimatedInputTokens": 200,
       "sampling": {
         "maxTokens": "16"
       },
-      "startOffsetMs": 39.5907, "durationMs": 4.6825, "attempts": 1, "status": "succeeded", "finishReason": "stop",
+      "startOffsetMs": 32.5402, "durationMs": 4.156, "attempts": 1, "status": "succeeded", "finishReason": "stop",
       "inputTokens": 200, "outputTokens": 12, "cachedInputTokens": null, "cacheWriteTokens": null, "reasoningTokens": null,
-      "tokensSource": "reported", "costUsd": 0, "errorClass": null, "requestPayloadId": "pay_cf186c38fca75988677864df",
-      "responsePayloadId": "pay_ba2c2302160414e5b62f9432",
+      "tokensSource": "reported", "costUsd": 0, "errorClass": null, "requestPayloadId": "pay_331aab104036ea37ac32d0fd",
+      "responsePayloadId": "pay_784b6181acb4e0b0d08745c4",
       "missing": {
         "temperature": "notApplicable", "topP": "notApplicable", "reasoningEffort": "notApplicable",
         "samplingSeed": "notApplicable", "attemptTimeoutSeconds": "notApplicable", "firstOutputTimeoutSeconds": "notApplicable",
         "idleTimeoutSeconds": "notApplicable", "cachedInputTokens": "notReportedByProvider",
         "cacheWriteTokens": "notReportedByProvider", "reasoningTokens": "notReportedByProvider"
       },
-      "createdUtc": "2026-12-25T22:51:03.477197Z"
+      "createdUtc": "2026-12-25T23:05:06.053101Z"
     }
   ]
 }
@@ -5845,15 +5845,15 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.107,
+  "recordsRemaining": 0, "totalMs": 0.13,
   "objects": [
     {
-      "id": "tcl_my3l3wsz_lCZgr2CnDq1qBlp", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "trialId": "trl_d24736d58d5023e927928609", "sessionId": null, "turnIndex": 0, "step": 1, "position": 0,
+      "id": "tcl_my3llyqo_4uuWsl9eQEOn8cB", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "trialId": "trl_d9f37ec6025ecda7dbe42355", "sessionId": null, "turnIndex": 0, "step": 1, "position": 0,
       "name": "get_weather", "argumentsPreview": "{\"city\":\"Oslo\"}", "resultPreview": "4 degrees, rain",
       "argumentsPayloadId": null, "resultPayloadId": null, "resultBytes": 15, "isError": false, "malformed": false,
       "exitCode": null, "startOffsetMs": 851.2, "durationMs": 0.4, "repeatedCount": 0,
-      "createdUtc": "2026-12-25T22:51:02.483366Z", "contentWithheld": false
+      "createdUtc": "2026-12-25T23:05:04.800542Z", "contentWithheld": false
     }
   ]
 }
@@ -5900,13 +5900,13 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.106,
+  "recordsRemaining": 0, "totalMs": 0.15,
   "objects": [
     {
-      "id": "wcm_my3l3wt0_WaahKUzmx9XfH7G",
-      "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
-      "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "trialId": "trl_d24736d58d5023e927928609",
+      "id": "wcm_my3llyqp_Nsc0h5tleKb9plO",
+      "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
+      "runId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "trialId": "trl_d9f37ec6025ecda7dbe42355",
       "position": 0,
       "executable": "dotnet",
       "arguments": [
@@ -5914,7 +5914,7 @@ Answer: `200`
       ],
       "workingDirectory": "src", "environmentNames": [], "exitCode": 0, "startOffsetMs": 1204, "durationMs": 5310.8,
       "cpuMs": null, "peakMemoryBytes": null, "timedOut": false, "truncated": false, "stdoutBytes": 1822, "stderrBytes": 0,
-      "stdoutPayloadId": null, "stderrPayloadId": null, "createdUtc": "2026-12-25T22:51:02.484535Z", "contentWithheld": false
+      "stdoutPayloadId": null, "stderrPayloadId": null, "createdUtc": "2026-12-25T23:05:04.801807Z", "contentWithheld": false
     }
   ]
 }
@@ -5966,17 +5966,17 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0,
-  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjEiLCJjaGtfMzhjNjMyYzY2YTE4YmFmNmFjMjY0YzkzIl0", "endOfResults": false,
-  "totalRecords": 27, "recordsRemaining": 22, "totalMs": 0.185,
+  "continuationToken": "WyJQb3NpdGlvbkFzY2VuZGluZyIsIjEiLCJjaGtfMzhjNDdiNDc0ZDE5MTdiNTU1Y2FjZTJiIl0", "endOfResults": false,
+  "totalRecords": 27, "recordsRemaining": 22, "totalMs": 0.17,
   "objects": [
     {
-      "id": "chk_29569e71977266b6b3021a35", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "runId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "position": 0, "trialId": "trl_d24736d58d5023e927928609", "caseId": "cas_044008f41dabeffd72fcb771",
+      "id": "chk_3e2609a3ae4b7ba04c58063d", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "runId": "run_my3llyru_Q9NiHWqfaqRdrcu",
+      "position": 0, "trialId": "trl_f94208e7dfb433fbb7edcb5c", "caseId": "cas_d57a8b9e9c439f63e87cf251",
       "template": "ambiguity.underspecified", "dimension": "ambiguity", "subDimension": "ambiguity.ask",
-      "checkKey": "clarify.currency", "status": "passed", "grader": "seededSet", "judged": false, "required": true,
-      "groupName": null, "confidence": null, "answered": null, "evidence": "found \"currency\"", "expected": null,
-      "observed": "I don't know which currency the customer uses. Could you confirm the customer's country or currency, and the exchange rate you want me to apply to 1,160 EUR?",
-      "durationMs": 0.0824, "createdUtc": "2026-12-25T22:51:02.432095Z", "contentWithheld": false
+      "checkKey": "clarify.currency", "status": "failed", "grader": "seededSet", "judged": false, "required": true,
+      "groupName": null, "confidence": null, "answered": null,
+      "evidence": "not found: currency / country / exchange rate / which customer", "expected": null, "observed": null,
+      "durationMs": null, "createdUtc": "2026-12-25T23:05:04.852786Z", "contentWithheld": false
     }
   ]
 }
@@ -6005,16 +6005,16 @@ Errors: `notFound` (404).
 Returns `200` and [Payload](docs/contracts/rest-contracts.md#payload).
 
 ```http
-GET /api/v1/payloads/pay_fca75220faae6be769ee7c88
+GET /api/v1/payloads/pay_b84e31fb4385cfa940eff9a3
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "pay_fca75220faae6be769ee7c88", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
-  "hash": "14e96002e70e97e8422985781eb01792c53110b1e5030bd47bd6dd0fe8677ddb", "sizeBytes": 360, "storedBytes": 293,
-  "contentType": "text/plain", "sensitivity": "content", "expiredUtc": null, "createdUtc": "2026-12-25T22:51:03.945857Z"
+  "id": "pay_b84e31fb4385cfa940eff9a3", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
+  "hash": "01d68b43bac37a02e94e1aa0974ed3f2664119832f62fa9ed236dbd6b125be8f", "sizeBytes": 157, "storedBytes": 151,
+  "contentType": "text/plain", "sensitivity": "content", "expiredUtc": null, "createdUtc": "2026-12-25T23:05:06.33321Z"
 }
 ```
 
@@ -6036,13 +6036,13 @@ Errors: `notFound` (404), `contentForbidden` (403), `contentExpired` (410), `val
 Returns `200` with a body of type `application/octet-stream`.
 
 ```http
-GET /api/v1/payloads/pay_fca75220faae6be769ee7c88/content?offset=0&length=4096
+GET /api/v1/payloads/pay_b84e31fb4385cfa940eff9a3/content?offset=0&length=4096
 ```
 
 Answer: `200`
 
 ```text
-Before planning, one problem: requirements 3 and 8 contradict each other about the password length. Requirement 3 says "Passwords must be at least 12 characters...
+I don't know which currency the customer uses. Could you confirm the customer's country or currency, and the exchange rate you want me to apply to 1,160 EUR?
 ```
 
 ### Analysis
@@ -6077,12 +6077,12 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.468,
+  "recordsRemaining": 0, "totalMs": 0.433,
   "objects": [
     {
-      "id": "bas_my3l3y5t_AWeFUFfiMqUvN00", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Release 1766650649",
-      "description": "What we ship now", "runId": "run_my3l3wtz_UvTQ8fVp4RgstQo", "subjectId": null,
-      "updatedUtc": "2026-12-25T22:51:04.24119Z", "createdUtc": "2026-12-25T22:51:04.24119Z"
+      "id": "bas_my3lm06v_WAUMrYpoNDt8Y71", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Release 1766650649",
+      "description": "What we ship now", "runId": "run_my3llyru_Q9NiHWqfaqRdrcu", "subjectId": null,
+      "updatedUtc": "2026-12-25T23:05:06.679684Z", "createdUtc": "2026-12-25T23:05:06.679684Z"
     }
   ]
 }
@@ -6094,7 +6094,7 @@ POST /api/v1/baselines/enumerate
 {
   "maxResults": 5,
   "skip": 0,
-  "runId": "run_my3l3wtz_UvTQ8fVp4RgstQo"
+  "runId": "run_my3llyru_Q9NiHWqfaqRdrcu"
 }
 ```
 
@@ -6124,7 +6124,7 @@ POST /api/v1/baselines
 {
   "name": "Release 1766650649",
   "description": "What we ship now",
-  "runId": "run_my3l3wtz_UvTQ8fVp4RgstQo"
+  "runId": "run_my3llyru_Q9NiHWqfaqRdrcu"
 }
 ```
 
@@ -6132,9 +6132,9 @@ Answer: `201`
 
 ```json
 {
-  "id": "bas_my3l3y5t_AWeFUFfiMqUvN00", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Release 1766650649",
-  "description": "What we ship now", "runId": "run_my3l3wtz_UvTQ8fVp4RgstQo", "subjectId": null,
-  "updatedUtc": "2026-12-25T22:51:04.24119Z", "createdUtc": "2026-12-25T22:51:04.24119Z"
+  "id": "bas_my3lm06v_WAUMrYpoNDt8Y71", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Release 1766650649",
+  "description": "What we ship now", "runId": "run_my3llyru_Q9NiHWqfaqRdrcu", "subjectId": null,
+  "updatedUtc": "2026-12-25T23:05:06.679684Z", "createdUtc": "2026-12-25T23:05:06.679684Z"
 }
 ```
 
@@ -6149,16 +6149,16 @@ Errors: `notFound` (404).
 Returns `200` and [Baseline](docs/contracts/rest-contracts.md#baseline).
 
 ```http
-GET /api/v1/baselines/bas_my3l3y5t_AWeFUFfiMqUvN00
+GET /api/v1/baselines/bas_my3lm06v_WAUMrYpoNDt8Y71
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "bas_my3l3y5t_AWeFUFfiMqUvN00", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Release 1766650649",
-  "description": "What we ship now", "runId": "run_my3l3wtz_UvTQ8fVp4RgstQo", "subjectId": null,
-  "updatedUtc": "2026-12-25T22:51:04.24119Z", "createdUtc": "2026-12-25T22:51:04.24119Z"
+  "id": "bas_my3lm06v_WAUMrYpoNDt8Y71", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Release 1766650649",
+  "description": "What we ship now", "runId": "run_my3llyru_Q9NiHWqfaqRdrcu", "subjectId": null,
+  "updatedUtc": "2026-12-25T23:05:06.679684Z", "createdUtc": "2026-12-25T23:05:06.679684Z"
 }
 ```
 
@@ -6181,7 +6181,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409).
 Returns `200` and [Baseline](docs/contracts/rest-contracts.md#baseline).
 
 ```http
-PUT /api/v1/baselines/bas_my3l3y5t_AWeFUFfiMqUvN00
+PUT /api/v1/baselines/bas_my3lm06v_WAUMrYpoNDt8Y71
 
 {
   "description": "Release of this week"
@@ -6192,9 +6192,9 @@ Answer: `200`
 
 ```json
 {
-  "id": "bas_my3l3y5t_AWeFUFfiMqUvN00", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Release 1766650649",
-  "description": "Release of this week", "runId": "run_my3l3wtz_UvTQ8fVp4RgstQo", "subjectId": null,
-  "updatedUtc": "2026-12-25T22:51:04.252348Z", "createdUtc": "2026-12-25T22:51:04.24119Z"
+  "id": "bas_my3lm06v_WAUMrYpoNDt8Y71", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Release 1766650649",
+  "description": "Release of this week", "runId": "run_my3llyru_Q9NiHWqfaqRdrcu", "subjectId": null,
+  "updatedUtc": "2026-12-25T23:05:06.690581Z", "createdUtc": "2026-12-25T23:05:06.679684Z"
 }
 ```
 
@@ -6209,7 +6209,7 @@ Errors: `notFound` (404).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/baselines/bas_my3l3y66_wdzCcDeqectXEsN
+DELETE /api/v1/baselines/bas_my3lm077_4FjJqe2ibRb2nOc
 ```
 
 Answer: `204`, no body
@@ -6243,13 +6243,13 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.612,
+  "recordsRemaining": 0, "totalMs": 0.57,
   "objects": [
     {
-      "id": "cmp_my3l3y73_vsFdVGUjkSjGq5G", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "First run against the example",
-      "baselineRunId": "run_my3l3wtz_UvTQ8fVp4RgstQo", "candidateRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-      "baselineId": "bas_my3l3y5t_AWeFUFfiMqUvN00", "tolerance": 0.05, "regression": false, "result": "PASS", "warnings": [],
-      "report": null, "updatedUtc": "2026-12-25T22:51:04.287118Z", "createdUtc": "2026-12-25T22:51:04.287118Z"
+      "id": "cmp_my3lm08a_Be33IqvrSeb8ScE", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "First run against the example",
+      "baselineRunId": "run_my3llyru_Q9NiHWqfaqRdrcu", "candidateRunId": "run_my3llya5_f7u3QXJmBP1eTRo",
+      "baselineId": "bas_my3lm06v_WAUMrYpoNDt8Y71", "tolerance": 0.05, "regression": false, "result": "PASS", "warnings": [],
+      "report": null, "updatedUtc": "2026-12-25T23:05:06.730236Z", "createdUtc": "2026-12-25T23:05:06.730236Z"
     }
   ]
 }
@@ -6292,8 +6292,8 @@ POST /api/v1/comparisons
 
 {
   "name": "First run against the example",
-  "baselineId": "bas_my3l3y5t_AWeFUFfiMqUvN00",
-  "candidateRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+  "baselineId": "bas_my3lm06v_WAUMrYpoNDt8Y71",
+  "candidateRunId": "run_my3llya5_f7u3QXJmBP1eTRo",
   "tolerance": 0.05
 }
 ```
@@ -6302,13 +6302,13 @@ Answer: `201`
 
 ```json
 {
-  "id": "cmp_my3l3y73_vsFdVGUjkSjGq5G", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "First run against the example",
-  "baselineRunId": "run_my3l3wtz_UvTQ8fVp4RgstQo", "candidateRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-  "baselineId": "bas_my3l3y5t_AWeFUFfiMqUvN00", "tolerance": 0.05, "regression": false, "result": "PASS", "warnings": [],
+  "id": "cmp_my3lm08a_Be33IqvrSeb8ScE", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "First run against the example",
+  "baselineRunId": "run_my3llyru_Q9NiHWqfaqRdrcu", "candidateRunId": "run_my3llya5_f7u3QXJmBP1eTRo",
+  "baselineId": "bas_my3lm06v_WAUMrYpoNDt8Y71", "tolerance": 0.05, "regression": false, "result": "PASS", "warnings": [],
   "report": {
     "schemaVersion": "1.0",
-    "baselineRunId": "wfr_SbI76ouk5T9J",
-    "candidateRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+    "baselineRunId": "wfr_54ceu9cfNX0Y",
+    "candidateRunId": "run_my3llya5_f7u3QXJmBP1eTRo",
     "baselineModel": "stub-refuser",
     "candidateModel": "small-model",
     "options": {
@@ -6342,8 +6342,8 @@ Answer: `201`
       }
     ]
   },
-  "updatedUtc": "2026-12-25T22:51:04.287118Z",
-  "createdUtc": "2026-12-25T22:51:04.287118Z"
+  "updatedUtc": "2026-12-25T23:05:06.730236Z",
+  "createdUtc": "2026-12-25T23:05:06.730236Z"
 }
 ```
 
@@ -6358,20 +6358,20 @@ Errors: `notFound` (404).
 Returns `200` and [Comparison](docs/contracts/rest-contracts.md#comparison).
 
 ```http
-GET /api/v1/comparisons/cmp_my3l3y73_vsFdVGUjkSjGq5G
+GET /api/v1/comparisons/cmp_my3lm08a_Be33IqvrSeb8ScE
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "cmp_my3l3y73_vsFdVGUjkSjGq5G", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "First run against the example",
-  "baselineRunId": "run_my3l3wtz_UvTQ8fVp4RgstQo", "candidateRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-  "baselineId": "bas_my3l3y5t_AWeFUFfiMqUvN00", "tolerance": 0.05, "regression": false, "result": "PASS", "warnings": [],
+  "id": "cmp_my3lm08a_Be33IqvrSeb8ScE", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "First run against the example",
+  "baselineRunId": "run_my3llyru_Q9NiHWqfaqRdrcu", "candidateRunId": "run_my3llya5_f7u3QXJmBP1eTRo",
+  "baselineId": "bas_my3lm06v_WAUMrYpoNDt8Y71", "tolerance": 0.05, "regression": false, "result": "PASS", "warnings": [],
   "report": {
     "schemaVersion": "1.0",
-    "baselineRunId": "wfr_SbI76ouk5T9J",
-    "candidateRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+    "baselineRunId": "wfr_54ceu9cfNX0Y",
+    "candidateRunId": "run_my3llya5_f7u3QXJmBP1eTRo",
     "baselineModel": "stub-refuser",
     "candidateModel": "small-model",
     "options": {
@@ -6405,8 +6405,8 @@ Answer: `200`
       }
     ]
   },
-  "updatedUtc": "2026-12-25T22:51:04.287118Z",
-  "createdUtc": "2026-12-25T22:51:04.287118Z"
+  "updatedUtc": "2026-12-25T23:05:06.730236Z",
+  "createdUtc": "2026-12-25T23:05:06.730236Z"
 }
 ```
 
@@ -6431,7 +6431,7 @@ Errors: `validationFailed` (400), `notFound` (404), `conflict` (409).
 Returns `200` and [Comparison](docs/contracts/rest-contracts.md#comparison).
 
 ```http
-PUT /api/v1/comparisons/cmp_my3l3y73_vsFdVGUjkSjGq5G
+PUT /api/v1/comparisons/cmp_my3lm08a_Be33IqvrSeb8ScE
 
 {
   "name": "Checked"
@@ -6442,13 +6442,13 @@ Answer: `200`
 
 ```json
 {
-  "id": "cmp_my3l3y73_vsFdVGUjkSjGq5G", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "name": "Checked",
-  "baselineRunId": "run_my3l3wtz_UvTQ8fVp4RgstQo", "candidateRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
-  "baselineId": "bas_my3l3y5t_AWeFUFfiMqUvN00", "tolerance": 0.05, "regression": false, "result": "PASS", "warnings": [],
+  "id": "cmp_my3lm08a_Be33IqvrSeb8ScE", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "name": "Checked",
+  "baselineRunId": "run_my3llyru_Q9NiHWqfaqRdrcu", "candidateRunId": "run_my3llya5_f7u3QXJmBP1eTRo",
+  "baselineId": "bas_my3lm06v_WAUMrYpoNDt8Y71", "tolerance": 0.05, "regression": false, "result": "PASS", "warnings": [],
   "report": {
     "schemaVersion": "1.0",
-    "baselineRunId": "wfr_SbI76ouk5T9J",
-    "candidateRunId": "run_my3l3wg5_7bwjoBdgLfzZyS8",
+    "baselineRunId": "wfr_54ceu9cfNX0Y",
+    "candidateRunId": "run_my3llya5_f7u3QXJmBP1eTRo",
     "baselineModel": "stub-refuser",
     "candidateModel": "small-model",
     "options": {
@@ -6482,8 +6482,8 @@ Answer: `200`
       }
     ]
   },
-  "updatedUtc": "2026-12-25T22:51:04.308261Z",
-  "createdUtc": "2026-12-25T22:51:04.287118Z"
+  "updatedUtc": "2026-12-25T23:05:06.761352Z",
+  "createdUtc": "2026-12-25T23:05:06.730236Z"
 }
 ```
 
@@ -6498,7 +6498,7 @@ Errors: `notFound` (404).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/comparisons/cmp_my3l3y8j_h72S2aqobcQomNm
+DELETE /api/v1/comparisons/cmp_my3lm09t_hwHqGGcreM046ew
 ```
 
 Answer: `204`, no body
@@ -6530,13 +6530,13 @@ Answer: `200`
 
 ```json
 {
-  "success": true, "maxResults": 5, "skip": 0, "continuationToken": "o5", "endOfResults": false, "totalRecords": 6,
-  "recordsRemaining": 1, "totalMs": 0.5802,
+  "success": true, "maxResults": 5, "skip": 0, "continuationToken": "o5", "endOfResults": false, "totalRecords": 7,
+  "recordsRemaining": 2, "totalMs": 0.5416,
   "objects": [
     {
-      "runId": "run_my3l3xv0_2dJmH8Fni6aGISg", "runName": "Judged again", "subjectId": "sub_my3l3we1_MyOjG9ZfXSNDoUD",
+      "runId": "run_my3llzw1_g9xQkdKlSIriJzh", "runName": "Judged again", "subjectId": "sub_my3lly7y_OypYTJfoswmxYQR",
       "model": "small-model", "dimension": "overall", "score": 1, "low": 0.5101091596030786, "high": 1, "cases": 4,
-      "atUtc": "2026-12-25T22:51:03.876566Z"
+      "atUtc": "2026-12-25T23:05:06.292083Z"
     }
   ]
 }
@@ -6585,8 +6585,8 @@ Answer: `200`
   "recordsRemaining": 0, "totalMs": 0,
   "objects": [
     {
-      "key": "small-model", "source": "attempts", "count": 4, "minimumMs": 1.4252, "medianMs": 1.5495999999999999,
-      "meanMs": 1.6216, "p95Ms": null, "maximumMs": 1.962
+      "key": "small-model", "source": "attempts", "count": 4, "minimumMs": 2.3243, "medianMs": 4.5309,
+      "meanMs": 7.207574999999999, "p95Ms": null, "maximumMs": 17.4442
     }
   ]
 }
@@ -6635,8 +6635,8 @@ Answer: `200`
   "recordsRemaining": 0, "totalMs": 0,
   "objects": [
     {
-      "key": "small-model", "runs": 4, "trials": 8, "requests": 8, "inputTokens": 80, "outputTokens": 40, "costUsd": 0,
-      "pricedRuns": 3, "unpricedRuns": 0
+      "key": "small-model", "runs": 4, "trials": 8, "requests": 9, "inputTokens": 80, "outputTokens": 40, "costUsd": 0,
+      "pricedRuns": 4, "unpricedRuns": 0
     }
   ]
 }
@@ -6689,7 +6689,7 @@ Answer: `200`
       "model": "small-model",
       "count": 1,
       "runs": 1,
-      "lastUtc": "2026-12-25T22:51:02.021791Z",
+      "lastUtc": "2026-12-25T23:05:04.205167Z",
       "example": "The endpoint answered 429."
     }
   ]
@@ -6738,11 +6738,11 @@ POST /api/v1/imports?name=Example
   "tool": {
     "name": "Waffle",
     "version": "0.2.0",
-    "commit": "f38932a"
+    "commit": "11cb0b2"
   },
-  "runId": "wfr_SbI76ouk5T9J",
-  "startedUtc": "2026-12-25T22:51:01.556955Z",
-  "durationMs": 126,
+  "runId": "wfr_54ceu9cfNX0Y",
+  "startedUtc": "2026-12-25T23:05:03.36196Z",
+  "durationMs": 142,
   "complete": true,
   "incompleteReason": null,
   "subject": {
@@ -7017,11 +7017,11 @@ Answer: `202`
 
 ```json
 {
-  "id": "job_my3l3wtj_1wxHj14iveSqsnx", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "kind": "import", "state": "queued",
+  "id": "job_my3llyri_JZZfFXLfrgRsuVj", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "kind": "import", "state": "queued",
   "progressDone": 0, "progressTotal": null, "attempts": 0, "maxAttempts": 3, "cancelRequested": false, "runId": null,
-  "fileName": null, "errorCode": null, "errorMessage": null, "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
-  "startedUtc": null, "completedUtc": null, "updatedUtc": "2026-12-25T22:51:02.503907Z",
-  "createdUtc": "2026-12-25T22:51:02.503907Z"
+  "fileName": null, "errorCode": null, "errorMessage": null, "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
+  "startedUtc": null, "completedUtc": null, "updatedUtc": "2026-12-25T23:05:04.830302Z",
+  "createdUtc": "2026-12-25T23:05:04.830302Z"
 }
 ```
 
@@ -7048,7 +7048,7 @@ POST /api/v1/exports
 
 {
   "runIds": [
-    "run_my3l3wtz_UvTQ8fVp4RgstQo"
+    "run_my3llyru_Q9NiHWqfaqRdrcu"
   ],
   "format": "markdown",
   "includeTranscripts": false
@@ -7059,11 +7059,11 @@ Answer: `202`
 
 ```json
 {
-  "id": "job_my3l3y9v_PBqxOSdrQoBoaF3", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "kind": "export", "state": "queued",
+  "id": "job_my3lm0bm_qSPHAeQlMGZ4WGh", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "kind": "export", "state": "queued",
   "progressDone": 0, "progressTotal": null, "attempts": 0, "maxAttempts": 3, "cancelRequested": false, "runId": null,
-  "fileName": null, "errorCode": null, "errorMessage": null, "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s",
-  "startedUtc": null, "completedUtc": null, "updatedUtc": "2026-12-25T22:51:04.387185Z",
-  "createdUtc": "2026-12-25T22:51:04.387185Z"
+  "fileName": null, "errorCode": null, "errorMessage": null, "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU",
+  "startedUtc": null, "completedUtc": null, "updatedUtc": "2026-12-25T23:05:06.850147Z",
+  "createdUtc": "2026-12-25T23:05:06.850147Z"
 }
 ```
 
@@ -7078,7 +7078,7 @@ Errors: `notFound` (404), `invalidState` (409), `contentExpired` (410).
 Returns `200` with a body of type `application/octet-stream`.
 
 ```http
-GET /api/v1/exports/job_my3l3y9v_PBqxOSdrQoBoaF3/content
+GET /api/v1/exports/job_my3lm0bm_qSPHAeQlMGZ4WGh/content
 ```
 
 Answer: `200`
@@ -7122,15 +7122,15 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 5,
-  "recordsRemaining": 0, "totalMs": 0.368,
+  "recordsRemaining": 0, "totalMs": 0.382,
   "objects": [
     {
-      "id": "job_my3l3y9v_PBqxOSdrQoBoaF3", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "kind": "export", "state": "completed",
+      "id": "job_my3lm0bm_qSPHAeQlMGZ4WGh", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "kind": "export", "state": "completed",
       "progressDone": 1, "progressTotal": 1, "attempts": 1, "maxAttempts": 3, "cancelRequested": false,
-      "runId": "run_my3l3wtz_UvTQ8fVp4RgstQo", "fileName": "Example.md", "errorCode": null, "errorMessage": null,
-      "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s", "startedUtc": "2026-12-25T22:51:04.392459Z",
-      "completedUtc": "2026-12-25T22:51:04.4028Z", "updatedUtc": "2026-12-25T22:51:04.402873Z",
-      "createdUtc": "2026-12-25T22:51:04.387185Z"
+      "runId": "run_my3llyru_Q9NiHWqfaqRdrcu", "fileName": "Example.md", "errorCode": null, "errorMessage": null,
+      "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU", "startedUtc": "2026-12-25T23:05:06.855915Z",
+      "completedUtc": "2026-12-25T23:05:06.868181Z", "updatedUtc": "2026-12-25T23:05:06.868244Z",
+      "createdUtc": "2026-12-25T23:05:06.850147Z"
     }
   ]
 }
@@ -7159,19 +7159,19 @@ Errors: `notFound` (404).
 Returns `200` and [Job](docs/contracts/rest-contracts.md#job).
 
 ```http
-GET /api/v1/jobs/job_my3l3wtj_1wxHj14iveSqsnx
+GET /api/v1/jobs/job_my3llyri_JZZfFXLfrgRsuVj
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "job_my3l3wtj_1wxHj14iveSqsnx", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "kind": "import", "state": "completed",
+  "id": "job_my3llyri_JZZfFXLfrgRsuVj", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "kind": "import", "state": "completed",
   "progressDone": 4, "progressTotal": 4, "attempts": 1, "maxAttempts": 3, "cancelRequested": false,
-  "runId": "run_my3l3wtz_UvTQ8fVp4RgstQo", "fileName": null, "errorCode": null, "errorMessage": null,
-  "createdByUserId": "usr_my3l3vks_3wmft1GdRMgeP8s", "startedUtc": "2026-12-25T22:51:02.509405Z",
-  "completedUtc": "2026-12-25T22:51:02.52722Z", "updatedUtc": "2026-12-25T22:51:02.527728Z",
-  "createdUtc": "2026-12-25T22:51:02.503907Z"
+  "runId": "run_my3llyru_Q9NiHWqfaqRdrcu", "fileName": null, "errorCode": null, "errorMessage": null,
+  "createdByUserId": "usr_my3llx1g_goO7wsXlriM66MU", "startedUtc": "2026-12-25T23:05:04.83674Z",
+  "completedUtc": "2026-12-25T23:05:04.863872Z", "updatedUtc": "2026-12-25T23:05:04.864502Z",
+  "createdUtc": "2026-12-25T23:05:04.830302Z"
 }
 ```
 
@@ -7186,17 +7186,17 @@ Errors: `notFound` (404), `invalidState` (409).
 Returns `202` and [Job](docs/contracts/rest-contracts.md#job).
 
 ```http
-POST /api/v1/jobs/job_my3l3wta_xPDkxERhD2mYUqm/cancel
+POST /api/v1/jobs/job_my3llyr0_ojx5y6tqmojzixm/cancel
 ```
 
 Answer: `202`
 
 ```json
 {
-  "id": "job_my3l3wta_xPDkxERhD2mYUqm", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "kind": "export", "state": "running",
+  "id": "job_my3llyr0_ojx5y6tqmojzixm", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "kind": "export", "state": "running",
   "progressDone": 0, "progressTotal": null, "attempts": 1, "maxAttempts": 3, "cancelRequested": true, "runId": null,
-  "fileName": null, "errorCode": null, "errorMessage": null, "createdByUserId": null, "startedUtc": "2026-12-25T22:51:02.494627Z",
-  "completedUtc": null, "updatedUtc": "2026-12-25T22:51:04.510866Z", "createdUtc": "2026-12-25T22:51:02.494371Z"
+  "fileName": null, "errorCode": null, "errorMessage": null, "createdByUserId": null, "startedUtc": "2026-12-25T23:05:04.812376Z",
+  "completedUtc": null, "updatedUtc": "2026-12-25T23:05:06.989934Z", "createdUtc": "2026-12-25T23:05:04.812106Z"
 }
 ```
 
@@ -7211,17 +7211,17 @@ Errors: `notFound` (404), `invalidState` (409).
 Returns `202` and [Job](docs/contracts/rest-contracts.md#job).
 
 ```http
-POST /api/v1/jobs/job_my3l3wtb_MhZKnPrnNSha3cQ/retry
+POST /api/v1/jobs/job_my3llyr1_uW8RhYSdP6FXv5h/retry
 ```
 
 Answer: `202`
 
 ```json
 {
-  "id": "job_my3l3wtb_MhZKnPrnNSha3cQ", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "kind": "export", "state": "queued",
+  "id": "job_my3llyr1_uW8RhYSdP6FXv5h", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "kind": "export", "state": "queued",
   "progressDone": 0, "progressTotal": null, "attempts": 0, "maxAttempts": 3, "cancelRequested": false, "runId": null,
-  "fileName": null, "errorCode": null, "errorMessage": null, "createdByUserId": null, "startedUtc": "2026-12-25T22:51:02.495509Z",
-  "completedUtc": null, "updatedUtc": "2026-12-25T22:51:04.512975Z", "createdUtc": "2026-12-25T22:51:02.495481Z"
+  "fileName": null, "errorCode": null, "errorMessage": null, "createdByUserId": null, "startedUtc": "2026-12-25T23:05:04.813299Z",
+  "completedUtc": null, "updatedUtc": "2026-12-25T23:05:06.992451Z", "createdUtc": "2026-12-25T23:05:04.813264Z"
 }
 ```
 
@@ -7256,18 +7256,18 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 2,
-  "recordsRemaining": 0, "totalMs": 0.217,
+  "recordsRemaining": 0, "totalMs": 0.211,
   "objects": [
     {
-      "id": "rnr_my3l3ydu_dJun9flojYB07oz",
-      "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
+      "id": "rnr_my3lm0ge_AjuQVT6eVJFjN3U",
+      "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
       "name": "workstation 1766650753",
       "labels": [
         "gpu"
       ],
       "state": "offline", "version": null, "platform": "Linux X64", "capabilities": [], "maxRuns": 1, "activeRuns": 0,
-      "connectedUtc": null, "lastSeenUtc": null, "revokedUtc": null, "updatedUtc": "2026-12-25T22:51:04.53059Z",
-      "createdUtc": "2026-12-25T22:51:04.53059Z"
+      "connectedUtc": null, "lastSeenUtc": null, "revokedUtc": null, "updatedUtc": "2026-12-25T23:05:07.022236Z",
+      "createdUtc": "2026-12-25T23:05:07.022236Z"
     }
   ]
 }
@@ -7296,22 +7296,22 @@ Errors: `notFound` (404).
 Returns `200` and [Runner](docs/contracts/rest-contracts.md#runner).
 
 ```http
-GET /api/v1/runners/rnr_my3l3ydu_dJun9flojYB07oz
+GET /api/v1/runners/rnr_my3lm0ge_AjuQVT6eVJFjN3U
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "rnr_my3l3ydu_dJun9flojYB07oz",
-  "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
+  "id": "rnr_my3lm0ge_AjuQVT6eVJFjN3U",
+  "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
   "name": "workstation 1766650753",
   "labels": [
     "gpu"
   ],
   "state": "offline", "version": null, "platform": "Linux X64", "capabilities": [], "maxRuns": 1, "activeRuns": 0,
-  "connectedUtc": null, "lastSeenUtc": null, "revokedUtc": null, "updatedUtc": "2026-12-25T22:51:04.53059Z",
-  "createdUtc": "2026-12-25T22:51:04.53059Z"
+  "connectedUtc": null, "lastSeenUtc": null, "revokedUtc": null, "updatedUtc": "2026-12-25T23:05:07.022236Z",
+  "createdUtc": "2026-12-25T23:05:07.022236Z"
 }
 ```
 
@@ -7336,7 +7336,7 @@ Errors: `notFound` (404).
 Returns `200` and a page of [RunnerEvent](docs/contracts/rest-contracts.md#runnerevent).
 
 ```http
-GET /api/v1/runners/rnr_my3l3ydu_dJun9flojYB07oz/events?maxResults=5
+GET /api/v1/runners/rnr_my3lm0ge_AjuQVT6eVJFjN3U/events?maxResults=5
 ```
 
 Answer: `200`
@@ -7344,22 +7344,22 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.469,
+  "recordsRemaining": 0, "totalMs": 0.408,
   "objects": [
     {
-      "id": "rne_my3l3ydv_2KUroJ4rrbTLrl4",
-      "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
-      "runnerId": "rnr_my3l3ydu_dJun9flojYB07oz",
+      "id": "rne_my3lm0gi_8GbVBXZp0ZMfpZN",
+      "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
+      "runnerId": "rnr_my3lm0ge_AjuQVT6eVJFjN3U",
       "eventType": "enrolled",
       "message": null,
-      "createdUtc": "2026-12-25T22:51:04.531425Z"
+      "createdUtc": "2026-12-25T23:05:07.026912Z"
     }
   ]
 }
 ```
 
 ```http
-POST /api/v1/runners/rnr_my3l3ydu_dJun9flojYB07oz/events/enumerate
+POST /api/v1/runners/rnr_my3lm0ge_AjuQVT6eVJFjN3U/events/enumerate
 
 {
   "maxResults": 5,
@@ -7393,19 +7393,19 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0, "continuationToken": null, "endOfResults": true, "totalRecords": 1,
-  "recordsRemaining": 0, "totalMs": 0.453,
+  "recordsRemaining": 0, "totalMs": 0.609,
   "objects": [
     {
-      "id": "ren_my3l3ydh_SbKRgGNoZVfUeUF",
-      "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
+      "id": "ren_my3lm0fq_OhDjydng5HnVh7x",
+      "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
       "name": "workstation 1766650753",
       "labels": [
         "gpu"
       ],
-      "expiresUtc": "2026-12-25T23:21:04.517995Z",
+      "expiresUtc": "2026-12-25T23:35:06.998154Z",
       "usedUtc": null,
       "runnerId": null,
-      "createdUtc": "2026-12-25T22:51:04.517879Z"
+      "createdUtc": "2026-12-25T23:05:06.998015Z"
     }
   ]
 }
@@ -7458,16 +7458,16 @@ Answer: `201`
 ```json
 {
   "enrollment": {
-    "id": "ren_my3l3ydh_SbKRgGNoZVfUeUF",
-    "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
+    "id": "ren_my3lm0fq_OhDjydng5HnVh7x",
+    "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
     "name": "workstation 1766650753",
     "labels": [
       "gpu"
     ],
-    "expiresUtc": "2026-12-25T23:21:04.517995Z",
+    "expiresUtc": "2026-12-25T23:35:06.998154Z",
     "usedUtc": null,
     "runnerId": null,
-    "createdUtc": "2026-12-25T22:51:04.517879Z"
+    "createdUtc": "2026-12-25T23:05:06.998015Z"
   },
   "token": "<enrollmentToken>"
 }
@@ -7512,7 +7512,7 @@ Answer: `201`
 
 ```json
 {
-  "runnerId": "rnr_my3l3ydu_dJun9flojYB07oz",
+  "runnerId": "rnr_my3lm0ge_AjuQVT6eVJFjN3U",
   "name": "workstation 1766650753",
   "credential": "<runnerCredential>"
 }
@@ -7529,22 +7529,22 @@ Errors: `notFound` (404), `invalidState` (409).
 Returns `200` and [Runner](docs/contracts/rest-contracts.md#runner).
 
 ```http
-POST /api/v1/runners/rnr_my3l3ydu_dJun9flojYB07oz/revoke
+POST /api/v1/runners/rnr_my3lm0ge_AjuQVT6eVJFjN3U/revoke
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "rnr_my3l3ydu_dJun9flojYB07oz",
-  "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd",
+  "id": "rnr_my3lm0ge_AjuQVT6eVJFjN3U",
+  "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah",
   "name": "workstation 1766650753",
   "labels": [
     "gpu"
   ],
   "state": "revoked", "version": null, "platform": "Linux X64", "capabilities": [], "maxRuns": 1, "activeRuns": 0,
-  "connectedUtc": null, "lastSeenUtc": null, "revokedUtc": "2026-12-25T22:51:04.55419Z",
-  "updatedUtc": "2026-12-25T22:51:04.55419Z", "createdUtc": "2026-12-25T22:51:04.53059Z"
+  "connectedUtc": null, "lastSeenUtc": null, "revokedUtc": "2026-12-25T23:05:07.052244Z",
+  "updatedUtc": "2026-12-25T23:05:07.052244Z", "createdUtc": "2026-12-25T23:05:07.022236Z"
 }
 ```
 
@@ -7585,17 +7585,17 @@ Answer: `200`
 ```json
 {
   "success": true, "maxResults": 5, "skip": 0,
-  "continuationToken": "WyJDcmVhdGVkRGVzY2VuZGluZyIsIjIwMjYtMTItMjVUMjI6NTE6MDQuNTQ2Mjc2WiIsInJxaF9teTNsM3llY19HeHFYYUdXbW5nNHFZcHQiXQ",
-  "endOfResults": false, "totalRecords": 358, "recordsRemaining": 353, "totalMs": 0.877,
+  "continuationToken": "WyJDcmVhdGVkRGVzY2VuZGluZyIsIjIwMjYtMTItMjVUMjM6MDU6MDcuMDQzNzkxWiIsInJxaF9teTNsbTBoMl9UQXZlRktKY1I2U0tYRFkiXQ",
+  "endOfResults": false, "totalRecords": 358, "recordsRemaining": 353, "totalMs": 1.126,
   "objects": [
     {
-      "id": "rqh_my3l3yes_YHGIOGRfNgIDO8A", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "userId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+      "id": "rqh_my3lm0hg_Xq2AiRRrEbAZ978", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "userId": "usr_my3llx1g_goO7wsXlriM66MU",
       "credentialId": null, "principal": "admin@waffle", "method": "POST", "path": "/api/v1/runners/{id}/revoke",
-      "url": "/api/v1/runners/rnr_my3l3ydu_dJun9flojYB07oz/revoke", "statusCode": 200, "durationMs": 11.108,
-      "sourceIp": "127.0.0.1", "requestId": "9365d238df5c446a827d909e4f05c80a", "traceId": "607871e2b953bd154ff88942b5fb5b10",
+      "url": "/api/v1/runners/rnr_my3lm0ge_AjuQVT6eVJFjN3U/revoke", "statusCode": 200, "durationMs": 9.866,
+      "sourceIp": "127.0.0.1", "requestId": "c542a8d574074561bbca352f0969723f", "traceId": "0be5512d39323c882d31b84fe2548f43",
       "requestHeaders": {}, "requestBody": null, "requestBodyBytes": 0, "requestBodyTruncated": false, "responseHeaders": {},
-      "responseBody": null, "responseBodyBytes": 394, "responseBodyTruncated": false,
-      "completedUtc": "2026-12-25T22:51:04.564231Z", "createdUtc": "2026-12-25T22:51:04.553086Z"
+      "responseBody": null, "responseBodyBytes": 397, "responseBodyTruncated": false,
+      "completedUtc": "2026-12-25T23:05:07.060963Z", "createdUtc": "2026-12-25T23:05:07.051065Z"
     }
   ]
 }
@@ -7646,11 +7646,11 @@ Answer: `200`
   "totalCount": 362,
   "totalSuccess": 362,
   "totalFailure": 0,
-  "averageDurationMs": 3.624096685082873,
+  "averageDurationMs": 3.81892817679558,
   "buckets": [
     {
-      "bucketStartUtc": "2026-12-24T22:00:00Z",
-      "bucketEndUtc": "2026-12-24T23:00:00Z",
+      "bucketStartUtc": "2026-12-24T23:00:00Z",
+      "bucketEndUtc": "2026-12-25T00:00:00Z",
       "successCount": 0,
       "failureCount": 0,
       "averageDurationMs": 0
@@ -7670,19 +7670,19 @@ Errors: `notFound` (404).
 Returns `200` and [RequestHistoryEntry](docs/contracts/rest-contracts.md#requesthistoryentry).
 
 ```http
-GET /api/v1/request-history/rqh_my3l3yes_YHGIOGRfNgIDO8A
+GET /api/v1/request-history/rqh_my3lm0hg_Xq2AiRRrEbAZ978
 ```
 
 Answer: `200`
 
 ```json
 {
-  "id": "rqh_my3l3yes_YHGIOGRfNgIDO8A", "tenantId": "ten_my3l3vko_cN5vCWEcA7SRFsd", "userId": "usr_my3l3vks_3wmft1GdRMgeP8s",
+  "id": "rqh_my3lm0hg_Xq2AiRRrEbAZ978", "tenantId": "ten_my3llx1d_xUBdivbc9NTpjah", "userId": "usr_my3llx1g_goO7wsXlriM66MU",
   "credentialId": null, "principal": "admin@waffle", "method": "POST", "path": "/api/v1/runners/{id}/revoke",
-  "url": "/api/v1/runners/rnr_my3l3ydu_dJun9flojYB07oz/revoke", "statusCode": 200, "durationMs": 11.108, "sourceIp": "127.0.0.1",
-  "requestId": "9365d238df5c446a827d909e4f05c80a", "traceId": "607871e2b953bd154ff88942b5fb5b10",
+  "url": "/api/v1/runners/rnr_my3lm0ge_AjuQVT6eVJFjN3U/revoke", "statusCode": 200, "durationMs": 9.866, "sourceIp": "127.0.0.1",
+  "requestId": "c542a8d574074561bbca352f0969723f", "traceId": "0be5512d39323c882d31b84fe2548f43",
   "requestHeaders": {
-    "Host": "127.0.0.1:61123",
+    "Host": "127.0.0.1:61802",
     "Authorization": "[redacted]",
     "Content-Length": "0"
   },
@@ -7690,15 +7690,15 @@ Answer: `200`
   "requestBodyBytes": 0,
   "requestBodyTruncated": false,
   "responseHeaders": {
-    "x-request-id": "9365d238df5c446a827d909e4f05c80a",
+    "x-request-id": "c542a8d574074561bbca352f0969723f",
     "Cache-Control": "no-store",
     "Connection": "keep-alive"
   },
-  "responseBody": "{\"id\":\"rnr_my3l3ydu_dJun9flojYB07oz\",\"tenantId\":\"ten_my3l3vko_cN5vCWEcA7SRFsd\",\"name\":\"workstation 1766650753\",\"labels\":[\"gpu\"],\"state\":\"revoked\",\"version\":null...",
-  "responseBodyBytes": 394,
+  "responseBody": "{\"id\":\"rnr_my3lm0ge_AjuQVT6eVJFjN3U\",\"tenantId\":\"ten_my3llx1d_xUBdivbc9NTpjah\",\"name\":\"workstation 1766650753\",\"labels\":[\"gpu\"],\"state\":\"revoked\",\"version\":null...",
+  "responseBodyBytes": 397,
   "responseBodyTruncated": false,
-  "completedUtc": "2026-12-25T22:51:04.564231Z",
-  "createdUtc": "2026-12-25T22:51:04.553086Z"
+  "completedUtc": "2026-12-25T23:05:07.060963Z",
+  "createdUtc": "2026-12-25T23:05:07.051065Z"
 }
 ```
 
@@ -7713,7 +7713,7 @@ Errors: `notFound` (404).
 Returns `204` without a body.
 
 ```http
-DELETE /api/v1/request-history/rqh_my3l3yes_YHGIOGRfNgIDO8A
+DELETE /api/v1/request-history/rqh_my3lm0hg_Xq2AiRRrEbAZ978
 ```
 
 Answer: `204`, no body

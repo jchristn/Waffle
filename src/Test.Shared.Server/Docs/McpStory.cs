@@ -41,7 +41,6 @@ namespace Test.Shared.Server.Docs
             "waffle_get_case|{ \"caseId\": \"{{caseId}}\" }",
             "waffle_enumerate_trials|{ \"runId\": \"{{runId}}\", \"maxResults\": {{pageSize}} }",
             "waffle_get_trial|{ \"trialId\": \"{{trialId}}\" }",
-            "waffle_get_performance_overview|{ \"runId\": \"{{measuredRunId}}\" }",
             "waffle_get_performance|{ \"runId\": \"{{measuredRunId}}\" }",
             "waffle_enumerate_task_results|{ \"runId\": \"{{runId}}\" }",
             "waffle_enumerate_requests|{ \"runId\": \"{{runId}}\", \"maxResults\": {{pageSize}} }",

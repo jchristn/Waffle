@@ -266,5 +266,5 @@ A run of the server measures too, when its profile turns the `performance` step 
   with the reason `performanceUnsupported`.
 
 Results are at `/api/v1/runs/{id}/performance` (statistics), `/performance/samples` and `/performance/overview` (completeness,
-usage, timeouts, context and cache), in the MCP tools `waffle_get_performance` and `waffle_get_performance_overview`, on the Performance tab of a run,
+usage, timeouts, context and cache), in the MCP tool `waffle_get_performance`, on the Performance tab of a run,
 and in its report. They stay until the run is deleted.

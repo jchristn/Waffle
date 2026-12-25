@@ -14,9 +14,12 @@ namespace Test.Shared.Server
     using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Errors;
+    using Waffle.Server.Core.Jobs;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Settings;
     using PerformanceSample = Waffle.Server.Core.Models.PerformanceSample;
 
     /// <summary>
@@ -48,6 +51,8 @@ namespace Test.Shared.Server
             suite.Add("Harness", "The step of a harness is left out with a warning", HarnessAsync);
             suite.Add("Import", "Measurements of an imported report can be read, exported and deleted", ImportAsync);
             suite.Add("Progress", "The measurement has progress of its own, and its results are announced", ProgressAsync);
+            suite.Add("Mcp", "An AI client reads statistics and overview with one tool, and starts a measurement within a limit", McpAsync);
+            suite.Add("Retention", "After 90 days the telemetry is gone, and what was measured stays", RetentionAsync);
             return suite.Build();
         }
 
@@ -345,6 +350,40 @@ namespace Test.Shared.Server
             List<string> measuring = all.Where(e => e.Contains("\"phase\":\"performance\"", StringComparison.Ordinal)).ToList();
             CoreAssert.True(measuring.Count > 1 && measuring.All(e => e.Contains("\"totalMeasurements\":" + _Requests, StringComparison.Ordinal)), "progress: " + String.Join("\n", all.Where(e => e.Contains("run.progress", StringComparison.Ordinal)).TakeLast(8)));
             CoreAssert.True(all.Any(e => e.Contains("run.results", StringComparison.Ordinal) && e.Contains("\"performance\"", StringComparison.Ordinal)), "the results are announced");
+        }
+
+        private static async Task McpAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
+            string subject = await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false);
+            using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+            object settings = new { repetitions = 1, warmupIterations = 0, inputTokens = new int[] { 200 }, outputTokens = 16, concurrencyLevels = new int[] { 1, 64 } };
+            string[] steps = new string[] { "performance" };
+            (await admin.CallAsync("waffle_start_run", new { subjectId = subject, steps, settings }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed);
+            CoreAssert.Equal(0, model.Measured, "nothing is measured without a limit");
+            string id = (await admin.CallAsync("waffle_start_run", new { subjectId = subject, steps, settings, maxTokens = 100000 }, ct).ConfigureAwait(false)).Good().Json.GetProperty("runId").GetString()!;
+            await ExecutorApiTests.WaitAsync(host, id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            System.Text.Json.JsonElement found = (await admin.CallAsync("waffle_get_performance", new { runId = id }, ct).ConfigureAwait(false)).Good().Json;
+            System.Text.Json.JsonElement overview = found.GetProperty("overview");
+            CoreAssert.True(found.GetProperty("objects").GetArrayLength() > 0 && overview.GetProperty("measured").GetBoolean() && overview.GetProperty("complete").GetBoolean() && overview.GetRawText().Contains("4 are allowed", StringComparison.Ordinal), "overview: " + overview.GetRawText());
+        }
+
+        private static async Task RetentionAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
+            Run run = await ExecutorApiTests.WaitAsync(host, (await StartAsync(host, await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false), Profile(), null, ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            using SyslogLogging.LoggingModule logging = new SyslogLogging.LoggingModule();
+            logging.Settings.EnableConsole = false;
+            foreach (int days in new int[] { 89, 91 })
+            {
+                RetentionJob job = new RetentionJob(host.Server.Services.Database, host.Server.Services.Content, new RetentionSettings(), logging, () => DateTime.UtcNow.AddDays(days));
+                await job.RunAsync(new JobContext(new Job { Kind = "retention" }), ct).ConfigureAwait(false);
+                // Sessions are over after such a time too.
+                await host.SignInAdminAsync(ct).ConfigureAwait(false);
+                CoreAssert.Equal(days < 90, (await ListAsync<ModelRequest>(host.Admin, run.Id, "requests", ct).ConfigureAwait(false)).Count > 0, "requests after " + days + " days");
+                CoreAssert.Equal(_Requests, (await ListAsync<PerformanceSample>(host.Admin, run.Id, "performance/samples", ct).ConfigureAwait(false)).Count, "samples");
+                CoreAssert.True((await ListAsync<PerformanceSummary>(host.Admin, run.Id, "performance", ct).ConfigureAwait(false)).Count > 0 && (await OverviewAsync(host.Admin, run.Id, ct).ConfigureAwait(false)).Complete, "statistics and overview");
+            }
         }
     }
 }
