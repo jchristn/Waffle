@@ -295,10 +295,19 @@ namespace Test.Shared.Telemetry
         /// <returns>Pack.</returns>
         public static TaskPack Pack()
         {
+            return PackFiles().Valid();
+        }
+
+        /// <summary>
+        /// The files of that pack.
+        /// </summary>
+        /// <returns>Builder.</returns>
+        public static PackBuilder PackFiles()
+        {
             PackBuilder b = new PackBuilder().Add("rubric.md", "The answer says done.");
             if (PackBuilder.HasShell) b.Task("change", "{'type':'command','commands':[" + PackBuilder.Sh("echo out; echo " + ListedValue + " >&2; sleep 0.3; grep -q new value.txt") + "]}");
             b.Task("explain", "{'type':'rubric','rubric':'rubric.md'}", ",'system':'Be brief.'");
-            return b.Valid();
+            return b;
         }
 
         /// <summary>

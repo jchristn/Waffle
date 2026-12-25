@@ -32,7 +32,7 @@ namespace Waffle.Cli.Commands
         public const string ModelKey = "waffle.model";
 
         // Paths in these options are stored in full, so a run can be resumed from any folder.
-        private static readonly string[] _PathOptions = new[] { "--output", "--markdown", "--results-dir", "--suite-dir", "--log-file", "--judge-calibration" };
+        private static readonly string[] _PathOptions = new[] { "--output", "--markdown", "--results-dir", "--suite-dir", "--log-file", "--judge-calibration", "--trace" };
         private static readonly string[] _NotStored = new[] { "--journal", "--no-journal", "--dry-run", "--help" };
 
         /// <summary>
