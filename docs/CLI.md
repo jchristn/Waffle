@@ -175,6 +175,8 @@ These options are shared by `run`, `check` and `profile save`.
 | `--judge-provider openai\|anthropic\|gemini` | `openai` | Judge API wire format. |
 | `--judge-endpoint <url>` | provider default | Judge base URL. |
 | `--judge-api-key-env <NAME>` | `WAFFLE_JUDGE_API_KEY` when set | Environment variable holding the judge key. |
+| `--judge-votes <n>` | 1 | Votes for each judged check, an odd number from 1 to 15. See [Votes](JUDGING.md#votes). |
+| `--judge-vote-policy majority\|unanimous` | `majority` | How the votes decide. |
 | `--judge-family <family>` | detected | Override the judge's model family (used for the same-family warning). |
 | `--judge-calibration <file>` | none | A calibration result written by `waffle judge calibrate --output`; its kappa is recorded in the report. |
 

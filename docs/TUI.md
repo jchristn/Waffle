@@ -3,7 +3,7 @@
 `waffle tui`, or `waffle` with no arguments in an interactive terminal, opens a full-screen application for
 evaluating models: register them, run evaluations, watch the runs, read and compare the reports, and look inside
 the test cases. It is a front end and nothing more. Every score it shows comes from the same `Waffle.Eval` library
-calls the command line makes, so a report produced in the TUI is identical to one produced by `waffle eval`.
+calls the command line makes, so a report produced in the TUI is identical to one produced by `waffle run`.
 
 Install the `waffle` command with the script for your platform (`./scripts/macos/install.sh` and so on; see
 [Install](../README.md#install-from-source-with-the-scripts)), then run `waffle` from any folder.
@@ -21,7 +21,7 @@ sidebar on the left lists the routes, the body on the right shows the current sc
 bottom shows the keys that work right now.
 
 ```
- Waffle v0.1.0  ›  Templates                                       2 running, 1 queued   results ./results
+ Waffle v0.2.0  ›  Templates                                       2 running, 1 queued   results ./results
   File  Evaluate  Results  Catalog  View  Help                                                    F10 Menu
 ┌─────── Waffle ───────┐┌──────────── Filter ────────────┐┌──────────────── Case preview ────────────────┐
 │ Dashboard            ││type to filter templates        ││> Seed    1234                                │
@@ -115,7 +115,7 @@ compliance so far, failed checks as they happen, tokens and cost. Leaving the li
 On the list, `x` cancels a run (after a confirmation if it is running), `o` opens its report, `r` reruns it with the
 same seed, Delete removes a finished run from the list and `n` starts a new evaluation. In the live view, `x` cancels
 and, once the run has finished, Enter opens its report. A canceled run still writes its partial report. When a run ends, the JSON and Markdown reports
-are written to the results folder like `waffle eval --results-dir` would write them.
+are written to the results folder like `waffle run --results-dir` would write them.
 
 Each run keeps a journal until it is complete. `u` (or Resume) on a canceled or incomplete run continues it where it
 stopped, as a new entry in the list. A run left over from an earlier session is listed by `waffle resume` and continues
@@ -193,7 +193,7 @@ through, with a table of those reports and the change from each to the next. Ent
 ### Dimensions
 
 A table of the 21 dimensions, plus any dimension a suite folder adds, with the number of sub-dimensions, the number of
-templates, the access their templates need (text, multiTurn, simulatedTools, tools, judge, as `waffle list templates`
+templates, the access their templates need (text, multiTurn, simulatedTools, tools, judge, as `waffle list cases`
 shows it) and whether grading uses the judge. The pane below describes the selected dimension: what it measures, each
 sub-dimension with its templates, and the presets (full, quick, agent, integrity) that include it. Enter opens the
 Templates screen limited to that dimension; Esc comes back.

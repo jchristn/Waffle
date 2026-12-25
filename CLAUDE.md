@@ -34,7 +34,7 @@ Test.Xunit3 runs the same descriptors under `dotnet test src/Test.Xunit3`; CI bu
 
 ## Architecture
 
-- `WaffleEvaluator` is the entry point: load suites (embedded `suites/**/*.json` plus `--suites` folders), select
+- `WaffleEvaluator` is the entry point: load suites (embedded `suites/**/*.json` plus `--suite-dir` folders), select
   templates, generate cases with a seeded generator per template, check applicability, run trials concurrently through
   `RequestGateway` (retries, budget, usage), grade with registered graders, score with `ReportScorer`.
 - Determinism: `SeededRandom.From(seed, suiteId, templateId, variant)` per case. Never use `GetHashCode`, `Random` or

@@ -112,7 +112,7 @@ reading other files you can read. Use a separate account or a virtual machine if
 ### Commands
 
 ```sh
-waffle runner allow command my-model --command ./generate.sh --command-arg --quiet
+waffle runner allow command my-model --command ./generate.sh --command-arg=--quiet
 ```
 
 The server sees the name `my-model` and can use it as a subject. The protocol has no field for a command line.
