@@ -24,6 +24,7 @@ namespace Waffle.Cli.Commands
                 new CompareCommand(),
                 new ReportCommand(),
                 new ReplayCommand(),
+                new TraceCommand(),
                 new JudgeCommand(),
                 new ViewCommand(),
                 new TuiCommand(),

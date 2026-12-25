@@ -3,6 +3,7 @@ namespace Waffle.Cli.Arguments
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// The option tables of every command. Each call returns new definitions. Thread safe (stateless).
@@ -147,6 +148,30 @@ namespace Waffle.Cli.Arguments
             return new List<OptionDefinition>
             {
                 OptionDefinition.Str("--suite-dir", "<dir>", "Suite folder to validate, repeatable. Without it the built-in suites are validated.", "", null, true)
+            };
+        }
+
+        /// <summary>
+        /// Options of the trace command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Trace()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--kind", "<kind>", "Records of this kind, repeatable: Attempt, Check, Trial and so on.", "", new List<string>(Enum.GetNames<TelemetryRecordKindEnum>()), true),
+                OptionDefinition.Str("--status", "<status>", "Records with this status, repeatable.", "", new List<string>(Enum.GetNames<TelemetryStatusEnum>()), true),
+                OptionDefinition.Flag("--failed", "Only work that failed, had an error, timed out, was canceled or was interrupted."),
+                OptionDefinition.Str("--dimension", "<id>", "Records of cases of this dimension, repeatable.", "", null, true),
+                OptionDefinition.Str("--case", "<text>", "Records of cases whose id contains this text."),
+                OptionDefinition.Num("--trial", OptionKindEnum.Int, "<n>", "Records of this trial.", 1, Int32.MaxValue),
+                OptionDefinition.Str("--below", "<id>", "The record with this id and everything below it."),
+                OptionDefinition.Num("--slowest", OptionKindEnum.Int, "<n>", "list: the records that took longest, slowest first.", 1, 1000000),
+                OptionDefinition.Num("--limit", OptionKindEnum.Int, "<n>", "list: most records to print.", 1, 1000000, "50"),
+                OptionDefinition.Str("--fields", "<a,b>", "list and csv: fields to show, as in docs/TELEMETRY.md.", "depends on the kind"),
+                OptionDefinition.Str("--format", "<fmt>", "summary: table or json. list: table, jsonl or csv. export: jsonl or csv.", "table; export: jsonl", new List<string> { "table", "json", "jsonl", "csv" }),
+                OptionDefinition.Str("--output", "<file>", "Write to a file. A name that ends in .gz is compressed."),
+                OptionDefinition.Flag("--no-color", "No ANSI colors.")
             };
         }
 
