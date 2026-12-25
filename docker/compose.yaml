@@ -55,21 +55,15 @@ services:
     build: ../dashboard
     ports: ["${WAFFLE_BIND_ADDRESS:-127.0.0.1}:${WAFFLE_DASHBOARD_PORT:-8841}:8080"]
     environment:
-      WAFFLE_SERVER_URL: http://server:8840
-      WAFFLE_GRAFANA_URL: http://127.0.0.1:${WAFFLE_GRAFANA_PORT:-8842}
-      WAFFLE_GRAFANA_SIGN_IN: ${WAFFLE_GRAFANA_SIGN_IN:-}
-      WAFFLE_PROMETHEUS_URL: http://127.0.0.1:${WAFFLE_PROMETHEUS_PORT:-8843}
-      WAFFLE_TEMPO_URL: http://127.0.0.1:${WAFFLE_TEMPO_PORT:-8844}/status
-      WAFFLE_LOKI_URL: http://127.0.0.1:${WAFFLE_LOKI_PORT:-8845}/services
+      WAFFLE_API_UPSTREAM: http://server:8840
+    configs:
+      - source: dashboard-links
+        target: /usr/share/nginx/html/config.json
+    # nginx looks up the address of the server when it starts, so it starts again when the server is replaced.
     depends_on:
       server:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/healthz"]
-      interval: 5s
-      timeout: 5s
-      retries: 2
-      start_period: 10s
+        restart: true
 
   # Only with COMPOSE_PROFILES=postgres. It has no port on this computer.
   postgres:
@@ -163,6 +157,19 @@ services:
       timeout: 5s
       retries: 2
       start_period: 60s
+
+configs:
+  # The links on the home page of the dashboard.
+  dashboard-links:
+    content: |
+      {
+        "services": [
+          { "name": "Grafana", "url": "http://127.0.0.1:${WAFFLE_GRAFANA_PORT:-8842}", "signIn": "${WAFFLE_GRAFANA_SIGN_IN:-}" },
+          { "name": "Prometheus", "url": "http://127.0.0.1:${WAFFLE_PROMETHEUS_PORT:-8843}" },
+          { "name": "Tempo", "url": "http://127.0.0.1:${WAFFLE_TEMPO_PORT:-8844}/status" },
+          { "name": "Loki", "url": "http://127.0.0.1:${WAFFLE_LOKI_PORT:-8845}/services" }
+        ]
+      }
 
 volumes:
   server-data:

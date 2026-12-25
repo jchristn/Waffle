@@ -4,7 +4,7 @@ Waffle tests how language models and agents behave, and scores them. It runs eva
 every prompt, answer and check, and compares results over time.
 
 - `jchristn77/waffle-server` is the server: REST API, live events and MCP on port 8840.
-- `jchristn77/waffle-dashboard` is the web interface on port 8080. `WAFFLE_SERVER_URL` tells it where the server is.
+- `jchristn77/waffle-dashboard` is the web interface on port 8080. `WAFFLE_API_UPSTREAM` tells it where the server is.
 
 Both images run without root rights on amd64 and arm64.
 

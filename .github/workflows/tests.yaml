@@ -175,6 +175,8 @@ jobs:
       - run: npm ci
       - name: Types, lint, translations and tests
         run: npm run check
+      - name: Compare the types with the contract
+        run: npm run contract:check
       - name: Build
         run: npm run build
       - name: Install a browser
@@ -212,7 +214,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check the scripts and the Compose file
         run: |
-          shellcheck -x -P SCRIPTDIR scripts/*/*.sh scripts/*.sh docker/*.sh docker/common/*.sh dashboard/docker/*.sh src/Waffle.Server/docker-entrypoint.sh
+          shellcheck -x -P SCRIPTDIR scripts/*/*.sh scripts/*.sh docker/*.sh docker/common/*.sh src/Waffle.Server/docker-entrypoint.sh
           WAFFLE_SECURITY_MASTER_KEY=check docker compose -f docker/compose.yaml --profile postgres config --quiet
       - name: Start the stack, sign in and look for metrics, then delete it
         run: |

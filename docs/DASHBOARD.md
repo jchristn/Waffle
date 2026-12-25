@@ -117,8 +117,8 @@ The image does this with nginx, as a user without root rights:
 
 ```sh
 docker build -t waffle-dashboard dashboard
-docker run -p 127.0.0.1:8841:8080 -e WAFFLE_SERVER_URL=http://waffle-server:8840 waffle-dashboard
+docker run -p 8841:8080 -e WAFFLE_API_UPSTREAM=http://waffle-server:8840 waffle-dashboard
 ```
 
 Pass on the `Host` header with its port. The server compares it with `Origin` and refuses the event socket otherwise.
-The server limits the size of uploads with `rest.maxUploadBytes`; nginx sets no limit of its own.
+Uploads are limited to 256 MiB in `nginx.conf.template`, as in `rest.maxUploadBytes`.
