@@ -33,7 +33,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// Instantiate with lines.
         /// </summary>
         /// <param name="lines">Lines.</param>
-        public LinesView(IEnumerable<StyledText> lines)
+        public LinesView(IEnumerable<StyledText>? lines)
         {
             if (lines != null) _Lines = lines.ToList();
         }
@@ -42,7 +42,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// Replace the lines with plain text lines.
         /// </summary>
         /// <param name="lines">Lines.</param>
-        public void SetText(IEnumerable<string> lines)
+        public void SetText(IEnumerable<string>? lines)
         {
             _Lines = (lines ?? Enumerable.Empty<string>()).Select(l => (StyledText)Text.From(TuiText.Plain(l))).ToList();
         }

@@ -49,6 +49,8 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
         {
+            CliGuard.NotNull(a, nameof(a));
+            CliGuard.NotNull(env, nameof(env));
             if (a.Positionals.Count != 1) throw new CliUsageException("judge needs an action; the only one is calibrate.");
             if (a.Positionals[0] != "calibrate") throw new CliUsageException("Unknown judge action '" + a.Positionals[0] + "'. The only action is calibrate.");
             string? labelsPath = a.GetString("--labels");

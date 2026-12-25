@@ -188,6 +188,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <exception cref="ArgumentNullException">Data is null.</exception>
         public static string DescribeDimension(CatalogData data, string id)
         {
+            CliGuard.NotNull(id, nameof(id));
             ArgumentNullException.ThrowIfNull(data);
             Dimension? d = DimensionCatalog.Get(id);
             StringBuilder sb = new StringBuilder();

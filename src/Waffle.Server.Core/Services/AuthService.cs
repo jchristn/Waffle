@@ -125,6 +125,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Caller, or null when the credentials are missing or not valid.</returns>
         public async Task<Caller?> AuthenticateAsync(Func<string, string?> header, RequestInfo info, CancellationToken token = default)
         {
+            Require.NotNull(info, nameof(info));
             Require.NotNull(header, nameof(header));
             string? accessKey = header("x-access-key");
             string? secretKey = header("x-secret-key");
@@ -171,6 +172,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task LogoutAsync(Caller caller, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
             Session session = NeedSession(caller);
             session.RevokedUtc = Require.Now();
             session.RevocationReason = "signed out";
@@ -187,6 +189,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task ChangePasswordAsync(Caller caller, PasswordChangeRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
             Require.NotNull(request, nameof(request));
             Session session = NeedSession(caller);
             if (String.IsNullOrEmpty(request.CurrentPassword)) throw ServerException.Invalid("currentPassword", "required", "The current password is required.");

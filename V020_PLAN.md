@@ -914,7 +914,8 @@ Exit: package choices are recorded, and `Test.Consumer` passes against the uncha
 - [x] HTTP transport, concurrency limiter, journal and resume.
 - [x] Profile resolver, all settings, plan output, CLI and TUI support. `telemetryLevel` and `captureContent` take effect with the telemetry wiring.
 - [x] Judge votes and time limits.
-- [ ] Clean up old journals of unfinished runs.
+- [x] Clean up old journals of unfinished runs: `waffle journal`, and the server setting `retention.pausedRunDays`.
+- [ ] Try `waffle journal` on Windows.
 
 Exit: `Test.Consumer` supplies its own handler and limiter; a stopped run resumes to equal scores; old configuration hashes match.
 
@@ -924,7 +925,9 @@ Exit: `Test.Consumer` supplies its own handler and limiter; a stopped run resume
 - [x] Performance probes, context discovery and timeout suggestions. The context formats of the servers are scripted from knowledge of those servers, not captured from running servers.
 - [x] `waffle perf` and documentation.
 - [x] Performance section in the evaluation report.
-- [ ] `waffle run` runs the performance and packs steps of a profile. The library does; the command warns.
+- [x] `waffle run` and `waffle resume` run the performance and packs steps of a profile.
+- [x] Source guards for null and range checks cover the server and the command line tool, including public method parameters.
+- [ ] The same sweep over public method parameters in `Waffle` and `Waffle.Runner`.
 - [ ] Check context discovery against real vLLM, Ollama and llama.cpp servers.
 
 Exit: measured delays match the stub within tolerance, and streaming and non-streaming responses are equal after assembly.

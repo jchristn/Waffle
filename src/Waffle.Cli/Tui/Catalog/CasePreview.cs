@@ -16,31 +16,56 @@ namespace Waffle.Cli.Tui.Catalog
     public class CasePreview
     {
         private const int _MaxBlock = 4000;
+        private string _TemplateId = "";
+        private int _Variant = 0;
+        private List<CaseInstance> _Cases = new List<CaseInstance>();
+        private List<string> _SelfTestErrors = new List<string>();
 
         /// <summary>
         /// Template id.
+        /// Not null.
         /// </summary>
-        public string TemplateId { get; set; } = "";
+        public string TemplateId
+        {
+            get { return _TemplateId; }
+            set { _TemplateId = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Seed.
+        /// Any value is valid.
         /// </summary>
         public int Seed { get; set; } = 0;
 
         /// <summary>
         /// Variant.
+        /// Values below 0 count as 0.
         /// </summary>
-        public int Variant { get; set; } = 0;
+        public int Variant
+        {
+            get { return _Variant; }
+            set { _Variant = CliGuard.AtLeast(value, 0); }
+        }
 
         /// <summary>
         /// The generated cases (a template can generate more than one case for a variant).
+        /// Not null, and without null items.
         /// </summary>
-        public List<CaseInstance> Cases { get; set; } = new List<CaseInstance>();
+        public List<CaseInstance> Cases
+        {
+            get { return _Cases; }
+            set { _Cases = CliGuard.NoNulls(value); }
+        }
 
         /// <summary>
         /// Self-test problems; empty when the reference passes its checks.
+        /// Not null, and without null items.
         /// </summary>
-        public List<string> SelfTestErrors { get; set; } = new List<string>();
+        public List<string> SelfTestErrors
+        {
+            get { return _SelfTestErrors; }
+            set { _SelfTestErrors = CliGuard.NoNulls(value); }
+        }
 
         /// <summary>
         /// Generation failure, or null.
@@ -61,7 +86,7 @@ namespace Waffle.Cli.Tui.Catalog
         /// <param name="evaluator">Evaluator. Not null.</param>
         /// <param name="data">Catalog. Not null.</param>
         /// <param name="template">Template. Not null.</param>
-        /// <param name="seed">Seed.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
         /// <param name="variant">Variant, 0 or more.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The preview.</returns>

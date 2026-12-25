@@ -22,8 +22,9 @@ namespace Waffle.Cli.Commands
         /// <returns>Report.</returns>
         /// <exception cref="CliUsageException">Missing file.</exception>
         /// <exception cref="ReportFormatException">Invalid file.</exception>
-        public static async Task<EvaluationReport> ReadAsync(CliEnvironment env, string path, CancellationToken token)
+        public static async Task<EvaluationReport> ReadAsync(CliEnvironment env, string? path, CancellationToken token)
         {
+            CliGuard.NotNull(env, nameof(env));
             if (String.IsNullOrEmpty(path)) throw new CliUsageException("A report path is required.");
             string full = env.ResolvePath(path);
             if (!File.Exists(full)) throw new WaffleConfigurationException("Report not found: " + full);
@@ -40,6 +41,7 @@ namespace Waffle.Cli.Commands
         /// <exception cref="ReportFormatException">The document is not a Waffle report.</exception>
         public static void EnsureReport(EvaluationReport report, string source)
         {
+            CliGuard.NotNull(source, nameof(source));
             ArgumentNullException.ThrowIfNull(report);
             if (String.IsNullOrWhiteSpace(report.RunId) || String.IsNullOrWhiteSpace(report.SchemaVersion) || String.IsNullOrWhiteSpace(report.Subject.Model))
                 throw new ReportFormatException(source + " is not a Waffle report (it has no runId or subject model).");

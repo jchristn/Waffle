@@ -60,6 +60,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// <inheritdoc />
         public void ApplyTheme(Theme theme)
         {
+            CliGuard.NotNull(theme, nameof(theme));
             if (Inner is IThemeable themeable) themeable.ApplyTheme(theme);
         }
 

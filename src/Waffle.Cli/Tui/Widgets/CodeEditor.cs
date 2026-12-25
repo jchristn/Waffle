@@ -110,7 +110,7 @@ namespace Waffle.Cli.Tui.Widgets
             get { return String.Join("\n", _Lines); }
             set
             {
-                SetLines(value ?? "");
+                SetLines(CliGuard.NotNull(value));
                 _Row = 0;
                 _Column = 0;
                 _Top = 0;
@@ -208,7 +208,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// Insert text at the caret.
         /// </summary>
         /// <param name="text">Text; tabs become two spaces.</param>
-        public void Insert(string text)
+        public void Insert(string? text)
         {
             if (IsReadOnly || String.IsNullOrEmpty(text)) return;
             Snapshot(text.Length == 1 && !Char.IsWhiteSpace(text[0]) ? _EditType : _EditNone);
@@ -364,7 +364,8 @@ namespace Waffle.Cli.Tui.Widgets
         /// <inheritdoc />
         public bool HandlePaste(string text)
         {
-            if (IsReadOnly || text == null) return false;
+            CliGuard.NotNull(text, nameof(text));
+            if (IsReadOnly) return false;
             Snapshot(_EditNone);
             InsertRaw(text);
             _LastEdit = _EditNone;
@@ -381,7 +382,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// <inheritdoc />
         public bool HandleMouse(MouseEvent mouse)
         {
-            if (mouse == null) return false;
+            CliGuard.NotNull(mouse, nameof(mouse));
             if (mouse.Kind == MouseEventKind.Wheel || mouse.Button == MouseButton.WheelUp || mouse.Button == MouseButton.WheelDown)
             {
                 int delta = mouse.Button == MouseButton.WheelUp ? -3 : mouse.Button == MouseButton.WheelDown ? 3 : 0;

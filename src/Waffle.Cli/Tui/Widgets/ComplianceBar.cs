@@ -12,21 +12,41 @@ namespace Waffle.Cli.Tui.Widgets
     public class ComplianceBar : IWidget
     {
         private int _BarWidth = 20;
+        private double? _Score = null;
+        private double? _Low = null;
+        private double? _High = null;
+        private double _StrongThreshold = 0.9;
+        private double _WeakThreshold = 0.6;
 
         /// <summary>
         /// Score from 0 to 1, or null when nothing was graded.
+        /// Clamped to 0 to 1; not a number counts as null.
         /// </summary>
-        public double? Score { get; set; } = null;
+        public double? Score
+        {
+            get { return _Score; }
+            set { _Score = CliGuard.Fraction(value); }
+        }
 
         /// <summary>
         /// Lower bound of the interval, or null.
+        /// Clamped to 0 to 1; not a number counts as null.
         /// </summary>
-        public double? Low { get; set; } = null;
+        public double? Low
+        {
+            get { return _Low; }
+            set { _Low = CliGuard.Fraction(value); }
+        }
 
         /// <summary>
         /// Upper bound of the interval, or null.
+        /// Clamped to 0 to 1; not a number counts as null.
         /// </summary>
-        public double? High { get; set; } = null;
+        public double? High
+        {
+            get { return _High; }
+            set { _High = CliGuard.Fraction(value); }
+        }
 
         /// <summary>
         /// Width of the bar part in cells. Default 20, minimum 1, maximum 200.
@@ -43,13 +63,23 @@ namespace Waffle.Cli.Tui.Widgets
 
         /// <summary>
         /// Scores at or above this are drawn green. Default 0.9.
+        /// Minimum 0, maximum 1.
         /// </summary>
-        public double StrongThreshold { get; set; } = 0.9;
+        public double StrongThreshold
+        {
+            get { return _StrongThreshold; }
+            set { _StrongThreshold = CliGuard.Range(value, 0, 1); }
+        }
 
         /// <summary>
         /// Scores at or below this are drawn red. Default 0.6.
+        /// Minimum 0, maximum 1.
         /// </summary>
-        public double WeakThreshold { get; set; } = 0.6;
+        public double WeakThreshold
+        {
+            get { return _WeakThreshold; }
+            set { _WeakThreshold = CliGuard.Range(value, 0, 1); }
+        }
 
         /// <summary>
         /// Instantiate an empty bar.
@@ -66,9 +96,9 @@ namespace Waffle.Cli.Tui.Widgets
         /// <param name="high">Upper bound or null.</param>
         public ComplianceBar(double? score, double? low, double? high)
         {
-            Score = score;
-            Low = low;
-            High = high;
+            Score = CliGuard.Fraction(score);
+            Low = CliGuard.Fraction(low);
+            High = CliGuard.Fraction(high);
         }
 
         /// <summary>
@@ -83,7 +113,9 @@ namespace Waffle.Cli.Tui.Widgets
         /// <returns>Styled text.</returns>
         public static StyledText ToStyledText(double? score, double? low, double? high, int barWidth, double strong, double weak)
         {
-            StyledText bar = Text.From(TuiText.Bar(score, barWidth));
+            CliGuard.Range(strong, 0, 1, nameof(strong));
+            CliGuard.Range(weak, 0, 1, nameof(weak));
+            StyledText bar = Text.From(TuiText.Bar(score, Math.Clamp(barWidth, 0, 1000)));
             if (score != null)
             {
                 if (score.Value >= strong) bar = bar.Green();

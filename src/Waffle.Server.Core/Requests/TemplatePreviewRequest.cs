@@ -30,7 +30,7 @@ namespace Waffle.Server.Core.Requests
         public List<string>? SuiteIds
         {
             get { return _SuiteIds; }
-            set { _SuiteIds = Require.NoNulls(value); }
+            set { _SuiteIds = Require.NoNullsIfGiven(value); }
         }
     }
 }

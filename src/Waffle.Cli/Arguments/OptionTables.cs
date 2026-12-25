@@ -75,6 +75,11 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Flag("--keep-sandboxes", "Keep harness sandboxes for inspection."),
                 OptionDefinition.Str("--dimensions", "<list>", "Comma-separated dimensions, sub-dimensions, presets; -name excludes.", "quick", null, true),
                 OptionDefinition.Str("--run-profile", "<file or name>", "Settings file, see 'waffle run-profile list'. Options given here replace its run and step values; its values for a dimension, sub-dimension or template still apply."),
+                OptionDefinition.Str("--pack", "<pack or pack/task>", "Pack for the packs step of the run profile, repeatable.", "the packs that step has settings for", null, true),
+                OptionDefinition.Flag("--allow-commands", "Let the packs run their commands on this computer. The commands and the content hash are printed first."),
+                OptionDefinition.Str("--packs-dir", "<dir>", "Folder that holds packs.", "./packs, else the packs shipped with waffle"),
+                OptionDefinition.Str("--workspace-dir", "<dir>", "Folder the workspaces of the packs are created in.", "temporary folder"),
+                OptionDefinition.Flag("--keep-workspaces", "Leave the workspaces of the packs behind for inspection."),
                 OptionDefinition.Str("--depth", "<depth>", "Cases per dimension and trials: quick 40 and 1, standard 60 and 3, thorough 120 (30 per sub-dimension) and 5.", "standard", new List<string> { "quick", "standard", "thorough" }),
                 OptionDefinition.Num("--cases", OptionKindEnum.Int, "<n>", "Minimum distinct applicable cases per dimension; overrides depth.", 1, 5000, "from depth"),
                 OptionDefinition.Num("--sub-cases", OptionKindEnum.Int, "<n>", "Minimum distinct applicable cases per sub-dimension; overrides depth.", 0, 1000, "from depth"),
@@ -164,6 +169,20 @@ namespace Waffle.Cli.Arguments
         public static OptionDefinition RetryErrors()
         {
             return OptionDefinition.Flag("--retry-errors", "Run trials again that ended with an error, for example because the endpoint was away. The extra attempts can raise the scores.");
+        }
+
+        /// <summary>
+        /// Options of 'waffle journal'.
+        /// </summary>
+        /// <returns>New list.</returns>
+        public static List<OptionDefinition> Journal()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--older-than", "<age>", "Only journals last written longer ago than this, such as 30d or 12h (1h to 3650d). delete needs it."),
+                OptionDefinition.Flag("--dry-run", "With delete: show what would be deleted, and delete nothing."),
+                OptionDefinition.Flag("--yes", "With delete: do not ask before deleting.")
+            };
         }
 
         /// <summary>

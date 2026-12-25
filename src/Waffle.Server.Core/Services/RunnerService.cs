@@ -37,6 +37,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Runner>> ListAsync(Caller caller, RunnerFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Runners.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -47,6 +49,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Runner.</returns>
         public async Task<Runner> ReadAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Runners.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("runner", id);
         }
@@ -59,6 +62,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public async Task<EnumerationResult<RunnerEvent>> ListEventsAsync(Caller caller, string id, RunnerEventFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Require.NotNull(filter, nameof(filter));
             Runner runner = await ReadAsync(caller, id, token).ConfigureAwait(false);
             filter.ParentId = id;
@@ -95,6 +100,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Runner.</returns>
         public async Task<Runner> RevokeAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Runner ret = await ReadAsync(caller, id, token).ConfigureAwait(false);
             if (ret.State == RunnerStateEnum.Revoked) throw ServerException.InvalidState(ServerJson.EnumText(ret.State), "The runner was revoked before.");

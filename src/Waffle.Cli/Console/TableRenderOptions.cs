@@ -7,6 +7,8 @@ namespace Waffle.Cli.Console
     /// </summary>
     public class TableRenderOptions
     {
+        private int _Width = 120;
+
         /// <summary>
         /// ANSI colors.
         /// </summary>
@@ -19,8 +21,13 @@ namespace Waffle.Cli.Console
 
         /// <summary>
         /// Width available, in cells. Tables are only as wide as their content, up to this width.
+        /// Clamped to 1 to 10000. Default 120.
         /// </summary>
-        public int Width { get; set; } = 120;
+        public int Width
+        {
+            get { return _Width; }
+            set { _Width = Math.Clamp(value, 1, 10000); }
+        }
 
         /// <summary>
         /// Options for a writer: Unicode when its encoding is a Unicode encoding, color from the style, width from the

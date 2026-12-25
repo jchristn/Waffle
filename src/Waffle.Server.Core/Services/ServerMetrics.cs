@@ -52,6 +52,8 @@ namespace Waffle.Server.Core.Services
         /// <param name="seconds">Duration.</param>
         public void Request(string method, string route, int status, double seconds)
         {
+            Require.NotNull(method, nameof(method));
+            Require.NotNull(route, nameof(route));
             KeyValuePair<string, object?> m = new KeyValuePair<string, object?>("method", method);
             KeyValuePair<string, object?> r = new KeyValuePair<string, object?>("route", route);
             _Requests.Add(1, m, r, new KeyValuePair<string, object?>("status", status));
@@ -65,6 +67,7 @@ namespace Waffle.Server.Core.Services
         /// <param name="state">State in camel case.</param>
         public void RunEnded(string state)
         {
+            Require.NotNull(state, nameof(state));
             _Runs.Add(1, new KeyValuePair<string, object?>("state", state));
         }
 
@@ -75,6 +78,8 @@ namespace Waffle.Server.Core.Services
         /// <param name="state">State in camel case.</param>
         public void JobEnded(string kind, string state)
         {
+            Require.NotNull(kind, nameof(kind));
+            Require.NotNull(state, nameof(state));
             _Jobs.Add(1, new KeyValuePair<string, object?>("kind", kind), new KeyValuePair<string, object?>("state", state));
         }
 
@@ -86,6 +91,7 @@ namespace Waffle.Server.Core.Services
         /// <param name="read">Reads the value. It must be fast.</param>
         public void Gauge(string name, string description, Func<long> read)
         {
+            Require.NotNull(description, nameof(description));
             _Meter.CreateObservableGauge(Require.NotBlank(name, nameof(name)), Require.NotNull(read, nameof(read)), null, description);
         }
 

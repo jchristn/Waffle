@@ -205,6 +205,8 @@ from.
 waffle perf --model m --run-profile nightly.json
 ```
 
+`waffle run` with this profile measures too, after its cases. See [Which steps run](RUN_PROFILES.md#which-steps-run).
+
 A `concurrency` in the profile's `defaults` does not apply here, because it would change what a single request measures.
 Set it for the performance step or a probe to time requests under a constant load.
 

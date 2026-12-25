@@ -9,6 +9,11 @@ namespace Waffle.Cli.Tui.Services
     /// </summary>
     public class ConnectionCheck
     {
+        private long _LatencyMs = 0;
+        private string _Tools = "";
+        private string _Reply = "";
+        private List<string> _Warnings = new List<string>();
+
         /// <summary>
         /// True when the subject answered.
         /// </summary>
@@ -16,8 +21,13 @@ namespace Waffle.Cli.Tui.Services
 
         /// <summary>
         /// Round trip of the first request, in milliseconds.
+        /// Values below 0 count as 0.
         /// </summary>
-        public long LatencyMs { get; set; } = 0;
+        public long LatencyMs
+        {
+            get { return _LatencyMs; }
+            set { _LatencyMs = CliGuard.AtLeast(value, 0); }
+        }
 
         /// <summary>
         /// Model the endpoint reported serving, or null.
@@ -26,13 +36,23 @@ namespace Waffle.Cli.Tui.Services
 
         /// <summary>
         /// What is known about tool support, for example "native (called get_time)".
+        /// Not null.
         /// </summary>
-        public string Tools { get; set; } = "";
+        public string Tools
+        {
+            get { return _Tools; }
+            set { _Tools = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// The reply, shortened.
+        /// Not null.
         /// </summary>
-        public string Reply { get; set; } = "";
+        public string Reply
+        {
+            get { return _Reply; }
+            set { _Reply = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Why the check failed, or null.
@@ -41,8 +61,13 @@ namespace Waffle.Cli.Tui.Services
 
         /// <summary>
         /// Warnings from building the subject.
+        /// Not null, and without null items.
         /// </summary>
-        public List<string> Warnings { get; set; } = new List<string>();
+        public List<string> Warnings
+        {
+            get { return _Warnings; }
+            set { _Warnings = CliGuard.NoNulls(value); }
+        }
 
         /// <summary>
         /// When the check finished.
@@ -65,6 +90,7 @@ namespace Waffle.Cli.Tui.Services
         /// <returns>Lines.</returns>
         public List<string> Lines(string model)
         {
+            CliGuard.NotNull(model, nameof(model));
             List<string> lines = new List<string>();
             if (Ok)
             {

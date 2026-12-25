@@ -80,6 +80,8 @@ namespace Waffle.Server.Mcp
         /// <returns>Parameter.</returns>
         public static McpParameter Id(string name, string description, bool required = true)
         {
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(description, nameof(description));
             return Text(name, description, 64, required);
         }
 
@@ -93,6 +95,8 @@ namespace Waffle.Server.Mcp
         /// <returns>Parameter.</returns>
         public static McpParameter Text(string name, string description, int maxLength, bool required = false)
         {
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(description, nameof(description));
             return new McpParameter(name, McpParameterTypeEnum.Text, description) { MaxLength = Require.Range(maxLength, 1, Int32.MaxValue, nameof(maxLength)), Required = required };
         }
 
@@ -106,6 +110,8 @@ namespace Waffle.Server.Mcp
         /// <returns>Parameter.</returns>
         public static McpParameter Choice(string name, string description, IReadOnlyList<string> values, string? standard = null)
         {
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(description, nameof(description));
             Require.NotNull(values, nameof(values));
             if (values.Count < 1) throw new ArgumentException("Give at least one value.", nameof(values));
             if (standard != null && !values.Contains(standard, StringComparer.Ordinal)) throw new ArgumentException("The default is not one of the values.", nameof(standard));
@@ -123,6 +129,8 @@ namespace Waffle.Server.Mcp
         /// <returns>Parameter.</returns>
         public static McpParameter Whole(string name, string description, long minimum, long maximum, long? standard = null)
         {
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(description, nameof(description));
             Require.Range(maximum, minimum, Int64.MaxValue, nameof(maximum));
             Require.Range(standard, minimum, maximum, nameof(standard));
             return new McpParameter(name, McpParameterTypeEnum.Whole, description) { Minimum = minimum, Maximum = maximum, Default = standard?.ToString(CultureInfo.InvariantCulture) };
@@ -139,6 +147,8 @@ namespace Waffle.Server.Mcp
         /// <returns>Parameter.</returns>
         public static McpParameter Number(string name, string description, decimal minimum, decimal maximum, decimal? standard = null)
         {
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(description, nameof(description));
             Require.Range(maximum, minimum, Decimal.MaxValue, nameof(maximum));
             Require.Range(standard, minimum, maximum, nameof(standard));
             return new McpParameter(name, McpParameterTypeEnum.Number, description) { Minimum = minimum, Maximum = maximum, Default = standard?.ToString(CultureInfo.InvariantCulture) };
@@ -153,6 +163,8 @@ namespace Waffle.Server.Mcp
         /// <returns>Parameter.</returns>
         public static McpParameter Flag(string name, string description, bool? standard = null)
         {
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(description, nameof(description));
             return new McpParameter(name, McpParameterTypeEnum.Flag, description) { Default = standard == null ? null : standard.Value ? "true" : "false" };
         }
 
@@ -164,6 +176,8 @@ namespace Waffle.Server.Mcp
         /// <returns>Parameter.</returns>
         public static McpParameter Time(string name, string description)
         {
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(description, nameof(description));
             return new McpParameter(name, McpParameterTypeEnum.Time, description);
         }
 
@@ -177,6 +191,8 @@ namespace Waffle.Server.Mcp
         /// <returns>Parameter.</returns>
         public static McpParameter Texts(string name, string description, int maxItems, int maxLength)
         {
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(description, nameof(description));
             return new McpParameter(name, McpParameterTypeEnum.Texts, description) { MaxItems = Require.Range(maxItems, 1, Int32.MaxValue, nameof(maxItems)), MaxLength = Require.Range(maxLength, 1, Int32.MaxValue, nameof(maxLength)) };
         }
 
@@ -190,6 +206,8 @@ namespace Waffle.Server.Mcp
         /// <returns>Parameter.</returns>
         public static McpParameter Map(string name, string description, int maxItems, int maxLength)
         {
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(description, nameof(description));
             return new McpParameter(name, McpParameterTypeEnum.Map, description) { MaxItems = Require.Range(maxItems, 1, Int32.MaxValue, nameof(maxItems)), MaxLength = Require.Range(maxLength, 1, Int32.MaxValue, nameof(maxLength)) };
         }
 
@@ -201,6 +219,8 @@ namespace Waffle.Server.Mcp
         /// <returns>Parameter.</returns>
         public static McpParameter Json(string name, string description)
         {
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(description, nameof(description));
             return new McpParameter(name, McpParameterTypeEnum.Json, description);
         }
 

@@ -122,7 +122,7 @@ namespace Waffle.Server.Core.Requests
         public Dictionary<string, string>? Headers
         {
             get { return _Headers; }
-            set { _Headers = Require.NoNulls(value); }
+            set { _Headers = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>
@@ -186,7 +186,7 @@ namespace Waffle.Server.Core.Requests
         public Dictionary<string, string>? Labels
         {
             get { return _Labels; }
-            set { _Labels = Require.NoNulls(value); }
+            set { _Labels = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>

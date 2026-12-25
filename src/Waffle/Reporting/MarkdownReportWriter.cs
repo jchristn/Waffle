@@ -12,7 +12,7 @@ namespace Waffle.Reporting
     /// Renders a report as Markdown for people: the incomplete banner (when it applies) first, then a provenance
     /// table, the dimension table, strengths and weaknesses, one section per dimension (sub-dimension table,
     /// curve, grid, calibration and the five worst cases with failing checks), not applicable and not graded
-    /// items, and usage and cost. Contains no em dashes. Thread safe (stateless).
+    /// items, the performance and packs steps when they ran, and usage and cost. Contains no em dashes. Thread safe (stateless).
     /// </summary>
     public static class MarkdownReportWriter
     {
@@ -89,6 +89,9 @@ namespace Waffle.Reporting
             foreach (DimensionResult d in report.Dimensions) Dimension(sb, report, d);
 
             NotApplicable(sb, report);
+
+            if (report.Performance != null) StepSections.Performance(sb, report.Performance);
+            if (report.Packs != null) StepSections.Packs(sb, report.Packs);
 
             sb.Append("## Usage and cost\n\n| Item | Value |\n|---|---|\n");
             Row(sb, "Requests", report.Usage.Requests.ToString(CultureInfo.InvariantCulture));
@@ -223,12 +226,12 @@ namespace Waffle.Reporting
             sb.Append("| ").Append(Cell(name)).Append(" | ").Append(Cell(value ?? "")).Append(" |\n");
         }
 
-        private static string Cell(string value)
+        internal static string Cell(string value)
         {
             return Text(value).Replace("|", "\\|");
         }
 
-        private static string Text(string value)
+        internal static string Text(string value)
         {
             return (value ?? "").Replace("\u2014", "-").Replace("\r", " ").Replace("\n", " ");
         }

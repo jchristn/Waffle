@@ -12,25 +12,50 @@ namespace Waffle.Cli.Tui.Catalog
     /// </summary>
     public class CatalogTemplate
     {
+        private CaseTemplate _Template = new CaseTemplate();
+        private SuiteFile _Suite = new SuiteFile();
+        private string _Source = "embedded";
+        private string _Path = "";
+
         /// <summary>
         /// The template.
+        /// Not null.
         /// </summary>
-        public CaseTemplate Template { get; set; } = new CaseTemplate();
+        public CaseTemplate Template
+        {
+            get { return _Template; }
+            set { _Template = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// The suite that holds the template.
+        /// Not null.
         /// </summary>
-        public SuiteFile Suite { get; set; } = new SuiteFile();
+        public SuiteFile Suite
+        {
+            get { return _Suite; }
+            set { _Suite = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Where the suite came from: embedded or a folder.
+        /// Not null.
         /// </summary>
-        public string Source { get; set; } = "embedded";
+        public string Source
+        {
+            get { return _Source; }
+            set { _Source = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// The suite file's path within its source, with forward slashes.
+        /// Not null.
         /// </summary>
-        public string Path { get; set; } = "";
+        public string Path
+        {
+            get { return _Path; }
+            set { _Path = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// True when the template comes from a suite folder, so the editor can change it in place. Built-in templates

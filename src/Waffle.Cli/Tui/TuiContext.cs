@@ -13,6 +13,7 @@ namespace Waffle.Cli.Tui
     public class TuiContext
     {
         private Func<WaffleEvaluator>? _EvaluatorFactory = null;
+        private CliSettings _Settings;
 
         /// <summary>
         /// Launch options. Never null.
@@ -21,8 +22,13 @@ namespace Waffle.Cli.Tui
 
         /// <summary>
         /// Current settings. Never null.
+        /// Not null.
         /// </summary>
-        public CliSettings Settings { get; set; }
+        public CliSettings Settings
+        {
+            get { return _Settings; }
+            set { _Settings = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Settings store, or null when settings are not persisted (tests).
@@ -63,7 +69,7 @@ namespace Waffle.Cli.Tui
             Options = options;
             Profiles = profiles;
             SettingsStore = settingsStore;
-            Settings = options.Settings ?? new CliSettings();
+            _Settings = options.Settings ?? new CliSettings();
             Evaluator = evaluator ?? new WaffleEvaluator();
         }
 

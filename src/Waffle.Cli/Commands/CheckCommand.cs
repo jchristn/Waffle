@@ -53,6 +53,8 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(a, nameof(a));
             SubjectSpec spec = SubjectResolver.ResolveSpec(env, a);
             if (String.Equals(spec.Access, "harness", StringComparison.Ordinal)
                 && !await HarnessConfirmation.ConfirmAsync(env, a, spec.Harness, System.IO.Path.GetTempPath(), "run one short real agent episode", token).ConfigureAwait(false))

@@ -19,6 +19,7 @@ namespace Waffle.Cli.Commands
             {
                 new RunCommand(),
                 new ResumeCommand(),
+                new JournalCommand(),
                 new ListCommand(),
                 new CheckCommand(),
                 new PerfCommand(),
@@ -44,6 +45,7 @@ namespace Waffle.Cli.Commands
         /// <returns>Command or null.</returns>
         public static ICliCommand? Find(string name)
         {
+            CliGuard.NotNull(name, nameof(name));
             return All().FirstOrDefault(c => String.Equals(c.Name, name, StringComparison.Ordinal));
         }
     }

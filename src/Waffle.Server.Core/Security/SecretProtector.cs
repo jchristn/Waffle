@@ -55,6 +55,8 @@ namespace Waffle.Server.Core.Security
         /// <returns>Envelope.</returns>
         public string Protect(string value, string tenantId, string recordId)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
+            Require.NotNull(recordId, nameof(recordId));
             Require.NotNull(value, nameof(value));
             byte[] plain = Encoding.UTF8.GetBytes(value);
             byte[] nonce = RandomNumberGenerator.GetBytes(_NonceBytes);
@@ -76,6 +78,8 @@ namespace Waffle.Server.Core.Security
         /// <exception cref="CryptographicException">The key is not known, or the value was changed or moved.</exception>
         public string Unprotect(string envelope, string tenantId, string recordId)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
+            Require.NotNull(recordId, nameof(recordId));
             Require.NotNull(envelope, nameof(envelope));
             string[] parts = envelope.Split(':');
             if (parts.Length != 5 || parts[0] != "v1") throw new CryptographicException("The stored secret has an unknown format.");

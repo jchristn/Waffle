@@ -8,12 +8,13 @@ namespace Waffle.Cli.Tui.Screens
     using TUIKit;
     using TUIKit.Layout;
     using TUIKit.Widgets;
+    using Waffle.Cli.Console;
     using Waffle.Cli.Tui.Widgets;
     using Waffle.Reporting;
 
     /// <summary>
     /// A report in tabs: Summary (dimension table with compliance bars and confidence badges, strengths and
-    /// weaknesses), one tab per dimension (sub-dimension table, capacity curve, needle grid, worst cases), Usage and
+    /// weaknesses), one tab per dimension (sub-dimension table, capacity curve, needle grid, worst cases), Performance and Packs when those steps ran, Usage and
     /// Provenance. Enter on a dimension row opens its tab.
     /// </summary>
     public class ReportScreen : ITuiScreen
@@ -86,6 +87,8 @@ namespace Waffle.Cli.Tui.Screens
             _Tabs.Add("Summary", BuildSummary());
             foreach (DimensionResult dim in report.Dimensions)
                 _Tabs.Add(dim.Id, new DimensionDetailScreen(shell, report, dim).Root);
+            if (report.Performance != null) _Tabs.Add("Performance", BuildText(PerformanceText.Result(report.Performance)));
+            if (report.Packs != null) _Tabs.Add("Packs", BuildText(PackResultText.Result(report.Packs)));
             _Tabs.Add("Usage", BuildUsage());
             _Tabs.Add("Provenance", BuildProvenance());
 
@@ -142,6 +145,13 @@ namespace Waffle.Cli.Tui.Screens
             foreach (string w in _Report.Weaknesses) sb.AppendLine("- " + TuiText.Plain(w.StartsWith("Weak: ", StringComparison.Ordinal) ? w : "Weak: " + w));
             foreach (string w in _Report.Warnings) sb.AppendLine("- Warning: " + TuiText.Plain(w));
             return sb.ToString();
+        }
+
+        private static IWidget BuildText(string text)
+        {
+            StringBuilder sb = new StringBuilder("This step never enters a score.\n\n```\n");
+            foreach (string line in text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')) sb.Append(TuiText.Plain(line).Replace("```", "` ` `", StringComparison.Ordinal)).Append('\n');
+            return Pad.Of(new MarkdownView(sb.Append("```\n").ToString()));
         }
 
         private IWidget BuildUsage()

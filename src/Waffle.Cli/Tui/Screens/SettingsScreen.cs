@@ -220,6 +220,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <param name="theme">Theme name.</param>
         public void SetTheme(string theme)
         {
+            CliGuard.NotNull(theme, nameof(theme));
             _Theme.SelectedIndex = ThemeIndex(theme);
             _Shell.ApplyTheme(SelectedTheme);
         }

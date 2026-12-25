@@ -26,6 +26,7 @@ namespace Waffle.Cli.Commands
         /// <exception cref="CliUsageException">Invalid arguments.</exception>
         public static ParsedArguments ParseRun(IReadOnlyList<string> args)
         {
+            CliGuard.NotNull(args, nameof(args));
             return ArgumentParser.Parse(args, OptionTables.Run());
         }
 
@@ -284,6 +285,7 @@ namespace Waffle.Cli.Commands
         /// <exception cref="CliUsageException">Unknown depth.</exception>
         public static int DepthValue(string depth)
         {
+            CliGuard.NotNull(depth, nameof(depth));
             switch (depth)
             {
                 case "quick": return 1;
@@ -299,7 +301,7 @@ namespace Waffle.Cli.Commands
         /// <param name="values">Option values.</param>
         /// <returns>Id to threshold.</returns>
         /// <exception cref="CliUsageException">Malformed value.</exception>
-        public static Dictionary<string, double> ParseFailUnder(List<string> values)
+        public static Dictionary<string, double> ParseFailUnder(List<string>? values)
         {
             Dictionary<string, double> ret = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (string v in values ?? new List<string>())
@@ -323,7 +325,7 @@ namespace Waffle.Cli.Commands
         /// </summary>
         /// <param name="items">Selection items.</param>
         /// <exception cref="CliUsageException">An item is unknown; the message lists valid names.</exception>
-        public static void PrevalidateDimensions(IEnumerable<string> items)
+        public static void PrevalidateDimensions(IEnumerable<string>? items)
         {
             List<string> unknown = new List<string>();
             List<string> dimensionIds = DimensionCatalog.Dimensions.Select(d => d.Id).ToList();

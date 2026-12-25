@@ -46,7 +46,7 @@ namespace Waffle.Cli.Tui.Shell
         /// <param name="section">Section heading or empty.</param>
         /// <param name="keys">Key binding or null.</param>
         /// <param name="factory">Creates the root screen.</param>
-        public ShellRoute(string id, string title, string section, string? keys, Func<ITuiScreen> factory)
+        public ShellRoute(string id, string title, string? section, string? keys, Func<ITuiScreen> factory)
         {
             ArgumentException.ThrowIfNullOrEmpty(id);
             ArgumentException.ThrowIfNullOrEmpty(title);

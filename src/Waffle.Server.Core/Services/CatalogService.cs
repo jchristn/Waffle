@@ -163,6 +163,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Cases.</returns>
         public async Task<TemplatePreviewResponse> PreviewAsync(Caller caller, string id, TemplatePreviewRequest request, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(request, nameof(request));
             LoadedSuites loaded = await LoadAsync(caller, Input.Texts(request.SuiteIds, new List<string>(), "suiteIds"), token).ConfigureAwait(false);
@@ -205,6 +206,8 @@ namespace Waffle.Server.Core.Services
         /// <exception cref="ServerException"><c>notFound</c>, or <c>validationFailed</c> when a suite cannot be loaded.</exception>
         public async Task<LoadedSuites> LoadAsync(Caller caller, IReadOnlyList<string> suiteIds, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(suiteIds, nameof(suiteIds));
             List<ISuiteSource> sources = await SourcesAsync(caller, suiteIds, token).ConfigureAwait(false);
             if (sources.Count < 1) return await BuiltInAsync(token).ConfigureAwait(false);
             try
@@ -226,6 +229,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Sources.</returns>
         public Task<List<ISuiteSource>> SourcesAsync(Caller caller, IReadOnlyList<string> suiteIds, CancellationToken token = default)
         {
+            Require.NotNull(suiteIds, nameof(suiteIds));
             return SourcesAsync(Require.NotNull(caller, nameof(caller)).Scope, suiteIds, token);
         }
 
@@ -266,6 +270,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Suite>> ListSuitesAsync(Caller caller, SuiteFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Suites.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -276,6 +282,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Suite.</returns>
         public async Task<Suite> ReadSuiteAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Suites.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("suite", id);
         }
@@ -287,6 +294,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Suite. A suite with errors is stored too, with <c>valid</c> false.</returns>
         public Task<Suite> CreateSuiteAsync(Caller caller, SuiteRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
             Require.NotNull(request, nameof(request));
             return CreateSuiteAsync(caller, request.Name, request.Description, FileSet.FromUpload(Required(request.Files), _Settings.MaxUploadBytes), token);
         }
@@ -317,6 +325,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Suite.</returns>
         public async Task<Suite> UpdateSuiteAsync(Caller caller, string id, SuiteRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Suite ret = await OwnSuiteAsync(caller, id, token).ConfigureAwait(false);
             ret.Name = Input.Keep(request.Name, ret.Name, "name");
@@ -336,6 +346,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteSuiteAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Suite suite = await OwnSuiteAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Suites.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "suite", "deleted", id, suite.TenantId, token).ConfigureAwait(false);
@@ -358,6 +370,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Outcome.</returns>
         public async Task<ValidationResponse> ValidateSuiteAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Suite suite = await ReadSuiteAsync(caller, id, token).ConfigureAwait(false);
             if (suite.BuiltIn) return new ValidationResponse { Valid = true, ItemCount = suite.TemplateCount };
             StoredSuiteSource source = (StoredSuiteSource)(await SourcesAsync(caller, new List<string> { id }, token).ConfigureAwait(false))[0];
@@ -373,6 +387,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page without content.</returns>
         public async Task<EnumerationResult<SuiteFile>> ListSuiteFilesAsync(Caller caller, string id, SuiteFileFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Require.NotNull(filter, nameof(filter));
             await ReadSuiteAsync(caller, id, token).ConfigureAwait(false);
             filter.ParentId = id;
@@ -387,6 +403,9 @@ namespace Waffle.Server.Core.Services
         /// <returns>File with content.</returns>
         public async Task<SuiteFile> ReadSuiteFileAsync(Caller caller, string id, string fileId, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
+            Require.NotNull(fileId, nameof(fileId));
             await ReadSuiteAsync(caller, id, token).ConfigureAwait(false);
             SuiteFile? ret = await _Database.SuiteFiles.ReadAsync(caller.Scope, fileId, token).ConfigureAwait(false);
             return ret != null && ret.SuiteId == id ? ret : throw ServerException.NotFound("file", fileId);
@@ -399,6 +418,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Pack>> ListPacksAsync(Caller caller, PackFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Packs.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -409,6 +430,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Pack.</returns>
         public async Task<Pack> ReadPackAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Packs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("pack", id);
         }
@@ -420,6 +442,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Pack.</returns>
         public Task<Pack> CreatePackAsync(Caller caller, PackRequest request, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
             Require.NotNull(request, nameof(request));
             return CreatePackAsync(caller, request.Name, request.Description, FileSet.FromUpload(Required(request.Files), _Settings.MaxUploadBytes), token);
         }
@@ -451,6 +474,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Pack.</returns>
         public async Task<Pack> UpdatePackAsync(Caller caller, string id, PackRequest request, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Pack ret = await ReadPackAsync(caller, id, token).ConfigureAwait(false);
@@ -471,6 +495,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeletePackAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Pack pack = await ReadPackAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Packs.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
@@ -494,6 +519,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Outcome.</returns>
         public async Task<ValidationResponse> ValidatePackAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Pack pack = await ReadPackAsync(caller, id, token).ConfigureAwait(false);
             return new ValidationResponse { Valid = pack.Valid, Errors = pack.Errors, ItemCount = pack.TaskCount };
         }
@@ -506,6 +533,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public async Task<EnumerationResult<PackFile>> ListPackFilesAsync(Caller caller, string id, PackFileFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
             Require.NotNull(filter, nameof(filter));
             await ReadPackAsync(caller, id, token).ConfigureAwait(false);
             filter.ParentId = id;
@@ -520,6 +549,9 @@ namespace Waffle.Server.Core.Services
         /// <returns>File.</returns>
         public async Task<PackFile> ReadPackFileAsync(Caller caller, string id, string fileId, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
+            Require.NotNull(fileId, nameof(fileId));
             await ReadPackAsync(caller, id, token).ConfigureAwait(false);
             PackFile? ret = await _Database.PackFiles.ReadAsync(caller.Scope, fileId, token).ConfigureAwait(false);
             return ret != null && ret.PackId == id ? ret : throw ServerException.NotFound("file", fileId);

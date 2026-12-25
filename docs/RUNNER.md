@@ -174,7 +174,7 @@ macOS and Linux, only its owner can read it.
 | `credential.json` | The credential of this runner. Treat it like a password. |
 | `runner.json` | The policy and limits. |
 | `keys.env` | Optional keys. You create it. |
-| `runs/` | Accepted runs, their journals and results that the server has not confirmed. |
+| `runs/` | Accepted runs, their journals and results that the server has not confirmed. `waffle journal delete` does not touch them. |
 | `validate/` | Folders of a pack validation. |
 | `finished.json` | Leases that ended, so that none is run twice. |
 | `status.json` | The last status, for `waffle runner status`. |

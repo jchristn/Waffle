@@ -185,12 +185,12 @@ namespace Waffle.Cli.Tui.Editor
         /// <summary>
         /// The file with the suite version set.
         /// </summary>
-        /// <param name="version">Version.</param>
+        /// <param name="version">Version. Values below 1 count as 1.</param>
         /// <returns>New file text, or the same text when the file has no numeric version.</returns>
         public string WithVersion(int version)
         {
             if (VersionStart < 0) return _Content;
-            return _Content.Substring(0, VersionStart) + version.ToString(CultureInfo.InvariantCulture) + _Content.Substring(VersionEnd);
+            return _Content.Substring(0, VersionStart) + Math.Max(1, version).ToString(CultureInfo.InvariantCulture) + _Content.Substring(VersionEnd);
         }
 
         /// <summary>
@@ -229,7 +229,7 @@ namespace Waffle.Cli.Tui.Editor
         /// <param name="text">Text.</param>
         /// <param name="indent">Prefix.</param>
         /// <returns>Text.</returns>
-        public static string Dedent(string text, string indent)
+        public static string Dedent(string? text, string? indent)
         {
             if (String.IsNullOrEmpty(text) || String.IsNullOrEmpty(indent)) return text ?? "";
             string[] lines = text.Replace("\r\n", "\n").Split('\n');
@@ -244,7 +244,7 @@ namespace Waffle.Cli.Tui.Editor
         /// <param name="text">Text.</param>
         /// <param name="indent">Prefix.</param>
         /// <returns>Text.</returns>
-        public static string Indent(string text, string indent)
+        public static string Indent(string? text, string? indent)
         {
             if (String.IsNullOrEmpty(text) || String.IsNullOrEmpty(indent)) return text ?? "";
             string[] lines = text.Replace("\r\n", "\n").Split('\n');

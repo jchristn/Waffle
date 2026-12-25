@@ -53,7 +53,9 @@ namespace Waffle.Cli.Commands
             ArgumentNullException.ThrowIfNull(a);
             if (a.Positionals.Count < 1) return await ListAsync(env, token).ConfigureAwait(false);
             if (String.IsNullOrWhiteSpace(a.Positionals[0])) throw new CliUsageException("resume needs the path of a journal.");
-            using (FileRunJournal journal = new FileRunJournal(JournalFiles.Find(env, a.Positionals[0])))
+            string path = JournalFiles.Find(env, a.Positionals[0]);
+            using (FileStream? held = JournalFiles.Hold(path))
+            using (FileRunJournal journal = new FileRunJournal(path))
             {
                 RunJournalPlan plan = (await journal.ReadAsync(token).ConfigureAwait(false))[0].Plan!;
                 return await RunCommand.ExecuteAsync(env, JournalFiles.Restore(env, journal.Path, plan, a), journal, token).ConfigureAwait(false);
@@ -92,7 +94,7 @@ namespace Waffle.Cli.Commands
                 shown++;
             }
             await env.Stderr.WriteLineAsync(shown < 1 ? "No unfinished runs in " + JournalFiles.Folder(env) + "."
-                : "Continue one with 'waffle resume <journal>'. A run that is still going is listed too. Delete a journal to forget its run.").ConfigureAwait(false);
+                : "Continue one with 'waffle resume <journal>'. A run that is still going is listed too. See ages and sizes with 'waffle journal list'. 'waffle journal delete --older-than <age>' deletes old ones.").ConfigureAwait(false);
             return ExitCodes.Success;
         }
     }

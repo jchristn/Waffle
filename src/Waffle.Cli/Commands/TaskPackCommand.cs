@@ -2,7 +2,6 @@ namespace Waffle.Cli.Commands
 {
     using System;
     using System.Collections.Generic;
-    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Text;
@@ -10,6 +9,7 @@ namespace Waffle.Cli.Commands
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Cli.Arguments;
+    using Waffle.Cli.Console;
     using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Judging;
@@ -82,7 +82,7 @@ namespace Waffle.Cli.Commands
             }
         }
 
-        private static string Root(CliEnvironment env, ParsedArguments a)
+        internal static string Root(CliEnvironment env, ParsedArguments a)
         {
             string? given = a.GetString("--packs-dir");
             if (given != null) return env.ResolvePath(given);
@@ -90,7 +90,7 @@ namespace Waffle.Cli.Commands
             return Directory.Exists(here) ? here : Path.Combine(AppContext.BaseDirectory, "packs");
         }
 
-        private static async Task<TaskPack> FindAsync(CliEnvironment env, ParsedArguments a, string name, CancellationToken token)
+        internal static async Task<TaskPack> FindAsync(CliEnvironment env, ParsedArguments a, string name, CancellationToken token)
         {
             string root = Root(env, a);
             string folder = env.ResolvePath(name);
@@ -179,30 +179,9 @@ namespace Waffle.Cli.Commands
 
         private static async Task<int> RunAsync(CliEnvironment env, ParsedArguments a, List<string> names, CancellationToken token)
         {
-            PackEvaluationRequest request = new PackEvaluationRequest { Workspaces = Workspaces(env, a) };
             string? trace = TraceFiles.FilePath(env, a);
-            List<string> whole = new List<string>();
-            foreach (string name in names)
-            {
-                TaskPack? pack = null;
-                string? task = null;
-                int slash = name.LastIndexOf('/');
-                bool folder = File.Exists(Path.Combine(env.ResolvePath(name), TaskPack.ManifestFileName)) || Directory.Exists(Path.Combine(Root(env, a), name));
-                if (!folder && slash > 0)
-                {
-                    task = name.Substring(slash + 1);
-                    pack = await FindAsync(env, a, name.Substring(0, slash), token).ConfigureAwait(false);
-                }
-                else pack = await FindAsync(env, a, name, token).ConfigureAwait(false);
-                if (!pack.IsValid) throw new WaffleConfigurationException("Pack '" + pack.Id + "' is invalid. See 'waffle pack validate " + pack.Id + "'.");
-                TaskPack? same = request.Packs.FirstOrDefault(p => p.Id == pack.Id);
-                if (same != null && same.ContentHash != pack.ContentHash) throw new WaffleConfigurationException("Two different packs are named '" + pack.Id + "'.");
-                if (same == null) request.Packs.Add(pack);
-                if (task == null) whole.Add(pack.Id);
-                else if (pack.FindTask(task) == null) throw new WaffleConfigurationException("Pack '" + pack.Id + "' has no task '" + task + "'. Tasks: " + String.Join(", ", pack.Manifest.Tasks.Select(t => t.Id)) + ".");
-                else request.Tasks.Add(pack.Id + "/" + task);
-            }
-            if (request.Tasks.Count > 0) foreach (TaskPack p in request.Packs.Where(p => whole.Contains(p.Id))) request.Tasks.AddRange(p.Manifest.Tasks.Select(t => p.Id + "/" + t.Id));
+            PackSelection selection = await PackSelection.LoadAsync(env, a, names, token).ConfigureAwait(false);
+            PackEvaluationRequest request = new PackEvaluationRequest { Workspaces = Workspaces(env, a), Packs = selection.Packs, Tasks = selection.Tasks };
 
             string? profile = a.GetString("--run-profile");
             if (profile != null) request.Profile = await RunProfileJson.ReadFileAsync(env.ResolvePath(profile), token).ConfigureAwait(false);
@@ -210,7 +189,7 @@ namespace Waffle.Cli.Commands
 
             foreach (TaskPack p in request.Packs) await AnnounceAsync(env, p).ConfigureAwait(false);
             bool allow = a.GetFlag("--allow-commands");
-            if (!allow && request.Packs.Any(p => p.Manifest.Tasks.Any(t => t.RunsCommands && (request.Tasks.Count < 1 || request.Tasks.Contains(p.Id + "/" + t.Id)))))
+            if (!allow && selection.RunsCommands)
                 throw new CliUsageException("These packs run the commands above on this computer. Review them, then pass --allow-commands.");
 
             SubjectSpec spec = SubjectResolver.ResolveSpec(env, a);
@@ -241,31 +220,14 @@ namespace Waffle.Cli.Commands
                         if (output == "-") await env.Stdout.WriteAsync(json).ConfigureAwait(false);
                         else await File.WriteAllTextAsync(env.ResolvePath(output), json, new UTF8Encoding(false), token).ConfigureAwait(false);
                     }
-                    await PrintAsync(output == "-" ? env.Stderr : env.Stdout, result).ConfigureAwait(false);
+                    await (output == "-" ? env.Stderr : env.Stdout).WriteAsync(PackResultText.Result(result)).ConfigureAwait(false);
                     await TraceFiles.AnnounceAsync(env, sink, false).ConfigureAwait(false);
                     return result.Complete ? ExitCodes.Success : ExitCodes.Incomplete;
                 }
             }
         }
 
-        private static async Task PrintAsync(TextWriter w, PackEvaluation result)
-        {
-            foreach (PackResult p in result.Packs)
-            {
-                foreach (PackTaskSummary t in p.Tasks)
-                {
-                    await w.WriteLineAsync("  " + CliText.Printable(t.Task).PadRight(20) + String.Join(", ", t.Trials.GroupBy(r => r.Outcome).OrderBy(g => g.Key).Select(g => g.Count() + " " + Camel(g.Key.ToString())))).ConfigureAwait(false);
-                    foreach (string reason in t.Trials.Where(r => r.Reason.Length > 0 && r.Outcome != TaskOutcomeEnum.Passed).Select(r => r.Reason).Distinct(StringComparer.Ordinal).Take(3))
-                        await w.WriteLineAsync("    " + CliText.Printable(reason)).ConfigureAwait(false);
-                }
-                await w.WriteLineAsync(CliText.Printable(p.Id) + " v" + p.Version + ": pass rate " + Percent(p.PassRate) + (p.PassRate == null ? "" : " (95% interval " + Percent(p.IntervalLow) + " to " + Percent(p.IntervalHigh) + ", " + p.GradedTasks + " tasks)")
-                    + ", " + p.Passed + " passed, " + p.Failed + " failed, " + p.CouldNotRun + " could not run, " + p.NotGraded + " not graded").ConfigureAwait(false);
-            }
-            foreach (string warning in result.Warnings) await w.WriteLineAsync("warning: " + CliText.Printable(warning)).ConfigureAwait(false);
-            if (!result.Complete) await w.WriteLineAsync("Incomplete: " + (result.StopReason ?? "some trials did not run") + ".").ConfigureAwait(false);
-        }
-
-        private static async Task AnnounceAsync(CliEnvironment env, TaskPack pack)
+        internal static async Task AnnounceAsync(CliEnvironment env, TaskPack pack)
         {
             await env.Stderr.WriteAsync("Pack " + CliText.Printable(pack.Id) + " v" + pack.Manifest.Version + ", content hash " + pack.ContentHash + "\n" + CommandList(pack)).ConfigureAwait(false);
             await env.Stderr.FlushAsync().ConfigureAwait(false);
@@ -285,7 +247,7 @@ namespace Waffle.Cli.Commands
             return sb.ToString();
         }
 
-        private static LocalWorkspaceProvider Workspaces(CliEnvironment env, ParsedArguments a)
+        internal static LocalWorkspaceProvider Workspaces(CliEnvironment env, ParsedArguments a)
         {
             string? root = a.GetString("--workspace-dir");
             return new LocalWorkspaceProvider { RootDirectory = root == null ? null : env.ResolvePath(root), Keep = a.GetFlag("--keep-workspaces") };
@@ -299,11 +261,6 @@ namespace Waffle.Cli.Commands
         private static string Camel(string name)
         {
             return Char.ToLowerInvariant(name[0]) + name.Substring(1);
-        }
-
-        private static string Percent(double? value)
-        {
-            return value == null ? "none" : (value.Value * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%";
         }
     }
 }

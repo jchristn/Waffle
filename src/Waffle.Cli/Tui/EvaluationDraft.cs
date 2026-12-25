@@ -6,6 +6,7 @@ namespace Waffle.Cli.Tui
     using System.Linq;
     using Waffle.Cases;
     using Waffle.Cli.Arguments;
+    using Waffle.Cli.Commands;
     using Waffle.Configuration;
     using Waffle.Subjects;
 
@@ -16,61 +17,133 @@ namespace Waffle.Cli.Tui
     public class EvaluationDraft
     {
         private string _RunProfileName = "";
+        private string _Access = "api";
+        private string _Provider = "openai";
+        private string _Endpoint = "";
+        private string _Model = "";
+        private string _ApiKeyEnv = "";
+        private string _Harness = "";
+        private string _Command = "";
+        private List<string> _Selection = new List<string> { "quick" };
+        private string _Depth = "standard";
+        private int _Concurrency = 4;
+        private decimal? _MaxCostUsd = null;
+        private string _JudgeProvider = "openai";
+        private string _JudgeEndpoint = "";
+        private string _JudgeModel = "";
+        private string _JudgeApiKeyEnv = "";
+        private string _Label = "";
+        private string _SaveAs = "";
+        private List<string> _SuiteDirectories = new List<string>();
 
         /// <summary>
         /// api, harness or command. Default api.
+        /// Not null.
         /// </summary>
-        public string Access { get; set; } = "api";
+        public string Access
+        {
+            get { return _Access; }
+            set { _Access = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// openai, anthropic or gemini. Default openai.
+        /// Not null.
         /// </summary>
-        public string Provider { get; set; } = "openai";
+        public string Provider
+        {
+            get { return _Provider; }
+            set { _Provider = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Endpoint, or empty for the provider default.
+        /// Not null.
         /// </summary>
-        public string Endpoint { get; set; } = "";
+        public string Endpoint
+        {
+            get { return _Endpoint; }
+            set { _Endpoint = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Model name.
+        /// Not null.
         /// </summary>
-        public string Model { get; set; } = "";
+        public string Model
+        {
+            get { return _Model; }
+            set { _Model = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Environment variable that holds the API key, or empty.
+        /// Not null.
         /// </summary>
-        public string ApiKeyEnv { get; set; } = "";
+        public string ApiKeyEnv
+        {
+            get { return _ApiKeyEnv; }
+            set { _ApiKeyEnv = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Harness adapter name, for harness access.
+        /// Not null.
         /// </summary>
-        public string Harness { get; set; } = "";
+        public string Harness
+        {
+            get { return _Harness; }
+            set { _Harness = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Command executable, for command access.
+        /// Not null.
         /// </summary>
-        public string Command { get; set; } = "";
+        public string Command
+        {
+            get { return _Command; }
+            set { _Command = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Dimension selection items (presets, dimensions, sub-dimensions; "-" excludes). Default quick.
+        /// Not null, and without null items.
         /// </summary>
-        public List<string> Selection { get; set; } = new List<string> { "quick" };
+        public List<string> Selection
+        {
+            get { return _Selection; }
+            set { _Selection = CliGuard.NoNulls(value); }
+        }
 
         /// <summary>
         /// quick, standard or thorough. Default standard.
+        /// Not null.
         /// </summary>
-        public string Depth { get; set; } = "standard";
+        public string Depth
+        {
+            get { return _Depth; }
+            set { _Depth = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Trials in flight, 1 to 64. Default 4.
         /// </summary>
-        public int Concurrency { get; set; } = 4;
+        public int Concurrency
+        {
+            get { return _Concurrency; }
+            set { _Concurrency = CliGuard.Range(value, 1, 64); }
+        }
 
         /// <summary>
         /// Cost cap in USD, or null.
+        /// Minimum 0, maximum 1000000000. Default null.
         /// </summary>
-        public decimal? MaxCostUsd { get; set; } = null;
+        public decimal? MaxCostUsd
+        {
+            get { return _MaxCostUsd; }
+            set { _MaxCostUsd = CliGuard.Range(value, 0m, 1000000000m); }
+        }
 
         /// <summary>
         /// True to configure a judge.
@@ -79,23 +152,43 @@ namespace Waffle.Cli.Tui
 
         /// <summary>
         /// Judge provider.
+        /// Not null.
         /// </summary>
-        public string JudgeProvider { get; set; } = "openai";
+        public string JudgeProvider
+        {
+            get { return _JudgeProvider; }
+            set { _JudgeProvider = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Judge endpoint, or empty.
+        /// Not null.
         /// </summary>
-        public string JudgeEndpoint { get; set; } = "";
+        public string JudgeEndpoint
+        {
+            get { return _JudgeEndpoint; }
+            set { _JudgeEndpoint = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Judge model.
+        /// Not null.
         /// </summary>
-        public string JudgeModel { get; set; } = "";
+        public string JudgeModel
+        {
+            get { return _JudgeModel; }
+            set { _JudgeModel = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Environment variable that holds the judge API key, or empty.
+        /// Not null.
         /// </summary>
-        public string JudgeApiKeyEnv { get; set; } = "";
+        public string JudgeApiKeyEnv
+        {
+            get { return _JudgeApiKeyEnv; }
+            set { _JudgeApiKeyEnv = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// True once the user confirmed that a harness runs a real agent in sandboxes.
@@ -104,13 +197,23 @@ namespace Waffle.Cli.Tui
 
         /// <summary>
         /// Run label, or empty.
+        /// Not null.
         /// </summary>
-        public string Label { get; set; } = "";
+        public string Label
+        {
+            get { return _Label; }
+            set { _Label = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Name to save the subject under, or empty to not save it.
+        /// Not null.
         /// </summary>
-        public string SaveAs { get; set; } = "";
+        public string SaveAs
+        {
+            get { return _SaveAs; }
+            set { _SaveAs = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Folder harness sandboxes are created under, shown on the confirmation step; null means the system temp folder.
@@ -119,11 +222,17 @@ namespace Waffle.Cli.Tui
 
         /// <summary>
         /// Suite folders loaded next to the built-in suites (the Settings screen's suite folders), as full paths.
+        /// Not null, and without null items.
         /// </summary>
-        public List<string> SuiteDirectories { get; set; } = new List<string>();
+        public List<string> SuiteDirectories
+        {
+            get { return _SuiteDirectories; }
+            set { _SuiteDirectories = CliGuard.NoNulls(value); }
+        }
 
         /// <summary>
         /// Generation seed, or null for the library default. Runs started together share one seed so they compare.
+        /// Any value is valid.
         /// </summary>
         public int? Seed { get; set; } = null;
 
@@ -332,6 +441,8 @@ namespace Waffle.Cli.Tui
             {
                 lines.Add("Run profile: " + RunProfileName + (String.IsNullOrWhiteSpace(Profile.Description) ? "" : " (" + Profile.Description + ")"));
                 lines.Add("Depth and concurrency: from the run profile");
+                if (ProfileSteps.Enabled(Profile, RunStepEnum.Performance)) lines.Add("Performance step: " + (Access == "harness" ? "does not run, a harness sends no single requests" : "runs after the cases"));
+                if (ProfileSteps.Enabled(Profile, RunStepEnum.Packs)) lines.Add("Packs step: does not run in the TUI, use 'waffle run' with --allow-commands");
             }
             CaseTargets t = Targets;
             if (Profile == null) lines.Add("Depth: " + Depth + " (at least " + t.MinPerDimension.ToString(CultureInfo.InvariantCulture) + " cases per dimension"

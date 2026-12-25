@@ -30,7 +30,7 @@ namespace Waffle.Cli.Logging
         /// Add secret values to scrub.
         /// </summary>
         /// <param name="secrets">Secrets.</param>
-        public void AddSecrets(IEnumerable<string> secrets)
+        public void AddSecrets(IEnumerable<string>? secrets)
         {
             if (secrets == null) return;
             lock (_Lock)
@@ -48,6 +48,7 @@ namespace Waffle.Cli.Logging
         /// <param name="message">Message.</param>
         public void Debug(string message)
         {
+            CliGuard.NotNull(message, nameof(message));
             if (_Logger == null) return;
             _Logger.Debug(Scrub(message));
         }
@@ -58,6 +59,7 @@ namespace Waffle.Cli.Logging
         /// <param name="message">Message.</param>
         public void Warn(string message)
         {
+            CliGuard.NotNull(message, nameof(message));
             if (_Logger == null) return;
             _Logger.Warn(Scrub(message));
         }
@@ -68,6 +70,7 @@ namespace Waffle.Cli.Logging
         /// <param name="message">Message.</param>
         public void Error(string message)
         {
+            CliGuard.NotNull(message, nameof(message));
             if (_Logger == null) return;
             _Logger.Error(Scrub(message));
         }

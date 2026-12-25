@@ -29,11 +29,17 @@ namespace Waffle.Cli.Tui.Screens
         private readonly LinesView _Usage = new LinesView();
         private int _FailuresShown = 0;
         private bool _Subscribed = false;
+        private int _MaxTimelineEntries = 200;
 
         /// <summary>
         /// Most failed checks kept on the timeline. Default 200.
+        /// Minimum 1, maximum 100000.
         /// </summary>
-        public int MaxTimelineEntries { get; set; } = 200;
+        public int MaxTimelineEntries
+        {
+            get { return _MaxTimelineEntries; }
+            set { _MaxTimelineEntries = CliGuard.Range(value, 1, 100000); }
+        }
 
         /// <inheritdoc />
         public string Title

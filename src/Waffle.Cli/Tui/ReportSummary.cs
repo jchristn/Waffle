@@ -10,15 +10,41 @@ namespace Waffle.Cli.Tui
     /// </summary>
     public class ReportSummary
     {
+        private string _Path = "";
+        private string _Model = "";
+        private string _Label = "";
+        private double? _Overall = null;
+        private string _Weakest = "";
+        private string _RunId = "";
+        private string _ServedModel = "";
+        private string _Access = "";
+        private string _Depth = "";
+        private string _Requested = "";
+        private double? _OverallLow = null;
+        private double? _OverallHigh = null;
+        private TimeSpan _Duration = TimeSpan.Zero;
+        private int _Cases = 0;
+        private System.Collections.Generic.List<DimensionSummary> _Dimensions = new System.Collections.Generic.List<DimensionSummary>();
+
         /// <summary>
         /// Report file path. Never null.
+        /// Not null.
         /// </summary>
-        public string Path { get; set; } = "";
+        public string Path
+        {
+            get { return _Path; }
+            set { _Path = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Model evaluated.
+        /// Not null.
         /// </summary>
-        public string Model { get; set; } = "";
+        public string Model
+        {
+            get { return _Model; }
+            set { _Model = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Run start, UTC.
@@ -27,18 +53,33 @@ namespace Waffle.Cli.Tui
 
         /// <summary>
         /// Run label, or empty.
+        /// Not null.
         /// </summary>
-        public string Label { get; set; } = "";
+        public string Label
+        {
+            get { return _Label; }
+            set { _Label = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Overall score, or null.
+        /// Clamped to 0 to 1; not a number counts as null.
         /// </summary>
-        public double? Overall { get; set; } = null;
+        public double? Overall
+        {
+            get { return _Overall; }
+            set { _Overall = CliGuard.Fraction(value); }
+        }
 
         /// <summary>
         /// Weakest dimension with its score, for example "instructions 0.61", or empty.
+        /// Not null.
         /// </summary>
-        public string Weakest { get; set; } = "";
+        public string Weakest
+        {
+            get { return _Weakest; }
+            set { _Weakest = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// False when the run was incomplete.
@@ -52,58 +93,109 @@ namespace Waffle.Cli.Tui
 
         /// <summary>
         /// Run id.
+        /// Not null.
         /// </summary>
-        public string RunId { get; set; } = "";
+        public string RunId
+        {
+            get { return _RunId; }
+            set { _RunId = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Model the server reported serving, when it differs from Model.
+        /// Not null.
         /// </summary>
-        public string ServedModel { get; set; } = "";
+        public string ServedModel
+        {
+            get { return _ServedModel; }
+            set { _ServedModel = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Access: api, harness or command.
+        /// Not null.
         /// </summary>
-        public string Access { get; set; } = "";
+        public string Access
+        {
+            get { return _Access; }
+            set { _Access = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Generation seed.
+        /// Any value is valid.
         /// </summary>
         public int Seed { get; set; } = 0;
 
         /// <summary>
         /// Depth name derived from variants and trials: quick, standard, thorough or custom.
+        /// Not null.
         /// </summary>
-        public string Depth { get; set; } = "";
+        public string Depth
+        {
+            get { return _Depth; }
+            set { _Depth = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// What was requested, for example "quick" or "output,instructions".
+        /// Not null.
         /// </summary>
-        public string Requested { get; set; } = "";
+        public string Requested
+        {
+            get { return _Requested; }
+            set { _Requested = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Overall interval, low end.
+        /// Clamped to 0 to 1; not a number counts as null.
         /// </summary>
-        public double? OverallLow { get; set; } = null;
+        public double? OverallLow
+        {
+            get { return _OverallLow; }
+            set { _OverallLow = CliGuard.Fraction(value); }
+        }
 
         /// <summary>
         /// Overall interval, high end.
+        /// Clamped to 0 to 1; not a number counts as null.
         /// </summary>
-        public double? OverallHigh { get; set; } = null;
+        public double? OverallHigh
+        {
+            get { return _OverallHigh; }
+            set { _OverallHigh = CliGuard.Fraction(value); }
+        }
 
         /// <summary>
         /// Run duration.
+        /// Values below 0 count as 0.
         /// </summary>
-        public TimeSpan Duration { get; set; } = TimeSpan.Zero;
+        public TimeSpan Duration
+        {
+            get { return _Duration; }
+            set { _Duration = CliGuard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Graded cases.
+        /// Values below 0 count as 0.
         /// </summary>
-        public int Cases { get; set; } = 0;
+        public int Cases
+        {
+            get { return _Cases; }
+            set { _Cases = CliGuard.AtLeast(value, 0); }
+        }
 
         /// <summary>
         /// Per-dimension results, in report order.
+        /// Not null, and without null items.
         /// </summary>
-        public System.Collections.Generic.List<DimensionSummary> Dimensions { get; set; } = new System.Collections.Generic.List<DimensionSummary>();
+        public System.Collections.Generic.List<DimensionSummary> Dimensions
+        {
+            get { return _Dimensions; }
+            set { _Dimensions = CliGuard.NoNulls(value); }
+        }
 
         /// <summary>
         /// Key of what makes two reports comparable: seed, depth and requested selection.
@@ -120,6 +212,7 @@ namespace Waffle.Cli.Tui
         /// <returns>Summary or null.</returns>
         public DimensionSummary? Dimension(string id)
         {
+            CliGuard.NotNull(id, nameof(id));
             return Dimensions.FirstOrDefault(d => String.Equals(d.Id, id, StringComparison.Ordinal));
         }
 
@@ -130,7 +223,7 @@ namespace Waffle.Cli.Tui
         /// <param name="report">Report. Not null.</param>
         /// <returns>Summary.</returns>
         /// <exception cref="ArgumentNullException">Report is null.</exception>
-        public static ReportSummary From(string path, EvaluationReport report)
+        public static ReportSummary From(string? path, EvaluationReport report)
         {
             ArgumentNullException.ThrowIfNull(report);
             ReportSummary s = new ReportSummary();

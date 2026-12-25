@@ -61,6 +61,7 @@ namespace Waffle.Server.Http
         /// <exception cref="ServerException">With every bad parameter.</exception>
         public static object Bind(Type type, IReadOnlyDictionary<string, string> values)
         {
+            Require.NotNull(type, nameof(type));
             Require.NotNull(values, nameof(values));
             Dictionary<string, PropertyInfo> properties = Properties(type);
             object ret = Activator.CreateInstance(type)!;

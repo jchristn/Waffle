@@ -65,6 +65,12 @@ namespace Waffle.Server.Core.Content
         /// <returns>Payload id.</returns>
         public async Task<string> AddAsync(byte[] content, string contentType, string sensitivity, string ownerType, string ownerId, string field, CancellationToken token = default)
         {
+            Require.NotNull(content, nameof(content));
+            Require.NotNull(contentType, nameof(contentType));
+            Require.NotNull(sensitivity, nameof(sensitivity));
+            Require.NotNull(ownerType, nameof(ownerType));
+            Require.NotNull(ownerId, nameof(ownerId));
+            Require.NotNull(field, nameof(field));
             ContentItem item = await _Store.WriteAsync(_TenantId, content, token).ConfigureAwait(false);
             if (!_Payloads.TryGetValue(item.Hash, out Payload? payload))
             {

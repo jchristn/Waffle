@@ -40,7 +40,7 @@ namespace Waffle.Server.Core.Jobs
         public void Progress(long done, long? total)
         {
             Job.ProgressDone = Require.AtLeastZero(done);
-            Job.ProgressTotal = total;
+            Job.ProgressTotal = Require.AtLeastZero(total);
         }
     }
 }

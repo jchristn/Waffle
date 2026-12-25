@@ -56,7 +56,7 @@ namespace Waffle.Cli.Console
         /// <inheritdoc />
         public void Report(EvaluationProgress value)
         {
-            if (value == null) return;
+            ArgumentNullException.ThrowIfNull(value);
             lock (_Lock)
             {
                 if (value.Phase == EvaluationPhaseEnum.Running && !_AnnouncedRunning)
@@ -149,6 +149,7 @@ namespace Waffle.Cli.Console
         /// <returns>Text such as "1 trial" or "3 trials".</returns>
         public static string Count(int n, string noun)
         {
+            CliGuard.NotNull(noun, nameof(noun));
             return n.ToString(CultureInfo.InvariantCulture) + " " + noun + (n == 1 ? "" : "s");
         }
 

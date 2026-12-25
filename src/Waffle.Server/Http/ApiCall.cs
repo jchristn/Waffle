@@ -92,6 +92,7 @@ namespace Waffle.Server.Http
         /// <returns>Decoded value.</returns>
         public string Parameter(string name)
         {
+            Require.NotNull(name, nameof(name));
             return Uri.UnescapeDataString(Http.Request.Url.Parameters[Require.NotBlank(name, nameof(name))] ?? "");
         }
 

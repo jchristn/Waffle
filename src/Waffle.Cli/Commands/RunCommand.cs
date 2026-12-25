@@ -132,7 +132,9 @@ namespace Waffle.Cli.Commands
                     request.CommandLine = CommandLineRedactor.Build(a.Raw.Prepend("run").ToList(), OptionTables.Run(), request.SecretValues, request.RedactEndpoint);
                     log.Debug("Starting: " + request.CommandLine);
 
+                    await ProfileSteps.PrepareAsync(env, a, request, token).ConfigureAwait(false);
                     bool dryRun = a.GetFlag("--dry-run");
+                    if (!dryRun) foreach (KeyValuePair<RunStepEnum, string> step in request.SkippedSteps.OrderBy(s => s.Key)) await env.Stderr.WriteLineAsync(style.Yellow("Warning: ") + ProfileSteps.Skipped(step.Key, step.Value)).ConfigureAwait(false);
                     if (!dryRun && resume == null && !a.Has("--max-context") && !GivesContext(profile) && built.Subject is OpenAiCompatibleSubject openAi && IsLoopback(spec.Endpoint))
                     {
                         int? window = await openAi.DetectContextWindowAsync(token).ConfigureAwait(false);
@@ -145,6 +147,7 @@ namespace Waffle.Cli.Commands
                                     + " tokens, detected from the local model server (pass --max-context to choose another).").ConfigureAwait(false);
                         }
                     }
+                    ProfileSteps.UseContext(request);
                     if (built.Subject is HarnessSubject harnessSubject) await harnessSubject.DetectVersionAsync(token).ConfigureAwait(false);
 
                     WaffleEvaluator evaluator = new WaffleEvaluator();
@@ -169,11 +172,13 @@ namespace Waffle.Cli.Commands
                         Dictionary<string, string> settled = new Dictionary<string, string>(StringComparer.Ordinal);
                         if (profile == null) settled["--depth"] = settings.DefaultDepth;
                         if (request.ExplicitSettings(RunStepEnum.Behavior).MaxContextTokens != null) settled["--max-context"] = request.MaxContextTokens.ToString(CultureInfo.InvariantCulture);
+                        if (ProfileSteps.Enabled(profile, RunStepEnum.Packs)) settled["--packs-dir"] = TaskPackCommand.Root(env, a);
                         JournalFiles.Store(env, created, a, spec.Model, request.SecretValues, settled);
                         request.Journal = created;
                     }
 
                     ProgressPrinter? printer = quiet ? null : new ProgressPrinter(env.Stderr, !env.StderrRedirected, style);
+                    if (request.Packs != null && !quiet) request.Packs.Progress = new PackStepPrinter(env.Stderr);
                     EvaluationReport report;
                     try
                     {
@@ -199,7 +204,7 @@ namespace Waffle.Cli.Commands
                     if (journal != null)
                     {
                         string path = journal.Path;
-                        if (!report.Complete)
+                        if (!report.Complete || ProfileSteps.Interrupted(request, report, token))
                         {
                             if (!quiet && File.Exists(path))
                             {
@@ -298,6 +303,8 @@ namespace Waffle.Cli.Commands
         /// <returns>Descriptions of missed thresholds.</returns>
         public static List<string> CheckFailUnder(EvaluationReport report, Dictionary<string, double> thresholds)
         {
+            CliGuard.NotNull(report, nameof(report));
+            CliGuard.NotNull(thresholds, nameof(thresholds));
             List<string> missed = new List<string>();
             foreach (KeyValuePair<string, double> t in thresholds)
             {
@@ -404,6 +411,7 @@ namespace Waffle.Cli.Commands
             List<string> given = SettingRows.Lines(plan.Settings, false, "  ");
             if (given.Count > 0) await o.WriteLineAsync("Settings:          " + (given.Count - 1).ToString(CultureInfo.InvariantCulture) + " given, every other setting has its default value").ConfigureAwait(false);
             foreach (string line in given) await o.WriteLineAsync(line).ConfigureAwait(false);
+            foreach (string line in ProfileSteps.Describe(request)) await o.WriteLineAsync(line).ConfigureAwait(false);
             foreach (string w in plan.Warnings)
                 await o.WriteLineAsync("Warning:           " + w).ConfigureAwait(false);
             if (request.Subject is HarnessSubject)

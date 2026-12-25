@@ -26,7 +26,7 @@ namespace Waffle.Server.Core.Requests
         public List<string>? Labels
         {
             get { return _Labels; }
-            set { _Labels = Require.NoNulls(value); }
+            set { _Labels = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>

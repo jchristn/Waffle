@@ -76,10 +76,34 @@ Unknown fields, settings in a place that does not take them, and values out of r
 model until the profile is valid. `schemas/waffle-run-profile-1.0.schema.json` gives completion in editors: add
 `"$schema": "<path or URL>"` at the top.
 
-`waffle run` runs the behavior step only. The `performance` step applies to `waffle perf` and the `packs` step to
-`waffle pack run`; both read the same profile. In the library, `RunAsync` also runs these two steps when the profile turns
-them on and the request has `Performance` or `Packs`.
-With a profile that has nothing else, it says so and runs no cases.
+### Which steps run
+
+| Command | Steps |
+|---|---|
+| `waffle run`, `waffle resume` | The cases with judging, then `performance`, then `packs`. |
+| TUI | The cases, then `performance`. It leaves packs out, with a warning. |
+| `waffle perf` | `performance` only. |
+| `waffle pack run` | `packs` only. |
+
+A step runs when the profile has it and does not set `enabled` to `false`. The two extra steps start after the cases are
+scored. They never change a score, the configuration hash or an exit code: a failed task, a failed measurement or a step
+that could not run is a result or a warning in the report. If the behavior step is off, the run has no cases and no
+scores, and only the other steps run.
+
+- **Packs run commands on your computer**, so `waffle run` asks for the same permission as `waffle pack run`:
+  `--allow-commands`. It prints the commands and the content hash first. Without the option the step is skipped with a
+  warning and the rest of the run goes on. A pack whose selected tasks run no commands needs no permission.
+- `--pack <pack>` or `--pack <pack>/<task>`, repeatable, names what to run. Without it, the packs that the `packs` step has
+  settings for run, whole. When there are none, the step is skipped with a warning.
+- Packs need an agent (`--access harness`). Performance measures single requests and needs a model, not an agent. A
+  profile may turn on both; the one that does not fit the subject is skipped with a warning.
+- `--max-cost-usd`, `--max-tokens-total` and `--max-requests` apply to each step separately: with a limit of 5 dollars, the
+  cases, the measurements and the packs may each use 5. `--max-context` also applies to the measurements. The other
+  options of the run, such as `--trials` and `--concurrency`, are for the cases only. Set those of the steps in the profile.
+- `--dry-run` lists what each step would do.
+
+In the library, `RunAsync` runs a step when the profile turns it on and the request has `Performance` or `Packs`.
+`EvaluationRequest.SkippedSteps` gives the reason when your application leaves one out.
 
 ## Which value applies
 

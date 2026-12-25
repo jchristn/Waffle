@@ -136,7 +136,7 @@ namespace Waffle.Cli.Tui.Services
         /// <summary>
         /// Find a run by id.
         /// </summary>
-        /// <param name="id">Id.</param>
+        /// <param name="id">Id. Any value is valid.</param>
         /// <returns>The run or null.</returns>
         public RunHandle? Find(int id)
         {
@@ -259,6 +259,7 @@ namespace Waffle.Cli.Tui.Services
             ISubject? subject = null;
             ISubject? judgeSubject = null;
             FileRunJournal? journal = null;
+            FileStream? held = null;
             List<SubjectJudge> named = new List<SubjectJudge>();
             CancellationToken token = run.Cancellation.Token;
             try
@@ -287,9 +288,11 @@ namespace Waffle.Cli.Tui.Services
                     named.Add(judge);
                     request.Judges[name] = judge;
                 }
+                held = run.ResumeFrom == null ? null : JournalFiles.Hold(run.ResumeFrom);
                 journal = OpenJournal(run, request.SecretValues);
                 if (run.ResumeFrom == null) request.Journal = journal;
 
+                ProfileSteps.PrepareForTui(request);
                 WaffleEvaluator evaluator = _NewEvaluator();
                 evaluator.Events.TrialGraded = e => _Post(() => AddFailures(run, e));
                 evaluator.Events.Error = e => _Post(() => AddFailures(run, e));
@@ -301,7 +304,7 @@ namespace Waffle.Cli.Tui.Services
                 EvaluationReport report = run.ResumeFrom != null && journal != null ? await evaluator.ResumeAsync(request, journal, progress, token).ConfigureAwait(false)
                     : await evaluator.RunAsync(request, progress, token).ConfigureAwait(false);
                 string path = await WriteReportsAsync(report).ConfigureAwait(false);
-                if (journal != null && report.Complete)
+                if (journal != null && report.Complete && !ProfileSteps.Interrupted(request, report, token))
                 {
                     journal.Dispose();
                     File.Delete(journal.Path);
@@ -335,6 +338,7 @@ namespace Waffle.Cli.Tui.Services
             finally
             {
                 journal?.Dispose();
+                held?.Dispose();
                 foreach (SubjectJudge judge in named) judge.Dispose();
                 judgeSubject?.Dispose();
                 subject?.Dispose();

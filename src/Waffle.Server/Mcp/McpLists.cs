@@ -77,6 +77,10 @@ namespace Waffle.Server.Mcp
         /// <returns>Tool.</returns>
         public static McpTool Create<TFilter, TItem>(string group, string name, string title, string description, IReadOnlyList<McpParameter> filters, IReadOnlyList<string> own, IReadOnlyList<string>? fields, string? detail, bool content, Func<McpCall, TFilter, Task<EnumerationResult<TItem>>> source, bool parent = false) where TFilter : EnumerationQuery, new() where TItem : class
         {
+            Require.NotNull(group, nameof(group));
+            Require.NotNull(name, nameof(name));
+            Require.NotNull(title, nameof(title));
+            Require.NotNull(description, nameof(description));
             Require.NotNull(filters, nameof(filters));
             Require.NotNull(own, nameof(own));
             Require.NotNull(source, nameof(source));

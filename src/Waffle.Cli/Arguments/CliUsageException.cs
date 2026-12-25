@@ -11,7 +11,7 @@ namespace Waffle.Cli.Arguments
         /// Instantiate the exception.
         /// </summary>
         /// <param name="message">Message with context.</param>
-        public CliUsageException(string message) : base(message)
+        public CliUsageException(string message) : base(CliGuard.NotNull(message, nameof(message)))
         {
         }
     }

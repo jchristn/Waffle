@@ -36,8 +36,10 @@ namespace Waffle.Cli.Commands
         public const string ModelKey = "waffle.model";
 
         // Paths in these options are stored in full, so a run can be resumed from any folder.
-        private static readonly string[] _PathOptions = new[] { "--output", "--markdown", "--results-dir", "--suite-dir", "--log-file", "--judge-calibration", "--trace" };
+        private static readonly string[] _PathOptions = new[] { "--output", "--markdown", "--results-dir", "--suite-dir", "--log-file", "--judge-calibration", "--trace", "--packs-dir", "--workspace-dir" };
         private static readonly string[] _NotStored = new[] { "--journal", "--no-journal", "--dry-run", "--help" };
+        // A person gives permission to run commands each time. A journal must not carry it to another day or computer.
+        private const string _Permission = "--allow-commands";
 
         /// <summary>
         /// Folder of the journals kept by default: journals in the configuration folder.
@@ -59,8 +61,9 @@ namespace Waffle.Cli.Commands
         /// <returns>Full path of a file that does not exist.</returns>
         /// <exception cref="IOException">The folder cannot be written.</exception>
         /// <exception cref="UnauthorizedAccessException">The folder cannot be written.</exception>
-        public static string NewPath(CliEnvironment env, string model, string? label)
+        public static string NewPath(CliEnvironment env, string? model, string? label)
         {
+            CliGuard.NotNull(env, nameof(env));
             string folder = Folder(env);
             if (OperatingSystem.IsWindows()) Directory.CreateDirectory(folder);
             else Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -79,6 +82,7 @@ namespace Waffle.Cli.Commands
         /// <returns>True in the default folder.</returns>
         public static bool IsDefault(CliEnvironment env, string path)
         {
+            CliGuard.NotNull(env, nameof(env));
             ArgumentNullException.ThrowIfNull(path);
             return String.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetFullPath(Folder(env)), StringComparison.Ordinal);
         }
@@ -90,6 +94,7 @@ namespace Waffle.Cli.Commands
         /// <returns>Full paths.</returns>
         public static List<string> List(CliEnvironment env)
         {
+            CliGuard.NotNull(env, nameof(env));
             string folder = Folder(env);
             return Directory.Exists(folder) ? Directory.GetFiles(folder, "*.jsonl").OrderBy(f => f, StringComparer.Ordinal).ToList() : new List<string>();
         }
@@ -115,6 +120,20 @@ namespace Waffle.Cli.Commands
         }
 
         /// <summary>
+        /// Keep other processes from deleting a journal, from before it is read until the resumed run writes to it.
+        /// </summary>
+        /// <param name="path">Journal. Not blank.</param>
+        /// <returns>An open file to dispose after the run, or null when the file does not exist.</returns>
+        /// <exception cref="ArgumentException">path is blank.</exception>
+        /// <exception cref="IOException">The file is being deleted or cannot be read.</exception>
+        /// <exception cref="UnauthorizedAccessException">The file cannot be read.</exception>
+        public static FileStream? Hold(string path)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(path);
+            return File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete) : null;
+        }
+
+        /// <summary>
         /// Store the arguments of a run in its journal.
         /// </summary>
         /// <param name="env">Environment. Not null.</param>
@@ -123,7 +142,7 @@ namespace Waffle.Cli.Commands
         /// <param name="model">Model.</param>
         /// <param name="secrets">Secret values. An option that contains one is left out.</param>
         /// <param name="settled">Options whose value this machine or the settings decided, stored unless they were given.</param>
-        public static void Store(CliEnvironment env, FileRunJournal journal, ParsedArguments a, string model, IEnumerable<string> secrets, IEnumerable<KeyValuePair<string, string>> settled)
+        public static void Store(CliEnvironment env, FileRunJournal journal, ParsedArguments a, string? model, IEnumerable<string>? secrets, IEnumerable<KeyValuePair<string, string>> settled)
         {
             ArgumentNullException.ThrowIfNull(env);
             ArgumentNullException.ThrowIfNull(journal);
@@ -135,6 +154,11 @@ namespace Waffle.Cli.Commands
             foreach (OptionDefinition o in OptionTables.Run().Where(x => a.Has(x.Name) && !_NotStored.Contains(x.Name, StringComparer.Ordinal)))
             {
                 List<string> given = a.GetStrings(o.Name);
+                if (o.Name == _Permission)
+                {
+                    leftOut.Add(o.Name);
+                    continue;
+                }
                 if (o.Secret || given.Any(v => values.Any(s => v.Contains(s, StringComparison.Ordinal))))
                 {
                     leftOut.Add(o.Name);
@@ -162,6 +186,7 @@ namespace Waffle.Cli.Commands
         /// <exception cref="CliUsageException">The journal has no arguments, or a secret must be given again.</exception>
         public static ParsedArguments Restore(CliEnvironment env, string path, RunJournalPlan plan, ParsedArguments now)
         {
+            CliGuard.NotNull(path, nameof(path));
             ArgumentNullException.ThrowIfNull(env);
             ArgumentNullException.ThrowIfNull(plan);
             ArgumentNullException.ThrowIfNull(now);
@@ -187,6 +212,9 @@ namespace Waffle.Cli.Commands
             if (plan.HostData.TryGetValue(LeftOutKey, out leftOut))
             {
                 List<string> missing = leftOut.Split(',').Where(o => !replaced.Contains(o) && !(o == "--api-key" && !String.IsNullOrEmpty(env.GetEnvironmentVariable("WAFFLE_API_KEY")))).ToList();
+                if (missing.Remove(_Permission))
+                    throw new CliUsageException("The run was started with " + _Permission + ". Journals do not keep that permission, so give it again. The commands are printed before anything runs."
+                        + (missing.Count > 0 ? " Also give " + String.Join(" and ", missing) + " again: secret values are not kept in journals either." : ""));
                 if (missing.Count > 0)
                     throw new CliUsageException("The run was started with " + String.Join(" and ", missing) + ". Secret values are not kept in journals, so give " + (missing.Count == 1 ? "it" : "them") + " again.");
             }
@@ -207,6 +235,7 @@ namespace Waffle.Cli.Commands
 
         private static string FullPath(CliEnvironment env, string option, string value)
         {
+            if (option == "--pack") return PackSelection.FullName(env, value);
             if (option == "--run-profile") return RunProfileFiles.FindFile(env, value) ?? value;
             if (value.Length < 1 || value == "-" || !_PathOptions.Contains(option, StringComparer.Ordinal)) return value;
             return env.ResolvePath(value);

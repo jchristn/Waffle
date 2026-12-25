@@ -120,6 +120,7 @@ namespace Waffle.Cli.Tui.Services
         {
             ResumeFrom = resumeFrom;
             ArgumentNullException.ThrowIfNull(draft);
+            ArgumentOutOfRangeException.ThrowIfNegative(id);
             Id = id;
             Draft = draft.Clone();
         }

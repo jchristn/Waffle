@@ -15,26 +15,50 @@ namespace Waffle.Cli.Tui.Shell
         private CellStyle _Brand = CellStyle.Default.WithForeground(Color.FromPalette(6)).WithAttribute(CellAttributes.Bold, true);
         private CellStyle _Muted = CellStyle.Default.WithForeground(Color.FromPalette(8));
         private CellStyle _Active = CellStyle.Default.WithForeground(Color.FromPalette(3));
+        private string _Version = "";
+        private string _Location = "";
+        private string _Activity = "";
+        private string _Note = "";
 
         /// <summary>
         /// Version text after the name.
+        /// Not null.
         /// </summary>
-        public string Version { get; set; } = "";
+        public string Version
+        {
+            get { return _Version; }
+            set { _Version = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Breadcrumb of the screen on display, for example "Reports > gemma3:4b".
+        /// Not null.
         /// </summary>
-        public string Location { get; set; } = "";
+        public string Location
+        {
+            get { return _Location; }
+            set { _Location = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Run activity, for example "2 running, 1 queued", or empty when idle.
+        /// Not null.
         /// </summary>
-        public string Activity { get; set; } = "";
+        public string Activity
+        {
+            get { return _Activity; }
+            set { _Activity = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Right-hand note, for example the results folder.
+        /// Not null.
         /// </summary>
-        public string Note { get; set; } = "";
+        public string Note
+        {
+            get { return _Note; }
+            set { _Note = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Use ASCII separators.

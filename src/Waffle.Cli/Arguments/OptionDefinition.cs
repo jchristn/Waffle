@@ -8,10 +8,22 @@ namespace Waffle.Cli.Arguments
     /// </summary>
     public class OptionDefinition
     {
+        private string _Name = "";
+        private double? _Min = null;
+        private double? _Max = null;
+        private string _ValueName = "";
+        private string _DefaultText = "";
+        private string _Help = "";
+
         /// <summary>
         /// Option name including the leading dashes, for example --model.
+        /// Not null.
         /// </summary>
-        public string Name { get; set; } = "";
+        public string Name
+        {
+            get { return _Name; }
+            set { _Name = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Value kind.
@@ -25,13 +37,23 @@ namespace Waffle.Cli.Arguments
 
         /// <summary>
         /// Lower bound for numeric options, or null.
+        /// Any finite number. Default null.
         /// </summary>
-        public double? Min { get; set; } = null;
+        public double? Min
+        {
+            get { return _Min; }
+            set { _Min = CliGuard.Finite(value); }
+        }
 
         /// <summary>
         /// Upper bound for numeric options, or null.
+        /// Any finite number. Default null.
         /// </summary>
-        public double? Max { get; set; } = null;
+        public double? Max
+        {
+            get { return _Max; }
+            set { _Max = CliGuard.Finite(value); }
+        }
 
         /// <summary>
         /// Allowed values for string options, or null for any value.
@@ -40,18 +62,33 @@ namespace Waffle.Cli.Arguments
 
         /// <summary>
         /// Placeholder shown in usage, for example &lt;name&gt;.
+        /// Not null.
         /// </summary>
-        public string ValueName { get; set; } = "";
+        public string ValueName
+        {
+            get { return _ValueName; }
+            set { _ValueName = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Default shown in usage, or empty.
+        /// Not null.
         /// </summary>
-        public string DefaultText { get; set; } = "";
+        public string DefaultText
+        {
+            get { return _DefaultText; }
+            set { _DefaultText = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Help text.
+        /// Not null.
         /// </summary>
-        public string Help { get; set; } = "";
+        public string Help
+        {
+            get { return _Help; }
+            set { _Help = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// True when the option's value is a secret that must be redacted from recorded command lines.
@@ -66,6 +103,8 @@ namespace Waffle.Cli.Arguments
         /// <returns>Definition.</returns>
         public static OptionDefinition Flag(string name, string help)
         {
+            CliGuard.NotNull(name, nameof(name));
+            CliGuard.NotNull(help, nameof(help));
             return new OptionDefinition { Name = name, Kind = OptionKindEnum.Flag, Help = help };
         }
 
@@ -81,6 +120,10 @@ namespace Waffle.Cli.Arguments
         /// <returns>Definition.</returns>
         public static OptionDefinition Str(string name, string valueName, string help, string defaultText = "", List<string>? allowed = null, bool repeatable = false)
         {
+            CliGuard.NotNull(name, nameof(name));
+            CliGuard.NotNull(valueName, nameof(valueName));
+            CliGuard.NotNull(help, nameof(help));
+            CliGuard.NotNull(defaultText, nameof(defaultText));
             return new OptionDefinition { Name = name, Kind = OptionKindEnum.String, ValueName = valueName, Help = help, DefaultText = defaultText, Allowed = allowed, Repeatable = repeatable };
         }
 
@@ -97,7 +140,12 @@ namespace Waffle.Cli.Arguments
         /// <returns>Definition.</returns>
         public static OptionDefinition Num(string name, OptionKindEnum kind, string valueName, string help, double? min, double? max, string defaultText = "")
         {
+            CliGuard.NotNull(name, nameof(name));
+            CliGuard.NotNull(valueName, nameof(valueName));
+            CliGuard.NotNull(help, nameof(help));
+            CliGuard.NotNull(defaultText, nameof(defaultText));
             if (kind == OptionKindEnum.Flag || kind == OptionKindEnum.String) throw new ArgumentException("Numeric option kinds only.", nameof(kind));
+            if (min > max) throw new ArgumentOutOfRangeException(nameof(min), min, "The lower bound is above the upper bound.");
             return new OptionDefinition { Name = name, Kind = kind, ValueName = valueName, Help = help, Min = min, Max = max, DefaultText = defaultText };
         }
     }

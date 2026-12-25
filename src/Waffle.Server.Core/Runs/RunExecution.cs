@@ -30,6 +30,8 @@ namespace Waffle.Server.Core.Runs
         private long _Sequence;
         private long _EventSequence = 0;
         private long _LastProgress = 0;
+        private IReadOnlyDictionary<string, RunJudge> _NamedJudges = new Dictionary<string, RunJudge>();
+        private IReadOnlyList<ISuiteSource> _Suites = new List<ISuiteSource>();
 
         /// <summary>
         /// Run as it was when the attempt started.
@@ -64,8 +66,13 @@ namespace Waffle.Server.Core.Runs
 
         /// <summary>
         /// Judges the profile refers to, by the name used there. Default empty.
+        /// Not null.
         /// </summary>
-        public IReadOnlyDictionary<string, RunJudge> NamedJudges { get; init; } = new Dictionary<string, RunJudge>();
+        public IReadOnlyDictionary<string, RunJudge> NamedJudges
+        {
+            get { return _NamedJudges; }
+            init { _NamedJudges = Require.NotNull(value); }
+        }
 
         /// <summary>
         /// Profile, or null for the defaults.
@@ -79,8 +86,13 @@ namespace Waffle.Server.Core.Runs
 
         /// <summary>
         /// Stored suites beside the built-in ones.
+        /// Not null.
         /// </summary>
-        public IReadOnlyList<ISuiteSource> Suites { get; init; } = new List<ISuiteSource>();
+        public IReadOnlyList<ISuiteSource> Suites
+        {
+            get { return _Suites; }
+            init { _Suites = Require.NotNull(value); }
+        }
 
         /// <summary>
         /// Report whose conversations a replay judges again, or null.

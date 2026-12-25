@@ -30,8 +30,9 @@ namespace Waffle.Cli.Tui
         /// <param name="path">Path.</param>
         /// <param name="baseDirectory">Base folder.</param>
         /// <returns>For example "./results".</returns>
-        public static string ShortPath(string path, string baseDirectory)
+        public static string ShortPath(string? path, string baseDirectory)
         {
+            CliGuard.NotNull(baseDirectory, nameof(baseDirectory));
             if (String.IsNullOrEmpty(path)) return "";
             try
             {
@@ -147,7 +148,7 @@ namespace Waffle.Cli.Tui
         /// <summary>
         /// Format a count.
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Invariant number with thousands separators.</returns>
         public static string Count(long value)
         {

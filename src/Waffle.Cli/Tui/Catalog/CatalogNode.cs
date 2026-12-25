@@ -8,15 +8,29 @@ namespace Waffle.Cli.Tui.Catalog
     /// </summary>
     public class CatalogNode
     {
+        private string _Id = "";
+        private string _Label = "";
+        private List<CatalogNode> _Children = new List<CatalogNode>();
+
         /// <summary>
         /// Node id: "" for the root, the dimension id, or the template id.
+        /// Not null.
         /// </summary>
-        public string Id { get; set; } = "";
+        public string Id
+        {
+            get { return _Id; }
+            set { _Id = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Display text.
+        /// Not null.
         /// </summary>
-        public string Label { get; set; } = "";
+        public string Label
+        {
+            get { return _Label; }
+            set { _Label = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Dimension id (for dimension and template nodes).
@@ -30,8 +44,13 @@ namespace Waffle.Cli.Tui.Catalog
 
         /// <summary>
         /// Children.
+        /// Not null, and without null items.
         /// </summary>
-        public List<CatalogNode> Children { get; set; } = new List<CatalogNode>();
+        public List<CatalogNode> Children
+        {
+            get { return _Children; }
+            set { _Children = CliGuard.NoNulls(value); }
+        }
 
         /// <summary>
         /// True for a template node.

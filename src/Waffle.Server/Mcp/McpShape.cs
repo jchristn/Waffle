@@ -33,6 +33,7 @@ namespace Waffle.Server.Mcp
         /// <returns>Names as in JSON.</returns>
         public static List<string> FieldsOf(Type type)
         {
+            Require.NotNull(type, nameof(type));
             return QueryBinder.Properties(type).Keys.ToList();
         }
 
@@ -76,6 +77,7 @@ namespace Waffle.Server.Mcp
         /// <returns>Small records.</returns>
         public static JsonArray Small<T>(IEnumerable<T> records, IReadOnlyList<string> fields) where T : class
         {
+            Require.NotNull(fields, nameof(fields));
             Require.NotNull(records, nameof(records));
             return new JsonArray(records.Select(r => (JsonNode?)Small(Object(r), fields)).ToArray());
         }
@@ -90,6 +92,7 @@ namespace Waffle.Server.Mcp
         /// <returns>Page.</returns>
         public static JsonObject Page<T>(EnumerationResult<T> page, IReadOnlyList<string> fields, string? detail) where T : class
         {
+            Require.NotNull(fields, nameof(fields));
             Require.NotNull(page, nameof(page));
             JsonObject ret = new JsonObject
             {
@@ -117,6 +120,7 @@ namespace Waffle.Server.Mcp
         /// <returns>Page.</returns>
         public static EnumerationResult<T> PageOf<T>(IReadOnlyList<T> all, McpCall call) where T : class
         {
+            Require.NotNull(all, nameof(all));
             Require.NotNull(call, nameof(call));
             return EnumerationResult<T>.FromList(all, new EnumerationQuery { MaxResults = (int)call.Whole("maxResults"), Skip = (int)call.Whole("skip"), ContinuationToken = call.Text("continuationToken") });
         }

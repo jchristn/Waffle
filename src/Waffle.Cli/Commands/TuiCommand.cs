@@ -46,6 +46,8 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(a, nameof(a));
             if (!env.Interactive) throw new CliUsageException("The TUI needs an interactive terminal; use the CLI commands instead.");
             return LaunchAsync(env, BuildOptions(env, a), token);
         }
@@ -58,6 +60,7 @@ namespace Waffle.Cli.Commands
         /// <returns>Options.</returns>
         public static TuiLaunchOptions BuildOptions(CliEnvironment env, ParsedArguments? a)
         {
+            CliGuard.NotNull(env, nameof(env));
             string configDir = env.ResolveConfigDirectory();
             CliSettings settings = new CliSettingsStore(configDir).Load();
             string? results = a != null ? a.GetString("--results-dir") : null;
@@ -79,6 +82,8 @@ namespace Waffle.Cli.Commands
         /// <returns>Exit code.</returns>
         public static async Task<int> LaunchAsync(CliEnvironment env, TuiLaunchOptions options, CancellationToken token)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(options, nameof(options));
             int code;
             if (env.TuiLauncher != null) code = await env.TuiLauncher(env, options, token).ConfigureAwait(false);
             else code = await WaffleTuiApp.RunAsync(options, token).ConfigureAwait(false);

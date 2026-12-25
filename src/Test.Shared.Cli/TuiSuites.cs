@@ -54,6 +54,7 @@ namespace Test.Shared
                         EvalCase("LiveRunFollowsHandle", "Live run follows its RunHandle and opens the report", EvaluateScreensTests.LiveRunFollowsHandle),
                         EvalCase("ResumeInTui", "A canceled run keeps its journal and resumes from the Runs screen with the scores of a whole run", RunResumeTests.ResumeInTui),
                         EvalCase("ResumeWithCommand", "A run canceled in the TUI resumes with waffle resume", RunResumeTests.ResumeWithCommand),
+                        EvalCase("ProfileSteps", "The performance step runs, packs are left out with a reason and the report shows the sections", RunResumeTests.ProfileSteps),
                         EvalCase("ResumeRefused", "Complete, active and never started runs cannot be resumed", RunResumeTests.ResumeRefused),
                         EvalCase("WizardRunProfile", "The wizard uses a run profile and reports a bad one", RunResumeTests.WizardRunProfile),
                         EvalCase("DraftRunProfile", "A draft with a run profile maps to a request and to run options", RunResumeTests.DraftRunProfile),

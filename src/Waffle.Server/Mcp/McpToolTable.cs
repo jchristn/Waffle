@@ -3,6 +3,7 @@ namespace Waffle.Server.Mcp
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using Waffle.Server.Core;
     using Waffle.Server.Mcp.Tools;
 
     /// <summary>
@@ -22,6 +23,7 @@ namespace Waffle.Server.Mcp
         /// <returns>Tool, or null.</returns>
         public static McpTool? Find(string name)
         {
+            Require.NotNull(name, nameof(name));
             return All.FirstOrDefault(t => String.Equals(t.Name, name, StringComparison.Ordinal));
         }
     }

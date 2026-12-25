@@ -18,6 +18,7 @@ namespace Waffle.Server.Core.Database
 
         public async Task<List<Payload>> ReadByHashesAsync(string tenantId, IReadOnlyCollection<string> hashes, CancellationToken token = default)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
             Require.NotNull(hashes, nameof(hashes));
             List<Payload> ret = new List<Payload>();
             foreach (string[] chunk in hashes.Distinct().Chunk(1000))

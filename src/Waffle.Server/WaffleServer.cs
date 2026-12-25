@@ -89,6 +89,7 @@ namespace Waffle.Server
         /// <param name="options">Parts to add or replace, or null.</param>
         public WaffleServer(SettingsManager settings, ServerOptions? options = null)
         {
+            Require.NotNull(settings, nameof(settings));
             ServerOptions parts = options ?? new ServerOptions();
             Services = new ServerServices(settings, parts);
             _Dispatcher = new ApiDispatcher(Services, _Stopping.Token);

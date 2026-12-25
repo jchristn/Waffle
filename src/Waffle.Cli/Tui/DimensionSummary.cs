@@ -7,30 +7,61 @@ namespace Waffle.Cli.Tui
     /// </summary>
     public class DimensionSummary
     {
+        private string _Id = "";
+        private double? _Score = null;
+        private double? _Low = null;
+        private double? _High = null;
+        private int _Cases = 0;
+
         /// <summary>
         /// Dimension id.
+        /// Not null.
         /// </summary>
-        public string Id { get; set; } = "";
+        public string Id
+        {
+            get { return _Id; }
+            set { _Id = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Compliance, or null when not graded.
+        /// Clamped to 0 to 1; not a number counts as null.
         /// </summary>
-        public double? Score { get; set; } = null;
+        public double? Score
+        {
+            get { return _Score; }
+            set { _Score = CliGuard.Fraction(value); }
+        }
 
         /// <summary>
         /// Interval low end.
+        /// Clamped to 0 to 1; not a number counts as null.
         /// </summary>
-        public double? Low { get; set; } = null;
+        public double? Low
+        {
+            get { return _Low; }
+            set { _Low = CliGuard.Fraction(value); }
+        }
 
         /// <summary>
         /// Interval high end.
+        /// Clamped to 0 to 1; not a number counts as null.
         /// </summary>
-        public double? High { get; set; } = null;
+        public double? High
+        {
+            get { return _High; }
+            set { _High = CliGuard.Fraction(value); }
+        }
 
         /// <summary>
         /// Cases.
+        /// Values below 0 count as 0.
         /// </summary>
-        public int Cases { get; set; } = 0;
+        public int Cases
+        {
+            get { return _Cases; }
+            set { _Cases = CliGuard.AtLeast(value, 0); }
+        }
 
         /// <summary>
         /// Confidence label.

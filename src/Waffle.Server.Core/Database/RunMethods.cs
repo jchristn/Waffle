@@ -27,12 +27,14 @@ namespace Waffle.Server.Core.Database
 
         public Task<Run?> ReadByIdempotencyKeyAsync(string tenantId, string key, CancellationToken token = default)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
             Require.NotBlank(key, nameof(key));
             return FirstAsync(TenantScope.For(tenantId), "idempotency_key", key, token);
         }
 
         public Task<Run?> ReadByReportHashAsync(string tenantId, string reportHash, CancellationToken token = default)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
             Require.NotBlank(reportHash, nameof(reportHash));
             return FirstAsync(TenantScope.For(tenantId), "report_hash", reportHash, token);
         }
@@ -124,10 +126,18 @@ namespace Waffle.Server.Core.Database
         public Task<bool> ExpireContentAsync(string id, DateTime utc, CancellationToken token = default)
         {
             Require.NotBlank(id, nameof(id));
+            SqlConditions conditions = new SqlConditions();
+            string time = conditions.Add(utc);
+            conditions.Equal("id", id);
+            conditions.Equal("pinned", false);
+            // Someone may have continued the run since it was found, and it then needs its journal.
+            conditions.In("state", RunStates.Ended);
             return Database.WriteAsync(async sql =>
             {
-                if (await sql.ExecuteAsync("UPDATE runs SET content_expired_utc = @p0, updated_utc = @p0 WHERE id = @p1 AND pinned = @p2", utc, id, false).ConfigureAwait(false) < 1) return false;
+                if (await sql.ExecuteAsync("UPDATE runs SET content_expired_utc = " + time + ", updated_utc = " + time + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) < 1) return false;
                 await sql.ExecuteAsync("DELETE FROM payload_references WHERE run_id = @p0 AND field <> 'report'", id).ConfigureAwait(false);
+                // The journal of a run that did not complete repeats its conversations.
+                await sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0", id).ConfigureAwait(false);
                 return true;
             }, token);
         }

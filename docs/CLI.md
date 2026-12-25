@@ -29,9 +29,10 @@ options are checked against the ranges listed below; a value out of range exits 
 11. [view and tui](#view-and-tui)
 12. [profile](#profile)
 13. [resume](#resume)
-14. [run-profile](#run-profile)
-15. [Files and environment variables](#files-and-environment-variables)
-16. [Examples](#examples)
+14. [journal](#journal)
+15. [run-profile](#run-profile)
+16. [Files and environment variables](#files-and-environment-variables)
+17. [Examples](#examples)
 
 ## Commands
 
@@ -39,6 +40,7 @@ options are checked against the ranges listed below; a value out of range exits 
 |---|---|
 | `waffle run` | Evaluate a subject. Writes the JSON report to stdout (or `--output`), progress to stderr. |
 | `waffle resume [<journal>]` | Continue an interrupted run from its journal; without one, list the unfinished runs. |
+| `waffle journal list\|delete` | List the journals of unfinished runs with age and size, or delete old ones. |
 | `waffle run-profile list\|show\|validate\|resolve` | Run profiles: settings files for `waffle run --run-profile`. |
 | `waffle list dimensions` | Dimensions, sub-dimensions, presets, and which access kinds each needs. |
 | `waffle list cases [--dimensions ...]` | Case templates with their graders and access needs. |
@@ -131,6 +133,11 @@ These options are shared by `run`, `check` and `profile save`.
 | Option | Default | Meaning |
 |---|---|---|
 | `--run-profile <file or name>` | none | Settings file, see [Run profiles](RUN_PROFILES.md). Options you give replace its run and step values; its values for a dimension, sub-dimension or template still apply. |
+| `--pack <pack or pack/task>` | the packs that the profile's `packs` step has settings for | What the packs step runs, repeatable. Needs a profile that turns the step on. See [Which steps run](RUN_PROFILES.md#which-steps-run). |
+| `--allow-commands` | off | Let the packs run their commands on this computer. The commands and the content hash are printed first. Without it, a packs step that needs commands is skipped with a warning. |
+| `--packs-dir <dir>` | `./packs`, else the packs shipped with Waffle | Folder that holds packs. |
+| `--workspace-dir <dir>` | temporary folder | Folder the workspaces of the packs are created in. |
+| `--keep-workspaces` | off | Leave the workspaces of the packs behind for inspection. |
 | `--streaming off\|on\|auto` | `off` | Stream responses. `auto` streams where the provider supports it. |
 | `--attempt-timeout <seconds>` | `--timeout` | Limit for one request, 1 to 7200, for the subject and the judge. |
 | `--first-output-timeout <seconds>` | none | Limit until the first output of a streamed response, 1 to 7200. |
@@ -380,10 +387,47 @@ option you give replaces the stored one. Limits, time limits, concurrency, retri
 changes the result (model, seed, trials, sampling, suites, the run profile, the Waffle version) is refused, and the
 message names the difference.
 
+The [performance and packs steps](RUN_PROFILES.md#which-steps-run) of a run profile are not in the journal. They run after
+the remaining trials, from their start, each time a run is resumed. So a run that was stopped during such a step can be
+resumed too: it sends no case again and repeats the steps. A run that errors ended has already run them, and
+`--retry-errors` runs them once more. The limits of a step count from zero again.
+
+Journals never keep the permission to run commands. When the first run had `--allow-commands`, `waffle resume` exits with
+2 and asks you to give it again. The commands are printed before anything runs.
+
 Journals are in `journals` in the configuration folder and are deleted when the run is complete. They hold the
 transcripts the run retains, and only the owner can read them (on Windows, the folder's rights apply). API keys and
 header values are never stored: give `--api-key` or `--header` again, or use `--api-key-env` from the start. An option
 that contains a secret is left out too. `--redact-endpoint` applies to the report; the journal needs the endpoint.
+
+## journal
+
+```
+waffle journal list [--older-than <age>]
+waffle journal delete --older-than <age> [--dry-run] [--yes]
+```
+
+A run that is never resumed leaves its journal behind. Waffle does not delete such journals by itself. `list` shows the
+files in the `journals` folder with age, size and model, the oldest first. `delete` removes those last written longer ago
+than the age, after it lists them and asks. When it cannot ask, it needs `--yes`. `--dry-run` only lists them. An age is a
+whole number of days or hours, such as `30d` or `12h`, from `1h` to `3650d`.
+
+```bash
+waffle journal delete --older-than 30d --dry-run
+waffle journal delete --older-than 30d --yes
+```
+
+`delete` keeps, and names with the reason:
+
+- a journal that a run or `waffle resume` has open, on file systems that support file locks,
+- a file whose first line is not the plan of a run,
+- a symbolic link. If the `journals` folder or the configuration folder is itself a link, it deletes nothing and exits
+  with 1,
+- a file that it cannot open for writing.
+
+It looks only at `*.jsonl` files directly in that folder. A journal you placed elsewhere with `--journal` is yours to
+delete. The runner's journals are not included: a [runner](RUNNER.md) keeps them with the run and deletes them when the
+server has confirmed the results.
 
 ## run-profile
 

@@ -84,7 +84,7 @@ namespace Waffle.Server.Core.Requests
         public List<string>? Selection
         {
             get { return _Selection; }
-            set { _Selection = Require.NoNulls(value); }
+            set { _Selection = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>
@@ -93,7 +93,7 @@ namespace Waffle.Server.Core.Requests
         public List<string>? SuiteIds
         {
             get { return _SuiteIds; }
-            set { _SuiteIds = Require.NoNulls(value); }
+            set { _SuiteIds = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>
@@ -102,7 +102,7 @@ namespace Waffle.Server.Core.Requests
         public List<string>? PackIds
         {
             get { return _PackIds; }
-            set { _PackIds = Require.NoNulls(value); }
+            set { _PackIds = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>
@@ -129,7 +129,7 @@ namespace Waffle.Server.Core.Requests
         public List<string>? RunnerLabels
         {
             get { return _RunnerLabels; }
-            set { _RunnerLabels = Require.NoNulls(value); }
+            set { _RunnerLabels = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>
@@ -138,7 +138,7 @@ namespace Waffle.Server.Core.Requests
         public Dictionary<string, string>? Labels
         {
             get { return _Labels; }
-            set { _Labels = Require.NoNulls(value); }
+            set { _Labels = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>

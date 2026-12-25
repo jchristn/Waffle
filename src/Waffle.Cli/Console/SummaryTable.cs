@@ -13,7 +13,8 @@ namespace Waffle.Cli.Console
     public static class SummaryTable
     {
         /// <summary>
-        /// Render the summary: incomplete banner, dimension table, overall, strengths and weaknesses.
+        /// Render the summary: incomplete banner, dimension table, overall, strengths and weaknesses, and the results
+        /// of the performance and packs steps when they ran.
         /// </summary>
         /// <param name="report">Report. Not null.</param>
         /// <param name="style">Styles. Not null.</param>
@@ -60,6 +61,9 @@ namespace Waffle.Cli.Console
                 if (report.Strengths.Count < 1) sb.AppendLine();
                 foreach (string s in report.Weaknesses) sb.AppendLine(Labeled(s, "Weak: ", style.Red));
             }
+            if (report.Performance != null) sb.AppendLine().Append(style.Bold("Performance step")).AppendLine(" (never enters a score)").Append(PerformanceText.Result(report.Performance));
+            if (report.Packs != null) sb.AppendLine().Append(style.Bold("Packs step")).AppendLine(" (never enters a score)").Append(PackResultText.Result(report.Packs));
+            if ((report.Performance != null || report.Packs != null) && report.Warnings.Count > 0) sb.AppendLine();
             foreach (string w in report.Warnings) sb.AppendLine(style.Yellow("Warning: ") + w);
             sb.AppendLine();
             return sb.ToString();

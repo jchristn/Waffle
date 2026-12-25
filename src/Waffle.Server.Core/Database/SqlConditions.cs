@@ -34,6 +34,7 @@ namespace Waffle.Server.Core.Database
         /// <param name="value">Value.</param>
         public void Equal(string column, object? value)
         {
+            Require.NotNull(column, nameof(column));
             Compare(column, " = ", value);
         }
 
@@ -44,6 +45,7 @@ namespace Waffle.Server.Core.Database
         /// <param name="value">Value.</param>
         public void AtLeast(string column, object? value)
         {
+            Require.NotNull(column, nameof(column));
             Compare(column, " >= ", value);
         }
 
@@ -54,6 +56,7 @@ namespace Waffle.Server.Core.Database
         /// <param name="value">Value.</param>
         public void AtMost(string column, object? value)
         {
+            Require.NotNull(column, nameof(column));
             Compare(column, " <= ", value);
         }
 

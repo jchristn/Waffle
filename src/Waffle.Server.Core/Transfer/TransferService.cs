@@ -111,6 +111,7 @@ namespace Waffle.Server.Core.Transfer
         /// <returns>File name and description of the file.</returns>
         public async Task<ExportFile> OpenAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Job job = await _Jobs.ReadAsync(caller, id, token).ConfigureAwait(false);
             if (job.Kind != ExportJob.KindName) throw ServerException.NotFound("export", id);

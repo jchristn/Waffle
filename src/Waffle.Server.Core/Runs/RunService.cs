@@ -74,6 +74,8 @@ namespace Waffle.Server.Core.Runs
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Run>> ListAsync(Caller caller, RunFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Runs.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -84,6 +86,7 @@ namespace Waffle.Server.Core.Runs
         /// <returns>Run.</returns>
         public async Task<Run> ReadAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Runs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("run", id);
         }
@@ -95,6 +98,7 @@ namespace Waffle.Server.Core.Runs
         /// <returns>Plan.</returns>
         public async Task<RunPlanResponse> PlanAsync(Caller caller, RunRequest request, CancellationToken token = default)
         {
+            Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
             EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
@@ -142,6 +146,7 @@ namespace Waffle.Server.Core.Runs
         /// <returns>New run.</returns>
         public async Task<RunCreated> CloneAsync(Caller caller, string id, RunCloneRequest request, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Run parent = await ReadAsync(caller, id, token).ConfigureAwait(false);
@@ -161,6 +166,7 @@ namespace Waffle.Server.Core.Runs
         /// <returns>New run.</returns>
         public async Task<RunCreated> ReplayAsync(Caller caller, string id, RunReplayRequest request, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Run parent = await ReadAsync(caller, id, token).ConfigureAwait(false);
@@ -191,6 +197,7 @@ namespace Waffle.Server.Core.Runs
         /// <returns>Run.</returns>
         public async Task<Run> UpdateAsync(Caller caller, string id, RunUpdateRequest request, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
@@ -207,6 +214,7 @@ namespace Waffle.Server.Core.Runs
         /// <returns>Task.</returns>
         public async Task DeleteAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
             if (!await _Database.Runs.DeleteEndedAsync(id, token).ConfigureAwait(false))
@@ -227,6 +235,7 @@ namespace Waffle.Server.Core.Runs
         /// <returns>Run.</returns>
         public async Task<Run> PinAsync(Caller caller, string id, bool pinned, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             await ReadAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Runs.SetPinnedAsync(id, pinned, token).ConfigureAwait(false);
@@ -240,6 +249,7 @@ namespace Waffle.Server.Core.Runs
         /// <returns>Run.</returns>
         public async Task<Run> PauseAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
             if (await _Database.Runs.TransitionAsync(id, RunStates.Waiting, RunStateEnum.Paused, false, token).ConfigureAwait(false) == null)
@@ -257,10 +267,12 @@ namespace Waffle.Server.Core.Runs
         /// <returns>Run.</returns>
         public async Task<Run> ResumeAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
             if (run.Source == RunSourceEnum.Import) throw Wrong(run, "An imported run cannot be continued.");
             if (!RunStates.Resumable.Contains(run.State)) throw Wrong(run, "Only a paused, incomplete, failed or cancelled run can be continued.");
+            if (run.ContentExpiredUtc != null) throw Wrong(run, "Retention deleted the journal of this run, so continuing would repeat all of it. Start a new run instead.");
             int repeat = run.IncompleteReason == null ? 0 : ServerRunExecutor.TrialsToRepeat(await RunJournalStore.ReadAsync(_Database, run, token).ConfigureAwait(false));
             RunExecutorOption option = await _Router.ChooseAsync(await _Scheduler.WorkAsync(run, token).ConfigureAwait(false), token).ConfigureAwait(false);
             if (await _Database.Runs.TransitionAsync(id, RunStates.Resumable, Start(option), false, token).ConfigureAwait(false) == null) throw Wrong(await ReadAsync(caller, id, token).ConfigureAwait(false), "The run is already on its way.");
@@ -277,6 +289,7 @@ namespace Waffle.Server.Core.Runs
         /// <returns>Run.</returns>
         public async Task<Run> CancelAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
             List<RunStateEnum> idle = new List<RunStateEnum> { RunStateEnum.Queued, RunStateEnum.WaitingForRunner, RunStateEnum.Paused };

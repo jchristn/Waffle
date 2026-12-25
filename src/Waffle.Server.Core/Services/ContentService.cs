@@ -44,6 +44,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Payload.</returns>
         public async Task<Payload> ReadAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Payloads.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("payload", id);
         }
@@ -102,6 +103,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Content, or null when it is missing or expired.</returns>
         public async Task<byte[]?> ReadAllAsync(string tenantId, string? payloadId, CancellationToken token = default)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
             Payload? payload = payloadId == null ? null : await _Database.Payloads.ReadAsync(TenantScope.For(tenantId), payloadId, token).ConfigureAwait(false);
             using Stream? stream = payload == null || payload.ExpiredUtc != null ? null : _Store.Open(tenantId, payload.Hash);
             if (stream == null) return null;

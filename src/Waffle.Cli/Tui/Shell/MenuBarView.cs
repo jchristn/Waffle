@@ -19,6 +19,7 @@ namespace Waffle.Cli.Tui.Shell
         private CellStyle _Title = CellStyle.Default;
         private CellStyle _Active = CellStyle.Default.WithForeground(Color.FromRgb(0, 0, 0)).WithBackground(Color.FromPalette(6));
         private CellStyle _Muted = CellStyle.Default.WithForeground(Color.FromPalette(8));
+        private int _OpenIndex = -1;
 
         /// <summary>
         /// Menu titles, in order.
@@ -27,8 +28,13 @@ namespace Waffle.Cli.Tui.Shell
 
         /// <summary>
         /// Index of the open menu, or -1.
+        /// Values below -1 count as -1.
         /// </summary>
-        public int OpenIndex { get; set; } = -1;
+        public int OpenIndex
+        {
+            get { return _OpenIndex; }
+            set { _OpenIndex = CliGuard.AtLeast(value, -1); }
+        }
 
         /// <summary>
         /// Raised when a title is clicked, with its index.

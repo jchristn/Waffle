@@ -299,6 +299,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <returns>True when found.</returns>
         public bool SelectTemplate(string templateId)
         {
+            CliGuard.NotNull(templateId, nameof(templateId));
             CatalogNode? node = _TreeRoot.Children.SelectMany(d => d.Children).FirstOrDefault(n => n.Id == templateId);
             if (node == null) return false;
             Select(node);

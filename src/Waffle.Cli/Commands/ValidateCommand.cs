@@ -47,6 +47,8 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(a, nameof(a));
             List<string?> targets = new List<string?>();
             foreach (string d in a.GetStrings("--suite-dir")) targets.Add(env.ResolvePath(d));
             foreach (string p in a.Positionals) targets.Add(env.ResolvePath(p));

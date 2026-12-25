@@ -15,6 +15,7 @@ namespace Test.Shared.Core
     {
         private const string _Suite = "SourceGuards";
         private static readonly string[] _Libraries = new string[] { "Waffle", "Waffle.Runner", "Waffle.Server.Core", "Waffle.Server" };
+        private static readonly string[] _Numbers = new string[] { "int", "long", "double", "decimal", "float", "short", "byte", "TimeSpan" };
 
         /// <summary>
         /// The suite.
@@ -74,10 +75,26 @@ namespace Test.Shared.Core
                     if (bad.Count > 0) throw new InvalidOperationException("Usings outside the namespace: " + String.Join(", ", bad.Take(20)));
                     return Task.CompletedTask;
                 }, null, skip),
-                new TestCaseDescriptor(_Suite, "GuardedProperties", "Every property in the libraries checks for null and range", ct =>
+                new TestCaseDescriptor(_Suite, "GuardedProperties", "Every property in the libraries and the tool checks for null and range", ct =>
                 {
-                    List<string> found = _Libraries.SelectMany(l => UnguardedProperties(Path.Combine(root!, "src", l)).Select(f => l + "/" + f)).OrderBy(f => f, StringComparer.Ordinal).ToList();
+                    // The samples show that the search finds each way to write such a property.
+                    foreach (string s in new string[] { "int A { get; set; }", "int? A { get; init; }", "string A { get; internal set; }", "List<string> A { get; protected set; }", "string A\n        {\n            get { return _A; }\n            set { _A = value; }\n        }" })
+                        if (UnguardedProperties(("        public " + s).Split('\n')).Count != 1) throw new InvalidOperationException("The search does not find: " + s);
+                    foreach (string s in new string[] { "string? A { get; set; }", "bool A { get; set; }", "int A { get; }", "int A { get; private set; }", "string? A\n        {\n            set { _A = value; }\n        }", "int A\n        {\n            set { _A = Guard.AtLeastZero(value); }\n        }" })
+                        if (UnguardedProperties(("        public " + s).Split('\n')).Count != 0) throw new InvalidOperationException("The search finds: " + s);
+                    List<string> found = _Libraries.Append("Waffle.Cli").SelectMany(l => UnguardedProperties(Path.Combine(root!, "src", l)).Select(f => l + "/" + f)).OrderBy(f => f, StringComparer.Ordinal).ToList();
                     if (found.Count > 0) throw new InvalidOperationException("Use a backing field with a null, range or clamp check (Guard): " + String.Join(", ", found.Take(20)));
+                    return Task.CompletedTask;
+                }, null, skip),
+                new TestCaseDescriptor(_Suite, "GuardedNumbers", "Every number that a public method of the server and the tool takes is checked, or may be anything", ct =>
+                {
+                    // Null is checked by calling the methods, see NullSweep. The limits of a number are only in the code.
+                    foreach (string s in new string[] { "void M(int a)\n        {\n            _A = a;\n        }", "M(string b,\n            double? a) : base(b)\n        {\n        }" })
+                        if (UnguardedNumbers(("        public " + s).Split('\n')).Count != 1) throw new InvalidOperationException("The search does not find: " + s);
+                    foreach (string s in new string[] { "void M(int a)\n        {\n            if (a < 0) return;\n        }", "void M(int a)\n        {\n            Require.Range(a, 1, 2);\n        }", "void M(int a)\n        {\n            M(a, 1);\n        }", "M(int a) : this(a, 1)\n        {\n        }", "void M(out int a)\n        {\n        }" })
+                        if (UnguardedNumbers(("        public " + s).Split('\n')).Count != 0) throw new InvalidOperationException("The search finds: " + s);
+                    List<string> found = new string[] { "Waffle.Server.Core", "Waffle.Server", "Waffle.Cli" }.SelectMany(l => Files(Path.Combine(root!, "src", l)).SelectMany(f => UnguardedNumbers(File.ReadAllLines(f)).Select(n => Path.GetFileName(f) + ":" + n))).ToList();
+                    if (found.Count > 0) throw new InvalidOperationException("Check the range, or say \"Any value is valid.\" in the documentation: " + String.Join(", ", found.Take(20)));
                     return Task.CompletedTask;
                 }, null, skip),
                 new TestCaseDescriptor(_Suite, "TelemetryIsWriteOnly", "Generation, grading and scoring never refer to telemetry", ct =>
@@ -105,35 +122,85 @@ namespace Test.Shared.Core
 
         private static HashSet<string> UnguardedProperties(string dir)
         {
-            // Numbers need a range and non-nullable references need a null check. Booleans, dates, enums and optional
+            return Files(dir).SelectMany(f => UnguardedProperties(File.ReadAllLines(f)).Select(p => Path.GetRelativePath(dir, f).Replace('\\', '/') + ":" + p)).ToHashSet(StringComparer.Ordinal);
+        }
+
+        private static List<string> UnguardedProperties(string[] lines)
+        {
+            // Numbers need a range and non-nullable references need a null check. Booleans, dates, enums, structs and optional
             // references have no invalid value that a setter could catch. A number that may be anything, such as an exit
-            // code, says "Any value is valid." in its documentation.
-            Regex property = new Regex(@"^\s+(?:public|internal|protected)(?: static| virtual| override| required)* ([\w<>?,\. \[\]]+?) (\w+) \{ get; set; \}", RegexOptions.CultureInvariant);
-            string[] numbers = new string[] { "int", "long", "double", "decimal", "float", "short", "byte", "TimeSpan" };
-            HashSet<string> ret = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            // code, says "Any value is valid." in its documentation. Private setters belong to the code of the type itself.
+            Regex property = new Regex(@"^\s+(?:public|internal|protected)(?: static| virtual| override| required)* ([\w<>?,\. \[\]]+?) (\w+)( \{ get; (?:internal |protected )?(?:set|init); \}.*)?$", RegexOptions.CultureInvariant);
+            Regex plain = new Regex(@"^\s+(?:internal |protected )?(?:set|init) \{ _\w+ = value; \}", RegexOptions.CultureInvariant);
+            List<string> ret = new List<string>();
+            string docs = "";
+            string open = "";
+            foreach (string line in lines)
             {
-                string rel = Path.GetRelativePath(dir, file).Replace('\\', '/');
-                if (rel.StartsWith("bin/", StringComparison.Ordinal) || rel.StartsWith("obj/", StringComparison.Ordinal)) continue;
-                string docs = "";
-                foreach (string line in File.ReadAllLines(file))
+                if (line.TrimStart().StartsWith("///", StringComparison.Ordinal))
                 {
-                    if (line.TrimStart().StartsWith("///", StringComparison.Ordinal))
-                    {
-                        docs += line;
-                        continue;
-                    }
-                    bool anyValue = docs.Contains("Any value is valid.", StringComparison.Ordinal);
-                    docs = "";
-                    Match m = property.Match(line);
-                    if (!m.Success || anyValue) continue;
-                    string type = m.Groups[1].Value;
-                    bool number = numbers.Contains(type.TrimEnd('?'));
-                    if (!number && (type.EndsWith('?') || type == "bool" || type == "DateTime" || type.EndsWith("Enum", StringComparison.Ordinal))) continue;
-                    ret.Add(rel + ":" + m.Groups[2].Value);
+                    docs += line;
+                    continue;
+                }
+                bool anyValue = docs.Contains("Any value is valid.", StringComparison.Ordinal);
+                docs = "";
+                if (open.Length > 0 && plain.IsMatch(line)) ret.Add(open);
+                Match m = property.Match(line);
+                if (!m.Success) continue;
+                string type = m.Groups[1].Value;
+                bool number = _Numbers.Contains(type.TrimEnd('?'));
+                bool free = anyValue || (!number && (type.EndsWith('?') || type == "bool" || type == "DateTime" || type == "CellStyle" || type.EndsWith("Enum", StringComparison.Ordinal)));
+                // Without an accessor on the same line, the setter follows.
+                open = free || m.Groups[3].Success ? "" : m.Groups[2].Value;
+                if (!free && m.Groups[3].Success) ret.Add(m.Groups[2].Value);
+            }
+            return ret;
+        }
+
+        private static List<string> UnguardedNumbers(string[] lines)
+        {
+            Regex method = new Regex(@"^ {8}public (?:[\w<>?,\. \[\]]+ )?(\w+)(?:<[\w, ]+>)?\(", RegexOptions.CultureInvariant);
+            List<string> ret = new List<string>();
+            string docs = "";
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].TrimStart().StartsWith("///", StringComparison.Ordinal))
+                {
+                    docs += lines[i];
+                    continue;
+                }
+                Match m = method.Match(lines[i]);
+                bool anyValue = docs.Contains("Any value is valid.", StringComparison.Ordinal);
+                docs = "";
+                if (!m.Success || lines[i].EndsWith(';')) continue;
+                string head = "";
+                for (; i < lines.Length && lines[i] != "        {"; i++) head += (head.Length < 1 ? lines[i] : lines[i].Trim()) + " ";
+                string body = "";
+                while (i < lines.Length && lines[i] != "        }") body += lines[i++] + "\n";
+                if (anyValue) continue;
+                int colon = head.IndexOf(") :", StringComparison.Ordinal);
+                string passed = colon < 0 ? "" : head.Substring(colon);
+                // An overload that only hands its parameters on leaves the check to the other one.
+                if (body.Count(c => c == ';') == 1 && Regex.IsMatch(body, @"\b" + m.Groups[1].Value + @"(<[\w, ]+>)?\(")) passed += body;
+                foreach (Match p in Regex.Matches(head.Substring(m.Length - 1, (colon < 0 ? head.Length : colon + 1) - m.Length + 1), @"(?<=[(,] ?)(this |out |ref |in )?(" + String.Join("|", _Numbers) + @")\??\s+(\w+)"))
+                {
+                    if (p.Groups[1].Value == "out ") continue;
+                    string name = @"\b" + p.Groups[3].Value + @"\b";
+                    bool found = Regex.IsMatch(passed, name) || Regex.IsMatch(body, @"(ThrowIf\w+|Require\.\w+|CliGuard\.\w+|Math\.(Max|Min|Clamp))\((?:[^;()]|\([^()]*\))*" + name)
+                        || Regex.IsMatch(body, name + @" (\?\?|==|!=|<|>|<=|>=|is) ") || Regex.IsMatch(body, @" (<|>|<=|>=) " + name);
+                    if (!found) ret.Add(m.Groups[1].Value + "(" + p.Groups[3].Value + ")");
                 }
             }
             return ret;
+        }
+
+        private static IEnumerable<string> Files(string dir)
+        {
+            return Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories).Where(f =>
+            {
+                string rel = Path.GetRelativePath(dir, f).Replace('\\', '/');
+                return !rel.StartsWith("bin/", StringComparison.Ordinal) && !rel.StartsWith("obj/", StringComparison.Ordinal);
+            });
         }
 
         private static IEnumerable<string> SourceFiles(string root, string pattern)

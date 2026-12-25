@@ -45,6 +45,7 @@ namespace Test.Shared.Server
             suite.Add("Exports", "Exports give the report back, as JSON, Markdown or zip", ExportsAsync);
             suite.Add("Jobs", "Jobs that ended cannot be cancelled or repeated unless they failed", JobsAsync);
             suite.Add("Retention", "Retention removes old content, keeps results and spares pinned runs", RetentionAsync);
+            suite.Add("Journals", "Retention deletes journals of runs that did not complete, and of paused runs only when asked", JournalsAsync);
             return suite.Build();
         }
 
@@ -288,6 +289,66 @@ namespace Test.Shared.Server
             CoreAssert.True(TestReports.Parse((await host.Admin.GetAsync("/api/v1/runs/" + worse + "/report", ct).ConfigureAwait(false)).Expect(200).Bytes).Transcripts.Count > 0, "the pinned run keeps them");
             CoreAssert.True((await ListAsync<Check>(host.Admin, "runs/" + good + "/checks", ct).ConfigureAwait(false)).TotalRecords > 0, "results stay");
             (await host.Admin.PostAsync("/api/v1/comparisons", new { baselineRunId = good, candidateRunId = worse }, ct).ConfigureAwait(false)).Expect(201);
+        }
+
+        private static async Task JournalsAsync(ServerHost host, CancellationToken ct)
+        {
+            IDatabase db = host.Server.Services.Database;
+            Dictionary<string, Run> runs = new Dictionary<string, Run>();
+            foreach (RunStateEnum state in new RunStateEnum[] { RunStateEnum.Paused, RunStateEnum.Running, RunStateEnum.Pausing, RunStateEnum.Incomplete, RunStateEnum.Failed, RunStateEnum.Cancelled })
+            {
+                foreach (bool pinned in new bool[] { false, true })
+                {
+                    Run run = await db.Runs.CreateAsync(new Run { TenantId = host.Admin.TenantId, Name = state + " " + pinned, State = state, Pinned = pinned }, ct).ConfigureAwait(false);
+                    await db.RunJournal.CreateAsync(new RunJournalEntry { TenantId = run.TenantId, RunId = run.Id, Kind = "plan", EntryKey = "0-1", Document = "{}" }, ct).ConfigureAwait(false);
+                    runs[run.Name] = run;
+                }
+            }
+            using LoggingModule logging = new LoggingModule();
+            logging.Settings.EnableConsole = false;
+            RetentionSettings settings = new RetentionSettings { ContentDays = 30, TelemetryDays = 3650, AuditDays = 3650, RequestHistoryDays = 3650, JobDays = 3650 };
+            string[] all = runs.Keys.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            string[] ended = new string[] { "Cancelled False", "Failed False", "Incomplete False" };
+
+            await SweepAsync(host, settings, logging, 29, ct).ConfigureAwait(false);
+            CoreAssert.Equal(String.Join(",", all), await WithJournalAsync(host, runs, ct).ConfigureAwait(false), "before the time is up");
+            await SweepAsync(host, settings, logging, 31, ct).ConfigureAwait(false);
+            string[] left = all.Except(ended).ToArray();
+            CoreAssert.Equal(String.Join(",", left), await WithJournalAsync(host, runs, ct).ConfigureAwait(false), "runs that ended lose their journal unless they are pinned");
+            await SweepAsync(host, settings, logging, 3000, ct).ConfigureAwait(false);
+            CoreAssert.Equal(String.Join(",", left), await WithJournalAsync(host, runs, ct).ConfigureAwait(false), "by default a paused run stays forever");
+
+            settings.PausedRunDays = 90;
+            await SweepAsync(host, settings, logging, 89, ct).ConfigureAwait(false);
+            CoreAssert.Equal(RunStateEnum.Paused, (await db.Runs.ReadAsync(TenantScope.All, runs["Paused False"].Id, ct).ConfigureAwait(false))!.State, "before the time is up");
+            await SweepAsync(host, settings, logging, 91, ct).ConfigureAwait(false);
+            CoreAssert.Equal(String.Join(",", left.Except(new string[] { "Paused False" })), await WithJournalAsync(host, runs, ct).ConfigureAwait(false), "only the paused run goes");
+            CoreAssert.Equal(RunStateEnum.Cancelled, (await db.Runs.ReadAsync(TenantScope.All, runs["Paused False"].Id, ct).ConfigureAwait(false))!.State, "the paused run");
+            CoreAssert.Equal(RunStateEnum.Paused, (await db.Runs.ReadAsync(TenantScope.All, runs["Paused True"].Id, ct).ConfigureAwait(false))!.State, "the pinned paused run");
+            CoreAssert.Equal(RunStateEnum.Running, (await db.Runs.ReadAsync(TenantScope.All, runs["Running False"].Id, ct).ConfigureAwait(false))!.State, "the running run");
+            CoreAssert.True(!await db.Runs.ExpireContentAsync(runs["Running False"].Id, DateTime.UtcNow, ct).ConfigureAwait(false), "a run that was continued since it was found keeps its content");
+
+            await host.SignInAdminAsync(ct).ConfigureAwait(false);
+            ApiReply refused = await host.Admin.PostAsync("/api/v1/runs/" + runs["Incomplete False"].Id + "/resume", null, ct).ConfigureAwait(false);
+            refused.Fails(409, "invalidState");
+            CoreAssert.True(refused.Text.Contains("deleted the journal", StringComparison.Ordinal), refused.Text);
+        }
+
+        private static async Task SweepAsync(ServerHost host, RetentionSettings settings, LoggingModule logging, int days, CancellationToken ct)
+        {
+            RetentionJob job = new RetentionJob(host.Server.Services.Database, host.Server.Services.Content, settings, logging, () => DateTime.UtcNow.AddDays(days));
+            await job.RunAsync(new JobContext(new Job { Kind = "retention" }), ct).ConfigureAwait(false);
+        }
+
+        private static async Task<string> WithJournalAsync(ServerHost host, Dictionary<string, Run> runs, CancellationToken ct)
+        {
+            List<string> ret = new List<string>();
+            foreach (KeyValuePair<string, Run> run in runs)
+            {
+                Waffle.Server.Core.Requests.RunJournalEntryFilter filter = new Waffle.Server.Core.Requests.RunJournalEntryFilter { ParentId = run.Value.Id };
+                if ((await host.Server.Services.Database.RunJournal.EnumerateAsync(TenantScope.For(run.Value.TenantId), filter, true, ct).ConfigureAwait(false)).Objects.Count > 0) ret.Add(run.Key);
+            }
+            return String.Join(",", ret.OrderBy(n => n, StringComparer.Ordinal));
         }
     }
 }

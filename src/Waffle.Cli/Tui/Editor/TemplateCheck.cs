@@ -19,6 +19,11 @@ namespace Waffle.Cli.Tui.Editor
     /// </summary>
     public class TemplateCheck
     {
+        private int _DistinctCases = 0;
+        private List<TemplateProblem> _Problems = new List<TemplateProblem>();
+        private int _Cases = 0;
+        private string _FileContent = "";
+
         /// <summary>
         /// Variants generated and self-tested, as <c>waffle validate</c> does.
         /// </summary>
@@ -31,8 +36,13 @@ namespace Waffle.Cli.Tui.Editor
 
         /// <summary>
         /// Distinct cases the template can give, up to VarietyTarget; 0 before the variety check runs.
+        /// Values below 0 count as 0.
         /// </summary>
-        public int DistinctCases { get; set; } = 0;
+        public int DistinctCases
+        {
+            get { return _DistinctCases; }
+            set { _DistinctCases = CliGuard.AtLeast(value, 0); }
+        }
 
         private static readonly Regex _Quoted = new Regex("'([^']+)'", RegexOptions.CultureInvariant);
         private static readonly Regex _Placeholder = new Regex("\\{\\{\\s*([A-Za-z0-9_]+)\\s*\\}\\}", RegexOptions.CultureInvariant);
@@ -45,13 +55,23 @@ namespace Waffle.Cli.Tui.Editor
 
         /// <summary>
         /// Problems, blocking ones first.
+        /// Not null, and without null items.
         /// </summary>
-        public List<TemplateProblem> Problems { get; set; } = new List<TemplateProblem>();
+        public List<TemplateProblem> Problems
+        {
+            get { return _Problems; }
+            set { _Problems = CliGuard.NoNulls(value); }
+        }
 
         /// <summary>
         /// Cases generated over every checked variant.
+        /// Values below 0 count as 0.
         /// </summary>
-        public int Cases { get; set; } = 0;
+        public int Cases
+        {
+            get { return _Cases; }
+            set { _Cases = CliGuard.AtLeast(value, 0); }
+        }
 
         /// <summary>
         /// Preview of the chosen variant, or null when the template did not load.
@@ -60,8 +80,13 @@ namespace Waffle.Cli.Tui.Editor
 
         /// <summary>
         /// The suite file text the check loaded.
+        /// Not null.
         /// </summary>
-        public string FileContent { get; set; } = "";
+        public string FileContent
+        {
+            get { return _FileContent; }
+            set { _FileContent = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// True when the text is one JSON object.
@@ -92,7 +117,7 @@ namespace Waffle.Cli.Tui.Editor
         /// <param name="draft">Draft. Not null.</param>
         /// <param name="text">Template text. Not null.</param>
         /// <param name="fileContent">The suite file's current text, or null when it does not exist.</param>
-        /// <param name="seed">Seed.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
         /// <param name="variant">Variant to preview, 0 or more.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The check.</returns>
@@ -244,7 +269,7 @@ namespace Waffle.Cli.Tui.Editor
         /// <param name="message">Message.</param>
         /// <param name="templateId">The template id, which is not used as a hint.</param>
         /// <returns>Line or 0.</returns>
-        public static int LineOf(string text, string message, string? templateId)
+        public static int LineOf(string? text, string? message, string? templateId)
         {
             if (String.IsNullOrEmpty(text) || String.IsNullOrEmpty(message)) return 0;
             List<string> needles = new List<string>();

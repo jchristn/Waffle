@@ -74,6 +74,7 @@ namespace Waffle.Server.Core.Runs
         /// <exception cref="ServerException"><c>noExecutor</c> with the reason.</exception>
         public async Task<RunExecutorOption> ChooseAsync(RunWork work, CancellationToken token = default)
         {
+            Require.NotNull(work, nameof(work));
             List<RunExecutorOption> options = await OptionsAsync(work, token).ConfigureAwait(false);
             RunExecutorOption? ret = options.FirstOrDefault(o => o.Eligible) ?? options.FirstOrDefault(o => o.Reason == OfflineReason);
             if (ret != null) return ret;

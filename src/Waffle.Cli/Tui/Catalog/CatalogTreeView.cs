@@ -80,6 +80,7 @@ namespace Waffle.Cli.Tui.Catalog
         /// <param name="node">Node. Not null.</param>
         public void Expand(CatalogNode node)
         {
+            CliGuard.NotNull(node, nameof(node));
             _Tree.Expand(node);
         }
 
@@ -106,6 +107,7 @@ namespace Waffle.Cli.Tui.Catalog
         /// <inheritdoc />
         public bool HandleMouse(MouseEvent mouse)
         {
+            CliGuard.NotNull(mouse, nameof(mouse));
             bool handled = _Tree.HandleMouse(mouse);
             if (handled) RaiseIfChanged();
             return handled;
@@ -120,6 +122,7 @@ namespace Waffle.Cli.Tui.Catalog
         /// <inheritdoc />
         public void Render(ISurface surface)
         {
+            CliGuard.NotNull(surface, nameof(surface));
             _Tree.Render(surface);
         }
 

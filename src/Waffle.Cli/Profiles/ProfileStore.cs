@@ -53,7 +53,7 @@ namespace Waffle.Cli.Profiles
         /// <param name="name">Name.</param>
         /// <returns>Spec, or null when not found.</returns>
         /// <exception cref="InvalidDataException">profiles.json is not valid JSON.</exception>
-        public SubjectSpec? Get(string name)
+        public SubjectSpec? Get(string? name)
         {
             SubjectSpec? spec;
             if (Read().Profiles.TryGetValue(name ?? "", out spec)) return spec;
@@ -69,6 +69,7 @@ namespace Waffle.Cli.Profiles
         /// <exception cref="ArgumentException">Invalid name.</exception>
         public void Save(string name, SubjectSpec spec)
         {
+            CliGuard.NotNull(name, nameof(name));
             ArgumentNullException.ThrowIfNull(spec);
             ValidateName(name);
             ProfileFile file = Read();
@@ -84,7 +85,7 @@ namespace Waffle.Cli.Profiles
         /// </summary>
         /// <param name="name">Name.</param>
         /// <returns>True when it existed.</returns>
-        public bool Delete(string name)
+        public bool Delete(string? name)
         {
             ProfileFile file = Read();
             bool removed = file.Profiles.Remove(name ?? "");
@@ -125,6 +126,10 @@ namespace Waffle.Cli.Profiles
             catch (JsonException e)
             {
                 throw new InvalidDataException("Profile file " + FilePath + " is not valid JSON: " + e.Message, e);
+            }
+            catch (ArgumentException e)
+            {
+                throw new InvalidDataException("Profile file " + FilePath + " has a value that is not allowed: " + e.Message, e);
             }
         }
 

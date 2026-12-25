@@ -12,20 +12,42 @@ namespace Waffle.Cli
     /// </summary>
     public class CliEnvironment
     {
+        private TextWriter _Stdout = TextWriter.Null;
+        private TextWriter _Stderr = TextWriter.Null;
+        private TextReader _Stdin = TextReader.Null;
+        private Func<string, string?> _GetEnvironmentVariable = Environment.GetEnvironmentVariable;
+        private string _CurrentDirectory = Directory.GetCurrentDirectory();
+        private int? _TerminalWidth = null;
+
         /// <summary>
         /// Standard output: only the JSON report (or the requested output) goes here.
+        /// Not null.
         /// </summary>
-        public TextWriter Stdout { get; set; } = TextWriter.Null;
+        public TextWriter Stdout
+        {
+            get { return _Stdout; }
+            set { _Stdout = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Standard error: progress, summaries, warnings and errors.
+        /// Not null.
         /// </summary>
-        public TextWriter Stderr { get; set; } = TextWriter.Null;
+        public TextWriter Stderr
+        {
+            get { return _Stderr; }
+            set { _Stderr = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Standard input, for the harness confirmation prompt.
+        /// Not null.
         /// </summary>
-        public TextReader Stdin { get; set; } = TextReader.Null;
+        public TextReader Stdin
+        {
+            get { return _Stdin; }
+            set { _Stdin = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// True when stdout is redirected.
@@ -44,13 +66,23 @@ namespace Waffle.Cli
 
         /// <summary>
         /// Environment variable lookup.
+        /// Not null.
         /// </summary>
-        public Func<string, string?> GetEnvironmentVariable { get; set; } = Environment.GetEnvironmentVariable;
+        public Func<string, string?> GetEnvironmentVariable
+        {
+            get { return _GetEnvironmentVariable; }
+            set { _GetEnvironmentVariable = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Current directory for relative paths.
+        /// Not null.
         /// </summary>
-        public string CurrentDirectory { get; set; } = Directory.GetCurrentDirectory();
+        public string CurrentDirectory
+        {
+            get { return _CurrentDirectory; }
+            set { _CurrentDirectory = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// True to disable colors regardless of redirection (also set by NO_COLOR).
@@ -59,8 +91,13 @@ namespace Waffle.Cli
 
         /// <summary>
         /// Width of the terminal in cells, or null when unknown (redirected output).
+        /// Clamped to 1 to 10000. Default null.
         /// </summary>
-        public int? TerminalWidth { get; set; } = null;
+        public int? TerminalWidth
+        {
+            get { return _TerminalWidth; }
+            set { _TerminalWidth = value == null ? null : Math.Clamp(value.Value, 1, 10000); }
+        }
 
         /// <summary>
         /// Folder for profiles.json and settings.json; null uses WAFFLE_CONFIG_DIR or the user's config folder.
@@ -119,7 +156,7 @@ namespace Waffle.Cli
         /// </summary>
         /// <param name="path">Path.</param>
         /// <returns>Full path.</returns>
-        public string ResolvePath(string path)
+        public string ResolvePath(string? path)
         {
             if (String.IsNullOrEmpty(path)) return CurrentDirectory;
             if (path.StartsWith("~/", StringComparison.Ordinal) || path == "~")

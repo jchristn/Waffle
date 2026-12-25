@@ -33,6 +33,7 @@ namespace Waffle.Cli.Commands
         /// <returns>Names in order, empty without the folder.</returns>
         public static List<string> OwnNames(CliEnvironment env)
         {
+            CliGuard.NotNull(env, nameof(env));
             string folder = Folder(env);
             if (!Directory.Exists(folder)) return new List<string>();
             return Directory.GetFiles(folder, "*.json").Select(f => Path.GetFileNameWithoutExtension(f)).OrderBy(n => n, StringComparer.Ordinal).ToList();
@@ -81,6 +82,7 @@ namespace Waffle.Cli.Commands
         /// <exception cref="CliUsageException">Nothing has that name, or the profile is invalid.</exception>
         public static RunProfile Load(CliEnvironment env, string? value)
         {
+            CliGuard.NotNull(env, nameof(env));
             string text = ReadText(env, value);
             try
             {

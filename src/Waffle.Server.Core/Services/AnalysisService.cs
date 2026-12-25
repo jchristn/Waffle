@@ -47,6 +47,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<Baseline>> ListBaselinesAsync(Caller caller, BaselineFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Baselines.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -57,6 +59,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Baseline.</returns>
         public async Task<Baseline> ReadBaselineAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Baselines.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("baseline", id);
         }
@@ -86,6 +89,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Baseline.</returns>
         public async Task<Baseline> UpdateBaselineAsync(Caller caller, string id, BaselineRequest request, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Baseline ret = await ReadBaselineAsync(caller, id, token).ConfigureAwait(false);
@@ -110,6 +114,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteBaselineAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Baseline baseline = await ReadBaselineAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Baselines.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
@@ -123,6 +128,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page without reports.</returns>
         public Task<EnumerationResult<Comparison>> ListComparisonsAsync(Caller caller, ComparisonFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(filter, nameof(filter));
             return _Database.Comparisons.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
         }
 
@@ -133,6 +140,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Comparison with its report.</returns>
         public async Task<Comparison> ReadComparisonAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             return await _Database.Comparisons.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("comparison", id);
         }
@@ -190,6 +198,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Comparison.</returns>
         public async Task<Comparison> UpdateComparisonAsync(Caller caller, string id, ComparisonRequest request, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Comparison ret = await ReadComparisonAsync(caller, id, token).ConfigureAwait(false);
@@ -209,6 +218,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Task.</returns>
         public async Task DeleteComparisonAsync(Caller caller, string id, CancellationToken token = default)
         {
+            Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Comparison comparison = await ReadComparisonAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Comparisons.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
@@ -222,6 +232,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public Task<EnumerationResult<ScorePoint>> ScoresAsync(Caller caller, AnalyticsFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(filter, nameof(filter));
+            Require.NotNull(caller, nameof(caller));
             return _Database.Analytics.ScoresAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, token);
         }
 
@@ -232,6 +244,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public async Task<EnumerationResult<LatencyGroup>> LatencyAsync(Caller caller, AnalyticsFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(filter, nameof(filter));
+            Require.NotNull(caller, nameof(caller));
             return EnumerationResult<LatencyGroup>.FromList(await _Database.Analytics.LatencyAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, token).ConfigureAwait(false), filter);
         }
 
@@ -242,6 +256,8 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page.</returns>
         public async Task<EnumerationResult<UsageGroup>> UsageAsync(Caller caller, AnalyticsFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(filter, nameof(filter));
+            Require.NotNull(caller, nameof(caller));
             return EnumerationResult<UsageGroup>.FromList(await _Database.Analytics.UsageAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, token).ConfigureAwait(false), filter);
         }
 
@@ -252,6 +268,7 @@ namespace Waffle.Server.Core.Services
         /// <returns>Page. Messages are left out for callers who may not read content.</returns>
         public async Task<EnumerationResult<ErrorGroup>> ErrorsAsync(Caller caller, AnalyticsFilter filter, CancellationToken token = default)
         {
+            Require.NotNull(filter, nameof(filter));
             Require.NotNull(caller, nameof(caller));
             List<ErrorGroup> groups = await _Database.Analytics.ErrorsAsync(caller.Scope, filter, token).ConfigureAwait(false);
             if (!caller.CanReadContent) foreach (ErrorGroup group in groups) group.Example = null;

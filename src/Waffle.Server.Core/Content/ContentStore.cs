@@ -37,6 +37,7 @@ namespace Waffle.Server.Core.Content
         /// <returns>What was stored.</returns>
         public Task<ContentItem> WriteAsync(string tenantId, string text, CancellationToken token = default)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
             Require.NotNull(text, nameof(text));
             return WriteAsync(tenantId, Encoding.UTF8.GetBytes(text), token);
         }
@@ -50,6 +51,7 @@ namespace Waffle.Server.Core.Content
         /// <returns>What was stored.</returns>
         public async Task<ContentItem> WriteAsync(string tenantId, byte[] content, CancellationToken token = default)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
             Require.NotNull(content, nameof(content));
             string hash = Convert.ToHexStringLower(SHA256.HashData(content));
             string path = FileOf(tenantId, hash);
@@ -95,6 +97,8 @@ namespace Waffle.Server.Core.Content
         /// <returns>Stream of the original bytes, or null when the content is gone. The caller disposes it.</returns>
         public Stream? Open(string tenantId, string hash)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
+            Require.NotNull(hash, nameof(hash));
             try
             {
                 return new GZipStream(new FileStream(FileOf(tenantId, hash), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete), CompressionMode.Decompress);
@@ -114,6 +118,8 @@ namespace Waffle.Server.Core.Content
         /// <returns>Text, or null when the content is gone.</returns>
         public async Task<string?> ReadTextAsync(string tenantId, string hash, CancellationToken token = default)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
+            Require.NotNull(hash, nameof(hash));
             Stream? stream = Open(tenantId, hash);
             if (stream == null) return null;
             using StreamReader reader = new StreamReader(stream, Encoding.UTF8);
@@ -130,6 +136,8 @@ namespace Waffle.Server.Core.Content
         /// <returns>False when it was used since and is still there.</returns>
         public async Task<bool> DeleteAsync(string tenantId, string hash, DateTime unusedSinceUtc, CancellationToken token = default)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
+            Require.NotNull(hash, nameof(hash));
             string path = FileOf(tenantId, hash);
             SemaphoreSlim gate = Gate(hash);
             await gate.WaitAsync(token).ConfigureAwait(false);
@@ -152,6 +160,7 @@ namespace Waffle.Server.Core.Content
         /// <param name="tenantId">Tenant.</param>
         public void DeleteTenant(string tenantId)
         {
+            Require.NotNull(tenantId, nameof(tenantId));
             string folder = Path.Combine(_Root, Name(tenantId));
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }

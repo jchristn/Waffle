@@ -47,6 +47,8 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(a, nameof(a));
             string? baselinePath = a.GetString("--baseline");
             string? candidatePath = a.GetString("--candidate");
             if (String.IsNullOrEmpty(baselinePath) || String.IsNullOrEmpty(candidatePath))

@@ -2,6 +2,7 @@ namespace Waffle.Packs
 {
     using System;
     using System.Collections.Generic;
+    using Waffle.Configuration;
     using Waffle.Judging;
     using Waffle.Subjects;
     using Waffle.Workspaces;
@@ -69,6 +70,12 @@ namespace Waffle.Packs
             get { return _DefaultTimeoutSeconds; }
             set { _DefaultTimeoutSeconds = Guard.Range((int?)value, 1, 86400)!.Value; }
         }
+
+        /// <summary>
+        /// Limits of this step in place of those in the run profile, or null, the default, for those of the profile. The step
+        /// counts its own use only, not that of the cases.
+        /// </summary>
+        public RunLimits? Limits { get; set; }
 
         /// <summary>
         /// Receives each result, or null. Default null.

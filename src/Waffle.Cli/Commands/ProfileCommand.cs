@@ -49,6 +49,8 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
         {
+            CliGuard.NotNull(env, nameof(env));
+            CliGuard.NotNull(a, nameof(a));
             if (a.Positionals.Count < 1) throw new CliUsageException("profile needs one of: save, list, show, delete.");
             ProfileStore store = new ProfileStore(env.ResolveConfigDirectory());
             string action = a.Positionals[0];
