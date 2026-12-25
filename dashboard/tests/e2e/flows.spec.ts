@@ -97,7 +97,8 @@ test('a run is planned, reviewed, started, paused, resumed and cancelled', async
   await trials.fill('2');
   await page.getByRole('button', { name: 'Review plan' }).click();
   await expect(page.locator('#main .tiles')).toBeVisible();
-  await expect(page.locator('table.data tr', { hasText: 'Trials per case' }).first()).toContainText(/2 trialsRun/);
+  await expect(page.locator('table.data tr', { hasText: 'Trials per case' }).first()).toContainText(/2 trialsSet for this run/);
+  await expect(page.getByText('No judge was chosen. Checks that need one are not graded.')).toBeVisible();
   expect(await accessibility(page)).toEqual([]);
   // Pressing Start twice gives one run.
   const started: string[] = [];
