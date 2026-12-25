@@ -45,6 +45,7 @@ namespace Test.Shared.Server
             suite.Add("Damaged", "Damaged and unknown messages get an error and the link stays", DamagedAsync);
             suite.Add("Heartbeat", "Heartbeats are answered and the state of the runner follows the link", HeartbeatAsync);
             suite.Add("Deliver", "Messages are stored once and in order, and a gap is not acknowledged", DeliverAsync);
+            suite.Add("Settings", "The offer carries every setting of a run", SettingsAsync);
             suite.Add("Stale", "Messages of older leases and of other runners are rejected", StaleAsync);
             suite.Add("Again", "A lost runCompleted and a lost offer are made good after a reconnect", AgainAsync);
             suite.Add("Lost", "A runner that lost a run gets it as a new lease, also after a pause", LostAsync);
@@ -67,7 +68,7 @@ namespace Test.Shared.Server
 
         private static async Task<Run> CreateAsync(ServerHost host, string runnerId, CancellationToken ct, object? settings = null)
         {
-            string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "raw " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m", runnerOnly = true }, ct).ConfigureAwait(false);
+            string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "raw " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m", runnerOnly = true, inputPricePerMillionTokens = 1.5, outputPricePerMillionTokens = 2.5 }, ct).ConfigureAwait(false);
             return (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty" }, runnerId, settings = settings ?? new { trials = 1, variants = 1 } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
         }
 
@@ -238,6 +239,29 @@ namespace Test.Shared.Server
             CoreAssert.Equal(0L, await ExecutorApiTests.JournalAsync(host, run.Id, ct).ConfigureAwait(false), "nothing is left of the delivery");
         }
 
+        private static async Task SettingsAsync(ServerHost host, CancellationToken ct)
+        {
+            RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
+            using RawRunner link = await RawRunner.ConnectAsync(host, made, ct).ConfigureAwait(false);
+            await link.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);
+            // Each value differs from the others and from every default, so a missing or swapped one shows.
+            Dictionary<string, object> plain = new Dictionary<string, object>
+            {
+                { "seed", 4711 }, { "trials", 2 }, { "variants", 3 }, { "minCases", 4 }, { "minCasesPerSubDimension", 5 }, { "maxVariantsPerTemplate", 6 }, { "attemptTimeoutSeconds", 61 }, { "firstOutputTimeoutSeconds", 62 },
+                { "idleTimeoutSeconds", 63 }, { "trialTimeoutSeconds", 640 }, { "stepTimeoutSeconds", 6500 }, { "runTimeoutSeconds", 66000 }, { "onTrialTimeout", "fail" }, { "temperature", 0.25 }, { "topP", 0.5 }, { "maxTokens", 700 },
+                { "reasoningEffort", "low" }, { "samplingSeed", 71 }, { "maxToolIterations", 7 }, { "maxContextTokens", 72000 }, { "maxRetries", 8 }, { "retryBaseDelayMs", 9 }, { "maxErrorRate", 0.75 }, { "stopAfterIdenticalErrors", 11 },
+                { "concurrency", 12 }, { "requestsPerMinute", 13 }, { "pauseBetweenTrialsMs", 14 }, { "votes", 5 }, { "votePolicy", "unanimous" }, { "streaming", "on" }, { "toolMode", "native" }
+            };
+            Dictionary<string, object> settings = new Dictionary<string, object>(plain) { { "limits", new { maxTokens = 15000, maxRequests = 16000, maxCostUsd = 17.5 } } };
+            Run run = await CreateAsync(host, made.RunnerId, ct, settings).ConfigureAwait(false);
+            RunnerRunOffer offer = await TakeAsync(link, ct).ConfigureAwait(false);
+            JsonElement sent = JsonDocument.Parse(RunnerProtocol.Serialize(offer)).RootElement.GetProperty("settings");
+            foreach (KeyValuePair<string, object> item in plain) CoreAssert.Equal(JsonSerializer.Serialize(item.Value), sent.TryGetProperty(item.Key, out JsonElement value) ? value.GetRawText() : "missing", item.Key);
+            CoreAssert.True(offer.Settings.MaxTokensTotal == 15000 && offer.Settings.MaxRequests == 16000 && offer.Settings.MaxCostUsd == 17.5m && offer.Settings.InputPerMillionTokens == 1.5m && offer.Settings.OutputPerMillionTokens == 2.5m, "limits and prices");
+            await link.SendAsync(new RunnerRunRefused { RunId = offer.RunId, LeaseEpoch = offer.LeaseEpoch, Code = "unsupported" }, ct).ConfigureAwait(false);
+            await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Failed, ct).ConfigureAwait(false);
+        }
+
         private static async Task StaleAsync(ServerHost host, CancellationToken ct)
         {
             RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
@@ -397,7 +421,7 @@ namespace Test.Shared.Server
                 long sequence = 1;
                 await DeliverAsync(link, State(offer, sequence++, RunnerRunStateEnum.Running), ct).ConfigureAwait(false);
                 List<RunnerRecord> first = await TraceRecordsAsync(1).ConfigureAwait(false);
-                RunnerRecord stray = new RunnerRecord { Attempt = 1, Sequence = 900, Kind = RunnerTelemetrySink.RecordKind, Data = JsonSerializer.SerializeToElement(new { kind = "Turn", number = "no number" }) };
+                RunnerRecord stray = new RunnerRecord { Attempt = 1, Sequence = 900, Kind = RunnerTelemetrySink.RecordKind, Data = JsonSerializer.SerializeToElement(new { kind = "Turn", sequence = "no number" }) };
                 await DeliverAsync(link, Batch(offer, sequence++, first.Take(20).Append(stray).ToArray()), ct).ConfigureAwait(false);
                 await DeliverAsync(link, State(offer, sequence++, RunnerRunStateEnum.Running), ct).ConfigureAwait(false);
                 foreach (RunnerRecord[] part in (await TraceRecordsAsync(2).ConfigureAwait(false)).Chunk(40)) await DeliverAsync(link, Batch(offer, sequence++, part), ct).ConfigureAwait(false);
@@ -437,6 +461,9 @@ namespace Test.Shared.Server
             using RawRunner link = await RawRunner.OpenAsync(host, made.RunnerId, made.Secret, ct).ConfigureAwait(false);
             await link.SendAsync(hello, ct).ConfigureAwait(false);
             await link.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);
+            // The answer to the handshake comes before the server has noted the runner, the one to a heartbeat after it.
+            await link.SendAsync(new RunnerHeartbeat { Sequence = 1, SentUtc = DateTime.UtcNow }, ct).ConfigureAwait(false);
+            await link.ReceiveAsync<RunnerHeartbeatAck>(ct).ConfigureAwait(false);
             Run run = (await host.Admin.PostAsync("/api/v1/runs", body, ct).ConfigureAwait(false)).Expect(201).As<Run>();
             RunnerRunOffer offer = await TakeAsync(link, ct).ConfigureAwait(false);
             CoreAssert.True(offer.Packs.Single().Sha256 == hash && offer.Subject.Command == "agent", "offer");

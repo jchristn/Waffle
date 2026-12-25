@@ -129,7 +129,6 @@ namespace Waffle.Server.Core.Runners
                 replaced = old;
                 return session;
             });
-            if (replaced != null) await replaced.Connection.CloseAsync(RunnerProtocol.CloseReplaced, "another link of this runner was opened").ConfigureAwait(false);
             await SaveAsync(runner, "connected", "Waffle " + handshake.WaffleVersion + (handshake.Reconnects > 0 ? ", link " + (handshake.Reconnects + 1) : ""), token).ConfigureAwait(false);
             // After the link is open, so that an execution that wakes up can use it.
             foreach (Run run in await _Database.Runs.ReadByStatesAsync(RunStates.Active.Concat(RunStates.Waiting).Append(RunStateEnum.Paused).ToList(), token).ConfigureAwait(false))
@@ -138,6 +137,8 @@ namespace Waffle.Server.Core.Runners
                 if (lease != null && lease.RunnerId == runner.Id) lease.Held(handshake.ActiveRuns.FirstOrDefault(a => a.RunId == lease.RunId && a.LeaseEpoch == lease.Epoch));
             }
             Changed();
+            // Last, because an old link that is dead takes a while to close.
+            if (replaced != null) await replaced.Connection.CloseAsync(RunnerProtocol.CloseReplaced, "another link of this runner was opened").ConfigureAwait(false);
             return session;
         }
 

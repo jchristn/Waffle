@@ -266,7 +266,8 @@ namespace Waffle.Server.Core.Runners
                         RunnerRecord? whole = assembler.Add(part);
                         if (whole?.Data == null) continue;
                         string json = whole.Data.Value.GetRawText();
-                        if (whole.Kind == RunnerTelemetrySink.RecordKind && ReadTrace(json, run.CaptureContent) is TelemetryRecord record) trace.Add(record);
+                        // The sink leaves content out when the run does not want it, whatever the runner sent.
+                        if (whole.Kind == RunnerTelemetrySink.RecordKind && TelemetryJson.Deserialize(Encoding.UTF8.GetBytes(json)) is TelemetryRecord record) trace.Add(record);
                         // The last attempt's results count.
                         if (whole.Kind == "report" && whole.Attempt == end.Attempt) report = ReportStore.Parse(Encoding.UTF8.GetBytes(json));
                         if (whole.Kind == "packs" && whole.Attempt == end.Attempt) packs = JsonSerializer.Deserialize(json, PackJsonContext.Default.PackEvaluation);
@@ -295,15 +296,6 @@ namespace Waffle.Server.Core.Runners
             if (report == null && packs != null && damage == null) return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && packs.Complete ? RunStateEnum.Completed : RunStateEnum.Incomplete, null, true) { ErrorMessage = Short(packs.StopReason, 2000) };
             if (report == null) return new RunOutcome(RunStateEnum.Failed, null) { ErrorCode = ErrorCodes.ReportInvalid, ErrorMessage = "The runner ended the run, but its report is missing or damaged." + (damage == null ? "" : " " + Short(damage, 500)) };
             return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && report.Complete && packs?.Complete != false ? RunStateEnum.Completed : RunStateEnum.Incomplete, report);
-        }
-
-        private static TelemetryRecord? ReadTrace(string json, bool content)
-        {
-            TelemetryRecord? ret = TelemetryJson.Deserialize(Encoding.UTF8.GetBytes(json));
-            if (ret == null || content) return ret;
-            // The runner may not have known the setting, or not have kept to it.
-            string? without = RunnerTelemetrySink.WithoutContent(ret.Kind, json);
-            return without == null ? ret : TelemetryJson.Deserialize(Encoding.UTF8.GetBytes(without));
         }
 
         private async Task StorePacksAsync(RunExecution execution, PackEvaluation packs)
