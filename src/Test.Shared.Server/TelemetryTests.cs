@@ -11,6 +11,7 @@ namespace Test.Shared.Server
     using Test.Shared.Core;
     using Test.Shared.Server.Support;
     using Touchstone.Core;
+    using Waffle.Server;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Services;
     using Waffle.Server.Core.Settings;
@@ -39,6 +40,7 @@ namespace Test.Shared.Server
                 ServerSuites.Case(_Suite, "Lifetime", "Other meters are ignored, and a closed collector is empty", Lifetime),
                 ServerSuites.Case(_Suite, "ServerMetrics", "Ended and started runs are counted, and bad values are guarded", ServerMetricsCase),
                 ServerSuites.Case(_Suite, "Sampler", "Values disappear while the database is away and come back", SamplerAsync),
+                ServerSuites.Case(_Suite, "Console", "The console setting holds without a terminal too", ConsoleCase),
                 ServerSuites.Case(_Suite, "Components", "The part of the server is read from a log line", Components),
                 ServerSuites.Case(_Suite, "Export", "Metrics, traces and logs reach a collector, without secrets", ExportAsync),
                 ServerSuites.Case(_Suite, "ExportParts", "Only what the settings ask for is sent", ExportPartsAsync),
@@ -270,6 +272,16 @@ namespace Test.Shared.Server
             CoreAssert.Throws<ArgumentNullException>(() => new LoadSampler(database, null!, metrics, logging), "no settings");
             CoreAssert.Throws<ArgumentNullException>(() => new LoadSampler(database, new MetricsSettings(), null!, logging), "no metrics");
             CoreAssert.Throws<ArgumentNullException>(() => new LoadSampler(database, new MetricsSettings(), metrics, null!), "no log");
+        }
+
+        private static Task ConsoleCase(CancellationToken ct)
+        {
+            foreach (bool console in new bool[] { true, false })
+            {
+                using LoggingModule logging = LogFactory.Create(new Waffle.Server.Core.Settings.LoggingSettings { Console = console });
+                CoreAssert.Equal(console, logging.Settings.EnableConsole, "console");
+            }
+            return Task.CompletedTask;
         }
 
         private static Task Components(CancellationToken ct)

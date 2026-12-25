@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: waffle
+    folder: Waffle
+    folderUid: waffle
+    type: file
+    # The files are the source. Save a changed dashboard under a new name, or export it into assets/grafana.
+    allowUiUpdates: false
+    disableDeletion: true
+    options: { path: /etc/grafana/waffle }

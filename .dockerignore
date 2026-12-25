@@ -1,0 +1,12 @@
+# The build context of src/Waffle.Server/Dockerfile. Only what the server is built from goes in.
+*
+!src
+!suites
+!run-profiles
+!README.md
+!LICENSE.md
+!assets/logo-nuget.png
+!docker/waffle
+src/Test.*
+**/bin
+**/obj

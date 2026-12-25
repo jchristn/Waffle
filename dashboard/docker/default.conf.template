@@ -1,0 +1,62 @@
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      '';
+}
+
+server {
+  listen 8080;
+  server_name _;
+  server_tokens off;
+  root /usr/share/nginx/html;
+
+  # Asked again every few seconds, because the server can come back with another address.
+  resolver ${NGINX_LOCAL_RESOLVERS} valid=5s;
+  set $waffle_server "${WAFFLE_SERVER_URL}";
+
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws://$http_host wss://$http_host; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy same-origin always;
+
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location = /config.json {
+    alias /tmp/waffle-config.json;
+    default_type application/json;
+    expires -1;
+  }
+
+  # The pages /api-explorer and /mcp-explorer belong to the dashboard, so these paths are exact.
+  location ~ ^/(api/|(mcp|openapi\.json|health|ready)$) {
+    proxy_pass $waffle_server;
+    proxy_http_version 1.1;
+    # The event socket compares the host with the origin of the page.
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    # Events and uploads pass at once. The server has its own limit for the size of a body.
+    proxy_buffering off;
+    proxy_request_buffering off;
+    client_max_body_size 0;
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+  }
+
+  # Names of these files change with their content.
+  location /assets/ {
+    expires 1y;
+    try_files $uri =404;
+  }
+
+  location / {
+    expires -1;
+    try_files $uri /index.html;
+  }
+}
