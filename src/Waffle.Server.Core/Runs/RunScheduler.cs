@@ -155,23 +155,23 @@ namespace Waffle.Server.Core.Runs
                 JudgeSubject = judge == null ? named.FirstOrDefault() : named.FirstOrDefault(s => s.RunnerOnly) ?? await SubjectAsync(run.TenantId, judge.SubjectId, token).ConfigureAwait(false),
                 Run = run,
                 HasPacks = request?.PackIds?.Count > 0,
-                PackNames = await PackNamesAsync(run.TenantId, request?.PackIds, token).ConfigureAwait(false),
+                PackHashes = await PackHashesAsync(run.TenantId, request?.PackIds, token).ConfigureAwait(false),
                 HasProfile = request?.Profile != null,
                 HasSuites = request?.SuiteIds?.Count > 0,
-                RunnerBlocker = RunnerOfferBuilder.Blocker(ProfileService.ParseSettings(request?.Settings), named.Count),
+                RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count),
                 Executor = run.Executor,
                 RunnerId = request?.RunnerId,
                 RunnerLabels = request?.RunnerLabels ?? new List<string>()
             };
         }
 
-        private async Task<List<string>> PackNamesAsync(string tenantId, List<string>? ids, CancellationToken token)
+        private async Task<List<string>> PackHashesAsync(string tenantId, List<string>? ids, CancellationToken token)
         {
             List<string> ret = new List<string>();
             foreach (string id in ids ?? new List<string>())
             {
                 Pack? pack = await _Database.Packs.ReadAsync(TenantScope.For(tenantId), id, token).ConfigureAwait(false);
-                if (pack != null) ret.Add(pack.Name);
+                if (pack != null) ret.Add(await _Catalog.RunnerHashAsync(pack, token).ConfigureAwait(false));
             }
             return ret;
         }
@@ -439,6 +439,8 @@ namespace Waffle.Server.Core.Runs
             }
             else
             {
+                // A run of task packs alone has no report that says it.
+                stored.Complete = state == RunStateEnum.Completed;
                 await _Database.Runs.UpdateResultAsync(stored).ConfigureAwait(false);
             }
             await MoveAsync(run.Id, RunStates.Active, state).ConfigureAwait(false);

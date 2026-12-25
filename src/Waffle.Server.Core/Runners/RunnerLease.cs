@@ -17,6 +17,7 @@ namespace Waffle.Server.Core.Runners
         private long _LastSequence = 0;
         private bool _NeedsOffer = true;
         private bool _IsLost = false;
+        private long _FirstSequence = 0;
         private RunnerRunStateEnum? _State = null;
         private RunnerRunCompleted? _Completed = null;
         private RunnerRunRefused? _Refused = null;
@@ -66,6 +67,14 @@ namespace Waffle.Server.Core.Runners
         public bool NeedsOffer
         {
             get { lock (_Lock) return _NeedsOffer; }
+        }
+
+        /// <summary>
+        /// Records of earlier messages belong to attempts that were given up. Default 0.
+        /// </summary>
+        public long FirstSequence
+        {
+            get { lock (_Lock) return _FirstSequence; }
         }
 
         /// <summary>
@@ -158,6 +167,8 @@ namespace Waffle.Server.Core.Runners
                 if (message is RunnerRunStateMessage state)
                 {
                     _State = state.State;
+                    // What came before a start from the beginning does not count.
+                    if (state.State == RunnerRunStateEnum.Running && !state.Continues) _FirstSequence = state.Sequence;
                     _NeedsOffer = state.State == RunnerRunStateEnum.WaitingForSecret;
                 }
                 if (message is RunnerRunCompleted completed) _Completed = completed;

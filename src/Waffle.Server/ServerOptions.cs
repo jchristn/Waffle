@@ -17,7 +17,7 @@ namespace Waffle.Server
         private List<Func<ServerServices, IRunExecutor>> _Executors = new List<Func<ServerServices, IRunExecutor>>
         {
             services => new ServerRunExecutor(services.Subjects, services.Settings.Current.Runs, services.Logging),
-            services => new RunnerRunExecutor(services.Database, services.RunnerHub, services.Subjects)
+            services => new RunnerRunExecutor(services.Database, services.RunnerHub, services.Subjects, services.Catalog)
         };
         private RunnerLinkSettings _RunnerLink = new RunnerLinkSettings();
         private double _AuthenticationSeconds = 10;

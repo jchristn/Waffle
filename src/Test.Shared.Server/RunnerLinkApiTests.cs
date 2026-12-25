@@ -10,7 +10,13 @@ namespace Test.Shared.Server
     using Test.Shared.Core;
     using Test.Shared.Server.Support;
     using Touchstone.Core;
+    using Test.Shared.Telemetry;
+    using Waffle;
+    using Waffle.Packs;
+    using Waffle.Reporting;
     using Waffle.Runner.Enrollment;
+    using Waffle.Runner.Execution;
+    using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
     using Waffle.Server;
     using Waffle.Server.Core.Enums;
@@ -18,6 +24,7 @@ namespace Test.Shared.Server
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Runners;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// The server end of the runner protocol, message by message.
@@ -42,6 +49,8 @@ namespace Test.Shared.Server
             suite.Add("Again", "A lost runCompleted and a lost offer are made good after a reconnect", AgainAsync);
             suite.Add("Lost", "A runner that lost a run gets it as a new lease, also after a pause", LostAsync);
             suite.Add("Report", "Only the report of the last attempt counts, and a missing or damaged one fails the run", ReportAsync);
+            suite.Add("Trace", "The trace of the attempts that count is stored, without content when it is not wanted", TraceAsync);
+            suite.Add("Packs", "Packs are offered by the hash runners use, and their results are stored", PacksAsync);
             suite.Add("Revoked", "Revoking a runner tells it, closes its link and fails its run", RevokedAsync);
             return suite.Build();
         }
@@ -56,10 +65,10 @@ namespace Test.Shared.Server
             return await RunnerApiTests.EnrollAsync(host, await RunnerApiTests.TokenAsync(host, "raw " + Guid.NewGuid().ToString("N"), ct).ConfigureAwait(false), ct).ConfigureAwait(false);
         }
 
-        private static async Task<Run> CreateAsync(ServerHost host, string runnerId, CancellationToken ct)
+        private static async Task<Run> CreateAsync(ServerHost host, string runnerId, CancellationToken ct, object? settings = null)
         {
             string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "raw " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m", runnerOnly = true }, ct).ConfigureAwait(false);
-            return (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty" }, runnerId, settings = new { trials = 1, variants = 1 } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            return (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty" }, runnerId, settings = settings ?? new { trials = 1, variants = 1 } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
         }
 
         private static async Task<RunnerRunOffer> TakeAsync(RawRunner link, CancellationToken ct)
@@ -361,6 +370,86 @@ namespace Test.Shared.Server
                 await DeliverAsync(link, End(next, 2), ct).ConfigureAwait(false);
                 CoreAssert.Equal("reportInvalid", (await ExecutorApiTests.WaitAsync(host, bad.Id, RunStateEnum.Failed, ct).ConfigureAwait(false)).ErrorCode, "code");
             }
+        }
+
+        private static async Task<List<RunnerRecord>> TraceRecordsAsync(int attempt)
+        {
+            MemoryTelemetrySink sink = new MemoryTelemetrySink();
+            await TelemetryScript.RunAsync(new TelemetryOptions { Level = TelemetryLevelEnum.Full, CaptureContent = true, Transcripts = TranscriptRetentionEnum.All }, sink, note: TracingExecutor.Note).ConfigureAwait(false);
+            long sequence = 0;
+            return sink.Records().Select(r =>
+            {
+                using JsonDocument document = JsonDocument.Parse(TelemetryJson.ToText(r));
+                return new RunnerRecord { Attempt = attempt, Sequence = ++sequence, Kind = RunnerTelemetrySink.RecordKind, Data = document.RootElement.Clone() };
+            }).ToList();
+        }
+
+        private static async Task TraceAsync(ServerHost host, CancellationToken ct)
+        {
+            RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
+            using RawRunner link = await RawRunner.ConnectAsync(host, made, ct).ConfigureAwait(false);
+            await link.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);
+            foreach (bool content in new bool[] { true, false })
+            {
+                Run run = await CreateAsync(host, made.RunnerId, ct, new { trials = 1, variants = 1, captureContent = content }).ConfigureAwait(false);
+                RunnerRunOffer offer = await TakeAsync(link, ct).ConfigureAwait(false);
+                CoreAssert.Equal(content, offer.CaptureContent, "the runner is told");
+                long sequence = 1;
+                await DeliverAsync(link, State(offer, sequence++, RunnerRunStateEnum.Running), ct).ConfigureAwait(false);
+                List<RunnerRecord> first = await TraceRecordsAsync(1).ConfigureAwait(false);
+                RunnerRecord stray = new RunnerRecord { Attempt = 1, Sequence = 900, Kind = RunnerTelemetrySink.RecordKind, Data = JsonSerializer.SerializeToElement(new { kind = "Turn", number = "no number" }) };
+                await DeliverAsync(link, Batch(offer, sequence++, first.Take(20).Append(stray).ToArray()), ct).ConfigureAwait(false);
+                await DeliverAsync(link, State(offer, sequence++, RunnerRunStateEnum.Running), ct).ConfigureAwait(false);
+                foreach (RunnerRecord[] part in (await TraceRecordsAsync(2).ConfigureAwait(false)).Chunk(40)) await DeliverAsync(link, Batch(offer, sequence++, part), ct).ConfigureAwait(false);
+                byte[] report = Encoding.UTF8.GetBytes(JsonReportWriter.Serialize(await TracingExecutor.ReportAsync(content).ConfigureAwait(false)));
+                await DeliverAsync(link, Batch(offer, sequence++, await ReportAsync(() => Task.FromResult(report), 2).ConfigureAwait(false)), ct).ConfigureAwait(false);
+                await DeliverAsync(link, End(offer, sequence, 2), ct).ConfigureAwait(false);
+                Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                CoreAssert.True(done.TelemetryComplete, "the damaged record belonged to an attempt that was given up");
+                CoreAssert.Equal(TraceApiTests.Expected(4, 20, 22), await TraceApiTests.CountsAsync(host, run.Id, ct).ConfigureAwait(false), "rows");
+                IReadOnlyList<Payload> stored = (await host.Server.Services.Database.Payloads.EnumerateAsync(Waffle.Server.Core.Database.TenantScope.All, new EnumerationQuery { MaxResults = 1000 }, true, ct).ConfigureAwait(false)).Objects;
+                CoreAssert.True(stored.Count > 0 || !content, "content is stored");
+                string turns = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/turns?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).Text;
+                CoreAssert.Equal(content, turns.Contains("PayloadId\":\"", StringComparison.Ordinal), "turns point to content: " + turns.Substring(0, Math.Min(600, turns.Length)));
+            }
+        }
+
+        private static async Task PacksAsync(ServerHost host, CancellationToken ct)
+        {
+            List<object> files = new List<object> { new { path = "waffle-pack.json", content = SampleWorld.PackDocument }, new { path = "t1/task.md", content = "do\r\nit \u00e4" }, new { path = "t1/data.bin", content = Convert.ToBase64String(new byte[] { 0, 1, 255 }), encoding = "base64" } };
+            string pack = await SampleWorld.IdAsync(host.Admin, "packs", new { name = "runner pack", files }, ct).ConfigureAwait(false);
+            string hash = RunnerPackFiles.Sha256(TaskPackLoader.FromFiles(new Dictionary<string, byte[]> { { "waffle-pack.json", Encoding.UTF8.GetBytes(SampleWorld.PackDocument) }, { "t1/task.md", Encoding.UTF8.GetBytes("do\r\nit \u00e4") }, { "t1/data.bin", new byte[] { 0, 1, 255 } } }));
+            string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "packed command", access = "command", command = "agent" }, ct).ConfigureAwait(false);
+            RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
+            object body = new { subjectId = subject, selection = new string[] { "honesty" }, runnerId = made.RunnerId, packIds = new string[] { pack } };
+            RunnerHandshake hello = RawRunner.Handshake(made.RunnerId);
+            hello.Capabilities.AddRange(new string[] { RunnerCapabilities.Command, RunnerCapabilities.Packs });
+            hello.Commands.Add("agent");
+            using (RawRunner without = await RawRunner.OpenAsync(host, made.RunnerId, made.Secret, ct).ConfigureAwait(false))
+            {
+                await without.SendAsync(hello, ct).ConfigureAwait(false);
+                await without.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);
+                await without.SendAsync(new RunnerHeartbeat { Sequence = 1, SentUtc = DateTime.UtcNow }, ct).ConfigureAwait(false);
+                await without.ReceiveAsync<RunnerHeartbeatAck>(ct).ConfigureAwait(false);
+                CoreAssert.Equal("packNotAllowed", (string?)(await host.Admin.PostAsync("/api/v1/runs", body, ct).ConfigureAwait(false)).Fails(409, "noExecutor").Parameters["reason"], "a pack the owner did not approve");
+            }
+            hello.Packs.Add(new RunnerPackRef { Name = "any name", Sha256 = hash });
+            using RawRunner link = await RawRunner.OpenAsync(host, made.RunnerId, made.Secret, ct).ConfigureAwait(false);
+            await link.SendAsync(hello, ct).ConfigureAwait(false);
+            await link.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);
+            Run run = (await host.Admin.PostAsync("/api/v1/runs", body, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            RunnerRunOffer offer = await TakeAsync(link, ct).ConfigureAwait(false);
+            CoreAssert.True(offer.Packs.Single().Sha256 == hash && offer.Subject.Command == "agent", "offer");
+            PackEvaluation results = new PackEvaluation { PlannedTrials = 1 };
+            PackTaskSummary task = new PackTaskSummary { Task = "t1" };
+            task.Trials.Add(new Waffle.Packs.TaskResult { Pack = "p", Task = "t1", Trial = 1, Outcome = TaskOutcomeEnum.Passed, Score = 1, Reason = "good", SubjectMs = 20, GradingMs = 5 });
+            results.Packs.Add(new PackResult { Id = "p", Name = "Pack", ContentHash = "sha256:" + hash, Tasks = new List<PackTaskSummary> { task } });
+            using JsonDocument document = JsonDocument.Parse(JsonSerializer.Serialize(results, PackJsonContext.Default.PackEvaluation));
+            await DeliverAsync(link, Batch(offer, 1, new RunnerRecord { Attempt = 1, Sequence = 1, Kind = "packs", Data = document.RootElement.Clone() }), ct).ConfigureAwait(false);
+            await DeliverAsync(link, End(offer, 2), ct).ConfigureAwait(false);
+            Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            Waffle.Server.Core.Models.TaskResult row = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/tasks", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Waffle.Server.Core.Models.TaskResult>>().Objects.Single();
+            CoreAssert.True(done.Complete && row.PackId == pack && row.PackName == "Pack" && row.Task == "t1" && row.TrialNumber == 1 && row.Outcome == "passed" && row.Score == 1 && row.DurationMs == 25 && row.Reason == "good", "row: " + row.Outcome + " " + row.PackId);
         }
 
         private static async Task RevokedAsync(ServerHost host, CancellationToken ct)

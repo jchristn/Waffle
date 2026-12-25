@@ -475,7 +475,7 @@ namespace Waffle.Server.Core.Services
             RunWork work = new RunWork(subject.TenantId) { Subject = subject };
             EnumerationResult<Runner> runners = await _Database.Runners.EnumerateAsync(TenantScope.For(subject.TenantId), new RunnerFilter { State = RunnerStateEnum.Online, MaxResults = 100 }, true, token).ConfigureAwait(false);
             // A test needs no free run.
-            return runners.Objects.Where(r => RunnerRunExecutor.Refusal(work, r, 0) is null or RunnerRunExecutor.AtCapacityReason).Select(r => _Hub.Find(r.Id)).FirstOrDefault(s => s != null);
+            return runners.Objects.Where(r => RunnerRunExecutor.Refusal(work, r, null, 0) is null or RunnerRunExecutor.AtCapacityReason).Select(r => _Hub.Find(r.Id)).FirstOrDefault(s => s != null);
         }
 
         private async Task<List<string>> AskModelsAsync(Subject subject, CancellationToken token)

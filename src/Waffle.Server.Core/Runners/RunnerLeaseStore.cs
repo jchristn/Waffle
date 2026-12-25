@@ -195,18 +195,18 @@ namespace Waffle.Server.Core.Runners
         /// Read the messages of a lease.
         /// </summary>
         /// <param name="lease">Lease.</param>
-        /// <param name="visit">Called with each message in order.</param>
+        /// <param name="visit">Called with each message in order, one after the other.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        internal async Task ReadAsync(RunnerLease lease, Action<RunnerSequencedMessage> visit, CancellationToken token)
+        internal async Task ReadAsync(RunnerLease lease, Func<RunnerSequencedMessage, Task> visit, CancellationToken token)
         {
             Require.NotNull(lease, nameof(lease));
             Require.NotNull(visit, nameof(visit));
             string prefix = Number(lease.Epoch) + "-";
             // Messages can be large, so pages are small.
-            await PagesAsync(lease.TenantId, lease.RunId, 50, entry =>
+            await PagesAsync(lease.TenantId, lease.RunId, 50, async entry =>
             {
-                if (entry.Kind == _MessageKind && entry.EntryKey.StartsWith(prefix, StringComparison.Ordinal)) visit((RunnerSequencedMessage)RunnerProtocol.Deserialize(entry.Document));
+                if (entry.Kind == _MessageKind && entry.EntryKey.StartsWith(prefix, StringComparison.Ordinal)) await visit((RunnerSequencedMessage)RunnerProtocol.Deserialize(entry.Document)).ConfigureAwait(false);
             }, token).ConfigureAwait(false);
         }
 
@@ -231,7 +231,6 @@ namespace Waffle.Server.Core.Runners
             if (message is RunnerTelemetryBatch batch)
             {
                 if (batch.Lost) Add("warning", "warning", "Records were damaged on the runner's disk and are lost.", null);
-                // TELEMETRY: records of the telemetry catalog arrive here as record.Kind and record.Data; give them to a ServerTelemetrySink of lease.Execution.
                 foreach (RunnerRecord record in batch.Records.Where(r => r.Data != null && r.Data.Value.ValueKind == JsonValueKind.Object))
                 {
                     JsonElement data = record.Data!.Value;
@@ -279,18 +278,19 @@ namespace Waffle.Server.Core.Runners
                     if (message is RunnerTelemetryBatch batch) batch.Records.Clear();
                     messages.Add(message);
                 }
+                return Task.CompletedTask;
             }, token).ConfigureAwait(false);
             foreach (RunnerSequencedMessage message in messages.OrderBy(m => m.Sequence)) ret!.Apply(message);
             return ret;
         }
 
-        private async Task PagesAsync(string tenantId, string runId, int size, Action<RunJournalEntry> visit, CancellationToken token)
+        private async Task PagesAsync(string tenantId, string runId, int size, Func<RunJournalEntry, Task> visit, CancellationToken token)
         {
             RunJournalEntryFilter filter = new RunJournalEntryFilter { ParentId = runId, MaxResults = size, Ordering = Enums.EnumerationOrderEnum.CreatedAscending };
             do
             {
                 EnumerationResult<RunJournalEntry> page = await _Database.RunJournal.EnumerateAsync(TenantScope.For(tenantId), filter, true, token).ConfigureAwait(false);
-                foreach (RunJournalEntry entry in page.Objects) visit(entry);
+                foreach (RunJournalEntry entry in page.Objects) await visit(entry).ConfigureAwait(false);
                 filter.ContinuationToken = page.ContinuationToken;
             }
             while (filter.ContinuationToken != null);

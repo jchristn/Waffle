@@ -23,14 +23,12 @@ namespace Waffle.Server.Core.Runners
         /// <summary>
         /// Why no runner can do a run, whatever its policy allows.
         /// </summary>
-        /// <param name="settings">Settings of the request, or null.</param>
-        /// <param name="namedJudges">Judges the profile names.</param>
-        /// <returns><c>judgesUnsupported</c>, <c>settingsUnsupported</c>, or null when nothing is in the way.</returns>
-        public static string? Blocker(RunSettings? settings, int namedJudges)
+        /// <param name="namedJudges">Judges the profile names, at least 0.</param>
+        /// <returns><c>judgesUnsupported</c>, or null when nothing is in the way.</returns>
+        public static string? Blocker(int namedJudges)
         {
-            Require.Range(namedJudges, 0, Int32.MaxValue, nameof(namedJudges));
-            if (namedJudges > 0) return "judgesUnsupported";
-            return settings != null && Unsupported(settings) ? "settingsUnsupported" : null;
+            // An offer carries one judge, without a name.
+            return Require.Range(namedJudges, 0, Int32.MaxValue, nameof(namedJudges)) > 0 ? "judgesUnsupported" : null;
         }
 
         /// <summary>
@@ -42,7 +40,7 @@ namespace Waffle.Server.Core.Runners
         /// <param name="epoch">Number of the lease.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Offer.</returns>
-        public static async Task<RunnerRunOffer> BuildAsync(RunExecution execution, SubjectService subjects, IReadOnlyList<Pack> packs, int epoch, CancellationToken token = default)
+        public static async Task<RunnerRunOffer> BuildAsync(RunExecution execution, SubjectService subjects, IReadOnlyList<RunnerPackRef> packs, int epoch, CancellationToken token = default)
         {
             Require.NotNull(execution, nameof(execution));
             Require.NotNull(subjects, nameof(subjects));
@@ -57,7 +55,7 @@ namespace Waffle.Server.Core.Runners
                 Subject = await SubjectAsync(subject, subjects, token).ConfigureAwait(false),
                 Settings = Settings(execution, subject),
                 Profile = execution.Request?.Profile,
-                Packs = packs.Select(p => new RunnerPackRef { Name = p.Name, Sha256 = p.Hash }).ToList(),
+                Packs = packs.ToList(),
                 TelemetryLevel = Enum.TryParse(run.TelemetryLevel, true, out RunnerTelemetryLevelEnum level) ? level : RunnerTelemetryLevelEnum.Standard,
                 CaptureContent = run.CaptureContent
             };
@@ -91,12 +89,6 @@ namespace Waffle.Server.Core.Runners
             return ret;
         }
 
-        private static bool Unsupported(RunSettings s)
-        {
-            return s.MinCases != null || s.MinCasesPerSubDimension != null || s.MaxVariantsPerTemplate != null || s.Streaming != null || s.PauseBetweenTrialsMs != null || s.AttemptTimeoutSeconds != null || s.FirstOutputTimeoutSeconds != null
-                || s.IdleTimeoutSeconds != null || s.TrialTimeoutSeconds != null || s.StepTimeoutSeconds != null || s.RunTimeoutSeconds != null || s.OnTrialTimeout != null || s.Votes != null || s.VotePolicy != null || s.Limits?.MaxRequests != null;
-        }
-
         private static RunnerRunSettings Settings(RunExecution execution, Subject subject)
         {
             Run run = execution.Run;
@@ -124,6 +116,21 @@ namespace Waffle.Server.Core.Runners
             ret.MaxToolIterations = s.MaxToolIterations;
             ret.MaxErrorRate = s.MaxErrorRate;
             ret.StopAfterIdenticalErrors = s.StopAfterIdenticalErrors;
+            ret.MinCases = s.MinCases;
+            ret.MinCasesPerSubDimension = s.MinCasesPerSubDimension;
+            ret.MaxVariantsPerTemplate = s.MaxVariantsPerTemplate;
+            ret.AttemptTimeoutSeconds = s.AttemptTimeoutSeconds;
+            ret.FirstOutputTimeoutSeconds = s.FirstOutputTimeoutSeconds;
+            ret.IdleTimeoutSeconds = s.IdleTimeoutSeconds;
+            ret.TrialTimeoutSeconds = s.TrialTimeoutSeconds;
+            ret.StepTimeoutSeconds = s.StepTimeoutSeconds;
+            ret.RunTimeoutSeconds = s.RunTimeoutSeconds;
+            ret.PauseBetweenTrialsMs = s.PauseBetweenTrialsMs;
+            ret.Votes = s.Votes;
+            ret.VotePolicy = s.VotePolicy;
+            ret.OnTrialTimeout = s.OnTrialTimeout;
+            if (s.Streaming != null) ret.Streaming = Enum.Parse<StreamingModeEnum>(s.Streaming, true);
+            ret.MaxRequests = s.Limits?.MaxRequests;
             ret.MaxTokensTotal = s.Limits?.MaxTokens;
             ret.MaxCostUsd = s.Limits?.MaxCostUsd;
             return ret;

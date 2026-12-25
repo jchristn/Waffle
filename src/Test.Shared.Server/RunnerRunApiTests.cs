@@ -35,6 +35,7 @@ namespace Test.Shared.Server
         {
             ApiSuite suite = new ApiSuite("ServerRunnerRun", "Runs on a runner", kind) { Options = RunnerLinkApiTests.Options };
             suite.Add("Scores", "A run on a runner has the same results as on the server, and its key is stored nowhere", ScoresAsync);
+            suite.Add("Profile", "A profile and every setting mean the same on a runner and on the server", ProfileAsync);
             suite.Add("Pause", "A run pauses, continues and does not repeat a trial", PauseAsync);
             suite.Add("Cancel", "A run is cancelled, also while its runner is away, and can be continued", CancelAsync);
             suite.Add("Away", "A run waits for its runner and goes on when it comes back", AwayAsync);
@@ -98,6 +99,30 @@ namespace Test.Shared.Server
             foreach (string path in new string[] { "", "/report", "/events?maxResults=1000", "/turns?maxResults=1000" })
                 CoreAssert.True(!(await host.Admin.GetAsync("/api/v1/runs/" + run.Id + path, ct).ConfigureAwait(false)).Expect(200).Text.Contains(ModelHost.Key, StringComparison.Ordinal), "key in " + path);
             CoreAssert.Equal(0L, await ExecutorApiTests.JournalAsync(host, run.Id, ct).ConfigureAwait(false), "journal");
+        }
+
+        private static async Task ProfileAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
+            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "profile", null, ct).ConfigureAwait(false);
+            string subject = await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false);
+            object profile = new
+            {
+                schemaVersion = "1.0", name = "mine", defaults = new { trials = 2, variants = 1, maxRetries = 0, maxContextTokens = 200000, concurrency = 2 },
+                steps = new { behavior = new { dimensions = new { output = new { trials = 3 } } } }
+            };
+            object settings = new { seed = 4711, votes = 3, trialTimeoutSeconds = 60, maxVariantsPerTemplate = 5, limits = new { maxRequests = 5000 } };
+            string? expected = null;
+            foreach (string? runner in new string?[] { null, machine.Id })
+            {
+                Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty", "output" }, runnerId = runner, profile, settings }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+                await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                EvaluationReport report = await ExecutorApiTests.ReportAsync(host, run.Id, ct).ConfigureAwait(false);
+                string found = ExecutorApiTests.Scores(report) + "|" + report.ConfigurationHash;
+                CoreAssert.True(report.Cases.Where(c => c.Dimension == "output" && c.Trials.Count > 0).All(c => c.Trials.Count == 3), "trials of the profile");
+                CoreAssert.Equal(expected ?? found, found, "results");
+                expected = found;
+            }
         }
 
         private static async Task PauseAsync(ServerHost host, CancellationToken ct)
@@ -257,7 +282,6 @@ namespace Test.Shared.Server
             CoreAssert.Equal("labels", await ReasonAsync(host, subject, ct, new { subjectId = subject, selection = all, runnerId = machine.Id, runnerLabels = new string[] { "gpu", "tpu" } }).ConfigureAwait(false), "labels");
             string harness = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "harness " + Guid.NewGuid().ToString("N"), access = "harness", harness = "claude" }, ct).ConfigureAwait(false);
             CoreAssert.Equal("harnessNotAllowed", await ReasonAsync(host, harness, ct, new { subjectId = harness, selection = all, runnerId = machine.Id }).ConfigureAwait(false), "harness");
-            CoreAssert.Equal("settingsUnsupported", await ReasonAsync(host, subject, ct, new { subjectId = subject, selection = all, runnerId = machine.Id, settings = new { minCases = 30 } }).ConfigureAwait(false), "settings");
 
             string foreign = await SampleWorld.IdAsync(host.OtherAdmin, "subjects", new { name = "foreign", access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m", runnerOnly = true }, ct).ConfigureAwait(false);
             CoreAssert.Equal("noRunner", (string?)(await host.OtherAdmin.PostAsync("/api/v1/runs", new { subjectId = foreign, selection = all }, ct).ConfigureAwait(false)).Fails(409, "noExecutor").Parameters["reason"], "another tenant has no runner");

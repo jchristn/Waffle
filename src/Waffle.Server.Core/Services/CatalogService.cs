@@ -1,7 +1,9 @@
 namespace Waffle.Server.Core.Services
 {
     using System;
+    using System.Collections.Concurrent;
     using System.Collections.Generic;
+    using System.IO;
     using System.Linq;
     using System.Text.Json;
     using System.Threading;
@@ -9,6 +11,8 @@ namespace Waffle.Server.Core.Services
     using Waffle.Cases;
     using Waffle.Catalog;
     using Waffle.Exceptions;
+    using Waffle.Packs;
+    using Waffle.Runner.Policy;
     using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Database;
@@ -30,6 +34,7 @@ namespace Waffle.Server.Core.Services
         private const int _ValidationSeconds = 60;
         private readonly IDatabase _Database;
         private readonly ContentStore _Content;
+        private readonly ConcurrentDictionary<string, string> _RunnerHashes = new ConcurrentDictionary<string, string>();
         private readonly RestSettings _Settings;
         private readonly ChangeLog _Changes;
         private readonly WaffleEvaluator _Evaluator = new WaffleEvaluator();
@@ -390,6 +395,37 @@ namespace Waffle.Server.Core.Services
             await ReadSuiteAsync(caller, id, token).ConfigureAwait(false);
             SuiteFile? ret = await _Database.SuiteFiles.ReadAsync(caller.Scope, fileId, token).ConfigureAwait(false);
             return ret != null && ret.SuiteId == id ? ret : throw ServerException.NotFound("file", fileId);
+        }
+
+        /// <summary>
+        /// The content hash by which runners know a pack.
+        /// </summary>
+        /// <param name="pack">Pack.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>SHA-256 as 64 hexadecimal digits.</returns>
+        internal async Task<string> RunnerHashAsync(Pack pack, CancellationToken token = default)
+        {
+            Require.NotNull(pack, nameof(pack));
+            string key = pack.Id + ":" + pack.Hash;
+            if (_RunnerHashes.TryGetValue(key, out string? known)) return known;
+            Dictionary<string, byte[]> files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            PackFileFilter filter = new PackFileFilter { ParentId = pack.Id, MaxResults = EnumerationQuery.MaxPageSize };
+            do
+            {
+                EnumerationResult<PackFile> page = await _Database.PackFiles.EnumerateAsync(TenantScope.For(pack.TenantId), filter, true, token).ConfigureAwait(false);
+                foreach (PackFile file in page.Objects)
+                {
+                    using Stream content = _Content.Open(pack.TenantId, file.Hash) ?? throw new ServerException(ErrorCodes.ContentExpired, "The file " + file.Path + " of the pack " + pack.Name + " is missing.");
+                    using MemoryStream copy = new MemoryStream();
+                    await content.CopyToAsync(copy, token).ConfigureAwait(false);
+                    files[file.Path] = copy.ToArray();
+                }
+                filter.ContinuationToken = page.ContinuationToken;
+            }
+            while (filter.ContinuationToken != null);
+            string ret = RunnerPackFiles.Sha256(TaskPackLoader.FromFiles(files));
+            _RunnerHashes[key] = ret;
+            return ret;
         }
 
         /// <summary>List packs.</summary>

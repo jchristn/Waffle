@@ -75,7 +75,7 @@ namespace Test.Shared.Server
             return (await host.Admin.GetAsync("/api/v1/runs/" + run + "/" + list + "?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<T>>().Objects;
         }
 
-        private static async Task<string> CountsAsync(ServerHost host, string run, CancellationToken ct)
+        internal static async Task<string> CountsAsync(ServerHost host, string run, CancellationToken ct)
         {
             List<string> ret = new List<string>();
             foreach (string list in new string[] { "phases", "cases", "trials", "sessions", "turns", "requests", "attempts", "tool-calls", "commands", "file-changes", "harness-events", "checks", "judge-votes", "performance/samples" })
@@ -86,7 +86,7 @@ namespace Test.Shared.Server
             return String.Join(", ", ret);
         }
 
-        private static string Expected(int turns, int requests, int attempts)
+        internal static string Expected(int turns, int requests, int attempts)
         {
             return "phases 2, cases 2, trials 4, sessions 4, turns " + turns + ", requests " + requests + ", attempts " + attempts + ", tool-calls 8, commands 4, file-changes 4, harness-events 4, checks 8, judge-votes 12, performance/samples 1";
         }

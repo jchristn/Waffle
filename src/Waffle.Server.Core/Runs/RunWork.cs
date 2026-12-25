@@ -9,7 +9,7 @@ namespace Waffle.Server.Core.Runs
     public sealed class RunWork
     {
         private List<string> _RunnerLabels = new List<string>();
-        private List<string> _PackNames = new List<string>();
+        private List<string> _PackHashes = new List<string>();
         private string _Executor = "automatic";
 
         /// <summary>
@@ -53,12 +53,12 @@ namespace Waffle.Server.Core.Runs
         public string? RunnerBlocker { get; set; }
 
         /// <summary>
-        /// Names of the packs. Default empty, never null.
+        /// Content hashes of the packs, as runners know them. Default empty, never null.
         /// </summary>
-        public List<string> PackNames
+        public List<string> PackHashes
         {
-            get { return _PackNames; }
-            set { _PackNames = value ?? new List<string>(); }
+            get { return _PackHashes; }
+            set { _PackHashes = value ?? new List<string>(); }
         }
 
         /// <summary>

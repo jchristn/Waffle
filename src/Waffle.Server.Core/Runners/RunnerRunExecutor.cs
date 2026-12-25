@@ -4,9 +4,12 @@ namespace Waffle.Server.Core.Runners
     using System.Collections.Generic;
     using System.Linq;
     using System.Text;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Packs;
     using Waffle.Reporting;
+    using Waffle.Runner.Execution;
     using Waffle.Runner.Protocol;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
@@ -17,6 +20,8 @@ namespace Waffle.Server.Core.Runners
     using Waffle.Server.Core.Results;
     using Waffle.Server.Core.Runs;
     using Waffle.Server.Core.Services;
+    using Waffle.Telemetry;
+    using TaskResult = Waffle.Server.Core.Models.TaskResult;
 
     /// <summary>
     /// Runs work on enrolled runners. A run stays on the runner that took it: nothing here gives it to another one, because
@@ -33,6 +38,7 @@ namespace Waffle.Server.Core.Runners
         private readonly IDatabase _Database;
         private readonly RunnerHub _Hub;
         private readonly SubjectService _Subjects;
+        private readonly CatalogService _Catalog;
 
         /// <inheritdoc />
         public string Kind
@@ -46,11 +52,13 @@ namespace Waffle.Server.Core.Runners
         /// <param name="database">Database.</param>
         /// <param name="hub">Connected runners.</param>
         /// <param name="subjects">Gives keys and addresses for offers.</param>
-        public RunnerRunExecutor(IDatabase database, RunnerHub hub, SubjectService subjects)
+        /// <param name="catalog">Gives packs.</param>
+        public RunnerRunExecutor(IDatabase database, RunnerHub hub, SubjectService subjects, CatalogService catalog)
         {
             _Database = Require.NotNull(database, nameof(database));
             _Hub = Require.NotNull(hub, nameof(hub));
             _Subjects = Require.NotNull(subjects, nameof(subjects));
+            _Catalog = Require.NotNull(catalog, nameof(catalog));
         }
 
         /// <inheritdoc />
@@ -75,7 +83,7 @@ namespace Waffle.Server.Core.Runners
                 else
                 {
                     if (runner.State == RunnerStateEnum.Revoked) continue;
-                    option.Reason = Refusal(work, runner, active.Count(r => r.RunnerId == runner.Id));
+                    option.Reason = Refusal(work, runner, _Hub.Find(runner.Id), active.Count(r => r.RunnerId == runner.Id));
                 }
                 option.Eligible = option.Reason == null;
                 ret.Add(option);
@@ -106,9 +114,10 @@ namespace Waffle.Server.Core.Runners
         /// </summary>
         /// <param name="work">Work.</param>
         /// <param name="runner">Runner that is not revoked.</param>
+        /// <param name="session">Its link, or null when it is away.</param>
         /// <param name="running">Runs it has now.</param>
         /// <returns>Reason, or null when it can.</returns>
-        internal static string? Refusal(RunWork work, Runner runner, int running)
+        internal static string? Refusal(RunWork work, Runner runner, RunnerSession? session, int running)
         {
             if (work.Subject == null) return "unsupported";
             if (work.RunnerBlocker != null) return work.RunnerBlocker;
@@ -124,7 +133,8 @@ namespace Waffle.Server.Core.Runners
                 if (work.JudgeSubject != null && !Has(RunnerCapabilities.Judge)) return "unsupported";
                 if (work.HasSuites && !Has(RunnerCapabilities.Suites)) return "unsupported";
                 if (work.HasPacks && !Has(RunnerCapabilities.Packs)) return "unsupported";
-                if (work.PackNames.Any(p => !Has("pack:" + p))) return RunnerErrorCodes.PackNotAllowed;
+                if (work.HasPacks && work.Subject.Access == SubjectAccessEnum.Api) return "unsupported";
+                if (session != null && work.PackHashes.Any(p => !session.Handshake.Packs.Any(a => a.Sha256 == p))) return RunnerErrorCodes.PackNotAllowed;
             }
             if (runner.State != RunnerStateEnum.Online) return ExecutorRouter.OfflineReason;
             return Math.Max(running, runner.ActiveRuns) >= runner.MaxRuns ? AtCapacityReason : null;
@@ -225,9 +235,12 @@ namespace Waffle.Server.Core.Runners
 
         private async Task<RunnerRunOffer> OfferAsync(RunExecution execution, RunnerLease lease, CancellationToken token)
         {
-            List<Pack> packs = new List<Pack>();
+            List<RunnerPackRef> packs = new List<RunnerPackRef>();
             foreach (string id in execution.Request?.PackIds ?? new List<string>())
-                packs.Add(await _Database.Packs.ReadAsync(TenantScope.For(lease.TenantId), id, token).ConfigureAwait(false) ?? throw new ServerException(ErrorCodes.SubjectInvalid, "A pack of this run was deleted.").With("reason", "packMissing"));
+            {
+                Pack pack = await _Database.Packs.ReadAsync(TenantScope.For(lease.TenantId), id, token).ConfigureAwait(false) ?? throw new ServerException(ErrorCodes.SubjectInvalid, "A pack of this run was deleted.").With("reason", "packMissing");
+                packs.Add(new RunnerPackRef { Name = pack.Name, Sha256 = await _Catalog.RunnerHashAsync(pack, token).ConfigureAwait(false) });
+            }
             return await RunnerOfferBuilder.BuildAsync(execution, _Subjects, packs, lease.Epoch, token).ConfigureAwait(false);
         }
 
@@ -237,29 +250,39 @@ namespace Waffle.Server.Core.Runners
             RunnerRunCompleted end = lease.Completed!;
             Run run = execution.Run;
             EvaluationReport? report = null;
+            PackEvaluation? packs = null;
             string? damage = null;
-            try
+            int unreadable = 0;
+            ServerTelemetrySink sink = new ServerTelemetrySink(execution);
+            RunnerRecordAssembler assembler = new RunnerRecordAssembler();
+            await _Hub.Leases.ReadAsync(lease, async message =>
             {
-                RunnerRecord? found = null;
-                RunnerRecordAssembler assembler = new RunnerRecordAssembler();
-                await _Hub.Leases.ReadAsync(lease, message =>
+                if (message is not RunnerTelemetryBatch batch || batch.Sequence <= lease.FirstSequence) return;
+                List<TelemetryRecord> trace = new List<TelemetryRecord>();
+                foreach (RunnerRecord part in batch.Records)
                 {
-                    if (message is not RunnerTelemetryBatch batch) return;
-                    foreach (RunnerRecord record in batch.Records.Where(r => r.Kind == "report" && r.Attempt == end.Attempt)) found = assembler.Add(record) ?? found;
-                }, CancellationToken.None).ConfigureAwait(false);
-                if (found?.Data != null) report = ReportStore.Parse(Encoding.UTF8.GetBytes(found.Data.Value.GetRawText()));
-            }
-            catch (RunnerProtocolException e)
-            {
-                damage = e.Message;
-            }
-            catch (ServerException e) when (e.Code == ErrorCodes.ReportInvalid)
-            {
-                damage = e.Message;
-            }
-            run.TelemetryComplete = end.TelemetryComplete;
-            run.DroppedRecords = end.DroppedRecords + end.DroppedContent;
-            // The runner cannot know the id that people see.
+                    try
+                    {
+                        RunnerRecord? whole = assembler.Add(part);
+                        if (whole?.Data == null) continue;
+                        string json = whole.Data.Value.GetRawText();
+                        if (whole.Kind == RunnerTelemetrySink.RecordKind && ReadTrace(json, run.CaptureContent) is TelemetryRecord record) trace.Add(record);
+                        // The last attempt's results count.
+                        if (whole.Kind == "report" && whole.Attempt == end.Attempt) report = ReportStore.Parse(Encoding.UTF8.GetBytes(json));
+                        if (whole.Kind == "packs" && whole.Attempt == end.Attempt) packs = JsonSerializer.Deserialize(json, PackJsonContext.Default.PackEvaluation);
+                    }
+                    catch (Exception e) when (e is RunnerProtocolException || e is JsonException || (e is ServerException s && s.Code == ErrorCodes.ReportInvalid))
+                    {
+                        if (part.Kind == RunnerTelemetrySink.RecordKind) unreadable++;
+                        else damage = e.Message;
+                    }
+                }
+                await sink.WriteAsync(trace, CancellationToken.None).ConfigureAwait(false);
+            }, CancellationToken.None).ConfigureAwait(false);
+            run.TelemetryComplete = end.TelemetryComplete && unreadable < 1;
+            run.DroppedRecords = end.DroppedRecords + end.DroppedContent + unreadable;
+            if (packs != null) await StorePacksAsync(execution, packs).ConfigureAwait(false);
+            // Older runners give the report an id of its own.
             if (report != null) report.RunId = run.Id;
             // The runner may not have known the setting, or not have kept to it.
             if (report != null && !run.CaptureContent)
@@ -269,8 +292,38 @@ namespace Waffle.Server.Core.Runners
             }
             if (end.Outcome == RunnerRunOutcomeEnum.Cancelled) return new RunOutcome(RunStateEnum.Cancelled, report) { ErrorCode = Short(end.Code, 64), ErrorMessage = Short(end.Reason, 2000) };
             if (end.Outcome == RunnerRunOutcomeEnum.Failed) return new RunOutcome(RunStateEnum.Failed, report) { ErrorCode = Short(end.Code, 64) ?? ErrorCodes.InternalError, ErrorMessage = Short(end.Reason, 2000) ?? "The run failed on the runner." };
+            if (report == null && packs != null && damage == null) return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && packs.Complete ? RunStateEnum.Completed : RunStateEnum.Incomplete, null, true) { ErrorMessage = Short(packs.StopReason, 2000) };
             if (report == null) return new RunOutcome(RunStateEnum.Failed, null) { ErrorCode = ErrorCodes.ReportInvalid, ErrorMessage = "The runner ended the run, but its report is missing or damaged." + (damage == null ? "" : " " + Short(damage, 500)) };
-            return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && report.Complete ? RunStateEnum.Completed : RunStateEnum.Incomplete, report);
+            return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && report.Complete && packs?.Complete != false ? RunStateEnum.Completed : RunStateEnum.Incomplete, report);
+        }
+
+        private static TelemetryRecord? ReadTrace(string json, bool content)
+        {
+            TelemetryRecord? ret = TelemetryJson.Deserialize(Encoding.UTF8.GetBytes(json));
+            if (ret == null || content) return ret;
+            // The runner may not have known the setting, or not have kept to it.
+            string? without = RunnerTelemetrySink.WithoutContent(ret.Kind, json);
+            return without == null ? ret : TelemetryJson.Deserialize(Encoding.UTF8.GetBytes(without));
+        }
+
+        private async Task StorePacksAsync(RunExecution execution, PackEvaluation packs)
+        {
+            Run run = execution.Run;
+            Dictionary<string, string> ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string id in execution.Request?.PackIds ?? new List<string>())
+            {
+                Pack? pack = await _Database.Packs.ReadAsync(TenantScope.For(run.TenantId), id).ConfigureAwait(false);
+                if (pack != null) ids["sha256:" + await _Catalog.RunnerHashAsync(pack).ConfigureAwait(false)] = pack.Id;
+            }
+            List<TaskResult> rows = new List<TaskResult>();
+            foreach (PackResult pack in packs.Packs)
+                foreach (Waffle.Packs.TaskResult trial in pack.Tasks.SelectMany(t => t.Trials))
+                    rows.Add(new TaskResult
+                    {
+                        TenantId = run.TenantId, RunId = run.Id, PackId = ids.GetValueOrDefault(pack.ContentHash), PackName = Short(pack.Name.Length > 0 ? pack.Name : pack.Id, 256)!, PackHash = Short(pack.ContentHash, 128), Task = Short(trial.Task, 256)!, TrialNumber = trial.Trial,
+                        Outcome = ServerJson.EnumText(trial.Outcome), Score = trial.Score, Reason = run.CaptureContent ? Short(trial.Reason, 2000) : null, DurationMs = trial.SubjectMs + trial.GradingMs
+                    });
+            await execution.WriteAsync(new WriteBatch().DeleteChildren<TaskResult>(run.Id).Add(rows), new List<string> { "tasks" }).ConfigureAwait(false);
         }
     }
 }
