@@ -878,7 +878,7 @@ export interface Trial {
   requests: number;
   /** Retries. */
   retries: number;
-  /** Error message. */
+  /** Error message. Withheld from callers who may not read content. */
   error: string | null;
   /** Kind of error. */
   errorClass: string | null;
@@ -890,6 +890,8 @@ export interface Trial {
   checksPassed: number;
   /** Whether its conversation was kept. */
   hasTranscript: boolean;
+  /** Whether content fields were removed for this caller. */
+  contentWithheld: boolean;
   /** When the record was created. */
   createdUtc: string;
 }
@@ -1058,10 +1060,12 @@ export interface PerformanceSample {
   endToEndTokensPerSecond: number | null;
   /** `succeeded` or `failed`. */
   status: string;
-  /** Error message. */
+  /** Error message. Withheld from callers who may not read content. */
   error: string | null;
   /** Reasons for missing fields. */
   missing: Record<string, string>;
+  /** Whether content fields were removed for this caller. */
+  contentWithheld: boolean;
   /** When the record was created. */
   createdUtc: string;
 }
@@ -1314,7 +1318,7 @@ export interface RequestAttempt {
   providerRequestId: string | null;
   /** Kind of error. */
   errorClass: string | null;
-  /** Error message. */
+  /** Error message. Withheld from callers who may not read content. */
   error: string | null;
   /** `retried`, `gaveUp` or `notRetryable`. */
   retryDecision: string | null;
@@ -1328,6 +1332,8 @@ export interface RequestAttempt {
   responsePayloadId: string | null;
   /** Reasons for missing fields. */
   missing: Record<string, string>;
+  /** Whether content fields were removed for this caller. */
+  contentWithheld: boolean;
   /** When the record was created. */
   createdUtc: string;
 }

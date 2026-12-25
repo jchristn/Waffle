@@ -2478,7 +2478,7 @@
      "name": "error",
      "type": "string",
      "nullable": true,
-     "text": "Error message."
+     "text": "Error message. Withheld from callers who may not read content."
     },
     {
      "name": "errorClass",
@@ -2509,6 +2509,12 @@
      "type": "boolean",
      "nullable": false,
      "text": "Whether its conversation was kept."
+    },
+    {
+     "name": "contentWithheld",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether content fields were removed for this caller."
     },
     {
      "name": "createdUtc",
@@ -2990,13 +2996,19 @@
      "name": "error",
      "type": "string",
      "nullable": true,
-     "text": "Error message."
+     "text": "Error message. Withheld from callers who may not read content."
     },
     {
      "name": "missing",
      "type": "map of string",
      "nullable": false,
      "text": "Reasons for missing fields."
+    },
+    {
+     "name": "contentWithheld",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether content fields were removed for this caller."
     },
     {
      "name": "createdUtc",
@@ -3723,7 +3735,7 @@
      "name": "error",
      "type": "string",
      "nullable": true,
-     "text": "Error message."
+     "text": "Error message. Withheld from callers who may not read content."
     },
     {
      "name": "retryDecision",
@@ -3760,6 +3772,12 @@
      "type": "map of string",
      "nullable": false,
      "text": "Reasons for missing fields."
+    },
+    {
+     "name": "contentWithheld",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether content fields were removed for this caller."
     },
     {
      "name": "createdUtc",

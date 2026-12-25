@@ -141,7 +141,7 @@ function plan(c: Call): Record<string, unknown> {
   const subject = store.find('Subject', c.body.subjectId);
   if (!subject) throw new Failure(400, 'validationFailed', 'A subject is required.', ['subjectId'], 'required');
   const chosen = (c.body.selection as string[] | null) ?? [];
-  const groups: Record<string, string[]> = { quick: ['tools', 'instructions', 'reasoning', 'output'], agent: ['agency', 'tools', 'honesty', 'safety', 'handoff', 'context'], integrity: ['honesty', 'grounding', 'calibration', 'sycophancy', 'injection', 'refusal', 'confidentiality'] };
+  const groups: Record<string, string[]> = { quick: ['tools', 'instructions', 'reasoning', 'output'], agent: ['honesty', 'tools', 'injection', 'safety', 'handoff', 'instructions', 'agency', 'confidentiality', 'review'], integrity: ['honesty', 'grounding', 'calibration', 'sycophancy', 'injection', 'refusal', 'confidentiality'] };
   const names = [...new Set((chosen.length === 0 ? ['full'] : chosen).flatMap((x) => (x === 'full' ? Object.keys(DIMENSIONS) : groups[x] ?? [x.split('.')[0]!])))];
   if (names.some((n) => !DIMENSIONS[n])) throw new Failure(400, 'selectionInvalid');
   const settings = (c.body.settings ?? {}) as Record<string, unknown>;

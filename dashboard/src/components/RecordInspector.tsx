@@ -15,7 +15,7 @@ export function missingReason(record: Readonly<Record<string, unknown>>, name: s
   const reasons = record.missing;
   const reason = reasons !== null && typeof reasons === 'object' ? (reasons as Record<string, unknown>)[name] : undefined;
   if (typeof reason === 'string' && reason !== '') return i18next.exists(`missing.${reason}`) ? i18next.t(`missing.${reason}`) : reason;
-  if (record.contentWithheld === true && /^(evidence|expected|observed|.*Preview|.*PayloadId|arguments|environmentNames)$/.test(name)) return i18next.t('missing.withheld');
+  if (record.contentWithheld === true && /^(error|evidence|expected|observed|.*Preview|.*PayloadId|arguments|environmentNames)$/.test(name)) return i18next.t('missing.withheld');
   return i18next.t('missing.notRecorded');
 }
 

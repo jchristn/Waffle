@@ -1544,5 +1544,7 @@
   "wizard.testAbout": "Send one short message to {{name}} to see that it answers.",
   "wizard.testAgain": "Test again",
   "wizard.testNow": "Test connection",
-  "wizard.title": "Setup"
+  "wizard.title": "Setup",
+  "dimension.review": "Review",
+  "dimensionHelp.review": "Finds the defects in a change and leaves correct changes alone."
 }
