@@ -186,8 +186,11 @@ namespace Waffle.Server.Core.Runners
                 case RunnerSequencedMessage sequenced:
                     await session.Connection.SendAsync(await Leases.StoreAsync(session.Runner.Id, sequenced, session.ClockDifference ?? TimeSpan.Zero, token).ConfigureAwait(false), token).ConfigureAwait(false);
                     break;
+                // An answer on a link that was replaced is older than the handshake of the new one, which says what the runner has.
+                case RunnerRunAccepted or RunnerRunRefused when Find(session.Runner.Id) != session:
+                    break;
                 case RunnerRunAccepted accepted:
-                    (await LeaseAsync(session, accepted.RunId, accepted.LeaseEpoch, token).ConfigureAwait(false))?.Offered();
+                    (await LeaseAsync(session, accepted.RunId, accepted.LeaseEpoch, token).ConfigureAwait(false))?.Accepted();
                     break;
                 case RunnerRunRefused refused:
                     (await LeaseAsync(session, refused.RunId, refused.LeaseEpoch, token).ConfigureAwait(false))?.Refuse(refused);
@@ -324,11 +327,16 @@ namespace Waffle.Server.Core.Runners
         // After the link is open, so that an execution that wakes up can use it.
         private async Task HoldAsync(RunnerSession session, CancellationToken token)
         {
+            List<RunnerLease> held = new List<RunnerLease>();
             foreach (Run run in await _Database.Runs.ReadByStatesAsync(RunStates.Active.Concat(RunStates.Waiting).Append(RunStateEnum.Paused).ToList(), token).ConfigureAwait(false))
             {
                 RunnerLease? lease = run.RunnerId == session.Runner.Id ? await Leases.CurrentAsync(run, token).ConfigureAwait(false) : null;
-                if (lease != null && lease.RunnerId == session.Runner.Id) lease.Held(session.Handshake.ActiveRuns.FirstOrDefault(a => a.RunId == lease.RunId && a.LeaseEpoch == lease.Epoch));
+                if (lease == null || lease.RunnerId != session.Runner.Id) continue;
+                lease.Held(session.Handshake.ActiveRuns.FirstOrDefault(a => a.RunId == lease.RunId && a.LeaseEpoch == lease.Epoch));
+                held.Add(lease);
             }
+            session.IsReady = true;
+            foreach (RunnerLease lease in held) lease.Touch();
         }
 
         private static async Task<RunnerSession?> RefuseAsync(IRunnerConnection connection, RunnerHandshakeAck ack, string code, string reason, CancellationToken token)

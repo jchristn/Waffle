@@ -150,6 +150,7 @@ namespace Waffle.Server.Core.Runners
             DateTime? away = null;
             DateTime? retry = null;
             DateTime? cancelled = null;
+            DateTime? unsent = null;
             RunnerTrace trace = new RunnerTrace(execution, _Hub.Leases, lease);
             while (true)
             {
@@ -172,6 +173,7 @@ namespace Waffle.Server.Core.Runners
                         told = session;
                         // A new link starts without what the old one was told.
                         pauseSent = resumeSent = cancelSent = false;
+                        unsent = null;
                     }
                     if (cancelled != null)
                     {
@@ -219,10 +221,16 @@ namespace Waffle.Server.Core.Runners
                         }
                         else if (lease.Refused == null && lease.NeedsOffer)
                         {
-                            RunnerRunOffer offer = await OfferAsync(execution, lease, token).ConfigureAwait(false);
-                            // Noted first, because the answer can come before sending returns.
-                            lease.Offered();
-                            await session.Connection.SendAsync(offer, token).ConfigureAwait(false);
+                            // The link is still opening, or it could not send the offer a moment ago.
+                            if (session.IsReady && (unsent == null || DateTime.UtcNow - unsent.Value >= _Poll))
+                            {
+                                RunnerRunOffer offer = await OfferAsync(execution, lease, token).ConfigureAwait(false);
+                                // Noted first, because the answer can come before sending returns.
+                                lease.Offered();
+                                unsent = await session.Connection.SendAsync(offer, token).ConfigureAwait(false) ? null : DateTime.UtcNow;
+                                // While the offer was made, the link can have been replaced. A link that opens after this look finds the lease itself.
+                                if (unsent != null || _Hub.Find(lease.RunnerId) != session) lease.TakeBack();
+                            }
                         }
                         else if (!resumeSent && (lease.State == RunnerRunStateEnum.Paused || lease.State == RunnerRunStateEnum.Pausing))
                         {

@@ -16,6 +16,7 @@ namespace Waffle.Server.Core.Runners
         private readonly object _Lock = new object();
         private TaskCompletionSource _Changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         private long _LastSequence = 0;
+        private bool _IsAnswered = false;
         private bool _NeedsOffer = true;
         private bool _IsLost = false;
         private long _FirstSequence = 0;
@@ -204,6 +205,7 @@ namespace Waffle.Server.Core.Runners
                 _LastSequence = Math.Max(_LastSequence, message.Sequence);
                 // Whoever sends results has the run.
                 _NeedsOffer = false;
+                _IsAnswered = true;
                 if (message is RunnerRunStateMessage state)
                 {
                     _State = state.State;
@@ -227,15 +229,40 @@ namespace Waffle.Server.Core.Runners
                 _IsLost = _Completed == null && run == null && _LastSequence > 0;
                 _NeedsOffer = !_IsLost && _Completed == null && (run == null || (run.State == RunnerRunStateEnum.WaitingForSecret && !run.Finished));
                 _State = run?.State ?? _State;
+                if (run != null) _IsAnswered = true;
             });
         }
 
         /// <summary>
-        /// Note that the offer was sent, so that it is not sent again until the runner loses it.
+        /// Note that the offer is being sent, so that it is not sent again until the runner loses it.
         /// </summary>
         internal void Offered()
         {
-            Change(() => _NeedsOffer = false);
+            Change(() =>
+            {
+                _NeedsOffer = false;
+                _IsAnswered = false;
+            });
+        }
+
+        /// <summary>
+        /// Note that the runner has the run.
+        /// </summary>
+        internal void Accepted()
+        {
+            Change(() =>
+            {
+                _NeedsOffer = false;
+                _IsAnswered = true;
+            });
+        }
+
+        /// <summary>
+        /// Take an offer back that did not reach the runner, so that it is sent again. An offer that was answered stays.
+        /// </summary>
+        internal void TakeBack()
+        {
+            Change(() => _NeedsOffer = _NeedsOffer || !_IsAnswered);
         }
 
         /// <summary>
@@ -245,7 +272,11 @@ namespace Waffle.Server.Core.Runners
         internal void Refuse(RunnerRunRefused message)
         {
             Require.NotNull(message, nameof(message));
-            Change(() => _Refused = message);
+            Change(() =>
+            {
+                _Refused = message;
+                _IsAnswered = true;
+            });
         }
 
         /// <summary>

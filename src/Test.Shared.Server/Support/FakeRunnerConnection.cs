@@ -25,6 +25,11 @@ namespace Test.Shared.Server.Support
         public ConcurrentQueue<int> Closed { get; } = new ConcurrentQueue<int>();
 
         /// <summary>
+        /// Whether messages arrive. False makes sending fail as on a link that is gone. Default true.
+        /// </summary>
+        public Func<RunnerMessage, bool> Arrives { get; init; } = m => true;
+
+        /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="onSend">Called after each message, or null.</param>
@@ -40,7 +45,7 @@ namespace Test.Shared.Server.Support
             token.ThrowIfCancellationRequested();
             Sent.Enqueue(message);
             await _OnSend(message).ConfigureAwait(false);
-            return true;
+            return Arrives(message);
         }
 
         /// <inheritdoc />

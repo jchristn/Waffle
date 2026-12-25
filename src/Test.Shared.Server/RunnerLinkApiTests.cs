@@ -606,7 +606,7 @@ namespace Test.Shared.Server
                 Task revoking = Task.CompletedTask;
                 bool held = false;
                 // The row was read as online. The revocation gets half a second to come between, and has to wait for its turn.
-                PausingDatabase.HoldNext(slow, async () =>
+                PausingDatabase.HoldNext(slow, "Runners", async () =>
                 {
                     held = true;
                     revoking = Task.Run(() => service.RevokeAsync(caller, busy.RunnerId, ct), ct);
