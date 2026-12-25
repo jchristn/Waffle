@@ -1,4 +1,5 @@
 import i18next from '../i18n/index.ts';
+import { labelFor } from '../i18n/useText.ts';
 import type { ApiError, FieldProblem } from '../api/errors.ts';
 
 function translated(code: string, parameters: Record<string, string | number>): string | null {
@@ -8,8 +9,14 @@ function translated(code: string, parameters: Record<string, string | number>): 
   return i18next.exists(key) ? i18next.t(key, parameters) : null;
 }
 
+/** Why an executor cannot take a run. Some reasons are also error codes of the runner, with the same text. */
+export function reasonText(reason: string): string {
+  return i18next.exists(`executorReason.${reason}`) ? labelFor('executorReason', reason) : translated(reason, {}) ?? labelFor('executorReason', reason);
+}
+
 /** The server sends a stable code. Text comes from the catalog, and the server's English only when the code is new. */
 export function errorText(error: ApiError): string {
+  if (error.code === 'noExecutor' && typeof error.parameters.reason === 'string') return `${i18next.t('error.noExecutor')} ${reasonText(error.parameters.reason)}`;
   return translated(error.code, error.parameters) ?? (error.message || i18next.t('error.unexpected'));
 }
 

@@ -13,7 +13,7 @@ import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
 import { formatCompact, formatCurrency, formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
-import { errorText, fieldErrorText } from '../utils/errorText.ts';
+import { errorText, fieldErrorText, reasonText } from '../utils/errorText.ts';
 
 export const PRESETS: readonly string[] = ['full', 'quick', 'agent', 'integrity'];
 const COMMON = ['trials', 'minCases', 'concurrency', 'seed', 'maxErrorRate', 'attemptTimeoutSeconds', 'limits.maxCostUsd', 'limits.maxRequests'];
@@ -113,8 +113,8 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
   // The plan replaces a long form, so it starts at its top.
   useEffect(() => { document.getElementById('main')?.scrollTo?.(0, 0); }, []);
   const eligible = plan.executors.some((e) => e.eligible);
-  // A run for a runner that is known but not connected is accepted and waits. Without any candidate the server refuses it.
-  const waits = !eligible && plan.executors.some((e) => e.reason === 'offline');
+  // A run for a runner that is not connected or has no room is accepted and waits. Without any candidate the server refuses it.
+  const waits = !eligible && plan.executors.some((e) => e.reason === 'offline' || e.reason === 'atCapacity');
   return (
     <>
       <PageHeader title={t('newRun.reviewTitle')} summary={<p>{t('newRun.reviewAbout')}</p>}>
@@ -137,7 +137,7 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
           <div className="table-title"><h2>{t('nav.quality')}</h2></div>
           <div className="table-scroll" tabIndex={0} role="region" aria-label={t('nav.quality')}><table className="data"><thead><tr><th>{label('field', 'dimension')}</th><th className="end">{label('field', 'cases')}</th><th className="end">{label('field', 'trials')}</th></tr></thead><tbody>{plan.dimensions.map((d) => <tr key={d.dimension}><td>{label('dimension', d.dimension)}</td><td className="end num">{formatNumber(d.applicableCases)}{d.cases > d.applicableCases && <span className="muted"> / {formatNumber(d.cases)}</span>}</td><td className="end num">{formatNumber(d.trials)}</td></tr>)}</tbody></table></div>
         </section>
-        <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : label('executorReason', e.reason)}</span></li>)}</ul></section>
+        <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : reasonText(e.reason ?? '')}</span></li>)}</ul></section>
       </div>
       <ResolvedTable settings={plan.settings} title={t('newRun.resolved')} />
     </>

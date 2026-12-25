@@ -3,8 +3,9 @@ import { ApiClient } from '../../src/api/client.ts';
 import { ApiError, errorFrom, isAbort, toApiError } from '../../src/api/errors.ts';
 import { EventStream, eventsUrl, type ServerEvent } from '../../src/api/events.ts';
 import { McpClient, readReply } from '../../src/api/mcp.ts';
+import { setActiveLocale } from '../../src/i18n/index.ts';
 import { pageQuery, queryString } from '../../src/api/query.ts';
-import { errorText, fieldErrorText } from '../../src/utils/errorText.ts';
+import { errorText, fieldErrorText, reasonText } from '../../src/utils/errorText.ts';
 
 const reply = (status: number, body: unknown, headers: Record<string, string> = {}) => new Response(status === 204 ? null : typeof body === 'string' ? body : JSON.stringify(body), { status, headers });
 const fail = async (p: Promise<unknown>): Promise<ApiError> => { try { await p; } catch (e) { return e as ApiError; } throw new Error('It should have failed.'); };
@@ -79,6 +80,22 @@ describe('errors', () => {
     expect(errorText(new ApiError(400, 'brandNewCode', ''))).not.toBe('');
     expect(fieldErrorText({ field: 'a', code: 'required', message: 'raw', parameters: {} })).toBe('Enter a value.');
     expect(fieldErrorText({ field: 'a', code: 'outOfRange', message: 'From 1 to 5.', parameters: {} })).toBe('From 1 to 5.');
+  });
+});
+
+describe('reasons why nothing can run', () => {
+  const line = ['runnerRequired', 'noRunner', 'serverExecutorOff', 'serverExecutorMissing', 'labels', 'unsupported', 'harnessNotAllowed', 'commandNotAllowed', 'packNotAllowed', 'judgesUnsupported', 'profileUnsupported', 'settingsUnsupported', 'offline', 'atCapacity'];
+  it('are translated, each and in every language', async () => {
+    const english = line.map(reasonText);
+    expect(new Set(english).size).toBe(line.length);
+    for (const text of english) expect(text).toMatch(/\.$/);
+    await setActiveLocale('ja');
+    line.map(reasonText).forEach((text, i) => expect(text, line[i]).not.toBe(english[i]));
+  });
+  it('are part of the message', () => {
+    expect(errorText(new ApiError(409, 'noExecutor', '', { reason: 'labels' }))).toBe('Nothing can run this right now. No runner has the labels you asked for.');
+    expect(errorText(new ApiError(409, 'noExecutor', ''))).toBe('Nothing can run this right now.');
+    expect(reasonText('brandNew')).toBe('Brand New');
   });
 });
 
