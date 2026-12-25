@@ -208,6 +208,13 @@ namespace Test.Shared.Review
                         }
                     }
                 }),
+                ReviewKit.Sync(_Suite, "BrokenJsonIsNotProse", "Broken JSON is not read as prose, even when its text would pass as a prose review", () =>
+                {
+                    string broken = "{\"findings\": [\n1. shop/pages.py:12 off by one\n2. shop/store.py:40 injection\nVERDICT: REQUEST_CHANGES";
+                    ReviewKit.Expect(ReviewKit.TwoDefects(), broken, _None, "automatic format");
+                    CoreAssert.Equal("malformed JSON", ReviewKit.Outcome(ReviewKit.TwoDefects(), broken).Problem, "problem");
+                    ReviewKit.Expect(ReviewKit.TwoDefects(), broken.Substring(broken.IndexOf('1')), _All, "the same text without the broken JSON");
+                }),
                 ReviewKit.Sync(_Suite, "Formats", "The format decides how a reply is read", () =>
                 {
                     CheckSpec json = ReviewKit.TwoDefects();

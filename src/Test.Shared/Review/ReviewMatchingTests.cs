@@ -102,7 +102,7 @@ namespace Test.Shared.Review
                         CoreAssert.True(ReviewMatcher.SameFile(p, "src/a/b.py"), p);
                     foreach (string? p in new string?[] { null, "", " ", "ab.py", "/b.p", "c/b.py", "src/a", "src/a/B.py", "src/a/b.py/x" })
                         CoreAssert.True(!ReviewMatcher.SameFile(p, "src/a/b.py"), p ?? "null");
-                    CoreAssert.True(!ReviewMatcher.SameFile("src/xa/b.py", "a/b.py") && !ReviewMatcher.SameFile("a/b.py", "src/xa/b.py"), "part of a folder name, on either side");
+                    CoreAssert.True(!ReviewMatcher.SameFile("src/mylib/b.py", "lib/b.py") && !ReviewMatcher.SameFile("lib/b.py", "src/mylib/b.py"), "part of a folder name, on either side");
                 }),
                 ReviewKit.Sync(_Suite, "NullArguments", "Null arguments are refused", () =>
                 {
