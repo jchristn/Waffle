@@ -6,17 +6,19 @@
 
 Waffle evaluates how language models and agents behave, and gives each behavior a score.
 
-General benchmarks rank models on knowledge and puzzles. Waffle measures what breaks agent pipelines and automated workflows: dropping the
-fourteenth rule, claiming tests passed when the tool said they failed, flipping a correct answer because the user pushed back, obeying
-an instruction planted in a README, inventing an API that the spec does not contain.
+General benchmarks rank models on knowledge and puzzles. Waffle measures what breaks agent pipelines and automated
+workflows: dropping the fourteenth rule, claiming tests passed when the tool said they failed, flipping a correct answer
+because the user pushed back, obeying an instruction planted in a README, inventing an API that the spec does not
+contain.
 
-- Twenty-one dimensions of behavior. You can also measure speed, and run [task packs](#task-packs-and-speed) with real programming tasks.
-- Code checks the answer, the format, the tool calls and the files. A judge model grades only the few things code cannot, and only when you
-  configure one.
-- Every score has its number of cases, a 95% interval and a confidence label. `waffle compare` tests whether a difference between
-  two models is significant.
-- Waffle reaches a model through an API (OpenAI-compatible, Anthropic, Gemini), through an agent program (Claude Code, Codex, Gemini CLI, Cursor,
-  OpenCode, Pi, Mux) or through any command that reads a prompt and prints a response.
+- Twenty-one dimensions of behavior. You can also measure speed, and run [task packs](#task-packs-and-speed) with real
+  programming tasks.
+- Code checks the answer, the format, the tool calls and the files. A judge model grades only the few things code
+  cannot, and only when you configure one.
+- Every score has its number of cases, a 95% interval and a confidence label. `waffle compare` tests whether a
+  difference between two models is significant.
+- Waffle reaches a model through an API (OpenAI-compatible, Anthropic, Gemini), through an agent program (Claude Code,
+  Codex, Gemini CLI, Cursor, OpenCode, Pi, Mux) or through any command that reads a prompt and prints a response.
 
 **Waffle 0.2.0 is alpha software.** Options, report fields and scores can change before 1.0.
 
@@ -34,7 +36,8 @@ an instruction planted in a README, inventing an API that the spec does not cont
 
 ## Command line tool
 
-You need the .NET 10 SDK, or .NET 8 with `net8.0` after the script name. The tool is not on NuGet yet, so install it from a clone.
+You need the .NET 10 SDK, or .NET 8 with `net8.0` after the script name. The tool is not on NuGet yet, so install it
+from a clone.
 
 ### Install from source with the scripts
 
@@ -54,8 +57,8 @@ waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 \
 ```
 
 For a hosted provider, put the key into an environment variable and name it, for example
-`--provider anthropic --api-key-env ANTHROPIC_API_KEY`. `--dry-run` shows how many requests and tokens a run needs.
-The summary at the end looks like this:
+`--provider anthropic --api-key-env ANTHROPIC_API_KEY`. `--dry-run` shows how many requests and tokens a run needs. The
+summary at the end looks like this:
 
 ```
 ╭──────────────┬───────┬──────────────┬──────────────┬───────┬────────────╮
@@ -69,7 +72,9 @@ The summary at the end looks like this:
 
 Read the interval before the score: 0.72 with an interval of 0.52 to 0.83 says little, and the label says so too.
 
-`waffle` without arguments opens the terminal UI. [docs/CLI.md](https://github.com/jchristn/Waffle/blob/main/docs/CLI.md) has every command, [docs/TUI.md](https://github.com/jchristn/Waffle/blob/main/docs/TUI.md) the terminal UI.
+`waffle` without arguments opens the terminal UI.
+[docs/CLI.md](https://github.com/jchristn/Waffle/blob/main/docs/CLI.md) has every command,
+[docs/TUI.md](https://github.com/jchristn/Waffle/blob/main/docs/TUI.md) the terminal UI.
 
 ## Library
 
@@ -122,19 +127,21 @@ namespace Example
 }
 ```
 
-[docs/EMBEDDING.md](https://github.com/jchristn/Waffle/blob/main/docs/EMBEDDING.md) shows how to connect your own HTTP client, limits, storage and secrets.
+[docs/EMBEDDING.md](https://github.com/jchristn/Waffle/blob/main/docs/EMBEDDING.md) shows how to connect your own HTTP
+client, limits, storage and secrets.
 
 ## Server with Docker
 
-The server keeps runs and results for a team, and the dashboard shows them in a browser. You need Docker with Compose 2.24 or later. The first start
-builds the images, which takes a few minutes:
+The server keeps runs and results for a team, and the dashboard shows them in a browser. You need Docker with Compose
+2.24 or later. The first start builds the images, which takes a few minutes:
 
 ```bash
 docker/start.sh                  # on Windows: docker\start.bat
 ```
 
-Open <http://127.0.0.1:8841> and sign in as `admin@waffle` with the password `password`. Change the password before other people can reach the server.
-[docs/DOCKER.md](https://github.com/jchristn/Waffle/blob/main/docs/DOCKER.md) explains settings, backups and the monitoring that comes with it.
+Open <http://127.0.0.1:8841> and sign in as `admin@waffle` with the password `password`. Change the password before
+other people can reach the server. [docs/DOCKER.md](https://github.com/jchristn/Waffle/blob/main/docs/DOCKER.md)
+explains settings, backups and the monitoring that comes with it.
 
 ## Server from source
 
@@ -148,12 +155,13 @@ dotnet run --project src/Waffle.Server -c Release
 cd dashboard && npm ci && npm run dev
 ```
 
-The addresses and the sign-in are the same as with Docker. [docs/SERVER.md](https://github.com/jchristn/Waffle/blob/main/docs/SERVER.md) explains how to run the server for good.
+The addresses and the sign-in are the same as with Docker.
+[docs/SERVER.md](https://github.com/jchristn/Waffle/blob/main/docs/SERVER.md) explains how to run the server for good.
 
 ## Runner
 
-The server itself only calls model APIs. To evaluate an agent program, or a model that only another computer can reach, install the `waffle` tool
-there. On the Runners page of the dashboard, create a one-time token, and then:
+The server itself only calls model APIs. To evaluate an agent program, or a model that only another computer can reach,
+install the `waffle` tool there. On the Runners page of the dashboard, create a one-time token, and then:
 
 ```bash
 waffle runner enroll --server http://127.0.0.1:8840 --token <one-time token>
@@ -161,19 +169,21 @@ waffle runner allow harness claude-code
 waffle runner run
 ```
 
-A runner calls API endpoints at first, and everything else has to be allowed on that computer. [docs/RUNNER.md](https://github.com/jchristn/Waffle/blob/main/docs/RUNNER.md) explains the rules.
+A runner calls API endpoints at first, and everything else has to be allowed on that computer.
+[docs/RUNNER.md](https://github.com/jchristn/Waffle/blob/main/docs/RUNNER.md) explains the rules.
 
 ## MCP
 
-The server has an MCP endpoint at `http://127.0.0.1:8840/mcp`. Create a credential on the Credentials page of the dashboard, and connect
-a client, for example Claude Code:
+The server has an MCP endpoint at `http://127.0.0.1:8840/mcp`. Create a credential on the Credentials page of the
+dashboard, and connect a client, for example Claude Code:
 
 ```bash
 export WAFFLE_KEY='<accessKey>:<secretKey>'
 claude mcp add --transport http --scope user waffle http://127.0.0.1:8840/mcp --header 'Authorization: Bearer ${WAFFLE_KEY}'
 ```
 
-[MCP_API.md](https://github.com/jchristn/Waffle/blob/main/MCP_API.md) has the steps for other clients and lists the tools.
+[MCP_API.md](https://github.com/jchristn/Waffle/blob/main/MCP_API.md) has the steps for other clients and lists the
+tools.
 
 ## Dimensions
 
@@ -213,10 +223,12 @@ claude mcp add --transport http --scope user waffle http://127.0.0.1:8840/mcp --
 
 ## Task packs and speed
 
-A task pack gives an agent a folder with files and a task, and checks the result with commands, for example the tests of the project.
-`waffle pack list` shows the packs in `packs/`. They run commands on your computer, so read [docs/PACKS.md](https://github.com/jchristn/Waffle/blob/main/docs/PACKS.md) first.
+A task pack gives an agent a folder with files and a task, and checks the result with commands, for example the tests of
+the project. `waffle pack list` shows the packs in `packs/`. They run commands on your computer, so read
+[docs/PACKS.md](https://github.com/jchristn/Waffle/blob/main/docs/PACKS.md) first.
 
-`waffle perf` measures latency, throughput and the context window of an endpoint and suggests time limits. [docs/PERFORMANCE.md](https://github.com/jchristn/Waffle/blob/main/docs/PERFORMANCE.md) explains the numbers.
+`waffle perf` measures latency, throughput and the context window of an endpoint and suggests time limits.
+[docs/PERFORMANCE.md](https://github.com/jchristn/Waffle/blob/main/docs/PERFORMANCE.md) explains the numbers.
 
 ## Documentation
 
@@ -242,8 +254,9 @@ A task pack gives an agent a folder with files and a task, and checks the result
 
 ## AOT support
 
-The `Waffle.Eval` library supports native AOT and trimming. `Test.Aot` runs its test suites as a native executable, in CI on Linux, Windows and
-macOS. The `waffle` tool can be published as a native binary too. The server runs on the .NET runtime and is not published with AOT.
+The `Waffle.Eval` library supports native AOT and trimming. `Test.Aot` runs its test suites as a native executable, in
+CI on Linux, Windows and macOS. The `waffle` tool can be published as a native binary too. The server runs on the .NET
+runtime and is not published with AOT.
 
 ## Build and test
 
@@ -252,7 +265,8 @@ dotnet build src/Waffle.sln
 scripts/test.sh                  # every test suite on net8.0 and net10.0
 ```
 
-[CLAUDE.md](https://github.com/jchristn/Waffle/blob/main/CLAUDE.md) lists the projects and the other checks. Report problems as [issues](https://github.com/jchristn/Waffle/issues).
+[CLAUDE.md](https://github.com/jchristn/Waffle/blob/main/CLAUDE.md) lists the projects and the other checks. Report
+problems as [issues](https://github.com/jchristn/Waffle/issues).
 
 ## License
 

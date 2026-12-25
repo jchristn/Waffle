@@ -1,7 +1,8 @@
 # Waffle server
 
-`Waffle.Server` runs evaluations for several people and keeps their results. It has a [REST API](../REST_API.md), live events and an
-[MCP endpoint](../MCP_API.md) on one port. The [dashboard](DASHBOARD.md) is a separate web page that uses the REST API.
+`Waffle.Server` runs evaluations for several people and keeps their results. It has a [REST API](../REST_API.md), live
+events and an [MCP endpoint](../MCP_API.md) on one port. The [dashboard](DASHBOARD.md) is a separate web page that uses
+the REST API.
 
 The easiest way to run both is the Docker stack, which [DOCKER.md](DOCKER.md) describes. Read on to run the server
 without Docker, or to look up a setting. Before other people can reach the server, read [SECURITY.md](SECURITY.md).
@@ -39,17 +40,17 @@ The computer that runs the published files needs only the .NET 10 runtime. The s
 Waffle server 0.2.0 is listening on http://127.0.0.1:8840
 ```
 
-It creates its database and a folder for content in `data` under the current folder, which is why the example starts it in a
-folder of its own. At the first start it also creates the user `admin@waffle` with the password `password`. Sign in and
-ask who you are:
+It creates its database and a folder for content in `data` under the current folder, which is why the example starts it
+in a folder of its own. At the first start it also creates the user `admin@waffle` with the password `password`. Sign in
+and ask who you are:
 
 ```sh
 curl -s http://127.0.0.1:8840/api/v1/auth/login -H 'content-type: application/json' \
   -d '{"email":"admin@waffle","password":"password"}'
 ```
 
-The answer has a `token` for the header `authorization: Bearer <token>`. [REST_API.md](../REST_API.md) continues from there
-to a first run.
+The answer has a `token` for the header `authorization: Bearer <token>`. [REST_API.md](../REST_API.md) continues from
+there to a first run.
 
 The server does not serve the dashboard. [DASHBOARD.md](DASHBOARD.md) tells how to start it for development and how to
 put its files behind a web server.
@@ -66,7 +67,8 @@ The exit code tells a supervisor what to do:
 | 1 | It did not start. The reason is on standard error. |
 | 75 | Somebody asked for a restart, in the dashboard or with `POST /api/v1/server/restart`. The supervisor has to start it again. |
 
-Without a supervisor, a restart request only stops the server. For systemd, this unit starts it again after 75 and after a crash:
+Without a supervisor, a restart request only stops the server. For systemd, this unit starts it again after 75 and after
+a crash:
 
 ```ini
 [Service]
@@ -83,16 +85,17 @@ TimeoutStopSec=30
 WantedBy=multi-user.target
 ```
 
-`secrets.env` holds the line `WAFFLE_SECURITY_MASTER_KEY=<your key>` and must be readable by root only. `UMask=0077` matters:
-the server creates its database with the default permissions of its process, so otherwise other users of the computer could read it.
+`secrets.env` holds the line `WAFFLE_SECURITY_MASTER_KEY=<your key>` and must be readable by root only. `UMask=0077`
+matters: the server creates its database with the default permissions of its process, so otherwise other users of the
+computer could read it.
 
 ## Change settings
 
 A setting can come from three places. The first one that has it wins:
 
 1. An environment variable, such as `WAFFLE_REST_PORT` for `rest.port`.
-2. The settings file. `--settings <file>` names it, then `WAFFLE_SETTINGS`, and the default is `waffle.json` in the current
-   folder. It does not have to exist.
+2. The settings file. `--settings <file>` names it, then `WAFFLE_SETTINGS`, and the default is `waffle.json` in the
+   current folder. It does not have to exist.
 3. The default in the [table below](#all-settings).
 
 The file groups settings by the first part of their names:
@@ -104,9 +107,11 @@ The file groups settings by the first part of their names:
 }
 ```
 
-An unknown name or a value out of range in the file stops the start with a message, so a typing mistake does not go unnoticed.
+An unknown name or a value out of range in the file stops the start with a message, so a typing mistake does not go
+unnoticed.
 
-A system administrator can also change settings on the Settings page of the dashboard or through the API. Values are text there:
+A system administrator can also change settings on the Settings page of the dashboard or through the API. Values are
+text there:
 
 ```sh
 curl -s -X PUT http://127.0.0.1:8840/api/v1/settings \
@@ -114,9 +119,10 @@ curl -s -X PUT http://127.0.0.1:8840/api/v1/settings \
   -d '{"values":{"runs.maxActive":"6"}}'
 ```
 
-The server writes the change to the settings file and makes the file readable by its owner only. Settings marked "at once" in the table
-apply immediately. The others wait for a restart, and the answer says so in `restartRequired`. A setting that comes from an environment variable cannot be
-changed this way: the answer is `settingOverridden` with the name of the variable.
+The server writes the change to the settings file and makes the file readable by its owner only. Settings marked "at
+once" in the table apply immediately. The others wait for a restart, and the answer says so in `restartRequired`. A
+setting that comes from an environment variable cannot be changed this way: the answer is `settingOverridden` with the
+name of the variable.
 
 ## Database
 
@@ -137,20 +143,22 @@ export WAFFLE_DATABASE_REQUIRE_ENCRYPTION=true
 The user must own the database, because the server creates its tables. PostgreSQL 16 and 17 are tested. Without
 `database.requireEncryption` the connection uses TLS when PostgreSQL offers it and goes on without when it does not.
 
-Let only one server use a database. Nothing stops a second one, and both would then work on the same runs. Nothing moves data from SQLite to PostgreSQL. You can export the reports of single runs
-and import them into the new server.
+Let only one server use a database. Nothing stops a second one, and both would then work on the same runs. Nothing moves
+data from SQLite to PostgreSQL. You can export the reports of single runs and import them into the new server.
 
 ## Stored content
 
-Prompts, answers, tool output, reports and exports are compressed files in `content.directory`, by default `data/content`.
-The database refers to them by hash, and the same text is stored once for each tenant. They are not encrypted.
+Prompts, answers, tool output, reports and exports are compressed files in `content.directory`, by default
+`data/content`. The database refers to them by hash, and the same text is stored once for each tenant. They are not
+encrypted.
 
-The detailed records of a run need far more space in the database than the content does. As a measure, a run of 6,365 trials with
-short answers took 121 MB in SQLite and 2.7 MB of content. Real prompts and answers take more content. To store less, choose the telemetry level `standard` or
-`summary` for a run, or set `runs.telemetryLevel` as the upper limit for all runs.
+The detailed records of a run need far more space in the database than the content does. As a measure, a run of 6,365
+trials with short answers took 121 MB in SQLite and 2.7 MB of content. Real prompts and answers take more content. To
+store less, choose the telemetry level `standard` or `summary` for a run, or set `runs.telemetryLevel` as the upper
+limit for all runs.
 
-When the content passes `content.warnPercent` of `content.limitBytes`, the server logs a warning and the dashboard shows one. At the limit,
-runs go on, but new ones capture at the level `standard`. The limit does not cover the database.
+When the content passes `content.warnPercent` of `content.limitBytes`, the server logs a warning and the dashboard shows
+one. At the limit, runs go on, but new ones capture at the level `standard`. The limit does not cover the database.
 
 ## Retention
 
@@ -169,16 +177,16 @@ Pin a run to keep its content. A run that has lost its journal cannot be resumed
 
 ## Runs and restarts
 
-The server writes every finished trial to a journal. When it stops or crashes, a run in progress goes back to the queue at the next start and
-continues with the trials that are missing. The trials that were under way at that moment are sent to the model again. A run
-that was being paused is paused, and one that was being cancelled is cancelled.
+The server writes every finished trial to a journal. When it stops or crashes, a run in progress goes back to the queue
+at the next start and continues with the trials that are missing. The trials that were under way at that moment are sent
+to the model again. A run that was being paused is paused, and one that was being cancelled is cancelled.
 
 Runs on a [runner](RUNNER.md) go on while the server is away. The runner connects again and delivers what it has.
 
 ## Back up and restore
 
-Save three things: the database, the content folder and the settings file. Keep the master key too, in another place than
-the backup, because whoever has both can read the stored API keys.
+Save three things: the database, the content folder and the settings file. Keep the master key too, in another place
+than the backup, because whoever has both can read the stored API keys.
 
 ### SQLite
 
@@ -188,11 +196,11 @@ Stop the server, so that the companion files are merged into the database, and c
 tar czf waffle-backup.tar.gz waffle.json data
 ```
 
-To restore, unpack the archive into an empty folder and start the server there with the same master key. Leave out `waffle.json` if you
-do not have one.
+To restore, unpack the archive into an empty folder and start the server there with the same master key. Leave out
+`waffle.json` if you do not have one.
 
-A copy of `waffle.db` alone from a running server can be damaged or old. If you cannot stop it, let SQLite make the copy. Save the content
-afterwards, so that it has every file the database refers to:
+A copy of `waffle.db` alone from a running server can be damaged or old. If you cannot stop it, let SQLite make the
+copy. Save the content afterwards, so that it has every file the database refers to:
 
 ```sh
 sqlite3 data/waffle.db ".backup 'waffle-copy.db'"
@@ -211,8 +219,8 @@ Restore into an empty database, and put the content folder and the settings file
 pg_restore -h db.example.com -U waffle --no-owner -d waffle waffle.dump
 ```
 
-After a restore, test one subject on its page. A failure with "cannot be decrypted with the current master key" means that
-the server runs with another key than the one it had at the time of the backup.
+After a restore, test one subject on its page. A failure with "cannot be decrypted with the current master key" means
+that the server runs with another key than the one it had at the time of the backup.
 
 ## Upgrade
 
@@ -220,8 +228,8 @@ the server runs with another key than the one it had at the time of the backup.
 2. Stop the server.
 3. Get the new version, publish it into an empty folder and start it.
 
-The server brings the database up to date when it starts. There is no way back: an older server refuses a database that a newer one has
-changed, so restore the backup if you need the old version. Runs that were in progress continue.
+The server brings the database up to date when it starts. There is no way back: an older server refuses a database that
+a newer one has changed, so restore the backup if you need the old version. Runs that were in progress continue.
 
 ## Master key
 
@@ -231,22 +239,23 @@ The master key encrypts the API keys that people store in Waffle. Set your own b
 export WAFFLE_SECURITY_MASTER_KEY="$(openssl rand -hex 32)"
 ```
 
-Any text of 32 to 1,024 characters works. Without one, the server uses a development key that is part of the source code, and then it
-refuses to listen on anything but this computer. If the key is lost, the server still starts, but every stored API key has
-to be entered again.
+Any text of 32 to 1,024 characters works. Without one, the server uses a development key that is part of the source
+code, and then it refuses to listen on anything but this computer. If the key is lost, the server still starts, but
+every stored API key has to be entered again.
 
 To replace the key:
 
-1. Set `security.previousMasterKey` to the old key and `security.masterKey` to the new one, and restart. Both can come from the
-   environment, as `WAFFLE_SECURITY_PREVIOUS_MASTER_KEY` and `WAFFLE_SECURITY_MASTER_KEY`. Secrets that were
+1. Set `security.previousMasterKey` to the old key and `security.masterKey` to the new one, and restart. Both can come
+   from the environment, as `WAFFLE_SECURITY_PREVIOUS_MASTER_KEY` and `WAFFLE_SECURITY_MASTER_KEY`. Secrets that were
    encrypted with the old key can still be read, and new ones use the new key.
-2. Store every secret again, on the Secrets page or with
-   `PUT /api/v1/secrets/{id}` and its `value`. The server does not encrypt existing secrets again by itself, and it does not list which are still to
-   do. Database backups from before still need the old key.
-3. Remove `security.previousMasterKey` and restart. A subject whose secret was missed now fails its test. Store that secret again.
+2. Store every secret again, on the Secrets page or with `PUT /api/v1/secrets/{id}` and its `value`. The server does not
+   encrypt existing secrets again by itself, and it does not list which are still to do. Database backups from before
+   still need the old key.
+3. Remove `security.previousMasterKey` and restart. A subject whose secret was missed now fails its test. Store that
+   secret again.
 
-When you move from the development key to your own, leave out the previous key: the server can always read secrets that were stored with the
-development key. Store them again all the same, because everybody knows that key.
+When you move from the development key to your own, leave out the previous key: the server can always read secrets that
+were stored with the development key. Store them again all the same, because everybody knows that key.
 
 ## Health and metrics
 
@@ -256,11 +265,13 @@ development key. Store them again all the same, because everybody knows that key
 | `/ready` | 200 when the server can work, 503 when the database is away or the server is stopping. Use it to decide whether to send requests. |
 | `/metrics` | Numbers for Prometheus. |
 
-None of them needs a sign-in. `GET /api/v1/server/info` tells a signed-in user the version, the database type, active runs and the size of
-the content. [OBSERVABILITY.md](OBSERVABILITY.md) explains the metrics, and how to send traces and logs to a collector.
+None of them needs a sign-in. `GET /api/v1/server/info` tells a signed-in user the version, the database type, active
+runs and the size of the content. [OBSERVABILITY.md](OBSERVABILITY.md) explains the metrics, and how to send traces and
+logs to a collector.
 
-The log goes to the console. `logging.filename` writes it to a file with one file for each day, and `logging.syslogHost` sends it to a syslog server. Times
-in it are UTC. An answer with an error has a `requestId`, which is also in the log line about it.
+The log goes to the console. `logging.filename` writes it to a file with one file for each day, and `logging.syslogHost`
+sends it to a syslog server. Times in it are UTC. An answer with an error has a `requestId`, which is also in the log
+line about it.
 
 ## Limits
 
@@ -273,13 +284,14 @@ in it are UTC. An answer with an error has a `requestId`, which is also in the l
 | Records in one page | 1,000 |
 | Sign-ins | `security.loginMaxFailures` for one account and `security.loginMaxPerMinute` for one address. |
 
-The server's own executor sends requests to model endpoints. It does not start agent programs, commands or task packs. For those, connect a
-[runner](RUNNER.md).
+The server's own executor sends requests to model endpoints. It does not start agent programs, commands or task packs.
+For those, connect a [runner](RUNNER.md).
 
 ## All settings
 
-"Limits" are the smallest and largest value, or the values that are allowed. The environment variable is `WAFFLE_` and the name with an underscore
-before each capital letter, in capitals: `rest.maxBodyBytes` is `WAFFLE_REST_MAX_BODY_BYTES`. Lists are separated by commas.
+"Limits" are the smallest and largest value, or the values that are allowed. The environment variable is `WAFFLE_` and
+the name with an underscore before each capital letter, in capitals: `rest.maxBodyBytes` is
+`WAFFLE_REST_MAX_BODY_BYTES`. Lists are separated by commas.
 
 The table is written from `SettingsCatalog`. After a change there, run
 `WAFFLE_UPDATE_SETTINGS_DOC=1 dotnet run --project src/Test.Automated -f net10.0 -- --suite ServerSettingsDocument`.
