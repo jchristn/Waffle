@@ -376,6 +376,14 @@ namespace Waffle
         public IRunJournal? Journal { get; set; }
 
         /// <summary>
+        /// Whether ResumeAsync runs trials again that ended with an error, for example because the endpoint was away. Trials
+        /// that were graded or ran out of their own time stay as they are. The extra attempts can raise the scores, so the
+        /// report counts them in RepeatedTrials and has a warning. RunAsync ignores it, and it is not part of the
+        /// configuration hash. Default false: a resumed run then gives the scores of a run that was never interrupted.
+        /// </summary>
+        public bool RetryErroredTrials { get; set; } = false;
+
+        /// <summary>
         /// Independent verdicts per rubric check, an odd number from 1 to 15. Null (the default) means 1 unless the profile
         /// says otherwise.
         /// Minimum 1, maximum 15.

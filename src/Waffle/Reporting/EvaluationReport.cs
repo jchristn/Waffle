@@ -11,6 +11,7 @@ namespace Waffle.Reporting
     public class EvaluationReport
     {
         private string _SchemaVersion = "1.1";
+        private int? _RepeatedTrials = null;
         private ToolInfo _Tool = new ToolInfo();
         private string _RunId = "";
         private long _DurationMs = 0;
@@ -232,5 +233,16 @@ namespace Waffle.Reporting
         /// Every judge used, when a run profile chose judges by name. Null otherwise; see Judge.
         /// </summary>
         public List<ReportJudge>? Judges { get; set; }
+
+        /// <summary>
+        /// Trials that had ended with an error and ran again because the run was resumed with
+        /// EvaluationRequest.RetryErroredTrials, over every resume. Null when there were none. Negative values become 0.
+        /// Minimum 0.
+        /// </summary>
+        public int? RepeatedTrials
+        {
+            get { return _RepeatedTrials; }
+            set { _RepeatedTrials = Guard.AtLeastZero(value); }
+        }
     }
 }
