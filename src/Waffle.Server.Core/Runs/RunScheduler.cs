@@ -265,11 +265,12 @@ namespace Waffle.Server.Core.Runs
 
         private async Task FailAsync(Run run, ServerException error)
         {
-            if (await MoveAsync(run.Id, RunStates.Waiting, RunStateEnum.Failed).ConfigureAwait(false) == null) return;
+            // The reason is stored first, so that nobody sees a failed run without it.
             run.ErrorCode = error.Code;
             run.ErrorMessage = error.Message;
             run.CompletedUtc = Require.Now();
             await _Database.Runs.UpdateResultAsync(run).ConfigureAwait(false);
+            await MoveAsync(run.Id, RunStates.Waiting, RunStateEnum.Failed).ConfigureAwait(false);
         }
 
         private async Task BeginAsync(Run waiting, RunExecutorOption option)
@@ -349,11 +350,11 @@ namespace Waffle.Server.Core.Runs
         {
             try
             {
-                await MoveAsync(run.Id, RunStates.Active, RunStateEnum.Failed).ConfigureAwait(false);
                 run.ErrorCode = (reason as ServerException)?.Code ?? ErrorCodes.InternalError;
                 run.ErrorMessage = "The results could not be stored.";
                 run.CompletedUtc = Require.Now();
                 await _Database.Runs.UpdateResultAsync(run).ConfigureAwait(false);
+                await MoveAsync(run.Id, RunStates.Active, RunStateEnum.Failed).ConfigureAwait(false);
             }
             catch (Exception e)
             {
