@@ -109,7 +109,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 409 | `pinned` | The run is pinned. |
 | 409 | `idempotencyMismatch` | The key was used with a different request. |
 | 409 | `settingOverridden` | The environment sets this value. |
-| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported` or `settingsUnsupported`. A runner that is `offline` or `atCapacity` is waited for. |
+| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported` or `profileUnsupported`. A runner that is `offline` or `atCapacity` is waited for. |
 | 410 | `contentExpired` | Retention deleted the content. |
 
 ## Events
