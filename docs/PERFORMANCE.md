@@ -205,6 +205,17 @@ from.
 waffle perf --model m --run-profile nightly.json
 ```
 
+The options that most often need a value of their own:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--repetitions <n>` | 5 | Measured requests for each workload, sent by each simultaneous client. |
+| `--warmup <n>` | 1 | Requests sent before measuring starts, not counted. |
+| `--input-tokens <n,n,...>` | 4000,32000 | Prompt sizes. |
+| `--output-tokens <n>` | 256 | Output to ask for. |
+| `--concurrency-levels <n,n,...>` | 1,2,4 | Numbers of simultaneous clients in the `concurrency` probe. |
+| `--step-timeout <seconds>` | none | Longest time for the whole measurement. A result cut short is incomplete. |
+
 `waffle run` with this profile measures too, after its cases. See [Which steps run](RUN_PROFILES.md#which-steps-run).
 
 A `concurrency` in the profile's `defaults` does not apply here, because it would change what a single request measures.

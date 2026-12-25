@@ -112,7 +112,7 @@ reading other files you can read. Use a separate account or a virtual machine if
 ### Commands
 
 ```sh
-waffle runner allow command my-model --command ./generate.sh --command-arg --quiet
+waffle runner allow command my-model --command ./generate.sh --command-arg=--quiet
 ```
 
 The server sees the name `my-model` and can use it as a subject. The protocol has no field for a command line.
@@ -158,7 +158,7 @@ A misspelled setting makes the file invalid. The runner then allows nothing unti
 | The runner stops or crashes | Unfinished runs continue at the next start. Finished trials are not repeated; the ones that were active are. Programs and folders that were left behind are removed. |
 | The journal of a run is damaged | The run starts over, which repeats its requests and their cost. The log and the server say so. |
 | The server refuses the credential | The runner waits 10 seconds, then longer each time, up to 5 minutes. Runs go on. |
-| An administrator revokes the runner | Its runs are cancelled. Enroll again to use it. |
+| An administrator revokes the runner | Its runs fail. Enroll again to use it. |
 | The disk space for unsent results runs low | Prompts and replies are dropped first, then other details. The report comes last. The server shows that the details are incomplete. |
 | The clocks differ by more than 5 minutes | The log says so. Nothing depends on it, but times will not line up. |
 

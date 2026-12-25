@@ -1,0 +1,400 @@
+# Waffle server
+
+`Waffle.Server` runs evaluations for several people and keeps their results. It has a [REST API](../REST_API.md), live
+events and an [MCP endpoint](../MCP_API.md) on one port. The [dashboard](DASHBOARD.md) is a separate web page that uses
+the REST API.
+
+The easiest way to run both is the Docker stack, which [DOCKER.md](DOCKER.md) describes. Read on to run the server
+without Docker, or to look up a setting. Before other people can reach the server, read [SECURITY.md](SECURITY.md).
+
+## Contents
+
+1. [Install and start](#install-and-start)
+2. [Run it as a service](#run-it-as-a-service)
+3. [Change settings](#change-settings)
+4. [Database](#database)
+5. [Stored content](#stored-content)
+6. [Retention](#retention)
+7. [Runs and restarts](#runs-and-restarts)
+8. [Back up and restore](#back-up-and-restore)
+9. [Upgrade](#upgrade)
+10. [Master key](#master-key)
+11. [Health and metrics](#health-and-metrics)
+12. [Limits](#limits)
+13. [All settings](#all-settings)
+
+## Install and start
+
+You need the .NET 10 SDK and a checkout of this repository. There is no package of the server to download yet. In the
+root of the repository:
+
+```sh
+dotnet publish src/Waffle.Server -c Release -o waffle-server
+mkdir waffle && cd waffle
+dotnet ../waffle-server/Waffle.Server.dll
+```
+
+The computer that runs the published files needs only the .NET 10 runtime. The server prints where it listens:
+
+```text
+Waffle server 0.2.0 is listening on http://127.0.0.1:8840
+```
+
+It creates its database and a folder for content in `data` under the current folder, which is why the example starts it
+in a folder of its own. At the first start it also creates the user `admin@waffle` with the password `password`. Sign in
+and ask who you are:
+
+```sh
+curl -s http://127.0.0.1:8840/api/v1/auth/login -H 'content-type: application/json' \
+  -d '{"email":"admin@waffle","password":"password"}'
+```
+
+The answer has a `token` for the header `authorization: Bearer <token>`. [REST_API.md](../REST_API.md) continues from
+there to a first run.
+
+The server does not serve the dashboard. [DASHBOARD.md](DASHBOARD.md) tells how to start it for development and how to
+put its files behind a web server.
+
+To stop the server, press Ctrl+C or send it SIGTERM.
+
+## Run it as a service
+
+The exit code tells a supervisor what to do:
+
+| Code | Meaning |
+|---|---|
+| 0 | The server was asked to stop. |
+| 1 | It did not start. The reason is on standard error. |
+| 75 | Somebody asked for a restart, in the dashboard or with `POST /api/v1/server/restart`. The supervisor has to start it again. |
+
+Without a supervisor, a restart request only stops the server. For systemd, this unit starts it again after 75 and after
+a crash:
+
+```ini
+[Service]
+User=waffle
+WorkingDirectory=/var/lib/waffle
+Environment=WAFFLE_SETTINGS=/var/lib/waffle/waffle.json
+EnvironmentFile=/etc/waffle/secrets.env
+ExecStart=/usr/bin/dotnet /opt/waffle-server/Waffle.Server.dll
+Restart=on-failure
+UMask=0077
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`secrets.env` holds the line `WAFFLE_SECURITY_MASTER_KEY=<your key>` and must be readable by root only. `UMask=0077`
+matters: the server creates its database with the default permissions of its process, so otherwise other users of the
+computer could read it.
+
+## Change settings
+
+A setting can come from three places. The first one that has it wins:
+
+1. An environment variable, such as `WAFFLE_REST_PORT` for `rest.port`.
+2. The settings file. `--settings <file>` names it, then `WAFFLE_SETTINGS`, and the default is `waffle.json` in the
+   current folder. It does not have to exist.
+3. The default in the [table below](#all-settings).
+
+The file groups settings by the first part of their names:
+
+```json
+{
+  "rest": { "port": 9000 },
+  "runs": { "maxActive": 6, "maxActivePerTenant": 3 }
+}
+```
+
+An unknown name or a value out of range in the file stops the start with a message, so a typing mistake does not go
+unnoticed.
+
+A system administrator can also change settings on the Settings page of the dashboard or through the API. Values are
+text there:
+
+```sh
+curl -s -X PUT http://127.0.0.1:8840/api/v1/settings \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"values":{"runs.maxActive":"6"}}'
+```
+
+The server writes the change to the settings file and makes the file readable by its owner only. Settings marked "at
+once" in the table apply immediately. The others wait for a restart, and the answer says so in `restartRequired`. A
+setting that comes from an environment variable cannot be changed this way: the answer is `settingOverridden` with the
+name of the variable.
+
+## Database
+
+SQLite is the default and needs no setup. The database is one file, `data/waffle.db`, with two companions that end in
+`-wal` and `-shm` while the server runs.
+
+For PostgreSQL, create a user and an empty database, and then tell the server:
+
+```sh
+export WAFFLE_DATABASE_TYPE=postgresql
+export WAFFLE_DATABASE_HOSTNAME=db.example.com
+export WAFFLE_DATABASE_NAME=waffle
+export WAFFLE_DATABASE_USERNAME=waffle
+export WAFFLE_DATABASE_PASSWORD='<password>'
+export WAFFLE_DATABASE_REQUIRE_ENCRYPTION=true
+```
+
+The user must own the database, because the server creates its tables. PostgreSQL 16 and 17 are tested. Without
+`database.requireEncryption` the connection uses TLS when PostgreSQL offers it and goes on without when it does not.
+
+Let only one server use a database. Nothing stops a second one, and both would then work on the same runs. Nothing moves
+data from SQLite to PostgreSQL. You can export the reports of single runs and import them into the new server.
+
+## Stored content
+
+Prompts, answers, tool output, reports and exports are compressed files in `content.directory`, by default
+`data/content`. The database refers to them by hash, and the same text is stored once for each tenant. They are not
+encrypted.
+
+The detailed records of a run need far more space in the database than the content does. As a measure, a run of 6,365
+trials with short answers took 121 MB in SQLite and 2.7 MB of content. Real prompts and answers take more content. To
+store less, choose the telemetry level `standard` or `summary` for a run, or set `runs.telemetryLevel` as the upper
+limit for all runs.
+
+When the content passes `content.warnPercent` of `content.limitBytes`, the server logs a warning and the dashboard shows
+one. At the limit, runs go on, but new ones capture at the level `standard`. The limit does not cover the database.
+
+## Retention
+
+A job deletes old data every `retention.sweepMinutes`:
+
+| Data | Kept for | What stays |
+|---|---|---|
+| Captured content, and the journal of an unfinished run | `retention.contentDays`, 30 | Sizes and hashes of the texts |
+| Detailed telemetry rows | `retention.telemetryDays`, 180 | Scores and the report |
+| Request history | `retention.requestHistoryDays`, 30 | |
+| Audit events | `retention.auditDays`, 365 | |
+| Finished jobs and exported files | `retention.jobDays`, 30 | |
+
+Pin a run to keep its content. A run that has lost its journal cannot be resumed, so continue a paused run in time. With
+`retention.pausedRunDays`, runs that stay paused for that long are cancelled. The default, 0, never does that.
+
+## Runs and restarts
+
+The server writes every finished trial to a journal. When it stops or crashes, a run in progress goes back to the queue
+at the next start and continues with the trials that are missing. The trials that were under way at that moment are sent
+to the model again. A run that was being paused is paused, and one that was being cancelled is cancelled.
+
+Runs on a [runner](RUNNER.md) go on while the server is away. The runner connects again and delivers what it has.
+
+## Back up and restore
+
+Save three things: the database, the content folder and the settings file. Keep the master key too, in another place
+than the backup, because whoever has both can read the stored API keys.
+
+### SQLite
+
+Stop the server, so that the companion files are merged into the database, and copy everything:
+
+```sh
+tar czf waffle-backup.tar.gz waffle.json data
+```
+
+To restore, unpack the archive into an empty folder and start the server there with the same master key. Leave out
+`waffle.json` if you do not have one.
+
+A copy of `waffle.db` alone from a running server can be damaged or old. If you cannot stop it, let SQLite make the
+copy. Save the content afterwards, so that it has every file the database refers to:
+
+```sh
+sqlite3 data/waffle.db ".backup 'waffle-copy.db'"
+cp -R data/content waffle-content
+```
+
+### PostgreSQL
+
+```sh
+pg_dump -h db.example.com -U waffle -Fc -f waffle.dump waffle
+```
+
+Restore into an empty database, and put the content folder and the settings file back beside it:
+
+```sh
+pg_restore -h db.example.com -U waffle --no-owner -d waffle waffle.dump
+```
+
+After a restore, test one subject on its page. A failure with "cannot be decrypted with the current master key" means
+that the server runs with another key than the one it had at the time of the backup.
+
+## Upgrade
+
+1. Make a backup.
+2. Stop the server.
+3. Get the new version, publish it into an empty folder and start it.
+
+The server brings the database up to date when it starts. There is no way back: an older server refuses a database that
+a newer one has changed, so restore the backup if you need the old version. Runs that were in progress continue.
+
+## Master key
+
+The master key encrypts the API keys that people store in Waffle. Set your own before you store any:
+
+```sh
+export WAFFLE_SECURITY_MASTER_KEY="$(openssl rand -hex 32)"
+```
+
+Any text of 32 to 1,024 characters works. Without one, the server uses a development key that is part of the source
+code, and then it refuses to listen on anything but this computer. If the key is lost, the server still starts, but
+every stored API key has to be entered again.
+
+To replace the key:
+
+1. Set `security.previousMasterKey` to the old key and `security.masterKey` to the new one, and restart. Both can come
+   from the environment, as `WAFFLE_SECURITY_PREVIOUS_MASTER_KEY` and `WAFFLE_SECURITY_MASTER_KEY`. Secrets that were
+   encrypted with the old key can still be read, and new ones use the new key.
+2. Store every secret again, on the Secrets page or with `PUT /api/v1/secrets/{id}` and its `value`. The server does not
+   encrypt existing secrets again by itself, and it does not list which are still to do. Database backups from before
+   still need the old key.
+3. Remove `security.previousMasterKey` and restart. A subject whose secret was missed now fails its test. Store that
+   secret again.
+
+When you move from the development key to your own, leave out the previous key: the server can always read secrets that
+were stored with the development key. Store them again all the same, because everybody knows that key.
+
+## Health and metrics
+
+| Address | Answer |
+|---|---|
+| `/health` | 200 while the process works. It does not ask the database. Use it to decide whether to restart. |
+| `/ready` | 200 when the server can work, 503 when the database is away or the server is stopping. Use it to decide whether to send requests. |
+| `/metrics` | Numbers for Prometheus. |
+
+None of them needs a sign-in. `GET /api/v1/server/info` tells a signed-in user the version, the database type, active
+runs and the size of the content. [OBSERVABILITY.md](OBSERVABILITY.md) explains the metrics, and how to send traces and
+logs to a collector.
+
+The log goes to the console. `logging.filename` writes it to a file with one file for each day, and `logging.syslogHost`
+sends it to a syslog server. Times in it are UTC. An answer with an error has a `requestId`, which is also in the log
+line about it.
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Runs at the same time | `runs.maxActive`, and `runs.maxActivePerTenant` for each tenant. The rest wait in a queue. |
+| Requests to models | `runs.maxModelRequests` over all runs and `runs.maxModelRequestsPerHost` for one host. |
+| Tokens, cost and time of a run | Set for each run, or in its [run profile](RUN_PROFILES.md). There is none by default. |
+| Size of a request | `rest.maxBodyBytes`, and `rest.maxUploadBytes` for imports, suites and packs. |
+| Records in one page | 1,000 |
+| Sign-ins | `security.loginMaxFailures` for one account and `security.loginMaxPerMinute` for one address. |
+
+The server's own executor sends requests to model endpoints. It does not start agent programs, commands or task packs.
+For those, connect a [runner](RUNNER.md).
+
+## All settings
+
+"Limits" are the smallest and largest value, or the values that are allowed. The environment variable is `WAFFLE_` and
+the name with an underscore before each capital letter, in capitals: `rest.maxBodyBytes` is
+`WAFFLE_REST_MAX_BODY_BYTES`. Lists are separated by commas.
+
+The table is written from `SettingsCatalog`. After a change there, run
+`WAFFLE_UPDATE_SETTINGS_DOC=1 dotnet run --project src/Test.Automated -f net10.0 -- --suite ServerSettingsDocument`.
+
+<!-- settings:begin -->
+
+### Settings of `rest`
+
+| Setting | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|
+| `rest.hostname` | `127.0.0.1` | text | after a restart | Address to listen on. `0.0.0.0` listens on every address, which needs your own `security.masterKey`. |
+| `rest.port` | `8840` | 0 to 65,535 | after a restart | Port. 0 picks a free port. |
+| `rest.maxBodyBytes` | `4194304` | 1,024 to 1,073,741,824 | at once | Largest JSON request body in bytes. |
+| `rest.maxUploadBytes` | `268435456` | 1,024 to 2,147,483,648 | after a restart | Largest upload in bytes, for imports, suites and packs. |
+| `rest.corsOrigins` | `http://127.0.0.1:8841, http://localhost:8841` | list | at once | Origins whose pages may call the API. `*` allows every origin. |
+| `rest.trustedProxies` | empty | list | at once | Addresses of proxies whose `X-Forwarded-For` header is believed. |
+
+### Settings of `database`
+
+| Setting | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|
+| `database.type` | `sqlite` | `sqlite`, `postgresql` | after a restart | `sqlite` or `postgresql`. |
+| `database.filename` | `data/waffle.db` | text | after a restart | SQLite file. |
+| `database.hostname` | `localhost` | text | after a restart | PostgreSQL host. |
+| `database.port` | `5432` | 1 to 65,535 | after a restart | PostgreSQL port. |
+| `database.name` | `waffle` | text | after a restart | PostgreSQL database. |
+| `database.username` | empty | text | after a restart | PostgreSQL user. |
+| `database.password` | empty | text | after a restart | PostgreSQL password. Secret: the API never returns it. |
+| `database.requireEncryption` | `false` | `true`, `false` | after a restart | Whether PostgreSQL must use TLS. |
+| `database.maxConnections` | `50` | 5 to 1,000 | after a restart | Largest number of PostgreSQL connections. |
+
+### Settings of `security`
+
+| Setting | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|
+| `security.masterKey` | empty | text | after a restart | Key that encrypts stored secrets, 32 to 1,024 characters. Empty uses the development key, which works only on this computer. Secret: the API never returns it. |
+| `security.previousMasterKey` | empty | text | after a restart | Former master key, so that secrets encrypted with it can still be read. Secret: the API never returns it. |
+| `security.passwordIterations` | `600000` | 100,000 to 10,000,000 | at once | PBKDF2 iterations of new password hashes. |
+| `security.sessionHours` | `24` | 1 to 720 | at once | Lifetime of a session in hours. |
+| `security.loginMaxFailures` | `10` | 1 to 1,000 | at once | Failed sign-ins of one account before it has to wait. |
+| `security.loginLockoutMinutes` | `15` | 1 to 1,440 | at once | Minutes an account waits, and the time over which failures count. |
+| `security.loginMaxPerMinute` | `60` | 1 to 100,000 | at once | Sign-in attempts from one address in a minute. |
+| `security.allowedEndpointHosts` | empty | list | at once | Hosts that subjects may use. Empty allows every host except link-local and metadata addresses. `*.example.com` allows subdomains. |
+
+### Settings of `runs`
+
+| Setting | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|
+| `runs.serverExecutor` | `true` | `true`, `false` | at once | Whether the server itself runs evaluations. When false, only runners do. |
+| `runs.maxActive` | `4` | 1 to 1,000 | at once | Runs in progress at the same time. |
+| `runs.maxActivePerTenant` | `2` | 1 to 1,000 | at once | Runs in progress at the same time for one tenant. |
+| `runs.maxModelRequests` | `16` | 1 to 10,000 | at once | Model requests in flight over all runs. |
+| `runs.maxModelRequestsPerHost` | `4` | 1 to 10,000 | at once | Model requests in flight to one host. |
+| `runs.telemetryLevel` | `full` | `summary`, `standard`, `full` | at once | Highest telemetry level a run may ask for, and the level of runs that name none. A request above it is refused. |
+
+### Settings of `content`
+
+| Setting | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|
+| `content.directory` | `data/content` | text | after a restart | Folder for captured content, reports and exports. |
+| `content.limitBytes` | `21474836480` | 1,048,576 to 1,125,899,906,842,624 | at once | Storage limit in bytes. At the limit, new runs capture at `standard`. |
+| `content.warnPercent` | `80` | 1 to 100 | at once | Share of the limit at which the server warns, in percent. |
+
+### Settings of `retention`
+
+| Setting | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|
+| `retention.contentDays` | `30` | 1 to 3,650 | at once | Days to keep captured content of runs that are not pinned, with the journal that an unfinished run is continued from. |
+| `retention.telemetryDays` | `180` | 1 to 3,650 | at once | Days to keep detailed telemetry rows. Scores are kept. |
+| `retention.requestHistoryDays` | `30` | 1 to 3,650 | at once | Days to keep request history. |
+| `retention.auditDays` | `365` | 1 to 3,650 | at once | Days to keep audit events. |
+| `retention.jobDays` | `30` | 1 to 3,650 | at once | Days to keep finished jobs and exported files. |
+| `retention.pausedRunDays` | `0` | 0 to 3,650 | at once | Days after which a run that is still paused is cancelled, so that its journal can be deleted. 0 never cancels one. |
+| `retention.sweepMinutes` | `60` | 1 to 1,440 | at once | Minutes between clean-ups. |
+
+### Settings of `requestHistory`
+
+| Setting | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|
+| `requestHistory.enabled` | `true` | `true`, `false` | at once | Whether requests to this server are recorded. |
+| `requestHistory.maxBodyBytes` | `65536` | 0 to 1,048,576 | at once | Largest part of a body to record in bytes. 0 records no bodies. |
+
+### Settings of `logging`
+
+| Setting | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|
+| `logging.level` | `info` | `debug`, `info`, `warn`, `error` | at once | Lowest severity to log: `debug`, `info`, `warn` or `error`. |
+| `logging.console` | `true` | `true`, `false` | after a restart | Whether to log to the console. |
+| `logging.filename` | empty | text | after a restart | Log file. Empty writes no file. A date is added to the name. |
+| `logging.syslogHost` | empty | text | after a restart | Syslog server. Empty sends nothing. |
+| `logging.syslogPort` | `514` | 1 to 65,535 | after a restart | Syslog port. |
+| `logging.retentionDays` | `30` | 1 to 3,650 | after a restart | Days to keep log files. |
+
+### Settings of `metrics`
+
+| Setting | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|
+| `metrics.enabled` | `true` | `true`, `false` | at once | Whether `/metrics` answers. |
+| `metrics.otlpEndpoint` | empty | text | after a restart | OTLP endpoint of a collector, such as `http://127.0.0.1:4317`. Empty sends nothing. |
+| `metrics.otlpProtocol` | `grpc` | `grpc`, `http` | after a restart | `grpc`, usually on port 4317, or `http`, usually on port 4318. |
+| `metrics.otlpMetrics` | `true` | `true`, `false` | after a restart | Whether metrics go to the OTLP endpoint. Turn it off when Prometheus reads `/metrics`. |
+| `metrics.otlpTraces` | `true` | `true`, `false` | after a restart | Whether traces go to the OTLP endpoint. |
+| `metrics.otlpLogs` | `true` | `true`, `false` | after a restart | Whether log lines go to the OTLP endpoint. |
+| `metrics.sampleSeconds` | `15` | 1 to 3,600 | at once | Seconds between two counts of runs, jobs, runners and storage for the metrics. |
+
+<!-- settings:end -->

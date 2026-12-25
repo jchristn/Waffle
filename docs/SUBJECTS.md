@@ -43,7 +43,8 @@ server, use `127.0.0.1` rather than `localhost`.
 
 Behavior common to the three providers:
 
-- Responses are not streamed.
+- Responses are streamed only when asked for: `--streaming on` requires it, and `--streaming auto` goes on without when the
+  endpoint refuses. The default is `off`.
 - The model name the endpoint reports (`servedModel`) is recorded next to the requested name, because a gateway can
   route a request to a different model. `waffle check` prints both.
 - Tool definitions are sent for tool cases (native tool calling) unless `--tools off` is given. The tools are simulated

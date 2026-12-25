@@ -12,7 +12,9 @@ namespace Test.Shared.Server
     using Test.Shared.Server.Support;
     using Test.Shared.Telemetry;
     using Touchstone.Core;
+    using Waffle.Server.Core;
     using Waffle.Server.Core.Content;
+    using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Endpoints;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Events;
@@ -44,7 +46,8 @@ namespace Test.Shared.Server
                 ServerSuites.Case(_Suite, "Router", "The router prefers what can start now and gives reasons", RouterAsync),
                 ServerSuites.Case(_Suite, "PausingLimiter", "A run is held back by a pause with a lease for each request and with one for the whole run", ct => HostTelemetryTests.PausedRunAsync((gate, shared) => new PausingLimiter(gate, shared), ct)),
                 ServerSuites.Case(_Suite, "Outcome", "An outcome must be an end or a pause, with a report when results are claimed", Outcome),
-                ServerSuites.Case(_Suite, "PackRows", "Results of packs become rows that count trials from 1, with bounded texts", Rows)
+                ServerSuites.Case(_Suite, "PackRows", "Results of packs become rows that count trials from 1, with bounded texts", Rows),
+                ServerSuites.Case(_Suite, "PrivateFiles", "The database and content can be read by the account of the server only", PrivateFilesAsync)
             });
         }
 
@@ -187,6 +190,31 @@ namespace Test.Shared.Server
             run.CaptureContent = false;
             CoreAssert.True(Waffle.Server.Core.Results.PackRows.From(run, packs).All(r => r.Reason == null && r.PackId == null), "without content and without known packs");
             return Task.CompletedTask;
+        }
+
+        private static async Task PrivateFilesAsync(CancellationToken ct)
+        {
+            if (OperatingSystem.IsWindows()) return;
+            const UnixFileMode others = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+            string folder = Directory.CreateTempSubdirectory("waffle-private-").FullName;
+            try
+            {
+                string data = Path.Combine(folder, "a", "data");
+                IDatabase database = DatabaseFactory.Sqlite(Path.Combine(data, "waffle.db"));
+                await using (database.ConfigureAwait(false))
+                {
+                    await database.InitializeAsync(ct).ConfigureAwait(false);
+                    ContentStore store = new ContentStore(Path.Combine(data, "content"));
+                    await store.WriteAsync("ten_a", "secret", ct).ConfigureAwait(false);
+                    CoreAssert.True(Directory.GetFiles(data, "waffle.db*").Length > 1, "the write-ahead log is there too");
+                    foreach (string path in Directory.GetFileSystemEntries(Path.Combine(folder, "a"), "*", SearchOption.AllDirectories)) CoreAssert.True((File.GetUnixFileMode(path) & others) == 0, path + " has the mode " + File.GetUnixFileMode(path));
+                }
+                CoreAssert.Throws<IOException>(() => PrivateFiles.CreateFile(Path.Combine(data, "waffle.db")), "an existing file is never replaced");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
         }
     }
 }

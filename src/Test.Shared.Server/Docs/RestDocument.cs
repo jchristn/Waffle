@@ -65,7 +65,7 @@ namespace Test.Shared.Server.Docs
             ArgumentNullException.ThrowIfNull(examples);
             StringBuilder ret = new StringBuilder(_Intro.Replace("\r\n", "\n", StringComparison.Ordinal));
             foreach (string area in RouteTable.All.Select(r => r.Area).Distinct()) ret.Append("  - [" + area + "](#" + area.ToLowerInvariant() + ")\n");
-            ret.Append("- [Events](#events)\n\n" + _QuickStart.Replace("\r\n", "\n", StringComparison.Ordinal) + "\n" + _Contract.Conventions + "\n\n## Routes\n\nEach section names the role a caller needs, the parameters and the errors beside the [common ones](#errors). Request and response examples come from a real server. Lists in them are cut to the first record and long texts end in `...`. Every field of a record is described in [" + _Contracts + "](" + _Contracts + ").\n");
+            ret.Append("- [Events](#events)\n\n" + _QuickStart.Replace("\r\n", "\n", StringComparison.Ordinal) + "\n" + Relink(_Contract.Conventions) + "\n\n## Routes\n\nEach section names the role a caller needs, the parameters and the errors beside the [common ones](#errors). Request and response examples come from a real server. Lists in them are cut to the first record and long texts end in `...`. Every field of a record is described in [" + _Contracts + "](" + _Contracts + ").\n");
             foreach (IGrouping<string, ApiRoute> area in RouteTable.All.GroupBy(r => r.Area))
             {
                 ret.Append("\n### " + area.Key + "\n\n" + _Areas[area.Key] + "\n");
@@ -75,7 +75,13 @@ namespace Test.Shared.Server.Docs
                     Section(ret, route, body, examples);
                 }
             }
-            return ret.Append('\n').Append(_Contract.Events).Append('\n').ToString();
+            return ret.Append('\n').Append(Relink(_Contract.Events)).Append('\n').ToString();
+        }
+
+        // The contract is in docs/contracts, and this document is in the root.
+        private static string Relink(string markdown)
+        {
+            return markdown.Replace("](../", "](docs/", StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -108,7 +114,7 @@ namespace Test.Shared.Server.Docs
             ArgumentNullException.ThrowIfNull(route);
             StringBuilder ret = new StringBuilder();
             string? description = _Contract.Route(ApiStep.Key(route)) ?? (IsBodyForm(route) ? route.Description : throw new InvalidOperationException("The contract document has no route " + ApiStep.Key(route) + "."));
-            ret.Append(description + "\n\nRole: " + (route.Role == null ? "none, no sign-in needed" : "`" + ServerJson.EnumText(route.Role.Value) + "`") + ".\n");
+            ret.Append((link ? Relink(description) : description) + "\n\nRole: " + (route.Role == null ? "none, no sign-in needed" : "`" + ServerJson.EnumText(route.Role.Value) + "`") + ".\n");
             List<string[]> query = _Queries.GetValueOrDefault(ApiStep.Key(route)) ?? new List<string[]>();
             Type? filter = route.QueryType ?? (IsBodyForm(route) ? route.BodyType : null);
             if (filter != null)
