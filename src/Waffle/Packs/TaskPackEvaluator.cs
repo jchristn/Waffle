@@ -1,6 +1,7 @@
 namespace Waffle.Packs
 {
     using System;
+    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Linq;
@@ -18,6 +19,8 @@ namespace Waffle.Packs
     /// </summary>
     public class TaskPackEvaluator
     {
+        private readonly ConcurrentDictionary<string, IPackVerdictReader> _VerdictReaders = new ConcurrentDictionary<string, IPackVerdictReader>(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, IPackOutputSchema> _OutputSchemas = new ConcurrentDictionary<string, IPackOutputSchema>(StringComparer.Ordinal);
         private int _ProbeTimeoutSeconds = 60;
         private int _ValidationConcurrency = 4;
 
@@ -50,6 +53,48 @@ namespace Waffle.Packs
         {
             get { return _ValidationConcurrency; }
             set { _ValidationConcurrency = Guard.Range((int?)value, 1, 64)!.Value; }
+        }
+
+        /// <summary>
+        /// Register a reader for packs that name it in grader.verdictReader. A task whose reader is not registered is
+        /// couldNotRun, before a subject works on it.
+        /// </summary>
+        /// <param name="name">Name: a letter, then up to 63 letters, digits, dashes and underscores. Case matters.</param>
+        /// <param name="reader">Reader. Not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        /// <exception cref="ArgumentException">The name is not valid or already registered.</exception>
+        public void RegisterVerdictReader(string name, IPackVerdictReader reader)
+        {
+            Register(_VerdictReaders, name, reader);
+        }
+
+        /// <summary>
+        /// Register an output schema for packs that name it in grader.outputSchemaName. A task whose schema is not registered
+        /// is couldNotRun, before a subject works on it.
+        /// </summary>
+        /// <param name="name">Name: a letter, then up to 63 letters, digits, dashes and underscores. Case matters.</param>
+        /// <param name="schema">Schema, such as a <see cref="JsonPackOutputSchema"/>. Not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        /// <exception cref="ArgumentException">The name is not valid or already registered.</exception>
+        public void RegisterOutputSchema(string name, IPackOutputSchema schema)
+        {
+            Register(_OutputSchemas, name, schema);
+        }
+
+        private static void Register<T>(ConcurrentDictionary<string, T> known, string name, T value) where T : class
+        {
+            Guard.NotBlank(name, nameof(name));
+            ArgumentNullException.ThrowIfNull(value);
+            if (!PackManifestValidator.IsName(name)) throw new ArgumentException("'" + name + "' must be a word of letters, digits, dashes and underscores.", nameof(name));
+            if (!known.TryAdd(name, value)) throw new ArgumentException("'" + name + "' is already registered.", nameof(name));
+        }
+
+        private string? Unregistered(PackTask task)
+        {
+            PackGrader g = task.Grader;
+            if (g.Type == PackGraderTypeEnum.SeededSet && g.VerdictReader != null && !_VerdictReaders.ContainsKey(g.VerdictReader)) return "the verdict reader '" + g.VerdictReader + "' is not registered here";
+            if (g.Type == PackGraderTypeEnum.Rubric && g.OutputSchemaName != null && !_OutputSchemas.ContainsKey(g.OutputSchemaName)) return "the output schema '" + g.OutputSchemaName + "' is not registered here";
+            return null;
         }
 
         /// <summary>
@@ -127,7 +172,8 @@ namespace Waffle.Packs
                 System = task.System,
                 Prompt = TaskPrompt.Build(pack, task),
                 Labels = new Dictionary<string, string>(task.Labels, StringComparer.Ordinal),
-                TimeoutSeconds = task.TimeoutSeconds
+                TimeoutSeconds = task.TimeoutSeconds,
+                Problem = Unregistered(task)
             };
             try
             {
@@ -137,7 +183,7 @@ namespace Waffle.Packs
                 Dictionary<string, string> missing = await PackCommandRunner.ProbeAsync(pack, pack.ToolsFor(task), workspace, ProbeTimeoutSeconds, token).ConfigureAwait(false);
                 ret.ToolchainChecked = true;
                 ret.MissingTools = missing.Keys.ToList();
-                ret.Problem = MissingText(missing, workspace);
+                ret.Problem ??= MissingText(missing, workspace);
             }
             catch (WorkspaceUnavailableException ex)
             {
@@ -201,6 +247,14 @@ namespace Waffle.Packs
                 Grader = task.Grader.Type,
                 Output = PackOutput.Tail(output, 65536)
             };
+            string? unregistered = Unregistered(task);
+            if (unregistered != null)
+            {
+                result.Outcome = TaskOutcomeEnum.CouldNotRun;
+                result.Reason = unregistered;
+                result.Summary = "the host lacks a part of the grader";
+                return result;
+            }
             WorkspaceRestorer files = new WorkspaceRestorer(workspace);
             try
             {
@@ -225,10 +279,10 @@ namespace Waffle.Packs
                         await ByteComparisonTaskGrader.GradeAsync(pack, task, workspace, result, token).ConfigureAwait(false);
                         break;
                     case PackGraderTypeEnum.SeededSet:
-                        SeededSetTaskGrader.Grade(task.Grader, pack.Manifest.Verdicts, output, result);
+                        SeededSetTaskGrader.Grade(task.Grader, pack.Manifest.Verdicts, task.Grader.VerdictReader == null ? null : _VerdictReaders[task.Grader.VerdictReader], output, result);
                         break;
                     default:
-                        await RubricTaskGrader.GradeAsync(pack, task, output, Judge, result, token).ConfigureAwait(false);
+                        await RubricTaskGrader.GradeAsync(pack, task, output, task.Grader.OutputSchemaName == null ? null : _OutputSchemas[task.Grader.OutputSchemaName], Judge, result, token).ConfigureAwait(false);
                         break;
                 }
             }

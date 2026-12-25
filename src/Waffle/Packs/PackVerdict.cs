@@ -29,21 +29,37 @@ namespace Waffle.Packs
         }
 
         /// <summary>
-        /// The declared word an answer settles on. Two different verdicts are none: an answer that says both has not decided.
+        /// The values of all verdict lines, each once, in order.
         /// </summary>
-        internal static string? Find(IEnumerable<string> lines, string tag, IReadOnlyList<string> words)
+        internal static List<string> Values(IEnumerable<string> lines, string tag)
         {
             ArgumentNullException.ThrowIfNull(lines);
-            ArgumentNullException.ThrowIfNull(words);
-            HashSet<string> found = new HashSet<string>(StringComparer.Ordinal);
+            List<string> ret = new List<string>();
             foreach (string line in lines)
             {
                 string? value = ValueOf(line, tag);
-                if (value == null) continue;
-                string? word = words.FirstOrDefault(w => Normalize(w) == Normalize(value));
-                if (word != null) found.Add(word);
+                if (!String.IsNullOrEmpty(value) && !ret.Contains(value)) ret.Add(value);
             }
-            return found.Count == 1 ? found.First() : null;
+            return ret;
+        }
+
+        /// <summary>
+        /// The declared word that a value stands for, or null.
+        /// </summary>
+        internal static string? Known(string? value, IReadOnlyList<string> words)
+        {
+            ArgumentNullException.ThrowIfNull(words);
+            return value == null ? null : words.FirstOrDefault(w => Normalize(w) == Normalize(value));
+        }
+
+        /// <summary>
+        /// The declared word an answer settles on. Two different verdicts are none: an answer that says both has not decided.
+        /// </summary>
+        internal static string? Settle(IEnumerable<string> values, IReadOnlyList<string> words)
+        {
+            ArgumentNullException.ThrowIfNull(values);
+            List<string> found = values.Select(v => Known(v, words)).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+            return found.Count == 1 ? found[0] : null;
         }
     }
 }

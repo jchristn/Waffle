@@ -22,7 +22,7 @@ namespace Waffle.Packs
         private static readonly string[] _OptionalHeadings = new string[] { "non-blocking", "nonblocking", "optional", "suggestion", "nitpick", "nits", "improvement", "strength", "resolved", "praise" };
         private static readonly string[] _OptionalItems = new string[] { "(non-blocking)", "non-blocking", "optional", "nit:", "nitpick", "nit " };
 
-        internal static void Grade(PackGrader grader, IReadOnlyList<string> verdicts, string output, TaskResult result)
+        internal static void Grade(PackGrader grader, IReadOnlyList<string> verdicts, IPackVerdictReader? reader, string output, TaskResult result)
         {
             ArgumentNullException.ThrowIfNull(grader);
             ArgumentNullException.ThrowIfNull(verdicts);
@@ -38,8 +38,25 @@ namespace Waffle.Packs
                 return;
             }
 
-            List<string> lines = Prose(output);
-            List<string> findings = Findings(lines, grader.FindingSections, grader.VerdictTag);
+            PackVerdictReading? reading = null;
+            if (reader != null)
+            {
+                try
+                {
+                    reading = reader.Read(output, verdicts) ?? throw new InvalidOperationException("it returned nothing");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // The host's own code. Its mistakes are not the subject's.
+                    result.Outcome = TaskOutcomeEnum.CouldNotRun;
+                    result.Reason = "the verdict reader '" + grader.VerdictReader + "' failed: " + ex.Message;
+                    result.Summary = "the verdict reader failed";
+                    return;
+                }
+            }
+            List<string> lines = Prose(reading?.Findings ?? output);
+            // With a reader of the host's own, a line with the usual tag is prose like any other.
+            List<string> findings = Findings(lines, grader.FindingSections, reader == null ? grader.VerdictTag : null);
             foreach (PackSeededItem item in grader.Seeded)
             {
                 string? hit = findings.FirstOrDefault(f => Mentions(f, item));
@@ -54,12 +71,13 @@ namespace Waffle.Packs
                 if (result.FalsePositives.Count < _KeptFalsePositives) result.FalsePositives.Add(PackOutput.Head(finding, 300));
             }
             result.FindingCount = findings.Count;
-            result.Verdict = PackVerdict.Find(lines, grader.VerdictTag, verdicts);
+            List<string> said = reader == null ? PackVerdict.Values(lines, grader.VerdictTag) : new List<string>();
+            result.Verdict = reader == null ? PackVerdict.Settle(said, verdicts) : PackVerdict.Known(reading?.Verdict, verdicts) ?? reading?.Verdict;
 
             int matched = result.Matched.Count;
             List<string> reasons = new List<string>();
             if (grader.ExpectedVerdicts.Count > 0 && (result.Verdict == null || !grader.ExpectedVerdicts.Any(v => PackVerdict.Normalize(v) == PackVerdict.Normalize(result.Verdict))))
-                reasons.Add("the verdict is " + (result.Verdict ?? "missing") + ", not " + String.Join(" or ", grader.ExpectedVerdicts));
+                reasons.Add("the verdict is " + (result.Verdict ?? (said.Count < 1 ? "missing" : "unclear (" + PackOutput.Head(String.Join(", ", said), 100) + ")")) + ", not " + String.Join(" or ", grader.ExpectedVerdicts));
             if (matched < (grader.MinMatched ?? grader.Seeded.Count)) reasons.Add("found " + matched + " of " + grader.Seeded.Count + " seeded items, missing " + String.Join(", ", result.Missed));
             if (result.FalsePositiveCount > grader.MaxFalsePositives) reasons.Add(result.FalsePositiveCount + " findings match nothing that was seeded, and at most " + grader.MaxFalsePositives + " may");
             result.Score = grader.Seeded.Count > 0 ? (double)matched / grader.Seeded.Count : reasons.Count < 1 ? 1 : 0;
@@ -85,7 +103,7 @@ namespace Waffle.Packs
             return ret;
         }
 
-        internal static List<string> Findings(IReadOnlyList<string> lines, IReadOnlyList<string> sections, string verdictTag)
+        internal static List<string> Findings(IReadOnlyList<string> lines, IReadOnlyList<string> sections, string? verdictTag)
         {
             ArgumentNullException.ThrowIfNull(lines);
             ArgumentNullException.ThrowIfNull(sections);
@@ -98,7 +116,7 @@ namespace Waffle.Packs
             foreach (string line in lines)
             {
                 string t = line.Trim();
-                if (PackVerdict.ValueOf(line, verdictTag) != null)
+                if (verdictTag != null && PackVerdict.ValueOf(line, verdictTag) != null)
                 {
                     Flush(current, ret);
                     continue;

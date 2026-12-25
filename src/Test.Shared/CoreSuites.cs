@@ -63,6 +63,7 @@ namespace Test.Shared
                 PackGraderTests.Suite(),
                 PackRunTests.Suite(),
                 UnavailableTests.Suite(),
+                PackExtensionTests.Suite(),
                 TelemetryCatalogTests.Suite(),
                 TelemetryRecorderTests.Suite(),
                 TelemetryDeliveryTests.Suite(),

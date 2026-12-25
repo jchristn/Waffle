@@ -114,9 +114,12 @@ namespace Test.Shared.Cli
             string root = CliHarness.TempDir();
             Directory.CreateDirectory(Path.Combine(root, "in", "fixture"));
             File.WriteAllText(Path.Combine(root, "in", "fixture", "x"), "x");
-            File.WriteAllText(Path.Combine(root, "in", "other-pack.json"), PackBuilder.Json("{'id':'o','name':'O','version':1,'color':'red','fixture':{'path':'fixture'},'tasks':[{'id':'t','title':'T','prompt':'p','grader':{'type':'command','commands':[{'executable':'x'}]}}]}"));
-            CliRunResult r = await CliAsync(token, "pack", "convert", Path.Combine(root, "in"), Path.Combine(root, "out")).ConfigureAwait(false);
+            File.WriteAllText(Path.Combine(root, "in", "other-pack.json"), PackBuilder.Json("{'id':'o','name':'O','version':1,'color':'red','fixture':{'path':'fixture','defaultBranch':'main'},'tasks':[{'id':'t','title':'T','prompt':'p','grader':{'type':'command','commands':[{'executable':'x'}]}}]}"));
+            CliRunResult r = await CliAsync(token, "pack", "convert", Path.Combine(root, "in"), Path.Combine(root, "out"), "--verdicts", "PASS, FAIL").ConfigureAwait(false);
             CliHarness.ExpectExit(r, ExitCodes.Success);
+            PackAssert.Contains(r.Stdout, "could not be mapped: 1", "the branch is not counted");
+            PackAssert.Contains(r.Stdout, "left out on purpose: $.fixture.defaultBranch", "the branch is listed");
+            Core.CoreAssert.Equal("FAIL,PASS", String.Join(",", (await TaskPackLoader.LoadAsync(Path.Combine(root, "out"), token).ConfigureAwait(false)).Manifest.Verdicts), "verdicts");
             PackAssert.Contains(r.Stdout, "$.color = \"red\"", "unmapped field");
             PackAssert.Contains(r.Stdout, "needs a reference", "to do");
             CliHarness.ExpectExit(await CliAsync(token, "pack", "show", Path.Combine(root, "out")).ConfigureAwait(false), ExitCodes.Success);

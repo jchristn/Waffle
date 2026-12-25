@@ -152,11 +152,11 @@ namespace Waffle.Packs
                     break;
                 case "seededSet":
                     ret.Type = PackGraderTypeEnum.SeededSet;
-                    fields = new string[] { "type", "seeded", "minMatched", "maxFalsePositives", "matchAnywhere", "findingSections", "expectedVerdicts", "verdictTag" };
+                    fields = new string[] { "type", "seeded", "minMatched", "maxFalsePositives", "matchAnywhere", "findingSections", "expectedVerdicts", "verdictTag", "verdictReader" };
                     break;
                 case "rubric":
                     ret.Type = PackGraderTypeEnum.Rubric;
-                    fields = new string[] { "type", "rubric", "outputSchema" };
+                    fields = new string[] { "type", "rubric", "outputSchema", "outputSchemaName" };
                     break;
                 default:
                     if (el.ValueKind != JsonValueKind.Object) Add(path, "must be an object");
@@ -214,10 +214,14 @@ namespace Waffle.Packs
                 ret.FindingSections = Strings(o, path, "findingSections") ?? new List<string>();
                 ret.ExpectedVerdicts = Strings(o, path, "expectedVerdicts") ?? new List<string>();
                 ret.VerdictTag = Text(o, path, "verdictTag", false) ?? "VERDICT";
+                ret.VerdictReader = Text(o, path, "verdictReader", false);
+                if (ret.VerdictReader != null && o.ContainsKey("verdictTag")) Add(path + ".verdictTag", "has no effect with verdictReader; use one of them");
             }
             if (ret.Type == PackGraderTypeEnum.Rubric)
             {
                 ret.Rubric = Text(o, path, "rubric", true);
+                ret.OutputSchemaName = Text(o, path, "outputSchemaName", false);
+                if (ret.OutputSchemaName != null && o.ContainsKey("outputSchema")) Add(path + ".outputSchemaName", "cannot be combined with outputSchema; use one of them");
                 JsonElement schema;
                 if (o.TryGetValue("outputSchema", out schema))
                 {

@@ -506,6 +506,11 @@
                 "minLength": 1,
                 "maxLength": 100000
               },
+              "verdictReader": {
+                "type": "string",
+                "description": "seededSet: name of a verdict reader that the host registers. Not together with verdictTag.",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+              },
               "rubric": {
                 "type": "string",
                 "description": "rubric: file in the pack that the judge applies.",
@@ -515,6 +520,11 @@
               "outputSchema": {
                 "type": "object",
                 "description": "rubric: JSON Schema that JSON in the output must meet before a judge sees it."
+              },
+              "outputSchemaName": {
+                "type": "string",
+                "description": "rubric: name of an output schema that the host registers. Not together with outputSchema.",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
               }
             }
           },

@@ -71,7 +71,7 @@ namespace Waffle.Cli.Commands
                     return await ValidateAsync(env, a, names, token).ConfigureAwait(false);
                 case "convert":
                     if (names.Count != 2) throw new CliUsageException("pack convert needs a pack folder and a target folder.");
-                    return await ConvertAsync(env, names[0], names[1], token).ConfigureAwait(false);
+                    return await ConvertAsync(env, a, names[0], names[1], token).ConfigureAwait(false);
                 case "run":
                     if (names.Count < 1) throw new CliUsageException("pack run needs at least one pack or pack/task.");
                     return await RunAsync(env, a, names, token).ConfigureAwait(false);
@@ -163,12 +163,14 @@ namespace Waffle.Cli.Commands
             return good ? ExitCodes.Success : ExitCodes.Failure;
         }
 
-        private static async Task<int> ConvertAsync(CliEnvironment env, string source, string target, CancellationToken token)
+        private static async Task<int> ConvertAsync(CliEnvironment env, ParsedArguments a, string source, string target, CancellationToken token)
         {
-            PackConversionResult r = await TaskPackConverter.ConvertAsync(env.ResolvePath(source), env.ResolvePath(target), token).ConfigureAwait(false);
+            PackConversionOptions options = new PackConversionOptions { Verdicts = (a.GetString("--verdicts") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList() };
+            PackConversionResult r = await TaskPackConverter.ConvertAsync(env.ResolvePath(source), env.ResolvePath(target), options, token).ConfigureAwait(false);
             await env.Stdout.WriteLineAsync("Wrote " + r.Directory).ConfigureAwait(false);
-            await env.Stdout.WriteLineAsync("Fields that could not be mapped: " + r.Unmapped.Count).ConfigureAwait(false);
-            foreach (PackUnmappedField f in r.Unmapped) await env.Stdout.WriteLineAsync("  " + CliText.Printable(f.Path + " = " + f.Value + "  (" + f.Note + ")")).ConfigureAwait(false);
+            await env.Stdout.WriteLineAsync("Fields that could not be mapped: " + r.Unmapped.Count(f => !f.Ignored)).ConfigureAwait(false);
+            foreach (PackUnmappedField f in r.Unmapped.Where(f => !f.Ignored)) await env.Stdout.WriteLineAsync("  " + CliText.Printable(f.Path + " = " + f.Value + "  (" + f.Note + ")")).ConfigureAwait(false);
+            foreach (PackUnmappedField f in r.Unmapped.Where(f => f.Ignored)) await env.Stdout.WriteLineAsync("  left out on purpose: " + CliText.Printable(f.Path + " = " + f.Value + "  (" + f.Note + ")")).ConfigureAwait(false);
             foreach (PackProblem p in r.Problems) await env.Stdout.WriteLineAsync("  to do: " + CliText.Printable(p.ToString())).ConfigureAwait(false);
             return ExitCodes.Success;
         }

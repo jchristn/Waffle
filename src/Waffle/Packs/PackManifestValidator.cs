@@ -28,6 +28,12 @@ namespace Waffle.Packs
             _Problems = problems;
         }
 
+        internal static bool IsName(string name)
+        {
+            ArgumentNullException.ThrowIfNull(name);
+            return _Word.IsMatch(name);
+        }
+
         internal void Check(TaskPackManifest m)
         {
             ArgumentNullException.ThrowIfNull(m);
@@ -105,7 +111,9 @@ namespace Waffle.Packs
                 if (g.Seeded[i].Id.Length > 0 && !ids.Add(g.Seeded[i].Id)) Add(at + ".id", "'" + g.Seeded[i].Id + "' is used twice");
                 for (int k = 0; k < g.Seeded[i].Keywords.Count; k++) if (String.IsNullOrWhiteSpace(g.Seeded[i].Keywords[k])) Add(at + ".keywords" + Index(k), "must not be empty");
             }
+            if (g.OutputSchemaName != null && !IsName(g.OutputSchemaName)) Add(path + ".outputSchemaName", "must be a word of letters, digits, dashes and underscores");
             if (g.Type != PackGraderTypeEnum.SeededSet) return;
+            if (g.VerdictReader != null && !IsName(g.VerdictReader)) Add(path + ".verdictReader", "must be a word of letters, digits, dashes and underscores");
             if (g.Seeded.Count < 1 && g.ExpectedVerdicts.Count < 1) Add(path, "needs seeded items or expectedVerdicts, or every answer would pass");
             if (g.MinMatched > g.Seeded.Count) Add(path + ".minMatched", "is more than the number of seeded items");
             for (int i = 0; i < g.FindingSections.Count; i++) if (String.IsNullOrWhiteSpace(g.FindingSections[i])) Add(path + ".findingSections" + Index(i), "must not be empty");
