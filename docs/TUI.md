@@ -3,7 +3,7 @@
 `waffle tui`, or `waffle` with no arguments in an interactive terminal, opens a full-screen application for
 evaluating models: register them, run evaluations, watch the runs, read and compare the reports, and look inside
 the test cases. It is a front end and nothing more. Every score it shows comes from the same `Waffle.Eval` library
-calls the command line makes, so a report produced in the TUI is identical to one produced by `waffle eval`.
+calls the command line makes, so a report produced in the TUI is identical to one produced by `waffle run`.
 
 Install the `waffle` command with the script for your platform (`./scripts/macos/install.sh` and so on; see
 [Install](../README.md#install-from-source-with-the-scripts)), then run `waffle` from any folder.
@@ -21,7 +21,7 @@ sidebar on the left lists the routes, the body on the right shows the current sc
 bottom shows the keys that work right now.
 
 ```
- Waffle v0.1.0  ›  Templates                                       2 running, 1 queued   results ./results
+ Waffle v0.2.0  ›  Templates                                       2 running, 1 queued   results ./results
   File  Evaluate  Results  Catalog  View  Help                                                    F10 Menu
 ┌─────── Waffle ───────┐┌──────────── Filter ────────────┐┌──────────────── Case preview ────────────────┐
 │ Dashboard            ││type to filter templates        ││> Seed    1234                                │
@@ -115,7 +115,7 @@ compliance so far, failed checks as they happen, tokens and cost. Leaving the li
 On the list, `x` cancels a run (after a confirmation if it is running), `o` opens its report, `r` reruns it with the
 same seed, Delete removes a finished run from the list and `n` starts a new evaluation. In the live view, `x` cancels
 and, once the run has finished, Enter opens its report. A canceled run still writes its partial report. When a run ends, the JSON and Markdown reports
-are written to the results folder like `waffle eval --results-dir` would write them.
+are written to the results folder like `waffle run --results-dir` would write them.
 
 Each run keeps a journal until it is complete. `u` (or Resume) on a canceled or incomplete run continues it where it
 stopped, as a new entry in the list. A run left over from an earlier session is listed by `waffle resume` and continues
@@ -193,7 +193,7 @@ through, with a table of those reports and the change from each to the next. Ent
 ### Dimensions
 
 A table of the 21 dimensions, plus any dimension a suite folder adds, with the number of sub-dimensions, the number of
-templates, the access their templates need (text, multiTurn, simulatedTools, tools, judge, as `waffle list templates`
+templates, the access their templates need (text, multiTurn, simulatedTools, tools, judge, as `waffle list cases`
 shows it) and whether grading uses the judge. The pane below describes the selected dimension: what it measures, each
 sub-dimension with its templates, and the presets (full, quick, agent, integrity) that include it. Enter opens the
 Templates screen limited to that dimension; Esc comes back.
@@ -338,3 +338,50 @@ characters.
 
 The mouse works where you would expect it to. Click a sidebar entry, a row or a tree node to select it, click a tab to
 switch to it, and use the wheel to scroll lists and text panes.
+
+## Screenshots
+
+These pictures come from two real quick-preset runs against local Ollama models (`gemma3:4b` and
+`qwen3-vl:8b`, `--depth quick`, seed 2026; 2 of the 29 `qwen3-vl:8b` trials errored, above the 5% limit, so its report is marked incomplete).
+These runs were made before depths were sized by case counts, when quick depth gave a few cases per dimension, so
+most results are labeled `Low` confidence and the comparison finds no significant difference: that is the point of
+showing the counts. Every depth now generates at least 40 cases per dimension (see
+[SCORING.md](SCORING.md#case-targets)).
+
+Dashboard: figures, the leaderboard top, recent reports and the weakest dimensions.
+
+![Dashboard screen](../assets/screenshots/home.svg)
+
+Leaderboard: the latest report of each model, ranked, with a heat map of models by dimension.
+
+![Leaderboard screen](../assets/screenshots/leaderboard.svg)
+
+Reports: every report in the results folder, with a filter, sorting, marks and actions.
+
+![Reports screen](../assets/screenshots/reports.svg)
+
+A report: compliance per dimension with its interval and confidence label.
+
+![Report screen](../assets/screenshots/report.svg)
+
+A dimension: sub-dimensions and cases, worst first, with the checks that failed.
+
+![Dimension screen](../assets/screenshots/dimension.svg)
+
+A case: every check with its evidence, plus the conversation, tool calls and diff.
+
+![Case screen](../assets/screenshots/case.svg)
+
+A comparison: paired deltas with intervals. With six reasoning cases, a drop of 0.58 is not yet significant.
+
+![Compare screen](../assets/screenshots/compare.svg)
+
+Templates: the catalog, with a preview of the exact case a run with the same seed would send and whether the
+reference response passes its own checks.
+
+![Templates screen](../assets/screenshots/templates.svg)
+
+The template editor: a new template, checked as you type the way `waffle validate` checks it, with the preview of its
+case. Saving writes only this template into its suite file and can raise the suite version.
+
+![Template editor](../assets/screenshots/editor.svg)

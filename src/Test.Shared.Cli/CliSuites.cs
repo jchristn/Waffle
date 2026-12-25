@@ -2,6 +2,7 @@ namespace Test.Shared
 {
     using System.Collections.Generic;
     using Test.Shared.Cli;
+    using Test.Shared.Docs;
     using Touchstone.Core;
 
     /// <summary>
@@ -31,7 +32,8 @@ namespace Test.Shared
                 SafeFileTests.Suite(),
                 CliTelemetryTests.Suite(),
                 CliRunSettingsTests.Suite(),
-                CliRunnerTests.Suite()
+                CliRunnerTests.Suite(),
+                DocumentTests.Suite()
             };
         }
     }

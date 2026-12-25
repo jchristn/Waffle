@@ -79,7 +79,16 @@ namespace Waffle.Server.Core.Database.Sqlite
         protected override async Task PrepareAsync(CancellationToken token)
         {
             string? directory = Path.GetDirectoryName(_Path);
-            if (!String.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            if (!String.IsNullOrEmpty(directory)) PrivateFiles.CreateFolder(directory);
+            try
+            {
+                // SQLite gives its other files the rights of this one.
+                if (!File.Exists(_Path)) using (PrivateFiles.CreateFile(_Path)) { }
+            }
+            catch (IOException) when (File.Exists(_Path))
+            {
+                // Another server was faster.
+            }
             await ReadAsync(async sql =>
             {
                 await sql.ExecuteAsync("PRAGMA journal_mode = WAL").ConfigureAwait(false);

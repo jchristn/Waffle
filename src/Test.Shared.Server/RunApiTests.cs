@@ -96,6 +96,13 @@ namespace Test.Shared.Server
             CoreAssert.True(plan.Cases > 0 && plan.ApplicableCases <= plan.Cases && plan.Trials == plan.ApplicableCases * 2 && plan.EstimatedRequests >= plan.Trials, "counts: " + plan.Cases + " " + plan.Trials);
             CoreAssert.True(plan.EstimatedCostUsd > 0 && plan.Dimensions.Count == 2 && plan.Dimensions.Sum(d => d.Trials) == plan.Trials, "cost and dimensions");
             CoreAssert.True(plan.Executors.Single().Eligible && plan.Settings.Any(s => s.Name == "trials" && s.Value == "2") && plan.Warnings.Any(w => w.Contains("judge", StringComparison.Ordinal)), "executors, settings and warnings");
+            // A misspelled name would otherwise start every dimension.
+            foreach (string path in new string[] { "/api/v1/runs/plan", "/api/v1/runs" })
+            {
+                ApiReply refused = await host.Admin.PostAsync(path, new { subjectId = subject, dimensions = new string[] { "ambiguity" } }, ct).ConfigureAwait(false);
+                refused.Fails(400, "invalidJson");
+                CoreAssert.True(refused.Text.Contains("dimensions", StringComparison.Ordinal), "the unknown field is named: " + refused.Text);
+            }
             RunPlanResponse all = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
             CoreAssert.True(all.Dimensions.Count > 15, "no selection means everything: " + all.Dimensions.Count);
             string suite = await SampleWorld.IdAsync(host.Admin, "suites", new { name = "plan", files = new object[] { new { path = "a.json", content = SampleWorld.SuiteDocument } } }, ct).ConfigureAwait(false);

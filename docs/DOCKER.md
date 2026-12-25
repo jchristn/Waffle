@@ -81,7 +81,8 @@ Edit `docker/.env`, then run `docker/start.sh` again.
 | `WAFFLE_IMAGE_TAG` | `v0.2.0` | Tag of the images. |
 
 To set the master key yourself, write it into `docker/.env` before the first start. One way to make one is
-`openssl rand -hex 32`. Changing it later makes the stored API keys unreadable.
+`openssl rand -hex 32`. Changing it later makes the stored API keys unreadable, unless you first enter the
+old one as `security.previousMasterKey` on the Settings page. [SERVER.md](SERVER.md#master-key) has all the steps.
 
 All other settings are on the **Settings** page of the dashboard. Most apply at once. The page says when one needs a
 restart, and can restart the server for you: Compose starts it again, and runs that were in progress go on.

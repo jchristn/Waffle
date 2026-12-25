@@ -32,6 +32,9 @@ A run has 13 tabs, each with its own address: `/runs/<id>` for the overview, and
 `/tools`, `/performance`, `/tasks`, `/judge`, `/usage`, `/configuration`, `/environment` and `/raw`. One trial is at
 `/runs/<id>/trials/<trial>`, with the conversation next to its timeline.
 
+A run on a [runner](RUNNER.md) fills these tabs while it is running, like a run on the server. Its scores and the results of
+its tasks come when it ends.
+
 Three roles exist. A viewer reads. A tenant administrator also starts runs and changes records of the tenant. A system
 administrator also manages tenants, server settings and restarts. Pages and buttons that a role cannot use are left out, and
 the server checks the same rules again.

@@ -1,8 +1,11 @@
 namespace Waffle.Server.Core.Requests
 {
+    using System.Text.Json.Serialization;
+
     /// <summary>
     /// Start a run again.
     /// </summary>
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public class RunCloneRequest
     {
         private string? _Name = null;
