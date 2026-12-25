@@ -28,6 +28,7 @@ namespace Waffle.Server.Core.Runners
 
         private const string _LeaseKind = "runnerLease";
         private const string _MessageKind = "runnerMessage";
+        private const string _ClockKind = "runnerClock";
         private const int _MaxText = 2000;
         private readonly IDatabase _Database;
         private readonly EventHub _Events;
@@ -112,7 +113,7 @@ namespace Waffle.Server.Core.Runners
             {
                 if (_Known.TryGetValue(runId, out RunnerLease? known) && known != null && known.Epoch > upTo) return;
                 _Known.Remove(runId);
-                await _Database.ApplyAsync(new WriteBatch().Step(sql => sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0 AND kind IN (@p1, @p2) AND epoch <= @p3", runId, _LeaseKind, _MessageKind, upTo)), token).ConfigureAwait(false);
+                await _Database.ApplyAsync(new WriteBatch().Step(sql => sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0 AND kind IN (@p1, @p2, @p3) AND epoch <= @p4", runId, _LeaseKind, _MessageKind, _ClockKind, upTo)), token).ConfigureAwait(false);
             }
             finally
             {
@@ -149,9 +150,10 @@ namespace Waffle.Server.Core.Runners
         /// </summary>
         /// <param name="runnerId">Runner that sent it.</param>
         /// <param name="message">Message.</param>
+        /// <param name="clockDifference">How far the server's clock is ahead of the runner's. Any value is valid.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Answer: the last message stored without a gap, or a rejection when the lease is not current.</returns>
-        public async Task<RunnerTelemetryAck> StoreAsync(string runnerId, RunnerSequencedMessage message, CancellationToken token = default)
+        public async Task<RunnerTelemetryAck> StoreAsync(string runnerId, RunnerSequencedMessage message, TimeSpan clockDifference, CancellationToken token = default)
         {
             Require.NotBlank(runnerId, nameof(runnerId));
             Require.NotNull(message, nameof(message));
@@ -167,10 +169,13 @@ namespace Waffle.Server.Core.Runners
                 {
                     // Rows are read by creation time. A time made from the number keeps the order, whatever the clock does.
                     RunJournalEntry entry = new RunJournalEntry { CreatedUtc = lease.OpenedUtc.AddMicroseconds(message.Sequence), TenantId = run.TenantId, RunId = run.Id, Epoch = lease.Epoch, Kind = _MessageKind, EntryKey = Number(lease.Epoch) + "-" + message.Sequence.ToString("D12", CultureInfo.InvariantCulture), Document = RunnerProtocol.Serialize(message) };
+                    List<RunJournalEntry> entries = new List<RunJournalEntry> { entry };
+                    // The trace is read after the end, perhaps after a restart, and needs the clocks as they were.
+                    if (message is RunnerRunCompleted) entries.Add(new RunJournalEntry { CreatedUtc = entry.CreatedUtc, TenantId = run.TenantId, RunId = run.Id, Epoch = lease.Epoch, Kind = _ClockKind, EntryKey = Number(lease.Epoch), Document = JsonSerializer.Serialize(clockDifference.Ticks) });
                     List<RunEvent> events = Events(run, lease, message);
                     try
                     {
-                        await _Database.ApplyAsync(new WriteBatch().AddNew(new List<RunJournalEntry> { entry }).AddNew(events), token).ConfigureAwait(false);
+                        await _Database.ApplyAsync(new WriteBatch().AddNew(entries).AddNew(events), token).ConfigureAwait(false);
                     }
                     catch (Errors.ServerException)
                     {
@@ -178,6 +183,7 @@ namespace Waffle.Server.Core.Runners
                         if (await _Database.Runs.ReadAsync(TenantScope.All, run.Id, token).ConfigureAwait(false) == null) return Reject(ret);
                         throw;
                     }
+                    if (message is RunnerRunCompleted) lease.ClockDifference = clockDifference;
                     lease.Apply(message);
                     foreach (RunEvent item in events) _Events.Publish("run.event", run.TenantId, run.Id, item);
                 }
@@ -263,6 +269,7 @@ namespace Waffle.Server.Core.Runners
             RunnerLease? ret = null;
             List<RunnerSequencedMessage> messages = new List<RunnerSequencedMessage>();
             string prefix = "";
+            TimeSpan clock = TimeSpan.Zero;
             await PagesAsync(run.TenantId, run.Id, 200, entry =>
             {
                 if (entry.Kind == _LeaseKind && (ret == null || entry.Epoch > ret.Epoch))
@@ -271,6 +278,7 @@ namespace Waffle.Server.Core.Runners
                     prefix = entry.EntryKey + "-";
                     messages.Clear();
                 }
+                else if (entry.Kind == _ClockKind && ret != null && entry.Epoch == ret.Epoch) clock = TimeSpan.FromTicks(JsonSerializer.Deserialize<long>(entry.Document));
                 else if (entry.Kind == _MessageKind && ret != null && entry.EntryKey.StartsWith(prefix, StringComparison.Ordinal))
                 {
                     RunnerSequencedMessage message = (RunnerSequencedMessage)RunnerProtocol.Deserialize(entry.Document);
@@ -280,6 +288,7 @@ namespace Waffle.Server.Core.Runners
                 }
                 return Task.CompletedTask;
             }, token).ConfigureAwait(false);
+            if (ret != null) ret.ClockDifference = clock;
             foreach (RunnerSequencedMessage message in messages.OrderBy(m => m.Sequence)) ret!.Apply(message);
             return ret;
         }

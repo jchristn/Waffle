@@ -49,6 +49,11 @@ namespace Waffle.Server.Core.Runners
         public DateTime OpenedUtc { get; }
 
         /// <summary>
+        /// How far the server's clock was ahead of the runner's at the end of the run. Default 0. Any value is valid.
+        /// </summary>
+        internal TimeSpan ClockDifference { get; set; } = TimeSpan.Zero;
+
+        /// <summary>
         /// One message is stored at a time.
         /// </summary>
         internal SemaphoreSlim Storing { get; } = new SemaphoreSlim(1, 1);

@@ -156,11 +156,12 @@ namespace Waffle.Server.Core.Runners
             switch (message)
             {
                 case RunnerHeartbeat heartbeat:
+                    session.Measure(heartbeat.SentUtc);
                     await session.Connection.SendAsync(new RunnerHeartbeatAck { Sequence = heartbeat.Sequence, ServerTimeUtc = DateTime.UtcNow }, token).ConfigureAwait(false);
                     await BeatAsync(session, heartbeat, token).ConfigureAwait(false);
                     break;
                 case RunnerSequencedMessage sequenced:
-                    await session.Connection.SendAsync(await Leases.StoreAsync(session.Runner.Id, sequenced, token).ConfigureAwait(false), token).ConfigureAwait(false);
+                    await session.Connection.SendAsync(await Leases.StoreAsync(session.Runner.Id, sequenced, session.ClockDifference ?? TimeSpan.Zero, token).ConfigureAwait(false), token).ConfigureAwait(false);
                     break;
                 case RunnerRunAccepted accepted:
                     (await LeaseAsync(session, accepted.RunId, accepted.LeaseEpoch, token).ConfigureAwait(false))?.Offered();

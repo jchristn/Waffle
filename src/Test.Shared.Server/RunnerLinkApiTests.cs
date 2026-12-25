@@ -51,6 +51,7 @@ namespace Test.Shared.Server
             suite.Add("Lost", "A runner that lost a run gets it as a new lease, also after a pause", LostAsync);
             suite.Add("Report", "Only the report of the last attempt counts, and a missing or damaged one fails the run", ReportAsync);
             suite.Add("Trace", "The trace of the attempts that count is stored, without content when it is not wanted", TraceAsync);
+            suite.Add("Clocks", "Times of a runner with a wrong clock are placed on the server's clock", ClocksAsync);
             suite.Add("Packs", "Packs are offered by the hash runners use, and their results are stored", PacksAsync);
             suite.Add("Revoked", "Revoking a runner tells it, closes its link and fails its run", RevokedAsync);
             return suite.Build();
@@ -438,6 +439,46 @@ namespace Test.Shared.Server
             }
         }
 
+        private static async Task ClocksAsync(ServerHost host, CancellationToken ct)
+        {
+            RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
+            // Three days behind, three days ahead, and a clock that jumps to the end of the calendar during the run.
+            foreach (int hours in new int[] { -72, 72, 0 })
+            {
+                TimeSpan skew = TimeSpan.FromHours(hours);
+                RunnerHandshake hello = RawRunner.Handshake(made.RunnerId);
+                hello.SentUtc = DateTime.UtcNow + skew;
+                using RawRunner link = await RawRunner.OpenAsync(host, made.RunnerId, made.Secret, ct).ConfigureAwait(false);
+                await link.SendAsync(hello, ct).ConfigureAwait(false);
+                await link.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);
+                DateTime before = DateTime.UtcNow;
+                Run run = await CreateAsync(host, made.RunnerId, ct).ConfigureAwait(false);
+                RunnerRunOffer offer = await TakeAsync(link, ct).ConfigureAwait(false);
+                await Task.Delay(400, ct).ConfigureAwait(false);
+                await link.SendAsync(new RunnerHeartbeat { Sequence = 1, SentUtc = DateTime.UtcNow + skew }, ct).ConfigureAwait(false);
+                MemoryTelemetrySink sink = new MemoryTelemetrySink();
+                await TelemetryScript.RunAsync(new TelemetryOptions { Level = TelemetryLevelEnum.Full }, sink, note: "x").ConfigureAwait(false);
+                DateTime now = DateTime.UtcNow;
+                List<RunnerRecord> records = new List<RunnerRecord>();
+                foreach (TelemetryRecord record in sink.Records())
+                {
+                    record.StartUtc = hours == 0 ? new DateTime(9999, 12, 31, 0, 0, 0, DateTimeKind.Utc) : now + skew;
+                    record.OffsetMs = 1;
+                    using JsonDocument document = JsonDocument.Parse(TelemetryJson.ToText(record));
+                    records.Add(new RunnerRecord { Attempt = 2, Sequence = records.Count + 1, Kind = RunnerTelemetrySink.RecordKind, Data = document.RootElement.Clone() });
+                }
+                long sequence = 1;
+                foreach (RunnerRecord[] part in records.Chunk(40)) await DeliverAsync(link, Batch(offer, sequence++, part), ct).ConfigureAwait(false);
+                byte[] report = Encoding.UTF8.GetBytes(JsonReportWriter.Serialize(await TracingExecutor.ReportAsync(true).ConfigureAwait(false)));
+                await DeliverAsync(link, Batch(offer, sequence++, await ReportAsync(() => Task.FromResult(report), 2).ConfigureAwait(false)), ct).ConfigureAwait(false);
+                await DeliverAsync(link, End(offer, sequence, 2), ct).ConfigureAwait(false);
+                await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                double most = (DateTime.UtcNow - before).TotalMilliseconds;
+                List<Turn> turns = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/turns?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Turn>>().Objects;
+                CoreAssert.True(turns.Count == 4 && turns.All(t => t.StartOffsetMs >= 300 && t.StartOffsetMs <= most), hours + " hours: " + String.Join(",", turns.Select(t => t.StartOffsetMs)) + " of " + most);
+            }
+        }
+
         private static async Task PacksAsync(ServerHost host, CancellationToken ct)
         {
             List<object> files = new List<object> { new { path = "waffle-pack.json", content = SampleWorld.PackDocument }, new { path = "t1/task.md", content = "do\r\nit \u00e4" }, new { path = "t1/data.bin", content = Convert.ToBase64String(new byte[] { 0, 1, 255 }), encoding = "base64" } };
@@ -469,7 +510,7 @@ namespace Test.Shared.Server
             CoreAssert.True(offer.Packs.Single().Sha256 == hash && offer.Subject.Command == "agent", "offer");
             PackEvaluation results = new PackEvaluation { PlannedTrials = 1 };
             PackTaskSummary task = new PackTaskSummary { Task = "t1" };
-            task.Trials.Add(new Waffle.Packs.TaskResult { Pack = "p", Task = "t1", Trial = 1, Outcome = TaskOutcomeEnum.Passed, Score = 1, Reason = "good", SubjectMs = 20, GradingMs = 5 });
+            task.Trials.Add(new Waffle.Packs.TaskResult { Pack = "p", Task = "t1", Trial = 0, Outcome = TaskOutcomeEnum.Passed, Score = 1, Reason = "good", SubjectMs = 20, GradingMs = 5 });
             results.Packs.Add(new PackResult { Id = "p", Name = "Pack", ContentHash = "sha256:" + hash, Tasks = new List<PackTaskSummary> { task } });
             using JsonDocument document = JsonDocument.Parse(JsonSerializer.Serialize(results, PackJsonContext.Default.PackEvaluation));
             await DeliverAsync(link, Batch(offer, 1, new RunnerRecord { Attempt = 1, Sequence = 1, Kind = "packs", Data = document.RootElement.Clone() }), ct).ConfigureAwait(false);

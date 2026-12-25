@@ -18,6 +18,7 @@ namespace Waffle.Server.Core.Runs
     public sealed class ServerTelemetrySink : ITelemetrySink
     {
         private readonly RunExecution _Execution;
+        private readonly bool _IsContinued;
         private readonly bool _CompleteBefore;
         private readonly long _DroppedBefore;
         private readonly Dictionary<string, TelemetryTrial> _Trials = new Dictionary<string, TelemetryTrial>();
@@ -37,9 +38,11 @@ namespace Waffle.Server.Core.Runs
         /// Create.
         /// </summary>
         /// <param name="execution">Execution whose records are stored.</param>
-        public ServerTelemetrySink(RunExecution execution)
+        /// <param name="continued">Whether the records continue what an earlier attempt stored, although the execution is the first. Default false.</param>
+        public ServerTelemetrySink(RunExecution execution, bool continued = false)
         {
             _Execution = Require.NotNull(execution, nameof(execution));
+            _IsContinued = continued || execution.Run.Epoch > 1;
             _CompleteBefore = execution.Run.TelemetryComplete;
             _DroppedBefore = execution.Run.DroppedRecords;
         }
@@ -61,7 +64,7 @@ namespace Waffle.Server.Core.Runs
                 _Ended.Clear();
             }
             PayloadBatch payloads = _Execution.NewPayloads();
-            TelemetryRows rows = new TelemetryRows(_Execution.Run, payloads, _Trials, _Cases);
+            TelemetryRows rows = new TelemetryRows(_Execution.Run, payloads, _Trials, _Cases, _IsContinued);
             foreach (TelemetryRecord record in records) await rows.AddAsync(record, token).ConfigureAwait(false);
             WriteBatch batch = new WriteBatch();
             rows.AddTo(batch);

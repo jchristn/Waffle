@@ -3,12 +3,14 @@ namespace Test.Shared.Server
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.IO;
     using System.Linq;
     using System.Net;
     using System.Net.Sockets;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
+    using Test.Shared.Packs;
     using Test.Shared.Runner;
     using Test.Shared.Server.Support;
     using Touchstone.Core;
@@ -37,6 +39,8 @@ namespace Test.Shared.Server
             suite.Add("Scores", "A run on a runner has the same results as on the server, and its key is stored nowhere", ScoresAsync);
             suite.Add("Profile", "A profile and every setting mean the same on a runner and on the server", ProfileAsync);
             suite.Add("Pause", "A run pauses, continues and does not repeat a trial", PauseAsync);
+            suite.Add("Trace", "The whole trace of a run arrives, also when the link breaks and the runner restarts in the middle", TraceAsync);
+            suite.Add("Packs", "A pack uploaded to the server runs on the runner that approved it, with its trace", PacksAsync);
             suite.Add("Cancel", "A run is cancelled, also while its runner is away, and can be continued", CancelAsync);
             suite.Add("Away", "A run waits for its runner and goes on when it comes back", AwayAsync);
             suite.Add("PauseAway", "A pause while the runner is away reaches it when it returns", PauseAwayAsync);
@@ -145,6 +149,95 @@ namespace Test.Shared.Server
             await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             CoreAssert.Equal(requests * 2, model.Count, "no request is repeated");
             CoreAssert.Equal(ExecutorApiTests.Scores(await ExecutorApiTests.ReportAsync(host, whole.Id, ct).ConfigureAwait(false)), ExecutorApiTests.Scores(await ExecutorApiTests.ReportAsync(host, run.Id, ct).ConfigureAwait(false)), "scores");
+        }
+
+        private static async Task<List<T>> ListAsync<T>(ServerHost host, Run run, string list, CancellationToken ct) where T : class
+        {
+            return (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/" + list + "?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<T>>().Objects;
+        }
+
+        private static async Task TraceAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
+            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "trace", null, ct).ConfigureAwait(false);
+            string subject = await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false);
+            string? expected = null;
+            foreach (string trouble in new string[] { "none", "link", "restart" })
+            {
+                int before = model.Count;
+                model.DelayMs = 60;
+                Dictionary<string, object> settings = ExecutorApiTests.Settings(2, 2);
+                settings["telemetryLevel"] = "full";
+                Run run = await StartAsync(host, subject, machine.Id, ct, settings).ConfigureAwait(false);
+                await ExecutorApiTests.UntilAsync(() => model.Count > before + 6, "the run works", ct).ConfigureAwait(false);
+                if (trouble == "link")
+                {
+                    // A second link takes the place of the first. The agent connects again and goes on.
+                    using RawRunner other = await machine.IntrudeAsync(ct).ConfigureAwait(false);
+                    await other.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);
+                }
+                if (trouble == "restart")
+                {
+                    await machine.DisconnectAsync().ConfigureAwait(false);
+                    await machine.ConnectAsync(ct).ConfigureAwait(false);
+                }
+                model.DelayMs = 0;
+                Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                double most = done.DurationMs!.Value + 1000;
+                List<Trial> trials = await ListAsync<Trial>(host, run, "trials", ct).ConfigureAwait(false);
+                List<Turn> turns = await ListAsync<Turn>(host, run, "turns", ct).ConfigureAwait(false);
+                List<ModelRequest> requests = await ListAsync<ModelRequest>(host, run, "requests", ct).ConfigureAwait(false);
+                List<RequestAttempt> attempts = await ListAsync<RequestAttempt>(host, run, "attempts", ct).ConfigureAwait(false);
+                List<RunPhase> phases = await ListAsync<RunPhase>(host, run, "phases", ct).ConfigureAwait(false);
+                string counts = "trials " + trials.Count + ", turns " + turns.Count;
+                CoreAssert.Equal(expected ?? counts, counts, trouble);
+                expected = counts;
+                // A request that the restart cut off may not have reached the model, or not even have begun its first attempt.
+                int sent = model.Count - before;
+                int finished = requests.Count(r => r.Status != "cancelled");
+                HashSet<string> ids = requests.Select(r => r.Id).ToHashSet();
+                CoreAssert.True(trials.Count > 0 && turns.Count >= trials.Count(t => t.Status == "graded") && finished <= sent && sent <= requests.Count && (trouble == "restart" || finished == requests.Count) && sent <= attempts.Count && attempts.Count <= requests.Count && attempts.All(a => ids.Contains(a.RequestId)) && requests.All(r => r.Status == "cancelled" || attempts.Any(a => a.RequestId == r.Id)), trouble + ": every request is there: " + requests.Count + " with " + finished + " finished and " + attempts.Count + " attempts, the model saw " + sent);
+                CoreAssert.True(phases.Count > 0 && phases.All(p => p.Status != "running"), trouble + ": phases ended: " + String.Join(",", phases.Select(p => p.Name + " " + p.Status)));
+                List<double?> offsets = trials.Where(t => t.Status == "graded").Select(t => t.StartOffsetMs).Concat(turns.Select(t => t.StartOffsetMs)).Concat(requests.Select(r => r.StartOffsetMs)).Concat(attempts.Select(a => a.StartOffsetMs)).ToList();
+                CoreAssert.True(offsets.All(o => o >= 0 && o <= most) && offsets.Max() > 60, trouble + ": offsets from " + offsets.Min() + " to " + offsets.Max() + " of " + most);
+                CoreAssert.True(done.TelemetryComplete && done.DroppedRecords == 0, trouble + ": nothing was lost");
+            }
+        }
+
+        private static async Task PacksAsync(ServerHost host, CancellationToken ct)
+        {
+            // Without a shell there is no command to run.
+            if (!PackBuilder.HasShell) return;
+            PackBuilder builder = new PackBuilder();
+            foreach (string id in new string[] { "a", "b" }) builder.Task(id, "{'type':'command','commands':[" + PackBuilder.Sh("grep -q done value.txt") + "]}");
+            string folder = Path.Combine(RunnerFixture.TempFolder(), "pack");
+            string hash = builder.Save(folder);
+            try
+            {
+                await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "packs", null, ct, p =>
+                {
+                    p.Commands = new List<RunnerCommandRule> { new RunnerCommandRule { Name = "worker", Executable = "sh", Arguments = new List<string> { "-c", "read x; case \"$x\" in *\"Do a.\"*) echo done > value.txt;; esac; echo ready" } } };
+                    p.Packs = new List<RunnerPackRule> { new RunnerPackRule { Name = "mine", Path = folder, Sha256 = hash } };
+                }).ConfigureAwait(false);
+                List<object> files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => (object)new { path = Path.GetRelativePath(folder, f).Replace('\\', '/'), content = Convert.ToBase64String(File.ReadAllBytes(f)), encoding = "base64" }).ToList();
+                string pack = await SampleWorld.IdAsync(host.Admin, "packs", new { name = "runner pack " + hash.Substring(0, 6), files }, ct).ConfigureAwait(false);
+                string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "worker", access = "command", command = "worker" }, ct).ConfigureAwait(false);
+                Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "output" }, runnerId = machine.Id, packIds = new string[] { pack }, settings = new { trials = 2, variants = 1, maxRetries = 0, telemetryLevel = "full" } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+                Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                List<Waffle.Server.Core.Models.TaskResult> tasks = await ListAsync<Waffle.Server.Core.Models.TaskResult>(host, run, "tasks", ct).ConfigureAwait(false);
+                CoreAssert.Equal("a1passed a2passed b1failed b2failed", String.Join(" ", tasks.OrderBy(t => t.Task, StringComparer.Ordinal).ThenBy(t => t.TrialNumber).Select(t => t.Task + t.TrialNumber + t.Outcome)), "tasks");
+                CoreAssert.True(tasks.All(t => t.PackId == pack), "the pack is the uploaded one");
+                List<Trial> trials = await ListAsync<Trial>(host, run, "trials", ct).ConfigureAwait(false);
+                CoreAssert.True(trials.Any(t => t.Dimension == "output") && trials.All(t => t.TrialNumber >= 1), "trials of the evaluation: " + String.Join(",", trials.Select(t => t.CaseKey + " " + t.TrialNumber).Distinct()));
+                double most = done.DurationMs!.Value + 1000;
+                List<WorkspaceCommand> commands = await ListAsync<WorkspaceCommand>(host, run, "commands", ct).ConfigureAwait(false);
+                CoreAssert.True(commands.Count >= 4 && commands.All(c => c.StartOffsetMs >= 0 && c.StartOffsetMs <= most), "commands of the tasks: " + commands.Count + " " + String.Join(",", commands.Select(c => c.StartOffsetMs)) + " of " + most);
+                CoreAssert.True((await ListAsync<RunPhase>(host, run, "phases", ct).ConfigureAwait(false)).Any(p => p.Name == "packs" && p.Status == "completed"), "phase of the packs");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
         }
 
         private static async Task CancelAsync(ServerHost host, CancellationToken ct)

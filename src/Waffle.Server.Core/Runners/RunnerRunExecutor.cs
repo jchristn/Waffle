@@ -253,12 +253,20 @@ namespace Waffle.Server.Core.Runners
             PackEvaluation? packs = null;
             string? damage = null;
             int unreadable = 0;
+            // Only what this lease delivered counts, because it holds the whole run.
+            run.TelemetryComplete = true;
+            run.DroppedRecords = 0;
             ServerTelemetrySink sink = new ServerTelemetrySink(execution);
+            int attempt = 0;
             RunnerRecordAssembler assembler = new RunnerRecordAssembler();
             await _Hub.Leases.ReadAsync(lease, async message =>
             {
                 if (message is not RunnerTelemetryBatch batch || batch.Sequence <= lease.FirstSequence) return;
                 List<TelemetryRecord> trace = new List<TelemetryRecord>();
+                int now = batch.Records.Count > 0 ? batch.Records[0].Attempt : attempt;
+                // Each attempt counts its lost records from 0, so each has a sink that adds to what is there.
+                if (attempt != 0 && now != attempt) sink = new ServerTelemetrySink(execution, true);
+                attempt = now;
                 foreach (RunnerRecord part in batch.Records)
                 {
                     try
@@ -267,7 +275,11 @@ namespace Waffle.Server.Core.Runners
                         if (whole?.Data == null) continue;
                         string json = whole.Data.Value.GetRawText();
                         // The sink leaves content out when the run does not want it, whatever the runner sent.
-                        if (whole.Kind == RunnerTelemetrySink.RecordKind && TelemetryJson.Deserialize(Encoding.UTF8.GetBytes(json)) is TelemetryRecord record) trace.Add(record);
+                        if (whole.Kind == RunnerTelemetrySink.RecordKind && TelemetryJson.Deserialize(Encoding.UTF8.GetBytes(json)) is TelemetryRecord record)
+                        {
+                            record.StartUtc = Shift(record.StartUtc, lease.ClockDifference);
+                            trace.Add(record);
+                        }
                         // The last attempt's results count.
                         if (whole.Kind == "report" && whole.Attempt == end.Attempt) report = ReportStore.Parse(Encoding.UTF8.GetBytes(json));
                         if (whole.Kind == "packs" && whole.Attempt == end.Attempt) packs = JsonSerializer.Deserialize(json, PackJsonContext.Default.PackEvaluation);
@@ -280,8 +292,8 @@ namespace Waffle.Server.Core.Runners
                 }
                 await sink.WriteAsync(trace, CancellationToken.None).ConfigureAwait(false);
             }, CancellationToken.None).ConfigureAwait(false);
-            run.TelemetryComplete = end.TelemetryComplete && unreadable < 1;
-            run.DroppedRecords = end.DroppedRecords + end.DroppedContent + unreadable;
+            run.TelemetryComplete = run.TelemetryComplete && end.TelemetryComplete && unreadable < 1;
+            run.DroppedRecords += end.DroppedRecords + end.DroppedContent + unreadable;
             if (packs != null) await StorePacksAsync(execution, packs).ConfigureAwait(false);
             // Older runners give the report an id of its own.
             if (report != null) report.RunId = run.Id;
@@ -298,6 +310,15 @@ namespace Waffle.Server.Core.Runners
             return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && report.Complete && packs?.Complete != false ? RunStateEnum.Completed : RunStateEnum.Incomplete, report);
         }
 
+        private static DateTime Shift(DateTime utc, TimeSpan difference)
+        {
+            long ticks = utc.Ticks;
+            // Neither clock is to be trusted with the ends of the calendar.
+            if (difference.Ticks > DateTime.MaxValue.Ticks - ticks) return DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc);
+            if (difference.Ticks < -ticks) return DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
+            return DateTime.SpecifyKind(utc, DateTimeKind.Utc).Add(difference);
+        }
+
         private async Task StorePacksAsync(RunExecution execution, PackEvaluation packs)
         {
             Run run = execution.Run;
@@ -309,10 +330,11 @@ namespace Waffle.Server.Core.Runners
             }
             List<TaskResult> rows = new List<TaskResult>();
             foreach (PackResult pack in packs.Packs)
+                // Packs count trials from 0, the server from 1.
                 foreach (Waffle.Packs.TaskResult trial in pack.Tasks.SelectMany(t => t.Trials))
                     rows.Add(new TaskResult
                     {
-                        TenantId = run.TenantId, RunId = run.Id, PackId = ids.GetValueOrDefault(pack.ContentHash), PackName = Short(pack.Name.Length > 0 ? pack.Name : pack.Id, 256)!, PackHash = Short(pack.ContentHash, 128), Task = Short(trial.Task, 256)!, TrialNumber = trial.Trial,
+                        TenantId = run.TenantId, RunId = run.Id, PackId = ids.GetValueOrDefault(pack.ContentHash), PackName = Short(pack.Name.Length > 0 ? pack.Name : pack.Id, 256)!, PackHash = Short(pack.ContentHash, 128), Task = Short(trial.Task, 256)!, TrialNumber = Math.Min(trial.Trial, Int32.MaxValue - 1) + 1,
                         Outcome = ServerJson.EnumText(trial.Outcome), Score = trial.Score, Reason = run.CaptureContent ? Short(trial.Reason, 2000) : null, DurationMs = trial.SubjectMs + trial.GradingMs
                     });
             await execution.WriteAsync(new WriteBatch().DeleteChildren<TaskResult>(run.Id).Add(rows), new List<string> { "tasks" }).ConfigureAwait(false);

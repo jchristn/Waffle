@@ -12,6 +12,7 @@ namespace Test.Shared.Server.Support
     using Waffle.Runner.Enrollment;
     using Waffle.Runner.Execution;
     using Waffle.Runner.Policy;
+    using Waffle.Runner.Protocol;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
 
@@ -23,6 +24,7 @@ namespace Test.Shared.Server.Support
         private readonly ServerHost _Host;
         private readonly string _Folder = RunnerFixture.TempFolder();
         private CancellationTokenSource? _Stop = null;
+        private RunnerAgent? _Current = null;
         private Task _Agent = Task.CompletedTask;
 
         /// <summary>
@@ -89,6 +91,7 @@ namespace Test.Shared.Server.Support
             credential.Server = _Host.Server.BaseUrl;
             store.Save(credential);
             RunnerAgent agent = new RunnerAgent(new RunnerAgentOptions { Folder = _Folder, Timings = RunnerFixture.Fast(), Executor = Executor, Log = Log, Environment = n => null });
+            _Current = agent;
             CancellationTokenSource stop = new CancellationTokenSource();
             _Stop = stop;
             _Agent = Task.Run(async () =>
@@ -96,6 +99,18 @@ namespace Test.Shared.Server.Support
                 using (agent) await agent.RunAsync(stop.Token).ConfigureAwait(false);
             }, CancellationToken.None);
             if (wait) await UntilStateAsync(RunnerStateEnum.Online, ct).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Open another link with the credential of this runner, which makes the server close the agent's link.
+        /// </summary>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>Link.</returns>
+        public async Task<RawRunner> IntrudeAsync(CancellationToken ct)
+        {
+            // It says that it holds the same runs, so the server does not take them for lost.
+            List<RunnerActiveRun> held = (_Current?.GetStatus().Runs ?? new List<RunnerActiveRun>()).ToList();
+            return await RawRunner.ConnectAsync(_Host, new RunnerCredentialStore(_Folder).Load()!, ct, held.ToArray()).ConfigureAwait(false);
         }
 
         /// <summary>

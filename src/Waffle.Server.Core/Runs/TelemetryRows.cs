@@ -37,6 +37,7 @@ namespace Waffle.Server.Core.Runs
         private readonly Dictionary<string, Turn> _Turns = new Dictionary<string, Turn>();
         private readonly Dictionary<string, ModelRequest> _Requests = new Dictionary<string, ModelRequest>();
         private readonly Dictionary<string, RequestAttempt> _Attempts = new Dictionary<string, RequestAttempt>();
+        private readonly bool _IsContinued;
         private readonly Dictionary<string, ToolCallRecord> _Calls = new Dictionary<string, ToolCallRecord>();
         private readonly Dictionary<string, WorkspaceCommand> _Commands = new Dictionary<string, WorkspaceCommand>();
         private readonly Dictionary<string, FileChange> _Files = new Dictionary<string, FileChange>();
@@ -73,8 +74,10 @@ namespace Waffle.Server.Core.Runs
         /// <param name="payloads">Receives content.</param>
         /// <param name="trials">What is remembered of open trials, by row id.</param>
         /// <param name="cases">Cases seen, by case key.</param>
-        internal TelemetryRows(Run run, PayloadBatch payloads, Dictionary<string, TelemetryTrial> trials, Dictionary<string, CaseTelemetry> cases)
+        /// <param name="continued">Whether an earlier attempt of the run left rows.</param>
+        internal TelemetryRows(Run run, PayloadBatch payloads, Dictionary<string, TelemetryTrial> trials, Dictionary<string, CaseTelemetry> cases, bool continued)
         {
+            _IsContinued = continued;
             _Run = Require.NotNull(run, nameof(run));
             _Payloads = Require.NotNull(payloads, nameof(payloads));
             _Trials = Require.NotNull(trials, nameof(trials));
@@ -126,6 +129,13 @@ namespace Waffle.Server.Core.Runs
         /// </summary>
         private double Offset(TelemetryRecord record)
         {
+            if (_Run.RunnerId != null && _Run.StartedUtc != null)
+            {
+                // A runner starts its own count with each of its attempts, and its clock can jump, so the server's clock is the limit.
+                double elapsed = Math.Max(0, (DateTime.UtcNow - _Run.StartedUtc.Value).TotalMilliseconds);
+                double own = Math.Min(record.OffsetMs, elapsed);
+                return Math.Clamp((record.StartUtc - _Run.StartedUtc.Value).TotalMilliseconds, own, elapsed);
+            }
             if (_Run.StartedUtc == null || (_Run.Epoch <= 1 && String.Equals(record.RunId, _Run.Id, StringComparison.Ordinal))) return record.OffsetMs;
             return Math.Max(record.OffsetMs, (record.StartUtc - _Run.StartedUtc.Value).TotalMilliseconds);
         }
@@ -242,7 +252,7 @@ namespace Waffle.Server.Core.Runs
             if (String.IsNullOrWhiteSpace(r.CaseId)) return;
             if (!_Cases.TryGetValue(r.CaseId, out CaseTelemetry? known)) _Cases[r.CaseId] = known = r;
             // The report replaces the row. Until then it names the case, and it is written once so that a resumed run keeps scores.
-            if (!ReferenceEquals(known, r) || _Run.Epoch > 1) return;
+            if (!ReferenceEquals(known, r) || _IsContinued) return;
             string id = ResultIds.Case(_Run.Id, r.CaseId);
             _CaseRows[id] = new RunCase
             {
@@ -284,7 +294,7 @@ namespace Waffle.Server.Core.Runs
         private void Add(SessionTelemetry r, string trialId, TelemetryTrial state)
         {
             // The trial runs again: its trace is that of the last attempt. Requests stay, because they were paid for.
-            if (_Run.Epoch > 1 && !state.Cleared) _Clear.Add(trialId);
+            if (_IsContinued && !state.Cleared) _Clear.Add(trialId);
             string id = Row(Ids.TrialSession, r.Id);
             _Sessions[id] = new TrialSession { Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, TrialId = trialId, SessionIndex = Int(r.Index), TurnCount = Int(r.Turns) };
             _Kinds.Add("sessions");
