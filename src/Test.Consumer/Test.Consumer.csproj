@@ -5,8 +5,19 @@
     <OutputType>Exe</OutputType>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <IsPackable>false</IsPackable>
+    <!-- A sample of the documents has a Main of its own. -->
+    <StartupObject>Test.Consumer.Program</StartupObject>
     <WaffleEvalVersion Condition="'$(WaffleEvalVersion)' == ''">0.2.0</WaffleEvalVersion>
   </PropertyGroup>
+
+  <!-- The code samples of the documents, extracted by scripts/test-consumer.sh. Samples need no XML documentation, and a
+       fragment may not use everything it declares, hide a field or have nothing to await. -->
+  <PropertyGroup Condition="'$(DocSamples)' != ''">
+    <NoWarn>$(NoWarn);CS1591;CS0105;CS0168;CS0219;CS1998</NoWarn>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DocSamples)' != ''">
+    <Compile Include="$(DocSamples)/*.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Waffle.Eval" Version="[$(WaffleEvalVersion)]" />

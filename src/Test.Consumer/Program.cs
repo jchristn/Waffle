@@ -12,8 +12,10 @@ namespace Test.Consumer
     using Waffle.Exceptions;
     using Waffle.Hosting;
     using Waffle.Packs;
+    using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Subjects;
+    using Waffle.Suites;
 
     /// <summary>
     /// Uses Waffle the way another product would, through the package alone. Exit code 0 when every step holds.
@@ -31,6 +33,12 @@ namespace Test.Consumer
                 await StepAsync("Evaluate a subject written by the host", CustomSubjectAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Share one limit between runs", LimitAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Grade pack tasks in the host's own workspace", PackAsync, cts.Token).ConfigureAwait(false);
+                await StepAsync("Read a verdict the host's way and grade an answer without a workspace", OutputAsync, cts.Token).ConfigureAwait(false);
+                await StepAsync("Tell a workspace that is away from a failed task", AwayAsync, cts.Token).ConfigureAwait(false);
+                await StepAsync("Share one token budget between runs", BudgetAsync, cts.Token).ConfigureAwait(false);
+                await StepAsync("Hold one lease for a run", LeaseAsync, cts.Token).ConfigureAwait(false);
+                await StepAsync("Know where a request belongs, and that a seed is ignored", ContextAsync, cts.Token).ConfigureAwait(false);
+                await StepAsync("Discover a context window and validate a suite", DiscoverAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Reject a bad setting with Waffle's own exception", BadSettingAsync, cts.Token).ConfigureAwait(false);
             }
             Console.WriteLine(_Failures == 0 ? "PASS" : "FAIL: " + _Failures + " step(s)");
@@ -148,6 +156,112 @@ namespace Test.Consumer
                 refused = true;
             }
             Expect(refused, "commands to be refused by default");
+        }
+
+        private static TaskPack ReviewPack()
+        {
+            const string manifest = @"{ ""schemaVersion"": ""1.0"", ""id"": ""review"", ""name"": ""Review"", ""version"": 1, ""domain"": ""review"", ""description"": ""From the host."", ""verdicts"": [ ""PASS"", ""FAIL"" ], ""fixture"": { ""path"": ""fixture"" },
+  ""tasks"": [ { ""id"": ""r"", ""title"": ""Review"", ""prompt"": ""Review it."", ""grader"": { ""type"": ""seededSet"", ""verdictReader"": ""signal"", ""expectedVerdicts"": [ ""FAIL"" ] } } ] }";
+            return TaskPackLoader.FromFiles(new Dictionary<string, byte[]> { { "waffle-pack.json", Encoding.UTF8.GetBytes(manifest) }, { "fixture/change.txt", Encoding.UTF8.GetBytes("x\n") } });
+        }
+
+        private static async Task OutputAsync(CancellationToken token)
+        {
+            TaskPack pack = ReviewPack();
+            TaskPackEvaluator packs = new TaskPackEvaluator();
+            Expect(!pack.Manifest.Tasks[0].NeedsWorkspace && packs.DescribeTask(pack, "r").Prompt.Contains("Review it.", StringComparison.Ordinal), "a prompt without a workspace");
+            TaskResult result = await packs.GradeOutputAsync(pack, "r", "SIGNAL FAIL", token).ConfigureAwait(false);
+            Expect(result.Outcome == TaskOutcomeEnum.CouldNotRun, "no result without the reader, got " + result.Outcome);
+            packs.RegisterVerdictReader("signal", new HostVerdictReader());
+            result = await packs.GradeOutputAsync(pack, "r", "One bug.\nSIGNAL FAIL", token).ConfigureAwait(false);
+            Expect(result.Outcome == TaskOutcomeEnum.Passed, "the expected verdict to pass, got " + result.Outcome + " " + result.Reason);
+            result = await packs.GradeOutputAsync(pack, "r", "SIGNAL PASS", token).ConfigureAwait(false);
+            Expect(result.Outcome == TaskOutcomeEnum.Failed && result.Reason!.Contains("PASS", StringComparison.Ordinal), "the wrong verdict to be named, got " + result.Reason);
+        }
+
+        private static async Task AwayAsync(CancellationToken token)
+        {
+            const string manifest = @"{ ""schemaVersion"": ""1.0"", ""id"": ""away"", ""name"": ""Away"", ""version"": 1, ""domain"": ""code"", ""description"": ""From the host."",
+  ""fixture"": { ""path"": ""fixture"" }, ""tasks"": [ { ""id"": ""t"", ""title"": ""T"", ""prompt"": ""Write new."", ""grader"": { ""type"": ""byteComparison"", ""files"": [ { ""path"": ""value.txt"", ""expected"": ""expected.txt"" } ] } } ] }";
+            TaskPack pack = TaskPackLoader.FromFiles(new Dictionary<string, byte[]> { { "waffle-pack.json", Encoding.UTF8.GetBytes(manifest) }, { "fixture/value.txt", Encoding.UTF8.GetBytes("old\n") }, { "expected.txt", Encoding.UTF8.GetBytes("new\n") } });
+            TaskPackEvaluator packs = new TaskPackEvaluator();
+            BareWorkspace workspace = new BareWorkspace();
+            await packs.PrepareTaskAsync(pack, "t", workspace, token).ConfigureAwait(false);
+            workspace.Away = true;
+            TaskResult result = await packs.GradeTaskAsync(pack, "t", workspace, "", token).ConfigureAwait(false);
+            Expect(result.Outcome == TaskOutcomeEnum.CouldNotRun, "a workspace that is away to give no result, got " + result.Outcome);
+            Expect((await packs.PrepareTaskAsync(pack, "t", workspace, token).ConfigureAwait(false)).Problem != null, "a problem from preparing");
+            workspace.Away = false;
+            result = await packs.GradeTaskAsync(pack, "t", workspace, "", token).ConfigureAwait(false);
+            Expect(result.Outcome == TaskOutcomeEnum.Failed, "the untouched file to fail, got " + result.Outcome);
+        }
+
+        private static async Task BudgetAsync(CancellationToken token)
+        {
+            SharedTokenBudget budget = new SharedTokenBudget(300, null);
+            using (HostSubject subject = new HostSubject())
+            {
+                List<EvaluationReport> reports = new List<EvaluationReport>();
+                for (int i = 0; i < 2; i++)
+                {
+                    EvaluationRequest r = Request(subject);
+                    r.Concurrency = 1;
+                    r.Trials = i == 0 ? 1 : 20;
+                    r.TokenBudget = budget;
+                    reports.Add(await Evaluator().RunAsync(r, null, token).ConfigureAwait(false));
+                }
+                Expect(reports[0].Complete && !reports[1].Complete, "the second run to stop: " + reports[1].IncompleteReason);
+                Expect(budget.InputTokens + budget.OutputTokens <= 300, "300 tokens at most, got " + (budget.InputTokens + budget.OutputTokens));
+            }
+        }
+
+        private static async Task LeaseAsync(CancellationToken token)
+        {
+            CountingLimiter limiter = new CountingLimiter();
+            using (HostSubject subject = new HostSubject())
+            {
+                foreach (LimiterScopeEnum scope in new LimiterScopeEnum[] { LimiterScopeEnum.Run, LimiterScopeEnum.Request })
+                {
+                    int before = limiter.Leases;
+                    EvaluationRequest r = Request(subject);
+                    r.Limiter = limiter;
+                    r.LimiterScope = scope;
+                    Expect((await Evaluator().RunAsync(r, null, token).ConfigureAwait(false)).Complete, "a complete run");
+                    Expect(limiter.Leases - before == (scope == LimiterScopeEnum.Run ? 1 : 4), scope + " to take another number of leases than " + (limiter.Leases - before));
+                }
+                PerformanceRequest p = new PerformanceRequest { Subject = subject, Limiter = limiter, Probes = new List<string> { PerformanceProbes.Latency }, Settings = new Waffle.Configuration.RunSettings { WarmupIterations = 0, Repetitions = 1 } };
+                PerformanceResult measured = await new PerformanceEvaluator().RunAsync(p, null, token).ConfigureAwait(false);
+                Expect(measured.Warnings.Any(w => w.Contains("limiter", StringComparison.Ordinal)), "a warning that the host was not kept free");
+            }
+        }
+
+        private static async Task ContextAsync(CancellationToken token)
+        {
+            using (HostSubject subject = new HostSubject())
+            {
+                EvaluationRequest r = Request(subject);
+                r.RunId = "nightly";
+                r.Labels["team"] = "blue";
+                r.Sampling.Seed = 3;
+                EvaluationReport report = await Evaluator().RunAsync(r, null, token).ConfigureAwait(false);
+                HashSet<string?> keys = report.Cases.Select(c => (string?)RequestContext.KeyOf("nightly", c.CaseId)).ToHashSet();
+                Expect(subject.Contexts.Count == 4 && subject.Contexts.All(c => c != null && c.Purpose == RequestPurposeEnum.Subject && c.RunId == "nightly" && c.Labels["team"] == "blue" && keys.Contains(c.CaseKey)), "a context with every request");
+                Expect(report.Warnings.Any(w => w.Contains("sampling seed", StringComparison.Ordinal)), "a warning about the seed");
+            }
+        }
+
+        private static async Task DiscoverAsync(CancellationToken token)
+        {
+            using (HostSubject subject = new HostSubject())
+            {
+                PerformanceRequest p = new PerformanceRequest { Subject = subject, Probes = new List<string> { PerformanceProbes.ContextWindow } };
+                PerformanceResult measured = await new PerformanceEvaluator().RunAsync(p, null, token).ConfigureAwait(false);
+                Expect(measured.ContextWindow!.Findings.Single().Tokens == 8192, "the size that the host's endpoint reports");
+            }
+            SuiteValidationResult valid = await Evaluator().ValidateSuiteSourceAsync(new HostSuite(), token).ConfigureAwait(false);
+            Expect(valid.Valid && valid.Suites == 1 && valid.Templates == 2, "a valid suite: " + String.Join("; ", valid.Errors));
+            SubjectException busy = new SubjectException("Busy.", new TimeoutException(), 429, true, TimeSpan.FromSeconds(1));
+            Expect(busy.RetryAfter != null && busy.InnerException != null, "a delay and a cause");
         }
 
         private static Task BadSettingAsync(CancellationToken token)

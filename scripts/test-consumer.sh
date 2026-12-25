@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Pack Waffle.Eval (which validates its API against 0.1.0), then build and run Test.Consumer against that package.
+# Pack Waffle.Eval (which validates its API against 0.1.0), then build Test.Consumer and the code samples of the documents
+# against that package, and run Test.Consumer.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
@@ -17,7 +18,15 @@ cat > "$work/nuget.config" <<CONFIG
   </packageSourceMapping>
 </configuration>
 CONFIG
-dotnet build src/Test.Consumer -nologo -v quiet -p:WaffleEvalVersion="$version" -p:RestoreConfigFile="$work/nuget.config" -p:RestorePackagesPath="$work/packages"
+mkdir "$work/samples"
+awk -v out="$work/samples" -v doc=Library -f scripts/common/doc-samples.awk docs/LIBRARY.md
+awk -v out="$work/samples" -v doc=Packs -f scripts/common/doc-samples.awk docs/PACKS.md
+awk -v out="$work/samples" -v doc=Performance -f scripts/common/doc-samples.awk docs/PERFORMANCE.md
+# Fewer files than fences means that the extraction missed some.
+fences="$(cat docs/LIBRARY.md docs/PACKS.md docs/PERFORMANCE.md | grep -c '^```csharp')"
+files="$(find "$work/samples" -name '*.cs' | wc -l | tr -d ' ')"
+if [ "$files" != "$fences" ]; then echo "Extracted $files of $fences code samples." >&2; exit 1; fi
+dotnet build src/Test.Consumer -nologo -v quiet -p:WaffleEvalVersion="$version" -p:DocSamples="$work/samples" -p:RestoreConfigFile="$work/nuget.config" -p:RestorePackagesPath="$work/packages"
 for tfm in net8.0 net10.0; do
   "src/Test.Consumer/bin/Debug/$tfm/Test.Consumer"
 done
