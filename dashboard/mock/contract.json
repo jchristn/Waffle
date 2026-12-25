@@ -196,6 +196,16 @@
     "toolsUnsupported"
    ]
   },
+  "refusedBy": {
+   "open": false,
+   "values": [
+    "maxTokens",
+    "maxCostUsd",
+    "maxRequests",
+    "tokenBudget",
+    "limiter"
+   ]
+  },
   "finishReason": {
    "open": true,
    "values": [
@@ -3232,6 +3242,12 @@
      "text": "Requests at the same time."
     },
     {
+     "name": "exclusive",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Whether other work was kept off the host. `false` when that was asked for and not possible."
+    },
+    {
      "name": "targetInputTokens",
      "type": "integer",
      "nullable": true,
@@ -3772,6 +3788,12 @@
      "type": "string",
      "nullable": true,
      "text": "Why the model stopped, in the word of the provider."
+    },
+    {
+     "name": "refusedBy",
+     "type": "string",
+     "nullable": true,
+     "text": "What kept the request from being sent, one of `refusedBy` in the code lists. Null when it was sent."
     },
     {
      "name": "inputTokens",

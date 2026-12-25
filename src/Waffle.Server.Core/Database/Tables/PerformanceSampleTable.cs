@@ -16,6 +16,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<PerformanceSample>("workload", x => x.Workload, (x, r, i) => x.Workload = r.TextOrNull(i)),
             new Column<PerformanceSample>("warmup", x => x.Warmup, (x, r, i) => x.Warmup = r.Flag(i)),
             new Column<PerformanceSample>("concurrency", x => x.Concurrency, (x, r, i) => x.Concurrency = r.Int(i)),
+            new Column<PerformanceSample>("exclusive", x => x.Exclusive, (x, r, i) => x.Exclusive = r.FlagOrNull(i)),
             new Column<PerformanceSample>("target_input_tokens", x => x.TargetInputTokens, (x, r, i) => x.TargetInputTokens = r.IntOrNull(i)),
             new Column<PerformanceSample>("input_tokens", x => x.InputTokens, (x, r, i) => x.InputTokens = r.LongOrNull(i)),
             new Column<PerformanceSample>("output_tokens", x => x.OutputTokens, (x, r, i) => x.OutputTokens = r.LongOrNull(i)),

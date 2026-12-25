@@ -12,7 +12,7 @@ namespace Waffle.Execution
     internal sealed class RunLeaseGate : IConcurrencyLimiter
     {
         private readonly IConcurrencyLimiter _Limiter;
-        private volatile IRunLease? _Lease = null;
+        private volatile IDisposable? _Lease = null;
 
         internal RunLeaseGate(IConcurrencyLimiter limiter)
         {
@@ -26,7 +26,7 @@ namespace Waffle.Execution
         {
             Guard.NotNull(request, nameof(request)).Scope = LimiterScopeEnum.Run;
             IDisposable lease = await _Limiter.AcquireAsync(request, token).ConfigureAwait(false);
-            _Lease = lease as IRunLease;
+            _Lease = lease;
             return lease;
         }
 
@@ -35,9 +35,9 @@ namespace Waffle.Execution
         {
             ArgumentNullException.ThrowIfNull(request);
             token.ThrowIfCancellationRequested();
-            IRunLease? lease = _Lease;
-            if (lease != null) await lease.EnterAsync(request, token).ConfigureAwait(false);
-            return new ConcurrencyLease(() => { }, lease?.Exclusive);
+            IDisposable? lease = _Lease;
+            if (lease is IRunLease run) await run.EnterAsync(request, token).ConfigureAwait(false);
+            return new ConcurrencyLease(() => { }, (lease as IConcurrencyLease)?.Exclusive);
         }
     }
 }

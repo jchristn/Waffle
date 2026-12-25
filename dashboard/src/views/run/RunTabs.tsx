@@ -153,7 +153,7 @@ export function Requests({ run }: Props) {
     <>
       <RunTable
         runId={run.id} kind="requests" record="ModelRequest" title={t('run.tab.requests')} name={(r) => r.servedModel ?? r.requestedModel ?? r.id} onOpen={setOpen}
-        specs={['startOffsetMs=position', 'purpose', '!requestedModel', 'status', 'durationMs=duration', 'attempts', 'inputTokens=tokens', 'outputTokens', 'tokensSource', 'finishReason', 'costUsd=cost', '-errorClass', '-cachedInputTokens', '-reasoningTokens', '-endpointHost', '-streamed', '-messageCount', '-toolDefinitionCount']}
+        specs={['startOffsetMs=position', 'purpose', '!requestedModel', 'status', 'durationMs=duration', 'attempts', 'inputTokens=tokens', 'outputTokens', 'tokensSource', 'finishReason', 'costUsd=cost', '-refusedBy', '-errorClass', '-cachedInputTokens', '-reasoningTokens', '-endpointHost', '-streamed', '-messageCount', '-toolDefinitionCount']}
         filters={[choiceFilter('purpose', 'purpose', ['subject', 'judge', 'performance', 'workspace']), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled']), textFilter('requestedModel'), textFilter('finishReason'), textFilter('errorClass'), textFilter('trialId')]}
       />
       <RunTable
@@ -247,7 +247,7 @@ export function Performance({ run }: Props) {
       </div>
       <Notice>{t('performance.noTimeouts')}</Notice>
       {summary.data && summary.data.totalRecords > 0 && <RunTable runId={run.id} kind="performance" record="PerformanceSummary" title={t('performance.summary')} name={(x) => x.metric} filters={[choiceFilter('probe', 'probe', probes)]} columns={performanceColumns()} />}
-      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} specs={['!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-error']} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled'])]} />
+      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} specs={['!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-exclusive', '-error']} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled'])]} />
     </>
   );
 }

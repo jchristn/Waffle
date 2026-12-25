@@ -294,6 +294,7 @@ namespace Waffle.Performance
                 // Simultaneous requests share one exclusive lease: with one each, they would wait for each other.
                 using (IDisposable? lease = state.Plan.Concurrency > 1 && _Gate == null ? await LeaseAsync(true).ConfigureAwait(false) : null)
                 {
+                    state.Lease = lease;
                     if (state.Plan.WarmupIterations > 0) await PhaseAsync(state, true, state.Plan.WarmupIterations).ConfigureAwait(false);
                     await PhaseAsync(state, false, state.Plan.Repetitions).ConfigureAwait(false);
                 }
@@ -403,7 +404,7 @@ namespace Waffle.Performance
                 sample.WaitMs = sample.StartOffsetMs - asked;
                 _Run.Meter.Waited(sample.WaitMs);
                 request.CaptureContent |= _Run.Scope.WantsBodies;
-                using PerformanceRecorder recorded = new PerformanceRecorder(_Run, sample, request, _Subject.Info, state.Plan.OutputTokens, admitted - asked);
+                using PerformanceRecorder recorded = new PerformanceRecorder(_Run, sample, request, _Subject.Info, state.Plan.OutputTokens, admitted - asked, (state.Lease ?? lease) as IConcurrencyLease);
                 _Run.Meter.Enter();
                 long sent = _Clock.GetTimestamp();
                 try

@@ -229,7 +229,7 @@ namespace Waffle.Execution
             {
                 try
                 {
-                    T ret = await AttemptAsync(reserve, send, read, describe, counters, policy, token).ConfigureAwait(false);
+                    T ret = await AttemptAsync(reserve, send, read, describe, sent.Record, counters, policy, token).ConfigureAwait(false);
                     sent.End();
                     return ret;
                 }
@@ -241,7 +241,7 @@ namespace Waffle.Execution
             }
         }
 
-        private async Task<T> AttemptAsync<T>(Func<CancellationToken, Task<BudgetReservation?>> reserve, Func<CancellationToken, Task<T>> send, Action<T, AttemptMeasurement> read, Action<T, AttemptTelemetry> describe, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
+        private async Task<T> AttemptAsync<T>(Func<CancellationToken, Task<BudgetReservation?>> reserve, Func<CancellationToken, Task<T>> send, Action<T, AttemptMeasurement> read, Action<T, AttemptTelemetry> describe, RequestTelemetry request, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
         {
             int maxRetries = policy?.MaxRetries ?? _MaxRetries;
             int attempt = 0;
@@ -253,11 +253,12 @@ namespace Waffle.Execution
                 T? result = default;
                 bool retry = false;
                 TimeSpan delay = TimeSpan.Zero;
-                using (IDisposable? place = await AdmitAsync(m, counters, policy, token).ConfigureAwait(false))
+                using (IDisposable? place = await AdmitAsync(m, request, counters, policy, token).ConfigureAwait(false))
                 using (BudgetReservation? room = await reserve(token).ConfigureAwait(false))
                 {
                     if (room == null)
                     {
+                        request.RefusedBy = _Budget.RefusedBy;
                         OnBudgetExceeded?.Invoke();
                         throw new OperationCanceledException("The request was not sent: " + _Budget.Reason() + ".");
                     }
@@ -333,7 +334,7 @@ namespace Waffle.Execution
             await counters.RecordAsync(m).ConfigureAwait(false);
         }
 
-        private async Task<IDisposable?> AdmitAsync(AttemptMeasurement m, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
+        private async Task<IDisposable?> AdmitAsync(AttemptMeasurement m, RequestTelemetry request, TrialCounters counters, RequestPolicy? policy, CancellationToken token)
         {
             counters.Clock?.Pause();
             try
@@ -344,6 +345,12 @@ namespace Waffle.Execution
                     await _Limiter.WaitAsync(wait.Token).ConfigureAwait(false);
                     return null;
                 }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The limiter belongs to the host, which says no with an exception of its own.
+                request.RefusedBy = RequestRefusals.Limiter;
+                throw;
             }
             finally
             {

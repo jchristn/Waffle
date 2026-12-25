@@ -81,6 +81,7 @@ namespace Waffle.Telemetry
                     r.FinishReason ??= t.FinishReason;
                     if (r.ServedModel == null) AttemptMath.Explain(r, TelemetryMissingEnum.NotReportedByProvider, "servedModel");
                     if (r.FinishReason == null) AttemptMath.Explain(r, r.Status == TelemetryStatusEnum.Ok ? TelemetryMissingEnum.NotReportedByProvider : TelemetryMissingEnum.NoResponse, "finishReason");
+                    if (r.RefusedBy == null) AttemptMath.Explain(r, TelemetryMissingEnum.NotApplicable, "refusedBy");
                     if (r.RequestBody == null) AttemptMath.Explain(r, TelemetryMissingEnum.CaptureDisabled, "requestBody");
                     Usage(r, t);
                     break;

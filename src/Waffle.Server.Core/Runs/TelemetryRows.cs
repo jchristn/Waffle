@@ -371,7 +371,7 @@ namespace Waffle.Server.Core.Runs
             {
                 Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, TrialId = trialId, TurnId = inTurn ? Row(Ids.Turn, parent!) : null, Purpose = Name(r.Purpose ?? RequestPurposeEnum.Subject), Provider = r.Provider,
                 RequestedModel = r.RequestedModel, ServedModel = r.ServedModel, EndpointHost = r.EndpointHost, StreamingMode = NameOrNull(r.StreamingMode), MessageCount = Int(r.Messages), ToolDefinitionCount = Int(r.ToolDefinitions), ToolDefinitionBytes = r.ToolDefinitionBytes ?? 0,
-                EstimatedInputTokens = r.EstimatedInputTokens, Sampling = Sampling(r), StartOffsetMs = Offset(r), DurationMs = Finite(r.DurationMs), Attempts = Int(r.Attempts), Status = Success(r), FinishReason = r.FinishReason,
+                EstimatedInputTokens = r.EstimatedInputTokens, Sampling = Sampling(r), StartOffsetMs = Offset(r), DurationMs = Finite(r.DurationMs), Attempts = Int(r.Attempts), Status = Success(r), FinishReason = r.FinishReason, RefusedBy = r.RefusedBy,
                 InputTokens = r.InputTokens, OutputTokens = r.OutputTokens, CachedInputTokens = r.CachedInputTokens, CacheWriteTokens = r.CacheWriteTokens, ReasoningTokens = r.ReasoningTokens, TokensSource = Source(r, r.OutputTokens), CostUsd = r.CostUsd,
                 Streamed = state.Streamed.GetValueOrDefault(r.Id), ErrorClass = failed ? last?.ErrorClass ?? "unknown" : null, ResponsePayloadId = last?.ResponsePayloadId, Missing = Missing(r)
             };
@@ -509,7 +509,7 @@ namespace Waffle.Server.Core.Runs
             string id = Row(Ids.PerformanceSample, r.Id);
             _Samples[id] = new PerformanceSample
             {
-                Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, Position = state.Place("sample", r.Id), Probe = String.IsNullOrWhiteSpace(r.Probe) ? "unknown" : r.Probe, Workload = r.Workload, Warmup = r.Warmup ?? false, Concurrency = Int(r.Concurrency ?? 1), TargetInputTokens = IntOrNull(r.TargetInputTokens),
+                Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, Position = state.Place("sample", r.Id), Probe = String.IsNullOrWhiteSpace(r.Probe) ? "unknown" : r.Probe, Workload = r.Workload, Warmup = r.Warmup ?? false, Concurrency = Int(r.Concurrency ?? 1), Exclusive = r.Exclusive, TargetInputTokens = IntOrNull(r.TargetInputTokens),
                 InputTokens = r.InputTokens ?? r.ActualInputTokens, OutputTokens = r.OutputTokens, TokensSource = Source(r, r.OutputTokens), HeadersMs = Finite(r.HeadersMs), FirstByteMs = Finite(r.FirstByteMs), FirstOutputMs = Finite(r.FirstOutputMs), LastOutputMs = Finite(r.LastOutputMs), TotalMs = Finite(r.TotalMs),
                 OutputTokensPerSecond = Finite(r.OutputTokensPerSecond), EndToEndTokensPerSecond = Finite(r.EndToEndTokensPerSecond), Status = Success(r), Error = Content(r.Error), Missing = Missing(r)
             };

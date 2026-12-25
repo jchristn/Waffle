@@ -1050,6 +1050,8 @@ export interface PerformanceSample {
   warmup: boolean;
   /** Requests at the same time. */
   concurrency: number;
+  /** Whether other work was kept off the host. `false` when that was asked for and not possible. */
+  exclusive: boolean | null;
   /** Input size asked for. */
   targetInputTokens: number | null;
   /** Input tokens. */
@@ -1240,6 +1242,8 @@ export interface ModelRequest {
   status: string;
   /** Why the model stopped, in the word of the provider. */
   finishReason: string | null;
+  /** What kept the request from being sent, one of `refusedBy` in the code lists. Null when it was sent. */
+  refusedBy: string | null;
   /** Input tokens. */
   inputTokens: number | null;
   /** Output tokens. */

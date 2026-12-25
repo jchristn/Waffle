@@ -25,7 +25,7 @@ beforeAll(() => startI18n('en'));
 afterEach(() => setActiveLocale('en'));
 
 describe('codes of the contract', () => {
-  it.each([['reportMessage', 'message'], ['planMessage', 'message'], ['eventCode', 'message'], ['errorClass', 'errorClass'], ['missingReason', 'missing'], ['stopReason', 'stopReason'], ['settingOrigin', 'origin'], ['auditResourceType', 'resourceType'], ['healthStatus', 'status']])('%s: every code has a text', (list, group) => {
+  it.each([['reportMessage', 'message'], ['planMessage', 'message'], ['eventCode', 'message'], ['errorClass', 'errorClass'], ['missingReason', 'missing'], ['stopReason', 'stopReason'], ['refusedBy', 'refusedBy'], ['settingOrigin', 'origin'], ['auditResourceType', 'resourceType'], ['healthStatus', 'status']])('%s: every code has a text', (list, group) => {
     expect(CODES[list]!.values.length).toBeGreaterThan(1);
     expect(CODES[list]!.values.filter((v) => !(`${group}.${v}` in texts))).toEqual([]);
   });

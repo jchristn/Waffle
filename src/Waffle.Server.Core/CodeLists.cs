@@ -52,6 +52,11 @@ namespace Waffle.Server.Core
         public static IReadOnlyList<string> StopReasons { get; } = TrialStopReasons.All;
 
         /// <summary>
+        /// Values of <c>refusedBy</c> of a request.
+        /// </summary>
+        public static IReadOnlyList<string> Refusals { get; } = RequestRefusals.All;
+
+        /// <summary>
         /// Values of <c>finishReason</c> that the supported providers use. A provider can add others at any time.
         /// </summary>
         public static IReadOnlyList<string> FinishReasons { get; } = new List<string>
@@ -86,6 +91,7 @@ namespace Waffle.Server.Core
             { "errorClass", ErrorClasses },
             { "missingReason", MissingReasons },
             { "stopReason", StopReasons },
+            { "refusedBy", Refusals },
             { "finishReason", FinishReasons },
             { "settingOrigin", SettingOrigins.All },
             { "reportMessage", ReportMessageCodes.All },

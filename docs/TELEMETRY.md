@@ -487,6 +487,7 @@ One logical request. Its attempts are its children. Recorded from level `standar
 | `attempts` | integer | attempts | standard | derived | normal | Attempts made. |
 | `retries` | integer | attempts | standard | derived | normal | Attempts that were repeated after a failure. |
 | `finishReason` | text |  | standard | reported | normal | Finish reason of the last attempt. |
+| `refusedBy` | text |  | standard | measured | normal | What kept the request from being sent: maxTokens, maxCostUsd, maxRequests, tokenBudget or limiter. |
 | `requestBody` | text |  | full | configured | content | Request body. Attempts that sent the same body refer to this one. |
 | `inputTokens` | integer | tokens | summary | reported | normal | Input tokens. |
 | `outputTokens` | integer | tokens | summary | reported | normal | Output tokens. |
@@ -784,6 +785,7 @@ One measured request of a performance probe. It has every field of an attempt. R
 | `actualInputTokens` | integer | tokens | summary | reported | normal | Input size sent. |
 | `targetOutputTokens` | integer | tokens | summary | configured | normal | Output size asked for. |
 | `concurrency` | integer | requests | summary | configured | normal | Requests sent at the same time. |
+| `exclusive` | boolean |  | summary | reported | normal | Whether the concurrency limiter kept other work off the host. False when it was asked to and could not. |
 
 ### Event
 

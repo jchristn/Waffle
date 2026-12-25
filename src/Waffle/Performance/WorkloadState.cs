@@ -44,6 +44,9 @@ namespace Waffle.Performance
             set { _StopReason = value; }
         }
 
+        // The lease that all requests of the workload share, or null when each takes its own.
+        internal IDisposable? Lease { get; set; }
+
         internal WorkloadState(PlannedWorkload plan, RateLimiter rate)
         {
             ArgumentNullException.ThrowIfNull(plan);

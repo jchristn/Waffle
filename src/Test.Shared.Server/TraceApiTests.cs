@@ -129,7 +129,7 @@ namespace Test.Shared.Server
             CoreAssert.True(good.OutputParts == 12 && good.GapMedianMs == 13 && good.GapP95Ms == 14 && good.GapMaxMs == 15 && good.RequestBytes == 16 && good.ResponseBytes == 17 && good.HttpVersion == "2.0" && good.ProviderRequestId == "req-1" && good.LimiterWaitMs == 0.5 && good.ConnectionOpened == true, "sizes of an attempt");
             CoreAssert.True(good.ResponseHeaders.ContainsKey("server") && good.ResponseHeaders["x-ratelimit-remaining"] == "5" && !good.ResponseHeaders.ContainsKey("set-cookie"), "headers");
             ModelRequest request = (await ListAsync<ModelRequest>(host, run, "requests", ct).ConfigureAwait(false)).First(r => r.Attempts == 2);
-            CoreAssert.True(request.Status == "succeeded" && request.InputTokens == 100 && request.OutputTokens == 20 && request.TokensSource == "reported" && request.Streamed == true && request.EndpointHost == "endpoint.test:8000" && request.ServedModel == "model-a-1" && request.RequestPayloadId != null && request.ResponsePayloadId != null, "a request");
+            CoreAssert.True(request.Status == "succeeded" && request.InputTokens == 100 && request.OutputTokens == 20 && request.TokensSource == "reported" && request.Streamed == true && request.EndpointHost == "endpoint.test:8000" && request.ServedModel == "model-a-1" && request.RefusedBy == "tokenBudget" && request.RequestPayloadId != null && request.ResponsePayloadId != null, "a request");
             CoreAssert.True((await host.Admin.GetAsync("/api/v1/payloads/" + request.ResponsePayloadId + "/content", ct).ConfigureAwait(false)).Expect(200).Text.Contains(TracingExecutor.Note, StringComparison.Ordinal), "response body");
             Check failed = (await ListAsync<Check>(host, run, "checks", ct).ConfigureAwait(false)).First(c => c.CheckKey == "yes" && c.Status == "failed");
             CoreAssert.True(failed.Expected == "yes" && failed.Observed == TracingExecutor.Note && failed.DurationMs >= 0, "a check keeps what was expected and observed: " + failed.Expected + " " + failed.Observed);
@@ -147,7 +147,7 @@ namespace Test.Shared.Server
             HarnessEvent harness = (await ListAsync<HarnessEvent>(host, run, "harness-events", ct).ConfigureAwait(false))[0];
             CoreAssert.True(harness.EventType == "message" && harness.OffsetMs == 3 && harness.PayloadId != null, "a harness event");
             PerformanceSample sample = (await ListAsync<PerformanceSample>(host, run, "performance/samples", ct).ConfigureAwait(false)).Single();
-            CoreAssert.True(sample.Probe == "latency" && sample.Workload == "short" && sample.FirstOutputMs == 9 && sample.Status == "succeeded" && sample.Concurrency == 1, "a sample");
+            CoreAssert.True(sample.Probe == "latency" && sample.Workload == "short" && sample.FirstOutputMs == 9 && sample.Status == "succeeded" && sample.Concurrency == 1 && sample.Exclusive == false, "a sample");
             RunPhase phase = (await ListAsync<RunPhase>(host, run, "phases", ct).ConfigureAwait(false)).First(p => p.Name == "load");
             CoreAssert.True(phase.Status == "completed" && phase.ItemCount == 1 && phase.CompletedCount == 1 && phase.DurationMs >= 0, "a phase");
         }

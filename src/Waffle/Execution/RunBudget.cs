@@ -8,6 +8,7 @@ namespace Waffle.Execution
     using System.Threading.Tasks;
     using Waffle.Configuration;
     using Waffle.Hosting;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Tracks token use, requests and estimated cost across a run. A request reserves the most it may use before it is sent
@@ -110,6 +111,16 @@ namespace Waffle.Execution
         internal string? TrippedLimit
         {
             get { lock (_Lock) return _TrippedLimit; }
+        }
+
+        // The limit that keeps requests from being sent, as a code of RequestRefusals.
+        internal string? RefusedBy
+        {
+            get
+            {
+                string? limit = TrippedLimit;
+                return limit == "shared" ? RequestRefusals.TokenBudget : limit;
+            }
         }
 
         /// <summary>
