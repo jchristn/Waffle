@@ -1,0 +1,581 @@
+namespace Test.Shared.Runs
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using System.Text;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Test.Shared.Core;
+    using Touchstone.Core;
+    using Waffle;
+    using Waffle.Exceptions;
+    using Waffle.Execution;
+    using Waffle.Journaling;
+    using Waffle.Reporting;
+    using Waffle.Subjects;
+
+    /// <summary>
+    /// The run journal, and resuming a run from every point at which it can stop.
+    /// </summary>
+    public static class JournalTests
+    {
+        private const string _Suite = "Journal";
+
+        /// <summary>
+        /// The suite.
+        /// </summary>
+        /// <returns>Suite.</returns>
+        public static TestSuiteDescriptor Suite()
+        {
+            return new TestSuiteDescriptor(_Suite, "Run journal and resume", new List<TestCaseDescriptor>
+            {
+                Case("Entries", "A run writes its plan, each attempt, each trial and its end", EntriesAsync),
+                Case("EveryCut", "Resuming after any entry gives the scores of an uninterrupted run", EveryCutAsync),
+                Case("EveryTornByte", "A last line cut at any byte is ignored, and the file is whole after resuming", EveryTornByteAsync),
+                Case("CancelAndResume", "Runs canceled at many points and resumed, some twice, end with the same scores", CancelAndResumeAsync),
+                Case("NothingRepeated", "Finished trials are not sent again", NothingRepeatedAsync),
+                Case("BudgetOnce", "Usage from before counts toward the limits exactly once, however often a run resumes", BudgetOnceAsync),
+                Case("LimitThenRaise", "A run stopped by a limit continues when the limit is raised", LimitThenRaiseAsync),
+                Case("CompleteRun", "Resuming a complete run sends nothing and gives the same report", CompleteRunAsync),
+                Case("Errors", "Errored trials are finished, and earlier errors do not stop the resumed run early", ErrorsAsync),
+                Case("ToolsUnsupported", "A model found to lack tools is not asked again", ToolsUnsupportedAsync),
+                Case("Judged", "Votes and judge requests survive", JudgedAsync),
+                Case("Refused", "A changed request, seed, suite, profile or version is refused and named", RefusedAsync),
+                Case("Allowed", "Limits, time, concurrency and retries may change", AllowedAsync),
+                Case("SeedFromJournal", "A drawn seed comes back from the journal", SeedFromJournalAsync),
+                Case("ExistingFile", "A journal that holds a run is not overwritten", ExistingFileAsync),
+                Case("BadFiles", "Missing, foreign and damaged files are clear errors", BadFilesAsync),
+                Case("FileRights", "Only the owner can read the file", FileRightsAsync),
+                Case("Secrets", "Secret values never reach the journal", SecretsAsync),
+                Case("Transcripts", "The journal keeps transcripts by the run's own rule and never provider content", TranscriptsAsync),
+                Case("WriteFailure", "A failing journal does not stop the run, and the report says so", WriteFailureAsync),
+                Case("Concurrent", "Entries from many trials at once stay whole", ConcurrentAsync),
+                Case("Guards", "Journal types reject null, blank and disposed use", GuardsAsync)
+            });
+        }
+
+        private static TestCaseDescriptor Case(string id, string name, Func<CancellationToken, Task> body)
+        {
+            return new TestCaseDescriptor(_Suite, id, name, body);
+        }
+
+        // Right or wrong depending on the question only, so that every run of a case gives the same answer.
+        private static RecordingSubject Model(Action<int>? sent = null)
+        {
+            int n = 0;
+            return new RecordingSubject((q, t) =>
+            {
+                sent?.Invoke(Interlocked.Increment(ref n));
+                t.ThrowIfCancellationRequested();
+                SubjectResponse r = RecordingSubject.Red();
+                string prompt = q.Messages[^1].Content;
+                if (prompt.Sum(c => c) % 3 == 0) r.Content = "blue";
+                return Task.FromResult(r);
+            });
+        }
+
+        private static EvaluationRequest Request(ISubject subject)
+        {
+            EvaluationRequest r = RunFixture.Request(subject);
+            r.Trials = 2;
+            r.Variants = 3;
+            r.Concurrency = 1;
+            r.Transcripts = TranscriptRetentionEnum.All;
+            return r;
+        }
+
+        private static WaffleEvaluator Evaluator()
+        {
+            return SuiteValidationTests.Evaluator();
+        }
+
+        private static async Task InFileAsync(Func<string, Task> body)
+        {
+            string file = Path.Combine(Path.GetTempPath(), "waffle-journal-" + Guid.NewGuid().ToString("N") + ".jsonl");
+            try
+            {
+                await body(file).ConfigureAwait(false);
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+
+        private static async Task<EvaluationReport> ResumeFileAsync(EvaluationRequest request, string file, CancellationToken token)
+        {
+            using (FileRunJournal journal = new FileRunJournal(file)) return await Evaluator().ResumeAsync(request, journal, null, token).ConfigureAwait(false);
+        }
+
+        // Everything that must not depend on where a run stopped.
+        private static string Outcome(EvaluationReport r)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append(r.Complete).Append(' ').Append(r.ConfigurationHash).Append(' ').Append(r.Overall.Score?.ToString("R")).Append(' ').Append(r.Overall.Low?.ToString("R")).Append(' ').Append(r.Overall.High?.ToString("R")).Append('\n');
+            foreach (DimensionResult d in r.Dimensions) sb.Append(d.Id).Append(' ').Append(d.Score?.ToString("R")).Append(' ').Append(d.Low?.ToString("R")).Append(' ').Append(d.High?.ToString("R")).Append(' ').Append(d.Confidence.Label).Append('\n');
+            foreach (CaseResult c in r.Cases)
+                sb.Append(c.CaseId).Append(' ').Append(c.Status).Append(' ').Append(c.Score?.ToString("R")).Append(' ')
+                    .Append(String.Join(",", c.Trials.Select(t => t.Trial + ":" + t.Status + ":" + t.Score.ToString("R") + ":" + t.Requests + ":" + (t.TranscriptRef != null && r.Transcripts.ContainsKey(t.TranscriptRef)) + ":" + String.Join("+", t.Checks.Select(k => k.Id + k.Status))))).Append('\n');
+            return sb.ToString();
+        }
+
+        private static async Task EntriesAsync(CancellationToken token)
+        {
+            MemoryJournal j = new MemoryJournal();
+            EvaluationRequest r = Request(Model());
+            r.Journal = j;
+            EvaluationReport report = await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+            List<RunJournalEntry> e = await j.ReadAsync(token).ConfigureAwait(false);
+            CoreAssert.True(e.Count == 1 + 18 + 18 + 1 && e[0].Kind == RunJournalEntryKindEnum.Plan && e[^1].Kind == RunJournalEntryKindEnum.Ended && e[^1].Reason == null, "entries: " + e.Count);
+            RunJournalPlan p = e[0].Plan!;
+            CoreAssert.True(p.RunId == report.RunId && p.Seed == 7 && p.ConfigurationHash == report.ConfigurationHash && p.WaffleVersion == report.Tool.Version && p.Suites.Count == 2 && p.Trials == 18 && p.StartedUtc == report.StartedUtc, "plan");
+            CoreAssert.True(e.Where(x => x.Kind == RunJournalEntryKindEnum.Attempt).All(x => x.InputTokens == 10 && x.OutputTokens == 2 && x.CaseId != null && x.Trial > 0), "attempts");
+            CoreAssert.True(e.Where(x => x.Kind == RunJournalEntryKindEnum.Trial).All(x => x.Result!.Status == TrialStatusEnum.Graded && x.Transcript != null), "trials");
+            CoreAssert.True(j.Lines.All(l => !l.Contains('\n', StringComparison.Ordinal)), "one line each");
+        }
+
+        private static async Task EveryCutAsync(CancellationToken token)
+        {
+            MemoryJournal full = new MemoryJournal();
+            EvaluationRequest r = Request(Model());
+            r.Journal = full;
+            string expected = Outcome(await RunFixture.RunAsync(r, token).ConfigureAwait(false));
+            CoreAssert.True(expected.Contains(" 0 ", StringComparison.Ordinal) && expected.Contains(" 1 ", StringComparison.Ordinal), "the model is right on some cases and wrong on others");
+            for (int keep = 1; keep <= full.Lines.Count; keep++)
+            {
+                MemoryJournal cut = new MemoryJournal();
+                cut.Lines.AddRange(full.Lines.Take(keep));
+                EvaluationRequest again = Request(Model());
+                again.Concurrency = 1 + keep % 4;
+                EvaluationReport report = await Evaluator().ResumeAsync(again, cut, null, token).ConfigureAwait(false);
+                CoreAssert.Equal(expected, Outcome(report), "outcome after " + keep + " entries");
+                CoreAssert.True((await cut.ReadAsync(token).ConfigureAwait(false)).Count(e => e.Kind == RunJournalEntryKindEnum.Resumed) >= 1, "the journal notes that the run resumed");
+            }
+        }
+
+        private static async Task EveryTornByteAsync(CancellationToken token)
+        {
+            await InFileAsync(async file =>
+            {
+                EvaluationRequest r = Request(Model());
+                r.Dimensions = new List<string> { "code" };
+                EvaluationReport whole;
+                using (FileRunJournal journal = new FileRunJournal(file))
+                {
+                    r.Journal = journal;
+                    whole = await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+                }
+                byte[] bytes = await File.ReadAllBytesAsync(file, token).ConfigureAwait(false);
+                List<int> ends = new List<int>();
+                for (int i = 0; i < bytes.Length; i++) if (bytes[i] == '\n') ends.Add(i + 1);
+                // Cut the fifth entry, a trial result, at every seventh byte and just before its line break.
+                int start = ends[3];
+                int end = ends[4];
+                for (int at = start; at < end; at = at + 7 < end || at == end - 1 ? at + 7 : end - 1)
+                {
+                    await File.WriteAllBytesAsync(file, bytes.Take(at).ToArray(), token).ConfigureAwait(false);
+                    EvaluationRequest again = Request(Model());
+                    again.Dimensions = new List<string> { "code" };
+                    EvaluationReport report = await ResumeFileAsync(again, file, token).ConfigureAwait(false);
+                    CoreAssert.Equal(Outcome(whole), Outcome(report), "outcome after a cut at byte " + at);
+                    foreach (string line in await File.ReadAllLinesAsync(file, token).ConfigureAwait(false)) RunJournalJson.Deserialize(line);
+                }
+            }).ConfigureAwait(false);
+        }
+
+        private static async Task CancelAndResumeAsync(CancellationToken token)
+        {
+            string expected = Outcome(await RunFixture.RunAsync(Request(Model()), token).ConfigureAwait(false));
+            for (int stop = 1; stop <= 18; stop += 2)
+            {
+                int at = stop;
+                await InFileAsync(async file =>
+                {
+                    EvaluationReport last;
+                    using (CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(token))
+                    using (FileRunJournal journal = new FileRunJournal(file))
+                    {
+                        EvaluationRequest r = Request(Model(n => { if (n == at) cts.Cancel(); }));
+                        r.Concurrency = 3;
+                        r.Journal = journal;
+                        last = await RunFixture.RunAsync(r, cts.Token).ConfigureAwait(false);
+                        CoreAssert.True(!last.Complete, "canceled at request " + at);
+                    }
+                    string runId = last.RunId;
+                    DateTime started = last.StartedUtc;
+                    if (at < 12)
+                    {
+                        using (CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(token))
+                            last = await ResumeFileAsync(Request(Model(n => { if (n == 3) cts.Cancel(); })), file, cts.Token).ConfigureAwait(false);
+                        CoreAssert.True(!last.Complete, "canceled again");
+                    }
+                    last = await ResumeFileAsync(Request(Model()), file, token).ConfigureAwait(false);
+                    CoreAssert.Equal(expected, Outcome(last), "outcome after stopping at request " + at);
+                    CoreAssert.True(last.RunId == runId && last.StartedUtc == started, "same run id and start");
+                }).ConfigureAwait(false);
+            }
+        }
+
+        // The entries of a run in which the given number of trials had finished.
+        private static async Task<MemoryJournal> PartialAsync(int trials, CancellationToken token, Action<EvaluationRequest>? change = null)
+        {
+            MemoryJournal full = new MemoryJournal();
+            EvaluationRequest r = Request(Model());
+            change?.Invoke(r);
+            r.Journal = full;
+            await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+            MemoryJournal cut = new MemoryJournal();
+            foreach (string line in full.Lines)
+            {
+                if (cut.Lines.Count(l => RunJournalJson.Deserialize(l).Kind == RunJournalEntryKindEnum.Trial) >= trials) break;
+                cut.Lines.Add(line);
+            }
+            return cut;
+        }
+
+        private static async Task NothingRepeatedAsync(CancellationToken token)
+        {
+            MemoryJournal j = await PartialAsync(5, token).ConfigureAwait(false);
+            RecordingSubject s = Model();
+            EvaluationReport r = await Evaluator().ResumeAsync(Request(s), j, null, token).ConfigureAwait(false);
+            CoreAssert.Equal(13, s.Received.Count, "requests after resuming");
+            CoreAssert.True(r.Usage.Requests == 18 && r.Usage.InputTokens == 180 && r.Usage.OutputTokens == 36, r.Usage.Requests + " requests, " + r.Usage.InputTokens + " tokens in the report");
+        }
+
+        private static async Task BudgetOnceAsync(CancellationToken token)
+        {
+            MemoryJournal j = await PartialAsync(5, token).ConfigureAwait(false);
+            // 18 trials of 12 tokens are 216. Counting the first five twice would pass 217.
+            EvaluationRequest r = Request(Model());
+            r.MaxTokensTotal = 217;
+            r.MaxRequests = 18;
+            using (CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                EvaluationRequest first = Request(Model(n => { if (n == 4) cts.Cancel(); }));
+                first.MaxTokensTotal = 217;
+                await Evaluator().ResumeAsync(first, j, null, cts.Token).ConfigureAwait(false);
+            }
+            // The attempt that was canceled in flight is a request too.
+            r.MaxRequests = 19;
+            EvaluationReport report = await Evaluator().ResumeAsync(r, j, null, token).ConfigureAwait(false);
+            CoreAssert.True(report.Complete && report.Usage.InputTokens + report.Usage.OutputTokens == 216, report.IncompleteReason + " " + report.Usage.InputTokens);
+
+            j = await PartialAsync(5, token).ConfigureAwait(false);
+            RecordingSubject s = Model();
+            r = Request(s);
+            r.MaxTokensTotal = 84;
+            report = await Evaluator().ResumeAsync(r, j, null, token).ConfigureAwait(false);
+            CoreAssert.True(s.Received.Count == 2 && report.IncompleteReason == "budget cap reached (84 of 84 tokens)", s.Received.Count + " requests: " + report.IncompleteReason);
+            RecordingSubject none = Model();
+            r = Request(none);
+            r.MaxTokensTotal = 84;
+            report = await Evaluator().ResumeAsync(r, j, null, token).ConfigureAwait(false);
+            CoreAssert.True(none.Received.Count == 0 && !report.Complete, "a spent limit sends nothing more");
+        }
+
+        private static async Task LimitThenRaiseAsync(CancellationToken token)
+        {
+            string expected = Outcome(await RunFixture.RunAsync(Request(Model()), token).ConfigureAwait(false));
+            MemoryJournal j = new MemoryJournal();
+            EvaluationRequest r = Request(Model());
+            r.MaxRequests = 4;
+            r.Journal = j;
+            CoreAssert.True(!(await RunFixture.RunAsync(r, token).ConfigureAwait(false)).Complete, "stopped");
+            CoreAssert.True((await j.ReadAsync(token).ConfigureAwait(false))[^1].Reason!.Contains("4 of 4 requests", StringComparison.Ordinal), "the journal has the reason");
+            CoreAssert.Equal(expected, Outcome(await Evaluator().ResumeAsync(Request(Model()), j, null, token).ConfigureAwait(false)), "outcome");
+        }
+
+        private static async Task CompleteRunAsync(CancellationToken token)
+        {
+            MemoryJournal j = new MemoryJournal();
+            EvaluationRequest r = Request(Model());
+            r.Journal = j;
+            string expected = Outcome(await RunFixture.RunAsync(r, token).ConfigureAwait(false));
+            RecordingSubject s = Model();
+            CoreAssert.Equal(expected, Outcome(await Evaluator().ResumeAsync(Request(s), j, null, token).ConfigureAwait(false)), "outcome");
+            CoreAssert.Equal(0, s.Received.Count, "requests");
+        }
+
+        private static async Task ErrorsAsync(CancellationToken token)
+        {
+            MemoryJournal j = new MemoryJournal();
+            EvaluationRequest r = Request(new RecordingSubject((q, t) => throw new SubjectException("down", 400, false)));
+            r.StopAfterIdenticalErrors = 3;
+            r.Journal = j;
+            await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+            RecordingSubject s = Model();
+            EvaluationRequest again = Request(s);
+            again.MaxErrorRate = 0.05;
+            EvaluationReport report = await Evaluator().ResumeAsync(again, j, null, token).ConfigureAwait(false);
+            CoreAssert.True(s.Received.Count == 15 && report.Cases.SelectMany(c => c.Trials).Count(t => t.Status == TrialStatusEnum.Error) == 3, s.Received.Count + " requests");
+            CoreAssert.True(!report.Complete && report.IncompleteReason!.Contains("3 of 18 trials errored", StringComparison.Ordinal), report.IncompleteReason ?? "complete");
+        }
+
+        private static async Task ToolsUnsupportedAsync(CancellationToken token)
+        {
+            MemoryJournal j = new MemoryJournal();
+            EvaluationRequest Tools(ISubject s)
+            {
+                return new EvaluationRequest { Subject = s, Seed = 3, Dimensions = new List<string> { "tools" }, Variants = 1, Trials = 1, Concurrency = 1, RetryBaseDelayMs = 0, StopAfterIdenticalErrors = 0 };
+            }
+
+            RecordingSubject Lacking()
+            {
+                return new RecordingSubject((q, t) => q.Tools.Count > 0 ? throw new ToolsUnsupportedException("no tools") : Task.FromResult(RecordingSubject.Red()));
+            }
+
+            EvaluationRequest first = Tools(Lacking());
+            first.Journal = j;
+            WaffleEvaluator ev = new WaffleEvaluator();
+            EvaluationReport whole = await ev.RunAsync(first, null, token).ConfigureAwait(false);
+            CoreAssert.True((await j.ReadAsync(token).ConfigureAwait(false)).Any(e => e.Kind == RunJournalEntryKindEnum.ToolsUnsupported), "recorded");
+            RecordingSubject second = Lacking();
+            EvaluationReport report = await ev.ResumeAsync(Tools(second), j, null, token).ConfigureAwait(false);
+            CoreAssert.Equal(0, second.Received.Count(q => q.Tools.Count > 0), "requests with tools");
+            CoreAssert.Equal(Outcome(whole), Outcome(report), "outcome");
+        }
+
+        private static async Task JudgedAsync(CancellationToken token)
+        {
+            EvaluationRequest With(VotingJudge judge)
+            {
+                EvaluationRequest r = Request(Model());
+                r.Judge = judge;
+                r.Votes = 3;
+                return r;
+            }
+
+            MemoryJournal full = new MemoryJournal();
+            EvaluationRequest q = With(new VotingJudge("PPF"));
+            q.Journal = full;
+            EvaluationReport whole = await RunFixture.RunAsync(q, token).ConfigureAwait(false);
+            MemoryJournal cut = new MemoryJournal();
+            cut.Lines.AddRange(full.Lines.Take(full.Lines.Count - 8));
+            VotingJudge fresh = new VotingJudge("PPF");
+            EvaluationReport report = await Evaluator().ResumeAsync(With(fresh), cut, null, token).ConfigureAwait(false);
+            CoreAssert.Equal(Outcome(whole), Outcome(report), "outcome");
+            CoreAssert.True(report.Cases.Where(c => c.Template == "writing.j").SelectMany(c => c.Trials).All(t => t.Checks[0].Votes!.Count == 3 && t.Checks[0].VoteAgreement != null), "votes");
+        }
+
+        private static async Task RefusedAsync(CancellationToken token)
+        {
+            MemoryJournal j = await PartialAsync(2, token).ConfigureAwait(false);
+            int lines = j.Lines.Count;
+            async Task Refused(Action<EvaluationRequest> change, params string[] texts)
+            {
+                RecordingSubject s = Model();
+                EvaluationRequest r = Request(s);
+                change(r);
+                await RunFixture.RefusedAsync(() => Evaluator().ResumeAsync(r, j, null, token), texts).ConfigureAwait(false);
+                CoreAssert.True(s.Received.Count == 0 && j.Lines.Count == lines, "nothing sent or written");
+            }
+
+            await Refused(r => r.Seed = 8, "seed was 7 and is now 8").ConfigureAwait(false);
+            await Refused(r => r.Trials = 3, "trials was 2 and is now 3").ConfigureAwait(false);
+            await Refused(r => r.Sampling = new SamplingSettings { Temperature = 0.5 }, "temperature was not set and is now 0.5").ConfigureAwait(false);
+            await Refused(r => r.Sampling = new SamplingSettings { Seed = 5 }, "samplingSeed was not set and is now 5").ConfigureAwait(false);
+            await Refused(r => r.Subject = Named("another"), "model was recorded and is now another").ConfigureAwait(false);
+            await Refused(r => r.Streaming = StreamingModeEnum.On, "streaming was not set and is now on").ConfigureAwait(false);
+            await Refused(r => r.Judge = new VotingJudge("P"), "judge was not set and is now voter").ConfigureAwait(false);
+            await Refused(r => r.Profile = RunFixture.Profile("\"behavior\":{\"templates\":{\"code.a\":{\"trials\":4}}}"), "behavior.template code.a.trials was not set and is now 4").ConfigureAwait(false);
+            await Refused(r => { r.Trials = 4; r.Seed = 9; }, "seed was 7", "trials was 2").ConfigureAwait(false);
+            await Refused(r =>
+            {
+                r.SuiteSources.Clear();
+                r.SuiteSources.Add(new InMemorySuiteSource().Add("writing/w.json", RunFixture.Writing).Add("code/c.json", RunFixture.Code.Replace("say red", "please say red", StringComparison.Ordinal)));
+            }, "suite fixture-code has changed").ConfigureAwait(false);
+
+            RunJournalEntry plan = RunJournalJson.Deserialize(j.Lines[0]);
+            plan.Plan!.WaffleVersion = "0.0.1";
+            j.Lines[0] = RunJournalJson.Serialize(plan);
+            await Refused(r => { }, "Waffle version was 0.0.1").ConfigureAwait(false);
+        }
+
+        private static RecordingSubject Named(string model)
+        {
+            RecordingSubject s = Model();
+            s.Info.Model = model;
+            return s;
+        }
+
+        private static async Task AllowedAsync(CancellationToken token)
+        {
+            string expected = Outcome(await RunFixture.RunAsync(Request(Model()), token).ConfigureAwait(false));
+            EvaluationRequest r = Request(Model());
+            r.Concurrency = 9;
+            r.MaxRetries = 1;
+            r.RetryBaseDelayMs = 5;
+            r.RequestsPerMinute = 100000;
+            r.MaxTokensTotal = 100000;
+            r.MaxRequests = 100000;
+            r.RunTimeoutSeconds = 500;
+            r.StepTimeoutSeconds = 400;
+            r.PauseBetweenTrialsMs = 1;
+            r.StopAfterIdenticalErrors = 9;
+            EvaluationReport report = await Evaluator().ResumeAsync(r, await PartialAsync(3, token).ConfigureAwait(false), null, token).ConfigureAwait(false);
+            CoreAssert.Equal(expected, Outcome(report), "outcome");
+        }
+
+        private static async Task SeedFromJournalAsync(CancellationToken token)
+        {
+            MemoryJournal j = await PartialAsync(2, token, r => r.Seed = null).ConfigureAwait(false);
+            int seed = RunJournalJson.Deserialize(j.Lines[0]).Plan!.Seed;
+            EvaluationRequest q = Request(Model());
+            q.Seed = null;
+            CoreAssert.Equal(seed, (await Evaluator().ResumeAsync(q, j, null, token).ConfigureAwait(false)).Settings.Seed, "seed");
+        }
+
+        private static async Task ExistingFileAsync(CancellationToken token)
+        {
+            await InFileAsync(async file =>
+            {
+                using (FileRunJournal journal = new FileRunJournal(file))
+                {
+                    EvaluationRequest r = Request(Model());
+                    r.Journal = journal;
+                    await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+                }
+                byte[] before = await File.ReadAllBytesAsync(file, token).ConfigureAwait(false);
+                using (FileRunJournal journal = new FileRunJournal(file))
+                {
+                    RecordingSubject s = Model();
+                    EvaluationRequest r = Request(s);
+                    r.Journal = journal;
+                    await RunFixture.RefusedAsync(() => RunFixture.RunAsync(r, token), "already holds a run").ConfigureAwait(false);
+                    CoreAssert.Equal(0, s.Received.Count, "requests");
+                }
+                byte[] after = await File.ReadAllBytesAsync(file, token).ConfigureAwait(false);
+                CoreAssert.Equal(Convert.ToBase64String(before), Convert.ToBase64String(after), "the file");
+            }).ConfigureAwait(false);
+        }
+
+        private static async Task BadFilesAsync(CancellationToken token)
+        {
+            await InFileAsync(async file =>
+            {
+                await RunFixture.RefusedAsync(() => ResumeFileAsync(Request(Model()), file, token), "does not exist").ConfigureAwait(false);
+                CoreAssert.True(!File.Exists(file), "resuming does not create a file");
+                foreach (string content in new[] { "", "\n", "{\"kind\":\"Trial\"}\n", "{\"kind\":\"Pl" })
+                {
+                    await File.WriteAllTextAsync(file, content, token).ConfigureAwait(false);
+                    await RunFixture.RefusedAsync(() => ResumeFileAsync(Request(Model()), file, token), "not a run journal").ConfigureAwait(false);
+                    CoreAssert.Equal(content, await File.ReadAllTextAsync(file, token).ConfigureAwait(false), "the file is untouched");
+                }
+                await File.WriteAllTextAsync(file, "hello world\nmore\n", token).ConfigureAwait(false);
+                await RunFixture.RefusedAsync(() => ResumeFileAsync(Request(Model()), file, token), "Line 1", "damaged").ConfigureAwait(false);
+                MemoryJournal good = await PartialAsync(3, token).ConfigureAwait(false);
+                good.Lines[3] = good.Lines[3].Substring(0, 20);
+                await File.WriteAllTextAsync(file, String.Join("\n", good.Lines) + "\n", token).ConfigureAwait(false);
+                await RunFixture.RefusedAsync(() => ResumeFileAsync(Request(Model()), file, token), "Line 4", "damaged").ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+
+        private static async Task FileRightsAsync(CancellationToken token)
+        {
+            if (OperatingSystem.IsWindows()) return;
+            await InFileAsync(async file =>
+            {
+                using (FileRunJournal journal = new FileRunJournal(file)) await journal.AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Plan, Plan = new RunJournalPlan() }, token).ConfigureAwait(false);
+                if (!OperatingSystem.IsWindows()) CoreAssert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file), "mode");
+            }).ConfigureAwait(false);
+        }
+
+        private static async Task SecretsAsync(CancellationToken token)
+        {
+            const string secret = "sk-\"quoted\"-secret";
+            MemoryJournal j = new MemoryJournal();
+            EvaluationRequest r = Request(new RecordingSubject((q, t) => RecordingSubject.TemplateOf(q) == "code.a" ? throw new SubjectException("bad key " + secret, 400, false)
+                : Task.FromResult(new SubjectResponse { Content = "red " + secret, Usage = new TokenUsage { InputTokens = 1, OutputTokens = 1 } })));
+            r.SecretValues.Add(secret);
+            r.StopAfterIdenticalErrors = 0;
+            r.Label = secret;
+            r.Journal = j;
+            await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+            string all = String.Join("\n", j.Lines);
+            CoreAssert.True(!all.Contains("quoted", StringComparison.Ordinal) && all.Contains("red ***", StringComparison.Ordinal) && all.Contains("bad key ***", StringComparison.Ordinal), "scrubbed");
+        }
+
+        private static async Task TranscriptsAsync(CancellationToken token)
+        {
+            foreach (TranscriptRetentionEnum keep in new[] { TranscriptRetentionEnum.None, TranscriptRetentionEnum.Failed, TranscriptRetentionEnum.All })
+            {
+                MemoryJournal j = new MemoryJournal();
+                EvaluationRequest r = Request(new RecordingSubject((q, t) =>
+                {
+                    SubjectResponse x = RecordingSubject.Red();
+                    x.ProviderContent = "[{\"type\":\"signed\"}]";
+                    if (RecordingSubject.TemplateOf(q) == "code.a") x.Content = "blue";
+                    return Task.FromResult(x);
+                }));
+                r.Transcripts = keep;
+                r.Journal = j;
+                await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+                List<RunJournalEntry> trials = (await j.ReadAsync(token).ConfigureAwait(false)).Where(e => e.Kind == RunJournalEntryKindEnum.Trial).ToList();
+                int expected = keep == TranscriptRetentionEnum.All ? 18 : keep == TranscriptRetentionEnum.Failed ? 6 : 0;
+                CoreAssert.Equal(expected, trials.Count(e => e.Transcript != null), keep.ToString());
+                CoreAssert.True(!String.Join("", j.Lines).Contains("signed", StringComparison.Ordinal), "no provider content");
+            }
+        }
+
+        private static async Task WriteFailureAsync(CancellationToken token)
+        {
+            EvaluationRequest r = Request(Model());
+            MemoryJournal j = new MemoryJournal(5);
+            r.Journal = j;
+            EvaluationReport report = await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+            CoreAssert.True(report.Complete && j.Lines.Count == 5 && report.Warnings.Count(w => w.Contains("disk full", StringComparison.Ordinal)) == 1, String.Join(" / ", report.Warnings));
+            RecordingSubject s = Model();
+            r = Request(s);
+            r.Journal = new MemoryJournal(0);
+            await RunFixture.RefusedAsync(() => RunFixture.RunAsync(r, token), "disk full").ConfigureAwait(false);
+            CoreAssert.Equal(0, s.Received.Count, "a journal that cannot start stops the run before any request");
+        }
+
+        private static async Task ConcurrentAsync(CancellationToken token)
+        {
+            await InFileAsync(async file =>
+            {
+                using (FileRunJournal journal = new FileRunJournal(file))
+                {
+                    await journal.AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Plan, Plan = new RunJournalPlan { RunId = "x" } }, token).ConfigureAwait(false);
+                    await Task.WhenAll(Enumerable.Range(1, 300).Select(i => Task.Run(() => journal.AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Attempt, CaseId = new string('c', i), Trial = i }, token), token))).ConfigureAwait(false);
+                    List<RunJournalEntry> back = await journal.ReadAsync(token).ConfigureAwait(false);
+                    CoreAssert.True(back.Count == 301 && back.Skip(1).All(e => e.CaseId!.Length == e.Trial) && back.Skip(1).Select(e => e.Trial).Distinct().Count() == 300, "every entry is whole");
+                }
+            }).ConfigureAwait(false);
+        }
+
+        private static async Task GuardsAsync(CancellationToken token)
+        {
+            CoreAssert.Throws<ArgumentException>(() => new FileRunJournal(" "), "blank path");
+            CoreAssert.Throws<ArgumentNullException>(() => RunJournalJson.Serialize(null!), "null entry");
+            CoreAssert.Throws<ArgumentNullException>(() => RunJournalJson.Deserialize(null!), "null line");
+            RunJournalEntry e = new RunJournalEntry { Trial = -1, InputTokens = -1, OutputTokens = -1, JudgeRequests = -1 };
+            CoreAssert.True(e.Trial == 0 && e.InputTokens == 0 && e.OutputTokens == 0 && e.JudgeRequests == 0, "clamped");
+            CoreAssert.Throws<ArgumentOutOfRangeException>(() => new RunJournalEntry { Kind = (RunJournalEntryKindEnum)88 }, "kind");
+            RunJournalPlan p = new RunJournalPlan { RunId = null!, Configuration = null!, Suites = null!, HostData = null!, Trials = -4, WaffleVersion = null!, ConfigurationHash = null! };
+            CoreAssert.True(p.RunId == "" && p.Configuration.Count == 0 && p.Suites.Count == 0 && p.HostData.Count == 0 && p.Trials == 0, "null replaced");
+            await InFileAsync(async file =>
+            {
+                FileRunJournal j = new FileRunJournal(file);
+                CoreAssert.Throws<ArgumentNullException>(() => j.HostData = null!, "host data");
+                j.HostData["where"] = "here";
+                await j.AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Plan, Plan = new RunJournalPlan() }, token).ConfigureAwait(false);
+                CoreAssert.Equal("here", (await j.ReadAsync(token).ConfigureAwait(false))[0].Plan!.HostData["where"], "host data in the plan");
+                j.Dispose();
+                j.Dispose();
+                try
+                {
+                    await j.AppendAsync(e, token).ConfigureAwait(false);
+                }
+                catch (ObjectDisposedException)
+                {
+                    return;
+                }
+                throw new InvalidOperationException("A disposed journal must refuse entries.");
+            }).ConfigureAwait(false);
+        }
+    }
+}

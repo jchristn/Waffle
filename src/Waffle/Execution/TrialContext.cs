@@ -53,9 +53,9 @@ namespace Waffle.Execution
             RunId = Guard.NotNull(runId, nameof(runId));
         }
 
-        internal void Queued()
+        internal void Queued(int trials)
         {
-            Interlocked.Increment(ref _Waiting);
+            Interlocked.Add(ref _Waiting, Guard.AtLeastZero(trials));
         }
 
         internal void Dequeued()

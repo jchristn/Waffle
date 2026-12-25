@@ -27,6 +27,8 @@ namespace Waffle.Comparison
             List<ResolvedSettingInfo> a = Rows(baseline);
             List<ResolvedSettingInfo> b = Rows(candidate);
             bool old = baseline.ResolvedSettings == null || candidate.ResolvedSettings == null;
+            // Without a judge there is no judging to compare; the judge model below says that one had none.
+            bool judged = Judges(baseline) != null && Judges(candidate) != null;
             Dictionary<string, CaseResult> templates = new Dictionary<string, CaseResult>(StringComparer.Ordinal);
             Dictionary<string, CaseResult> subs = new Dictionary<string, CaseResult>(StringComparer.Ordinal);
             foreach (CaseResult c in baseline.Cases.Concat(candidate.Cases))
@@ -44,6 +46,7 @@ namespace Waffle.Comparison
                 RunStepEnum step;
                 if (d == null || !Enum.TryParse(row.Step, true, out step)) continue;
                 if (old && _NotRecorded.Contains(row.Setting)) continue;
+                if (step == RunStepEnum.Judging && !judged) continue;
                 string? before = Value(a, d, step, row, templates, subs);
                 string? after = Value(b, d, step, row, templates, subs);
                 if (String.Equals(before, after, StringComparison.Ordinal)) continue;

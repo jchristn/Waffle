@@ -7,6 +7,7 @@ namespace Test.Shared
     using Test.Shared.Fixes;
     using Test.Shared.Hosting;
     using Test.Shared.KnownFlaw;
+    using Test.Shared.Runs;
     using Touchstone.Core;
 
     /// <summary>
@@ -37,6 +38,12 @@ namespace Test.Shared
                 SourceGuardTests.Suite(),
                 CompatTests.Suite(),
                 GuardTests.Suite(),
+                RunProfileTests.Suite(),
+                RunSettingsTests.Suite(),
+                RunLimitsTests.Suite(),
+                JudgeVoteTests.Suite(),
+                JournalTests.Suite(),
+                ReportSettingsTests.Suite(),
                 LimiterTests.Suite(),
                 StreamingTests.Suite(),
                 ReasoningTests.Suite()

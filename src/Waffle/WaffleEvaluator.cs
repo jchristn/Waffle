@@ -170,7 +170,7 @@ namespace Waffle
                 Report(progress, state.Snapshot(EvaluationPhaseEnum.Running, budget, null));
                 TrialContext context = new TrialContext(request, config, throttle, gateway, loaded.Phrases, state, recorder, warnings, progress, runId);
                 Dictionary<string, TrialRunSettings> settings = new Dictionary<string, TrialRunSettings>(StringComparer.Ordinal);
-                List<Task> tasks = new List<Task>();
+                List<Func<Task>> pending = new List<Func<Task>>();
                 foreach (CaseInstance c in cases)
                 {
                     if (state.NotApplicable[c.CaseId] != null) continue;
@@ -182,10 +182,12 @@ namespace Waffle
                         if (history != null && history.Finished.ContainsKey(JournalHistory.Key(c.CaseId, t))) continue;
                         CaseInstance testCase = c;
                         int trial = t;
-                        context.Queued();
-                        tasks.Add(RunOneAsync(context, testCase, trial, template, runSettings, runCts.Token));
+                        pending.Add(() => RunOneAsync(context, testCase, trial, template, runSettings, runCts.Token));
                     }
                 }
+                // Counted before the first one starts: a trial may finish before the next is even started.
+                context.Queued(pending.Count);
+                List<Task> tasks = pending.Select(start => start()).ToList();
                 await Task.WhenAll(tasks).ConfigureAwait(false);
                 state.RunTimedOut = runLimit.IsCancellationRequested;
                 state.StepTimedOut = stepLimit.IsCancellationRequested;
