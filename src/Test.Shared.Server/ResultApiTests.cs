@@ -111,6 +111,8 @@ namespace Test.Shared.Server
             check["judged"] = true;
             check["status"] = "Failed";
             check["evidence"] = "it rambles";
+            JsonObject bare = report["cases"]!.AsArray().SelectMany(c => c!["trials"]!.AsArray()).SelectMany(t => t!["checks"]!.AsArray()).Last(c => !ReferenceEquals(c, check))!.AsObject();
+            foreach (string name in new string[] { "evidence", "expected", "observed" }) bare.Remove(name);
             report["judge"] = new JsonObject { ["model"] = "judge-1" };
             report["schemaVersion"] = "1.0";
             string old = await ImportAsync(host, report, "one verdict", ct).ConfigureAwait(false);
@@ -140,6 +142,7 @@ namespace Test.Shared.Server
                 Check whole = before.Single(c => c.Id == item.Id);
                 CoreAssert.Equal(!String.IsNullOrEmpty(whole.Evidence) || !String.IsNullOrEmpty(whole.Expected) || !String.IsNullOrEmpty(whole.Observed), item.ContentWithheld, "mark of check " + item.CheckKey);
             }
+            CoreAssert.True(after.Any(c => c.ContentWithheld) && after.Any(c => !c.ContentWithheld), "the report has checks with and without content");
             CoreAssert.True((await ListAsync<Trial>(host.Viewer, three, "trials", ct).ConfigureAwait(false)).All(t => !t.ContentWithheld), "trials without an error hide nothing");
         }
 
