@@ -36,7 +36,7 @@ namespace Waffle.Server.Mcp.Tools
         public static IEnumerable<McpTool> All()
         {
             yield return new McpTool(_Group, "waffle_plan_run", "Plan a run", RoleEnum.TenantAdministrator,
-                "Works out what a run would do without starting it: cases and trials for each dimension, estimated requests, tokens and cost, warnings, limits, and which executors can take it. Sends nothing to the model. Call it before waffle_start_run and show the estimate to the user.",
+                "Works out what a run would do without starting it: cases and trials for each dimension, estimated requests, tokens and cost, those of the performance step apart, warnings, limits, and which executors can take it. Sends nothing to the model. Call it before waffle_start_run and show the estimate to the user.",
                 Request(), async call =>
                 {
                     RunPlanResponse plan = await call.Services.Runs.PlanAsync(call.Caller, Read(call), call.Token).ConfigureAwait(false);
@@ -100,6 +100,7 @@ namespace Waffle.Server.Mcp.Tools
                 McpParameter.Id("subjectId", "Subject to evaluate, from waffle_enumerate_subjects."),
                 McpParameter.Id("judgeId", "Judge for checks that code cannot decide, from waffle_enumerate_judges. Default: none.", false),
                 McpParameter.Id("profileId", "Run profile, from waffle_enumerate_profiles. Default: none.", false),
+                McpParameter.Texts("steps", "Steps to run: behavior for the cases, performance for speed measurements, or both. performance alone gives no scores. A harness cannot be measured. Default: behavior, and performance when the profile turns it on.", 2, 16),
                 McpParameter.Texts("selection", "Dimension ids, group names or template ids to run. Default: the selection of the profile, otherwise all.", 500, 256),
                 McpParameter.Whole("maxTokens", "Stop when the run has used this many input and output tokens.", 1, 9000000000000000),
                 McpParameter.Number("maxCostUsd", "Stop when the run has cost this many US dollars. Needs a subject with prices.", 0.000001m, 1000000000m),
@@ -138,9 +139,9 @@ namespace Waffle.Server.Mcp.Tools
             RunPlanResponse plan = await call.Services.Runs.PlanAsync(call.Caller, Read(call), call.Token).ConfigureAwait(false);
             if (!Limited(plan))
             {
-                ServerException error = new ServerException(ErrorCodes.ValidationFailed, "This run has no limit that can stop it, so it was not started. It would use about " + (plan.EstimatedInputTokens + plan.EstimatedOutputTokens) + " tokens in " + plan.EstimatedRequests + " requests.");
+                ServerException error = new ServerException(ErrorCodes.ValidationFailed, "This run has no limit that can stop it, so it was not started. It would use about " + Tokens(plan) + " tokens in " + (plan.EstimatedRequests + (plan.Performance?.EstimatedRequests ?? 0)) + " requests.");
                 string rule = "Give `maxTokens`, such as " + Suggested(plan) + (plan.EstimatedCostUsd == null ? ". `maxCostUsd` cannot be used here, because the subject has no prices." : ", or `maxCostUsd`.");
-                throw error.Field("maxTokens", "required", rule).With("estimatedTokens", (plan.EstimatedInputTokens + plan.EstimatedOutputTokens).ToString(System.Globalization.CultureInfo.InvariantCulture)).With("estimatedCostUsd", plan.EstimatedCostUsd?.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                throw error.Field("maxTokens", "required", rule).With("estimatedTokens", Tokens(plan).ToString(System.Globalization.CultureInfo.InvariantCulture)).With("estimatedCostUsd", Cost(plan)?.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
             RunCreated created = await call.Services.Runs.CreateAsync(call.Caller, Read(call), call.Token).ConfigureAwait(false);
             JsonObject estimate = Describe(plan);
@@ -173,15 +174,31 @@ namespace Waffle.Server.Mcp.Tools
 
         private static bool Limited(RunPlanResponse plan)
         {
-            // Limits of other steps do not stop the behavior trials, which every run has.
-            List<string> limits = plan.Settings.Where(s => s.Step == "behavior" && s.Value != null).Select(s => s.Name).ToList();
+            bool cases = plan.Performance == null || !plan.Settings.Any(s => s.Step == "behavior" && s.Name == "enabled" && s.Value == "false");
+            // A limit of one step does not stop the other one.
+            return (!cases || Limited(plan, "behavior")) && (plan.Performance == null || Limited(plan, "performance"));
+        }
+
+        private static bool Limited(RunPlanResponse plan, string step)
+        {
+            List<string> limits = plan.Settings.Where(s => s.Step == step && s.Value != null).Select(s => s.Name).ToList();
             return limits.Contains("limits.maxTokens") || (limits.Contains("limits.maxCostUsd") && plan.EstimatedCostUsd != null);
+        }
+
+        private static long Tokens(RunPlanResponse plan)
+        {
+            return plan.EstimatedInputTokens + plan.EstimatedOutputTokens + (plan.Performance?.EstimatedInputTokens ?? 0) + (plan.Performance?.EstimatedOutputTokens ?? 0);
+        }
+
+        private static decimal? Cost(RunPlanResponse plan)
+        {
+            return plan.EstimatedCostUsd == null || plan.Performance == null ? plan.EstimatedCostUsd : plan.EstimatedCostUsd + (plan.Performance.EstimatedCostUsd ?? 0);
         }
 
         private static string Suggested(RunPlanResponse plan)
         {
             // Half as much again as the estimate, in whole thousands.
-            long estimate = plan.EstimatedInputTokens + plan.EstimatedOutputTokens;
+            long estimate = Tokens(plan);
             return ((estimate + (estimate / 2) + 1000) / 1000 * 1000).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
@@ -190,6 +207,7 @@ namespace Waffle.Server.Mcp.Tools
             if (run.State == RunStateEnum.WaitingForRunner) return "The run waits for a runner. waffle_enumerate_runners shows which are online.";
             if (RunStates.Active.Contains(run.State) || RunStates.Waiting.Contains(run.State)) return "Call waffle_get_run again after some seconds to follow it.";
             if (run.State == RunStateEnum.Paused) return "waffle_resume_run continues it.";
+            if (run.DimensionCount < 1 && run.State == RunStateEnum.Completed) return "waffle_get_performance returns what it measured, waffle_enumerate_task_results the results of task packs.";
             return run.DimensionCount > 0 ? "waffle_get_run_summary returns its scores, waffle_explain_score the reasons for them." : "It has no results. waffle_enumerate_errors with this runId lists trials that failed.";
         }
 

@@ -90,9 +90,7 @@ namespace Waffle.Journaling
         internal Task PerformanceAsync(PerformanceResult result)
         {
             ArgumentNullException.ThrowIfNull(result);
-            // What an incomplete step measured is measured again, but it was paid for.
-            PerformanceResult kept = result.Complete ? result : new PerformanceResult { RunId = result.RunId, StartedUtc = result.StartedUtc, DurationMs = result.DurationMs, Model = result.Model, Seed = result.Seed, Usage = result.Usage };
-            return AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Performance, Performance = kept });
+            return AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Performance, Performance = result });
         }
 
         private async Task AppendAsync(RunJournalEntry entry)

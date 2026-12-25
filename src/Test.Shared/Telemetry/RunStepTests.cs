@@ -348,7 +348,6 @@ namespace Test.Shared.Telemetry
                     long used = first.Performance!.Usage.Requests;
                     CoreAssert.True(first.Complete && !first.Performance.Complete && used >= 2 && used <= 3, "the step was stopped after " + used);
                     CoreAssert.True(first.Messages!.Any(m => m.Code == ReportMessageCodes.StepIncomplete && m.Parameters!["step"] == "performance"), "warning");
-                    CoreAssert.True(!journal.Lines[^1].Contains("\"samples\":[{", StringComparison.Ordinal), "samples that are measured again stay out of the journal");
 
                     int before = subject.Received.Count;
                     EvaluationRequest limited = Measuring(subject);
@@ -356,6 +355,11 @@ namespace Test.Shared.Telemetry
                     EvaluationReport second = await SuiteValidationTests.Evaluator().ResumeAsync(limited, journal, null, token).ConfigureAwait(false);
                     CoreAssert.True(second.Performance!.Usage.Requests == 1 && !second.Performance.Complete, "one request was left, sent " + second.Performance.Usage.Requests);
                     CoreAssert.Equal(before + 1, subject.Received.Count, "requests of the second attempt");
+
+                    limited.Performance.Settings = new RunSettings { Limits = new RunLimits { MaxRequests = used + 1 } };
+                    EvaluationReport spent = await SuiteValidationTests.Evaluator().ResumeAsync(limited, journal, null, token).ConfigureAwait(false);
+                    CoreAssert.True(PerformanceJson.Serialize(spent.Performance!) == PerformanceJson.Serialize(second.Performance) && spent.Messages!.Any(m => m.Code == ReportMessageCodes.StepIncomplete), "with nothing left, the last measurement stands");
+                    CoreAssert.Equal(before + 1, subject.Received.Count, "requests of the attempt without a budget");
 
                     EvaluationReport third = await SuiteValidationTests.Evaluator().ResumeAsync(Measuring(subject), journal, null, token).ConfigureAwait(false);
                     CoreAssert.True(third.Performance!.Complete && third.Performance.Usage.Requests == 5, "the whole measurement");

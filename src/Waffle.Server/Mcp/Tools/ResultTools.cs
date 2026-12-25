@@ -133,15 +133,27 @@ namespace Waffle.Server.Mcp.Tools
                 HasContent = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidContinuationToken }
             };
             yield return McpLists.Create<PerformanceSummaryFilter, PerformanceSummary>(_Group, "waffle_get_performance", "Get performance results",
-                "Returns the speed measurements of a run: median, mean, percentiles and spread for each probe, workload, metric and concurrency. p95 needs 20 samples and p99 needs 100, otherwise they are left out. The server does not run performance probes itself, so only runs that were imported or done elsewhere can have them. Other runs give an empty list.",
+                "Returns the speed measurements of a run: median, mean, percentiles and spread for each probe, workload, metric and concurrency. p95 needs 20 samples and p99 needs 100, otherwise they are left out. Runs have them when their performance step ran: name it in `steps` of waffle_start_run, or use a profile that turns it on. Other runs give an empty list. waffle_get_performance_overview returns suggested timeouts, the context size and what was skipped.",
                 new List<McpParameter>
                 {
                     run,
-                    McpParameter.Choice("probe", "Only this probe.", new string[] { "latency", "throughput", "inputScaling", "concurrency", "contextWindow" }),
+                    McpParameter.Choice("probe", "Only this probe.", new string[] { "latency", "throughput", "inputScaling", "concurrency", "contextWindow", "cached" }),
                     McpParameter.Text("workload", "Only this workload.", 128),
                     McpParameter.Text("metric", "Only this measurement.", 128)
                 }, _Run, new string[] { "probe", "workload", "metric", "unit", "concurrency", "sampleCount", "failureCount", "minimum", "median", "mean", "maximum", "standardDeviation", "p95", "p99" }, null, false,
                 (call, filter) => call.Services.Results.ListAsync(call.Caller, call.Services.Database.PerformanceSummaries, call.Id("runId"), filter, call.Token), true);
+            yield return new McpTool(_Group, "waffle_get_performance_overview", "Get performance overview", RoleEnum.Viewer,
+                "Returns what the performance step of a run found besides its statistics: whether it is complete and why not, suggested timeouts, the context size the endpoint reports, the effect of its prompt cache, usage, and each workload with its failures or the reason it was skipped. measured is false when the run measured nothing. The numbers never change a score.",
+                new List<McpParameter> { run },
+                async call =>
+                {
+                    JsonObject ret = McpShape.Object(await call.Services.Results.PerformanceAsync(call.Caller, call.Id("runId"), call.Token).ConfigureAwait(false));
+                    ret["nextStep"] = "waffle_get_performance with this runId returns medians, percentiles and spread.";
+                    return ret;
+                })
+            {
+                HasContent = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.ContentExpired }
+            };
             yield return McpLists.Create<TaskResultFilter, TaskResult>(_Group, "waffle_enumerate_task_results", "List pack task results",
                 "Lists the results of task pack tasks in a run, with outcome, score and explanation. The server does not run packs itself, so its own runs give an empty list.",
                 new List<McpParameter>

@@ -1,11 +1,12 @@
 namespace Waffle.Server.Core.Runs
 {
     using System;
+    using Waffle.Performance;
 
     /// <summary>
     /// Passes progress of the evaluator on, in the flow of the trial that just ended. Thread safe.
     /// </summary>
-    internal sealed class EvaluatorProgress : IProgress<EvaluationProgress>
+    internal sealed class EvaluatorProgress : IProgress<EvaluationProgress>, IProgress<PerformanceProgress>
     {
         private readonly object _Lock = new object();
         private readonly RunExecution _Execution;
@@ -15,6 +16,7 @@ namespace Waffle.Server.Core.Runs
         private long? _RetriesBefore = null;
         private long _Retries = 0;
         private int _Active = 0;
+        private PerformanceProgress? _Measured = null;
 
         /// <summary>
         /// Instantiate.
@@ -41,6 +43,20 @@ namespace Waffle.Server.Core.Runs
                 _Last = value;
                 // Retries of earlier attempts of the run. Nothing runs yet when the first snapshot is taken.
                 if (value.Phase == EvaluationPhaseEnum.Running) _RetriesBefore ??= value.Retries;
+                Publish();
+            }
+        }
+
+        /// <inheritdoc />
+        public void Report(PerformanceProgress value)
+        {
+            Require.NotNull(value, nameof(value));
+            if (_Stopping()) return;
+            lock (_Lock)
+            {
+                // Several clients report at once, and the last one is not always the furthest.
+                if (_Measured != null && value.Completed < _Measured.Completed) return;
+                _Measured = value;
                 Publish();
             }
         }
@@ -84,7 +100,9 @@ namespace Waffle.Server.Core.Runs
             bool planning = _Last.Phase == EvaluationPhaseEnum.Planning;
             _Execution.Progress(new RunProgress
             {
-                Phase = ServerJson.EnumText(_Last.Phase),
+                Phase = _Measured != null && _Last.Phase != EvaluationPhaseEnum.Done ? PerformanceStep.Name : ServerJson.EnumText(_Last.Phase),
+                Measurements = _Measured?.Completed ?? 0,
+                TotalMeasurements = _Measured?.Planned ?? 0,
                 // Before the cases are generated, the evaluator does not know what the plan of the run said.
                 TotalTrials = planning && _Last.TotalTrials < 1 ? run.TrialCount : _Last.TotalTrials,
                 CompletedTrials = _Last.CompletedTrials,

@@ -14,6 +14,7 @@ namespace Waffle.Server.Core.Transfer
     using Waffle.Server.Core.Jobs;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Results;
+    using Waffle.Server.Core.Runs;
 
     /// <summary>
     /// Stores an uploaded report as a run.
@@ -84,7 +85,7 @@ namespace Waffle.Server.Core.Transfer
                     TenantId = tenantId,
                     Name = input.Name ?? ReportStore.NameOf(report),
                     Source = RunSourceEnum.Import,
-                    State = report.Complete ? RunStateEnum.Completed : RunStateEnum.Incomplete,
+                    State = report.Complete && PerformanceStep.Problem(report) == null ? RunStateEnum.Completed : RunStateEnum.Incomplete,
                     CreatedByUserId = context.Job.CreatedByUserId,
                     StartedUtc = started,
                     CompletedUtc = started.AddMilliseconds(Math.Clamp(report.DurationMs, 0, 315360000000)),

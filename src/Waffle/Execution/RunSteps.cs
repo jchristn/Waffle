@@ -133,6 +133,13 @@ namespace Waffle.Execution
             PerformanceUsage earlier = _History?.PerformanceUsed ?? new PerformanceUsage();
             StepBudget left = new StepBudget(RunProfileResolver.Resolve(r.Profile, r.Settings, RunStepEnum.Performance, null).Values.Limits).Without(earlier.InputTokens + earlier.OutputTokens, earlier.CostUsd, earlier.Requests);
             if (_Request.LimitsCoverSteps) left.AtMost(LeftOfRun(report, earlier));
+            PerformanceResult? partial = _History?.PartialPerformance;
+            if (left.Spent && partial != null)
+            {
+                report.Performance = partial;
+                Warn(report, ReportMessages.StepIncomplete("performance", String.Join("; ", partial.IncompleteReasons)));
+                return;
+            }
             if (left.Spent)
             {
                 Warn(report, ReportMessages.StepSkipped("performance", ReportMessageCodes.BudgetReached));

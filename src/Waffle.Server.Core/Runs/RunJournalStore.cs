@@ -6,6 +6,7 @@ namespace Waffle.Server.Core.Runs
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Journaling;
+    using Waffle.Performance;
     using Waffle.Server.Core.Database;
     using StoredEntry = Waffle.Server.Core.Models.RunJournalEntry;
 
@@ -46,11 +47,17 @@ namespace Waffle.Server.Core.Runs
         {
             Require.NotNull(entry, nameof(entry));
             string document = RunJournalJson.Serialize(entry);
-            if (!_CaptureContent && entry.Result != null)
+            if ((!_CaptureContent && entry.Result != null) || entry.Performance != null)
             {
                 RunJournalEntry copy = RunJournalJson.Deserialize(document);
-                copy.Transcript = null;
-                ServerRunExecutor.RemoveContent(copy.Result!);
+                if (!_CaptureContent)
+                {
+                    copy.Transcript = null;
+                    if (copy.Result != null) ServerRunExecutor.RemoveContent(copy.Result);
+                    if (copy.Performance != null) PerformanceContent.Remove(copy.Performance);
+                }
+                // The trace has them.
+                else if (copy.Performance != null) PerformanceContent.RemoveBodies(copy.Performance);
                 document = RunJournalJson.Serialize(copy);
             }
             StoredEntry stored = new StoredEntry

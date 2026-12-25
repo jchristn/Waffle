@@ -36,8 +36,8 @@ namespace Waffle.Journaling
         Ended,
 
         /// <summary>
-        /// The performance step ended. A complete result is not measured again when the run is resumed. Of an incomplete one
-        /// the entry holds only what it used, which still counts toward the limits.
+        /// The performance step ended. A complete result is not measured again when the run is resumed. An incomplete one is,
+        /// unless the limits leave nothing for it, and what it used still counts toward them.
         /// </summary>
         Performance
     }

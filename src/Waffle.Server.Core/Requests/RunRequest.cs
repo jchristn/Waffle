@@ -15,6 +15,7 @@ namespace Waffle.Server.Core.Requests
         private JsonElement? _Profile = null;
         private JsonElement? _Settings = null;
         private List<string>? _Selection = null;
+        private List<string>? _Steps = null;
         private List<string>? _SuiteIds = null;
         private List<string>? _PackIds = null;
         private string? _Executor = null;
@@ -76,6 +77,16 @@ namespace Waffle.Server.Core.Requests
         {
             get { return _Settings; }
             set { _Settings = Require.Json(value); }
+        }
+
+        /// <summary>
+        /// Steps to run: <c>behavior</c>, <c>performance</c> or both. Default: the cases, and the performance step when the profile
+        /// turns it on. Task packs run when <c>packIds</c> names some.
+        /// </summary>
+        public List<string>? Steps
+        {
+            get { return _Steps; }
+            set { _Steps = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>

@@ -11,6 +11,7 @@ namespace Waffle.Server.Core.Results
     using Waffle.Exceptions;
     using Waffle.Execution;
     using Waffle.Graders;
+    using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Content;
@@ -27,6 +28,7 @@ namespace Waffle.Server.Core.Results
     using Waffle.Telemetry;
     using CaseResult = Waffle.Reporting.CaseResult;
     using JudgeVote = Waffle.Server.Core.Models.JudgeVote;
+    using PerformanceSample = Waffle.Server.Core.Models.PerformanceSample;
     using ToolCallRecord = Waffle.Server.Core.Models.ToolCallRecord;
 
     /// <summary>
@@ -96,6 +98,8 @@ namespace Waffle.Server.Core.Results
             Require.NotNull(report, nameof(report));
             Require.NotNull(json, nameof(json));
             batch ??= new WriteBatch();
+            // Everybody who sees the run sees its warnings. The JSON is kept as it came.
+            PerformanceContent.RemoveFromWarnings(report);
             PayloadBatch payloads = new PayloadBatch(_Store, run.TenantId, run.Id);
             Describe(run, report);
             run.ReportHash = FileSet.HashOf(json);
@@ -109,12 +113,14 @@ namespace Waffle.Server.Core.Results
             {
                 timed = await TimedAsync(run, token).ConfigureAwait(false);
                 stored = await StoredTrace.ReadAsync(_Database, run, token).ConfigureAwait(false);
-                batch.DeleteChildren<RunDimension>(run.Id).DeleteChildren<RunSubDimension>(run.Id).DeleteChildren<Check>(run.Id).DeleteChildren<Trial>(run.Id).DeleteChildren<RunCase>(run.Id);
+                batch.DeleteChildren<RunDimension>(run.Id).DeleteChildren<RunSubDimension>(run.Id).DeleteChildren<Check>(run.Id).DeleteChildren<Trial>(run.Id).DeleteChildren<RunCase>(run.Id)
+                    .DeleteChildren<PerformanceSample>(run.Id).DeleteChildren<PerformanceSummary>(run.Id);
             }
             if (create) batch.Add(new List<Run> { run }).Add(run.Labels.Select(l => new RunLabel { TenantId = run.TenantId, RunId = run.Id, Name = l.Key, Value = l.Value }).ToList());
             else batch.UpdateResult(run);
             if (create) batch.Add(Settings(run, report));
             if (create && report.Packs != null) batch.Add(PackRows.From(run, report.Packs));
+            if (report.Performance != null) batch.Add(PerformanceRows.Samples(run, report.Performance)).Add(PerformanceRows.Summaries(run, report.Performance));
             AddDimensions(batch, run, report);
             await AddCasesAsync(batch, payloads, run, report, timed, stored, token).ConfigureAwait(false);
             payloads.AddTo(batch);
@@ -175,6 +181,12 @@ namespace Waffle.Server.Core.Results
             // A fresh copy, because the caller goes on using its report.
             EvaluationReport report = Parse(json);
             report.Transcripts = new Dictionary<string, TranscriptRecord>();
+            if (report.Performance != null)
+            {
+                PerformanceContent.RemoveBodies(report.Performance);
+                PerformanceContent.RemoveFromWarnings(report);
+                if (evidence) PerformanceContent.Remove(report.Performance);
+            }
             foreach (TrialResult trial in report.Cases.SelectMany(c => c.Trials))
             {
                 trial.TranscriptRef = null;
@@ -220,8 +232,10 @@ namespace Waffle.Server.Core.Results
             run.JudgeRequests = report.Usage.JudgeRequests;
             run.TokensEstimated = report.Usage.TokensEstimated;
             run.EstimatedCostUsd = report.Usage.EstimatedCostUsd;
-            run.Complete = report.Complete;
-            run.IncompleteReason = report.IncompleteReason;
+            // The scores do not need the measurement, but a run that was asked for both is not whole without it.
+            string? unmeasured = PerformanceStep.Problem(report)?.Text;
+            run.Complete = report.Complete && unmeasured == null;
+            run.IncompleteReason = report.IncompleteReason ?? unmeasured;
             run.Warnings = report.Warnings.Take(200).ToList();
             run.Strengths = report.Strengths;
             run.Weaknesses = report.Weaknesses;

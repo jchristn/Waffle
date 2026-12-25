@@ -40,6 +40,9 @@ namespace Waffle.Journaling
         // The performance step when it was complete. It is not measured again.
         internal PerformanceResult? Performance { get; private set; }
 
+        // The last performance step that was stopped. It stands when the limits leave nothing to measure again with.
+        internal PerformanceResult? PartialPerformance { get; private set; }
+
         // What performance steps used that have to be measured again.
         internal PerformanceUsage PerformanceUsed { get; } = new PerformanceUsage();
 
@@ -93,7 +96,11 @@ namespace Waffle.Journaling
                     case RunJournalEntryKindEnum.Performance:
                         if (e.Performance == null) throw new WaffleConfigurationException("The journal holds a performance step without a result.");
                         if (e.Performance.Complete) Performance = e.Performance;
-                        else Used(e.Performance.Usage);
+                        else
+                        {
+                            PartialPerformance = e.Performance;
+                            Used(e.Performance.Usage);
+                        }
                         break;
                     default:
                         break;
