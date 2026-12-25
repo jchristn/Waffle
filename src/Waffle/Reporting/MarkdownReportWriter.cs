@@ -5,6 +5,7 @@ namespace Waffle.Reporting
     using System.Globalization;
     using System.Linq;
     using System.Text;
+    using Waffle.Configuration;
     using Waffle.Graders;
 
     /// <summary>
@@ -47,6 +48,12 @@ namespace Waffle.Reporting
             Row(sb, "Selection", report.Selection.Requested + " (" + String.Join(", ", report.Selection.Dimensions) + ")");
             Row(sb, "Settings", report.Settings.DescribeCases() + ", trials " + report.Settings.Trials + ", seed " + report.Settings.Seed + ", bootstrap " + report.Settings.BootstrapResamples + ", max context " + report.Settings.MaxContextTokens);
             if (report.Settings.Label != null) Row(sb, "Label", report.Settings.Label);
+            if (report.Profile != null) Row(sb, "Run profile", report.Profile.Name);
+            if (report.Labels != null && report.Labels.Count > 0) Row(sb, "Labels", String.Join(", ", report.Labels.OrderBy(l => l.Key, StringComparer.Ordinal).Select(l => l.Key + "=" + l.Value)));
+            if (report.Settings.Streaming != null && report.Settings.Streaming != "off") Row(sb, "Streaming", report.Settings.Streaming);
+            if (report.Judges != null && report.Judges.Count > 1) Row(sb, "Judges", String.Join(", ", report.Judges.Select(j => (j.Name ?? "default") + ": " + j.Model)));
+            List<CheckResult> voted = report.Cases.SelectMany(c => c.Trials).SelectMany(t => t.Checks).Where(c => c.VoteAgreement != null).ToList();
+            if (voted.Count > 0) Row(sb, "Judge votes", voted.Count.ToString(CultureInfo.InvariantCulture) + " checks judged more than once, mean agreement " + F2(voted.Average(c => c.VoteAgreement!.Value)));
             Row(sb, "Suites", String.Join(", ", report.Suites.Select(s => s.Id + " v" + s.Version + " (" + Short(s.Sha256, 8) + ")")));
             Row(sb, "Configuration hash", report.ConfigurationHash);
             Row(sb, "Machine", report.Provenance.Machine + ", " + report.Provenance.Os + ", " + report.Provenance.Cpu + ", " + report.Provenance.Runtime);
@@ -54,6 +61,7 @@ namespace Waffle.Reporting
             sb.Append('\n');
             foreach (string note in report.Subject.Notes) sb.Append("> ").Append(Text(note)).Append('\n');
             if (report.Subject.Notes.Count > 0) sb.Append('\n');
+            if (report.Profile != null) ChosenSettings(sb, report);
             if (report.Warnings.Count > 0 || (report.Judge != null && report.Judge.Warnings.Count > 0))
             {
                 sb.Append("## Warnings\n\n");
@@ -186,6 +194,16 @@ namespace Waffle.Reporting
             }
             foreach (KeyValuePair<string, int> kvp in notGraded.OrderBy(k => k.Key, StringComparer.Ordinal))
                 sb.Append("- ").Append(Text(kvp.Key)).Append(" (").Append(kvp.Value).Append(" check").Append(kvp.Value == 1 ? "" : "s").Append(")\n");
+            sb.Append('\n');
+        }
+
+        private static void ChosenSettings(StringBuilder sb, EvaluationReport report)
+        {
+            List<ResolvedSettingInfo> chosen = (report.ResolvedSettings ?? new List<ResolvedSettingInfo>()).Where(r => r.Origin != "default" && r.Value != null).ToList();
+            if (chosen.Count < 1) return;
+            sb.Append("## Settings from the run profile and the request\n\n| Setting | Where | Value | Origin |\n|---|---|---|---|\n");
+            foreach (ResolvedSettingInfo r in chosen)
+                sb.Append("| ").Append(r.Setting).Append(" | ").Append(Cell(r.Where())).Append(" | ").Append(Cell(r.Value!)).Append(" | ").Append(Cell(r.Origin)).Append(" |\n");
             sb.Append('\n');
         }
 
