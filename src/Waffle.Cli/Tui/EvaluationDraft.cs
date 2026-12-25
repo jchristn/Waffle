@@ -6,6 +6,7 @@ namespace Waffle.Cli.Tui
     using System.Linq;
     using Waffle.Cases;
     using Waffle.Cli.Arguments;
+    using Waffle.Cli.Commands;
     using Waffle.Configuration;
     using Waffle.Subjects;
 
@@ -332,6 +333,8 @@ namespace Waffle.Cli.Tui
             {
                 lines.Add("Run profile: " + RunProfileName + (String.IsNullOrWhiteSpace(Profile.Description) ? "" : " (" + Profile.Description + ")"));
                 lines.Add("Depth and concurrency: from the run profile");
+                if (ProfileSteps.Enabled(Profile, RunStepEnum.Performance)) lines.Add("Performance step: " + (Access == "harness" ? "does not run, a harness sends no single requests" : "runs after the cases"));
+                if (ProfileSteps.Enabled(Profile, RunStepEnum.Packs)) lines.Add("Packs step: does not run in the TUI, use 'waffle run' with --allow-commands");
             }
             CaseTargets t = Targets;
             if (Profile == null) lines.Add("Depth: " + Depth + " (at least " + t.MinPerDimension.ToString(CultureInfo.InvariantCulture) + " cases per dimension"

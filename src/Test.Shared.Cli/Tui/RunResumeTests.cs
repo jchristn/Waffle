@@ -15,6 +15,7 @@ namespace Test.Shared.Tui
     using Waffle.Cli.Tui.Screens;
     using Waffle.Cli.Tui.Services;
     using Waffle.Configuration;
+    using Waffle.Packs;
     using Waffle.Reporting;
     using Waffle.Subjects;
 
@@ -101,6 +102,47 @@ namespace Test.Shared.Tui
                 }, token).ConfigureAwait(false);
                 CliHarness.ExpectExit(r, 0);
                 TuiAssert.True(Directory.GetFiles(host.Context.ResultsDirectory, "*.json").Any(f => JsonReportWriter.Deserialize(File.ReadAllText(f)).Complete), "The report goes to the results folder of the TUI.");
+            }
+        }
+
+        /// <summary>
+        /// The steps of a run profile: performance runs, packs are left out with a reason, and the report shows the section.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public static async Task ProfileSteps(CancellationToken token)
+        {
+            using (TuiTestHost host = new TuiTestHost())
+            {
+                host.Context.Options.Env.SubjectFactoryOverride = CliHarness.Echo(null, null);
+                EvaluationDraft draft = Small("m", 5);
+                draft.Profile = RunProfileJson.Parse(_Small.Replace("\"steps\":{", "\"steps\":{\"performance\":{\"warmupIterations\":0,\"repetitions\":1,\"inputTokens\":[100],\"outputTokens\":16},\"packs\":{\"trials\":1},", StringComparison.Ordinal));
+                string review = String.Join("\n", draft.Describe());
+                TuiAssert.Contains(review, "Performance step: runs after the cases", "Review");
+                TuiAssert.Contains(review, "Packs step: does not run in the TUI", "Review");
+                TuiAssert.True(!String.Join("\n", Small("m", 5).Describe()).Contains(" step: ", StringComparison.Ordinal), "A profile without the steps says nothing about them.");
+                RunHandle run = host.Shell.Runs.Enqueue(draft);
+                await EvaluateTestSupport.WaitAsync(host, () => !run.IsActive, "the run", token).ConfigureAwait(false);
+                EvaluationReport report = run.Report!;
+                TuiAssert.True(run.State == RunStateEnum.Completed && run.JournalPath == null && report.Performance != null && report.Packs == null, "Expected a performance section: " + run.Error);
+                TuiAssert.True(report.Warnings.Any(w => w.Contains("The packs step did not run: the TUI runs no packs", StringComparison.Ordinal)), "The reason: " + String.Join("; ", report.Warnings));
+
+                report.Packs = new PackEvaluation { Complete = false, StopReason = "a limit" };
+                ReportScreen screen = new ReportScreen(host.Shell, report, null);
+                string text = host.Show(screen);
+                TuiAssert.Contains(text, "Performance", "Tabs");
+                TuiAssert.Contains(text, "Packs", "Tabs");
+                host.AssertFocusClean("ReportScreen with steps");
+                bool performance = false;
+                bool packs = false;
+                for (int i = 0; i < 10; i++)
+                {
+                    host.Press("right");
+                    text = host.Render();
+                    performance |= text.Contains("latency/100", StringComparison.Ordinal);
+                    packs |= text.Contains("Incomplete: a limit.", StringComparison.Ordinal);
+                }
+                TuiAssert.True(performance && packs, "Both tabs must show their results: " + performance + " " + packs);
             }
         }
 

@@ -118,7 +118,8 @@ Tools are checked before the agent starts. An agent that breaks its workspace af
 Trials, timeouts and limits come from the `packs` step of a run profile (`--run-profile`). Scopes can name a pack
 (`go`) or a task (`go/fix-bug`). Command line options replace the profile's run and step
 values; values for a pack or task stay. Each result lists the settings used and
-where they came from.
+where they came from. `waffle run` runs the same step after its cases, see
+[Which steps run](RUN_PROFILES.md#which-steps-run).
 
 - The time limit of a trial is the profile's `trialTimeoutSeconds`, else the task's `timeoutSeconds`, else 3600. It
   covers the agent and its retries, not the grading.

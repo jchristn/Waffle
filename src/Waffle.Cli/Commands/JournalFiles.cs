@@ -36,8 +36,10 @@ namespace Waffle.Cli.Commands
         public const string ModelKey = "waffle.model";
 
         // Paths in these options are stored in full, so a run can be resumed from any folder.
-        private static readonly string[] _PathOptions = new[] { "--output", "--markdown", "--results-dir", "--suite-dir", "--log-file", "--judge-calibration", "--trace" };
+        private static readonly string[] _PathOptions = new[] { "--output", "--markdown", "--results-dir", "--suite-dir", "--log-file", "--judge-calibration", "--trace", "--packs-dir", "--workspace-dir" };
         private static readonly string[] _NotStored = new[] { "--journal", "--no-journal", "--dry-run", "--help" };
+        // A person gives permission to run commands each time. A journal must not carry it to another day or computer.
+        private const string _Permission = "--allow-commands";
 
         /// <summary>
         /// Folder of the journals kept by default: journals in the configuration folder.
@@ -135,6 +137,11 @@ namespace Waffle.Cli.Commands
             foreach (OptionDefinition o in OptionTables.Run().Where(x => a.Has(x.Name) && !_NotStored.Contains(x.Name, StringComparer.Ordinal)))
             {
                 List<string> given = a.GetStrings(o.Name);
+                if (o.Name == _Permission)
+                {
+                    leftOut.Add(o.Name);
+                    continue;
+                }
                 if (o.Secret || given.Any(v => values.Any(s => v.Contains(s, StringComparison.Ordinal))))
                 {
                     leftOut.Add(o.Name);
@@ -187,6 +194,9 @@ namespace Waffle.Cli.Commands
             if (plan.HostData.TryGetValue(LeftOutKey, out leftOut))
             {
                 List<string> missing = leftOut.Split(',').Where(o => !replaced.Contains(o) && !(o == "--api-key" && !String.IsNullOrEmpty(env.GetEnvironmentVariable("WAFFLE_API_KEY")))).ToList();
+                if (missing.Remove(_Permission))
+                    throw new CliUsageException("The run was started with " + _Permission + ". Journals do not keep that permission, so give it again. The commands are printed before anything runs."
+                        + (missing.Count > 0 ? " Also give " + String.Join(" and ", missing) + " again: secret values are not kept in journals either." : ""));
                 if (missing.Count > 0)
                     throw new CliUsageException("The run was started with " + String.Join(" and ", missing) + ". Secret values are not kept in journals, so give " + (missing.Count == 1 ? "it" : "them") + " again.");
             }
@@ -207,6 +217,7 @@ namespace Waffle.Cli.Commands
 
         private static string FullPath(CliEnvironment env, string option, string value)
         {
+            if (option == "--pack") return PackSelection.FullName(env, value);
             if (option == "--run-profile") return RunProfileFiles.FindFile(env, value) ?? value;
             if (value.Length < 1 || value == "-" || !_PathOptions.Contains(option, StringComparer.Ordinal)) return value;
             return env.ResolvePath(value);

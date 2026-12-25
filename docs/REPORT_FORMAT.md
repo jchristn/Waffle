@@ -111,7 +111,8 @@ not fully pass. `replay` needs `all`. A transcript has one entry per session wit
    cases, confidence, trap and control means), curves, grids, calibration metrics, and the five worst cases with their
    failing checks and evidence.
 6. Not applicable and not graded items, with reasons.
-7. Usage and cost.
+7. The performance and packs steps, each with its warnings, when they ran. They are no part of the score.
+8. Usage and cost.
 
 Table cells escape `|`. Generated text contains no em dashes.
 

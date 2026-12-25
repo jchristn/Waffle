@@ -53,6 +53,12 @@ namespace Waffle.Execution
                 if (given) report.Warnings.Add("The " + name + " step did not run: " + property + " was given, but the run profile does not turn the step on.");
                 return false;
             }
+            string? skipped;
+            if (_Request.SkippedSteps.TryGetValue(step, out skipped))
+            {
+                report.Warnings.Add("The " + name + " step did not run: " + skipped + ".");
+                return false;
+            }
             if (!given) report.Warnings.Add("The " + name + " step of the run profile did not run: " + property + " was not given.");
             else if (stopped != null) report.Warnings.Add("The " + name + " step did not run: " + stopped + ".");
             return given && stopped == null;
@@ -104,6 +110,7 @@ namespace Waffle.Execution
                 Packs = step.Packs,
                 Tasks = step.Tasks,
                 Profile = _Request.Profile,
+                Settings = step.Limits == null ? null : new RunSettings { Limits = step.Limits },
                 Workspaces = step.Workspaces,
                 Sampling = _Request.Sampling,
                 Pricing = _Request.Pricing.InputPerMillionTokens == null && _Request.Pricing.OutputPerMillionTokens == null ? null : _Request.Pricing,

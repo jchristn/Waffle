@@ -24,6 +24,7 @@ namespace Test.Shared
                 CliUserTestingTests.Suite(),
                 CliPerfTests.Suite(),
                 CliPackTests.Suite(),
+                CliProfileStepTests.Suite(),
                 CliTraceTests.Suite(),
                 CliTelemetryTests.Suite(),
                 CliRunSettingsTests.Suite(),

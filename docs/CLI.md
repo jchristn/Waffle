@@ -131,6 +131,11 @@ These options are shared by `run`, `check` and `profile save`.
 | Option | Default | Meaning |
 |---|---|---|
 | `--run-profile <file or name>` | none | Settings file, see [Run profiles](RUN_PROFILES.md). Options you give replace its run and step values; its values for a dimension, sub-dimension or template still apply. |
+| `--pack <pack or pack/task>` | the packs that the profile's `packs` step has settings for | What the packs step runs, repeatable. Needs a profile that turns the step on. See [Which steps run](RUN_PROFILES.md#which-steps-run). |
+| `--allow-commands` | off | Let the packs run their commands on this computer. The commands and the content hash are printed first. Without it, a packs step that needs commands is skipped with a warning. |
+| `--packs-dir <dir>` | `./packs`, else the packs shipped with Waffle | Folder that holds packs. |
+| `--workspace-dir <dir>` | temporary folder | Folder the workspaces of the packs are created in. |
+| `--keep-workspaces` | off | Leave the workspaces of the packs behind for inspection. |
 | `--streaming off\|on\|auto` | `off` | Stream responses. `auto` streams where the provider supports it. |
 | `--attempt-timeout <seconds>` | `--timeout` | Limit for one request, 1 to 7200, for the subject and the judge. |
 | `--first-output-timeout <seconds>` | none | Limit until the first output of a streamed response, 1 to 7200. |
@@ -379,6 +384,14 @@ The options of the first run are in the journal, with their paths in full, so a 
 option you give replaces the stored one. Limits, time limits, concurrency, retries, output and trace options may change. Anything that
 changes the result (model, seed, trials, sampling, suites, the run profile, the Waffle version) is refused, and the
 message names the difference.
+
+The [performance and packs steps](RUN_PROFILES.md#which-steps-run) of a run profile are not in the journal. They run after
+the remaining trials, from their start, each time a run is resumed. So a run that was stopped during such a step can be
+resumed too: it sends no case again and repeats the steps. A run that errors ended has already run them, and
+`--retry-errors` runs them once more. The limits of a step count from zero again.
+
+Journals never keep the permission to run commands. When the first run had `--allow-commands`, `waffle resume` exits with
+2 and asks you to give it again. The commands are printed before anything runs.
 
 Journals are in `journals` in the configuration folder and are deleted when the run is complete. They hold the
 transcripts the run retains, and only the owner can read them (on Windows, the folder's rights apply). API keys and

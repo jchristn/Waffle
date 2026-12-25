@@ -290,6 +290,7 @@ namespace Waffle.Cli.Tui.Services
                 journal = OpenJournal(run, request.SecretValues);
                 if (run.ResumeFrom == null) request.Journal = journal;
 
+                ProfileSteps.PrepareForTui(request);
                 WaffleEvaluator evaluator = _NewEvaluator();
                 evaluator.Events.TrialGraded = e => _Post(() => AddFailures(run, e));
                 evaluator.Events.Error = e => _Post(() => AddFailures(run, e));
@@ -301,7 +302,7 @@ namespace Waffle.Cli.Tui.Services
                 EvaluationReport report = run.ResumeFrom != null && journal != null ? await evaluator.ResumeAsync(request, journal, progress, token).ConfigureAwait(false)
                     : await evaluator.RunAsync(request, progress, token).ConfigureAwait(false);
                 string path = await WriteReportsAsync(report).ConfigureAwait(false);
-                if (journal != null && report.Complete)
+                if (journal != null && report.Complete && !ProfileSteps.Interrupted(request, report, token))
                 {
                     journal.Dispose();
                     File.Delete(journal.Path);

@@ -121,6 +121,9 @@ Each run keeps a journal until it is complete. `u` (or Resume) on a canceled or 
 stopped, as a new entry in the list. A run left over from an earlier session is listed by `waffle resume` and continues
 there.
 
+A run profile with a `performance` step measures speed after the cases. A `packs` step does not run in the TUI, because
+packs run commands on your computer; the report has a warning, and `waffle run --allow-commands` runs it.
+
 ### Notifications
 
 A toast appears when a run finishes, fails or is canceled. A finished run's toast has an Open action that jumps to its
@@ -165,7 +168,7 @@ completed and the weakest dimension. Keys:
 F5 reloads the folder.
 
 Opening a report shows tabs: Summary (compliance bars, confidence badges, strengths and weaknesses), one tab per
-dimension, Usage and Provenance. An incomplete run is marked at the top. Enter on a dimension opens its detail: score,
+dimension, Performance and Packs when those steps ran, Usage and Provenance. An incomplete run is marked at the top. Enter on a dimension opens its detail: score,
 interval, confidence and why it is not higher, the sub-dimensions, the capacity curve with its knee, the needle grid
 and the cases worst first. Enter on a case opens every check of every trial with its evidence, the conversation, the
 tool calls in order and a diff of files (agent cases) or of prompt against response (diff-graded cases).

@@ -11,6 +11,7 @@ namespace Test.Shared.Telemetry
     using Test.Shared.Subjects;
     using Touchstone.Core;
     using Waffle;
+    using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Packs;
     using Waffle.Performance;
@@ -36,6 +37,9 @@ namespace Test.Shared.Telemetry
             {
                 new TestCaseDescriptor(_Suite, "Alone", "The steps change no score, no case and no configuration hash", AloneAsync),
                 new TestCaseDescriptor(_Suite, "NotGiven", "A step without what it needs is a warning, and so is a request without its step", NotGivenAsync),
+                new TestCaseDescriptor(_Suite, "Skipped", "A step that the host leaves out gives the host's reason once, also when the step was given", SkippedAsync),
+                new TestCaseDescriptor(_Suite, "Limits", "The limits of the packs step replace those of the profile", LimitsAsync),
+                new TestCaseDescriptor(_Suite, "Markdown", "The Markdown report has both sections, and neither without the steps", MarkdownAsync),
                 new TestCaseDescriptor(_Suite, "Failing", "A step that fails or is refused keeps the results of the cases and of the other step", FailingAsync),
                 new TestCaseDescriptor(_Suite, "Stopped", "A run that was stopped does not begin the steps", StoppedAsync),
                 new TestCaseDescriptor(_Suite, "CanceledStep", "Canceling during a step keeps the results of the cases", CanceledStepAsync),
@@ -80,6 +84,68 @@ namespace Test.Shared.Telemetry
                 report = await RunFixture.RunAsync(request, token).ConfigureAwait(false);
                 CoreAssert.True(report.Performance == null && report.Packs == null && agent.Calls == 0, "a step ran that was not turned on");
                 Warned(report, "EvaluationRequest.Performance was given", "EvaluationRequest.Packs was given");
+            }
+        }
+
+        private static async Task SkippedAsync(CancellationToken token)
+        {
+            using (RecordingSubject subject = new RecordingSubject())
+            using (FakeAgent agent = RecordedRuns.Agent())
+            {
+                EvaluationRequest request = Request(subject, agent);
+                request.Performance = null;
+                request.SkippedSteps[RunStepEnum.Performance] = "the host says no";
+                request.SkippedSteps[RunStepEnum.Packs] = "nobody allowed it";
+                EvaluationReport report = await RunFixture.RunAsync(request, token).ConfigureAwait(false);
+                CoreAssert.True(report.Performance == null && report.Packs == null && report.Complete && agent.Calls == 0, "a skipped step ran");
+                CoreAssert.Equal(1, report.Warnings.Count(w => w == "The performance step did not run: the host says no."), "performance warning");
+                CoreAssert.Equal(1, report.Warnings.Count(w => w == "The packs step did not run: nobody allowed it."), "packs warning");
+                CoreAssert.True(!report.Warnings.Any(w => w.Contains("EvaluationRequest.", StringComparison.Ordinal)), "the reason replaces the hint for developers");
+
+                request = RunFixture.Request(subject);
+                request.SkippedSteps[RunStepEnum.Packs] = "nobody allowed it";
+                report = await RunFixture.RunAsync(request, token).ConfigureAwait(false);
+                CoreAssert.True(!report.Warnings.Any(w => w.Contains("packs step", StringComparison.Ordinal)), "a reason for a step that is off is not a warning");
+            }
+        }
+
+        private static async Task LimitsAsync(CancellationToken token)
+        {
+            using (RecordingSubject subject = new RecordingSubject())
+            using (FakeAgent agent = RecordedRuns.Agent())
+            {
+                EvaluationRequest request = Request(subject, agent);
+                request.Profile = RunFixture.Profile("\"packs\":{\"trials\":4,\"concurrency\":1,\"limits\":{\"maxRequests\":3}}");
+                request.Performance = null;
+                EvaluationReport report = await RunFixture.RunAsync(request, token).ConfigureAwait(false);
+                CoreAssert.True(report.Packs!.Requests <= 3 && !report.Packs.Complete, "the limit of the profile");
+                request = Request(subject, agent);
+                request.Performance = null;
+                request.Profile = RunFixture.Profile("\"packs\":{\"trials\":4,\"concurrency\":1,\"limits\":{\"maxRequests\":3}}");
+                request.Packs!.Limits = new RunLimits { MaxRequests = 1 };
+                report = await RunFixture.RunAsync(request, token).ConfigureAwait(false);
+                CoreAssert.True(report.Packs!.Requests == 1 && !report.Packs.Complete && report.Complete, "the limit of the request, got " + report.Packs.Requests);
+            }
+        }
+
+        private static async Task MarkdownAsync(CancellationToken token)
+        {
+            using (RecordingSubject subject = new RecordingSubject())
+            using (FakeAgent agent = RecordedRuns.Agent())
+            {
+                EvaluationReport report = await RunFixture.RunAsync(Request(subject, agent), token).ConfigureAwait(false);
+                report.Performance!.Warnings.Add("one\n# two");
+                report.Performance.Workloads[0].Name = "a|b";
+                report.Packs!.StopReason = "limit\n# three";
+                report.Packs.Complete = false;
+                string text = MarkdownReportWriter.Render(report);
+                foreach (string part in new string[] { "## Performance\n\nThis step never enters a score.", "| a\\|b | 1 | 0 |", "- Warning: one # two\n", "**Incomplete: limit # three**", "## Task packs\n\nThis step never enters a score.", "Content hash " + report.Packs.Packs[0].ContentHash, "| Task | Pass rate |" })
+                    CoreAssert.True(text.Contains(part, StringComparison.Ordinal), "no '" + part + "' in " + text);
+                CoreAssert.True(text.IndexOf("## Performance", StringComparison.Ordinal) < text.IndexOf("## Task packs", StringComparison.Ordinal) && text.IndexOf("## Task packs", StringComparison.Ordinal) < text.IndexOf("## Usage and cost", StringComparison.Ordinal), "order");
+                report.Performance = null;
+                report.Packs = null;
+                text = MarkdownReportWriter.Render(report);
+                CoreAssert.True(!text.Contains("## Performance", StringComparison.Ordinal) && !text.Contains("## Task packs", StringComparison.Ordinal), "sections without steps");
             }
         }
 
@@ -203,6 +269,7 @@ namespace Test.Shared.Telemetry
             {
                 () => new PackStepRequest { Packs = null! }, () => new PackStepRequest { Packs = new List<TaskPack> { null! } }, () => new PackStepRequest { Tasks = null! }, () => new PackStepRequest { Tasks = new List<string> { null! } },
                 () => new PackStepRequest { Workspaces = null! }, () => new PackStepRequest { DefaultTimeoutSeconds = 0 }, () => new PackStepRequest { DefaultTimeoutSeconds = 86401 },
+                () => new EvaluationRequest { SkippedSteps = null! }, () => new EvaluationRequest { SkippedSteps = new Dictionary<RunStepEnum, string> { [RunStepEnum.Packs] = " " } }, () => new EvaluationRequest { SkippedSteps = new Dictionary<RunStepEnum, string> { [RunStepEnum.Packs] = null! } },
                 () => new PackEvaluationRequest { SecretValues = null! }, () => new PackEvaluationRequest { Labels = null! }, () => new PerformanceRequest { Labels = null! }, () => new PerformanceRequest { SecretValues = null! }
             })
             {

@@ -63,6 +63,7 @@ namespace Waffle
         private int? _StepTimeoutSeconds = null;
         private int? _RunTimeoutSeconds = null;
         private string? _OnTrialTimeout = null;
+        private Dictionary<RunStepEnum, string> _SkippedSteps = new Dictionary<RunStepEnum, string>();
         private int? _PauseBetweenTrialsMs = null;
         private long? _MaxRequests = null;
 
@@ -390,6 +391,24 @@ namespace Waffle
         /// a warning and keeps its other results. Default null.
         /// </summary>
         public PackStepRequest? Packs { get; set; }
+
+        /// <summary>
+        /// Why the host leaves out a performance or packs step that the run profile turns on, by step, for example because
+        /// nobody allowed the commands of the packs. The step then does not run, and the report gives the reason in a
+        /// warning. Reasons read like "it needs an agent", without a full stop. Default empty.
+        /// Not null and without blank reasons.
+        /// </summary>
+        /// <exception cref="WaffleConfigurationException">Null, or a reason is blank.</exception>
+        public Dictionary<RunStepEnum, string> SkippedSteps
+        {
+            get { return _SkippedSteps; }
+            set
+            {
+                Guard.Required(value, "EvaluationRequest.SkippedSteps");
+                foreach (string reason in value.Values) if (String.IsNullOrWhiteSpace(reason)) throw new WaffleConfigurationException("EvaluationRequest.SkippedSteps needs a reason for each step.");
+                _SkippedSteps = value;
+            }
+        }
 
         /// <summary>
         /// How the run is recorded, or null for the defaults. A level or content choice given here replaces the one in the run
