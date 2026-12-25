@@ -15,6 +15,7 @@ namespace Waffle.Packs
     [JsonSerializable(typeof(PackValidationResult))]
     [JsonSerializable(typeof(PackConversionResult))]
     [JsonSerializable(typeof(TaskResult))]
+    [JsonSerializable(typeof(PackGrader))]
     public partial class PackJsonContext : JsonSerializerContext
     {
     }

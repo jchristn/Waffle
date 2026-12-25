@@ -12,6 +12,7 @@ namespace Waffle.Performance
     using Waffle.Hashing;
     using Waffle.Hosting;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Sends the requests of one performance plan. Used once.
@@ -25,6 +26,7 @@ namespace Waffle.Performance
         private readonly ISubject _Subject;
         private readonly PerformancePlan _Plan;
         private readonly int _Seed;
+        private readonly StepRun _Run;
         private readonly IProgress<PerformanceProgress>? _Progress;
         private readonly CancellationToken _Caller;
         private readonly CancellationTokenSource? _Deadline;
@@ -45,7 +47,7 @@ namespace Waffle.Performance
         private string? _ServedModel = null;
         private bool _AnySuccess = false;
 
-        internal PerformanceRunner(PerformanceRequest request, PerformancePlan plan, int seed, IProgress<PerformanceProgress>? progress, CancellationToken token)
+        internal PerformanceRunner(PerformanceRequest request, PerformancePlan plan, int seed, StepRun run, IProgress<PerformanceProgress>? progress, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(plan);
@@ -53,6 +55,7 @@ namespace Waffle.Performance
             _Subject = Guard.Required(request.Subject, "PerformanceRequest.Subject");
             _Plan = plan;
             _Seed = seed;
+            _Run = Guard.NotNull(run, nameof(run));
             _Progress = progress;
             _Caller = token;
             _Clock = request.TimeProvider;
@@ -145,6 +148,7 @@ namespace Waffle.Performance
                 if (_StopReason != null) return true;
                 if (!_Linked.IsCancellationRequested) return false;
                 _StopReason = _Caller.IsCancellationRequested ? "canceled" : _DeadlineReason;
+                NoteLimit(_StopReason);
                 return true;
             }
         }
@@ -152,6 +156,13 @@ namespace Waffle.Performance
         private void Stop(string reason)
         {
             lock (_Lock) _StopReason ??= reason;
+            NoteLimit(reason);
+        }
+
+        private void NoteLimit(string reason)
+        {
+            string? name = StepRun.LimitName(reason);
+            if (name != null) _Run.Limit(name, reason);
         }
 
         private async Task<ContextWindowReport> DiscoverAsync()
@@ -269,6 +280,7 @@ namespace Waffle.Performance
                 {
                     if (Stopped() || state.StopReason != null) return;
                     if (!await IterationAsync(state, warmup, client, i).ConfigureAwait(false)) return;
+                    if (pause > 0) _Run.Scope.Event(TelemetryEventEnum.Pause, "Paused between requests.", null, pause);
                     if (pause > 0) await Task.Delay(TimeSpan.FromMilliseconds(pause), _Clock, _Linked.Token).ConfigureAwait(false);
                 }
             }
@@ -333,6 +345,7 @@ namespace Waffle.Performance
             SubjectRequest request = Build(state.Plan, sample);
             double asked = Now();
             await state.Rate.WaitAsync(_Linked.Token).ConfigureAwait(false);
+            double admitted = Now();
             using (IDisposable? lease = state.Plan.Concurrency > 1 ? null : await LeaseAsync(true).ConfigureAwait(false))
             {
                 _Linked.Token.ThrowIfCancellationRequested();
@@ -345,6 +358,10 @@ namespace Waffle.Performance
                 SubjectException? failure = null;
                 sample.StartOffsetMs = Now();
                 sample.WaitMs = sample.StartOffsetMs - asked;
+                _Run.Meter.Waited(sample.WaitMs);
+                request.CaptureContent |= _Run.Scope.WantsBodies;
+                using PerformanceRecorder recorded = new PerformanceRecorder(_Run, sample, request, _Subject.Info, state.Plan.OutputTokens, admitted - asked);
+                _Run.Meter.Enter();
                 long sent = _Clock.GetTimestamp();
                 try
                 {
@@ -353,6 +370,8 @@ namespace Waffle.Performance
                     sample.EndOffsetMs = sample.StartOffsetMs + elapsed;
                     SampleBuilder.Succeed(sample, request, response, _Subject.Info.Provider, elapsed, _Request.MinimumRateWindowMs);
                     _Budget.Add(sample);
+                    recorded.Succeeded(sample, response);
+                    _Run.Meter.Done(TelemetryStatusEnum.Ok);
                     lock (_Lock)
                     {
                         _AnySuccess = true;
@@ -366,6 +385,8 @@ namespace Waffle.Performance
                 catch (OperationCanceledException) when (Stopped())
                 {
                     lock (_Lock) state.Interrupted++;
+                    recorded.Canceled();
+                    _Run.Meter.Done(TelemetryStatusEnum.Canceled);
                     throw;
                 }
                 catch (OperationCanceledException ex)
@@ -373,11 +394,18 @@ namespace Waffle.Performance
                     // The subject gave up by itself.
                     failure = new SubjectException("The request was canceled by the subject: " + ex.Message, ex, null, true) { Failure = SubjectFailureEnum.Timeout };
                 }
+                finally
+                {
+                    _Run.Meter.Leave();
+                }
                 if (failure != null)
                 {
                     double elapsed = _Clock.GetElapsedTime(sent).TotalMilliseconds;
                     sample.EndOffsetMs = sample.StartOffsetMs + elapsed;
                     SampleBuilder.Fail(sample, failure, SecretScrubber.Scrub(failure.Message, _Secrets), elapsed);
+                    bool again = failure.IsTransient && sample.Attempt <= (state.Plan.Settings.Values.MaxRetries ?? 0);
+                    recorded.Failed(sample, failure, again ? RetryDelay(state, sample, failure) : null);
+                    if (!again) _Run.Meter.Done(TelemetryStatusEnum.Error);
                 }
                 if (_Request.RedactEndpoint && sample.Exchange != null) sample.Exchange.Host = "***";
                 lock (_Lock) _Samples.Add(sample);

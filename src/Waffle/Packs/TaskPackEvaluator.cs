@@ -9,6 +9,7 @@ namespace Waffle.Packs
     using Waffle.Exceptions;
     using Waffle.Judging;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
     using Waffle.Workspaces;
 
     /// <summary>
@@ -173,7 +174,10 @@ namespace Waffle.Packs
         {
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(subject);
-            return new PackRun(this, request, subject).RunAsync(token);
+            PackEvaluationRequest given = request.Copy();
+            given.Settings = TelemetrySetup.ExplicitCopy(request.Settings, request.Telemetry, request.TelemetrySink);
+            if (given.RunId == null && given.TelemetrySink != null) given.RunId = "wfk_" + Guid.NewGuid().ToString("N");
+            return new PackRun(this, given, subject).RunAsync(token);
         }
 
         internal async Task<TaskResult> GradeAsync(TaskPack pack, string taskId, IWorkspace workspace, string? finalOutput, bool probe, CancellationToken token)

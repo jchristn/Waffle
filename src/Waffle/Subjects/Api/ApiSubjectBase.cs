@@ -18,12 +18,13 @@ namespace Waffle.Subjects.Api
     using Waffle.Reporting;
     using Waffle.Subjects;
     using Waffle.Subjects.Api.Streaming;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Shared plumbing for API subjects: transport, authentication, timeouts, streaming, measurements and error
     /// classification. Thread safe: concurrent SendAsync calls are supported.
     /// </summary>
-    public abstract class ApiSubjectBase : ISubject
+    public abstract class ApiSubjectBase : ISubject, ISecretHolder
     {
         private const int _MaxResponseBytes = 256 * 1024 * 1024;
 
@@ -153,6 +154,11 @@ namespace Waffle.Subjects.Api
             if (_Disposed) return;
             _Disposed = true;
             if (disposing) _Http.Dispose();
+        }
+
+        IEnumerable<string> ISecretHolder.SecretValues
+        {
+            get { return _Secrets.Where(v => !String.IsNullOrEmpty(v)).Select(v => v!); }
         }
 
         /// <summary>

@@ -8,6 +8,7 @@ namespace Waffle.Telemetry
     using System.Threading;
     using System.Threading.Channels;
     using System.Threading.Tasks;
+    using Waffle.Reporting;
 
     /// <summary>
     /// Carries records from the run to the sink. Enqueue only takes a short lock. One background task prepares records and
@@ -18,6 +19,9 @@ namespace Waffle.Telemetry
     {
         // Records beyond this wait on disk, not in memory.
         private const int _MaxReady = 10000;
+
+        // Content that a prepared record still has is content to keep.
+        private static readonly TelemetryPolicy _Prepared = new TelemetryPolicy(TelemetryLevelEnum.Full, true, TranscriptRetentionEnum.All);
 
         private readonly TelemetryOptions _Options;
         private readonly TelemetryPreparer _Preparer;
@@ -65,9 +69,10 @@ namespace Waffle.Telemetry
         /// <summary>
         /// Hand over a record. Never waits for storage.
         /// </summary>
-        internal void Enqueue(TelemetryRecord record, bool failedTrial)
+        internal void Enqueue(TelemetryRecord record, TelemetryPolicy policy, bool failedTrial)
         {
             ArgumentNullException.ThrowIfNull(record);
+            ArgumentNullException.ThrowIfNull(policy);
             long size = TelemetryAccess.ContentSize(record);
             lock (_IntakeLock)
             {
@@ -75,10 +80,10 @@ namespace Waffle.Telemetry
                 if (_Closed) return;
                 if (size > 0 && _IntakeBytes + size > _Options.MaxQueuedContentBytes)
                 {
-                    DropContent(record, failedTrial);
+                    DropContent(record, policy, failedTrial);
                     size = 0;
                 }
-                if (_Intake.Writer.TryWrite(new TelemetryItem(record, failedTrial, size))) _IntakeBytes += size;
+                if (_Intake.Writer.TryWrite(new TelemetryItem(record, policy, failedTrial, size))) _IntakeBytes += size;
             }
         }
 
@@ -136,7 +141,7 @@ namespace Waffle.Telemetry
                 using (CancellationTokenSource last = CancellationTokenSource.CreateLinkedTokenSource(token))
                 {
                     last.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, _Options.DrainTimeoutSeconds)));
-                    if (Prepare(run, false)) await DeliverAsync(new List<TelemetryRecord> { run }, last.Token).ConfigureAwait(false);
+                    if (Prepare(run, _Preparer.RunPolicy, false)) await DeliverAsync(new List<TelemetryRecord> { run }, last.Token).ConfigureAwait(false);
                     try
                     {
                         await _Sink.CompleteAsync(last.Token).WaitAsync(last.Token).ConfigureAwait(false);
@@ -191,7 +196,7 @@ namespace Waffle.Telemetry
                 await foreach (TelemetryItem item in _Intake.Reader.ReadAllAsync(_Stop.Token).ConfigureAwait(false))
                 {
                     lock (_IntakeLock) _IntakeBytes -= item.ContentBytes;
-                    if (Prepare(item.Record, item.FailedTrial)) Route(item.Record);
+                    if (Prepare(item.Record, item.Policy, item.FailedTrial)) Route(item.Record);
                 }
             }
             catch (OperationCanceledException)
@@ -208,11 +213,11 @@ namespace Waffle.Telemetry
             }
         }
 
-        private bool Prepare(TelemetryRecord record, bool failedTrial)
+        private bool Prepare(TelemetryRecord record, TelemetryPolicy policy, bool failedTrial)
         {
             try
             {
-                _Preparer.Prepare(record, failedTrial);
+                _Preparer.Prepare(record, policy, failedTrial);
                 return true;
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is InvalidCastException)
@@ -239,7 +244,7 @@ namespace Waffle.Telemetry
                     if (!room) return;
                     if (size > 0 && _ReadyBytes + size > _Options.MaxQueuedContentBytes)
                     {
-                        DropContent(record, true);
+                        DropContent(record, _Prepared, true);
                         size = 0;
                     }
                     Ready(record, size);
@@ -252,7 +257,7 @@ namespace Waffle.Telemetry
                     if (size > 0)
                     {
                         TrackSpool(() => stored = _Spool.TryAppend(TelemetryJson.Serialize(record), _Spool.MaxBytes / 4 * 3));
-                        if (!stored) DropContent(record, true);
+                        if (!stored) DropContent(record, _Prepared, true);
                     }
                     if (!stored) TrackSpool(() => stored = _Spool.TryAppend(TelemetryJson.Serialize(record), _Spool.MaxBytes));
                     if (stored) _Spooled++;
@@ -268,7 +273,7 @@ namespace Waffle.Telemetry
 
         private void Ready(TelemetryRecord record, long size)
         {
-            _Ready.Enqueue(new TelemetryItem(record, false, size));
+            _Ready.Enqueue(new TelemetryItem(record, _Prepared, false, size));
             _ReadyBytes += size;
             if (_Ready.Count == 1 || _Ready.Count == _Options.BatchSize) Wake();
         }
@@ -280,9 +285,9 @@ namespace Waffle.Telemetry
             finally { WaffleDiagnostics.ChangeSpool(_Spool.Bytes - before); }
         }
 
-        private void DropContent(TelemetryRecord record, bool failedTrial)
+        private void DropContent(TelemetryRecord record, TelemetryPolicy policy, bool failedTrial)
         {
-            bool wanted = _Preparer.KeepsContent(record, failedTrial);
+            bool wanted = TelemetryPreparer.KeepsContent(record, policy, failedTrial);
             if (TelemetryAccess.RemoveContent(record, TelemetryMissingEnum.Dropped) && wanted) Interlocked.Increment(ref _DroppedContent);
         }
 

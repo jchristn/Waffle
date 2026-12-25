@@ -999,7 +999,7 @@
           "type": "number"
         },
         "outcome": {
-          "description": "Outcome as the report states it: Graded, Error, NotApplicable or NotRun.",
+          "description": "Outcome as the report states it: Graded, Error, NotApplicable or NotRun. For a pack task: Passed, Failed, CouldNotRun or NotGraded.",
           "type": "string"
         },
         "stopReason": {
@@ -2356,11 +2356,11 @@
           "type": "integer"
         },
         "cpuMs": {
-          "description": "Processor time used. Unit: ms.",
+          "description": "Processor time used, sampled while the command runs. Unit: ms.",
           "type": "number"
         },
         "peakMemoryBytes": {
-          "description": "Most memory used. Unit: bytes.",
+          "description": "Most memory used, sampled while the command runs. Unit: bytes.",
           "type": "integer"
         },
         "timeoutSeconds": {

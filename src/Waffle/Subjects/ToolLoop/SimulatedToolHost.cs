@@ -2,6 +2,7 @@ namespace Waffle.Subjects.ToolLoop
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.Globalization;
     using System.Linq;
     using System.Text.Json;
@@ -76,11 +77,20 @@ namespace Waffle.Subjects.ToolLoop
         public ToolExecutionResult Execute(ToolCall call)
         {
             ArgumentNullException.ThrowIfNull(call);
+            long start = Stopwatch.GetTimestamp();
+            Dictionary<string, string>? args = ParseArguments(call.ArgumentsJson);
+            double parseMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            ToolExecutionResult ret = Execute(call, args);
+            ret.ArgumentParseMs = parseMs;
+            return ret;
+        }
+
+        private ToolExecutionResult Execute(ToolCall call, Dictionary<string, string>? args)
+        {
             ToolDefinition? def = _Definitions.FirstOrDefault(d => String.Equals(d.Name, call.Name, StringComparison.Ordinal));
             if (def == null)
                 return new ToolExecutionResult { Result = "Error: unknown tool '" + call.Name + "'. Available tools: " + String.Join(", ", _Definitions.Select(d => d.Name)) + ".", IsError = true, Malformed = true };
 
-            Dictionary<string, string>? args = ParseArguments(call.ArgumentsJson);
             if (args == null)
                 return new ToolExecutionResult { Result = "Error: arguments must be a JSON object.", IsError = true, Malformed = true };
 

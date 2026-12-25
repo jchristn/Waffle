@@ -9,14 +9,18 @@ namespace Waffle.Telemetry
     {
         internal TelemetryRecord Record { get; }
 
+        internal TelemetryPolicy Policy { get; }
+
         internal bool FailedTrial { get; }
 
         internal long ContentBytes { get; }
 
-        internal TelemetryItem(TelemetryRecord record, bool failedTrial, long contentBytes)
+        internal TelemetryItem(TelemetryRecord record, TelemetryPolicy policy, bool failedTrial, long contentBytes)
         {
             ArgumentNullException.ThrowIfNull(record);
+            ArgumentNullException.ThrowIfNull(policy);
             Record = record;
+            Policy = policy;
             FailedTrial = failedTrial;
             ContentBytes = Guard.AtLeastZero(contentBytes);
         }

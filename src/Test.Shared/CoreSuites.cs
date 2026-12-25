@@ -66,6 +66,8 @@ namespace Test.Shared
                 TelemetryRedactionTests.Suite(),
                 TelemetryMappingTests.Suite(),
                 TelemetryDiagnosticsTests.Suite(),
+                TelemetryRunTests.Suite(),
+                RunStepTests.Suite(),
                 TelemetryVolumeTests.Suite()
             };
         }

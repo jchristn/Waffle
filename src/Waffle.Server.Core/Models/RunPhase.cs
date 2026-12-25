@@ -68,7 +68,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// <c>running</c>, <c>completed</c>, <c>failed</c> or <c>skipped</c>.
+        /// <c>running</c>, <c>completed</c>, <c>failed</c>, <c>skipped</c> or <c>cancelled</c>.
         /// </summary>
         public string Status
         {
