@@ -11,7 +11,7 @@ namespace Test.Consumer
     /// <summary>
     /// The host's own workspace: files in memory, and one command, which passes when a file has the given text.
     /// </summary>
-    internal sealed class MemoryWorkspace : IWorkspace, IWorkspaceProvider
+    internal sealed class MemoryWorkspace : IWorkspace, IWorkspaceSnapshots, IWorkspaceDeletes, IWorkspaceProvider
     {
         private readonly Dictionary<string, byte[]> _Files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
 

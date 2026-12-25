@@ -8,7 +8,7 @@ namespace Test.Shared.Packs
     /// <summary>
     /// Passes everything to another workspace, after calling a hook that may throw or cancel.
     /// </summary>
-    public sealed class HookedWorkspace : IWorkspace
+    public sealed class HookedWorkspace : IWorkspace, IWorkspaceSnapshots, IWorkspaceDeletes
     {
         private readonly IWorkspace _Inner;
 

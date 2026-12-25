@@ -9,10 +9,16 @@ namespace Waffle.Packs
 
     /// <summary>
     /// Writes to a workspace and remembers what was there before, so everything can be put back. Restoring ignores
-    /// cancellation and carries on after a failure, until the workspace has been out of reach three times in a row. Not thread safe; use one per grading.
+    /// cancellation and carries on after a failure, until the workspace has been out of reach three
+    /// times in a row. Not thread safe; use one per grading.
     /// </summary>
     internal sealed class WorkspaceRestorer
     {
+        /// <summary>
+        /// Ends the problem of an added file that stays, because the workspace has no way to delete it.
+        /// </summary>
+        internal const string CannotDelete = "stays, because this workspace cannot delete files";
+
         private const int _MostUnreachable = 3;
         private readonly IWorkspace _Workspace;
         private readonly List<string> _Order = new List<string>();
@@ -64,7 +70,8 @@ namespace Waffle.Packs
                 }
                 try
                 {
-                    if (original == null) await _Workspace.DeleteAsync(path, CancellationToken.None).ConfigureAwait(false);
+                    if (original == null && _Workspace is not IWorkspaceDeletes) problems.Add(path + ": " + CannotDelete);
+                    else if (original == null) await ((IWorkspaceDeletes)_Workspace).DeleteAsync(path, CancellationToken.None).ConfigureAwait(false);
                     else await _Workspace.WriteAsync(path, original, CancellationToken.None).ConfigureAwait(false);
                     unreachable = 0;
                 }

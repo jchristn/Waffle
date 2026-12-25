@@ -180,7 +180,19 @@ Use `EvaluatePacksAsync` when Waffle should run the agent too (its request takes
 scope and a shared budget like the other evaluators, see [Library](LIBRARY.md#run-profiles-limits-and-journals)), and `ValidatePackAsync` in a pack's own tests.
 Implement `IWorkspaceProvider` and `IWorkspace` to work on another computer. When that computer cannot be reached, throw
 `WorkspaceUnavailableException`: `PrepareTaskAsync` then returns the reason in `Problem`, and grading returns
-`couldNotRun`. Throw `SandboxException` for a file that is in the way, which counts as the subject's failure. `AllowCommands` is false by default, and
+`couldNotRun`. Throw `SandboxException` for a file that is in the way, which counts as the subject's failure.
+
+`IWorkspace` only runs commands and reads and writes files. The rest is optional:
+
+| Interface | Without it |
+|---|---|
+| `IWorkspaceSnapshots` | `Changes` is empty, and the run warns once. |
+| `IWorkspaceDeletes` | Files that a grader adds, such as hidden tests, stay and are listed in `RestoreProblems`. The outcome is the same. Do not let an agent continue in such a workspace after grading. |
+| `IWorkspaceHashes` | Only `byteComparison` uses it, for files whose bytes cannot be read. Without it they are `couldNotRun`. |
+
+`HashAsync` returns a SHA-256 or the blob id of `git hash-object --no-filters`. When a workspace can never do what it is
+asked, for example return bytes over a connection that carries only text, throw `WorkspaceUnsupportedException`. The task
+is then `couldNotRun`, or compared by hash. `AllowCommands` is false by default, and
 grading a task that runs commands then throws `CommandsNotAllowedException`.
 
 `LocalWorkspace` refuses absolute paths, `..` and links that lead outside. It stops a command and its child processes

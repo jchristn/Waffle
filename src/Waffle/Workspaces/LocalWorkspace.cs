@@ -18,7 +18,7 @@ namespace Waffle.Workspaces
     /// process: a command runs with the rights of the user who started Waffle. Thread safe, except that two callers must
     /// not write the same file at once.
     /// </summary>
-    public class LocalWorkspace : IWorkspace
+    public class LocalWorkspace : IWorkspace, IWorkspaceSnapshots, IWorkspaceDeletes, IWorkspaceHashes
     {
         /// <summary>
         /// Folder at the top of a workspace that belongs to Waffle and its harness adapters.
@@ -170,6 +170,36 @@ namespace Waffle.Workspaces
                 FileInfo info = new FileInfo(full);
                 if (!info.Exists) return null;
                 return await ReadFileAsync(info, relativePath, token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+            {
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                throw new SandboxException("Could not read '" + relativePath + "': " + ex.Message, ex);
+            }
+        }
+
+        /// <inheritdoc />
+        public WorkspaceHashEnum HashKind
+        {
+            get { return WorkspaceHashEnum.Sha256; }
+        }
+
+        /// <inheritdoc />
+        public async Task<string?> HashAsync(string relativePath, CancellationToken token)
+        {
+            CheckOpen();
+            token.ThrowIfCancellationRequested();
+            string full = Resolve(relativePath, true);
+            try
+            {
+                FileInfo info = new FileInfo(full);
+                if (!info.Exists) return null;
+                // Pipes, sockets and devices report no length. Opening one could wait forever.
+                if (info.Length < 1) return Hash(Array.Empty<byte>());
+                using (FileStream stream = OpenRead(info.FullName)) return Convert.ToHexString(await SHA256.HashDataAsync(stream, token).ConfigureAwait(false)).ToLowerInvariant();
             }
             catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
             {

@@ -164,6 +164,11 @@ namespace Waffle.Packs
             lock (_Lock) _Stopped ??= reason;
         }
 
+        private void WarnOnce(string warning)
+        {
+            lock (_Lock) if (!_Result.Warnings.Contains(warning)) _Result.Warnings.Add(warning);
+        }
+
         private void Warn(string warning)
         {
             lock (_Lock) _Result.Warnings.Add(warning);
@@ -229,11 +234,13 @@ namespace Waffle.Packs
                     await using (new WorkspaceScope(workspace, Warn).ConfigureAwait(false))
                     {
                         PreparedTask prepared;
-                        WorkspaceSnapshot before;
+                        WorkspaceSnapshot? before = null;
                         try
                         {
                             prepared = await _Evaluator.PrepareTaskAsync(unit.Pack, unit.Task.Id, workspace, run).ConfigureAwait(false);
-                            before = await workspace.SnapshotAsync(run).ConfigureAwait(false);
+                            IWorkspaceSnapshots? snapshots = workspace as IWorkspaceSnapshots;
+                            if (snapshots != null) before = await snapshots.SnapshotAsync(run).ConfigureAwait(false);
+                            else WarnOnce("The files that the subject changed are not listed, because the workspace on " + workspace.HostLabel + " cannot take snapshots.");
                         }
                         catch (SandboxException ex)
                         {
@@ -367,14 +374,18 @@ namespace Waffle.Packs
             if (_Budget.Exceeded) Stop("the token or cost limit was reached");
         }
 
-        private async Task<TaskResult> GradeAsync(PackRunUnit unit, IWorkspace workspace, WorkspaceSnapshot before, EpisodeResult episode, TaskResult usage, CancellationToken run)
+        private async Task<TaskResult> GradeAsync(PackRunUnit unit, IWorkspace workspace, WorkspaceSnapshot? before, EpisodeResult episode, TaskResult usage, CancellationToken run)
         {
             List<PackFileChange> changes = new List<PackFileChange>();
             string? problem = null;
             try
             {
-                WorkspaceSnapshot after = await workspace.SnapshotAsync(run).ConfigureAwait(false);
-                changes = before.ChangesTo(after).Select(c => new PackFileChange { Path = c.Path, Kind = c.Kind }).ToList();
+                IWorkspaceSnapshots? snapshots = workspace as IWorkspaceSnapshots;
+                if (snapshots != null && before != null)
+                {
+                    WorkspaceSnapshot after = await snapshots.SnapshotAsync(run).ConfigureAwait(false);
+                    changes = before.ChangesTo(after).Select(c => new PackFileChange { Path = c.Path, Kind = c.Kind }).ToList();
+                }
             }
             catch (SandboxException ex)
             {

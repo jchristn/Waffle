@@ -155,7 +155,7 @@ namespace Waffle.Packs
         /// <param name="workspace">Workspace. Not null.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The prepared task. Problem says when it cannot run on this computer, or that the workspace could not be
-        /// reached.</returns>
+        /// reached or cannot do what the task needs.</returns>
         /// <exception cref="ArgumentNullException">Pack or workspace is null.</exception>
         /// <exception cref="WaffleConfigurationException">The pack is invalid or has no such task.</exception>
         /// <exception cref="SandboxException">A file cannot be written.</exception>
@@ -189,6 +189,10 @@ namespace Waffle.Packs
             {
                 ret.Problem = Unreachable(ex.Message);
             }
+            catch (WorkspaceUnsupportedException ex)
+            {
+                ret.Problem = Unsupported(ex.Message);
+            }
             return ret;
         }
 
@@ -202,7 +206,7 @@ namespace Waffle.Packs
         /// <param name="finalOutput">Final message of whoever did the work. Null counts as empty.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The result. It is couldNotRun when the workspace could not be reached while grading or putting files
-        /// back.</returns>
+        /// back, or cannot do what the grader needs.</returns>
         /// <exception cref="ArgumentNullException">Pack or workspace is null.</exception>
         /// <exception cref="WaffleConfigurationException">The pack is invalid or has no such task.</exception>
         /// <exception cref="CommandsNotAllowedException">The grader runs commands and they are not allowed.</exception>
@@ -290,6 +294,13 @@ namespace Waffle.Packs
             {
                 NotReached(result, ex.Message);
             }
+            catch (WorkspaceUnsupportedException ex)
+            {
+                result.Outcome = TaskOutcomeEnum.CouldNotRun;
+                result.Score = null;
+                result.Reason = Unsupported(ex.Message);
+                result.Summary = "the workspace cannot do this";
+            }
             catch (SandboxException ex)
             {
                 // The files were fine when the task was prepared, so what is in the way came from the work itself. Calling
@@ -311,6 +322,11 @@ namespace Waffle.Packs
         internal static string Unreachable(string message)
         {
             return "the workspace could not be reached: " + message;
+        }
+
+        internal static string Unsupported(string message)
+        {
+            return "the workspace cannot do what this task needs: " + message;
         }
 
         private static void NotReached(TaskResult result, string message)
@@ -373,7 +389,12 @@ namespace Waffle.Packs
             if (v.Reference != null && v.Reference.Outcome != TaskOutcomeEnum.Passed && v.Reference.Outcome != TaskOutcomeEnum.CouldNotRun && v.Reference.Outcome != TaskOutcomeEnum.NotGraded)
                 problems.Add(new PackProblem { Path = path + ".reference", Message = task.Id + " fails with its reference: " + v.Reference.Reason });
             foreach (TaskResult? r in new TaskResult?[] { v.Baseline, v.Reference })
-                if (r != null && r.Outcome != TaskOutcomeEnum.CouldNotRun && r.RestoreProblems.Count > 0) problems.Add(new PackProblem { Path = path, Message = task.Id + " left files changed: " + String.Join("; ", r.RestoreProblems) });
+            {
+                if (r == null || r.Outcome == TaskOutcomeEnum.CouldNotRun) continue;
+                // A file that this workspace cannot delete says nothing about the pack.
+                List<string> left = r.RestoreProblems.Where(p => !p.EndsWith(WorkspaceRestorer.CannotDelete, StringComparison.Ordinal)).ToList();
+                if (left.Count > 0) problems.Add(new PackProblem { Path = path, Message = task.Id + " left files changed: " + String.Join("; ", left) });
+            }
         }
 
         private static string Name(TaskOutcomeEnum outcome)

@@ -64,6 +64,7 @@ namespace Test.Shared
                 PackRunTests.Suite(),
                 UnavailableTests.Suite(),
                 PackExtensionTests.Suite(),
+                WorkspacePartTests.Suite(),
                 TelemetryCatalogTests.Suite(),
                 TelemetryRecorderTests.Suite(),
                 TelemetryDeliveryTests.Suite(),
