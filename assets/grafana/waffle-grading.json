@@ -265,8 +265,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Checks that ended in an error",
-      "description": "A grader could not decide. The trial gets no score from it.",
+      "title": "Checks without a result",
+      "description": "A grader or judge failed, so the check says nothing about the model.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -284,7 +284,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (grader) (increase(waffle_checks_total{job=\"waffle-server\", outcome=~\"error|timedout\"}[$__rate_interval]))",
+          "expr": "sum by (grader) (increase(waffle_checks_total{job=\"waffle-server\", outcome=~\"error|timedout|notgraded\"}[$__rate_interval]))",
           "legendFormat": "{{grader}}"
         }
       ],

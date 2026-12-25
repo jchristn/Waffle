@@ -212,6 +212,13 @@ namespace Test.Shared.Server
             using MetricsCollector collector = new MetricsCollector(new string[] { metrics.MeterName });
             long? value = 5;
             metrics.Gauge("size", "Size.", () => value, "By");
+            metrics.StartCounts(new List<string> { "import" });
+            string start = collector.Render();
+            foreach (string state in new string[] { "completed", "incomplete", "failed", "cancelled" }) Has(start, "waffle_runs_ended_total{state=\"" + state + "\"} 0");
+            foreach (string state in new string[] { "completed", "failed", "cancelled" }) Has(start, "waffle_jobs_ended_total{kind=\"import\",state=\"" + state + "\"} 0");
+            foreach (string outcome in new string[] { "success", "failure", "limited" }) Has(start, "waffle_logins_total{outcome=\"" + outcome + "\"} 0");
+            Has(start, "waffle_runs_telemetry_incomplete_total 0");
+            CoreAssert.Throws<ArgumentNullException>(() => metrics.StartCounts(null!), "no kinds");
             metrics.RunStarted(-4);
             metrics.RunEnded("completed", 61, true);
             metrics.RunEnded("cancelled", null, false);
@@ -321,6 +328,7 @@ namespace Test.Shared.Server
             await using (host.ConfigureAwait(false))
             {
                 Has((await host.Anonymous.GetAsync("/metrics", ct).ConfigureAwait(false)).Expect(200).Text, "waffle_build{version=\"" + host.Server.Version + "\"} 1");
+                Has(host.Server.RenderMetrics(), "waffle_jobs_ended_total{kind=\"export\",state=\"failed\"} 0");
             }
             CoreAssert.Equal("", receiver.Received("metrics"), "metrics are off");
             CoreAssert.Equal("", receiver.Received("logs"), "logs are off");

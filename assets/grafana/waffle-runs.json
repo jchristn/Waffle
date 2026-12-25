@@ -1427,8 +1427,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Trials waiting",
-      "description": "Trials of running runs that wait for a place.",
+      "title": "Wait of trials for a place",
+      "description": "Half, and 95 of 100 trials, waited at most this long. The run's concurrency and the limits of the server set the number of places.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1446,8 +1446,17 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(waffle_queue_depth{job=\"waffle-server\"})",
-          "legendFormat": "waiting"
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(waffle_trial_stage_duration_seconds_bucket{job=\"waffle-server\", stage=\"queued\"}[$__rate_interval])))",
+          "legendFormat": "50%"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(waffle_trial_stage_duration_seconds_bucket{job=\"waffle-server\", stage=\"queued\"}[$__rate_interval])))",
+          "legendFormat": "95%"
         }
       ],
       "options": {
@@ -1463,12 +1472,11 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "s",
           "min": 0,
           "color": {
             "mode": "palette-classic-by-name"
           },
-          "decimals": 0,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
@@ -1659,7 +1667,7 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "w": 12,
+        "w": 24,
         "h": 8,
         "x": 0,
         "y": 28
@@ -1874,230 +1882,6 @@
         ]
       },
       "id": 11
-    },
-    {
-      "type": "timeseries",
-      "title": "Telemetry waiting on disk",
-      "description": "Records that wait to be stored.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "w": 12,
-        "h": 8,
-        "x": 12,
-        "y": 28
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(waffle_spool_bytes{job=\"waffle-server\"})",
-          "legendFormat": "waiting"
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "min": 0,
-          "color": {
-            "mode": "palette-classic-by-name"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none"
-            }
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "completed"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "ok"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "success"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "running"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "failed"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "error"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "incomplete"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "timedout"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "purple"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "cancelled"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "text"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "canceled"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "text"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "queued"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "yellow"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "id": 12
     }
   ]
 }

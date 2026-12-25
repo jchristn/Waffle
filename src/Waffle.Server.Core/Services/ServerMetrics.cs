@@ -4,6 +4,7 @@ namespace Waffle.Server.Core.Services
     using System.Collections.Generic;
     using System.Diagnostics.Metrics;
     using System.Linq;
+    using Waffle.Server.Core.Enums;
 
     /// <summary>
     /// Metrics of the server. Labels come from fixed sets, never from ids or user input.
@@ -49,6 +50,23 @@ namespace Waffle.Server.Core.Services
             _RunDuration = _Meter.CreateHistogram<double>("waffle.run.duration", "s", "Time from the first start of a run to its end, by state.", null, minutes);
             _RunWait = _Meter.CreateHistogram<double>("waffle.run.wait", "s", "Time from the creation of a run to its first start.", null, minutes);
             _Jobs = _Meter.CreateCounter<long>("waffle.jobs.ended", null, "Jobs that ended, by kind and state.");
+        }
+
+        /// <summary>
+        /// Start every count of ended runs, ended jobs and sign-ins at 0. Prometheus sees a change only between two values,
+        /// so without this the first one of each would be missing. Call it once a collector listens.
+        /// </summary>
+        /// <param name="jobKinds">Kinds of jobs.</param>
+        public void StartCounts(IEnumerable<string> jobKinds)
+        {
+            Require.NotNull(jobKinds, nameof(jobKinds));
+            foreach (RunStateEnum state in RunStates.Ended) _Runs.Add(0, new KeyValuePair<string, object?>("state", ServerJson.EnumText(state)));
+            foreach (string kind in jobKinds)
+            {
+                foreach (JobStateEnum state in new JobStateEnum[] { JobStateEnum.Completed, JobStateEnum.Failed, JobStateEnum.Cancelled }) _Jobs.Add(0, new KeyValuePair<string, object?>("kind", kind), new KeyValuePair<string, object?>("state", ServerJson.EnumText(state)));
+            }
+            foreach (string outcome in new string[] { "success", "failure", "limited" }) _Logins.Add(0, new KeyValuePair<string, object?>("outcome", outcome));
+            _Incomplete.Add(0);
         }
 
         /// <summary>

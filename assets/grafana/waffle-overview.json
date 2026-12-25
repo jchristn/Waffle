@@ -352,7 +352,7 @@
     },
     {
       "type": "stat",
-      "title": "Lost telemetry records",
+      "title": "Lost records",
       "description": "Records of runs that were lost or lost their content in the time shown.",
       "datasource": {
         "type": "prometheus",

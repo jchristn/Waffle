@@ -109,6 +109,7 @@ namespace Waffle.Server
             CheckKeys(rest.Hostname, Services.Protector.UsesDevelopmentKey);
             // First, so that nothing that happens during the start is missed.
             _Telemetry = new ServerTelemetry(Services);
+            Services.Metrics.StartCounts(Services.Jobs.Kinds);
             await Services.Database.InitializeAsync(token).ConfigureAwait(false);
             if (await Services.Auth.SeedAsync(token).ConfigureAwait(false)) Services.Logging.Warn("[Server] created the administrator admin@waffle with its default password. Change it before others can reach this server.");
             await Services.StartAsync(token).ConfigureAwait(false);

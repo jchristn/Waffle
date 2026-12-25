@@ -64,6 +64,10 @@ namespace Waffle.Telemetry
         internal static void ChangeRuns(int delta)
         {
             Interlocked.Add(ref _ActiveRuns, delta);
+            if (delta < 1) return;
+            // A collector sees a loss only as a change, so the counts must be there before the first one.
+            _DroppedRecords.Add(0, Tag("what", "record"));
+            _DroppedRecords.Add(0, Tag("what", "content"));
         }
 
         internal static void ChangeQueue(int delta)
