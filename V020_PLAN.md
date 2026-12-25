@@ -940,9 +940,12 @@ This is the first point at which Armada can replace its Behavior evaluation and 
 
 ### Phase 4: workspaces, packs and review
 
-- [ ] Workspace interfaces and local provider.
-- [ ] Pack loader, validator, converter, graders and grading-only calls.
-- [ ] Port eight language packs with reference solutions.
+- [x] Workspace interfaces and local provider.
+- [x] Pack loader, validator, converter, graders and grading-only calls.
+- [x] Port eight language packs with reference solutions. `scripts/validate-packs.sh --docker` checks all 80 tasks: 64 references pass and 16 need a judge.
+- [ ] Run a pack with a real agent and a real judge.
+- [ ] Packs section in the evaluation report (with the evaluator merge).
+- [x] Keep the harness sandbox from following links. Found during this work; 0.1.0 has the same defect.
 - [ ] Add the `review` dimension, flawed models and baselines.
 
 Exit: every pack with an available toolchain validates, and `Test.Consumer` grades a task in its own workspace.

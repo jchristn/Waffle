@@ -341,7 +341,7 @@ namespace Waffle.Workspaces
             return info.LinkTarget;
         }
 
-        private static string RealPath(string full)
+        internal static string RealPath(string full)
         {
             string current = Path.GetPathRoot(full)!;
             Stack<string> rest = new Stack<string>(Split(full.Substring(current.Length)).AsEnumerable().Reverse());

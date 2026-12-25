@@ -7,8 +7,9 @@ namespace Test.Shared
     using Test.Shared.Fixes;
     using Test.Shared.Hosting;
     using Test.Shared.KnownFlaw;
-    using Test.Shared.Performance;
     using Test.Shared.Packs;
+    using Test.Shared.Performance;
+    using Test.Shared.Subjects;
     using Touchstone.Core;
 
     /// <summary>
@@ -42,6 +43,7 @@ namespace Test.Shared
                 LimiterTests.Suite(),
                 StreamingTests.Suite(),
                 ReasoningTests.Suite(),
+                SandboxLinkTests.Suite(),
                 PerformanceMathTests.Suite(),
                 PerformanceTests.Suite(),
                 PerformanceTimingTests.Suite(),

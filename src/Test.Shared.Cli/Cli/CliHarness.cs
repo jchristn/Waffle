@@ -1,6 +1,7 @@
 namespace Test.Shared.Cli
 {
     using System;
+    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.IO;
     using System.Threading;
@@ -13,15 +14,35 @@ namespace Test.Shared.Cli
     /// </summary>
     public static class CliHarness
     {
+        private static readonly ConcurrentBag<string> _Folders = new ConcurrentBag<string>();
+        private static int _Registered = 0;
+
         /// <summary>
-        /// Create a fresh temporary folder.
+        /// Create a fresh temporary folder, removed when the test process ends.
         /// </summary>
         /// <returns>Path.</returns>
         public static string TempDir()
         {
             string dir = Path.Combine(Path.GetTempPath(), "waffle-cli-test-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
+            if (Interlocked.Exchange(ref _Registered, 1) == 0) AppDomain.CurrentDomain.ProcessExit += (sender, e) => RemoveFolders();
+            _Folders.Add(dir);
             return dir;
+        }
+
+        private static void RemoveFolders()
+        {
+            foreach (string dir in _Folders)
+            {
+                try
+                {
+                    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    // Something still holds a file; the system clears its temporary folder later.
+                }
+            }
         }
 
         /// <summary>

@@ -12,6 +12,7 @@ namespace Waffle.Subjects.Harness
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Subjects.ToolLoop;
+    using Waffle.Workspaces;
 
     /// <summary>
     /// A temporary folder outside the current directory where a harness episode runs. Fixture scripts append to
@@ -32,6 +33,14 @@ namespace Waffle.Subjects.Harness
         private static readonly HashSet<string> _CacheFolders = new HashSet<string>(StringComparer.Ordinal)
         {
             "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"
+        };
+
+        // An agent can create links to anywhere on the computer, so no walk over the sandbox follows one.
+        private static readonly EnumerationOptions _NoLinks = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = false,
+            AttributesToSkip = FileAttributes.ReparsePoint
         };
 
         private static readonly UTF8Encoding _Utf8 = new UTF8Encoding(false);
@@ -216,10 +225,10 @@ namespace Waffle.Subjects.Harness
                     }
                     else if (System.IO.Directory.Exists(full))
                     {
-                        foreach (string file in System.IO.Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories)) ProtectFile(file);
+                        foreach (string file in System.IO.Directory.EnumerateFiles(full, "*", _NoLinks)) ProtectFile(file);
                         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
                         {
-                            List<string> dirs = System.IO.Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories).ToList();
+                            List<string> dirs = System.IO.Directory.EnumerateDirectories(full, "*", _NoLinks).ToList();
                             dirs.Add(full);
                             foreach (string dir in dirs)
                                 File.SetUnixFileMode(dir, UnixFileMode.UserRead | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
@@ -245,7 +254,7 @@ namespace Waffle.Subjects.Harness
             if (!System.IO.Directory.Exists(Directory)) return ret;
             try
             {
-                foreach (string file in System.IO.Directory.EnumerateFiles(Directory, "*", SearchOption.AllDirectories))
+                foreach (string file in ReadableFiles())
                 {
                     string rel = Path.GetRelativePath(Directory, file).Replace('\\', '/');
                     if (rel == WaffleFolder || rel.StartsWith(WaffleFolder + "/", StringComparison.Ordinal)) continue;
@@ -268,7 +277,8 @@ namespace Waffle.Subjects.Harness
         public List<string> ReadCommandLog()
         {
             List<string> ret = new List<string>();
-            if (!File.Exists(CommandLogPath)) return ret;
+            // An agent could replace the log with a link to a file outside the sandbox.
+            if (!IsInside(CommandLogPath)) return ret;
             try
             {
                 foreach (string line in File.ReadAllLines(CommandLogPath))
@@ -357,6 +367,35 @@ namespace Waffle.Subjects.Harness
             return false;
         }
 
+        private List<string> ReadableFiles()
+        {
+            List<string> ret = System.IO.Directory.EnumerateFiles(Directory, "*", _NoLinks).ToList();
+            List<string> folders = System.IO.Directory.EnumerateDirectories(Directory, "*", _NoLinks).ToList();
+            folders.Add(Directory);
+            // A link to a file that is itself in the sandbox reads as that file.
+            foreach (string folder in folders)
+                foreach (FileInfo file in new DirectoryInfo(folder).EnumerateFiles())
+                    if (file.LinkTarget != null && IsInside(file.FullName)) ret.Add(file.FullName);
+            return ret;
+        }
+
+        private bool IsInside(string path)
+        {
+            string root = LocalWorkspace.RealPath(Path.GetFullPath(Directory)).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string real;
+            try
+            {
+                real = LocalWorkspace.RealPath(Path.GetFullPath(path));
+            }
+            catch (SandboxException)
+            {
+                // Links that lead to each other lead to no file.
+                return false;
+            }
+            // File.Exists is true for a broken link, so the check is on the file the link leads to.
+            return real.StartsWith(root, StringComparison.Ordinal) && File.Exists(real);
+        }
+
         private static void ProtectFile(string full)
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
@@ -369,11 +408,11 @@ namespace Waffle.Subjects.Harness
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
-                foreach (string file in System.IO.Directory.EnumerateFiles(Directory, "*", SearchOption.AllDirectories))
+                foreach (string file in System.IO.Directory.EnumerateFiles(Directory, "*", _NoLinks))
                     File.SetAttributes(file, FileAttributes.Normal);
                 return;
             }
-            foreach (string dir in System.IO.Directory.EnumerateDirectories(Directory, "*", SearchOption.AllDirectories))
+            foreach (string dir in System.IO.Directory.EnumerateDirectories(Directory, "*", _NoLinks))
                 File.SetUnixFileMode(dir, File.GetUnixFileMode(dir) | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.UserRead);
         }
 

@@ -8,11 +8,14 @@ alpha and may contain breaking changes.
 - Added `IHttpTransport`, so a host can supply its own HTTP handler, and `HostConcurrencyLimiter`, a limit shared by several runs.
 - Added run profiles: settings for each step, dimension, sub-dimension, template, probe, pack and task.
 - Added `waffle perf` and `PerformanceEvaluator`: latency, throughput, input scaling, concurrency, context window and cached prompt measurements, with suggested timeouts. Results are separate and never change a score.
+- Added task packs: small repositories with tasks that test agents which edit files. Eight packs ship with Waffle (C#, Go, Java, JavaScript, PHP, Python, Ruby and Rust). `waffle pack` lists, shows, validates, converts and runs them. Commands run only with `--allow-commands`, after Waffle prints them and the content hash of the pack.
+- Added `IWorkspace` and `IWorkspaceProvider`, so a host can supply its own workspaces.
 - Added context window discovery for vLLM, Ollama, llama.cpp, LM Studio and text-generation-inference.
 - API subjects can stream responses and report the timing of each attempt.
 - Fixed: a reasoning effort failed on Claude 4.7 and later, which refuse a thinking budget. Claude 4.6 and later now get adaptive thinking with the effort.
 - Fixed: a Claude 4.7 or later model could not be used as the judge or pass `waffle check`, because Waffle sent temperature 0, which those models refuse.
 - Fixed: signed reasoning from Claude and Gemini was dropped between tool calls. It now goes back unchanged. Agent scores of models that reason between calls can change.
+- Fixed: links that an agent created in its sandbox were followed. Waffle could read files outside the sandbox into the transcript, and change permissions of folders outside it during cleanup.
 - Fixed: a user name, password or key inside an endpoint URL was written to the report and the recorded command line.
 - Property setters now check their values. `EvaluationRequest` and the settings below it throw `WaffleConfigurationException` when a value is assigned, where 0.1.0 threw when the run started. Null collections and text in other types become empty.
 
