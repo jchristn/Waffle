@@ -8,6 +8,7 @@ namespace Test.Shared.Core
     using System.Reflection;
     using System.Runtime.CompilerServices;
     using System.Threading.Tasks;
+    using Waffle.Exceptions;
 
     /// <summary>
     /// Passes null for every parameter and property of an assembly that does not allow it, one at a time, and reports those
@@ -126,6 +127,8 @@ namespace Test.Shared.Core
 
         private static object New(Type type)
         {
+            // What an abstract class declares is called on one of its subclasses.
+            if (type.IsAbstract) type = type.Assembly.GetTypes().FirstOrDefault(t => type.IsAssignableFrom(t) && !t.IsAbstract && !t.ContainsGenericParameters) ?? throw new InvalidOperationException("No class derives from " + type.Name + ".");
             object ret = RuntimeHelpers.GetUninitializedObject(type);
             GC.SuppressFinalize(ret);
             return ret;
@@ -153,7 +156,8 @@ namespace Test.Shared.Core
 
         private static string? Judge(Exception e, string? name)
         {
-            // A setter has one value, so any refusal is about it.
+            // A setter has one value, so any refusal is about it. A setting of a run is refused as bad configuration.
+            if (name == null && e is WaffleConfigurationException) return null;
             if (e is ArgumentException refused && (name == null || String.Equals(refused.ParamName, name, StringComparison.OrdinalIgnoreCase) || refused.Message.StartsWith(name + " is required", StringComparison.Ordinal))) return null;
             return e.GetType().Name + " " + e.Message.Split('\n')[0] + (e is NullReferenceException ? " at " + e.StackTrace?.Split('\n')[0].Trim() : "");
         }
@@ -171,6 +175,8 @@ namespace Test.Shared.Core
                 if (item != null && type.IsAssignableFrom(item.MakeArrayType())) return Array.CreateInstance(item, 0);
                 return typeof(DispatchProxy).GetMethod(nameof(DispatchProxy.Create), 2, Type.EmptyTypes)!.MakeGenericMethod(type, typeof(NullProxy)).Invoke(null, null);
             }
+            // A span cannot be boxed. Null stands for an empty one.
+            if (type.IsByRefLike) return null;
             if (type.IsValueType) return Nullable.GetUnderlyingType(type) != null ? null : type == typeof(int) ? 200 : type == typeof(long) ? 1L : Activator.CreateInstance(type);
             if (type.IsAbstract) type = type.Assembly.GetTypes().FirstOrDefault(t => type.IsAssignableFrom(t) && !t.IsAbstract && !t.ContainsGenericParameters) ?? type;
             if (type.IsAbstract) return type == typeof(System.IO.TextWriter) ? System.IO.TextWriter.Null : type == typeof(System.IO.TextReader) ? System.IO.TextReader.Null : type == typeof(System.IO.Stream) ? System.IO.Stream.Null : null;
