@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Responses
 {
     using System.Collections.Generic;
+    using Waffle.Server.Core.Models;
 
     /// <summary>
     /// What a run would do.
@@ -18,6 +19,7 @@ namespace Waffle.Server.Core.Responses
         private long _EstimatedOutputTokens = 0;
         private decimal? _EstimatedCostUsd = null;
         private List<string> _Warnings = new List<string>();
+        private List<RunMessage> _Messages = new List<RunMessage>();
         private List<RunExecutorOption> _Executors = new List<RunExecutorOption>();
 
         /// <summary>
@@ -117,6 +119,15 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _Warnings; }
             set { _Warnings = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Codes and values of the warnings, matched by equal text. A warning without a code has no entry.
+        /// </summary>
+        public List<RunMessage> Messages
+        {
+            get { return _Messages; }
+            set { _Messages = Require.NoNulls(value); }
         }
 
         /// <summary>

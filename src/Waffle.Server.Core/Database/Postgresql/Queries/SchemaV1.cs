@@ -489,6 +489,7 @@ namespace Waffle.Server.Core.Database.Postgresql.Queries
                 warnings TEXT COLLATE "C" NOT NULL,
                 strengths TEXT COLLATE "C" NOT NULL,
                 weaknesses TEXT COLLATE "C" NOT NULL,
+                messages TEXT COLLATE "C" NOT NULL,
                 suite_hashes TEXT COLLATE "C" NOT NULL,
                 labels TEXT COLLATE "C" NOT NULL,
                 machine TEXT COLLATE "C",

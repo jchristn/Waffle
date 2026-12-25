@@ -166,7 +166,6 @@ namespace Waffle
                 {
                     try { runCts.Cancel(); } catch (ObjectDisposedException) { }
                 };
-                gateway.OnRetry = msg => Raise(Events.Retry, new TrialEvent { Message = msg });
                 if (history != null) Restore(history, request, cases, state, gateway);
 
                 Report(progress, state.Snapshot(EvaluationPhaseEnum.Running, budget, null));
@@ -840,6 +839,13 @@ namespace Waffle
                 sent = true;
                 state.Started();
                 Raise(Events.TrialStarted, new TrialEvent { CaseId = testCase.CaseId, Dimension = testCase.Dimension, Trial = trial });
+                outcome.Counters.Retrying = e =>
+                {
+                    e.CaseId = testCase.CaseId;
+                    e.Dimension = testCase.Dimension;
+                    e.Trial = trial;
+                    Raise(Events.Retry, e);
+                };
                 outcome.Counters.AttemptEnded = a => context.Recorder.AttemptAsync(testCase.CaseId, trial, a);
                 await ConverseAsync(context, testCase, template, settings, outcome, result, token).ConfigureAwait(false);
                 m.SubjectMs = outcome.DurationMs;
@@ -857,7 +863,7 @@ namespace Waffle
                     result.Score = 0;
                     result.Error = outcome.Error;
                     if (state.RecordForEarlyStop(outcome.Error, stopAfter)) state.OnStop?.Invoke();
-                    Raise(Events.Error, new TrialEvent { CaseId = testCase.CaseId, Dimension = testCase.Dimension, Trial = trial, Result = result, Message = outcome.Error });
+                    Raise(Events.Error, new TrialEvent { CaseId = testCase.CaseId, Dimension = testCase.Dimension, Trial = trial, Result = result, Message = outcome.Error, Error = outcome.Error, Failure = result.TimedOut ? Subjects.SubjectFailureEnum.Timeout : outcome.Counters.Attempts.LastOrDefault()?.Failure });
                 }
                 else
                 {

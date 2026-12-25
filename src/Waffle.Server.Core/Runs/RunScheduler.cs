@@ -394,8 +394,11 @@ namespace Waffle.Server.Core.Runs
 
         private async Task FinishAsync(Run run, RunExecution? execution, RunOutcome? outcome)
         {
+            execution?.EndProgress();
             Run? stored = await _Database.Runs.ReadAsync(TenantScope.All, run.Id).ConfigureAwait(false);
             if (stored == null || stored.Epoch != run.Epoch) return;
+            // A server that stops looks like a cancellation to the executor. The run goes on after the start.
+            if (outcome?.State == RunStateEnum.Cancelled && stored.State != RunStateEnum.Cancelling && _Stop.IsCancellationRequested) outcome = null;
             RunStateEnum state = outcome?.State ?? (stored.State == RunStateEnum.Cancelling ? RunStateEnum.Cancelled : stored.State == RunStateEnum.Pausing ? RunStateEnum.Paused : RunStateEnum.Queued);
             if (RunStates.Ended.Contains(state))
             {
@@ -412,7 +415,7 @@ namespace Waffle.Server.Core.Runs
                 WriteBatch batch = execution.LastBatch();
                 // A completed run cannot be continued, and its journal repeats what the report holds.
                 if (state == RunStateEnum.Completed) batch.DeleteChildren<RunJournalEntry>(run.Id);
-                BatchOutcomeEnum result = await _Reports.StoreAsync(stored, outcome.Report, json, false, batch).ConfigureAwait(false);
+                BatchOutcomeEnum result = await _Reports.StoreAsync(stored, outcome.Report, json, false, batch, outcome.Timings).ConfigureAwait(false);
                 if (result != BatchOutcomeEnum.Applied) return;
                 _Events.Publish("run.results", run.TenantId, run.Id, new Dictionary<string, object> { { "id", run.Id }, { "kinds", new List<string> { "dimensions", "subdimensions", "cases", "trials", "checks", "report" } } });
             }

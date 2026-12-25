@@ -4,6 +4,7 @@ namespace Waffle.Server.Core.Database
     using System.Collections.Generic;
     using System.Data.Common;
     using System.Text.Json;
+    using Waffle.Server.Core.Models;
 
     /// <summary>
     /// What differs between the databases beyond their schema.
@@ -37,6 +38,7 @@ namespace Waffle.Server.Core.Database
                 case DateTime time: return Time(Require.Utc(time));
                 case decimal money: return Money(money);
                 case Enum name: return ServerJson.EnumText(name);
+                case List<RunMessage> messages: return JsonSerializer.Serialize(messages);
                 case List<string> list: return JsonSerializer.Serialize(list);
                 case Dictionary<string, string> map: return JsonSerializer.Serialize(map);
                 case Dictionary<string, double> numbers: return JsonSerializer.Serialize(numbers);

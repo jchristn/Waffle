@@ -1,11 +1,13 @@
 namespace Waffle.Server.Core.Runs
 {
     using System;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Channels;
     using System.Threading.Tasks;
     using SyslogLogging;
     using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Results;
 
     /// <summary>
     /// Stores events of a run in order, without making the evaluator wait for the database.
@@ -40,15 +42,37 @@ namespace Waffle.Server.Core.Runs
         /// </summary>
         /// <param name="kind">Kind.</param>
         /// <param name="severity">`info`, `warning` or `error`.</param>
-        /// <param name="message">Message. At most 2,000 characters are kept.</param>
-        public void Add(string kind, string severity, string? message)
+        /// <param name="message">Code, English text and values. At most 2,000 characters of a text are kept.</param>
+        /// <param name="caseKey">Case it is about, or null.</param>
+        /// <param name="trial">Trial of the case it is about, or null. Minimum 0.</param>
+        public void Add(string kind, string severity, RunMessage message, string? caseKey = null, int? trial = null)
         {
             Require.NotBlank(kind, nameof(kind));
             Require.NotBlank(severity, nameof(severity));
+            Require.NotNull(message, nameof(message));
+            if (trial != null) Require.Range(trial.Value, 0, Int32.MaxValue, nameof(trial));
             int count = Interlocked.Increment(ref _Count);
             if (count > MaxEvents) return;
-            string text = count == MaxEvents ? "Further events of this attempt are left out." : message ?? "";
-            _Channel.Writer.TryWrite(new RunEvent { Kind = kind, Severity = severity, Message = text.Length > 2000 ? text.Substring(0, 2000) : text });
+            if (count == MaxEvents)
+            {
+                kind = "limit";
+                severity = "warning";
+                message = new RunMessage(RunMessageCodes.EventsLeftOut, "Further events of this attempt are left out.");
+                caseKey = null;
+            }
+            Run run = _Execution.Run;
+            bool known = !String.IsNullOrWhiteSpace(caseKey);
+            _Channel.Writer.TryWrite(new RunEvent
+            {
+                Kind = kind, Severity = severity, Code = message.Code, Message = Cut(message.Text), Parameters = message.Parameters.ToDictionary(p => p.Key, p => Cut(p.Value)),
+                CaseId = known ? ResultIds.Case(run.Id, caseKey!) : null, TrialId = known && trial != null ? ResultIds.Trial(run.Id, caseKey!, trial.Value) : null,
+                OffsetMs = run.StartedUtc == null ? null : (Require.Now() - run.StartedUtc.Value).TotalMilliseconds
+            });
+        }
+
+        private static string Cut(string text)
+        {
+            return text.Length > 2000 ? text.Substring(0, 2000) : text;
         }
 
         /// <summary>

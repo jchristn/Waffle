@@ -2,6 +2,7 @@ namespace Waffle.Server.Core.Runs
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Security.Cryptography;
     using System.Text.Json;
@@ -99,6 +100,7 @@ namespace Waffle.Server.Core.Runs
             RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
             EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
             Level(draft, false);
+            List<RunMessage> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);
             RunPlanResponse ret = new RunPlanResponse
             {
                 Selection = plan.Dimensions,
@@ -110,7 +112,8 @@ namespace Waffle.Server.Core.Runs
                 EstimatedInputTokens = plan.EstimatedInputTokens,
                 EstimatedOutputTokens = plan.EstimatedOutputTokens,
                 EstimatedCostUsd = plan.EstimatedCostUsd,
-                Warnings = plan.Warnings.Concat(await WarningsAsync(draft, token).ConfigureAwait(false)).ToList(),
+                Warnings = plan.Warnings.Concat(warnings.Select(w => w.Text)).ToList(),
+                Messages = RunMessage.From(plan.Messages, plan.Warnings).Concat(warnings).ToList(),
                 Executors = await _Router.OptionsAsync(draft.Work, token).ConfigureAwait(false)
             };
             int trials = Behavior(draft).Trials ?? 1;
@@ -414,13 +417,17 @@ namespace Waffle.Server.Core.Runs
             }
         }
 
-        private async Task<List<string>> WarningsAsync(RunDraft draft, CancellationToken token)
+        private async Task<List<RunMessage>> WarningsAsync(RunDraft draft, CancellationToken token)
         {
-            List<string> ret = new List<string>();
-            if (draft.Judge == null) ret.Add("Without a judge, rubric checks are not graded.");
-            if (draft.Judge != null && draft.JudgeSubject?.Id == draft.Subject.Id) ret.Add("The subject judges its own answers.");
-            if (draft.Packs.Count > 0) ret.Add("The estimate leaves out " + draft.Packs.Sum(p => p.TaskCount) + " pack tasks.");
-            if (await _Database.Payloads.StoredBytesAsync(token).ConfigureAwait(false) >= _Settings.Content.LimitBytes) ret.Add("Content storage is full, so this run records telemetry at the level standard.");
+            List<RunMessage> ret = new List<RunMessage>();
+            if (draft.Judge == null) ret.Add(new RunMessage(RunMessageCodes.NoJudge, "Without a judge, rubric checks are not graded."));
+            if (draft.Judge != null && draft.JudgeSubject?.Id == draft.Subject.Id) ret.Add(new RunMessage(RunMessageCodes.SubjectJudgesItself, "The subject judges its own answers."));
+            if (draft.Packs.Count > 0)
+            {
+                string tasks = draft.Packs.Sum(p => p.TaskCount).ToString(CultureInfo.InvariantCulture);
+                ret.Add(new RunMessage(RunMessageCodes.PackTasksLeftOut, "The estimate leaves out " + tasks + " pack tasks.") { Parameters = new Dictionary<string, string> { { "tasks", tasks } } });
+            }
+            if (await _Database.Payloads.StoredBytesAsync(token).ConfigureAwait(false) >= _Settings.Content.LimitBytes) ret.Add(new RunMessage(RunMessageCodes.ContentStorageFull, "Content storage is full, so this run records telemetry at the level standard."));
             return ret;
         }
 
@@ -438,7 +445,7 @@ namespace Waffle.Server.Core.Runs
             EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
             RunExecutorOption option = await _Router.ChooseAsync(draft.Work, token).ConfigureAwait(false);
             RunSettings behavior = Behavior(draft);
-            List<string> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);
+            List<RunMessage> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);
             string? profileId = request.ProfileId ?? parent?.ProfileId;
             // The run keeps the profile as it is now. A later change must not alter a resumed or cloned run.
             if (draft.Profile != null)
@@ -446,7 +453,7 @@ namespace Waffle.Server.Core.Runs
                 request.Profile = JsonDocument.Parse(RunProfileJson.Serialize(draft.Profile, false)).RootElement.Clone();
                 request.ProfileId = null;
             }
-            string level = Level(draft, warnings.Any(w => w.StartsWith("Content storage is full", StringComparison.Ordinal)));
+            string level = Level(draft, warnings.Any(w => w.Code == RunMessageCodes.ContentStorageFull));
             Run run = new Run
             {
                 TenantId = caller.WriteTenantId,
@@ -482,7 +489,8 @@ namespace Waffle.Server.Core.Runs
                 MaxRequests = behavior.Limits?.MaxRequests,
                 TelemetryLevel = level,
                 CaptureContent = behavior.CaptureContent ?? true,
-                Warnings = warnings,
+                Warnings = warnings.ConvertAll(w => w.Text),
+                Messages = warnings,
                 SuiteHashes = plan.Suites.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First().Sha256),
                 Labels = request.Labels ?? new Dictionary<string, string>(),
                 QueuedUtc = Require.Now()

@@ -72,6 +72,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<Run>("warnings", x => x.Warnings, (x, r, i) => x.Warnings = r.Texts(i)),
             new Column<Run>("strengths", x => x.Strengths, (x, r, i) => x.Strengths = r.Texts(i)),
             new Column<Run>("weaknesses", x => x.Weaknesses, (x, r, i) => x.Weaknesses = r.Texts(i)),
+            new Column<Run>("messages", x => x.Messages, (x, r, i) => x.Messages = r.Messages(i)),
             new Column<Run>("suite_hashes", x => x.SuiteHashes, (x, r, i) => x.SuiteHashes = r.Map(i)),
             new Column<Run>("labels", x => x.Labels, (x, r, i) => x.Labels = r.Map(i)),
             new Column<Run>("machine", x => x.Machine, (x, r, i) => x.Machine = r.TextOrNull(i)),

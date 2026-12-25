@@ -1,6 +1,7 @@
 namespace Waffle
 {
     using Waffle.Reporting;
+    using Waffle.Subjects;
 
     /// <summary>
     /// An event raised during a run.
@@ -10,6 +11,8 @@ namespace Waffle
         private string _CaseId = "";
         private string _Dimension = "";
         private int _Trial = 1;
+        private int? _Attempt = null;
+        private int? _MaxRetries = null;
 
         /// <summary>
         /// Case id.
@@ -47,5 +50,33 @@ namespace Waffle
         /// Retry or error message, no secrets.
         /// </summary>
         public string? Message { get; set; }
+
+        /// <summary>
+        /// Number of the retry that follows, for Retry events, or null. Minimum 1. Default null.
+        /// </summary>
+        public int? Attempt
+        {
+            get { return _Attempt; }
+            set { _Attempt = value < 1 ? 1 : value; }
+        }
+
+        /// <summary>
+        /// Most retries of the request, for Retry events, or null. Minimum 0. Default null.
+        /// </summary>
+        public int? MaxRetries
+        {
+            get { return _MaxRetries; }
+            set { _MaxRetries = value < 0 ? 0 : value; }
+        }
+
+        /// <summary>
+        /// Error of the request alone, without the words around it, for Retry and Error events, or null. No secrets. Default null.
+        /// </summary>
+        public string? Error { get; set; }
+
+        /// <summary>
+        /// Kind of failure, for Retry and Error events, or null when it is not known. Default null.
+        /// </summary>
+        public SubjectFailureEnum? Failure { get; set; }
     }
 }

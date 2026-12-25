@@ -489,6 +489,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
                 warnings TEXT NOT NULL,
                 strengths TEXT NOT NULL,
                 weaknesses TEXT NOT NULL,
+                messages TEXT NOT NULL,
                 suite_hashes TEXT NOT NULL,
                 labels TEXT NOT NULL,
                 machine TEXT,

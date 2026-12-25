@@ -282,7 +282,9 @@ namespace Waffle.Execution
                 TimeSpan delay = BackoffDelay(attempt, policy?.RetryBaseDelayMs ?? _BaseDelayMs, failure.RetryAfter);
                 m.RetryDelayMs = delay.TotalMilliseconds;
                 await counters.RecordAsync(m).ConfigureAwait(false);
-                OnRetry?.Invoke("retry " + attempt + " of " + maxRetries + " after " + failure.Message);
+                string message = "retry " + attempt + " of " + maxRetries + " after " + failure.Message;
+                OnRetry?.Invoke(message);
+                counters.Retrying?.Invoke(new TrialEvent { Message = message, Attempt = attempt, MaxRetries = maxRetries, Error = failure.Message, Failure = m.Failure });
                 if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
             }
         }

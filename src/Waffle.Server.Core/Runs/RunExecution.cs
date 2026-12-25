@@ -30,6 +30,8 @@ namespace Waffle.Server.Core.Runs
         private long _Sequence;
         private long _EventSequence = 0;
         private long _LastProgress = 0;
+        private RunProgress? _Held = null;
+        private bool _ProgressEnded = false;
 
         /// <summary>
         /// Run as it was when the attempt started.
@@ -58,7 +60,7 @@ namespace Waffle.Server.Core.Runs
 
         /// <summary>
         /// Whether the run had ended as incomplete and a user continues it. Errored trials then run again if it was errors that
-        /// ended it. False after a pause, a cancellation or a restart of the server. Default false.
+        /// ended it. A pause, a cancellation or a restart of the server is not an error, so nothing runs again after it. Default false.
         /// </summary>
         public bool ContinuesIncomplete { get; init; } = false;
 
@@ -213,7 +215,8 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
-        /// Announce progress. Calls that come faster than twice a second are dropped, except the last phase.
+        /// Announce progress. Calls that come faster than twice a second are held back, and only the newest of them follows. The
+        /// last phase goes out at once.
         /// </summary>
         /// <param name="progress">Progress.</param>
         public void Progress(RunProgress progress)
@@ -221,10 +224,44 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(progress, nameof(progress));
             lock (_Lock)
             {
-                long now = Stopwatch.GetTimestamp();
-                if (progress.Phase != "done" && _LastProgress != 0 && Stopwatch.GetElapsedTime(_LastProgress, now) < _ProgressInterval) return;
-                _LastProgress = now;
+                if (_ProgressEnded) return;
+                TimeSpan since = _LastProgress == 0 ? _ProgressInterval : Stopwatch.GetElapsedTime(_LastProgress);
+                if (progress.Phase == "done" || (since >= _ProgressInterval && _Held == null))
+                {
+                    Publish(progress);
+                    return;
+                }
+                bool waiting = _Held != null;
+                _Held = progress;
+                if (!waiting) _ = ReleaseAsync(_ProgressInterval - since);
             }
+        }
+
+        /// <summary>
+        /// Announce what was held back, and nothing more after it. Called before the state of the run changes.
+        /// </summary>
+        internal void EndProgress()
+        {
+            lock (_Lock)
+            {
+                if (_Held != null && !_ProgressEnded) Publish(_Held);
+                _ProgressEnded = true;
+            }
+        }
+
+        private async Task ReleaseAsync(TimeSpan delay)
+        {
+            await Task.Delay(delay > TimeSpan.Zero ? delay : TimeSpan.Zero).ConfigureAwait(false);
+            lock (_Lock)
+            {
+                if (_Held != null && !_ProgressEnded) Publish(_Held);
+            }
+        }
+
+        private void Publish(RunProgress progress)
+        {
+            _Held = null;
+            _LastProgress = Stopwatch.GetTimestamp();
             _Events.Publish("run.progress", Run.TenantId, Run.Id, progress);
         }
 
