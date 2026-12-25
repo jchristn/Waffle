@@ -9,10 +9,26 @@ namespace Waffle.Runner.Execution
 
     /// <summary>
     /// Turns the settings of an offer into an EvaluationRequest. The server's own executor should use it too, so that both
-    /// run the same cases. Thread safe.
+    /// run the same cases. A setting that the offer leaves out stays unset, so that a run profile can decide it. Thread safe.
     /// </summary>
     public static class RunnerRequestMapper
     {
+        /// <summary>
+        /// Build a request with the profile and run id of an offer, without a subject or judge.
+        /// </summary>
+        /// <param name="offer">Offer. Not null.</param>
+        /// <returns>The request.</returns>
+        /// <exception cref="ArgumentNullException">Offer is null.</exception>
+        /// <exception cref="WaffleConfigurationException">A value is out of range, or the profile is invalid.</exception>
+        public static EvaluationRequest ToRequest(RunnerRunOffer offer)
+        {
+            ArgumentNullException.ThrowIfNull(offer);
+            EvaluationRequest r = ToRequest(offer.Settings);
+            r.Profile = RunnerProfileReader.Read(offer);
+            r.RunId = offer.RunId;
+            return r;
+        }
+
         /// <summary>
         /// Build a request without a subject or judge.
         /// </summary>
@@ -31,7 +47,7 @@ namespace Waffle.Runner.Execution
                 r.Trials = CaseTargets.TrialsForDepth(settings.Depth);
             }
             r.Variants = settings.Variants;
-            r.Trials = settings.Trials ?? r.Trials;
+            if (settings.Trials != null) r.Trials = settings.Trials.Value;
             r.Seed = settings.Seed;
             r.Sampling = new SamplingSettings
             {
@@ -41,15 +57,16 @@ namespace Waffle.Runner.Execution
                 ReasoningEffort = settings.ReasoningEffort,
                 Seed = settings.SamplingSeed
             };
-            r.ToolMode = settings.ToolMode;
-            r.MaxContextTokens = settings.MaxContextTokens ?? r.MaxContextTokens;
-            r.Concurrency = settings.Concurrency ?? r.Concurrency;
+            // Reading a value of the request gives its default, and writing that back would override the profile.
+            if (settings.ToolMode != null) r.ToolMode = settings.ToolMode.Value;
+            if (settings.MaxContextTokens != null) r.MaxContextTokens = settings.MaxContextTokens.Value;
+            if (settings.Concurrency != null) r.Concurrency = settings.Concurrency.Value;
             r.RequestsPerMinute = settings.RequestsPerMinute;
-            r.MaxRetries = settings.MaxRetries ?? r.MaxRetries;
-            r.RetryBaseDelayMs = settings.RetryBaseDelayMs ?? r.RetryBaseDelayMs;
-            r.MaxToolIterations = settings.MaxToolIterations ?? r.MaxToolIterations;
-            r.MaxErrorRate = settings.MaxErrorRate ?? r.MaxErrorRate;
-            r.StopAfterIdenticalErrors = settings.StopAfterIdenticalErrors ?? r.StopAfterIdenticalErrors;
+            if (settings.MaxRetries != null) r.MaxRetries = settings.MaxRetries.Value;
+            if (settings.RetryBaseDelayMs != null) r.RetryBaseDelayMs = settings.RetryBaseDelayMs.Value;
+            if (settings.MaxToolIterations != null) r.MaxToolIterations = settings.MaxToolIterations.Value;
+            if (settings.MaxErrorRate != null) r.MaxErrorRate = settings.MaxErrorRate.Value;
+            if (settings.StopAfterIdenticalErrors != null) r.StopAfterIdenticalErrors = settings.StopAfterIdenticalErrors.Value;
             r.MaxTokensTotal = settings.MaxTokensTotal;
             r.MaxCostUsd = settings.MaxCostUsd;
             r.Pricing = new PricingSettings { InputPerMillionTokens = settings.InputPerMillionTokens, OutputPerMillionTokens = settings.OutputPerMillionTokens };

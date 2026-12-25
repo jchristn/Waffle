@@ -34,6 +34,7 @@ namespace Waffle.Runner.Agent
         #region Private-Members
 
         private const int _MaxTests = 4;
+        private const int _MaxHeldRuns = 200;
         private static readonly TimeSpan _ClockTolerance = TimeSpan.FromMinutes(5);
         private readonly object _Lock = new object();
         private readonly RunnerAgentOptions _Options;
@@ -48,6 +49,8 @@ namespace Waffle.Runner.Agent
         private readonly RunnerSpoolBudget _Budget = new RunnerSpoolBudget(new RunnerPolicy().MaxSpoolBytes);
         private readonly HostConcurrencyLimiter _Limiter = new HostConcurrencyLimiter(new RunnerPolicy().MaxRequests, new RunnerPolicy().MaxRequests);
         private readonly SemaphoreSlim _Tests = new SemaphoreSlim(_MaxTests, _MaxTests);
+        // One at a time: a validation runs the commands of the pack.
+        private readonly SemaphoreSlim _Validations = new SemaphoreSlim(1, 1);
         private readonly Dictionary<string, RunnerRun> _Runs = new Dictionary<string, RunnerRun>(StringComparer.Ordinal);
         private RunnerCredential _Credential = new RunnerCredential();
         private RunnerFinishedLeases? _Finished = null;
@@ -111,6 +114,7 @@ namespace Waffle.Runner.Agent
                 _Ledger.StopLeftovers();
                 _Finished = new RunnerFinishedLeases(_Options.Folder);
                 _Link = new RunnerLink(address.Link, _Credential.Secret, _Timings, this, _Secrets, _Log);
+                Clean(ValidateFolder());
                 LoadRuns();
                 using (CancellationTokenSource linkStop = new CancellationTokenSource())
                 {
@@ -257,13 +261,13 @@ namespace Waffle.Runner.Agent
                     WithRun(cancel.RunId, cancel.LeaseEpoch, cancel, r => Cancel(r, RunnerStopReasonEnum.Cancelled));
                     break;
                 case RunnerSubjectTestRequest test:
-                    StartTest(test, token, TestSubjectAsync, (d) => new RunnerSubjectTestResult { Code = d.Code, Reason = d.Reason, Remedy = d.Remedy });
+                    StartTest(test, token, _Tests, _Timings.TestTimeout, TestSubjectAsync, (d) => new RunnerSubjectTestResult { Code = d.Code, Reason = d.Reason, Remedy = d.Remedy });
                     break;
                 case RunnerModelListRequest list:
-                    StartTest(list, token, ListModelsAsync, (d) => new RunnerModelListResult { Code = d.Code, Reason = d.Reason, Remedy = d.Remedy });
+                    StartTest(list, token, _Tests, _Timings.TestTimeout, ListModelsAsync, (d) => new RunnerModelListResult { Code = d.Code, Reason = d.Reason, Remedy = d.Remedy });
                     break;
                 case RunnerPackValidateRequest pack:
-                    StartTest(pack, token, ValidatePackAsync, (d) => new RunnerPackValidateResult { Code = d.Code, Reason = d.Reason, Remedy = d.Remedy });
+                    StartTest(pack, token, _Validations, _Timings.PackValidateTimeout, ValidatePackAsync, (d) => new RunnerPackValidateResult { Code = d.Code, Reason = d.Reason, Remedy = d.Remedy });
                     break;
                 case RunnerCredentialRevoked:
                     _Log.Write(RunnerLogLevelEnum.Error, "The server revoked the credential of this runner. Its runs are cancelled. Enroll again to use it.");
@@ -376,6 +380,11 @@ namespace Waffle.Runner.Agent
             return Path.Combine(_Options.Folder, "runs");
         }
 
+        private string ValidateFolder()
+        {
+            return Path.Combine(_Options.Folder, "validate");
+        }
+
         private RunnerPolicy ReadPolicy()
         {
             RunnerPolicy policy = _PolicyStore.Load();
@@ -483,11 +492,12 @@ namespace Waffle.Runner.Agent
             }
             if (_Finished!.HighestEpoch(file.Offer.RunId) >= file.Offer.LeaseEpoch)
             {
-                Directory.Delete(folder, true);
+                Clean(folder);
                 return;
             }
-            string sandboxes = Path.Combine(folder, "work", "sandboxes");
-            if (Directory.Exists(sandboxes)) Directory.Delete(sandboxes, true);
+            // What an earlier process left behind when it was stopped.
+            Clean(Path.Combine(folder, "work", "sandboxes"));
+            Clean(Path.Combine(folder, "work", "workspaces"));
 
             RunnerRun run = new RunnerRun(folder, file, new RunnerSpool(Path.Combine(folder, "spool"), file.Offer.RunId, file.Offer.LeaseEpoch, _Budget, _Secrets));
             lock (_Lock) _Runs[run.RunId] = run;
@@ -499,6 +509,13 @@ namespace Waffle.Runner.Agent
             }
             if (file.NeedsSecret) run.SetState(RunnerRunStateEnum.WaitingForSecret, false, "The runner restarted and needs the offer again for its key.");
             else Start(run, file.Offer);
+        }
+
+        private bool Clean(string folder)
+        {
+            string? problem = RunnerFolders.TryDelete(folder);
+            if (problem != null) _Log.Write(RunnerLogLevelEnum.Warning, "The folder " + folder + " was not deleted: " + problem);
+            return problem == null;
         }
 
         private void Start(RunnerRun run, RunnerRunOffer offer)
@@ -517,6 +534,7 @@ namespace Waffle.Runner.Agent
             _Link?.Post(new RunnerRunAccepted { CorrelationId = offer.CorrelationId, RunId = run.RunId, LeaseEpoch = run.LeaseEpoch, Limits = run.File.Limits, Seed = run.File.Seed });
         }
 
+        // The content of the packs is checked separately, because reading it takes time.
         private RunnerDecision Check(RunnerRunOffer offer, out RunnerPolicy policy)
         {
             policy = new RunnerPolicy();
@@ -534,8 +552,6 @@ namespace Waffle.Runner.Agent
 
         private async Task OfferAsync(RunnerRunOffer offer)
         {
-            RegisterKeys(offer.Subject);
-            if (offer.Judge != null) RegisterKeys(offer.Judge.Subject);
             if (_Stopping)
             {
                 Reply(offer, RunnerDecision.Refuse(RunnerErrorCodes.Stopping, "This runner is shutting down.", null, true));
@@ -567,19 +583,20 @@ namespace Waffle.Runner.Agent
 
             RunnerPolicy policy;
             RunnerDecision decision = Check(offer, out policy);
-            if (decision.Allowed && Snapshot().Count(r => !r.Finished) >= policy.MaxRuns)
-                decision = RunnerDecision.Refuse(RunnerErrorCodes.AtCapacity, "This runner is busy with " + policy.MaxRuns.ToString(CultureInfo.InvariantCulture) + " run(s), its limit.", null, true);
+            if (decision.Allowed) decision = Room(policy);
+            if (decision.Allowed) decision = await new RunnerPolicyChecker(policy, _Environment).CheckOfferAsync(offer, _Executor.Capabilities, CancellationToken.None).ConfigureAwait(false);
             if (!decision.Allowed)
             {
                 Reply(offer, decision);
                 return;
             }
+            RegisterKeys(offer);
 
             RunnerRun run;
             string folder = Path.Combine(RunsFolder(), Fnv1a.Hex64(offer.RunId) + "-" + offer.LeaseEpoch.ToString(CultureInfo.InvariantCulture));
             try
             {
-                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                if (!Clean(folder)) throw new IOException("Its folder is in use.");
                 RunnerRunFile file = new RunnerRunFile
                 {
                     RunnerId = _Credential.RunnerId,
@@ -603,6 +620,23 @@ namespace Waffle.Runner.Agent
             Start(run, offer);
         }
 
+        private void RegisterKeys(RunnerRunOffer offer)
+        {
+            RegisterKeys(offer.Subject);
+            if (offer.Judge != null) RegisterKeys(offer.Judge.Subject);
+        }
+
+        private RunnerDecision Room(RunnerPolicy policy)
+        {
+            List<RunnerRun> runs = Snapshot();
+            if (runs.Count(r => !r.Finished) >= policy.MaxRuns)
+                return RunnerDecision.Refuse(RunnerErrorCodes.AtCapacity, "This runner is busy with " + policy.MaxRuns.ToString(CultureInfo.InvariantCulture) + " run(s), its limit.", null, true);
+            // Each one holds files until the server acknowledged it, however little it did.
+            if (runs.Count >= _MaxHeldRuns)
+                return RunnerDecision.Refuse(RunnerErrorCodes.AtCapacity, "This runner holds the results of " + runs.Count.ToString(CultureInfo.InvariantCulture) + " run(s) that the server has not acknowledged.", null, true);
+            return RunnerDecision.Allow;
+        }
+
         private void RegisterKeys(RunnerSubject subject)
         {
             _Secrets.Add(subject.ApiKey);
@@ -618,6 +652,7 @@ namespace Waffle.Runner.Agent
                     Reply(offer, RunnerDecision.Refuse(RunnerErrorCodes.InvalidConfiguration, "The repeated offer has no key or differs from the first one."));
                     return;
                 }
+                RegisterKeys(offer);
                 if (held.Work.IsCompleted) Start(held, offer);
             }
             Accepted(offer, held);
@@ -655,15 +690,8 @@ namespace Waffle.Runner.Agent
                 if (_Runs.TryGetValue(run.RunId, out held) && ReferenceEquals(held, run)) _Runs.Remove(run.RunId);
             }
             run.Dispose();
-            try
-            {
-                Directory.Delete(run.Folder, true);
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                // The next start tries again, because the lease is on the list of finished ones.
-                _Log.Write(RunnerLogLevelEnum.Warning, "The folder " + run.Folder + " was not deleted: " + ex.Message);
-            }
+            // When that fails the next start tries again, because the lease is on the list of finished ones.
+            Clean(run.Folder);
         }
 
         private async Task<bool> DiscardAsync(RunnerRun run)
@@ -713,6 +741,7 @@ namespace Waffle.Runner.Agent
                         RunnerDecision decision = Check(offer, out policy);
                         if (decision.Allowed && run.File.Attempt >= policy.MaxAttempts)
                             decision = RunnerDecision.Refuse(RunnerErrorCodes.TooManyRestarts, "The runner stopped " + run.File.Attempt.ToString(CultureInfo.InvariantCulture) + " times during this run, which is its limit.");
+                        if (decision.Allowed) decision = await new RunnerPolicyChecker(policy, _Environment).CheckOfferAsync(offer, _Executor.Capabilities, cancel.Token).ConfigureAwait(false);
                         if (!decision.Allowed)
                         {
                             result = new RunnerRunResult { Outcome = RunnerRunOutcomeEnum.Failed, Code = decision.Code, Reason = decision.Reason };
@@ -768,6 +797,13 @@ namespace Waffle.Runner.Agent
                 Records = writer,
                 Environment = _Environment.Get,
                 Secrets = _Secrets,
+                Packs = offer.Packs.Select(p => policy.FindPack(p.Sha256) ?? throw new WaffleConfigurationException("Pack '" + p.Name + "' is not approved on this runner.")).ToList(),
+                StartedOver = (everything, reason) =>
+                {
+                    _Log.Write(RunnerLogLevelEnum.Warning, "Run " + run.RunId + ": " + reason);
+                    run.StartOver(everything, reason);
+                    _Link?.Wake();
+                },
                 Progress = run.SetProgress
             };
         }
@@ -787,7 +823,8 @@ namespace Waffle.Runner.Agent
                 RunnerRunCompleted end = Summary(run, result, stop, started);
                 if (writer != null)
                 {
-                    end.HasReport = result?.Report != null && WriteReport(run, writer, result.Report);
+                    end.HasReport = result?.Report != null && Write(run, "report", () => writer.WriteReport(JsonReportWriter.Serialize(result.Report)));
+                    end.HasPacks = result?.Packs != null && Write(run, "task pack result", () => writer.WritePacks(RunnerPackJournal.Text(result.Packs)));
                     end.Records = writer.Records;
                     end.DroppedRecords = writer.DroppedRecords;
                     end.DroppedContent = writer.DroppedContent;
@@ -833,15 +870,15 @@ namespace Waffle.Runner.Agent
             return end;
         }
 
-        private bool WriteReport(RunnerRun run, RunnerRecordWriter writer, EvaluationReport report)
+        private bool Write(RunnerRun run, string what, Func<bool> write)
         {
             try
             {
-                return writer.WriteReport(JsonReportWriter.Serialize(report));
+                return write();
             }
             catch (Exception ex) when (ex is IOException || ex is RunnerProtocolException)
             {
-                _Log.Write(RunnerLogLevelEnum.Error, "The report of run " + run.RunId + " could not be stored: " + ex.Message);
+                _Log.Write(RunnerLogLevelEnum.Error, "The " + what + " of run " + run.RunId + " could not be stored: " + ex.Message);
                 return false;
             }
         }
@@ -860,9 +897,9 @@ namespace Waffle.Runner.Agent
             }
         }
 
-        private void StartTest<TRequest>(TRequest request, CancellationToken token, Func<TRequest, CancellationToken, Task<RunnerMessage>> work, Func<RunnerDecision, RunnerMessage> refuse) where TRequest : RunnerMessage
+        private void StartTest<TRequest>(TRequest request, CancellationToken token, SemaphoreSlim places, TimeSpan time, Func<TRequest, CancellationToken, Task<RunnerMessage>> work, Func<RunnerDecision, RunnerMessage> refuse) where TRequest : RunnerMessage
         {
-            if (!_Tests.Wait(0))
+            if (!places.Wait(0))
             {
                 RunnerMessage busy = refuse(RunnerDecision.Refuse(RunnerErrorCodes.Busy, "Too many tests are running on this runner. Try again soon.", null, true));
                 busy.CorrelationId = request.CorrelationId;
@@ -877,7 +914,7 @@ namespace Waffle.Runner.Agent
                     ProcessRunner.Observer = _Ledger;
                     using (CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(token))
                     {
-                        limit.CancelAfter(_Timings.TestTimeout);
+                        limit.CancelAfter(time);
                         answer = await work(request, limit.Token).ConfigureAwait(false);
                     }
                 }
@@ -896,7 +933,7 @@ namespace Waffle.Runner.Agent
                 }
                 finally
                 {
-                    _Tests.Release();
+                    places.Release();
                 }
                 answer.CorrelationId = request.CorrelationId;
                 _Link?.Post(answer);
@@ -905,7 +942,6 @@ namespace Waffle.Runner.Agent
 
         private RunnerResolvedSubject Resolve(RunnerSubject subject)
         {
-            RegisterKeys(subject);
             RunnerPolicy policy;
             try
             {
@@ -915,7 +951,9 @@ namespace Waffle.Runner.Agent
             {
                 return new RunnerResolvedSubject(RunnerDecision.Refuse(RunnerErrorCodes.PolicyUnreadable, "The policy file of this runner cannot be read, so nothing is allowed."), null);
             }
-            return new RunnerPolicyChecker(policy, _Environment).Resolve(subject);
+            RunnerResolvedSubject ret = new RunnerPolicyChecker(policy, _Environment).Resolve(subject);
+            if (ret.Spec != null) RegisterKeys(subject);
+            return ret;
         }
 
         private async Task<RunnerMessage> TestSubjectAsync(RunnerSubjectTestRequest request, CancellationToken token)
@@ -945,9 +983,9 @@ namespace Waffle.Runner.Agent
             {
                 return new RunnerPackValidateResult { Code = RunnerErrorCodes.PolicyUnreadable, Reason = "The policy file of this runner cannot be read, so nothing is allowed." };
             }
-            RunnerDecision decision = new RunnerPolicyChecker(policy, _Environment).CheckPack(request.Pack);
+            RunnerDecision decision = await new RunnerPolicyChecker(policy, _Environment).CheckPackAsync(request.Pack, token).ConfigureAwait(false);
             if (!decision.Allowed) return new RunnerPackValidateResult { Code = decision.Code, Reason = decision.Reason, Remedy = decision.Remedy };
-            return await _Executor.ValidatePackAsync(policy.FindPack(request.Pack.Sha256)!.Path, token).ConfigureAwait(false);
+            return await _Executor.ValidatePackAsync(policy.FindPack(request.Pack.Sha256)!, ValidateFolder(), token).ConfigureAwait(false);
         }
 
         #endregion

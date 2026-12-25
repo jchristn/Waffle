@@ -4,9 +4,11 @@ namespace Waffle.Cli.Commands
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Cli.Arguments;
     using Waffle.Exceptions;
+    using Waffle.Packs;
     using Waffle.Runner.Policy;
     using Waffle.Subjects.Harness;
 
@@ -15,7 +17,7 @@ namespace Waffle.Cli.Commands
     /// </summary>
     internal static class RunnerPolicyActions
     {
-        internal static async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, string folder, bool allow)
+        internal static async Task<int> ExecuteAsync(CliEnvironment env, ParsedArguments a, string folder, bool allow, CancellationToken token)
         {
             string verb = allow ? "allow" : "deny";
             if (a.Positionals.Count < 3) throw new CliUsageException("Use: waffle runner " + verb + " harness|command|pack|key|endpoint <name>.");
@@ -38,7 +40,7 @@ namespace Waffle.Cli.Commands
                         break;
                     case "pack":
                         RunnerCommand.Accept(a, 3);
-                        text = allow ? AllowPack(env, policy, name) : DenyPack(env, policy, name);
+                        text = allow ? await AllowPackAsync(env, policy, name, token).ConfigureAwait(false) : DenyPack(env, policy, name);
                         break;
                     case "key":
                         RunnerCommand.Accept(a, 3, allow ? new string[] { "--host" } : Array.Empty<string>());
@@ -103,13 +105,23 @@ namespace Waffle.Cli.Commands
             return "The server may now run the command '" + name + "', which is " + rule.Executable + ". It cannot change the program or its arguments.";
         }
 
-        private static string AllowPack(CliEnvironment env, RunnerPolicy policy, string name)
+        private static async Task<string> AllowPackAsync(CliEnvironment env, RunnerPolicy policy, string name, CancellationToken token)
         {
             string path = env.ResolvePath(name);
-            RunnerPackRule rule = new RunnerPackRule { Name = Path.GetFileName(path.TrimEnd('/', '\\')), Path = path, Sha256 = RunnerPackHash.Compute(path) };
+            TaskPack pack = await TaskPackLoader.LoadAsync(path, token).ConfigureAwait(false);
+            if (!pack.IsValid) throw new WaffleConfigurationException("The pack is invalid and was not allowed: " + String.Join("; ", pack.Problems.Take(5)) + ". Check it with: waffle pack validate " + path);
+            RunnerPackRule rule = new RunnerPackRule { Name = Path.GetFileName(path.TrimEnd('/', '\\')), Path = path, Sha256 = RunnerPackFiles.Sha256(pack) };
+            List<string> commands = pack.Commands();
             policy.Packs.RemoveAll(p => String.Equals(p.Path, path, StringComparison.Ordinal) || String.Equals(p.Sha256, rule.Sha256, StringComparison.Ordinal));
             policy.Packs = new List<RunnerPackRule>(policy.Packs) { rule };
-            return "The server may now use the pack '" + rule.Name + "' with content " + rule.Sha256 + ". Allow it again after you change it.";
+            return "The server may now use the pack '" + rule.Name + "' with content " + rule.Sha256 + ". Allow it again after you change it."
+                + (commands.Count < 1 ? " It runs no commands." : " It runs these commands as you:" + String.Concat(commands.Select(c => Environment.NewLine + "  " + Plain(c))));
+        }
+
+        // A pack from elsewhere must not move the cursor of the person who reads what it does.
+        private static string Plain(string text)
+        {
+            return String.Concat(text.Select(c => Char.IsControl(c) ? ' ' : c));
         }
 
         private static string DenyPack(CliEnvironment env, RunnerPolicy policy, string name)

@@ -129,8 +129,7 @@ namespace Test.Shared.Cli
             return InFolderAsync(async (dir, run) =>
             {
                 RunnerPolicyStore store = new RunnerPolicyStore(Path.Combine(dir, "runner"));
-                Directory.CreateDirectory(Path.Combine(dir, "pack"));
-                File.WriteAllText(Path.Combine(dir, "pack", "a"), "1");
+                string hash = new Test.Shared.Packs.PackBuilder().Task("t", "{'type':'command','commands':[" + Test.Shared.Packs.PackBuilder.Sh("true") + "]}").Save(Path.Combine(dir, "pack"));
                 File.WriteAllText(Path.Combine(dir, "tool"), "");
                 List<string[]> allow = new List<string[]>
                 {
@@ -147,7 +146,7 @@ namespace Test.Shared.Cli
                 RunnerPolicy p = store.Load();
                 CliHarness.Assert(p.Harnesses.Count == 1 && p.Harnesses[0].Name == "claude-code" && p.Harnesses[0].Arguments[0] == "--safe" && p.Harnesses[0].CleanEnvironment, "harness");
                 CliHarness.Assert(p.Commands.Count == 1 && p.Commands[0].Executable == Path.Combine(dir, "tool") && p.Commands[0].Arguments[0] == "x y" && p.Commands[0].Input == "arg", "command");
-                CliHarness.Assert(p.Packs.Count == 1 && p.Packs[0].Name == "pack" && p.Packs[0].Sha256 == RunnerPackHash.Compute(Path.Combine(dir, "pack")), "pack");
+                CliHarness.Assert(p.Packs.Count == 1 && p.Packs[0].Name == "pack" && p.Packs[0].Sha256 == hash, "pack");
                 CliHarness.Assert(p.Keys.Count == 1 && String.Join(",", p.Keys[0].Hosts) == "a.example,b.example:8443,c.example", "key");
                 CliHarness.Assert(String.Join(",", p.Endpoints) == "a.example", "endpoints");
                 foreach (string line in new string[] { "harness claude-code", "command model", "pack pack", "key MY_KEY", "endpoint a.example" })

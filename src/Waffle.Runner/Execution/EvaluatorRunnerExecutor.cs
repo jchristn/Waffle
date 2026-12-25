@@ -1,26 +1,35 @@
 namespace Waffle.Runner.Execution
 {
     using System;
+    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Globalization;
     using System.IO;
+    using System.Linq;
     using System.Text;
     using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Cases;
+    using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Graders;
     using Waffle.Hosting;
+    using Waffle.Journaling;
     using Waffle.Judging;
+    using Waffle.Packs;
     using Waffle.Reporting;
+    using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
     using Waffle.Subjects;
+    using Waffle.Workspaces;
 
     /// <summary>
-    /// Runs evaluations with WaffleEvaluator. It has no journal, so an attempt after a restart starts over, with the same
-    /// seed and so the same cases. It runs API endpoints, harnesses and commands, with or without a judge. Thread safe.
+    /// Runs evaluations with WaffleEvaluator and task packs with TaskPackEvaluator, for API endpoints, harnesses and
+    /// commands, with or without a judge. Journals in the work folder let a restarted runner continue a run without
+    /// repeating finished trials. Thread safe.
     /// </summary>
     public class EvaluatorRunnerExecutor : IRunnerExecutor, IDisposable
     {
@@ -30,66 +39,56 @@ namespace Waffle.Runner.Execution
         /// <inheritdoc />
         public IReadOnlyCollection<string> Capabilities { get; } = new List<string>
         {
-            RunnerCapabilities.Api, RunnerCapabilities.Harness, RunnerCapabilities.Command, RunnerCapabilities.Judge, RunnerCapabilities.Suites
+            RunnerCapabilities.Api, RunnerCapabilities.Harness, RunnerCapabilities.Command, RunnerCapabilities.Judge, RunnerCapabilities.Suites,
+            RunnerCapabilities.Profiles, RunnerCapabilities.Packs, RunnerCapabilities.Resume
         };
 
         /// <inheritdoc />
         public async Task<RunnerRunResult> RunAsync(RunnerRunContext context, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(context);
-            SubjectJudge? judge = null;
+            RunnerRunResult result = new RunnerRunResult();
             try
             {
-                EvaluationRequest request = RunnerRequestMapper.ToRequest(context.Offer.Settings);
-                request.Seed = context.Seed;
-                request.Concurrency = context.Limits.Concurrency;
-                request.SandboxRoot = Path.Combine(context.WorkFolder, "sandboxes");
-                Directory.CreateDirectory(request.SandboxRoot);
-                if (!context.Offer.CaptureContent) request.Transcripts = TranscriptRetentionEnum.None;
-
-                using (ISubject subject = Build(context.Subject, context, RequestPurposeEnum.Subject, request.SecretValues))
+                EvaluationRequest request = RunnerRequestMapper.ToRequest(context.Offer);
+                if (request.Profile != null) RunnerProfileReader.Lower(request.Profile, context.Limits, context.Offer.CaptureContent);
+                // Read before anything runs, so that a changed pack ends the run at once, and from then on kept in memory.
+                List<TaskPack> packs = await LoadPacksAsync(context, token).ConfigureAwait(false);
+                if (RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Performance) && request.Profile != null && request.Profile.Steps.ContainsKey(RunStepEnum.Performance))
+                    WriteEvent(context, "notice", "This runner takes no performance measurements. That step of the profile was left out.");
+                RunnerJournalFiles journals = new RunnerJournalFiles(context.WorkFolder);
+                RunnerGatedLimiter limiter = new RunnerGatedLimiter(context.Gate, context.Limiter, context.Offer.RunId);
+                if (packs.Count < 1 || RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Behavior))
                 {
-                    request.Subject = subject;
-                    if (context.Judge != null && context.Offer.Judge != null)
-                    {
-                        judge = new SubjectJudge(Build(context.Judge, context, RequestPurposeEnum.Judge, request.SecretValues), new JudgeOptions
-                        {
-                            Family = context.Offer.Judge.Family,
-                            Kappa = context.Offer.Judge.Kappa,
-                            SubjectModel = context.Subject.Model,
-                            SubjectFamily = ModelFamily.Detect(context.Subject.Model)
-                        });
-                        request.Judge = judge;
-                    }
-
-                    WaffleEvaluator evaluator = new WaffleEvaluator();
-                    evaluator.Events.TrialStarted = e => context.Gate.BeginTrial();
-                    evaluator.Events.TrialGraded = e => WriteTrial(context, e);
-                    evaluator.Events.Error = e => WriteTrial(context, e);
-                    evaluator.Events.Retry = e => WriteEvent(context, "retry", e.Message);
-                    RunnerProgress progress = new RunnerProgress(p =>
-                    {
-                        // The evaluator reports in the flow of the trial that just ended.
-                        context.Gate.EndTrial();
-                        context.Progress?.Invoke(p);
-                    });
-                    EvaluationReport report = await evaluator.RunAsync(request, progress, token).ConfigureAwait(false);
-                    if (!context.Offer.CaptureContent) RemoveContent(report);
-                    return new RunnerRunResult
-                    {
-                        Outcome = report.Complete ? RunnerRunOutcomeEnum.Completed : RunnerRunOutcomeEnum.Incomplete,
-                        Reason = report.IncompleteReason,
-                        Report = report
-                    };
+                    EvaluationReport report = await EvaluateAsync(context, request, limiter, journals, token).ConfigureAwait(false);
+                    result.Report = report;
+                    result.Outcome = report.Complete ? RunnerRunOutcomeEnum.Completed : RunnerRunOutcomeEnum.Incomplete;
+                    result.Reason = report.IncompleteReason;
                 }
+                if (packs.Count > 0 && !token.IsCancellationRequested && RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Packs))
+                {
+                    result.Packs = await RunPacksAsync(context, request, packs, result.Report, limiter, journals, token).ConfigureAwait(false);
+                    if (!result.Packs.Complete)
+                    {
+                        result.Outcome = RunnerRunOutcomeEnum.Incomplete;
+                        result.Reason = (result.Reason == null ? "" : result.Reason + " ") + "Task packs: " + (result.Packs.StopReason ?? "not every trial ran") + ".";
+                    }
+                }
+                return result;
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested && result.Report != null)
+            {
+                // The evaluation before the packs is worth keeping.
+                result.Outcome = RunnerRunOutcomeEnum.Incomplete;
+                result.Reason = "The run was stopped before the task packs ended.";
+                return result;
             }
             catch (WaffleException ex)
             {
-                return new RunnerRunResult { Outcome = RunnerRunOutcomeEnum.Failed, Code = RunnerErrorCodes.InvalidConfiguration, Reason = ex.Message };
-            }
-            finally
-            {
-                judge?.Dispose();
+                result.Outcome = RunnerRunOutcomeEnum.Failed;
+                result.Code = RunnerErrorCodes.InvalidConfiguration;
+                result.Reason = ex.Message;
+                return result;
             }
         }
 
@@ -123,10 +122,19 @@ namespace Waffle.Runner.Execution
         }
 
         /// <inheritdoc />
-        public Task<RunnerPackValidateResult> ValidatePackAsync(string folder, CancellationToken token)
+        public async Task<RunnerPackValidateResult> ValidatePackAsync(RunnerPackRule pack, string workFolder, CancellationToken token)
         {
-            ArgumentNullException.ThrowIfNull(folder);
-            return Task.FromResult(new RunnerPackValidateResult { Code = RunnerErrorCodes.Unsupported, Reason = "This runner cannot run task packs." });
+            ArgumentNullException.ThrowIfNull(pack);
+            RunnerGuard.Text(workFolder, 4096, nameof(workFolder));
+            TaskPack loaded = await RunnerPackFiles.LoadApprovedAsync(pack, token).ConfigureAwait(false);
+            PackValidationResult found = await new TaskPackEvaluator { AllowCommands = true }.ValidatePackAsync(loaded, new LocalWorkspaceProvider { RootDirectory = workFolder }, token).ConfigureAwait(false);
+            return new RunnerPackValidateResult
+            {
+                Success = found.Valid,
+                Reason = found.Valid ? found.Complete ? null : "Some tasks were not checked, because they need a judge." : "The pack has problems.",
+                Tasks = loaded.Manifest.Tasks.Count,
+                Problems = found.Problems.Select(p => Line(p.ToString())).Where(p => p.Length > 0).Take(200).ToList()
+            };
         }
 
         /// <summary>
@@ -171,26 +179,61 @@ namespace Waffle.Runner.Execution
             return built.Subject ?? throw new WaffleConfigurationException("The subject could not be built.");
         }
 
-        private static void WriteTrial(RunnerRunContext context, TrialEvent e)
+        private static async Task<List<TaskPack>> LoadPacksAsync(RunnerRunContext context, CancellationToken token)
         {
-            if (context.Records == null || e.Result == null || context.Limits.TelemetryLevel == RunnerTelemetryLevelEnum.Summary) return;
+            List<TaskPack> ret = new List<TaskPack>();
+            foreach (RunnerPackRule rule in context.Packs) ret.Add(await RunnerPackFiles.LoadApprovedAsync(rule, token).ConfigureAwait(false));
+            string? twice = ret.GroupBy(p => p.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).FirstOrDefault();
+            if (twice != null) throw new WaffleConfigurationException("Two packs of the offer have the id '" + twice + "'.");
+            return ret;
+        }
+
+        private static string TrialKey(string start, string caseId, int trial)
+        {
+            return start + ":trial:" + caseId + "#" + trial.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static void WritePackTrial(RunnerRunContext context, string start, TaskResult result)
+        {
+            if (context.Records == null || context.Limits.TelemetryLevel == RunnerTelemetryLevelEnum.Summary) return;
+            string key = start + ":pack:" + result.Pack + "/" + result.Task + "#" + result.Trial.ToString(CultureInfo.InvariantCulture);
+            context.Records.WriteOnce(key, "packTrial", RunnerPackJournal.Text(result), RunnerPackJournal.Text(RunnerPackContent.Without(result)));
+        }
+
+        private static string Line(string text)
+        {
+            return RunnerGuard.Clip(String.Concat(text.Select(c => Char.IsControl(c) ? ' ' : c)).Trim(), 1024)!;
+        }
+
+        private static string Folder(RunnerRunContext context, string name)
+        {
+            string ret = Path.Combine(context.WorkFolder, name);
+            RunnerFiles.EnsureFolder(ret);
+            return ret;
+        }
+
+        private static string? WriteTrial(RunnerRunContext context, string start, string caseId, string dimension, int trial, TrialResult result)
+        {
+            if (context.Records == null || result.Status == TrialStatusEnum.NotRun || context.Limits.TelemetryLevel == RunnerTelemetryLevelEnum.Summary) return null;
+            string key = TrialKey(start, caseId, trial);
             using (MemoryStream stream = new MemoryStream())
             {
                 using (Utf8JsonWriter json = new Utf8JsonWriter(stream))
                 {
                     json.WriteStartObject();
-                    json.WriteString("caseId", e.CaseId);
-                    json.WriteString("dimension", e.Dimension);
-                    json.WriteNumber("trial", e.Trial);
+                    json.WriteString("caseId", caseId);
+                    json.WriteString("dimension", dimension);
+                    json.WriteNumber("trial", trial);
                     json.WritePropertyName("result");
-                    JsonSerializer.Serialize(json, e.Result, ReportJsonContext.Default.TrialResult);
+                    JsonSerializer.Serialize(json, result, ReportJsonContext.Default.TrialResult);
                     json.WriteEndObject();
                 }
-                context.Records.Write("trial", Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length), WithoutContent(e, e.Result));
+                context.Records.WriteOnce(key, "trial", Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length), WithoutContent(caseId, dimension, trial, result));
             }
+            return key;
         }
 
-        private static string WithoutContent(TrialEvent e, TrialResult result)
+        private static string WithoutContent(string caseId, string dimension, int trial, TrialResult result)
         {
             // Evidence and error text can quote the prompt or the reply.
             using (MemoryStream stream = new MemoryStream())
@@ -198,9 +241,9 @@ namespace Waffle.Runner.Execution
                 using (Utf8JsonWriter json = new Utf8JsonWriter(stream))
                 {
                     json.WriteStartObject();
-                    json.WriteString("caseId", e.CaseId);
-                    json.WriteString("dimension", e.Dimension);
-                    json.WriteNumber("trial", e.Trial);
+                    json.WriteString("caseId", caseId);
+                    json.WriteString("dimension", dimension);
+                    json.WriteNumber("trial", trial);
                     json.WriteStartObject("result");
                     json.WriteString("status", result.Status.ToString());
                     json.WriteNumber("score", result.Score);
@@ -252,10 +295,168 @@ namespace Waffle.Runner.Execution
             }
         }
 
-        private ISubject Build(SubjectSpec spec, RunnerRunContext context, RequestPurposeEnum purpose, List<string> values)
+        private ISubject Build(SubjectSpec spec, RunnerRunContext context, List<string> values)
         {
-            ISubject inner = Create(spec, context.Environment, context.Secrets, context.Transport ?? _Transport, values);
-            return RunnerGatedSubject.Wrap(inner, context.Gate, context.Limiter, purpose, context.Offer.RunId);
+            return Create(spec, context.Environment, context.Secrets, context.Transport ?? _Transport, values);
+        }
+
+        private SubjectJudge? BuildJudge(RunnerRunContext context, IConcurrencyLimiter? limiter, List<string> values)
+        {
+            if (context.Judge == null || context.Offer.Judge == null) return null;
+            ISubject subject = Build(context.Judge, context, values);
+            if (limiter != null) subject = new RunnerLimitedSubject(subject, limiter, RequestPurposeEnum.Judge);
+            return new SubjectJudge(subject, new JudgeOptions
+            {
+                Family = context.Offer.Judge.Family,
+                Kappa = context.Offer.Judge.Kappa,
+                SubjectModel = context.Subject.Model,
+                SubjectFamily = ModelFamily.Detect(context.Subject.Model)
+            });
+        }
+
+        private async Task<EvaluationReport> EvaluateAsync(RunnerRunContext context, EvaluationRequest request, IConcurrencyLimiter limiter, RunnerJournalFiles journals, CancellationToken token)
+        {
+            request.Seed = context.Seed;
+            request.Concurrency = Math.Min(context.Offer.Settings.Concurrency ?? RunnerProfileReader.Concurrency(request.Profile, RunStepEnum.Behavior) ?? 4, context.Limits.Concurrency);
+            request.Limiter = limiter;
+            request.SandboxRoot = Folder(context, "sandboxes");
+            if (!context.Offer.CaptureContent) request.Transcripts = TranscriptRetentionEnum.None;
+
+            using (ISubject subject = Build(context.Subject, context, request.SecretValues))
+            using (SubjectJudge? judge = BuildJudge(context, null, request.SecretValues))
+            {
+                request.Subject = subject;
+                request.Judge = judge;
+                // TELEMETRY: when EvaluationRequest has Telemetry and TelemetrySink, set both here, see docs/RUNNER.md.
+                EvaluationReport? report = null;
+                if (RunnerJournalFiles.HasLine(journals.TrialsPath))
+                {
+                    bool began = false;
+                    try
+                    {
+                        report = await EvaluateAsync(context, request, journals, true, () => began = true, token).ConfigureAwait(false);
+                    }
+                    catch (WaffleConfigurationException ex) when (!began)
+                    {
+                        // Nothing ran yet. The journal is damaged or was written by another version.
+                        journals.StartTrialsOver();
+                        context.StartedOver?.Invoke(true, "The run starts over, because its journal cannot be used: " + ex.Message);
+                    }
+                }
+                report ??= await EvaluateAsync(context, request, journals, false, null, token).ConfigureAwait(false);
+                if (!context.Offer.CaptureContent) RemoveContent(report);
+                return report;
+            }
+        }
+
+        private static async Task<EvaluationReport> EvaluateAsync(RunnerRunContext context, EvaluationRequest request, RunnerJournalFiles journals, bool resume, Action? began, CancellationToken token)
+        {
+            string start = journals.TrialsStart;
+            ConcurrentDictionary<string, bool> written = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
+            WaffleEvaluator evaluator = new WaffleEvaluator();
+            evaluator.Events.TrialStarted = e =>
+            {
+                began?.Invoke();
+                context.Gate.BeginTrial();
+            };
+            // Raised after the trial is in the journal, so a record is never sent for a trial that would run again.
+            evaluator.Events.TrialMeasured = m =>
+            {
+                string? key = WriteTrial(context, start, m.CaseId, m.Dimension, m.Trial, m.Result);
+                if (key != null) written[key] = true;
+            };
+            evaluator.Events.Retry = e => WriteEvent(context, "retry", e.Message);
+            RunnerProgress progress = new RunnerProgress(p =>
+            {
+                // The evaluator reports in the flow of the trial that just ended.
+                context.Gate.EndTrial();
+                context.Progress?.Invoke(p);
+            });
+            using (FileRunJournal journal = new FileRunJournal(journals.TrialsPath))
+            {
+                if (resume)
+                {
+                    EvaluationReport report = await evaluator.ResumeAsync(request, journal, progress, token).ConfigureAwait(false);
+                    // A crash can come between the journal and the record.
+                    foreach (CaseResult c in report.Cases)
+                        foreach (TrialResult t in c.Trials)
+                            if (!written.ContainsKey(TrialKey(start, c.CaseId, t.Trial))) WriteTrial(context, start, c.CaseId, c.Dimension, t.Trial, t);
+                    return report;
+                }
+                // What a crash left before the plan was whole holds nothing.
+                File.Delete(journals.TrialsPath);
+                request.Journal = journal;
+                return await evaluator.RunAsync(request, progress, token).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<PackEvaluation> RunPacksAsync(RunnerRunContext context, EvaluationRequest behavior, List<TaskPack> packs, EvaluationReport? report, IConcurrencyLimiter limiter, RunnerJournalFiles journals, CancellationToken token)
+        {
+            RunnerRunSettings given = context.Offer.Settings;
+            RunSettings settings = new RunSettings
+            {
+                Concurrency = Math.Min(given.Concurrency ?? RunnerProfileReader.Concurrency(behavior.Profile, RunStepEnum.Packs) ?? 4, context.Limits.Concurrency),
+                Trials = given.Trials,
+                MaxRetries = given.MaxRetries,
+                RetryBaseDelayMs = given.RetryBaseDelayMs,
+                RequestsPerMinute = given.RequestsPerMinute
+            };
+            if (given.MaxTokensTotal != null || given.MaxCostUsd != null)
+            {
+                // The limits hold for the whole run.
+                long? tokens = given.MaxTokensTotal - (report == null ? 0 : report.Usage.InputTokens + report.Usage.OutputTokens);
+                decimal? cost = given.MaxCostUsd - (report?.Usage.EstimatedCostUsd ?? 0);
+                if (tokens < 1 || cost <= 0) return new PackEvaluation { Complete = false, StopReason = "the token or cost limit was reached" };
+                settings.Limits = new RunLimits { MaxTokens = tokens, MaxCostUsd = cost };
+            }
+
+            using (ISubject subject = Build(context.Subject, context, behavior.SecretValues))
+            using (SubjectJudge? judge = BuildJudge(context, limiter, behavior.SecretValues))
+            using (RunnerCommandAgent? command = subject is IEpisodeSubject ? null : new RunnerCommandAgent(subject))
+            {
+                IEpisodeSubject agent = subject as IEpisodeSubject ?? command!;
+                string identity = String.Join(",", packs.Select(p => p.ContentHash)) + " " + JsonSerializer.Serialize(given, RunnerJsonContext.Default.RunnerRunSettings) + " " + (context.Offer.Profile?.GetRawText() ?? "");
+                RunnerPackJournal journal = new RunnerPackJournal(journals.PacksPath, identity, context.Secrets);
+                List<TaskResult> finished;
+                try
+                {
+                    finished = journal.Read();
+                }
+                catch (WaffleConfigurationException ex)
+                {
+                    journals.StartPacksOver();
+                    journal = new RunnerPackJournal(journals.PacksPath, identity, context.Secrets);
+                    finished = new List<TaskResult>();
+                    context.StartedOver?.Invoke(false, "The task packs start over, because their journal cannot be used: " + ex.Message);
+                }
+                string start = journals.PacksStart;
+                foreach (TaskResult done in finished) WritePackTrial(context, start, done);
+                PackEvaluation ret = await new TaskPackEvaluator { AllowCommands = true, Judge = judge }.EvaluatePacksAsync(new PackEvaluationRequest
+                {
+                    Packs = packs,
+                    Profile = behavior.Profile,
+                    Settings = settings,
+                    Sampling = behavior.Sampling,
+                    Pricing = behavior.Pricing,
+                    Limiter = limiter,
+                    Finished = finished,
+                    Workspaces = new RunnerWorkspaceProvider(new LocalWorkspaceProvider { RootDirectory = Folder(context, "workspaces") }, context.Gate),
+                    Progress = new RunnerPackProgress(r =>
+                    {
+                        try
+                        {
+                            journal.Append(r);
+                        }
+                        catch (IOException ex)
+                        {
+                            WriteEvent(context, "notice", "A trial of " + r.Pack + "/" + r.Task + " is not in the journal and runs again after a restart: " + ex.Message);
+                        }
+                        WritePackTrial(context, start, r);
+                    })
+                }, agent, token).ConfigureAwait(false);
+                if (!context.Offer.CaptureContent) RunnerPackContent.Remove(ret);
+                return ret;
+            }
         }
     }
 }

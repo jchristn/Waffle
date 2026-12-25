@@ -21,7 +21,7 @@ namespace Waffle.Runner.Protocol
         private int? _MaxTokens = null;
         private string? _ReasoningEffort = null;
         private int? _SamplingSeed = null;
-        private ToolModeEnum _ToolMode = ToolModeEnum.Auto;
+        private ToolModeEnum? _ToolMode = null;
         private int? _MaxContextTokens = null;
         private int? _Concurrency = null;
         private int? _RequestsPerMinute = null;
@@ -120,12 +120,12 @@ namespace Waffle.Runner.Protocol
 
         /// <summary>
         /// Reasoning effort sent to the provider.
-        /// Limits: at most 32 characters.
+        /// Limits: at most 32 letters, digits, `_`, `.`, `-`; no dash first.
         /// </summary>
         public string? ReasoningEffort
         {
             get { return _ReasoningEffort; }
-            set { _ReasoningEffort = RunnerGuard.OptionalText(value, 32); }
+            set { _ReasoningEffort = RunnerGuard.OptionalWord(value, 32); }
         }
 
         /// <summary>
@@ -143,10 +143,10 @@ namespace Waffle.Runner.Protocol
         /// Values: auto, native, off; default auto.
         /// </summary>
         [JsonConverter(typeof(RunnerEnumConverter<ToolModeEnum>))]
-        public ToolModeEnum ToolMode
+        public ToolModeEnum? ToolMode
         {
             get { return _ToolMode; }
-            set { _ToolMode = RunnerGuard.Defined(value); }
+            set { _ToolMode = value == null ? null : RunnerGuard.Defined(value.Value); }
         }
 
         /// <summary>

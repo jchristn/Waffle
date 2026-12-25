@@ -78,7 +78,7 @@ namespace Waffle.Cli.Commands
                         return await StatusAsync(env, a, folder).ConfigureAwait(false);
                     case "allow":
                     case "deny":
-                        return await RunnerPolicyActions.ExecuteAsync(env, a, folder, action == "allow").ConfigureAwait(false);
+                        return await RunnerPolicyActions.ExecuteAsync(env, a, folder, action == "allow", token).ConfigureAwait(false);
                     case "install-service":
                     case "uninstall-service":
                         Accept(a, 1, "--dry-run");
