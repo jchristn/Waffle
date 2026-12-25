@@ -1,0 +1,66 @@
+namespace Waffle.Server
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Net;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Server.Core;
+    using Waffle.Server.Core.Runs;
+
+    /// <summary>
+    /// Parts of a server that the code hosting it may add or replace.
+    /// </summary>
+    public sealed class ServerOptions
+    {
+        private List<Func<ServerServices, IRunExecutor>> _Executors = new List<Func<ServerServices, IRunExecutor>>
+        {
+            services => new ServerRunExecutor(services.Subjects, services.Settings.Current.Runs, services.Logging)
+        };
+        private double _AuthenticationSeconds = 10;
+        private double _HeartbeatSeconds = 15;
+        private double _RecheckSeconds = 30;
+
+        /// <summary>
+        /// Creates the parts that run evaluations, in the order they are preferred. Each gets the services of its server.
+        /// Default: the executor inside the server.
+        /// </summary>
+        public List<Func<ServerServices, IRunExecutor>> Executors
+        {
+            get { return _Executors; }
+            set { _Executors = Require.NotNull(value, nameof(Executors)); }
+        }
+
+        /// <summary>
+        /// Resolves host names of model endpoints, or null for the resolver of the system. Default null.
+        /// </summary>
+        public Func<string, CancellationToken, Task<IPAddress[]>>? Resolve { get; set; }
+
+        /// <summary>
+        /// Seconds an event client has to sign in. Minimum 0.1. Maximum 300. Default 10.
+        /// </summary>
+        public double AuthenticationSeconds
+        {
+            get { return _AuthenticationSeconds; }
+            set { _AuthenticationSeconds = Require.Range(value, 0.1, 300.0, nameof(AuthenticationSeconds))!.Value; }
+        }
+
+        /// <summary>
+        /// Seconds between two heartbeats to an event client. Minimum 0.1. Maximum 300. Default 15.
+        /// </summary>
+        public double HeartbeatSeconds
+        {
+            get { return _HeartbeatSeconds; }
+            set { _HeartbeatSeconds = Require.Range(value, 0.1, 300.0, nameof(HeartbeatSeconds))!.Value; }
+        }
+
+        /// <summary>
+        /// Seconds between two checks of an event client's session. Minimum 0.1. Maximum 300. Default 30.
+        /// </summary>
+        public double RecheckSeconds
+        {
+            get { return _RecheckSeconds; }
+            set { _RecheckSeconds = Require.Range(value, 0.1, 300.0, nameof(RecheckSeconds))!.Value; }
+        }
+    }
+}

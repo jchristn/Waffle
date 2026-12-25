@@ -2,11 +2,15 @@ namespace Waffle.Cli.Commands
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Text.Json;
+    using System.Threading;
+    using System.Threading.Tasks;
     using Waffle.Cli.Arguments;
     using Waffle.Cli.Profiles;
+    using Waffle.Exceptions;
     using Waffle.Journaling;
     using Waffle.Reporting;
 
@@ -187,6 +191,8 @@ namespace Waffle.Cli.Commands
                     throw new CliUsageException("The run was started with " + String.Join(" and ", missing) + ". Secret values are not kept in journals, so give " + (missing.Count == 1 ? "it" : "them") + " again.");
             }
             List<OptionDefinition> table = OptionTables.Run();
+            // Never stored: it is a choice for this one time.
+            table.Add(OptionTables.RetryErrors());
             ParsedArguments stored = ArgumentParser.Parse(args, table, 0);
             List<string> merged = new List<string>();
             foreach (OptionDefinition o in table)
@@ -204,6 +210,28 @@ namespace Waffle.Cli.Commands
             if (option == "--run-profile") return RunProfileFiles.FindFile(env, value) ?? value;
             if (value.Length < 1 || value == "-" || !_PathOptions.Contains(option, StringComparer.Ordinal)) return value;
             return env.ResolvePath(value);
+        }
+
+        /// <summary>
+        /// Text for a run that errors ended.
+        /// </summary>
+        /// <param name="journal">Journal of the run. Not null.</param>
+        /// <returns>One line, or null when something else ended the run or the journal cannot be read.</returns>
+        public static async Task<string?> RetryHintAsync(FileRunJournal journal)
+        {
+            ArgumentNullException.ThrowIfNull(journal);
+            try
+            {
+                // Also after Ctrl+C, so without the token of the run.
+                RunJournalSummary summary = new RunJournalSummary(await journal.ReadAsync(CancellationToken.None).ConfigureAwait(false));
+                if (!summary.EndedByErrors || summary.RepeatableTrials < 1) return null;
+                return "Errors ended this run. Add --retry-errors to run the " + summary.RepeatableTrials.ToString(CultureInfo.InvariantCulture) + " trial(s) again that failed; otherwise they stay failed.";
+            }
+            catch (Exception e) when (e is WaffleConfigurationException || e is IOException || e is UnauthorizedAccessException)
+            {
+                // The report is written already, and resuming would show the problem.
+                return null;
+            }
         }
     }
 }

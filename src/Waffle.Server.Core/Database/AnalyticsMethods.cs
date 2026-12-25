@@ -1,0 +1,171 @@
+namespace Waffle.Server.Core.Database
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Diagnostics;
+    using System.Globalization;
+    using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Server.Core.Errors;
+    using Waffle.Server.Core.Requests;
+    using Waffle.Server.Core.Responses;
+
+    internal sealed class AnalyticsMethods : IAnalyticsMethods
+    {
+        private const string _Statistics = "COUNT(*), MIN(ms), AVG(CASE WHEN rn * 2 IN (n, n + 1, n + 2) THEN ms END), AVG(ms), MIN(CASE WHEN rn * 100 >= n * 95 THEN ms END), MAX(ms)";
+        private readonly DatabaseBase _Database;
+
+        internal AnalyticsMethods(DatabaseBase database)
+        {
+            _Database = Require.NotNull(database, nameof(database));
+        }
+
+        public Task<EnumerationResult<ScorePoint>> ScoresAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
+        {
+            SqlConditions conditions = Runs(scope, filter);
+            conditions.Equal("s.dimension", filter.Dimension);
+            int offset = Offset(filter);
+            string from = " FROM runs JOIN (SELECT run_id, dimension, score, low, high, cases, position FROM run_dimensions UNION ALL SELECT id, 'overall', overall_score, overall_low, overall_high, case_count, -1 FROM runs WHERE overall_score IS NOT NULL) s ON s.run_id = runs.id";
+            string where = conditions.Where;
+            return _Database.ReadAsync(async sql =>
+            {
+                Stopwatch watch = Stopwatch.StartNew();
+                long total = await sql.ScalarAsync("SELECT COUNT(*)" + from + where, conditions.Values).ConfigureAwait(false);
+                string text = "SELECT runs.id, runs.name, runs.subject_id, runs.model, s.dimension, s.score, s.low, s.high, s.cases, COALESCE(runs.started_utc, runs.created_utc)" + from + where
+                    + " ORDER BY COALESCE(runs.started_utc, runs.created_utc) DESC, runs.id DESC, s.position LIMIT " + conditions.Add(filter.MaxResults) + " OFFSET " + conditions.Add(offset);
+                List<ScorePoint> page = await sql.QueryAsync(text, conditions.Values, r => new ScorePoint
+                {
+                    RunId = r.Text(0), RunName = r.Text(1), SubjectId = r.TextOrNull(2), Model = r.TextOrNull(3), Dimension = r.Text(4),
+                    Score = r.NumberOrNull(5), Low = r.NumberOrNull(6), High = r.NumberOrNull(7), Cases = r.Int(8), AtUtc = r.Time(9)
+                }).ConfigureAwait(false);
+                long next = offset + page.Count;
+                bool more = page.Count > 0 && next < total;
+                return new EnumerationResult<ScorePoint>
+                {
+                    MaxResults = filter.MaxResults, Skip = filter.ContinuationToken == null ? filter.Skip : 0, Objects = page, TotalRecords = total, EndOfResults = !more,
+                    RecordsRemaining = more ? total - next : 0, ContinuationToken = more ? "o" + next.ToString(CultureInfo.InvariantCulture) : null, TotalMs = watch.Elapsed.TotalMilliseconds
+                };
+            }, token);
+        }
+
+        public async Task<List<LatencyGroup>> LatencyAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
+        {
+            SqlConditions attempts = Runs(scope, filter);
+            attempts.Raw("t.total_ms IS NOT NULL");
+            attempts.Equal("q.purpose", "subject");
+            string attemptText = Latency("t.total_ms", "request_attempts t JOIN model_requests q ON q.id = t.request_id JOIN runs ON runs.id = t.run_id", attempts.Where);
+            SqlConditions trials = Runs(scope, filter);
+            trials.Equal("t.status", "graded");
+            string trialText = Latency("t.duration_ms", "trials t JOIN runs ON runs.id = t.run_id", trials.Where);
+            return await _Database.ReadAsync(async sql =>
+            {
+                List<LatencyGroup> ret = await sql.QueryAsync(attemptText, attempts.Values, r => ReadLatency(r, "attempts")).ConfigureAwait(false);
+                ret.AddRange(await sql.QueryAsync(trialText, trials.Values, r => ReadLatency(r, "trials")).ConfigureAwait(false));
+                return ret.OrderBy(g => g.Key, StringComparer.Ordinal).ThenBy(g => g.Source, StringComparer.Ordinal).ToList();
+            }, token).ConfigureAwait(false);
+        }
+
+        public Task<List<UsageGroup>> UsageAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
+        {
+            SqlConditions conditions = Runs(scope, filter);
+            string group = filter.GroupBy ?? "model";
+            if (group != "model" && group != "day") throw ServerException.Invalid("groupBy", "invalid", "Group by `model` or `day`.");
+            string key = group == "day" ? _Database.Dialect.Day("runs.created_utc") : "COALESCE(runs.model, 'unknown')";
+            string text = "SELECT " + key + ", COUNT(*), SUM(completed_trials), SUM(requests), SUM(input_tokens), SUM(output_tokens), SUM(estimated_cost_usd) FROM runs" + conditions.Where + " GROUP BY " + key + " ORDER BY " + key + (group == "day" ? " DESC" : "");
+            return _Database.ReadAsync(sql => sql.QueryAsync(text, conditions.Values, r => new UsageGroup
+            {
+                Key = r.Text(0), Runs = r.Long(1), Trials = r.Long(2), Requests = r.Long(3), InputTokens = r.Long(4), OutputTokens = r.Long(5), CostUsd = r.MoneyOrNull(6)
+            }), token);
+        }
+
+        public Task<List<ErrorGroup>> ErrorsAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
+        {
+            SqlConditions conditions = Runs(scope, filter);
+            conditions.Equal("t.status", "error");
+            conditions.Equal("t.dimension", filter.Dimension);
+            string text = "SELECT COALESCE(t.error_class, 'unknown'), runs.model, COUNT(*), COUNT(DISTINCT t.run_id), MAX(runs.created_utc), MIN(t.error) FROM trials t JOIN runs ON runs.id = t.run_id" + conditions.Where
+                + " GROUP BY COALESCE(t.error_class, 'unknown'), runs.model ORDER BY COUNT(*) DESC, 1, 2";
+            return _Database.ReadAsync(sql => sql.QueryAsync(text, conditions.Values, r => new ErrorGroup
+            {
+                ErrorClass = r.Text(0), Model = r.TextOrNull(1), Count = r.Long(2), Runs = r.Long(3), LastUtc = r.TimeOrNull(4), Example = r.TextOrNull(5)
+            }), token);
+        }
+
+        public Task<RunUsage> RunUsageAsync(string runId, CancellationToken token = default)
+        {
+            Require.NotBlank(runId, nameof(runId));
+            object?[] values = new object?[] { runId };
+            return _Database.ReadAsync(async sql =>
+            {
+                RunUsage ret = new RunUsage();
+                foreach (string column in new string[] { "dimension", "template" })
+                {
+                    List<UsageGroup> groups = await sql.QueryAsync("SELECT " + column + ", COUNT(*), SUM(requests), SUM(input_tokens), SUM(output_tokens) FROM trials WHERE run_id = @p0 GROUP BY " + column + " ORDER BY SUM(input_tokens) + SUM(output_tokens) DESC, " + column + " LIMIT 100", values,
+                        r => new UsageGroup { Key = r.Text(0), Runs = 1, Trials = r.Long(1), Requests = r.Long(2), InputTokens = r.Long(3), OutputTokens = r.Long(4) }).ConfigureAwait(false);
+                    if (column == "dimension") ret.ByDimension = groups;
+                    else ret.ByTemplate = groups;
+                }
+                ret.ByPurpose = await sql.QueryAsync("SELECT purpose, COUNT(DISTINCT trial_id), COUNT(*), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), SUM(cost_usd) FROM model_requests WHERE run_id = @p0 GROUP BY purpose ORDER BY purpose", values,
+                    r => new UsageGroup { Key = r.Text(0), Runs = 1, Trials = r.Long(1), Requests = r.Long(2), InputTokens = r.Long(3), OutputTokens = r.Long(4), CostUsd = r.MoneyOrNull(5) }).ConfigureAwait(false);
+                return ret;
+            }, token);
+        }
+
+        public Task<List<TimelineItem>> TimelineAsync(string trialId, CancellationToken token = default)
+        {
+            Require.NotBlank(trialId, nameof(trialId));
+            string text = "SELECT id, parent_id, kind, name, status, start_ms, duration_ms, position FROM ("
+                + "SELECT id, session_id AS parent_id, 'turn' AS kind, NULL AS name, NULL AS status, start_offset_ms AS start_ms, duration_ms, turn_index AS position, 0 AS rank FROM turns WHERE trial_id = @p0"
+                + " UNION ALL SELECT id, turn_id, 'request', COALESCE(served_model, requested_model), status, start_offset_ms, duration_ms, 0, 1 FROM model_requests WHERE trial_id = @p0"
+                + " UNION ALL SELECT id, request_id, 'attempt', provider_request_id, error_class, start_offset_ms, total_ms, number, 2 FROM request_attempts WHERE trial_id = @p0"
+                + " UNION ALL SELECT id, session_id, 'toolCall', name, CASE WHEN is_error THEN 'error' WHEN malformed THEN 'malformed' ELSE 'succeeded' END, start_offset_ms, duration_ms, position, 3 FROM tool_calls WHERE trial_id = @p0"
+                + " UNION ALL SELECT id, trial_id, 'command', executable, CASE WHEN timed_out THEN 'timedOut' ELSE NULL END, start_offset_ms, duration_ms, position, 4 FROM workspace_commands WHERE trial_id = @p0"
+                + " UNION ALL SELECT id, trial_id, 'check', check_key, status, NULL, duration_ms, position, 5 FROM checks WHERE trial_id = @p0"
+                + " UNION ALL SELECT id, check_id, 'judgeVote', judge_model, CASE WHEN passed THEN 'passed' WHEN NOT passed THEN 'failed' ELSE NULL END, NULL, NULL, vote_number, 6 FROM judge_votes WHERE trial_id = @p0"
+                + ") items ORDER BY CASE WHEN start_ms IS NULL THEN 1 ELSE 0 END, start_ms, rank, position, id";
+            return _Database.ReadAsync(sql => sql.QueryAsync(text, new object?[] { trialId }, r => new TimelineItem
+            {
+                Id = r.Text(0), ParentId = r.TextOrNull(1), Kind = r.Text(2), Name = r.TextOrNull(3), Status = r.TextOrNull(4), StartOffsetMs = r.NumberOrNull(5), DurationMs = r.NumberOrNull(6), Position = r.Int(7)
+            }), token);
+        }
+
+        private static string Latency(string value, string from, string where)
+        {
+            return "WITH v AS (SELECT COALESCE(runs.model, 'unknown') AS k, " + value + " AS ms, ROW_NUMBER() OVER (PARTITION BY COALESCE(runs.model, 'unknown') ORDER BY " + value + ") AS rn, COUNT(*) OVER (PARTITION BY COALESCE(runs.model, 'unknown')) AS n FROM " + from + where
+                + ") SELECT k, " + _Statistics + " FROM v GROUP BY k";
+        }
+
+        private static LatencyGroup ReadLatency(RowReader r, string source)
+        {
+            long count = r.Long(1);
+            return new LatencyGroup
+            {
+                Key = r.Text(0), Source = source, Count = count, MinimumMs = r.NumberOrNull(2), MedianMs = r.NumberOrNull(3), MeanMs = r.NumberOrNull(4),
+                P95Ms = count < 20 ? null : r.NumberOrNull(5), MaximumMs = r.NumberOrNull(6)
+            };
+        }
+
+        private static SqlConditions Runs(TenantScope scope, AnalyticsFilter filter)
+        {
+            Require.NotNull(scope, nameof(scope));
+            Require.NotNull(filter, nameof(filter));
+            if (filter.Ordering != null) throw ServerException.Invalid("ordering", "invalid", "Analytics have a fixed order.");
+            SqlConditions ret = new SqlConditions();
+            ret.Equal("runs.tenant_id", scope.TenantId);
+            ret.Equal("runs.subject_id", filter.SubjectId);
+            ret.Equal("runs.model", filter.Model);
+            ret.AtLeast("runs.created_utc", filter.CreatedAfterUtc);
+            ret.Below("runs.created_utc", filter.CreatedBeforeUtc);
+            if (filter.Search != null) ret.Search(new List<string> { "runs.name", "runs.model" }, filter.Search);
+            return ret;
+        }
+
+        private static int Offset(AnalyticsFilter filter)
+        {
+            if (filter.ContinuationToken == null) return filter.Skip;
+            if (filter.ContinuationToken.StartsWith('o') && Int32.TryParse(filter.ContinuationToken.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out int offset)) return offset;
+            throw new ServerException(ErrorCodes.InvalidContinuationToken, "The continuation token does not belong to this list.");
+        }
+    }
+}

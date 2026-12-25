@@ -40,6 +40,11 @@ namespace Test.Shared.Runs
                 Case("LimitThenRaise", "A run stopped by a limit continues when the limit is raised", LimitThenRaiseAsync),
                 Case("CompleteRun", "Resuming a complete run sends nothing and gives the same report", CompleteRunAsync),
                 Case("Errors", "Errored trials are finished, and earlier errors do not stop the resumed run early", ErrorsAsync),
+                Case("RetryErrors", "Errored trials run again only when asked, and the report counts them", RetryErrorsAsync),
+                Case("RetryInterrupted", "An interrupted retry is finished by a plain resume, wherever it stopped", RetryInterruptedAsync),
+                Case("RetryTwice", "A second retry adds to the count, and usage keeps every attempt", RetryTwiceAsync),
+                Case("RetryLeaves", "Trials that were graded or ran out of time are never repeated", RetryLeavesAsync),
+                Case("EndedByErrors", "The journal tells errors from other reasons to stop", EndedByErrorsAsync),
                 Case("ToolsUnsupported", "A model found to lack tools is not asked again", ToolsUnsupportedAsync),
                 Case("Judged", "Votes and judge requests survive", JudgedAsync),
                 Case("Refused", "A changed request, seed, suite, profile or version is refused and named", RefusedAsync),
@@ -312,6 +317,171 @@ namespace Test.Shared.Runs
             EvaluationReport report = await Evaluator().ResumeAsync(again, j, null, token).ConfigureAwait(false);
             CoreAssert.True(s.Received.Count == 15 && report.Cases.SelectMany(c => c.Trials).Count(t => t.Status == TrialStatusEnum.Error) == 3, s.Received.Count + " requests");
             CoreAssert.True(!report.Complete && report.IncompleteReason!.Contains("3 of 18 trials errored", StringComparison.Ordinal), report.IncompleteReason ?? "complete");
+        }
+
+        // The endpoint is away for the given requests, counted from 1.
+        private static RecordingSubject Away(int from, int to)
+        {
+            RecordingSubject good = Model();
+            int n = 0;
+            return new RecordingSubject((q, t) =>
+            {
+                int now = Interlocked.Increment(ref n);
+                return now >= from && now <= to ? throw new SubjectException("down", 400, false) : good.SendAsync(q, t);
+            });
+        }
+
+        private static async Task<MemoryJournal> BrokenAsync(CancellationToken token)
+        {
+            MemoryJournal j = new MemoryJournal();
+            EvaluationRequest r = Request(Away(1, 3));
+            r.StopAfterIdenticalErrors = 3;
+            r.Journal = j;
+            CoreAssert.True(!(await RunFixture.RunAsync(r, token).ConfigureAwait(false)).Complete, "errors stop the run");
+            return j;
+        }
+
+        private static RunJournalSummary Summary(MemoryJournal journal)
+        {
+            return new RunJournalSummary(journal.Lines.ConvertAll(RunJournalJson.Deserialize));
+        }
+
+        private static EvaluationRequest Retry(ISubject subject)
+        {
+            EvaluationRequest ret = Request(subject);
+            ret.RetryErroredTrials = true;
+            return ret;
+        }
+
+        private static async Task RetryErrorsAsync(CancellationToken token)
+        {
+            string expected = Outcome(await RunFixture.RunAsync(Request(Model()), token).ConfigureAwait(false));
+            MemoryJournal j = await BrokenAsync(token).ConfigureAwait(false);
+            RunJournalSummary before = Summary(j);
+            CoreAssert.True(before.EndedByErrors && before.RepeatableTrials == 3 && before.FinishedTrials == 3 && before.RepeatedTrials == 0, "summary before");
+            RecordingSubject s = Model();
+            EvaluationReport report = await Evaluator().ResumeAsync(Retry(s), j, null, token).ConfigureAwait(false);
+            CoreAssert.Equal(expected, Outcome(report), "outcome, which includes the configuration hash");
+            CoreAssert.True(s.Received.Count == 18 && report.RepeatedTrials == 3 && report.Warnings.Count(w => w.Contains("repeated 3 trial(s)", StringComparison.Ordinal)) == 1, s.Received.Count + " requests, repeated " + report.RepeatedTrials);
+            CoreAssert.Equal(21L, (long)report.Usage.Requests, "requests, with the failed first attempts");
+            CoreAssert.Equal(3, JsonReportWriter.Deserialize(JsonReportWriter.Serialize(report)).RepeatedTrials ?? 0, "the count in the JSON report");
+            RunJournalSummary after = Summary(j);
+            CoreAssert.True(!after.EndedByErrors && after.RepeatableTrials == 0 && after.RepeatedTrials == 3 && after.FinishedTrials == 18, "summary after");
+
+            EvaluationRequest plain = Request(Model());
+            plain.RetryErroredTrials = true;
+            CoreAssert.Equal(null, (await RunFixture.RunAsync(plain, token).ConfigureAwait(false)).RepeatedTrials, "a run that was not resumed");
+            CoreAssert.Equal(null, (await Evaluator().ResumeAsync(Request(Model()), await BrokenAsync(token).ConfigureAwait(false), null, token).ConfigureAwait(false)).RepeatedTrials, "a resume that did not ask");
+        }
+
+        private static async Task RetryInterruptedAsync(CancellationToken token)
+        {
+            string expected = Outcome(await RunFixture.RunAsync(Request(Model()), token).ConfigureAwait(false));
+            for (int stop = 1; stop <= 17; stop += 2)
+            {
+                MemoryJournal j = await BrokenAsync(token).ConfigureAwait(false);
+                using (CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(token))
+                {
+                    int at = stop;
+                    await Evaluator().ResumeAsync(Retry(Model(n => { if (n == at) cts.Cancel(); })), j, null, cts.Token).ConfigureAwait(false);
+                }
+                CoreAssert.True(!Summary(j).EndedByErrors, "canceled, not ended by errors");
+                EvaluationReport report = await Evaluator().ResumeAsync(Request(Model()), j, null, token).ConfigureAwait(false);
+                CoreAssert.Equal(expected, Outcome(report), "outcome after a stop at request " + stop);
+                CoreAssert.Equal(3, report.RepeatedTrials ?? 0, "repeated after a stop at request " + stop);
+            }
+        }
+
+        private static async Task RetryTwiceAsync(CancellationToken token)
+        {
+            string expected = Outcome(await RunFixture.RunAsync(Request(Model()), token).ConfigureAwait(false));
+            MemoryJournal j = await BrokenAsync(token).ConfigureAwait(false);
+            EvaluationRequest second = Retry(Away(1, 2));
+            second.StopAfterIdenticalErrors = 2;
+            EvaluationReport report = await Evaluator().ResumeAsync(second, j, null, token).ConfigureAwait(false);
+            CoreAssert.True(!report.Complete && report.RepeatedTrials == 3 && Summary(j).EndedByErrors, "the endpoint is away again: " + report.RepeatedTrials);
+            report = await Evaluator().ResumeAsync(Retry(Model()), j, null, token).ConfigureAwait(false);
+            CoreAssert.Equal(expected, Outcome(report), "outcome");
+            CoreAssert.True(report.RepeatedTrials == 5 && report.Usage.Requests == 18 + 3 + 2, "repeated " + report.RepeatedTrials + ", requests " + report.Usage.Requests);
+        }
+
+        private static async Task RetryLeavesAsync(CancellationToken token)
+        {
+            foreach (string policy in new[] { "fail", "error" })
+            {
+                int n = 0;
+                MemoryJournal j = new MemoryJournal();
+                RecordingSubject mixed = new RecordingSubject(async (q, t) =>
+                {
+                    int now = Interlocked.Increment(ref n);
+                    if (now == 1) await Task.Delay(Timeout.Infinite, t).ConfigureAwait(false);
+                    if (now == 2) throw new SubjectException("down", 400, false);
+                    return RecordingSubject.Red();
+                });
+                EvaluationRequest r = Request(mixed);
+                r.TrialTimeoutSeconds = 1;
+                r.OnTrialTimeout = policy;
+                r.Journal = j;
+                r.MaxErrorRate = 0.5;
+                EvaluationReport first = await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+                List<TrialResult> before = first.Cases.SelectMany(c => c.Trials).ToList();
+                CoreAssert.True(before.Count(t => t.TimedOut) == 1 && before.Count(t => t.Status == TrialStatusEnum.Error && !t.TimedOut) == 1, policy + ": one of each");
+                CoreAssert.Equal(1, Summary(j).RepeatableTrials, policy + ": repeatable");
+                RecordingSubject s = new RecordingSubject();
+                EvaluationRequest again = Retry(s);
+                again.TrialTimeoutSeconds = 1;
+                again.OnTrialTimeout = policy;
+                again.MaxErrorRate = 0.5;
+                EvaluationReport report = await Evaluator().ResumeAsync(again, j, null, token).ConfigureAwait(false);
+                CoreAssert.True(s.Received.Count == 1 && report.RepeatedTrials == 1, policy + ": sent " + s.Received.Count);
+                CoreAssert.Equal(1, report.Cases.SelectMany(c => c.Trials).Count(t => t.TimedOut), policy + ": the timed out trial stays");
+                // Nothing is left to repeat, so asking again changes nothing.
+                RecordingSubject none = new RecordingSubject();
+                again.Subject = none;
+                CoreAssert.True((await Evaluator().ResumeAsync(again, j, null, token).ConfigureAwait(false)).RepeatedTrials == 1 && none.Received.Count == 0, policy + ": nothing left");
+            }
+        }
+
+        private static async Task EndedByErrorsAsync(CancellationToken token)
+        {
+            MemoryJournal rate = new MemoryJournal();
+            EvaluationRequest r = Request(Away(5, 9));
+            r.Journal = rate;
+            r.MaxErrorRate = 0.1;
+            await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+            CoreAssert.True(Summary(rate).EndedByErrors && Summary(rate).RepeatableTrials == 5, "above the error rate");
+
+            MemoryJournal budget = new MemoryJournal();
+            r = Request(Away(2, 5));
+            r.Journal = budget;
+            r.MaxErrorRate = 0;
+            r.MaxRequests = 8;
+            CoreAssert.True(!(await RunFixture.RunAsync(r, token).ConfigureAwait(false)).Complete && !Summary(budget).EndedByErrors && Summary(budget).RepeatableTrials == 4, "a spent budget, although trials failed");
+
+            MemoryJournal canceled = new MemoryJournal();
+            int sent = 0;
+            using (CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                r = Request(new RecordingSubject((q, t) =>
+                {
+                    if (Interlocked.Increment(ref sent) == 4) cts.Cancel();
+                    throw new SubjectException("down", 400, false);
+                }));
+                r.Journal = canceled;
+                r.StopAfterIdenticalErrors = 0;
+                await RunFixture.RunAsync(r, cts.Token).ConfigureAwait(false);
+            }
+            CoreAssert.True(!Summary(canceled).EndedByErrors, "canceled");
+
+            MemoryJournal complete = new MemoryJournal();
+            r = Request(Model());
+            r.Journal = complete;
+            await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+            CoreAssert.True(!Summary(complete).EndedByErrors && Summary(complete).FinishedTrials == 18, "complete");
+            CoreAssert.Throws<ArgumentNullException>(() => new RunJournalSummary(null!), "null");
+            CoreAssert.Throws<Waffle.Exceptions.WaffleConfigurationException>(() => new RunJournalSummary(new List<RunJournalEntry>()), "empty");
+            CoreAssert.Equal(0, new RunJournalEntry { RepeatedTrials = -1 }.RepeatedTrials ?? 1, "clamped");
+            CoreAssert.Equal(0, new EvaluationReport { RepeatedTrials = -1 }.RepeatedTrials ?? 1, "clamped in the report");
         }
 
         private static async Task ToolsUnsupportedAsync(CancellationToken token)
