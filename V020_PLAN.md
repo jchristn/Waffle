@@ -919,9 +919,11 @@ Exit: `Test.Consumer` supplies its own handler and limiter; a stopped run resume
 
 ### Phase 2: performance
 
-- [ ] Streaming for OpenAI-compatible, Anthropic and Gemini subjects.
-- [ ] Performance probes, context discovery and timeout suggestions.
-- [ ] `waffle perf`, report section and documentation.
+- [x] Streaming for OpenAI-compatible, Anthropic and Gemini subjects.
+- [x] Performance probes, context discovery and timeout suggestions. The context formats of the servers are scripted from knowledge of those servers, not captured from running servers.
+- [x] `waffle perf` and documentation.
+- [ ] Performance section in the evaluation report (with the evaluator merge).
+- [ ] Check context discovery against real vLLM, Ollama and llama.cpp servers.
 
 Exit: measured delays match the stub within tolerance, and streaming and non-streaming responses are equal after assembly.
 

@@ -15,6 +15,7 @@ namespace Waffle.Subjects.Api
     using System.Threading.Tasks;
     using Waffle.Exceptions;
     using Waffle.Hosting;
+    using Waffle.Reporting;
     using Waffle.Subjects;
     using Waffle.Subjects.Api.Streaming;
 
@@ -112,7 +113,7 @@ namespace Waffle.Subjects.Api
             {
                 Access = AccessKindEnum.Api,
                 Provider = provider,
-                Endpoint = BaseUrl,
+                Endpoint = ReportRedactor.RemoveCredentials(BaseUrl),
                 Model = options.Model,
                 Auth = new AuthInfo
                 {

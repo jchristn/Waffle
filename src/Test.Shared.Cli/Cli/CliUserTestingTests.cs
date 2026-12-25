@@ -95,6 +95,17 @@ namespace Test.Shared.Cli
                     CliHarness.Assert(plain.Contains("10.20.30.40", StringComparison.Ordinal), "Without redaction the host stays.");
                     return Task.CompletedTask;
                 }),
+                Case("EndpointCredentialsCommandLine", "The recorded command line never holds credentials from an endpoint", ct =>
+                {
+                    List<string> args = new List<string> { "run", "--endpoint", "https://u:pw-1@h.test/v1?key=k-2", "--judge-endpoint=https://j.test/v1?key=k-3", "--model", "m" };
+                    foreach (bool redact in new[] { false, true })
+                    {
+                        string line = CommandLineRedactor.Build(args, OptionTables.Run(), new List<string>(), redact);
+                        CliHarness.Assert(!line.Contains("pw-1", StringComparison.Ordinal) && !line.Contains("k-2", StringComparison.Ordinal) && !line.Contains("k-3", StringComparison.Ordinal), "Credential leaked: " + line);
+                        CliHarness.Assert(line.Contains(redact ? "https://***/v1" : "https://h.test/v1", StringComparison.Ordinal) && line.EndsWith("--model m", StringComparison.Ordinal), "Wrong line: " + line);
+                    }
+                    return Task.CompletedTask;
+                }),
                 Case("UT008-DryRunSendsNothing", "UT-008: a dry run against a loopback endpoint sends no request and states the context limit", async ct =>
                 {
                     using (StubModelServer server = new StubModelServer(null))

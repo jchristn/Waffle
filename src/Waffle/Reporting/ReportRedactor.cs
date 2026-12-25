@@ -14,7 +14,21 @@ namespace Waffle.Reporting
         private static readonly string[] _SecretFlags = new string[] { "--api-key", "--judge-api-key", "--header", "--judge-header", "--auth-token", "--token", "--password" };
 
         /// <summary>
-        /// Replace the host (and any user info) of a URL with ***, keeping the scheme, port and path.
+        /// Remove the parts of a URL that can hold credentials: the user info, query and fragment.
+        /// </summary>
+        /// <param name="url">URL or null.</param>
+        /// <returns>The URL without them, or the input when it is not an absolute URL with a host.</returns>
+        public static string? RemoveCredentials(string? url)
+        {
+            Uri? uri;
+            if (String.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out uri) || uri.Host.Length < 1) return url;
+            if (uri.UserInfo.Length < 1 && uri.Query.Length < 1 && uri.Fragment.Length < 1) return url;
+            return uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped).TrimEnd('/');
+        }
+
+        /// <summary>
+        /// Replace the host of a URL with *** and remove any user info, query and fragment, keeping the scheme, port
+        /// and path.
         /// </summary>
         /// <param name="url">URL or null.</param>
         /// <returns>Redacted URL, or the input when it is not an absolute URL.</returns>
@@ -24,7 +38,7 @@ namespace Waffle.Reporting
             Uri? uri;
             if (!Uri.TryCreate(url, UriKind.Absolute, out uri)) return "***";
             string port = uri.IsDefaultPort ? "" : ":" + uri.Port;
-            return uri.Scheme + "://***" + port + uri.PathAndQuery.TrimEnd('/');
+            return uri.Scheme + "://***" + port + uri.AbsolutePath.TrimEnd('/');
         }
 
         /// <summary>

@@ -16,11 +16,7 @@ namespace Waffle.Performance
 
         internal static string? Endpoint(string? endpoint, bool redact)
         {
-            Uri? uri;
-            if (endpoint == null || !Uri.TryCreate(endpoint, UriKind.Absolute, out uri)) return redact ? ReportRedactor.RedactEndpoint(endpoint) : endpoint;
-            // Leaves out user info and the query, which can hold credentials. RedactEndpoint alone keeps the query.
-            string plain = uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped).TrimEnd('/');
-            return redact ? ReportRedactor.RedactEndpoint(plain) : plain;
+            return redact ? ReportRedactor.RedactEndpoint(endpoint) : ReportRedactor.RemoveCredentials(endpoint);
         }
 
         internal static List<PerformanceSettingValue> Settings(PerformancePlan plan)
