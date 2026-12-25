@@ -1649,7 +1649,7 @@ Result of a connection test.
 |---|---|---|---|
 | `succeeded` | boolean | no | Whether the subject answered. |
 | `message` | string | no | What happened. |
-| `errorCode` | string | yes | Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid` or `runnerRequired`. |
+| `errorCode` | string | yes | Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, or a code of the runner protocol when a runner tested it. |
 | `servedModel` | string | yes | Model that answered. |
 | `reply` | string | yes | First 200 characters of the reply. |
 | `durationMs` | number | no | Duration. |
