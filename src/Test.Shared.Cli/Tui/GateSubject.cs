@@ -42,12 +42,16 @@ namespace Test.Shared.Tui
             Info.ServedModel = model;
         }
 
+        /// <summary>
+        /// Requests answered before the gate matters. Default 0.
+        /// </summary>
+        public int Free { get; set; } = 0;
+
         /// <inheritdoc />
         public async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
-            Interlocked.Increment(ref _Calls);
-            await _Gate.Task.WaitAsync(token).ConfigureAwait(false);
+            if (Interlocked.Increment(ref _Calls) > Free) await _Gate.Task.WaitAsync(token).ConfigureAwait(false);
             return new SubjectResponse { Content = "ready", ServedModel = Info.Model, Usage = new TokenUsage { InputTokens = 10, OutputTokens = 2 } };
         }
 
