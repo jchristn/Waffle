@@ -1,6 +1,6 @@
 # REST and event contracts
 
-The interface of `Waffle.Server`. The dashboard, the Postman collection and the MCP tools build on it. A test compares this file with the routes, roles, types and fields of the running server, so a change to one without the other fails the build.
+The interface of `Waffle.Server`. The dashboard, the Postman collection and the MCP tools build on it. The server also has an MCP endpoint at `/mcp`, which is not a REST route: `MCP_API.md` describes it. `REST_API.md` shows every route with examples and takes its descriptions from this file. A test compares this file with the routes, roles, types and fields of the running server, so a change to one without the other fails the build.
 
 ## Conventions
 
@@ -1854,7 +1854,7 @@ Run to plan or start.
 | `judgeId` | string | yes | Judge. At most 64 characters. |
 | `profileId` | string | yes | Profile. Default: built-in limits and defaults only. At most 64 characters. |
 | `profile` | JSON | yes | Run profile document, instead of `profileId`. |
-| `settings` | JSON | yes | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. |
+| `settings` | JSON | yes | Explicit run settings, for example `{ "trials": 5, "limits": { "maxCostUsd": 2 } }`. |
 | `selection` | string[] | yes | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |
 | `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
 | `packIds` | string[] | yes | Packs to run, at most 32. They need a runner. |

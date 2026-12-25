@@ -69,7 +69,7 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Explicit run settings, for example <c>{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }</c>.
+        /// Explicit run settings, for example <c>{ "trials": 5, "limits": { "maxCostUsd": 2 } }</c>.
         /// </summary>
         public JsonElement? Settings
         {
