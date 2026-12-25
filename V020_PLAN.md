@@ -902,7 +902,7 @@ Every settable property that can hold an invalid value checks for null and range
 - [x] Set version 0.2.0 and add the changelog section.
 - [x] Save reports made by the published 0.1.0 package as fixtures, and compare hashes, cases and scores with them.
 - [x] Turn on package validation against 0.1.0. Renaming one public property in a scratch copy failed the pack, so the check works.
-- [ ] Test Watson 8, Voltaic and Radiant together; confirm the runner's WebSocket client under AOT.
+- [x] Test Watson 8, Voltaic and Radiant together; confirm the runner's WebSocket client under AOT. Chosen: Watson 8.1.2, Voltaic 2.7.0, Radiant 0.1.4, SyslogLogging 2.4.3. A native AOT client connected to Watson with a bearer header, exchanged a 2 MB message, stayed open through keep-alives, saw the server's close reason and reconnected.
 - [ ] Write the profile, telemetry, pack and report 1.1 schemas.
 - [x] Create `Test.Consumer` against a locally packed package (`scripts/test-consumer.sh`).
 
