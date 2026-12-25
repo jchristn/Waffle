@@ -1,0 +1,2245 @@
+# REST and event contracts
+
+The interface of `Waffle.Server`. The dashboard, the Postman collection and the MCP tools build on it. A test compares this file with the routes, roles, types and fields of the running server, so a change to one without the other fails the build.
+
+## Conventions
+
+| Topic | Rule |
+|---|---|
+| Base | `http://127.0.0.1:8840`. Routes start with `/api/v1`, except `/health`, `/ready`, `/metrics` and `/openapi.json`. |
+| Format | JSON in UTF-8 with camel case names. Null fields are present in responses. Unknown fields in a request are ignored. |
+| Time | UTC in ISO 8601, for example `2026-12-25T09:30:00.123456Z`. |
+| Enumerations | Camel case text, such as `waitingForRunner`. |
+| Scores and shares | Numbers from 0 to 1. |
+| Ids | Text with a prefix, such as `run_...`. Treat them as opaque. |
+| Request id | Send `x-request-id` (up to 64 characters) or let the server make one. Every response has it. |
+| Trace | Send `traceparent` to join a trace. |
+
+### Signing in
+
+`POST /api/v1/auth/login` with `{ "email": "admin@waffle", "password": "password" }` returns a token. Send one of these with every other request:
+
+- `Authorization: Bearer <token>`
+- `x-token: <token>`
+- `x-access-key` and `x-secret-key` of a credential
+- `Authorization: Bearer <accessKey>:<secretKey>`, for clients that support only bearer tokens
+
+A new server has the user `admin@waffle` with the password `password`. Nothing asks for a password change, and no response has a field about one.
+
+### Roles
+
+`systemAdministrator` includes `tenantAdministrator`, which includes `viewer`. The Role column shows the lowest role a route accepts.
+
+- A tenant administrator or viewer always works in its own tenant. A record of another tenant answers 404, exactly like a record that does not exist.
+- A system administrator sees every tenant. Add `?tenantId=` to a list to see one tenant, or to a create request to create the record there. Without it, new records go to the administrator's own tenant.
+- A `tenantId` in a request body is ignored. `?tenantId=` with another tenant answers 404 for other roles.
+- Viewers may read captured content only when the tenant has `allowViewerContent`. Without it, content fields are empty, `contentWithheld` is true, and payload content answers `contentForbidden`.
+
+### Lists
+
+Every list accepts these query parameters, or the same fields in the body of its `POST .../enumerate` form. An unknown query parameter or a value of the wrong type is a `validationFailed` error, so a mistyped filter never matches everything.
+
+| Field | Meaning |
+|---|---|
+| `maxResults` | Page size. Values are clamped to 1 to 1,000. Default 100. |
+| `skip` | Records to skip. Default 0. Ignored with a continuation token. |
+| `continuationToken` | Token from the previous page. |
+| `ordering` | See `EnumerationOrder`. An order the list does not support is an error. |
+| `createdAfterUtc`, `createdBeforeUtc` | Records created at or after, and before, a time. |
+| `search` | Text that must appear in the main text fields, ignoring case. |
+
+The response is an `EnumerationResult<T>`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `success` | boolean | Always true. |
+| `maxResults` | integer | Page size used. |
+| `skip` | integer | Records skipped. |
+| `continuationToken` | string or null | Token for the next page. Null on the last page. |
+| `endOfResults` | boolean | Whether this is the last page. |
+| `totalRecords` | integer | Records that match the filter. |
+| `recordsRemaining` | integer | Matching records after this page. |
+| `totalMs` | number | Server time for the page. |
+| `objects` | array | The records. |
+
+Records with the same sort value are ordered by id, so pages never repeat or skip a record.
+
+### Errors
+
+Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `message` when a code is new to you. The routes below list their own codes. These can come from any route:
+
+| Status | Code | Meaning |
+|---|---|---|
+| 400 | `validationFailed` | A field is missing or invalid. See `fields`. |
+| 400 | `invalidJson` | The body is not valid JSON for the request. |
+| 400 | `invalidContinuationToken` | The token does not belong to this list. |
+| 401 | `notAuthenticated` | No credentials, or they are not valid, expired or revoked. |
+| 403 | `accessDenied` | The role is too low. `parameters.requiredRole` names the role needed. |
+| 404 | `routeNotFound` | No such route. |
+| 404 | `tenantNotFound` | No such tenant, or it is not yours. |
+| 413 | `tooLarge` | The body is larger than allowed. |
+| 500 | `internalError` | Unexpected. The log has details under the request id. |
+| 503 | `databaseUnavailable` | The database cannot be reached. Retry after `Retry-After` seconds. |
+| 503 | `shuttingDown` | The server is stopping. |
+
+| Status | Code | Meaning |
+|---|---|---|
+| 400 | `invalidCredentials` | Wrong current password in a password change. |
+| 401 | `invalidCredentials` | Unknown address or wrong password in a sign-in. |
+| 409 | `tenantRequired` | The address and password match in several tenants. Send `tenantId`. |
+| 429 | `tooManyAttempts` | Too many failed sign-ins. Wait `Retry-After` seconds. |
+| 400 | `endpointBlocked` | The endpoint address is not allowed. `parameters.reason` is `linkLocal`, `metadata`, `unspecified`, `multicast` or `notAllowed`. |
+| 400 | `subjectInvalid` | The subject cannot be used as it is stored. |
+| 502 | `endpointFailed` | The endpoint did not answer or refused. |
+| 400 | `uploadInvalid` | A file path, size, encoding or the archive is not allowed. |
+| 400 | `profileInvalid` | The profile document is not valid. See `fields`. |
+| 400 | `selectionInvalid` | A selected dimension, group or template does not exist. |
+| 400 | `comparisonInvalid` | The two runs cannot be compared. |
+| 400 | `reportInvalid` | The file is not a Waffle report. |
+| 403 | `roleTooHigh` | The role is above the caller's, or above the owner's for a credential. |
+| 403 | `contentForbidden` | The caller may not read captured content. |
+| 404 | `notFound` | No such record in this tenant. |
+| 409 | `conflict` | Another record already has this name, or a last administrator would be lost. |
+| 409 | `protected` | The record cannot be deleted, disabled or lowered. |
+| 409 | `builtIn` | Built-in records cannot be changed. |
+| 409 | `inUse` | Another record uses it. `parameters.usedBy` names it. |
+| 409 | `invalidState` | Not possible in the current state, in `parameters.state`. |
+| 409 | `pinned` | The run is pinned. |
+| 409 | `idempotencyMismatch` | The key was used with a different request. |
+| 409 | `settingOverridden` | The environment sets this value. |
+| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why. |
+| 410 | `contentExpired` | Retention deleted the content. |
+
+## Events
+
+`GET /api/v1/events` is a WebSocket. Every message is a JSON object with a `type`.
+
+1. Connect. A browser cannot set headers on a WebSocket, so send `{ "type": "authenticate", "token": "<token>" }` as the first message within 10 seconds. Other clients may send the usual headers instead. Never put a token in the URL.
+2. The server answers `welcome`.
+3. Send `subscribe` at any time to choose events. Without it, every event the caller may see arrives.
+
+| From client | Fields |
+|---|---|
+| `authenticate` | `token` |
+| `subscribe` | `runIds` (up to 100, empty for all), `types` (up to 100, empty for all), `afterSequence` (replay events after this number), `instanceId` (from the `welcome` that gave that number) |
+| `ping` | none. The server answers `pong`. |
+
+| From server | Fields and meaning |
+|---|---|
+| `welcome` | `instanceId`, `sequence` (latest number), `heartbeatSeconds`, `tenantId`, `role` |
+| `subscribed` | `sequence`. Replayed events follow it. |
+| `resync` | Events were lost, because the client was too slow, asked for events that are no longer kept, or knew another instance. Read the records again through REST. `sequence` is the number to continue from. |
+| `heartbeat` | `sequence`. Sent every 15 seconds. |
+| `pong` | none |
+| `error` | `code`, `message`. `notAuthenticated` is followed by a close. |
+
+Every other message is an event:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | string | Event type, below. |
+| `sequence` | integer | Rises by at least one for each event in an instance. Other tenants' events use numbers too, so gaps are normal. |
+| `timestampUtc` | time | When it happened. |
+| `tenantId` | string or null | Tenant. |
+| `runId` | string or null | Run. |
+| `data` | object | Depends on the type. |
+
+| Event | `data` |
+|---|---|
+| `run.created`, `run.updated`, `run.stateChanged` | the `Run` record |
+| `run.deleted` | `id` |
+| `run.progress` | `RunProgress`, at most twice a second for each run |
+| `run.event` | a `RunEvent` record |
+| `run.results` | `id`, `kinds`: result lists that changed, named like their route, such as `cases`. Read them again. |
+| `job.updated` | the `Job` record |
+| `subject.updated`, `judge.updated`, `profile.updated`, `suite.updated`, `pack.updated`, `runner.updated`, `baseline.updated`, `comparison.updated` | `id`, `action`: `created`, `updated` or `deleted` |
+| `settings.updated` | `names`: settings that changed. System administrators only. |
+| `server.stopping` | none |
+
+`RunProgress`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `phase` | string | `planning`, `running`, `judging`, `scoring` or `done`. |
+| `totalTrials`, `completedTrials`, `activeTrials`, `errors` | integer | Trials. |
+| `inputTokens`, `outputTokens`, `requests`, `retries` | integer | Usage so far. |
+| `estimatedCostUsd` | number or null | Cost so far. |
+| `elapsedMs` | number | Time since the start. |
+| `message` | string or null | What is happening. |
+
+Close codes: 4401 the session or credential is not valid or was revoked, 4403 the `Origin` is not allowed, 4408 no authentication in time, 1001 the server is stopping. The server checks the session again every 30 seconds.
+
+`GET /api/v1/runners/connect` is the runner link. Its messages are defined with the runner.
+
+## Routes
+
+Every list also has a `POST .../enumerate` form that takes the filter as its JSON body and returns the same page. It has the same role and errors, so the tables show only the `GET` form.
+
+### System
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| GET | `/health` | anonymous |  | 200 `HealthResponse` |  | Whether the process runs. Never touches the database. |
+| GET | `/ready` | anonymous |  | 200 `HealthResponse` |  | Whether the server can take work. Answers 503 with the same body when it cannot. |
+| GET | `/metrics` | anonymous |  | 200 `text/plain` |  | Metrics in Prometheus format. Keep it on an internal network. |
+| GET | `/api/v1/server/info` | viewer |  | 200 `ServerInfo` |  | About the server. |
+| GET | `/api/v1/settings` | systemAdministrator |  | 200 `SettingsResponse` |  | Every setting with its limits. Secrets are masked. |
+| PUT | `/api/v1/settings` | systemAdministrator | `SettingsUpdateRequest` | 200 `SettingsResponse` | `validationFailed`, `settingOverridden` | Change settings. Either every value is saved or none. |
+| POST | `/api/v1/server/restart` | systemAdministrator |  | 202 `HealthResponse` |  | Stop the process with exit code 75 so that its supervisor starts it again. |
+
+### Sessions
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| POST | `/api/v1/auth/login` | anonymous | `LoginRequest` | 200 `LoginResponse` | `validationFailed`, `invalidCredentials`, `tenantRequired`, `tooManyAttempts` | Sign in. A wrong password and an unknown address give the same answer. |
+| POST | `/api/v1/auth/logout` | viewer |  | 204 | `validationFailed` | End the current session. A credential has no session and gets `validationFailed`. |
+| GET | `/api/v1/auth/me` | viewer |  | 200 `IdentityResponse` |  | The caller. |
+| POST | `/api/v1/auth/password` | viewer | `PasswordChangeRequest` | 204 | `validationFailed`, `invalidCredentials`, `tooManyAttempts` | Change the password of the caller and end their other sessions. Needs a session. |
+
+### Identity
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| GET | `/api/v1/tenants` | systemAdministrator | query `TenantFilter` | 200 `EnumerationResult<Tenant>` |  | List tenants. |
+| POST | `/api/v1/tenants` | systemAdministrator | `TenantRequest` | 201 `Tenant` | `validationFailed`, `conflict` | Create a tenant. |
+| GET | `/api/v1/tenants/{id}` | systemAdministrator |  | 200 `Tenant` | `notFound` | Read a tenant. |
+| PUT | `/api/v1/tenants/{id}` | systemAdministrator | `TenantRequest` | 200 `Tenant` | `validationFailed`, `notFound`, `conflict` | Change a tenant. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/tenants/{id}` | systemAdministrator |  | 204 | `notFound`, `protected`, `conflict` | Delete a tenant. |
+| GET | `/api/v1/users` | tenantAdministrator | query `UserFilter` | 200 `EnumerationResult<User>` |  | List users. |
+| POST | `/api/v1/users` | tenantAdministrator | `UserRequest` | 201 `User` | `validationFailed`, `conflict`, `roleTooHigh` | Create a user. |
+| GET | `/api/v1/users/{id}` | tenantAdministrator |  | 200 `User` | `notFound` | Read a user. |
+| PUT | `/api/v1/users/{id}` | tenantAdministrator | `UserRequest` | 200 `User` | `validationFailed`, `notFound`, `conflict`, `roleTooHigh`, `protected` | Change a user. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/users/{id}` | tenantAdministrator |  | 204 | `notFound`, `protected`, `conflict` | Delete a user. |
+| GET | `/api/v1/credentials` | tenantAdministrator | query `CredentialFilter` | 200 `EnumerationResult<Credential>` |  | List credentials. |
+| POST | `/api/v1/credentials` | tenantAdministrator | `CredentialRequest` | 201 `CredentialCreatedResponse` | `validationFailed`, `conflict`, `roleTooHigh` | Create a credential. |
+| GET | `/api/v1/credentials/{id}` | tenantAdministrator |  | 200 `Credential` | `notFound` | Read a credential. |
+| PUT | `/api/v1/credentials/{id}` | tenantAdministrator | `CredentialRequest` | 200 `Credential` | `validationFailed`, `notFound`, `conflict`, `roleTooHigh` | Change a credential. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/credentials/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a credential. |
+| GET | `/api/v1/audit-events` | tenantAdministrator | query `AuditEventFilter` | 200 `EnumerationResult<AuditEvent>` |  | List audit events. |
+| GET | `/api/v1/audit-events/{id}` | tenantAdministrator |  | 200 `AuditEvent` | `notFound` | Read an audit event. |
+
+### Subjects
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| GET | `/api/v1/subjects` | viewer | query `SubjectFilter` | 200 `EnumerationResult<Subject>` |  | List subjects. |
+| POST | `/api/v1/subjects` | tenantAdministrator | `SubjectRequest` | 201 `Subject` | `validationFailed`, `conflict`, `endpointBlocked` | Create a subject. |
+| GET | `/api/v1/subjects/{id}` | viewer |  | 200 `Subject` | `notFound` | Read a subject. |
+| PUT | `/api/v1/subjects/{id}` | tenantAdministrator | `SubjectRequest` | 200 `Subject` | `validationFailed`, `notFound`, `conflict`, `endpointBlocked` | Change a subject. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/subjects/{id}` | tenantAdministrator |  | 204 | `notFound`, `inUse` | Delete a subject. |
+| POST | `/api/v1/subjects/{id}/test` | tenantAdministrator |  | 200 `SubjectTestResponse` | `notFound` | Send one short request to the subject. A subject that does not answer still gives 200 with `succeeded: false`. |
+| GET | `/api/v1/subjects/{id}/models` | tenantAdministrator | query `EnumerationQuery` | 200 `EnumerationResult<ModelInfo>` | `notFound`, `subjectInvalid`, `endpointBlocked`, `endpointFailed` | Models the endpoint offers. |
+| GET | `/api/v1/judges` | viewer | query `JudgeFilter` | 200 `EnumerationResult<Judge>` |  | List judges. |
+| POST | `/api/v1/judges` | tenantAdministrator | `JudgeRequestBody` | 201 `Judge` | `validationFailed`, `conflict` | Create a judge. |
+| GET | `/api/v1/judges/{id}` | viewer |  | 200 `Judge` | `notFound` | Read a judge. |
+| PUT | `/api/v1/judges/{id}` | tenantAdministrator | `JudgeRequestBody` | 200 `Judge` | `validationFailed`, `notFound`, `conflict` | Change a judge. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/judges/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a judge. |
+| GET | `/api/v1/secrets` | tenantAdministrator | query `SecretFilter` | 200 `EnumerationResult<Secret>` |  | List secrets. |
+| POST | `/api/v1/secrets` | tenantAdministrator | `SecretRequest` | 201 `Secret` | `validationFailed`, `conflict` | Create a secret. |
+| GET | `/api/v1/secrets/{id}` | tenantAdministrator |  | 200 `Secret` | `notFound` | Read a secret. |
+| PUT | `/api/v1/secrets/{id}` | tenantAdministrator | `SecretRequest` | 200 `Secret` | `validationFailed`, `notFound`, `conflict` | Change a secret. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/secrets/{id}` | tenantAdministrator |  | 204 | `notFound`, `inUse` | Delete a secret. |
+
+### Catalog
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| GET | `/api/v1/dimensions` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<DimensionInfo>` |  | List dimensions. |
+| GET | `/api/v1/templates` | viewer | query `TemplateFilter` | 200 `EnumerationResult<TemplateInfo>` | `notFound` | List case templates of the built-in suites, or of one stored suite. |
+| POST | `/api/v1/templates/{id}/preview` | viewer | `TemplatePreviewRequest` | 200 `TemplatePreviewResponse` | `notFound`, `validationFailed` | Generate sample cases. |
+| GET | `/api/v1/graders` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<GraderInfo>` |  | List graders. |
+| GET | `/api/v1/telemetry/catalog` | viewer | query `TelemetryFieldFilter` | 200 `EnumerationResult<TelemetryField>` |  | List recorded fields. |
+| GET | `/api/v1/suites` | viewer | query `SuiteFilter` | 200 `EnumerationResult<Suite>` |  | List suites. |
+| POST | `/api/v1/suites` | tenantAdministrator | `SuiteRequest` | 201 `Suite` | `validationFailed`, `conflict`, `uploadInvalid` | Create a suite. |
+| GET | `/api/v1/suites/{id}` | viewer |  | 200 `Suite` | `notFound` | Read a suite. |
+| PUT | `/api/v1/suites/{id}` | tenantAdministrator | `SuiteRequest` | 200 `Suite` | `validationFailed`, `notFound`, `conflict`, `uploadInvalid`, `builtIn` | Change a suite. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/suites/{id}` | tenantAdministrator |  | 204 | `notFound`, `builtIn` | Delete a suite. |
+| POST | `/api/v1/suites/upload` | tenantAdministrator | `application/zip` | 201 `Suite` | `validationFailed`, `uploadInvalid`, `conflict` | Create a suite from a zip file in the request body. Query: `name`, `description`. |
+| POST | `/api/v1/suites/validate` | viewer | `SuiteRequest` | 200 `ValidationResponse` | `uploadInvalid` | Validate files without storing them. |
+| POST | `/api/v1/suites/{id}/validate` | viewer |  | 200 `ValidationResponse` | `notFound` | Validate a stored suite. |
+| GET | `/api/v1/suites/{id}/files` | viewer | query `SuiteFileFilter` | 200 `EnumerationResult<SuiteFile>` | `notFound` | List files. |
+| GET | `/api/v1/suites/{id}/files/{fileId}` | viewer |  | 200 `SuiteFile` | `notFound` | Read a file. Includes `content`. |
+| GET | `/api/v1/packs` | viewer | query `PackFilter` | 200 `EnumerationResult<Pack>` |  | List packs. |
+| POST | `/api/v1/packs` | tenantAdministrator | `PackRequest` | 201 `Pack` | `validationFailed`, `conflict`, `uploadInvalid` | Create a pack. |
+| GET | `/api/v1/packs/{id}` | viewer |  | 200 `Pack` | `notFound` | Read a pack. |
+| PUT | `/api/v1/packs/{id}` | tenantAdministrator | `PackRequest` | 200 `Pack` | `validationFailed`, `notFound`, `conflict`, `uploadInvalid`, `builtIn` | Change a pack. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/packs/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a pack. |
+| POST | `/api/v1/packs/upload` | tenantAdministrator | `application/zip` | 201 `Pack` | `validationFailed`, `uploadInvalid`, `conflict` | Create a pack from a zip file in the request body. Query: `name`, `description`. |
+| POST | `/api/v1/packs/validate` | viewer | `PackRequest` | 200 `ValidationResponse` | `uploadInvalid` | Validate files without storing them. |
+| POST | `/api/v1/packs/{id}/validate` | viewer |  | 200 `ValidationResponse` | `notFound` | Validate a stored pack. |
+| GET | `/api/v1/packs/{id}/files` | viewer | query `PackFileFilter` | 200 `EnumerationResult<PackFile>` | `notFound` | List files. |
+| GET | `/api/v1/packs/{id}/files/{fileId}` | viewer |  | 200 `application/octet-stream` | `notFound` | Read a file. |
+| GET | `/api/v1/profiles` | viewer | query `ProfileFilter` | 200 `EnumerationResult<Profile>` |  | List profiles. |
+| POST | `/api/v1/profiles` | tenantAdministrator | `ProfileRequest` | 201 `Profile` | `validationFailed`, `conflict`, `profileInvalid` | Create a profile. |
+| GET | `/api/v1/profiles/{id}` | viewer |  | 200 `Profile` | `notFound` | Read a profile. |
+| PUT | `/api/v1/profiles/{id}` | tenantAdministrator | `ProfileRequest` | 200 `Profile` | `validationFailed`, `notFound`, `conflict`, `profileInvalid`, `builtIn` | Change a profile. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/profiles/{id}` | tenantAdministrator |  | 204 | `notFound`, `builtIn` | Delete a profile. |
+| POST | `/api/v1/profiles/validate` | viewer | `ProfileRequest` | 200 `ValidationResponse` |  | Validate a document without storing it. |
+| POST | `/api/v1/profiles/resolve` | viewer | `ProfileResolveRequest` | 200 `ProfileResolveResponse` | `notFound`, `profileInvalid` | Resolve every setting with its origin. |
+
+### Runs
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| POST | `/api/v1/runs/plan` | tenantAdministrator | `RunRequest` | 200 `RunPlanResponse` | `validationFailed`, `notFound`, `profileInvalid`, `selectionInvalid` | Plan a run without starting it. Sends nothing to the model. |
+| GET | `/api/v1/runs` | viewer | query `RunFilter` | 200 `EnumerationResult<Run>` |  | List runs. |
+| POST | `/api/v1/runs` | tenantAdministrator | `RunRequest` | 201 `Run` | `validationFailed`, `notFound`, `profileInvalid`, `selectionInvalid`, `idempotencyMismatch`, `noExecutor` | Create a run and queue it. Answers 200 with the first run when an idempotency key repeats. |
+| GET | `/api/v1/runs/{id}` | viewer |  | 200 `Run` | `notFound` | Read a run. |
+| PATCH | `/api/v1/runs/{id}` | tenantAdministrator | `RunUpdateRequest` | 200 `Run` | `notFound`, `validationFailed` | Change the name or labels. |
+| DELETE | `/api/v1/runs/{id}` | tenantAdministrator |  | 204 | `notFound`, `invalidState`, `pinned` | Delete a run with its results and content. The run must have ended. |
+| POST | `/api/v1/runs/{id}/pause` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState` | Finish active trials and start no new ones. |
+| POST | `/api/v1/runs/{id}/resume` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState`, `noExecutor` | Continue a paused, failed, incomplete or cancelled run from its journal. |
+| POST | `/api/v1/runs/{id}/cancel` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState` | Stop a run. |
+| POST | `/api/v1/runs/{id}/clone` | tenantAdministrator | `RunCloneRequest` | 201 `Run` | `notFound`, `invalidState`, `noExecutor` | Create a run with the same request. Imported runs cannot be cloned. |
+| POST | `/api/v1/runs/{id}/replay` | tenantAdministrator | `RunReplayRequest` | 201 `Run` | `notFound`, `invalidState`, `noExecutor` | Create a run that repeats judging over stored transcripts. |
+| POST | `/api/v1/runs/{id}/pin` | tenantAdministrator |  | 200 `Run` | `notFound` | Keep the content of a run past retention. |
+| DELETE | `/api/v1/runs/{id}/pin` | tenantAdministrator |  | 200 `Run` | `notFound` | Let retention delete the content of a run again. |
+
+### Results
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| GET | `/api/v1/runs/{id}/report` | viewer |  | 200 `application/json` | `notFound`, `contentExpired` | The Waffle report. Callers who may not read content get it without transcripts and evidence. |
+| GET | `/api/v1/runs/{id}/settings` | viewer | query `RunSettingFilter` | 200 `EnumerationResult<RunSetting>` | `notFound` | List resolved settings. |
+| GET | `/api/v1/runs/{id}/phases` | viewer | query `RunPhaseFilter` | 200 `EnumerationResult<RunPhase>` | `notFound` | List phases. |
+| GET | `/api/v1/runs/{id}/events` | viewer | query `RunEventFilter` | 200 `EnumerationResult<RunEvent>` | `notFound` | List events. |
+| GET | `/api/v1/runs/{id}/dimensions` | viewer | query `RunDimensionFilter` | 200 `EnumerationResult<RunDimension>` | `notFound` | List dimension results. |
+| GET | `/api/v1/runs/{id}/subdimensions` | viewer | query `RunSubDimensionFilter` | 200 `EnumerationResult<RunSubDimension>` | `notFound` | List sub-dimension results. |
+| GET | `/api/v1/runs/{id}/cases` | viewer | query `RunCaseFilter` | 200 `EnumerationResult<RunCase>` | `notFound` | List cases. |
+| GET | `/api/v1/runs/{id}/trials` | viewer | query `TrialFilter` | 200 `EnumerationResult<Trial>` | `notFound` | List trials. |
+| GET | `/api/v1/runs/{id}/checks` | viewer | query `CheckFilter` | 200 `EnumerationResult<Check>` | `notFound` | List checks. |
+| GET | `/api/v1/runs/{id}/performance` | viewer | query `PerformanceSummaryFilter` | 200 `EnumerationResult<PerformanceSummary>` | `notFound` | List performance statistics. |
+| GET | `/api/v1/runs/{id}/performance/samples` | viewer | query `PerformanceSampleFilter` | 200 `EnumerationResult<PerformanceSample>` | `notFound` | List performance samples. |
+| GET | `/api/v1/runs/{id}/tasks` | viewer | query `TaskResultFilter` | 200 `EnumerationResult<TaskResult>` | `notFound` | List pack task results. |
+| GET | `/api/v1/runs/{id}/usage` | viewer |  | 200 `RunUsage` | `notFound` | Tokens and cost by dimension, template and purpose. |
+| GET | `/api/v1/cases/{id}` | viewer |  | 200 `RunCase` | `notFound` | Read a case. |
+
+### Trace
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| GET | `/api/v1/runs/{id}/requests` | viewer | query `ModelRequestFilter` | 200 `EnumerationResult<ModelRequest>` | `notFound` | List model requests. |
+| GET | `/api/v1/runs/{id}/attempts` | viewer | query `RequestAttemptFilter` | 200 `EnumerationResult<RequestAttempt>` | `notFound` | List request attempts. |
+| GET | `/api/v1/runs/{id}/tool-calls` | viewer | query `ToolCallRecordFilter` | 200 `EnumerationResult<ToolCallRecord>` | `notFound` | List tool calls. |
+| GET | `/api/v1/runs/{id}/commands` | viewer | query `WorkspaceCommandFilter` | 200 `EnumerationResult<WorkspaceCommand>` | `notFound` | List workspace commands. |
+| GET | `/api/v1/runs/{id}/file-changes` | viewer | query `FileChangeFilter` | 200 `EnumerationResult<FileChange>` | `notFound` | List file changes. |
+| GET | `/api/v1/runs/{id}/judge-votes` | viewer | query `JudgeVoteFilter` | 200 `EnumerationResult<JudgeVote>` | `notFound` | List judge votes. |
+| GET | `/api/v1/runs/{id}/sessions` | viewer | query `TrialSessionFilter` | 200 `EnumerationResult<TrialSession>` | `notFound` | List conversations. |
+| GET | `/api/v1/runs/{id}/turns` | viewer | query `TurnFilter` | 200 `EnumerationResult<Turn>` | `notFound` | List turns. |
+| GET | `/api/v1/runs/{id}/harness-events` | viewer | query `HarnessEventFilter` | 200 `EnumerationResult<HarnessEvent>` | `notFound` | List harness events. |
+| GET | `/api/v1/trials/{id}` | viewer |  | 200 `Trial` | `notFound` | Read a trial. |
+| GET | `/api/v1/trials/{id}/timeline` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<TimelineItem>` | `notFound` | Everything recorded in a trial, in order of start. |
+| GET | `/api/v1/requests/{id}` | viewer |  | 200 `ModelRequest` | `notFound` | Read a model request. |
+| GET | `/api/v1/telemetry/requests` | viewer | query `ModelRequestFilter` | 200 `EnumerationResult<ModelRequest>` |  | Search model requests across runs. |
+| GET | `/api/v1/telemetry/tool-calls` | viewer | query `ToolCallRecordFilter` | 200 `EnumerationResult<ToolCallRecord>` |  | Search tool calls across runs. |
+| GET | `/api/v1/telemetry/commands` | viewer | query `WorkspaceCommandFilter` | 200 `EnumerationResult<WorkspaceCommand>` |  | Search workspace commands across runs. |
+| GET | `/api/v1/telemetry/checks` | viewer | query `CheckFilter` | 200 `EnumerationResult<Check>` |  | Search checks across runs. |
+| GET | `/api/v1/payloads/{id}` | viewer |  | 200 `Payload` | `notFound` | Read the size, hash and type of a payload. |
+| GET | `/api/v1/payloads/{id}/content` | viewer |  | 200 `application/octet-stream` | `notFound`, `contentForbidden`, `contentExpired`, `validationFailed` | Read captured content as an attachment. Recorded in the audit log. Query: `offset`, `length` (default and maximum 1 MiB). `x-total-bytes` holds the full size. |
+
+### Analysis
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| GET | `/api/v1/baselines` | viewer | query `BaselineFilter` | 200 `EnumerationResult<Baseline>` |  | List baselines. |
+| POST | `/api/v1/baselines` | tenantAdministrator | `BaselineRequest` | 201 `Baseline` | `validationFailed`, `conflict` | Create a baseline. |
+| GET | `/api/v1/baselines/{id}` | viewer |  | 200 `Baseline` | `notFound` | Read a baseline. |
+| PUT | `/api/v1/baselines/{id}` | tenantAdministrator | `BaselineRequest` | 200 `Baseline` | `validationFailed`, `notFound`, `conflict` | Change a baseline. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/baselines/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a baseline. |
+| GET | `/api/v1/comparisons` | viewer | query `ComparisonFilter` | 200 `EnumerationResult<Comparison>` |  | List comparisons. |
+| POST | `/api/v1/comparisons` | tenantAdministrator | `ComparisonRequest` | 201 `Comparison` | `validationFailed`, `conflict`, `comparisonInvalid` | Create a comparison. |
+| GET | `/api/v1/comparisons/{id}` | viewer |  | 200 `Comparison` | `notFound` | Read a comparison. |
+| PUT | `/api/v1/comparisons/{id}` | tenantAdministrator | `ComparisonRequest` | 200 `Comparison` | `validationFailed`, `notFound`, `conflict` | Change a comparison. Absent and null fields keep their value; an empty string clears optional text. |
+| DELETE | `/api/v1/comparisons/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a comparison. |
+| GET | `/api/v1/analytics/scores` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<ScorePoint>` |  | Scores of runs over time, newest first. |
+| GET | `/api/v1/analytics/latency` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<LatencyGroup>` |  | Latency by model. |
+| GET | `/api/v1/analytics/usage` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<UsageGroup>` |  | Tokens and cost by day or model. |
+| GET | `/api/v1/analytics/errors` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<ErrorGroup>` |  | Errors by kind and model. |
+
+### Transfer
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| POST | `/api/v1/imports` | tenantAdministrator | `application/json` | 202 `Job` | `reportInvalid`, `tooLarge` | Queue the import of the report file in the request body, plain or gzip. Query: `name`. The job's `runId` names the new run, or the existing one when the same report was imported before. |
+| POST | `/api/v1/exports` | tenantAdministrator | `ExportRequest` | 202 `Job` | `validationFailed`, `notFound`, `contentForbidden` | Queue an export. |
+| GET | `/api/v1/exports/{id}/content` | tenantAdministrator |  | 200 `application/octet-stream` | `notFound`, `invalidState`, `contentExpired` | Download the file of a completed export job. |
+| GET | `/api/v1/jobs` | viewer | query `JobFilter` | 200 `EnumerationResult<Job>` |  | List jobs. |
+| GET | `/api/v1/jobs/{id}` | viewer |  | 200 `Job` | `notFound` | Read a job. |
+| POST | `/api/v1/jobs/{id}/cancel` | tenantAdministrator |  | 202 `Job` | `notFound`, `invalidState` | Cancel a job. |
+| POST | `/api/v1/jobs/{id}/retry` | tenantAdministrator |  | 202 `Job` | `notFound`, `invalidState` | Queue a failed or cancelled job again. |
+
+### Runners
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| GET | `/api/v1/runners` | viewer | query `RunnerFilter` | 200 `EnumerationResult<Runner>` |  | List runners. |
+| GET | `/api/v1/runners/{id}` | viewer |  | 200 `Runner` | `notFound` | Read a runner. |
+| GET | `/api/v1/runners/{id}/events` | viewer | query `RunnerEventFilter` | 200 `EnumerationResult<RunnerEvent>` | `notFound` | List events of a runner. |
+| POST | `/api/v1/runner-enrollments` | tenantAdministrator | `RunnerEnrollmentRequest` | 201 `RunnerEnrollmentResponse` | `validationFailed`, `conflict` | Create a one-time enrollment token. |
+| POST | `/api/v1/runners/{id}/revoke` | tenantAdministrator |  | 200 `Runner` | `notFound`, `invalidState` | Revoke the credential of a runner. |
+
+### History
+
+| Method | Path | Role | Request | Status and response | Errors | Description |
+|---|---|---|---|---|---|---|
+| GET | `/api/v1/request-history` | tenantAdministrator | query `RequestHistoryEntryFilter` | 200 `EnumerationResult<RequestHistoryEntry>` |  | List requests to this server, without headers and bodies. |
+| GET | `/api/v1/request-history/summary` | tenantAdministrator | query `RequestHistorySummaryQuery` | 200 `RequestHistorySummary` | `validationFailed` | Requests over time. More than 1,000 buckets is an error. |
+| GET | `/api/v1/request-history/{id}` | tenantAdministrator |  | 200 `RequestHistoryEntry` | `notFound` | Read a request with headers and bodies. |
+| DELETE | `/api/v1/request-history/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a request. |
+| DELETE | `/api/v1/request-history` | tenantAdministrator | query `RequestHistoryEntryFilter` | 200 `DeletedResponse` | `validationFailed` | Delete every request that matches the filter. At least one filter is required. |
+
+## Enumerations
+
+| Name | Values |
+|---|---|
+| `Role` | `systemAdministrator`, `tenantAdministrator`, `viewer` |
+| `SubjectAccess` | `api`, `harness`, `command` |
+| `RunnerState` | `offline`, `online`, `revoked` |
+| `RunState` | `queued`, `waitingForRunner`, `running`, `pausing`, `paused`, `cancelling`, `completed`, `incomplete`, `failed`, `cancelled` |
+| `RunSource` | `server`, `import`, `replay` |
+| `JobState` | `queued`, `running`, `completed`, `failed`, `cancelled` |
+| `ExportFormat` | `json`, `markdown` |
+| `EnumerationOrder` | `createdAscending`, `createdDescending`, `nameAscending`, `nameDescending`, `positionAscending`, `positionDescending`, `scoreAscending`, `scoreDescending`, `durationAscending`, `durationDescending`, `tokensAscending`, `tokensDescending`, `costAscending`, `costDescending`, `startedAscending`, `startedDescending` |
+
+## Records
+
+### Tenant
+
+An isolated customer or team. Every other record belongs to one.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `ten_`. |
+| `name` | string | no | Display name, unique on the server. |
+| `active` | boolean | no | Whether its users and credentials can sign in. |
+| `protected` | boolean | no | Whether it is protected from deletion. |
+| `allowViewerContent` | boolean | no | Whether viewers may read captured prompts, replies and tool output. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`TenantFilter`: `active`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`.
+
+### User
+
+A person who signs in with an email address and password.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `usr_`. |
+| `tenantId` | string | no | Tenant. |
+| `email` | string | no | Email address, stored in lower case. Unique within the tenant. |
+| `firstName` | string | yes | First name. |
+| `lastName` | string | yes | Last name. |
+| `role` | `Role` | no | Role. |
+| `active` | boolean | no | Whether the user can sign in. |
+| `protected` | boolean | no | Whether the user is protected from deletion. |
+| `lastLoginUtc` | time | yes | Last successful sign-in. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`UserFilter`: `role`, `active`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `email`, `firstName`, `lastName`.
+
+### Credential
+
+An access key and secret for automation. The secret is shown once, when it is created.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `crd_`. |
+| `tenantId` | string | no | Tenant. |
+| `userId` | string | no | Owning user. |
+| `name` | string | no | Display name. |
+| `accessKey` | string | no | Public part of the key. |
+| `secretLast4` | string | no | Last four characters of the secret. |
+| `role` | `Role` | no | Role, never above the owner's. |
+| `active` | boolean | no | Whether it can be used. |
+| `expiresUtc` | time | yes | When it stops working. Null means never. |
+| `lastUsedUtc` | time | yes | Last use, recorded at most once a minute. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`CredentialFilter`: `userId`, `role`, `active`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `accessKey`.
+
+### AuditEvent
+
+A security relevant event. Audit events outlive the accounts in them.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `aud_`. |
+| `tenantId` | string | yes | Tenant. Null for records of the server itself. |
+| `eventType` | string | no | Event, for example `loginSucceeded`, `loginFailed`, `accessDenied`, `payloadRead`, `settingsChanged`. |
+| `outcome` | string | no | `success`, `failure` or `denied`. |
+| `userId` | string | yes | Acting user. |
+| `credentialId` | string | yes | Acting credential. |
+| `principal` | string | yes | Email address or access key of the caller. |
+| `method` | string | yes | HTTP method. |
+| `path` | string | yes | Route template. |
+| `resourceType` | string | yes | Kind of record. |
+| `resourceId` | string | yes | Record. |
+| `reason` | string | yes | Explanation. |
+| `statusCode` | integer | yes | Response status. |
+| `sourceIp` | string | yes | Caller address. |
+| `requestId` | string | yes | Request id. |
+| `traceId` | string | yes | Trace id. |
+| `createdUtc` | time | no | When the record was created. |
+
+`AuditEventFilter`: `eventType`, `outcome`, `userId`, `resourceType`, `resourceId`. Sorts by `created`; default `createdDescending`. `search` covers `principal`, `reason`, `eventType`.
+
+### Secret
+
+An encrypted value, usually an endpoint key. The value is never returned.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `sec_`. |
+| `tenantId` | string | no | Tenant. |
+| `name` | string | no | Display name, unique within the tenant. |
+| `description` | string | yes | Description. |
+| `last4` | string | yes | Last four characters of the value, when it is at least 12 characters long. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`SecretFilter`: no extra filters. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`.
+
+### Subject
+
+A model endpoint, harness or command that can be evaluated.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `sub_`. |
+| `tenantId` | string | no | Tenant. |
+| `name` | string | no | Display name, unique within the tenant. |
+| `description` | string | yes | Description. |
+| `access` | `SubjectAccess` | no | How it is reached. |
+| `provider` | string | yes | `openai`, `anthropic` or `gemini`. For `api` access. |
+| `endpoint` | string | yes | Base URL. Null uses the provider's public endpoint. |
+| `model` | string | yes | Model name. |
+| `auth` | string | no | `default`, `bearer`, `header`, `query` or `none`." default="default |
+| `authHeader` | string | yes | Header name when `auth` is `header`. |
+| `secretId` | string | yes | Stored secret that holds the endpoint key. |
+| `keyReference` | string | yes | Key held by the runner, such as `env:OPENAI_API_KEY`. The server never sees the key. |
+| `headers` | map of string | no | Extra request headers that are not secret. |
+| `timeoutSeconds` | integer | no | Time allowed for one attempt. 1 to 3600. |
+| `enableTools` | boolean | no | Whether the endpoint accepts tool definitions. |
+| `harness` | string | yes | Harness name for `harness` access. |
+| `command` | string | yes | Name of a command defined on the runner, for `command` access. |
+| `runnerOnly` | boolean | no | Whether only a runner may call it. |
+| `inputPricePerMillionTokens` | number | yes | Price in US dollars per million input tokens. |
+| `outputPricePerMillionTokens` | number | yes | Price in US dollars per million output tokens. |
+| `labels` | map of string | no | Free labels. |
+| `active` | boolean | no | Whether it can be used in new runs. |
+| `lastTestUtc` | time | yes | Last connection test. |
+| `lastTestSucceeded` | boolean | yes | Result of the last connection test. |
+| `lastTestMessage` | string | yes | Message of the last connection test. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`SubjectFilter`: `access`, `provider`, `model`, `active`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`, `model`, `endpoint`.
+
+### Judge
+
+A subject used to grade rubric checks.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `jdg_`. |
+| `tenantId` | string | no | Tenant. |
+| `name` | string | no | Display name, unique within the tenant. |
+| `description` | string | yes | Description. |
+| `subjectId` | string | no | Subject that answers judge requests. |
+| `family` | string | yes | Model family. Null derives it from the model name. |
+| `kappa` | number | yes | Agreement with human labels, when it was measured. |
+| `maxTokens` | integer | no | Token limit of one judge reply. 16 to 100000. |
+| `maxRetries` | integer | no | Retries for a reply that cannot be read. 0 to 20. |
+| `active` | boolean | no | Whether it can be used in new runs. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`JudgeFilter`: `subjectId`, `active`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`.
+
+### Profile
+
+A stored run profile. Built-in profiles are visible to every tenant and cannot be changed.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `prf_`. |
+| `tenantId` | string | yes | Tenant. Null for built-in records. |
+| `builtIn` | boolean | no | Whether it ships with Waffle. |
+| `name` | string | no | Display name, unique within the tenant. |
+| `description` | string | yes | Description. |
+| `hash` | string | no | SHA-256 of the document. |
+| `document` | JSON | yes | The run profile document, schema version 1.0. Empty in lists. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`ProfileFilter`: `builtIn`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`.
+
+### Suite
+
+A set of case templates. Built-in suites are visible to every tenant and cannot be changed.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `sui_`. |
+| `tenantId` | string | yes | Tenant. Null for built-in records. |
+| `builtIn` | boolean | no | Whether it ships with Waffle. |
+| `name` | string | no | Display name, unique within the tenant. |
+| `description` | string | yes | Description. |
+| `hash` | string | no | SHA-256 over all files. |
+| `fileCount` | integer | no | Files. |
+| `sizeBytes` | integer | no | Total size. |
+| `suiteCount` | integer | no | Suite documents in it. |
+| `templateCount` | integer | no | Case templates in it. |
+| `dimensions` | string[] | no | Dimensions its templates belong to. |
+| `valid` | boolean | no | Whether validation passed. |
+| `errors` | string[] | no | Validation errors, at most 100. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`SuiteFilter`: `builtIn`, `valid`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`.
+
+### SuiteFile
+
+One file of a suite.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `sfl_`. |
+| `tenantId` | string | yes | Tenant. Null for built-in records. |
+| `suiteId` | string | no | Suite. |
+| `path` | string | no | Relative path with forward slashes. |
+| `hash` | string | no | SHA-256 of the content. |
+| `sizeBytes` | integer | no | Size. |
+| `content` | string | yes | Text content. Empty in lists. |
+| `createdUtc` | time | no | When the record was created. |
+
+`SuiteFileFilter`: no extra filters. Sorts by `created`, `name`; default `nameAscending`. `search` covers `path`.
+
+### Pack
+
+A task pack. The server stores packs and never runs their commands.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `pck_`. |
+| `tenantId` | string | no | Tenant. |
+| `name` | string | no | Display name, unique within the tenant. |
+| `description` | string | yes | Description. |
+| `version` | string | yes | Version from the pack. |
+| `language` | string | yes | Toolchain or language from the pack. |
+| `hash` | string | no | SHA-256 over all files. Runners approve packs by this hash. |
+| `fileCount` | integer | no | Files. |
+| `sizeBytes` | integer | no | Total size. |
+| `taskCount` | integer | no | Tasks. |
+| `valid` | boolean | no | Whether validation passed. |
+| `errors` | string[] | no | Validation errors, at most 100. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`PackFilter`: `language`, `valid`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`.
+
+### PackFile
+
+One file of a pack.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `pfl_`. |
+| `tenantId` | string | no | Tenant. |
+| `packId` | string | no | Pack. |
+| `path` | string | no | Relative path with forward slashes. |
+| `hash` | string | no | SHA-256 of the content. |
+| `sizeBytes` | integer | no | Size. |
+| `payloadId` | string | yes | Payload that holds the content. |
+| `createdUtc` | time | no | When the record was created. |
+
+`PackFileFilter`: no extra filters. Sorts by `created`, `name`; default `nameAscending`. `search` covers `path`.
+
+### Runner
+
+A computer that runs work for the server.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `rnr_`. |
+| `tenantId` | string | no | Tenant. |
+| `name` | string | no | Display name, unique within the tenant. |
+| `labels` | string[] | no | Labels used to choose a runner. |
+| `state` | `RunnerState` | no | Link state. |
+| `version` | string | yes | Waffle version. |
+| `platform` | string | yes | Operating system and architecture. |
+| `capabilities` | string[] | no | What its local policy allows, for example `api`, `harness:claude-code`. |
+| `maxRuns` | integer | no | Runs it accepts at the same time. 1 to 64. |
+| `activeRuns` | integer | no | Runs in progress. |
+| `connectedUtc` | time | yes | Start of the current link. |
+| `lastSeenUtc` | time | yes | Last heartbeat. |
+| `revokedUtc` | time | yes | When it was revoked. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RunnerFilter`: `state`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`.
+
+### RunnerEvent
+
+Something that happened to a runner.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `rne_`. |
+| `tenantId` | string | no | Tenant. |
+| `runnerId` | string | no | Runner. |
+| `eventType` | string | no | Event, for example `enrolled`, `connected`, `disconnected`, `revoked`. |
+| `message` | string | yes | Explanation. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RunnerEventFilter`: `eventType`. Sorts by `created`; default `createdDescending`.
+
+### RunnerEnrollment
+
+A one-time token that enrolls a runner.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `ren_`. |
+| `tenantId` | string | no | Tenant. |
+| `name` | string | no | Name the runner will get. |
+| `labels` | string[] | no | Labels the runner will get. |
+| `expiresUtc` | time | no | Expiry. |
+| `usedUtc` | time | yes | When it was used. |
+| `runnerId` | string | yes | Runner that used it. |
+| `createdUtc` | time | no | When the record was created. |
+
+### Run
+
+One evaluation, started here or imported.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `run_`. |
+| `tenantId` | string | no | Tenant. |
+| `name` | string | no | Display name. |
+| `state` | `RunState` | no | State. |
+| `source` | `RunSource` | no | Where its results came from. |
+| `executor` | string | no | Requested executor: `automatic`, `server` or `runner`." default="automatic |
+| `executorName` | string | yes | Executor that ran it. |
+| `runnerId` | string | yes | Runner that ran it or was asked for. |
+| `subjectId` | string | yes | Subject. |
+| `judgeId` | string | yes | Judge. |
+| `profileId` | string | yes | Profile. |
+| `parentRunId` | string | yes | Run it was cloned from or replays. |
+| `createdByUserId` | string | yes | User that started or imported it. |
+| `selection` | string[] | no | Dimensions, groups or templates asked for. |
+| `subjectName` | string | yes | Subject name when it started. |
+| `subjectAccess` | string | yes | How the subject was reached. |
+| `provider` | string | yes | Provider. |
+| `model` | string | yes | Model asked for. |
+| `servedModel` | string | yes | Model that answered, as reported. |
+| `endpointHost` | string | yes | Endpoint host. |
+| `harness` | string | yes | Harness. |
+| `judgeModel` | string | yes | Judge model. |
+| `configurationHash` | string | yes | Hash of every setting that affects results. |
+| `waffleVersion` | string | yes | Waffle version that produced the results. |
+| `reportRunId` | string | yes | Run id inside the report. |
+| `seed` | integer | yes | Seed of case generation. |
+| `trials` | integer | no | Trials for each case. |
+| `overallScore` | number | yes | Overall score, 0 to 1. |
+| `overallLow` | number | yes | Lower bound of the interval. |
+| `overallHigh` | number | yes | Upper bound of the interval. |
+| `dimensionCount` | integer | no | Dimensions. |
+| `caseCount` | integer | no | Cases. |
+| `trialCount` | integer | no | Trials planned or stored. |
+| `completedTrials` | integer | no | Trials finished. |
+| `errorCount` | integer | no | Trials that ended in an error. |
+| `notApplicableCount` | integer | no | Cases that did not apply. |
+| `checksTotal` | integer | no | Checks. |
+| `checksPassed` | integer | no | Checks passed. |
+| `inputTokens` | integer | no | Input tokens. |
+| `outputTokens` | integer | no | Output tokens. |
+| `requests` | integer | no | Requests. |
+| `retries` | integer | no | Retries. |
+| `judgeRequests` | integer | no | Judge requests. |
+| `tokensEstimated` | boolean | no | Whether some token counts are estimates. |
+| `estimatedCostUsd` | number | yes | Estimated cost in US dollars. |
+| `maxTokens` | integer | yes | Token limit for the run. |
+| `maxCostUsd` | number | yes | Cost limit for the run in US dollars. |
+| `maxRequests` | integer | yes | Request limit for the run. |
+| `telemetryLevel` | string | yes | `summary`, `standard` or `full`. |
+| `captureContent` | boolean | no | Whether prompts, replies and output are kept. |
+| `telemetryComplete` | boolean | no | False when telemetry was lost. |
+| `droppedRecords` | integer | no | Telemetry records lost. |
+| `complete` | boolean | no | Whether every planned trial ran. |
+| `incompleteReason` | string | yes | Why it is incomplete. |
+| `errorCode` | string | yes | Stable code when it failed. |
+| `errorMessage` | string | yes | Message when it failed. |
+| `warnings` | string[] | no | Warnings, at most 200. |
+| `strengths` | string[] | no | Strengths from the report. |
+| `weaknesses` | string[] | no | Weaknesses from the report. |
+| `suiteHashes` | map of string | no | Suite id to SHA-256. |
+| `labels` | map of string | no | Free labels. Filter with `labelName` and `labelValue`. |
+| `machine` | string | yes | Machine name from the report. |
+| `operatingSystem` | string | yes | Operating system. |
+| `processor` | string | yes | Processor. |
+| `runtime` | string | yes | Runtime. |
+| `commandLine` | string | yes | Command line that started it. |
+| `epoch` | integer | no | Execution attempt. Results from an older epoch are refused. |
+| `lastSequence` | integer | no | Last telemetry batch stored in this epoch. |
+| `pinned` | boolean | no | Whether its content is kept past retention. |
+| `contentExpiredUtc` | time | yes | When its captured content was deleted by retention. |
+| `queuedUtc` | time | yes | When it was queued. |
+| `startedUtc` | time | yes | When it started. |
+| `completedUtc` | time | yes | When it ended. |
+| `durationMs` | integer | yes | Duration in milliseconds. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RunFilter`: `state`, `source`, `runnerId`, `subjectId`, `parentRunId`, `provider`, `model`, `configurationHash`, `reportRunId`, `minOverallScore`, `maxOverallScore`, `complete`, `pinned`, `labelName`, `labelValue`. Sorts by `created`, `name`, `score`, `duration`, `tokens`, `cost`, `started`; default `createdDescending`. `search` covers `name`, `model`, `subjectName`.
+
+### RunSetting
+
+A resolved setting and where its value came from.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `rst_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `position` | integer | no | Order. |
+| `step` | string | no | `run`, `behavior`, `judging`, `performance` or `packs`. |
+| `scope` | string | yes | Scope the value applies to, such as `dimension safety`. |
+| `name` | string | no | Setting name. |
+| `value` | string | yes | Value as text. Null means not set. |
+| `origin` | string | no | Where the value came from, such as `default`, `profile` or `dimension safety`. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RunSettingFilter`: `step`, `name`. Sorts by `created`, `name`, `position`; default `positionAscending`. `search` covers `name`, `scope`.
+
+### RunPhase
+
+A phase of a run.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `rph_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `position` | integer | no | Order. |
+| `name` | string | no | `load`, `plan`, `generate`, `evaluate`, `judge`, `performance`, `packs` or `score`. |
+| `status` | string | no | `running`, `completed`, `failed` or `skipped`. |
+| `startedUtc` | time | yes | Start. |
+| `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
+| `durationMs` | number | yes | Duration. |
+| `queuedMs` | number | yes | Time spent waiting. |
+| `activeMs` | number | yes | Time spent working. |
+| `itemCount` | integer | no | Items to do. |
+| `completedCount` | integer | no | Items done. |
+| `limitReached` | string | yes | Limit that stopped it. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RunPhaseFilter`: no extra filters. Sorts by `created`, `position`; default `positionAscending`.
+
+### RunEvent
+
+Something worth noting during a run.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `evt_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `sequence` | integer | no | Rising number within the run. |
+| `kind` | string | no | `state`, `retry`, `limit`, `pause`, `warning`, `error`, `linkLost` or `resumed`. |
+| `severity` | string | no | `info`, `warning` or `error`. |
+| `code` | string | yes | Stable code for translation. |
+| `message` | string | yes | English message. |
+| `parameters` | map of string | no | Values for the translated message. |
+| `caseId` | string | yes | Case. |
+| `trialId` | string | yes | Trial. |
+| `offsetMs` | number | yes | Milliseconds from the start of the run. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RunEventFilter`: `kind`, `severity`. Sorts by `created`, `position`; default `positionAscending`. `search` covers `message`.
+
+### RunDimension
+
+Result of one dimension.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `rdm_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `position` | integer | no | Order in the report. |
+| `dimension` | string | no | Dimension id. |
+| `name` | string | no | Dimension name. |
+| `score` | number | yes | Score, 0 to 1. Null when nothing was graded. |
+| `low` | number | yes | Lower bound of the interval. |
+| `high` | number | yes | Upper bound of the interval. |
+| `cases` | integer | no | Graded cases. |
+| `trials` | integer | no | Graded trials. |
+| `checksTotal` | integer | no | Checks. |
+| `checksPassed` | integer | no | Checks passed. |
+| `checksDeterministic` | integer | no | Checks graded mechanically. |
+| `checksJudged` | integer | no | Checks graded by a judge. |
+| `checksNotGraded` | integer | no | Checks that could not be graded. |
+| `errors` | integer | no | Trials that ended in an error. |
+| `notApplicable` | integer | no | Cases that did not apply. |
+| `confidence` | string | no | `high`, `medium`, `low` or `insufficient`. |
+| `confidenceReasons` | string[] | no | Rules behind the confidence label. |
+| `trialAgreement` | number | yes | Share of cases whose trials agree. |
+| `paraphraseSpread` | number | yes | Spread of scores between paraphrases. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RunDimensionFilter`: `dimension`, `confidence`. Sorts by `created`, `position`, `name`, `score`; default `positionAscending`.
+
+### RunSubDimension
+
+Result of one sub-dimension.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `rsd_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `position` | integer | no | Order in the report. |
+| `dimension` | string | no | Dimension id. |
+| `subDimension` | string | no | Sub-dimension id. |
+| `score` | number | yes | Score, 0 to 1. Null when nothing was graded. |
+| `low` | number | yes | Lower bound of the interval. |
+| `high` | number | yes | Upper bound of the interval. |
+| `cases` | integer | no | Graded cases. |
+| `trials` | integer | no | Graded trials. |
+| `indicative` | boolean | no | Whether there are too few cases for a firm score. |
+| `trapScore` | number | yes | Score on trap cases. |
+| `controlScore` | number | yes | Score on control cases. |
+| `confidence` | string | no | `high`, `medium`, `low` or `insufficient`. |
+| `confidenceReasons` | string[] | no | Rules behind the confidence label. |
+| `metrics` | map of number | no | Extra measurements by name. |
+| `curve` | JSON | yes | Score by size or position, as in the report. |
+| `grid` | JSON | yes | Score by size and position, as in the report. |
+| `calibration` | JSON | yes | Calibration measurements, as in the report. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RunSubDimensionFilter`: `dimension`, `subDimension`. Sorts by `created`, `position`, `score`; default `positionAscending`.
+
+### RunCase
+
+One generated case and its result.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `cas_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `position` | integer | no | Order in the report. |
+| `caseKey` | string | no | Case id inside the run, stable across runs with the same seed. |
+| `template` | string | no | Template id. |
+| `dimension` | string | no | Dimension id. |
+| `subDimension` | string | no | Sub-dimension id. |
+| `kind` | string | no | `trap`, `control` or `standard`. |
+| `variant` | integer | no | Variant number. |
+| `paraphraseIndex` | integer | no | Paraphrase used. |
+| `parameters` | map of string | no | Generated parameters. |
+| `status` | string | no | Status from the report. |
+| `reason` | string | yes | Why it was not graded. |
+| `score` | number | yes | Score, 0 to 1. |
+| `passAll` | boolean | no | Whether every trial passed. |
+| `passAny` | boolean | no | Whether any trial passed. |
+| `trialCount` | integer | no | Trials. |
+| `errorCount` | integer | no | Trials that ended in an error. |
+| `durationMs` | integer | no | Total time of its trials. |
+| `inputTokens` | integer | no | Input tokens. |
+| `outputTokens` | integer | no | Output tokens. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RunCaseFilter`: `caseKey`, `template`, `dimension`, `subDimension`, `kind`, `status`, `minScore`, `maxScore`, `passAll`. Sorts by `created`, `position`, `score`, `duration`, `tokens`, `name`; default `positionAscending`. `search` covers `caseKey`, `template`.
+
+### Trial
+
+One attempt at a case.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `trl_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `position` | integer | no | Order in the report. |
+| `caseId` | string | no | Case record. |
+| `caseKey` | string | no | Case id inside the run. |
+| `template` | string | no | Template id. |
+| `dimension` | string | no | Dimension id. |
+| `subDimension` | string | no | Sub-dimension id. |
+| `trial` | integer | no | Trial number, from 1. |
+| `status` | string | no | `graded`, `error`, `notApplicable` or `notRun`. |
+| `score` | number | no | Score, 0 to 1. |
+| `startedUtc` | time | yes | Start. |
+| `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
+| `durationMs` | integer | no | Duration. |
+| `queueMs` | number | yes | Time waiting to start. |
+| `modelMs` | number | yes | Time waiting for the model. |
+| `toolMs` | number | yes | Time in tools. |
+| `gradingMs` | number | yes | Time grading. |
+| `inputTokens` | integer | no | Input tokens. |
+| `outputTokens` | integer | no | Output tokens. |
+| `cachedInputTokens` | integer | yes | Input tokens read from a cache. |
+| `cacheWriteTokens` | integer | yes | Input tokens written to a cache. |
+| `reasoningTokens` | integer | yes | Reasoning tokens. |
+| `requests` | integer | no | Requests. |
+| `retries` | integer | no | Retries. |
+| `error` | string | yes | Error message. |
+| `errorClass` | string | yes | Kind of error. |
+| `stopReason` | string | yes | Why the trial ended. |
+| `checksTotal` | integer | no | Checks. |
+| `checksPassed` | integer | no | Checks passed. |
+| `hasTranscript` | boolean | no | Whether its conversation was kept. |
+| `createdUtc` | time | no | When the record was created. |
+
+`TrialFilter`: `caseId`, `caseKey`, `template`, `dimension`, `subDimension`, `status`, `minScore`, `maxScore`, `errorClass`, `hasTranscript`. Sorts by `created`, `position`, `score`, `duration`, `tokens`; default `positionAscending`. `search` covers `caseKey`, `template`, `error`.
+
+### Check
+
+One graded check of a trial.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `chk_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `position` | integer | no | Order in the report. |
+| `trialId` | string | no | Trial. |
+| `caseId` | string | no | Case record. |
+| `template` | string | no | Template id. |
+| `dimension` | string | no | Dimension id. |
+| `subDimension` | string | no | Sub-dimension id. |
+| `checkKey` | string | no | Check id. |
+| `status` | string | no | `passed`, `failed` or `notGraded`. |
+| `grader` | string | no | Grader that decided it. |
+| `judged` | boolean | no | Whether a judge decided it. |
+| `required` | boolean | no | Whether it is required to pass. |
+| `groupName` | string | yes | Group it is scored in. |
+| `confidence` | number | yes | Confidence stated by the subject. |
+| `answered` | boolean | yes | Whether the subject answered. |
+| `evidence` | string | yes | Why it passed or failed. Withheld from callers who may not read content. |
+| `expected` | string | yes | Expected value. Withheld from callers who may not read content. |
+| `observed` | string | yes | Observed value. Withheld from callers who may not read content. |
+| `durationMs` | number | yes | Grading time. |
+| `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
+| `createdUtc` | time | no | When the record was created. |
+
+`CheckFilter`: `trialId`, `caseId`, `template`, `dimension`, `checkKey`, `status`, `grader`, `judged`. Sorts by `created`, `position`; default `positionAscending`. `search` covers `checkKey`, `evidence`.
+
+### JudgeVote
+
+One verdict of a judge.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `jvt_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `trialId` | string | no | Trial. |
+| `checkId` | string | yes | Check it was asked about. |
+| `voteNumber` | integer | no | Vote number, from 1. |
+| `judgeModel` | string | yes | Judge model. |
+| `passed` | boolean | yes | Verdict. |
+| `confidence` | number | yes | Confidence of the judge. |
+| `evidence` | string | yes | Reason given. Withheld from callers who may not read content. |
+| `requestId` | string | yes | Model request that carried it. |
+| `promptPayloadId` | string | yes | Prompt. |
+| `replyPayloadId` | string | yes | Raw reply. |
+| `attempts` | integer | no | Attempts needed. |
+| `parseFailures` | integer | no | Replies that could not be read. |
+| `agreement` | number | yes | Share of votes that agree with the result. |
+| `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
+| `createdUtc` | time | no | When the record was created. |
+
+`JudgeVoteFilter`: `trialId`, `checkId`, `judgeModel`, `passed`. Sorts by `created`; default `createdDescending`.
+
+### TaskResult
+
+Result of a pack task.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `tsk_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `packId` | string | yes | Stored pack. |
+| `packName` | string | no | Pack. |
+| `packHash` | string | yes | Pack content hash. |
+| `task` | string | no | Task id. |
+| `trial` | integer | no | Trial number, from 1. |
+| `outcome` | string | no | `passed`, `failed`, `couldNotRun` or `notGraded`. |
+| `score` | number | yes | Score, 0 to 1. |
+| `reason` | string | yes | Explanation. |
+| `durationMs` | number | yes | Duration. |
+| `trialId` | string | yes | Trial that holds its trace. |
+| `createdUtc` | time | no | When the record was created. |
+
+`TaskResultFilter`: `packName`, `task`, `outcome`. Sorts by `created`, `name`, `score`; default `createdDescending`. `search` covers `task`.
+
+### PerformanceSample
+
+One timed request.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `psm_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `position` | integer | no | Order. |
+| `probe` | string | no | `latency`, `throughput`, `inputScaling`, `concurrency` or `contextWindow`. |
+| `workload` | string | yes | Workload. |
+| `warmup` | boolean | no | Whether it is a warm-up, left out of the statistics. |
+| `concurrency` | integer | no | Requests at the same time. |
+| `targetInputTokens` | integer | yes | Input size asked for. |
+| `inputTokens` | integer | yes | Input tokens. |
+| `outputTokens` | integer | yes | Output tokens. |
+| `tokensSource` | string | yes | `reported` or `estimated`. |
+| `headersMs` | number | yes | Time to response headers. |
+| `firstByteMs` | number | yes | Time to first byte. |
+| `firstOutputMs` | number | yes | Time to first output. |
+| `lastOutputMs` | number | yes | Time to last output. |
+| `totalMs` | number | yes | Total time. |
+| `outputTokensPerSecond` | number | yes | Output rate after first output. |
+| `endToEndTokensPerSecond` | number | yes | Output rate over the whole request. |
+| `status` | string | no | `succeeded` or `failed`. |
+| `error` | string | yes | Error message. |
+| `missing` | map of string | no | Reasons for missing fields. |
+| `createdUtc` | time | no | When the record was created. |
+
+`PerformanceSampleFilter`: `probe`, `workload`, `warmup`, `status`. Sorts by `created`, `position`, `duration`; default `positionAscending`.
+
+### PerformanceSummary
+
+Statistics of one measurement.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `psu_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `position` | integer | no | Order. |
+| `probe` | string | no | Probe. |
+| `workload` | string | yes | Workload. |
+| `metric` | string | no | Measurement. |
+| `unit` | string | yes | Unit. |
+| `concurrency` | integer | no | Requests at the same time. |
+| `sampleCount` | integer | no | Samples, without warm-up. |
+| `failureCount` | integer | no | Failed samples. |
+| `minimum` | number | yes | Minimum. |
+| `median` | number | yes | Median. |
+| `mean` | number | yes | Mean. |
+| `maximum` | number | yes | Maximum. |
+| `standardDeviation` | number | yes | Standard deviation. |
+| `p95` | number | yes | 95th percentile. Null below 20 samples. |
+| `p99` | number | yes | 99th percentile. Null below 100 samples. |
+| `createdUtc` | time | no | When the record was created. |
+
+`PerformanceSummaryFilter`: `probe`, `workload`, `metric`. Sorts by `created`, `position`; default `positionAscending`.
+
+### TrialSession
+
+A conversation within a trial.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `tss_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `trialId` | string | no | Trial. |
+| `sessionIndex` | integer | no | Order within the trial, from 0. |
+| `messageCount` | integer | no | Messages. |
+| `turnCount` | integer | no | Turns. |
+| `toolCallCount` | integer | no | Tool calls. |
+| `malformedCalls` | integer | no | Tool calls that could not be read. |
+| `iterationLimitReached` | boolean | no | Whether the tool loop hit its limit. |
+| `transcriptPayloadId` | string | yes | Conversation as JSON. |
+| `createdUtc` | time | no | When the record was created. |
+
+`TrialSessionFilter`: `trialId`. Sorts by `created`, `position`; default `positionAscending`.
+
+### Turn
+
+One user turn and the reply to it.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `trn_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `trialId` | string | no | Trial. |
+| `sessionId` | string | no | Session. |
+| `turnIndex` | integer | no | Order within the session, from 0. |
+| `inputChars` | integer | no | Characters of the message. |
+| `outputChars` | integer | no | Characters of the reply. |
+| `toolSteps` | integer | no | Tool steps. |
+| `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
+| `durationMs` | number | yes | Duration. |
+| `modelMs` | number | yes | Time waiting for the model. |
+| `toolMs` | number | yes | Time in tools. |
+| `iterationLimitReached` | boolean | no | Whether the tool loop hit its limit. |
+| `inputPayloadId` | string | yes | Message. |
+| `outputPayloadId` | string | yes | Reply. |
+| `createdUtc` | time | no | When the record was created. |
+
+`TurnFilter`: `trialId`, `sessionId`. Sorts by `created`, `position`; default `positionAscending`.
+
+### ModelRequest
+
+One logical request to a model, including its retries.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `mrq_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `trialId` | string | yes | Trial. |
+| `turnId` | string | yes | Turn. |
+| `checkId` | string | yes | Check, for a judge request. |
+| `purpose` | string | no | `subject`, `judge`, `performance` or `workspace`. |
+| `provider` | string | yes | Provider. |
+| `requestedModel` | string | yes | Model asked for. |
+| `servedModel` | string | yes | Model that answered. |
+| `endpointHost` | string | yes | Endpoint host. |
+| `streamingMode` | string | yes | `auto`, `on` or `off`. |
+| `streamed` | boolean | yes | Whether the reply was streamed. |
+| `messageCount` | integer | no | Messages sent. |
+| `toolDefinitionCount` | integer | no | Tool definitions sent. |
+| `toolDefinitionBytes` | integer | no | Size of the tool definitions. |
+| `estimatedInputTokens` | integer | yes | Estimated input tokens. |
+| `sampling` | map of string | no | Sampling settings sent. |
+| `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
+| `durationMs` | number | yes | Duration with retries. |
+| `attempts` | integer | no | Attempts. |
+| `status` | string | no | `succeeded` or `failed`. |
+| `finishReason` | string | yes | Why the model stopped. |
+| `inputTokens` | integer | yes | Input tokens. |
+| `outputTokens` | integer | yes | Output tokens. |
+| `cachedInputTokens` | integer | yes | Input tokens read from a cache. |
+| `cacheWriteTokens` | integer | yes | Input tokens written to a cache. |
+| `reasoningTokens` | integer | yes | Reasoning tokens. |
+| `tokensSource` | string | yes | `reported` or `estimated`. |
+| `costUsd` | number | yes | Cost in US dollars. |
+| `errorClass` | string | yes | Kind of error. |
+| `requestPayloadId` | string | yes | Request body. |
+| `responsePayloadId` | string | yes | Response body. |
+| `missing` | map of string | no | Reasons for missing fields. |
+| `createdUtc` | time | no | When the record was created. |
+
+`ModelRequestFilter`: `trialId`, `purpose`, `provider`, `requestedModel`, `endpointHost`, `status`, `finishReason`, `errorClass`. Sorts by `created`, `position`, `duration`, `tokens`, `cost`; default `positionAscending`.
+
+### RequestAttempt
+
+One HTTP attempt of a model request.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `att_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `requestId` | string | no | Model request. |
+| `trialId` | string | yes | Trial. |
+| `number` | integer | no | Attempt number, from 1. |
+| `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
+| `limiterWaitMs` | number | yes | Time waiting for a concurrency slot. |
+| `rateLimitWaitMs` | number | yes | Time waiting for the rate limit. |
+| `connectionOpened` | boolean | yes | Whether a new connection was opened. |
+| `dnsMs` | number | yes | Name lookup. |
+| `connectMs` | number | yes | TCP connection. |
+| `tlsMs` | number | yes | TLS handshake. |
+| `headersMs` | number | yes | Time to response headers. |
+| `firstByteMs` | number | yes | Time to first byte. |
+| `firstReasoningMs` | number | yes | Time to first reasoning. |
+| `firstTextMs` | number | yes | Time to first text. |
+| `firstToolCallMs` | number | yes | Time to first tool call. |
+| `firstOutputMs` | number | yes | Time to first output. |
+| `lastOutputMs` | number | yes | Time to last output. |
+| `totalMs` | number | yes | Total time. |
+| `gapMedianMs` | number | yes | Median gap between outputs. |
+| `gapP95Ms` | number | yes | 95th percentile gap between outputs. |
+| `gapMaxMs` | number | yes | Longest gap between outputs. |
+| `outputParts` | integer | yes | Streamed parts. |
+| `requestBytes` | integer | yes | Bytes sent. |
+| `responseBytes` | integer | yes | Bytes received. |
+| `httpVersion` | string | yes | HTTP version. |
+| `statusCode` | integer | yes | HTTP status. |
+| `responseHeaders` | map of string | no | Allowed response headers. |
+| `providerRequestId` | string | yes | Provider request id. |
+| `errorClass` | string | yes | Kind of error. |
+| `error` | string | yes | Error message. |
+| `retryDecision` | string | yes | `retried`, `gaveUp` or `notRetryable`. |
+| `retryDelayMs` | number | yes | Delay before the next attempt. |
+| `finishReason` | string | yes | Why the model stopped. |
+| `requestPayloadId` | string | yes | Request body. |
+| `responsePayloadId` | string | yes | Response body. |
+| `missing` | map of string | no | Reasons for missing fields. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RequestAttemptFilter`: `requestId`, `trialId`, `statusCode`, `errorClass`. Sorts by `created`, `position`, `duration`; default `positionAscending`.
+
+### ToolCallRecord
+
+One tool call.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `tcl_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `trialId` | string | no | Trial. |
+| `sessionId` | string | yes | Session. |
+| `turnIndex` | integer | no | Turn within the session, from 0. |
+| `step` | integer | no | Step within the turn. |
+| `position` | integer | no | Order within the trial. |
+| `name` | string | no | Tool. |
+| `argumentsPreview` | string | yes | First 500 characters of the arguments. Withheld from callers who may not read content. |
+| `resultPreview` | string | yes | First 500 characters of the result. Withheld from callers who may not read content. |
+| `argumentsPayloadId` | string | yes | Arguments. |
+| `resultPayloadId` | string | yes | Result. |
+| `resultBytes` | integer | no | Size of the result. |
+| `isError` | boolean | no | Whether it failed. |
+| `malformed` | boolean | no | Whether its arguments could not be read. |
+| `exitCode` | integer | yes | Exit code. |
+| `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
+| `durationMs` | number | yes | Duration. |
+| `repeatedCount` | integer | no | Earlier identical calls in the trial. |
+| `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
+| `createdUtc` | time | no | When the record was created. |
+
+`ToolCallRecordFilter`: `trialId`, `name`, `isError`, `malformed`. Sorts by `created`, `position`, `duration`, `name`; default `positionAscending`. `search` covers `name`.
+
+### WorkspaceCommand
+
+One command run in a workspace.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `wcm_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `trialId` | string | yes | Trial. |
+| `position` | integer | no | Order within the trial. |
+| `executable` | string | no | Executable. |
+| `arguments` | string[] | no | Arguments. Withheld from callers who may not read content. |
+| `workingDirectory` | string | yes | Relative working directory. |
+| `environmentNames` | string[] | no | Names of environment variables that were set. |
+| `exitCode` | integer | yes | Exit code. |
+| `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
+| `durationMs` | number | yes | Duration. |
+| `cpuMs` | number | yes | Processor time. |
+| `peakMemoryBytes` | integer | yes | Peak memory. |
+| `timedOut` | boolean | no | Whether it was stopped by its time limit. |
+| `truncated` | boolean | no | Whether its output was cut. |
+| `stdoutBytes` | integer | no | Size of standard output. |
+| `stderrBytes` | integer | no | Size of standard error. |
+| `stdoutPayloadId` | string | yes | Standard output. |
+| `stderrPayloadId` | string | yes | Standard error. |
+| `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
+| `createdUtc` | time | no | When the record was created. |
+
+`WorkspaceCommandFilter`: `trialId`, `executable`, `timedOut`. Sorts by `created`, `position`, `duration`; default `positionAscending`. `search` covers `executable`.
+
+### FileChange
+
+One file changed in a workspace.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `fch_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `trialId` | string | no | Trial. |
+| `sessionId` | string | yes | Session. |
+| `position` | integer | no | Order within the trial. |
+| `path` | string | no | Relative path. |
+| `operation` | string | no | `created`, `modified` or `deleted`. |
+| `sizeBefore` | integer | yes | Size before. |
+| `sizeAfter` | integer | yes | Size after. |
+| `hashBefore` | string | yes | SHA-256 before. |
+| `hashAfter` | string | yes | SHA-256 after. |
+| `linesBefore` | integer | yes | Lines before. |
+| `linesAfter` | integer | yes | Lines after. |
+| `byteOrderMark` | boolean | yes | Whether it starts with a byte order mark. |
+| `lineEndings` | string | yes | `lf`, `crlf`, `mixed` or `none`. |
+| `beforePayloadId` | string | yes | Content before. |
+| `afterPayloadId` | string | yes | Content after. |
+| `createdUtc` | time | no | When the record was created. |
+
+`FileChangeFilter`: `trialId`, `operation`. Sorts by `created`, `position`, `name`; default `positionAscending`. `search` covers `path`.
+
+### HarnessEvent
+
+One event reported by a harness.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `hev_`. |
+| `tenantId` | string | no | Tenant. |
+| `runId` | string | no | Run. |
+| `trialId` | string | no | Trial. |
+| `sequence` | integer | no | Order within the trial. |
+| `eventType` | string | no | Event type. |
+| `offsetMs` | number | yes | Milliseconds from the start of the trial. |
+| `payloadId` | string | yes | Event as received. |
+| `createdUtc` | time | no | When the record was created. |
+
+`HarnessEventFilter`: `trialId`, `eventType`. Sorts by `created`, `position`; default `positionAscending`.
+
+### Payload
+
+Captured content, stored compressed on disk under its hash.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `pay_`. |
+| `tenantId` | string | no | Tenant. |
+| `hash` | string | no | SHA-256 of the content. |
+| `sizeBytes` | integer | no | Size. |
+| `storedBytes` | integer | no | Size on disk. |
+| `contentType` | string | no | Media type. |
+| `sensitivity` | string | no | `content`, `report` or `export`. |
+| `expiredUtc` | time | yes | When retention deleted the content. The hash and size remain. |
+| `createdUtc` | time | no | When the record was created. |
+
+### Baseline
+
+A run that others are compared with.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `bas_`. |
+| `tenantId` | string | no | Tenant. |
+| `name` | string | no | Display name, unique within the tenant. |
+| `description` | string | yes | Description. |
+| `runId` | string | no | Run. |
+| `subjectId` | string | yes | Subject of the run. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`BaselineFilter`: `runId`, `subjectId`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`.
+
+### Comparison
+
+A stored comparison of two runs.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `cmp_`. |
+| `tenantId` | string | no | Tenant. |
+| `name` | string | no | Display name. |
+| `baselineRunId` | string | no | Run compared with. |
+| `candidateRunId` | string | no | Run under test. |
+| `baselineId` | string | yes | Baseline it was made from. |
+| `tolerance` | number | no | Largest drop that is not a regression. |
+| `regression` | boolean | no | Whether a dimension regressed. |
+| `result` | string | no | Result from the report. |
+| `warnings` | string[] | no | Warnings, such as settings that differ. |
+| `report` | JSON | yes | Comparison report. Empty in lists. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`ComparisonFilter`: `baselineRunId`, `candidateRunId`, `regression`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`.
+
+### Job
+
+Background work.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `job_`. |
+| `tenantId` | string | yes | Tenant. Null for records of the server itself. |
+| `kind` | string | no | `import`, `export` or `retention`. |
+| `state` | `JobState` | no | State. |
+| `progressDone` | integer | no | Units done. |
+| `progressTotal` | integer | yes | Units in total. |
+| `attempts` | integer | no | Attempts so far. |
+| `maxAttempts` | integer | no | Attempts allowed. 1 to 100. |
+| `cancelRequested` | boolean | no | Whether cancellation was asked for. |
+| `runId` | string | yes | Run it produced or works on. |
+| `fileName` | string | yes | Download name of the file it produced. |
+| `errorCode` | string | yes | Stable code when it failed. |
+| `errorMessage` | string | yes | Message when it failed. |
+| `createdByUserId` | string | yes | User that asked for it. |
+| `startedUtc` | time | yes | Start. |
+| `completedUtc` | time | yes | End. |
+| `updatedUtc` | time | no | Last change. |
+| `createdUtc` | time | no | When the record was created. |
+
+`JobFilter`: `kind`, `state`, `runId`. Sorts by `created`; default `createdDescending`.
+
+### RequestHistoryEntry
+
+One HTTP request to this server. Secrets are redacted.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id, prefix `rqh_`. |
+| `tenantId` | string | yes | Tenant. Null for records of the server itself. |
+| `userId` | string | yes | Caller. |
+| `credentialId` | string | yes | Credential used. |
+| `principal` | string | yes | Email address or access key of the caller. |
+| `method` | string | no | HTTP method. |
+| `path` | string | no | Route template. |
+| `url` | string | no | Path and query as received. |
+| `statusCode` | integer | no | Response status. |
+| `durationMs` | number | no | Duration. |
+| `sourceIp` | string | yes | Caller address. |
+| `requestId` | string | yes | Request id. |
+| `traceId` | string | yes | Trace id. |
+| `requestHeaders` | map of string | no | Request headers. Empty in lists. |
+| `requestBody` | string | yes | Request body, possibly cut. Empty in lists. |
+| `requestBodyBytes` | integer | no | Size of the request body. |
+| `requestBodyTruncated` | boolean | no | Whether the request body was cut. |
+| `responseHeaders` | map of string | no | Response headers. Empty in lists. |
+| `responseBody` | string | yes | Response body, possibly cut. Empty in lists. |
+| `responseBodyBytes` | integer | no | Size of the response body. |
+| `responseBodyTruncated` | boolean | no | Whether the response body was cut. |
+| `completedUtc` | time | yes | When the response was sent. |
+| `createdUtc` | time | no | When the record was created. |
+
+`RequestHistoryEntryFilter`: `userId`, `method`, `statusCode`, `requestId`, `traceId`, `minStatusCode`, `maxStatusCode`. Sorts by `created`, `duration`; default `createdDescending`. `search` covers `path`, `url`.
+
+## Requests and responses
+
+### LoginRequest
+
+Sign-in request.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `email` | string | yes | Email address. Required. At most 256 characters. |
+| `password` | string | yes | Password. Required. At most 1024 characters. |
+| `tenantId` | string | yes | Tenant. Needed only when the same email address and password exist in several tenants. At most 64 characters. |
+
+### LoginResponse
+
+A new session.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `token` | string | no | Session token. Send it as `Authorization: Bearer <token>`. |
+| `expiresUtc` | time | no | Expiry. |
+| `user` | `User` | no | User. |
+| `tenant` | `Tenant` | no | Tenant. |
+
+### IdentityResponse
+
+The caller.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `user` | `User` | no | User. |
+| `tenant` | `Tenant` | no | Tenant. |
+| `role` | `Role` | no | Effective role. A credential may have a lower role than its owner. |
+| `credentialId` | string | yes | Credential used, or null for a session. |
+| `sessionId` | string | yes | Session used, or null for a credential. |
+| `expiresUtc` | time | yes | When the session or credential expires. |
+| `canReadContent` | boolean | no | Whether the caller may read captured content. |
+
+### PasswordChangeRequest
+
+Password change of the caller.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `currentPassword` | string | yes | Current password. Required. At most 1024 characters. |
+| `newPassword` | string | yes | New password, 8 to 1024 characters. Required. At most 1024 characters. |
+
+### TenantRequest
+
+Tenant to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. Required to create. At most 128 characters. |
+| `active` | boolean | yes | Whether its users can sign in. |
+| `allowViewerContent` | boolean | yes | Whether viewers may read captured content. |
+
+### UserRequest
+
+User to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `email` | string | yes | Email address. Required to create. At most 256 characters. |
+| `password` | string | yes | Password, 8 to 1024 characters. Required to create. At most 1024 characters. |
+| `firstName` | string | yes | First name. At most 128 characters. |
+| `lastName` | string | yes | Last name. At most 128 characters. |
+| `role` | `Role` | yes | Role, never above the caller's. Default `viewer`. |
+| `active` | boolean | yes | Whether the user can sign in. |
+
+### CredentialRequest
+
+Credential to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `userId` | string | yes | Owning user. Default: the caller. Ignored in an update. At most 64 characters. |
+| `name` | string | yes | Display name. Required to create. At most 128 characters. |
+| `role` | `Role` | yes | Role, never above the owner's. Default `viewer`. |
+| `active` | boolean | yes | Whether it can be used. |
+| `expiresUtc` | time | yes | When it stops working. Must be in the future. |
+
+### CredentialCreatedResponse
+
+A new credential with its secret, which is shown only here.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `credential` | `Credential` | no | Credential. |
+| `secretKey` | string | no | Secret. Send it as `x-secret-key` beside `x-access-key`, or as `Authorization: Bearer <accessKey>:<secretKey>`. |
+
+### SecretRequest
+
+Secret to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. Required to create. At most 128 characters. |
+| `description` | string | yes | Description. At most 1024 characters. |
+| `value` | string | yes | Value. Required to create. Omit it in an update to keep the stored value. At most 65536 characters. |
+
+### SubjectRequest
+
+Subject to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. Required to create. At most 128 characters. |
+| `description` | string | yes | Description. At most 1024 characters. |
+| `access` | `SubjectAccess` | yes | How it is reached. Default `api`. |
+| `provider` | string | yes | `openai`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. |
+| `endpoint` | string | yes | Base URL, http or https. Link-local and metadata addresses are refused. At most 2048 characters. |
+| `model` | string | yes | Model name. Required for `api` access. At most 256 characters. |
+| `auth` | string | yes | `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. |
+| `authHeader` | string | yes | Header name when `auth` is `header`. At most 128 characters. |
+| `secretId` | string | yes | Stored secret of the same tenant. An empty string removes it. At most 64 characters. |
+| `keyReference` | string | yes | Key held by the runner, such as `env:NAME`. Needs `runnerOnly`. At most 256 characters. |
+| `headers` | map of string | yes | Extra headers, at most 32. Headers that carry keys are refused; use a secret. |
+| `timeoutSeconds` | integer | yes | Time allowed for one attempt. 1 to 3600. |
+| `enableTools` | boolean | yes | Whether the endpoint accepts tool definitions. |
+| `harness` | string | yes | Harness name. Required for `harness` access. At most 64 characters. |
+| `command` | string | yes | Command name. Required for `command` access. At most 128 characters. |
+| `runnerOnly` | boolean | yes | Whether only a runner may call it. Always true for `harness` and `command`. |
+| `inputPricePerMillionTokens` | number | yes | Price in US dollars. 0 to 1000000. |
+| `outputPricePerMillionTokens` | number | yes | Price in US dollars. 0 to 1000000. |
+| `labels` | map of string | yes | Free labels, at most 32. |
+| `active` | boolean | yes | Whether it can be used in new runs. |
+
+### SubjectTestResponse
+
+Result of a connection test.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `succeeded` | boolean | no | Whether the subject answered. |
+| `message` | string | no | What happened. |
+| `errorCode` | string | yes | Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid` or `runnerRequired`. |
+| `servedModel` | string | yes | Model that answered. |
+| `reply` | string | yes | First 200 characters of the reply. |
+| `durationMs` | number | no | Duration. |
+| `warnings` | string[] | no | Warnings, such as an address that points to the server itself. |
+
+### ModelInfo
+
+A model offered by an endpoint.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Model name. |
+
+### JudgeRequestBody
+
+Judge to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. Required to create. At most 128 characters. |
+| `description` | string | yes | Description. At most 1024 characters. |
+| `subjectId` | string | yes | Subject of the same tenant with `api` access. Required to create. At most 64 characters. |
+| `family` | string | yes | Model family. At most 64 characters. |
+| `kappa` | number | yes | Agreement with human labels. |
+| `maxTokens` | integer | yes | Token limit of one reply. 16 to 100000. |
+| `maxRetries` | integer | yes | Retries for a reply that cannot be read. 0 to 20. |
+| `active` | boolean | yes | Whether it can be used in new runs. |
+
+### DimensionInfo
+
+A dimension Waffle measures.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Dimension id. |
+| `name` | string | no | Name. |
+| `description` | string | no | What it measures. |
+| `calibrationScored` | boolean | no | Whether it is scored from stated confidence. |
+| `groups` | string[] | no | Selection groups that contain it. |
+| `templateCount` | integer | no | Built-in templates. |
+
+### TemplateInfo
+
+A case template.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Template id. |
+| `dimension` | string | no | Dimension id. |
+| `subDimension` | string | no | Sub-dimension id. |
+| `kind` | string | no | `trap`, `control` or `standard`. |
+| `suite` | string | no | Suite id. |
+| `suiteVersion` | integer | no | Suite version. |
+| `source` | string | no | Where it was loaded from. |
+| `description` | string | yes | Description. |
+| `requires` | string[] | no | Capabilities the subject needs. |
+| `generator` | string | yes | Generator, for generated cases. |
+| `graders` | string[] | no | Graders. |
+
+### TemplatePreviewRequest
+
+Cases to preview.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `seed` | integer | yes | Seed. Default 1. |
+| `variants` | integer | yes | Variants to generate. 1 to 20. |
+| `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
+
+### TemplatePreviewResponse
+
+Generated cases of a template.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `templateId` | string | no | Template id. |
+| `seed` | integer | yes | Seed used. |
+| `cases` | `TemplatePreviewCase[]` | no | Cases, at most 20. |
+
+### TemplatePreviewCase
+
+One generated case.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `caseId` | string | no | Case id. |
+| `variant` | integer | no | Variant. |
+| `system` | string | yes | System prompt. |
+| `prompts` | string[] | no | User messages in order. |
+| `parameters` | map of string | no | Generated parameters. |
+| `reference` | string | yes | Reference reply. |
+
+### GraderInfo
+
+A grader.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Grader id. |
+| `kind` | string | no | `mechanical` or `judged`. |
+
+### TelemetryField
+
+A recorded field.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | no | Field name as returned by this API. |
+| `recordKind` | string | no | Kind of record. |
+| `type` | string | no | `text`, `integer`, `number`, `boolean`, `time`, `list`, `map` or `json`. |
+| `unit` | string | yes | Unit. |
+| `description` | string | no | Description. |
+| `sensitivity` | string | no | `content` when it may hold private text, otherwise `none`. |
+
+### ProfileRequest
+
+Profile to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. Default: the name in the document. At most 128 characters. |
+| `description` | string | yes | Description. At most 1024 characters. |
+| `document` | JSON | yes | Run profile document, schema version 1.0. Required to create. |
+
+### ProfileResolveRequest
+
+Settings to resolve.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `profileId` | string | yes | Stored profile. At most 64 characters. |
+| `document` | JSON | yes | Run profile document, instead of `profileId`. |
+| `settings` | JSON | yes | Explicit run settings that replace the profile's run-level values. |
+| `dimension` | string | yes | Dimension to resolve for. At most 128 characters. |
+| `subDimension` | string | yes | Sub-dimension to resolve for. At most 128 characters. |
+| `template` | string | yes | Template to resolve for. At most 256 characters. |
+
+### ResolvedSetting
+
+A setting with its value and origin.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `step` | string | no | `behavior`, `judging`, `performance` or `packs`. |
+| `scope` | string | yes | Scope it was resolved for. Null means the whole step. |
+| `name` | string | no | Setting name. |
+| `group` | string | no | Group. |
+| `value` | string | yes | Value as text. Null means not set. |
+| `origin` | string | no | Where the value came from. |
+| `unit` | string | yes | Unit. |
+| `affectsResults` | boolean | no | Whether it can change scores. |
+
+### ProfileResolveResponse
+
+Resolved settings.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `settings` | `ResolvedSetting[]` | no | Settings of every step, at most 1,000. |
+
+### ValidationResponse
+
+Result of a validation.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `valid` | boolean | no | Whether it is valid. |
+| `errors` | string[] | no | Errors, at most 100. |
+| `warnings` | string[] | no | Warnings, at most 100. |
+| `itemCount` | integer | no | Templates, tasks or settings found. |
+
+### UploadFile
+
+A file in an upload.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `path` | string | yes | Relative path with forward slashes. Required. At most 512 characters. |
+| `content` | string | yes | Text content, or base64 when `encoding` is `base64`. Required. |
+| `encoding` | string | yes | `text` (default) or `base64`. At most 16 characters. |
+
+### SuiteRequest
+
+Suite to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. Required to create. At most 128 characters. |
+| `description` | string | yes | Description. At most 1024 characters. |
+| `files` | `UploadFile[]` | yes | All files of the suite. Required to create. In an update they replace every stored file. |
+
+### PackRequest
+
+Pack to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. Default: the name in `waffle-pack.json`. At most 128 characters. |
+| `description` | string | yes | Description. At most 1024 characters. |
+| `files` | `UploadFile[]` | yes | All files of the pack, with `waffle-pack.json` at the top. Required to create. In an update they replace every stored file. |
+
+### RunRequest
+
+Run to plan or start.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. Default: made from the subject and selection. At most 256 characters. |
+| `subjectId` | string | yes | Subject. Required. At most 64 characters. |
+| `judgeId` | string | yes | Judge. At most 64 characters. |
+| `profileId` | string | yes | Profile. Default: built-in limits and defaults only. At most 64 characters. |
+| `profile` | JSON | yes | Run profile document, instead of `profileId`. |
+| `settings` | JSON | yes | Explicit run settings, for example `{ \"trials\": 5, \"limits\": { \"maxCostUsd\": 2 } }`. |
+| `selection` | string[] | yes | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |
+| `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
+| `packIds` | string[] | yes | Packs to run, at most 32. They need a runner. |
+| `executor` | string | yes | `automatic` (default), `server` or `runner`. At most 16 characters. |
+| `runnerId` | string | yes | Runner to use. At most 64 characters. |
+| `runnerLabels` | string[] | yes | Labels a runner must have, at most 32. |
+| `labels` | map of string | yes | Free labels, at most 32. |
+| `idempotencyKey` | string | yes | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |
+
+### RunUpdateRequest
+
+Change to a run.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. At most 256 characters. |
+| `labels` | map of string | yes | Replaces every label, at most 32. |
+
+### RunCloneRequest
+
+Start a run again.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name of the new run. At most 256 characters. |
+| `subjectId` | string | yes | Different subject. At most 64 characters. |
+| `idempotencyKey` | string | yes | As in `RunRequest`. At most 128 characters. |
+
+### RunReplayRequest
+
+Repeat judging over stored transcripts.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `judgeId` | string | yes | Judge. Required. At most 64 characters. |
+| `name` | string | yes | Display name of the new run. At most 256 characters. |
+| `idempotencyKey` | string | yes | As in `RunRequest`. At most 128 characters. |
+
+### RunPlanDimension
+
+Planned size of one dimension.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `dimension` | string | no | Dimension id. |
+| `cases` | integer | no | Cases. |
+| `applicableCases` | integer | no | Cases the subject can run. |
+| `trials` | integer | no | Trials. |
+
+### RunExecutorOption
+
+An executor and whether it can do the run.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `executor` | string | no | `server` or `runner`. |
+| `runnerId` | string | yes | Runner. |
+| `name` | string | no | Name. |
+| `eligible` | boolean | no | Whether it can run it now. |
+| `reason` | string | yes | Why not. |
+
+### RunPlanResponse
+
+What a run would do.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `selection` | string[] | no | Selected dimensions. |
+| `settings` | `ResolvedSetting[]` | no | Resolved settings, at most 1,000. |
+| `dimensions` | `RunPlanDimension[]` | no | Size by dimension. |
+| `cases` | integer | no | Cases. |
+| `applicableCases` | integer | no | Cases the subject can run. |
+| `trials` | integer | no | Trials. |
+| `estimatedRequests` | integer | no | Estimated requests. |
+| `estimatedInputTokens` | integer | no | Estimated input tokens. |
+| `estimatedOutputTokens` | integer | no | Estimated output tokens. |
+| `estimatedCostUsd` | number | yes | Estimated cost, when the subject has prices. |
+| `warnings` | string[] | no | Warnings. |
+| `executors` | `RunExecutorOption[]` | no | Executors, at most 100. |
+
+### RunUsage
+
+Usage of a run.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `inputTokens` | integer | no | Input tokens. |
+| `outputTokens` | integer | no | Output tokens. |
+| `requests` | integer | no | Requests. |
+| `retries` | integer | no | Retries. |
+| `judgeRequests` | integer | no | Judge requests. |
+| `tokensEstimated` | boolean | no | Whether some counts are estimates. |
+| `estimatedCostUsd` | number | yes | Estimated cost in US dollars. |
+| `byDimension` | `UsageGroup[]` | no | Usage of trials by dimension, at most 100. |
+| `byTemplate` | `UsageGroup[]` | no | Usage of trials by template, the 100 largest. |
+| `byPurpose` | `UsageGroup[]` | no | Usage of model requests by purpose. Empty when requests were not recorded. |
+
+### UsageGroup
+
+Usage of one group.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `key` | string | no | Dimension, template, purpose, model or day. |
+| `runs` | integer | no | Runs. |
+| `trials` | integer | no | Trials. |
+| `requests` | integer | no | Requests. |
+| `inputTokens` | integer | no | Input tokens. |
+| `outputTokens` | integer | no | Output tokens. |
+| `costUsd` | number | yes | Estimated cost in US dollars. |
+
+### TimelineItem
+
+A bar on the timeline of a trial.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id. |
+| `parentId` | string | yes | Record it belongs to. |
+| `kind` | string | no | `turn`, `request`, `attempt`, `toolCall`, `command`, `check` or `judgeVote`. |
+| `name` | string | yes | Label. |
+| `status` | string | yes | Status. |
+| `startOffsetMs` | number | yes | Milliseconds from the start of the run. Null when it was not recorded. |
+| `durationMs` | number | yes | Duration. |
+| `position` | integer | no | Order within its kind. |
+
+### BaselineRequest
+
+Baseline to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. Required to create. At most 128 characters. |
+| `description` | string | yes | Description. At most 1024 characters. |
+| `runId` | string | yes | Run with results. Required to create. At most 64 characters. |
+
+### ComparisonRequest
+
+Comparison to create or rename.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Display name. At most 256 characters. |
+| `baselineRunId` | string | yes | Run compared with. Required to create unless `baselineId` is given. At most 64 characters. |
+| `baselineId` | string | yes | Baseline, instead of `baselineRunId`. At most 64 characters. |
+| `candidateRunId` | string | yes | Run under test. Required to create. At most 64 characters. |
+| `tolerance` | number | yes | Largest drop that is not a regression. Default 0.05. |
+
+### ScorePoint
+
+Score of a dimension in one run.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `runId` | string | no | Run. |
+| `runName` | string | no | Run name. |
+| `subjectId` | string | yes | Subject. |
+| `model` | string | yes | Model. |
+| `dimension` | string | no | Dimension id, or `overall`. |
+| `score` | number | yes | Score. |
+| `low` | number | yes | Lower bound. |
+| `high` | number | yes | Upper bound. |
+| `cases` | integer | no | Graded cases. |
+| `atUtc` | time | no | Start of the run. |
+
+### LatencyGroup
+
+Latency of a group of requests or trials.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `key` | string | no | Model. |
+| `source` | string | no | `attempts` when attempt timing was recorded, otherwise `trials`. |
+| `count` | integer | no | Measurements. |
+| `minimumMs` | number | yes | Minimum. |
+| `medianMs` | number | yes | Median. |
+| `meanMs` | number | yes | Mean. |
+| `p95Ms` | number | yes | 95th percentile. Null below 20 measurements. |
+| `maximumMs` | number | yes | Maximum. |
+
+### ErrorGroup
+
+Errors of one kind.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `errorClass` | string | no | Kind of error. |
+| `model` | string | yes | Model. |
+| `count` | integer | no | Trials. |
+| `runs` | integer | no | Runs. |
+| `lastUtc` | time | yes | Most recent. |
+| `example` | string | yes | One error message. |
+
+### ExportRequest
+
+Runs to export.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `runIds` | string[] | yes | Runs, 1 to 100. Required. |
+| `format` | `ExportFormat` | yes | Format. Default `json`. More than one run gives a zip file. |
+| `includeTranscripts` | boolean | yes | Whether to include conversations. Default true. Needs the right to read content. |
+
+### RunnerEnrollmentRequest
+
+Runner to enroll.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Runner name. Required. At most 128 characters. |
+| `labels` | string[] | yes | Labels, at most 32. |
+| `expiresMinutes` | integer | yes | Lifetime of the token. Default 60. 1 to 1440. |
+
+### RunnerEnrollmentResponse
+
+A one-time token, shown only here.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `enrollment` | `RunnerEnrollment` | no | Enrollment. |
+| `token` | string | no | Token for `waffle runner enroll`. |
+
+### RequestHistoryBucket
+
+Requests in one time bucket.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `bucketStartUtc` | time | no | Start. |
+| `bucketEndUtc` | time | no | End. |
+| `successCount` | integer | no | Responses below 400. |
+| `failureCount` | integer | no | Responses of 400 and above. |
+| `averageDurationMs` | number | no | Mean duration. |
+
+### RequestHistorySummary
+
+Requests over time.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `totalCount` | integer | no | Requests. |
+| `totalSuccess` | integer | no | Responses below 400. |
+| `totalFailure` | integer | no | Responses of 400 and above. |
+| `averageDurationMs` | number | no | Mean duration. |
+| `buckets` | `RequestHistoryBucket[]` | no | Every bucket of the range, at most 1,000. |
+
+### DeletedResponse
+
+Result of a bulk deletion.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `deletedCount` | integer | no | Records deleted. |
+
+### HealthResponse
+
+Health of the server.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `status` | string | no | `healthy`, `ready` or `notReady`. |
+| `checks` | map of string | no | Check name to `ok` or a stable code. |
+
+### ServerInfo
+
+About the server.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `product` | string | no | `Waffle`. |
+| `version` | string | no | Version. |
+| `commit` | string | yes | Commit. |
+| `runtime` | string | no | Runtime. |
+| `operatingSystem` | string | no | Operating system. |
+| `instanceId` | string | no | Changes at every start. Event sequence numbers belong to one instance. |
+| `startedUtc` | time | no | Start. |
+| `databaseType` | string | no | `sqlite` or `postgresql`. |
+| `schemaVersion` | integer | no | Database schema version. |
+| `developmentKeys` | boolean | no | Whether the built-in development keys are in use. |
+| `serverExecutorAvailable` | boolean | no | Whether the server itself can run evaluations. |
+| `activeRuns` | integer | no | Runs in progress that the caller may see. |
+| `queuedRuns` | integer | no | Runs waiting that the caller may see. |
+| `contentBytes` | integer | no | Stored content. Zero unless the caller is a system administrator. |
+| `contentLimitBytes` | integer | no | Content storage limit. |
+| `contentWarning` | boolean | no | Whether content storage passed its warning level. |
+| `maxPageSize` | integer | no | Largest page. |
+
+### SettingInfo
+
+A server setting.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | no | Setting name, for example `runs.maxActive`. |
+| `group` | string | no | Group. |
+| `type` | string | no | `text`, `integer`, `number`, `boolean` or `list`. |
+| `description` | string | no | Description. |
+| `value` | string | yes | Current value as text; lists are separated by commas. Always null for a secret. |
+| `defaultValue` | string | yes | Default as text. |
+| `minimum` | integer | yes | Minimum. |
+| `maximum` | integer | yes | Maximum. |
+| `allowedValues` | string[] | no | Allowed values. Empty when any value of the type is allowed. |
+| `secret` | boolean | no | Whether the value is secret. |
+| `isSet` | boolean | no | Whether a value is set. |
+| `applies` | string | no | `live` or `restart`. |
+| `environmentVariable` | string | no | Variable that overrides it. |
+| `overridden` | boolean | no | Whether the environment sets it now. An overridden setting cannot be changed here. |
+| `pendingRestart` | boolean | no | Whether the saved value waits for a restart. |
+
+### SettingsResponse
+
+Every server setting.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `settings` | `SettingInfo[]` | no | Settings, a fixed list of fewer than 100. |
+| `restartRequired` | boolean | no | Whether a saved change waits for a restart. |
+
+### SettingsUpdateRequest
+
+Settings to change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `values` | map of string | yes | Setting name to new value as text. Null restores the default. Send a secret only to replace it. |
+
+### FieldError
+
+A problem with one field.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `field` | string | no | Field in camel case, or a JSON path. |
+| `code` | string | no | Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown` or `notFound`. |
+| `message` | string | no | English message. |
+
+### ErrorResponse
+
+Every error has this shape.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `code` | string | no | Stable code. |
+| `message` | string | no | English message. |
+| `parameters` | map of string | no | Values for a translated message. |
+| `fields` | `FieldError[]` | no | Field errors, at most 100. |
+| `requestId` | string | yes | Request id, also in the `x-request-id` header. |
+| `traceId` | string | yes | Trace id. |
+
+### TemplateFilter
+
+Filter and paging for case templates.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `suiteId` | string | yes | Stored suite to list. Default: the built-in suites. At most 512 characters. |
+| `dimension` | string | yes | Only this dimension. At most 512 characters. |
+| `subDimension` | string | yes | Only this sub-dimension. At most 512 characters. |
+| `kind` | string | yes | Only `trap`, `control` or `standard`. At most 512 characters. |
+
+### TelemetryFieldFilter
+
+Filter and paging for recorded fields.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `recordKind` | string | yes | Only fields of this kind of record. At most 512 characters. |
+
+### AnalyticsFilter
+
+Filter and paging for analytics. `createdAfterUtc` and `createdBeforeUtc` limit the time the runs were stored.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `subjectId` | string | yes | Only runs of this subject. At most 512 characters. |
+| `model` | string | yes | Only runs of this model. At most 512 characters. |
+| `dimension` | string | yes | Only this dimension. For scores and errors. At most 512 characters. |
+| `groupBy` | string | yes | `model` (default) or `day`. For usage. At most 512 characters. |
+
+### RequestHistorySummaryQuery
+
+Range and filter of a request history summary.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `fromUtc` | time | yes | Start. Default: 24 hours before `toUtc`. |
+| `toUtc` | time | yes | End. Default: now. |
+| `bucketMinutes` | integer | yes | Bucket length, 1 to 1440. Default 15. 1 to 1440. |
+| `method` | string | yes | Only this HTTP method. At most 512 characters. |
+| `statusCode` | integer | yes | Only this status. |
+| `userId` | string | yes | Only this user. At most 512 characters. |
+| `search` | string | yes | Text in the path. At most 512 characters. |
