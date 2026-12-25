@@ -1,0 +1,125 @@
+import { useId, useState } from 'react';
+import { RUN_SETTINGS, type RunSettingInfo, type ScopeName, type StepName } from '../config/runSettings.ts';
+import type { ResolvedSetting } from '../api/types.ts';
+import { fromWire, toWire, validateField, type FieldRules } from '../utils/validate.ts';
+import { formatNumber } from '../i18n/formatters.ts';
+import { useText } from '../i18n/useText.ts';
+import { readPath, writePath } from './Form.tsx';
+import Icon from './Icon.tsx';
+
+export type SettingValues = Record<string, unknown>;
+
+export function settingRules(s: RunSettingInfo): FieldRules {
+  const limits = { min: s.min, max: s.max };
+  if (s.type === 'integer' || s.type === 'number') return { type: 'number', integer: s.type === 'integer', odd: s.name === 'votes', ...limits };
+  if (s.type === 'integerList') return { type: 'numberList', integer: true, ...limits };
+  if (s.type === 'boolean') return { type: 'select', options: ['true', 'false'] };
+  return s.choices ? { type: 'select', options: s.choices } : { type: 'text', maxLength: 256 };
+}
+
+/** The settings that can be given at a place in a profile. A null step means the run-level defaults. */
+export function settingsAt(step: StepName | null, scope: ScopeName): RunSettingInfo[] {
+  return RUN_SETTINGS.filter((s) => (step === null || s.steps.includes(step)) && s.scopes.includes(scope));
+}
+
+/** Check every value, as text problems by setting name. Values from a hand-written document can be anything. */
+export function settingProblems(values: SettingValues, settings: readonly RunSettingInfo[]): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const s of settings) {
+    const value = readPath(values, s.name);
+    if (value === undefined || value === null) continue;
+    const problem = validateField(s.type === 'boolean' ? String(value) : fromWire(value, settingRules(s)), settingRules(s));
+    if (problem) found[s.name] = problem;
+  }
+  return found;
+}
+
+/** A copy with one setting changed. Undefined removes it, so the inherited value applies again. */
+export function withSetting(values: SettingValues, name: string, value: unknown): SettingValues {
+  const next = structuredClone(values);
+  writePath(next, name, value);
+  if (value === undefined) {
+    const parts = name.split('.');
+    const parent = parts.length > 1 ? (next[parts[0]!] as Record<string, unknown>) : next;
+    delete parent[parts.at(-1)!];
+    if (parts.length > 1 && Object.keys(parent).length === 0) delete next[parts[0]!];
+  }
+  return next;
+}
+
+/**
+ * Settings by group. Each shows its own value, or the value it inherits and where that comes from. `onProblem` tells
+ * the page whether what is typed can be saved.
+ */
+export default function SettingsEditor({ settings, values, onChange, onProblem, resolved, readOnly = false, only }: {
+  settings: readonly RunSettingInfo[]; values: SettingValues; onChange: (values: SettingValues) => void; onProblem?: (name: string, problem: string | null) => void;
+  resolved?: readonly ResolvedSetting[]; readOnly?: boolean; only?: 'set';
+}) {
+  const { t, label } = useText();
+  const groups = [...new Set(settings.map((s) => s.group))];
+  return (
+    <div className="stack">
+      {groups.map((g) => {
+        const shown = settings.filter((s) => s.group === g && (only !== 'set' || readPath(values, s.name) !== undefined));
+        if (shown.length === 0) return null;
+        return (
+          <fieldset key={g}>
+            <legend>{label('settingGroup', g)}</legend>
+            <div className="form-grid">
+              {shown.map((s) => <SettingInput key={s.name} info={s} value={readPath(values, s.name)} readOnly={readOnly} resolved={resolved?.find((r) => r.name === s.name)} onProblem={onProblem} onChange={(v) => onChange(withSetting(values, s.name, v))} clearText={t('setting.clear', { name: label('settingName', s.name) })} />)}
+            </div>
+          </fieldset>
+        );
+      })}
+    </div>
+  );
+}
+
+function SettingInput({ info, value, resolved, readOnly, onChange, onProblem, clearText }: { info: RunSettingInfo; value: unknown; resolved?: ResolvedSetting; readOnly: boolean; onChange: (value: unknown) => void; onProblem?: (name: string, problem: string | null) => void; clearText: string }) {
+  const { t, label } = useText();
+  const id = useId();
+  const rules = settingRules(info);
+  const stored = value === undefined || value === null ? '' : info.type === 'boolean' ? String(value) : String(fromWire(value, rules));
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = draft ?? stored;
+  const problem = validateField(text, rules);
+  const edit = (next: string) => {
+    const issue = validateField(next, rules);
+    onProblem?.(info.name, issue);
+    if (issue) { setDraft(next); return; }
+    // The typed text stays while it has focus, so "0.50" is not rewritten under the cursor.
+    setDraft(next);
+    onChange(next.trim() === '' ? undefined : info.type === 'boolean' ? next === 'true' : toWire(next, rules));
+  };
+  const choice = (v: string) => (info.type === 'boolean' ? t(v === 'true' ? 'common.yes' : 'common.no') : label('choice', v));
+  const inherited = resolved ? resolved.value : (info.initial ?? null);
+  const inheritedText = inherited === null || inherited === '' ? t('setting.unset') : rules.type === 'select' ? choice(inherited) : inherited;
+  const range = info.min !== undefined && info.max !== undefined && info.max < 1e12 ? t('setting.range', { min: formatNumber(info.min), max: formatNumber(info.max) }) : '';
+  return (
+    <div className={stored !== '' ? 'field setting-set' : 'field'}>
+      <label htmlFor={id}>{label('settingName', info.name)}{info.unit && <span className="muted small"> ({label('settingUnit', info.unit)})</span>}</label>
+      <div className="with-button">
+        {rules.type === 'select' ? (
+          <select id={id} name={info.name} value={text} disabled={readOnly} aria-describedby={`${id}-h`} onChange={(e) => edit(e.target.value)}>
+            <option value="">{t('setting.inherit', { value: inheritedText })}</option>
+            {rules.options?.map((o) => <option key={o} value={o}>{choice(o)}</option>)}
+          </select>
+        ) : (
+          <input id={id} name={info.name} type="text" dir="ltr" inputMode={rules.type === 'number' ? 'decimal' : undefined} readOnly={readOnly} value={text} placeholder={inheritedText} aria-invalid={problem ? true : undefined} aria-describedby={`${id}-h`} onChange={(e) => edit(e.target.value)} onBlur={() => { if (!problem) setDraft(null); }} />
+        )}
+        {!readOnly && text !== '' && <button type="button" className="icon-btn" aria-label={clearText} title={clearText} onClick={() => { edit(''); setDraft(null); }}><Icon name="close" size={13} /></button>}
+      </div>
+      <p id={`${id}-h`} className="field-help">{label('settingHelp', info.name)} {range}{!info.affectsResults && <> {t('setting.noEffect')}</>}</p>
+      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span className="ltr">{resolved.value ?? t('setting.unset')}</span> <span className="tag">{originText(resolved.origin, t)}</span></p>}
+      {problem && <p className="field-error" role="alert"><Icon name="alert" size={12} />{problem}</p>}
+    </div>
+  );
+}
+
+/** Where a value came from. The server sends words such as `default`, `profile` or `dimension safety`. */
+export function originText(origin: string, t: (key: string, params?: Record<string, string>) => string): string {
+  const [kind = '', ...rest] = origin.split(' ');
+  const known = ['default', 'profile', 'run', 'step', 'explicit', 'dimension', 'subDimension', 'template', 'probe', 'pack', 'task'];
+  if (!known.includes(kind)) return origin;
+  return rest.length > 0 ? `${t(`origin.${kind}`)}: ${rest.join(' ')}` : t(`origin.${kind}`);
+}

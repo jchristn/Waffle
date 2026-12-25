@@ -1,0 +1,72 @@
+import type { ReactNode } from 'react';
+import Badge, { Tag } from './Badge.tsx';
+import { JsonViewer } from './CodeViewer.tsx';
+import { CopyableId } from './CopyButton.tsx';
+import PayloadButton from './PayloadView.tsx';
+import { RECORDS, type RecordKind } from '../api/records.ts';
+import { formatBoolean, formatBytes, formatCurrency, formatDateTime, formatDuration, formatNumber, formatPercent, formatRate, formatTimestamp } from '../i18n/formatters.ts';
+import { labelFor } from '../i18n/useText.ts';
+
+export interface RecordField { name: string; type: string; nullable: boolean }
+
+const cache = new Map<RecordKind, readonly RecordField[]>();
+
+/** Every field of a kind of record, in contract order. */
+export function fieldsOf(kind: RecordKind): readonly RecordField[] {
+  let list = cache.get(kind);
+  if (!list) {
+    list = RECORDS[kind].split(' ').map((part) => {
+      const [name = '', type = 'string'] = part.split(':');
+      return { name: name.replace('?', ''), type, nullable: name.endsWith('?') };
+    });
+    cache.set(kind, list);
+  }
+  return list;
+}
+
+const RATIOS: ReadonlySet<string> = new Set(['score', 'low', 'high', 'overallScore', 'overallLow', 'overallHigh', 'trapScore', 'controlScore', 'trialAgreement', 'paraphraseSpread', 'agreement', 'tolerance']);
+const STATUSES: ReadonlySet<string> = new Set(['status', 'state', 'severity', 'outcome']);
+/** Wire values with translated names: field name to catalog group. */
+const GROUPS: Readonly<Record<string, string>> = { dimension: 'dimension', role: 'role', step: 'step', source: 'source', access: 'access', subjectAccess: 'access', kind: 'kind', purpose: 'purpose', tokensSource: 'tokensSource', operation: 'operation', sensitivity: 'sensitivity' };
+const LONG_TEXT: ReadonlySet<string> = new Set(['error', 'errorMessage', 'evidence', 'expected', 'observed', 'argumentsPreview', 'resultPreview', 'commandLine', 'requestBody', 'responseBody']);
+
+/** Text for a number, by what its name says it measures. */
+export function numberText(name: string, value: number): string {
+  if (name.endsWith('Ms')) return formatDuration(value);
+  if (name.endsWith('Bytes') || name === 'sizeBefore' || name === 'sizeAfter') return formatBytes(value);
+  if (name.endsWith('Usd') || name.includes('PricePerMillion')) return formatCurrency(value);
+  if (name.endsWith('PerSecond')) return formatRate(value);
+  if (name === 'timeoutSeconds') return formatDuration(value * 1000);
+  if (RATIOS.has(name)) return formatPercent(value);
+  return formatNumber(value, 3);
+}
+
+export function isMissing(value: unknown): boolean {
+  return value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0) || (typeof value === 'object' && Object.keys(value).length === 0);
+}
+
+/** One value, formatted by its name and type. `compact` is for table cells. */
+export default function FieldValue({ name, value, compact = false }: { name: string; value: unknown; compact?: boolean }): ReactNode {
+  if (isMissing(value)) return <span className="muted">-</span>;
+  if (typeof value === 'boolean') return formatBoolean(value);
+  if (typeof value === 'number') return <span className="num">{numberText(name, value)}</span>;
+  if (typeof value === 'string') {
+    if (name.endsWith('PayloadId')) return <PayloadButton id={value} name={labelFor('field', name)} />;
+    if (name.endsWith('Utc')) return <time dateTime={value} title={formatTimestamp(value)} className="nowrap">{compact ? formatDateTime(value) : formatTimestamp(value)}</time>;
+    if (name === 'confidence') return <Badge status={value} group="confidence" />;
+    if (STATUSES.has(name)) return <Badge status={value} />;
+    const group = GROUPS[name];
+    if (group) return compact ? labelFor(group, value) : <span>{labelFor(group, value)}</span>;
+    if (name === 'id' || name.endsWith('Id') || /^(hash|configurationHash|hashBefore|hashAfter|packHash)$/.test(name)) return <CopyableId value={value} short={compact} />;
+    if (compact) return <span className="clip" title={value} dir="auto">{value}</span>;
+    return <span className={LONG_TEXT.has(name) ? 'pre-line wrap-anywhere' : 'wrap-anywhere'} dir="auto">{value}</span>;
+  }
+  if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
+    const shown = compact ? value.slice(0, 3) : value;
+    return <span className="tags">{shown.map((v, i) => <Tag key={i}>{v}</Tag>)}{value.length > shown.length && <span className="muted small">+{formatNumber(value.length - shown.length)}</span>}</span>;
+  }
+  if (compact) return <Tag mono>{JSON.stringify(value).slice(0, 60)}</Tag>;
+  const flat = !Array.isArray(value) && Object.values(value as object).every((v) => typeof v !== 'object');
+  if (flat) return <dl className="pairs">{Object.entries(value as object).map(([k, v]) => <div key={k}><dt className="ltr">{k}</dt><dd className="wrap-anywhere" dir="auto">{typeof v === 'number' ? formatNumber(v, 3) : String(v)}</dd></div>)}</dl>;
+  return <JsonViewer value={value} title={labelFor('field', name)} maxHeight={260} />;
+}

@@ -1,0 +1,189 @@
+import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
+import Icon from './Icon.tsx';
+import { Notice } from './States.tsx';
+import type { ApiError } from '../api/errors.ts';
+import { errorText, fieldErrorText } from '../utils/errorText.ts';
+import { fromWire, toWire, validateField, type FieldRules, type FieldValue } from '../utils/validate.ts';
+import { useText } from '../i18n/useText.ts';
+
+export interface Option { value: string; label: string; disabled?: boolean }
+
+export interface FieldSpec extends Omit<FieldRules, 'options'> {
+  /** Property name in the request, with dots for nested objects. */
+  name: string;
+  label: string;
+  help?: string;
+  placeholder?: string;
+  choices?: readonly Option[];
+  /** Offered while typing. Other values are still accepted. */
+  suggestions?: readonly string[];
+  initial?: FieldValue;
+  visible?: (values: FormValues) => boolean;
+  autoComplete?: string;
+  rows?: number;
+  readOnly?: boolean;
+}
+
+export type FormValues = Record<string, FieldValue>;
+
+export interface FormState {
+  values: FormValues;
+  errors: Record<string, string>;
+  /** Problems to show: only fields the person has left, or all after a submit. */
+  shown: Record<string, string>;
+  set: (name: string, value: FieldValue) => void;
+  touch: (name: string) => void;
+  /** Validate everything. Returns the wire values, or null and shows every problem. */
+  submit: () => Record<string, unknown> | null;
+  serverError: ApiError | null;
+  setServerError: (error: ApiError | null) => void;
+  reset: (source?: Record<string, unknown>) => void;
+  dirty: boolean;
+}
+
+function rulesOf(spec: FieldSpec): FieldRules {
+  return { ...spec, options: spec.choices?.map((c) => c.value) };
+}
+
+export function readPath(source: Record<string, unknown> | undefined, path: string): unknown {
+  return path.split('.').reduce<unknown>((node, part) => (node !== null && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined), source);
+}
+
+export function writePath(target: Record<string, unknown>, path: string, value: unknown): void {
+  const parts = path.split('.');
+  let node = target;
+  for (const part of parts.slice(0, -1)) {
+    if (node[part] === null || typeof node[part] !== 'object') node[part] = {};
+    node = node[part] as Record<string, unknown>;
+  }
+  node[parts.at(-1)!] = value;
+}
+
+function initialValues(specs: readonly FieldSpec[], source?: Record<string, unknown>): FormValues {
+  return Object.fromEntries(specs.map((s) => {
+    const stored = readPath(source, s.name);
+    return [s.name, stored === undefined && s.initial !== undefined ? s.initial : fromWire(stored, rulesOf(s))];
+  }));
+}
+
+/** Form state for a list of field specs. Every value is checked before anything is sent. */
+export function useForm(specs: readonly FieldSpec[], source?: Record<string, unknown>): FormState {
+  const [start, setStart] = useState<FormValues>(() => initialValues(specs, source));
+  const [values, setValues] = useState<FormValues>(start);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  const [all, setAll] = useState(false);
+  const [serverError, setServerError] = useState<ApiError | null>(null);
+
+  const errors = useMemo(() => {
+    const found: Record<string, string> = {};
+    for (const s of specs) {
+      if (s.readOnly || (s.visible && !s.visible(values))) continue;
+      const problem = validateField(values[s.name] ?? s.initial ?? '', rulesOf(s));
+      if (problem) found[s.name] = problem;
+    }
+    return found;
+  }, [specs, values]);
+
+  const shown = useMemo(() => {
+    const result: Record<string, string> = {};
+    for (const f of serverError?.fields ?? []) result[f.field] = fieldErrorText(f);
+    for (const [name, problem] of Object.entries(errors)) if (all || touched.has(name)) result[name] = problem;
+    return result;
+  }, [errors, all, touched, serverError]);
+
+  const set = useCallback((name: string, value: FieldValue) => {
+    setValues((old) => ({ ...old, [name]: value }));
+    setServerError(null);
+  }, []);
+  const touch = useCallback((name: string) => setTouched((old) => (old.has(name) ? old : new Set(old).add(name))), []);
+  const submit = useCallback(() => {
+    setAll(true);
+    if (Object.keys(errors).length > 0) return null;
+    const result: Record<string, unknown> = {};
+    for (const s of specs) {
+      if (s.readOnly || (s.visible && !s.visible(values))) continue;
+      writePath(result, s.name, toWire(values[s.name] ?? s.initial ?? '', rulesOf(s)));
+    }
+    return result;
+  }, [errors, specs, values]);
+  const reset = useCallback((next?: Record<string, unknown>) => {
+    const fresh = initialValues(specs, next);
+    setStart(fresh);
+    setValues(fresh);
+    setTouched(new Set());
+    setAll(false);
+    setServerError(null);
+  }, [specs]);
+  const dirty = useMemo(() => Object.keys(values).some((k) => values[k] !== start[k]), [values, start]);
+  return { values, errors, shown, set, touch, submit, serverError, setServerError, reset, dirty };
+}
+
+/** One labelled control with help and its problem below it. */
+export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState; extra?: ReactNode }) {
+  const { t } = useText();
+  const id = useId();
+  const [reveal, setReveal] = useState(false);
+  if (spec.visible && !spec.visible(form.values)) return null;
+  const value = form.values[spec.name] ?? spec.initial ?? '';
+  const problem = form.shown[spec.name];
+  const describedBy = [spec.help && `${id}-help`, problem && `${id}-error`].filter(Boolean).join(' ') || undefined;
+  const common = {
+    id, name: spec.name, 'aria-invalid': problem ? true : undefined, 'aria-describedby': describedBy, 'aria-required': spec.required || undefined,
+    readOnly: spec.readOnly, placeholder: spec.placeholder, onBlur: () => form.touch(spec.name),
+  };
+  const text = typeof value === 'string' ? value : '';
+
+  if (spec.type === 'checkbox') {
+    return (
+      <div className="field">
+        <label className="check"><input type="checkbox" id={id} name={spec.name} checked={value === true} disabled={spec.readOnly} aria-describedby={describedBy} onChange={(e) => form.set(spec.name, e.target.checked)} /><span>{spec.label}</span></label>
+        {spec.help && <p id={`${id}-help`} className="field-help">{spec.help}</p>}
+        {extra}
+      </div>
+    );
+  }
+  let control: ReactNode;
+  if (spec.type === 'select') {
+    control = (
+      <select id={id} name={spec.name} aria-invalid={common['aria-invalid']} aria-describedby={describedBy} value={text} disabled={spec.readOnly} onBlur={common.onBlur} onChange={(e) => form.set(spec.name, e.target.value)}>
+        {(!spec.required || text === '') && <option value="">{t('form.choose')}</option>}
+        {spec.choices?.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
+      </select>
+    );
+  } else if (['textarea', 'json', 'list', 'pairs'].includes(spec.type)) {
+    control = <textarea {...common} rows={spec.rows ?? (spec.type === 'json' ? 12 : 3)} spellCheck={spec.type === 'textarea'} dir={spec.type === 'textarea' ? 'auto' : 'ltr'} value={text} onChange={(e) => form.set(spec.name, e.target.value)} />;
+  } else if (spec.type === 'password') {
+    control = (
+      <div className="with-button">
+        <input {...common} type={reveal ? 'text' : 'password'} dir="ltr" autoComplete={spec.autoComplete ?? 'off'} value={text} onChange={(e) => form.set(spec.name, e.target.value)} />
+        <button type="button" className="icon-btn" aria-pressed={reveal} aria-label={reveal ? t('form.hide') : t('form.reveal')} title={reveal ? t('form.hide') : t('form.reveal')} onClick={() => setReveal((v) => !v)}><Icon name="eye" /></button>
+      </div>
+    );
+  } else {
+    const technical = spec.type !== 'text' || spec.format === 'url' || spec.format === 'email' || spec.format === 'id';
+    control = (
+      <>
+        <input {...common} type="text" inputMode={spec.type === 'number' ? 'decimal' : spec.format === 'email' ? 'email' : undefined} dir={technical ? 'ltr' : 'auto'} autoComplete={spec.autoComplete ?? 'off'} list={spec.suggestions ? `${id}-list` : undefined} value={text} onChange={(e) => form.set(spec.name, e.target.value)} />
+        {spec.suggestions && <datalist id={`${id}-list`}>{spec.suggestions.map((s) => <option key={s} value={s} />)}</datalist>}
+      </>
+    );
+  }
+  return (
+    <div className="field">
+      <label htmlFor={id}>{spec.label}{spec.required ? <span className="required" title={t('form.required')} aria-hidden="true"> *</span> : null}</label>
+      {control}
+      {spec.help && <p id={`${id}-help`} className="field-help">{spec.help}</p>}
+      {problem && <p id={`${id}-error`} className="field-error"><Icon name="alert" size={12} />{problem}</p>}
+      {extra}
+    </div>
+  );
+}
+
+/** Problems at the top of a form: a server error, or how many fields need attention. */
+export function FormSummary({ form, attempted }: { form: FormState; attempted: boolean }) {
+  const { t } = useText();
+  const count = Object.keys(form.errors).length;
+  if (form.serverError) return <Notice tone="danger">{errorText(form.serverError)}</Notice>;
+  if (attempted && count > 0) return <Notice tone="danger">{t('form.problems', { count })}</Notice>;
+  return null;
+}
