@@ -43,7 +43,7 @@ namespace Waffle.Cli.Profiles
                 string json = File.ReadAllText(FilePath, Encoding.UTF8);
                 return JsonSerializer.Deserialize(json, CliJsonContext.Default.CliSettings) ?? new CliSettings();
             }
-            catch (JsonException)
+            catch (Exception e) when (e is JsonException || e is ArgumentException)
             {
                 return new CliSettings();
             }

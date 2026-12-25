@@ -14,25 +14,50 @@ namespace Waffle.Cli.Tui.Editor
     /// </summary>
     public class TemplateDraft
     {
+        private string _Folder = "";
+        private string _RelativePath = "";
+        private string _Dimension = "";
+        private string _NewSuiteId = "";
+
         /// <summary>
         /// Suite folder, full path.
+        /// Not null.
         /// </summary>
-        public string Folder { get; set; } = "";
+        public string Folder
+        {
+            get { return _Folder; }
+            set { _Folder = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Suite file path within the folder, with forward slashes.
+        /// Not null.
         /// </summary>
-        public string RelativePath { get; set; } = "";
+        public string RelativePath
+        {
+            get { return _RelativePath; }
+            set { _RelativePath = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// The suite's dimension.
+        /// Not null.
         /// </summary>
-        public string Dimension { get; set; } = "";
+        public string Dimension
+        {
+            get { return _Dimension; }
+            set { _Dimension = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Suite id used when the suite file is created.
+        /// Not null.
         /// </summary>
-        public string NewSuiteId { get; set; } = "";
+        public string NewSuiteId
+        {
+            get { return _NewSuiteId; }
+            set { _NewSuiteId = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// The template's id in the file, or null when the template is not in the file yet.

@@ -11,6 +11,11 @@ namespace Waffle.Server.Core.Runs
     /// </summary>
     internal sealed class RunDraft
     {
+        private Dictionary<string, RunJudge> _NamedJudges = new Dictionary<string, RunJudge>();
+        private List<string> _Selection = new List<string>();
+        private List<ISuiteSource> _Suites = new List<ISuiteSource>();
+        private List<Pack> _Packs = new List<Pack>();
+
         internal RunRequest Request { get; }
 
         internal Subject Subject { get; }
@@ -21,18 +26,35 @@ namespace Waffle.Server.Core.Runs
 
         /// <summary>
         /// Judges the profile refers to.
+        /// Not null.
         /// </summary>
-        internal Dictionary<string, RunJudge> NamedJudges { get; init; } = new Dictionary<string, RunJudge>();
+        internal Dictionary<string, RunJudge> NamedJudges
+        {
+            get { return _NamedJudges; }
+            init { _NamedJudges = Require.NotNull(value); }
+        }
 
         internal RunProfile? Profile { get; init; }
 
         internal RunSettings? Settings { get; init; }
 
-        internal List<string> Selection { get; init; } = new List<string>();
+        internal List<string> Selection
+        {
+            get { return _Selection; }
+            init { _Selection = Require.NoNulls(value)!; }
+        }
 
-        internal List<ISuiteSource> Suites { get; init; } = new List<ISuiteSource>();
+        internal List<ISuiteSource> Suites
+        {
+            get { return _Suites; }
+            init { _Suites = Require.NoNulls(value)!; }
+        }
 
-        internal List<Pack> Packs { get; init; } = new List<Pack>();
+        internal List<Pack> Packs
+        {
+            get { return _Packs; }
+            init { _Packs = Require.NoNulls(value)!; }
+        }
 
         internal RunWork Work { get; }
 

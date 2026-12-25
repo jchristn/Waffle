@@ -24,6 +24,7 @@ namespace Waffle.Cli.Tui.Shell
         private CellStyle _Accent = CellStyle.Default.WithForeground(Color.FromPalette(6)).WithAttribute(CellAttributes.Bold, true);
         private CellStyle _Selection = CellStyle.Default.WithForeground(Color.FromRgb(0, 0, 0)).WithBackground(Color.FromPalette(6));
         private CellStyle _Badge = CellStyle.Default.WithForeground(Color.FromPalette(3));
+        private string _CurrentRouteId = "";
 
         /// <summary>
         /// Raised when the user opens a route.
@@ -32,8 +33,13 @@ namespace Waffle.Cli.Tui.Shell
 
         /// <summary>
         /// Id of the route on screen.
+        /// Not null.
         /// </summary>
-        public string CurrentRouteId { get; set; } = "";
+        public string CurrentRouteId
+        {
+            get { return _CurrentRouteId; }
+            set { _CurrentRouteId = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Use ASCII markers instead of Unicode.

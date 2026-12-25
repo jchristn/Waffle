@@ -8,10 +8,22 @@ namespace Waffle.Cli.Arguments
     /// </summary>
     public class OptionDefinition
     {
+        private string _Name = "";
+        private double? _Min = null;
+        private double? _Max = null;
+        private string _ValueName = "";
+        private string _DefaultText = "";
+        private string _Help = "";
+
         /// <summary>
         /// Option name including the leading dashes, for example --model.
+        /// Not null.
         /// </summary>
-        public string Name { get; set; } = "";
+        public string Name
+        {
+            get { return _Name; }
+            set { _Name = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Value kind.
@@ -25,13 +37,23 @@ namespace Waffle.Cli.Arguments
 
         /// <summary>
         /// Lower bound for numeric options, or null.
+        /// Any finite number. Default null.
         /// </summary>
-        public double? Min { get; set; } = null;
+        public double? Min
+        {
+            get { return _Min; }
+            set { _Min = CliGuard.Finite(value); }
+        }
 
         /// <summary>
         /// Upper bound for numeric options, or null.
+        /// Any finite number. Default null.
         /// </summary>
-        public double? Max { get; set; } = null;
+        public double? Max
+        {
+            get { return _Max; }
+            set { _Max = CliGuard.Finite(value); }
+        }
 
         /// <summary>
         /// Allowed values for string options, or null for any value.
@@ -40,18 +62,33 @@ namespace Waffle.Cli.Arguments
 
         /// <summary>
         /// Placeholder shown in usage, for example &lt;name&gt;.
+        /// Not null.
         /// </summary>
-        public string ValueName { get; set; } = "";
+        public string ValueName
+        {
+            get { return _ValueName; }
+            set { _ValueName = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Default shown in usage, or empty.
+        /// Not null.
         /// </summary>
-        public string DefaultText { get; set; } = "";
+        public string DefaultText
+        {
+            get { return _DefaultText; }
+            set { _DefaultText = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Help text.
+        /// Not null.
         /// </summary>
-        public string Help { get; set; } = "";
+        public string Help
+        {
+            get { return _Help; }
+            set { _Help = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// True when the option's value is a secret that must be redacted from recorded command lines.

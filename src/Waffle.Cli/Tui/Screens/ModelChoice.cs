@@ -8,20 +8,39 @@ namespace Waffle.Cli.Tui.Screens
     /// </summary>
     public class ModelChoice
     {
+        private SubjectSpec _Spec = new SubjectSpec();
+        private string _Source = "typed";
+        private string _Name = "";
+
         /// <summary>
         /// The subject. Never holds a key value, only a key variable name.
+        /// Not null.
         /// </summary>
-        public SubjectSpec Spec { get; set; } = new SubjectSpec();
+        public SubjectSpec Spec
+        {
+            get { return _Spec; }
+            set { _Spec = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Where the model came from: "saved", "discovered" or "typed".
+        /// Not null.
         /// </summary>
-        public string Source { get; set; } = "typed";
+        public string Source
+        {
+            get { return _Source; }
+            set { _Source = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Saved subject name, or empty.
+        /// Not null.
         /// </summary>
-        public string Name { get; set; } = "";
+        public string Name
+        {
+            get { return _Name; }
+            set { _Name = CliGuard.NotNull(value); }
+        }
 
         /// <summary>
         /// Identity: access, provider, endpoint and model.

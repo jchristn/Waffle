@@ -14,12 +14,19 @@ namespace Waffle.Cli.Tui.Services
     /// </summary>
     public static class ConnectionProbe
     {
+        private static TimeSpan _Timeout = TimeSpan.FromSeconds(60);
+
         // Reasoning models spend tokens before they answer, so a probe leaves room for that.
         private const int _ProbeMaxTokens = 2048;
         /// <summary>
         /// Most time one check may take. Default 60 seconds.
+        /// Minimum 1 millisecond, maximum 1 hour.
         /// </summary>
-        public static TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(60);
+        public static TimeSpan Timeout
+        {
+            get { return _Timeout; }
+            set { _Timeout = CliGuard.Range(value, TimeSpan.FromMilliseconds(1), TimeSpan.FromHours(1)); }
+        }
 
         /// <summary>
         /// Build the subject and check it. Never throws for subject or configuration problems; they are reported in

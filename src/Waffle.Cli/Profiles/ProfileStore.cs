@@ -125,6 +125,10 @@ namespace Waffle.Cli.Profiles
             {
                 throw new InvalidDataException("Profile file " + FilePath + " is not valid JSON: " + e.Message, e);
             }
+            catch (ArgumentException e)
+            {
+                throw new InvalidDataException("Profile file " + FilePath + " has a value that is not allowed: " + e.Message, e);
+            }
         }
 
         private void Write(ProfileFile file)

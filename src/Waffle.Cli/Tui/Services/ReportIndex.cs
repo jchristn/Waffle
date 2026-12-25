@@ -21,16 +21,28 @@ namespace Waffle.Cli.Tui.Services
         private readonly List<string> _CacheOrder = new List<string>();
         private List<ReportSummary> _Items = new List<ReportSummary>();
         private int _Generation = 0;
+        private int _MaxReports = 1000;
+        private int _CacheSize = 6;
 
         /// <summary>
         /// Most reports listed.
+        /// Minimum 1, maximum 1000000. Default 1000.
         /// </summary>
-        public int MaxReports { get; set; } = 1000;
+        public int MaxReports
+        {
+            get { return _MaxReports; }
+            set { _MaxReports = CliGuard.Range(value, 1, 1000000); }
+        }
 
         /// <summary>
         /// Full reports kept in memory.
+        /// Minimum 1, maximum 10000. Default 6.
         /// </summary>
-        public int CacheSize { get; set; } = 6;
+        public int CacheSize
+        {
+            get { return _CacheSize; }
+            set { _CacheSize = CliGuard.Range(value, 1, 10000); }
+        }
 
         /// <summary>
         /// Raised on the UI thread after the list changes.

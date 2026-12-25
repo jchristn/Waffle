@@ -17,6 +17,9 @@ namespace Waffle.Cli.Tui
     /// </summary>
     public static class WaffleTuiApp
     {
+        private static int _MinimumWidth = 80;
+        private static int _MinimumHeight = 24;
+
         /// <summary>
         /// Exit code RunAsync returns when the TUI cannot run here and the caller should fall back to the CLI.
         /// </summary>
@@ -27,13 +30,23 @@ namespace Waffle.Cli.Tui
 
         /// <summary>
         /// Smallest terminal width the TUI runs in. Default 80.
+        /// Minimum 1, maximum 10000.
         /// </summary>
-        public static int MinimumWidth { get; set; } = 80;
+        public static int MinimumWidth
+        {
+            get { return _MinimumWidth; }
+            set { _MinimumWidth = CliGuard.Range(value, 1, 10000); }
+        }
 
         /// <summary>
         /// Smallest terminal height the TUI runs in. Default 24.
+        /// Minimum 1, maximum 10000.
         /// </summary>
-        public static int MinimumHeight { get; set; } = 24;
+        public static int MinimumHeight
+        {
+            get { return _MinimumHeight; }
+            set { _MinimumHeight = CliGuard.Range(value, 1, 10000); }
+        }
 
         /// <summary>
         /// True when the TUI can run: stdin and stdout are terminals and the window is at least the minimum size.
