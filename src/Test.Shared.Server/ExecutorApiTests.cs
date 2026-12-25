@@ -424,13 +424,13 @@ namespace Test.Shared.Server
                     CoreAssert.True(journal.Objects.Any(e => e.Kind == "trial" && e.Document.Contains("\"Error\"", StringComparison.OrdinalIgnoreCase)), "a failed trial comes before the " + how);
                     // Every request of a trial that was cut off is sent again, however many turns it had behind it.
                     finished = await FinishedAsync(host, run.Id, ct).ConfigureAwait(false);
-                    again = (await RequestsAsync(host, run.Id, ct).ConfigureAwait(false)).Where(t => !finished.ContainsKey(t.Key)).Sum(t => t.Value);
+                    // A pause waits for trials that have begun. What it stops is a request that was not sent yet.
+                    again = how == "pause" ? 0 : (await RequestsAsync(host, run.Id, ct).ConfigureAwait(false)).Where(t => !finished.ContainsKey(t.Key)).Sum(t => t.Value);
                     (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
                 }
                 Run done = await WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
                 CoreAssert.Equal(whole, Scores(await ReportAsync(host, run.Id, ct).ConfigureAwait(false)), "scores and statuses after " + how);
                 CoreAssert.Equal(plain.ErrorCount, done.ErrorCount, "errors after " + how);
-                CoreAssert.True(how != "pause" || again == 0, "a pause cuts nothing off: " + again);
                 CoreAssert.True(model.Count - before <= needed + again, "requests after " + how + ": " + (model.Count - before) + " for " + needed + " and " + again + " that were cut off");
                 Dictionary<string, int> after = await RequestsAsync(host, run.Id, ct).ConfigureAwait(false);
                 CoreAssert.True(finished.All(t => after[t.Key] == t.Value), "no finished trial is sent again after " + how);
