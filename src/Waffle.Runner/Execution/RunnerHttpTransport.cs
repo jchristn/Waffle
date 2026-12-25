@@ -24,14 +24,19 @@ namespace Waffle.Runner.Execution
         {
             IPAddress.Parse("fd00:ec2::254"), IPAddress.Parse("fd20:ce::254"), IPAddress.Parse("100.100.100.200"), IPAddress.Parse("168.63.129.16"), IPAddress.Parse("192.0.0.192")
         };
-        private readonly SocketsHttpHandler _Handler;
+        private readonly HttpMessageHandler _Limited;
+
+        /// <summary>
+        /// Largest response that is read, after decompression, in bytes.
+        /// </summary>
+        public const long MaxResponseBytes = 64 * 1024 * 1024;
 
         /// <summary>
         /// Instantiate.
         /// </summary>
         public RunnerHttpTransport()
         {
-            _Handler = new SocketsHttpHandler
+            SocketsHttpHandler handler = new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
                 AutomaticDecompression = DecompressionMethods.All,
@@ -43,13 +48,14 @@ namespace Waffle.Runner.Execution
                 ConnectCallback = ConnectAsync,
                 PlaintextStreamFilter = AfterTls
             };
+            _Limited = new RunnerSizeHandler(handler, MaxResponseBytes);
         }
 
         /// <inheritdoc />
         public HttpMessageHandler GetHandler(Uri endpoint)
         {
             ArgumentNullException.ThrowIfNull(endpoint);
-            return _Handler;
+            return _Limited;
         }
 
         /// <summary>
@@ -79,7 +85,7 @@ namespace Waffle.Runner.Execution
         /// </summary>
         public void Dispose()
         {
-            _Handler.Dispose();
+            _Limited.Dispose();
         }
 
         // Where an IPv6 address holds an IPv4 address that the network may deliver it to, or -1.

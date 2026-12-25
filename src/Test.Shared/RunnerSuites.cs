@@ -25,6 +25,7 @@ namespace Test.Shared
                 RunnerServiceTests.Suite(),
                 RunnerExecutionTests.Suite(),
                 RunnerWorkTests.Suite(),
+                RunnerDefenseTests.Suite(),
                 RunnerAgentTests.Suite()
             };
         }
