@@ -20,6 +20,7 @@ namespace Waffle.Cli.Commands
                 new RunCommand(),
                 new ListCommand(),
                 new CheckCommand(),
+                new PerfCommand(),
                 new ValidateCommand(),
                 new CompareCommand(),
                 new ReportCommand(),
