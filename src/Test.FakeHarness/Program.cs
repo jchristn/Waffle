@@ -35,6 +35,12 @@ namespace Test.FakeHarness
             }
 
             Console.OutputEncoding = new UTF8Encoding(false);
+            if (args.Length == 1 && args[0] == "--version")
+            {
+                Console.WriteLine("fake-harness 1.0");
+                return 0;
+            }
+
             string prompt;
             string source;
             if (promptFile != null)
@@ -96,6 +102,20 @@ namespace Test.FakeHarness
                     break;
                 case "json":
                     Console.WriteLine("{\"model\":\"" + Escape(model) + "\",\"choices\":[{\"message\":{\"content\":\"" + Escape(prompt.Trim()) + "\"}}]}");
+                    break;
+                case "events":
+                    string secret = Environment.GetEnvironmentVariable("FAKE_HARNESS_VALUE") ?? "";
+                    Console.WriteLine("{\"type\":\"thread.started\",\"thread_id\":\"thread-1\"}");
+                    Console.WriteLine("{\"type\":\"item.completed\",\"item\":{\"type\":\"command_execution\",\"command\":\"echo " + Escape(secret) + "\"}}");
+                    Console.Out.Flush();
+                    File.WriteAllText("fake-output.txt", "written by the harness\n");
+                    Console.Error.WriteLine("note: using " + secret);
+                    Console.WriteLine("{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"red, with " + Escape(secret) + "\"}}");
+                    Console.WriteLine("{\"type\":\"turn.completed\",\"model\":\"fake-served\",\"usage\":{\"input_tokens\":120,\"cached_input_tokens\":20,\"output_tokens\":9,\"reasoning_output_tokens\":3}}");
+                    break;
+                case "result":
+                    Console.WriteLine("{\"type\":\"result\",\"result\":\"red\",\"session_id\":\"session-1\",\"num_turns\":3,\"total_cost_usd\":0.0125,\"usage\":{\"input_tokens\":100,\"cache_read_input_tokens\":30,\"cache_creation_input_tokens\":10,\"output_tokens\":9},"
+                        + "\"modelUsage\":{\"fake-served\":{\"outputTokens\":9}}}");
                     break;
                 case "pwd":
                     Console.WriteLine("PWD:" + (Environment.GetEnvironmentVariable("PWD") ?? ""));

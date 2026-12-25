@@ -21,7 +21,8 @@ waffle pack run go/fix-bug python --trials 1 --access harness --harness claude-c
 ```
 
 `run` prints the content hash and every command before it starts, with or without `--allow-commands`. See
-[SUBJECTS.md](SUBJECTS.md) for harness options. `--output results.json` writes all results.
+[SUBJECTS.md](SUBJECTS.md) for harness options. `--output results.json` writes all results, and
+`--trace run.trace.jsonl.gz` records every step of the agent, the commands and the file changes. See [Telemetry](TELEMETRY.md).
 
 A pack argument is a folder with a `waffle-pack.json`, or an id in the packs folder: `--packs-dir`, else `./packs`,
 else the packs shipped with the tool.
@@ -197,7 +198,8 @@ Implement `IWorkspaceProvider` and `IWorkspace` to work on another computer. Whe
 `HashAsync` returns a SHA-256 or the blob id of `git hash-object --no-filters`. When a workspace can never do what it is
 asked, for example return bytes over a connection that carries only text, throw `WorkspaceUnsupportedException`. The task
 is then `couldNotRun`, or compared by hash. `AllowCommands` is false by default, and
-grading a task that runs commands then throws `CommandsNotAllowedException`.
+grading a task that runs commands then throws `CommandsNotAllowedException`. `EvaluationRequest.Packs` runs packs after the
+cases of an evaluation.
 
 `LocalWorkspace` refuses absolute paths, `..` and links that lead outside. It stops a command and its child processes
 on a timeout or cancellation. A process that detaches from a parent that has already ended is not tracked.

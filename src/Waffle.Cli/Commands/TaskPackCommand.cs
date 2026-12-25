@@ -15,6 +15,8 @@ namespace Waffle.Cli.Commands
     using Waffle.Judging;
     using Waffle.Packs;
     using Waffle.Subjects;
+    using Waffle.Subjects.Harness;
+    using Waffle.Telemetry;
     using Waffle.Workspaces;
 
     /// <summary>
@@ -178,6 +180,7 @@ namespace Waffle.Cli.Commands
         private static async Task<int> RunAsync(CliEnvironment env, ParsedArguments a, List<string> names, CancellationToken token)
         {
             PackEvaluationRequest request = new PackEvaluationRequest { Workspaces = Workspaces(env, a) };
+            string? trace = TraceFiles.FilePath(env, a);
             List<string> whole = new List<string>();
             foreach (string name in names)
             {
@@ -217,8 +220,18 @@ namespace Waffle.Cli.Commands
                 IEpisodeSubject? agent = subject as IEpisodeSubject;
                 if (agent == null) throw new CliUsageException("pack run needs an agent that can edit files. Use --access harness --harness <name>.");
                 if (!await HarnessConfirmation.ConfirmAsync(env, a, spec.Harness, request.Workspaces is LocalWorkspaceProvider local && local.RootDirectory != null ? local.RootDirectory : Path.GetTempPath(), "run a real agent with real tools", token).ConfigureAwait(false)) return ExitCodes.Canceled;
-                using (SubjectJudge? judge = SubjectResolver.BuildJudge(env, a, spec.Model, new List<string>()))
+                List<string> secrets = new List<string>(built.SecretValues);
+                using (SubjectJudge? judge = SubjectResolver.BuildJudge(env, a, spec.Model, secrets))
                 {
+                    request.SecretValues = secrets;
+                    JsonLinesTelemetrySink? sink = TraceFiles.Create(trace, false);
+                    if (sink != null)
+                    {
+                        if (subject is HarnessSubject harness) await harness.DetectVersionAsync(token).ConfigureAwait(false);
+                        request.Telemetry = TraceFiles.Options(a);
+                        request.TelemetrySink = sink;
+                        request.Labels = TraceFiles.Labels();
+                    }
                     TaskPackEvaluator evaluator = new TaskPackEvaluator { AllowCommands = allow, Judge = judge };
                     PackEvaluation result = await evaluator.EvaluatePacksAsync(request, agent, token).ConfigureAwait(false);
                     string? output = a.GetString("--output");
@@ -229,6 +242,7 @@ namespace Waffle.Cli.Commands
                         else await File.WriteAllTextAsync(env.ResolvePath(output), json, new UTF8Encoding(false), token).ConfigureAwait(false);
                     }
                     await PrintAsync(output == "-" ? env.Stderr : env.Stdout, result).ConfigureAwait(false);
+                    await TraceFiles.AnnounceAsync(env, sink, false).ConfigureAwait(false);
                     return result.Complete ? ExitCodes.Success : ExitCodes.Incomplete;
                 }
             }

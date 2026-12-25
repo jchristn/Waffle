@@ -50,7 +50,8 @@ namespace Waffle.Runner.Execution
         public async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
-            ConcurrencyRequest place = new ConcurrencyRequest { Host = ConcurrencyRequest.HostOf(_Inner.Info.Endpoint, "local"), Purpose = _Purpose };
+            ConcurrencyRequest place = new ConcurrencyRequest { Host = ConcurrencyRequest.HostOf(_Inner.Info.Endpoint, "local"), Purpose = _Purpose, RunId = request.Context?.RunId };
+            if (request.Context != null) place.Labels = request.Context.Labels;
             using (await _Limiter.AcquireAsync(place, token).ConfigureAwait(false)) return await _Inner.SendAsync(request, token).ConfigureAwait(false);
         }
 

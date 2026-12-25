@@ -36,7 +36,7 @@ namespace Test.Shared.Server.Docs
             { "Catalog", "Dimensions, templates and graders of the built-in suites, and stored suites, packs and profiles." },
             { "Runs", "Plan, start and control evaluations. The server runs evaluations of models behind an API. Harnesses, commands and task packs need a runner. The server does not run task packs or performance probes itself." },
             { "Results", "Scores and settings of a run." },
-            { "Trace", "What happened inside a run. For its own runs the server stores conversations, turns and tool calls. It does not yet record model requests, attempts, commands, file changes, judge votes and harness events, so those lists are empty. The examples of these lists, and those of tool calls, show sample records that were put into the database." },
+            { "Trace", "What happened inside a run. How much a run records depends on its telemetry level: `summary` records trials and checks, `standard` adds model requests, attempts and tool calls with the content of failed trials, and `full` keeps all content. Commands and harness events exist only for runs with an agent on a runner. The examples of those lists, and of file changes and judge votes, show sample records that were put into the database." },
             { "Analysis", "Baselines, comparisons and trends. The example of an error group comes from a sample record that was put into the database." },
             { "Transfer", "Imports, exports and the jobs that do the work." },
             { "Runners", "Computers that run agents and packs for the server. The runner examples show sample records that were put into the database." },

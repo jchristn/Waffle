@@ -148,8 +148,15 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `Limiter`, `LimiterScope` | null, `Request` | `IConcurrencyLimiter` shared by runs in the same host, and whether a lease covers one request or the whole run. |
 | `TokenBudget` | null | `ITokenBudget` shared by several evaluators, see [Budgets](#budgets). |
 | `Journal` | null | `IRunJournal` that makes the run resumable. |
+| `Telemetry`, `TelemetrySink` | null | What to record and where the records go (`ITelemetrySink`). Without a sink nothing is recorded. See [Telemetry](TELEMETRY.md#use-from-net). |
+| `Performance` | null | `PerformanceRequest` for the `performance` step of the profile. Its subject, prices, labels and limiter default to those of the run. |
+| `Packs` | null | `PackStepRequest` for the `packs` step: packs, tasks, agent, workspaces, and `AllowCommands`, which is false by default. |
 | `RunId`, `Labels` | drawn, empty | An id of your own, and names and values for the report. |
 | `Scoring` | defaults | Scoring thresholds such as `BootstrapResamples` and `CapacityThreshold`. See [SCORING.md](SCORING.md). |
+
+The `performance` and `packs` steps run after the cases are scored, and only when the profile turns them on. Their results are in
+`report.Performance` and `report.Packs` and never change a score. If a step fails or is canceled, the report keeps the results
+of the cases and has a warning.
 
 ## Planning
 
@@ -196,11 +203,17 @@ trial is graded. Use it when no other work may come in between, for example on a
 - `ConcurrencyRequest.Scope` tells the limiter that the lease may last long.
 - Waiting for the lease counts toward `StepTimeoutSeconds` and `RunTimeoutSeconds`. A run with nothing to send does not
   ask.
+- An evaluation passes its limiter, scope and token budget on to its performance and packs steps. Each step takes a lease
+  of its own, so another run can come in between two steps.
+- A limiter that must be able to hold back a run under such a lease, for example to pause it, returns a lease that
+  implements `IRunLease`. Waffle calls its `EnterAsync` before every request, outside the time limits of the trial and the
+  attempt. A paused run keeps its lease, so other work waits until it goes on or stops. The runner and the server pause
+  such runs this way.
 
 `ConcurrencyRequest.Exclusive` asks for a host without other work. Performance measurements set it. A limiter that cannot
 promise this grants a normal lease and says so: its lease implements `IConcurrencyLease` and returns false from
-`Exclusive`, for example `new ConcurrencyLease(release, false)`. The measurement then has a warning. `HostConcurrencyLimiter`
-always honors it.
+`Exclusive`, for example `new ConcurrencyLease(release, false)`. The measurement then has a warning, which telemetry records
+as a `Warning` event. `HostConcurrencyLimiter` always honors it.
 
 ### Budgets
 
@@ -243,6 +256,10 @@ runs. Cost uses each run's own `Pricing`. Judge requests are in neither budget. 
 journal count toward the limits of the request, not toward the shared budget. To keep the budget elsewhere, implement
 `ITokenBudget`: `ReserveAsync` returns a reservation or null, and the reservation is settled with the real use or
 disposed to give it back.
+
+Telemetry records a `Limit` event for each limit that ended a run. `limit` is `limits.maxTokens`, `limits.maxCostUsd`,
+`limits.maxRequests` or, for the shared budget, `tokenBudget`. Its attributes are `used` and, when a request was refused,
+`refused` with the reason.
 
 ### Journals
 

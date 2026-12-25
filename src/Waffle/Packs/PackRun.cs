@@ -10,8 +10,10 @@ namespace Waffle.Packs
     using Waffle.Exceptions;
     using Waffle.Execution;
     using Waffle.Hosting;
+    using Waffle.Reporting;
     using Waffle.Scoring;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
     using Waffle.Workspaces;
 
     /// <summary>
@@ -29,6 +31,8 @@ namespace Waffle.Packs
         private long _MaxRequests = Int64.MaxValue;
         private long _Requests = 0;
         private string? _Stopped = null;
+        private readonly RunLeaseGate? _Gate;
+        private StepRun? _Run = null;
 
         internal PackRun(TaskPackEvaluator evaluator, PackEvaluationRequest request, IEpisodeSubject subject)
         {
@@ -38,6 +42,7 @@ namespace Waffle.Packs
             _Evaluator = evaluator;
             _Request = request;
             _Subject = subject;
+            if (request.Limiter != null && request.LimiterScope == LimiterScopeEnum.Run) _Gate = new RunLeaseGate(request.Limiter);
         }
 
         internal async Task<PackEvaluation> RunAsync(CancellationToken token)
@@ -45,7 +50,8 @@ namespace Waffle.Packs
             token.ThrowIfCancellationRequested();
             try
             {
-                RunSettings step = RunProfileResolver.Resolve(_Request.Profile, _Request.Settings, RunStepEnum.Packs, null).Values;
+                ResolvedSettings resolved = RunProfileResolver.Resolve(_Request.Profile, _Request.Settings, RunStepEnum.Packs, null);
+                RunSettings step = resolved.Values;
                 List<PackRunUnit> units = Plan(step);
                 _Budget = new RunBudget(new List<BudgetCap> { new BudgetCap("", new RunLimits { MaxTokens = step.Limits?.MaxTokens, MaxCostUsd = step.Limits?.MaxCostUsd }) }, _Request.Pricing, _Request.TokenBudget, new TokenBudgetRequest { RunId = _Request.RunId, Labels = _Request.Labels });
                 if (step.Limits?.MaxCostUsd != null && _Request.Pricing == null) _Result.Warnings.Add("limits.maxCostUsd has no effect without prices");
@@ -54,20 +60,24 @@ namespace Waffle.Packs
                 _Result.PlannedTrials = units.Sum(u => u.Results.Length);
                 Restore(units);
 
+                _Run = Begin(resolved, units);
+                // Trials from before an interruption may have used it up.
+                StopAtBudget();
                 int seconds = Math.Min(step.StepTimeoutSeconds ?? Int32.MaxValue, step.RunTimeoutSeconds ?? Int32.MaxValue);
                 using (CancellationTokenSource deadline = new CancellationTokenSource())
                 using (CancellationTokenSource run = CancellationTokenSource.CreateLinkedTokenSource(token, deadline.Token))
                 {
                     if (seconds < Int32.MaxValue) deadline.CancelAfter(TimeSpan.FromSeconds(seconds));
+                    Dictionary<PackRunUnit, TelemetryScope<CaseTelemetry>> cases = units.ToDictionary(u => u, u => _Run.Case(PackRecorder.Case(u), u.Results.Count(r => r == null)));
                     int rounds = units.Count < 1 ? 0 : units.Max(u => u.Results.Length);
                     bool pending = !IsStopped() && units.Any(u => u.Results.Any(r => r == null));
                     try
                     {
-                        using (IDisposable? lease = pending && _Request.LimiterScope == LimiterScopeEnum.Run ? await LeaseAsync(LimiterScopeEnum.Run, _Request.Labels, run.Token).ConfigureAwait(false) : null)
+                        using (IDisposable? lease = await OpenAsync(pending, run.Token).ConfigureAwait(false))
                         {
                             List<Task> trials = new List<Task>();
                             for (int trial = 0; trial < rounds; trial++)
-                                foreach (PackRunUnit unit in units) if (trial < unit.Results.Length && unit.Results[trial] == null) trials.Add(TrialAsync(unit, trial, deadline.Token, run.Token, token));
+                                foreach (PackRunUnit unit in units) if (trial < unit.Results.Length && unit.Results[trial] == null) trials.Add(TrialAsync(unit, cases[unit], trial, deadline.Token, run.Token, token));
                             await Task.WhenAll(trials).ConfigureAwait(false);
                         }
                     }
@@ -80,15 +90,40 @@ namespace Waffle.Packs
                         token.ThrowIfCancellationRequested();
                         throw;
                     }
-                    if (deadline.IsCancellationRequested && units.Any(u => u.Results.Any(r => r == null))) Stop("the time limit of " + seconds + " seconds was reached");
+                    if (deadline.IsCancellationRequested && units.Any(u => u.Results.Any(r => r == null)))
+                        Stop("the time limit of " + seconds + " seconds was reached", step.StepTimeoutSeconds == seconds ? "stepTimeoutSeconds" : "runTimeoutSeconds");
                 }
                 Collect(units);
+                await _Run.EndAsync(_Result.Complete ? TelemetryStatusEnum.Ok : TelemetryStatusEnum.Canceled, _Result.Complete ? null : _Stopped ?? "not every trial ran", _Result.Warnings).ConfigureAwait(false);
                 return _Result;
+            }
+            catch (Exception ex)
+            {
+                if (_Run != null) await _Run.FailAsync(ex).ConfigureAwait(false);
+                throw;
             }
             finally
             {
                 foreach (IDisposable d in _Owned) d.Dispose();
             }
+        }
+
+        private StepRun Begin(ResolvedSettings step, List<PackRunUnit> units)
+        {
+            StepRun ret;
+            if (_Request.Recorder != null) ret = StepRun.Inside(_Request.Recorder, TelemetryPhaseEnum.Packs, _Result.PlannedTrials, TelemetrySetup.Policy(step.Values, _Request.Recorder.RunPolicy.Transcripts));
+            else
+            {
+                TelemetryOptions options = TelemetrySetup.Options(_Request.Telemetry, step.Values, TranscriptRetentionEnum.Failed, _Request.SecretValues, new object?[] { _Subject, _Evaluator.Judge }, _Request.Pricing, _Request.RedactEndpoint, _Request.Finished.Count > 0 ? 1 : 0);
+                ret = StepRun.Alone(_Request.RunId ?? "wfk_none", options, _Request.TelemetrySink, _Subject.Info, _Evaluator.Judge?.Info, _Request.Labels, _Request.Profile?.Name, step, TelemetryPhaseEnum.Packs, _Result.PlannedTrials);
+            }
+            ret.Run(r =>
+            {
+                List<TaskPack> used = units.Select(u => u.Pack).Distinct().ToList();
+                r.PackVersions = used.ToDictionary(p => p.Id, p => p.Manifest.Version.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparer.Ordinal);
+                r.PackHashes = used.ToDictionary(p => p.Id, p => p.ContentHash, StringComparer.Ordinal);
+            });
+            return ret;
         }
 
         private void Restore(List<PackRunUnit> units)
@@ -99,7 +134,7 @@ namespace Waffle.Packs
                 if (unit == null || done.Trial >= unit.Results.Length || unit.Results[done.Trial] != null) continue;
                 unit.Results[done.Trial] = done;
                 _Requests += done.Attempts;
-                if (_Budget.Add(done.InputTokens, done.OutputTokens)) Stop("the token or cost limit was reached");
+                _Budget.Add(done.InputTokens, done.OutputTokens);
             }
         }
 
@@ -174,9 +209,17 @@ namespace Waffle.Packs
             return ret;
         }
 
-        private void Stop(string reason)
+        private void StopAtBudget()
+        {
+            string? refusal = _Budget.Refusal;
+            foreach (KeyValuePair<string, string> reached in _Budget.Reached())
+                Stop("the token or cost limit was reached" + (refusal == null ? "" : ": " + refusal), reached.Key, _Budget.Details(reached.Value));
+        }
+
+        private void Stop(string reason, string limit, Dictionary<string, string>? details = null)
         {
             lock (_Lock) _Stopped ??= reason;
+            _Run?.Limit(limit, reason, details);
         }
 
         private void WarnOnce(string warning)
@@ -194,9 +237,14 @@ namespace Waffle.Packs
             lock (_Lock) return _Stopped != null;
         }
 
-        private async Task TrialAsync(PackRunUnit unit, int trial, CancellationToken deadline, CancellationToken run, CancellationToken token)
+        private async Task TrialAsync(PackRunUnit unit, TelemetryScope<CaseTelemetry> caseScope, int trial, CancellationToken deadline, CancellationToken run, CancellationToken token)
         {
             List<SemaphoreSlim> held = new List<SemaphoreSlim>();
+            PhaseMeter meter = _Run!.Meter;
+            using TelemetryScope<TrialTelemetry> recorded = caseScope.Begin(new TrialTelemetry { Trial = trial + 1 });
+            long queued = Stopwatch.GetTimestamp();
+            bool entered = false;
+            TaskResult? result = null;
             try
             {
                 foreach (SemaphoreSlim slot in unit.Slots)
@@ -204,8 +252,13 @@ namespace Waffle.Packs
                     await slot.WaitAsync(run).ConfigureAwait(false);
                     held.Add(slot);
                 }
+                double waited = Stopwatch.GetElapsedTime(queued).TotalMilliseconds;
+                recorded.AddStage(TelemetryStageEnum.Queued, waited);
+                meter.Waited(waited);
+                meter.Enter();
+                entered = true;
                 if (IsStopped()) return;
-                TaskResult? result = await AttemptsAsync(unit, trial, run).ConfigureAwait(false);
+                result = await AttemptsAsync(unit, trial, run).ConfigureAwait(false);
                 if (result == null) return;
                 result.Pack = unit.Pack.Id;
                 result.Task = unit.Task.Id;
@@ -213,8 +266,10 @@ namespace Waffle.Packs
                 result.Grader = unit.Task.Grader.Type;
                 result.Labels = new Dictionary<string, string>(unit.Task.Labels, StringComparer.Ordinal);
                 unit.Results[trial] = result;
+                meter.Done(PackRecorder.End(recorded, result));
                 _Request.Progress?.Report(result);
                 int pause = unit.Settings.PauseBetweenTrialsMs ?? 0;
+                if (pause > 0) _Run.Scope.Event(TelemetryEventEnum.Pause, "Paused between trials.", null, pause);
                 if (pause > 0) await Task.Delay(pause, run).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (deadline.IsCancellationRequested && !token.IsCancellationRequested)
@@ -223,6 +278,8 @@ namespace Waffle.Packs
             }
             finally
             {
+                if (result == null) meter.Done(PackRecorder.End(recorded, null));
+                if (entered) meter.Leave();
                 foreach (SemaphoreSlim slot in held) slot.Release();
             }
         }
@@ -242,43 +299,51 @@ namespace Waffle.Packs
                     IWorkspace workspace;
                     try
                     {
-                        workspace = await _Request.Workspaces.CreateAsync(unit.Pack.Id + "/" + unit.Task.Id, run).ConfigureAwait(false);
+                        using (TelemetryScope.Current.Stage(TelemetryStageEnum.Setup)) workspace = await _Request.Workspaces.CreateAsync(unit.Pack.Id + "/" + unit.Task.Id, run).ConfigureAwait(false);
                     }
                     catch (SandboxException ex)
                     {
                         return CouldNotRun(usage, ex.Message, false);
                     }
                     TimeSpan wait;
-                    await using (new WorkspaceScope(workspace, Warn).ConfigureAwait(false))
+                    try
                     {
                         PreparedTask prepared;
                         WorkspaceSnapshot? before = null;
                         try
                         {
-                            prepared = await _Evaluator.PrepareTaskAsync(unit.Pack, unit.Task.Id, workspace, run).ConfigureAwait(false);
-                            IWorkspaceSnapshots? snapshots = workspace as IWorkspaceSnapshots;
-                            if (snapshots != null) before = await snapshots.SnapshotAsync(run).ConfigureAwait(false);
-                            else WarnOnce("The files that the subject changed are not listed, because the workspace on " + workspace.HostLabel + " cannot take snapshots.");
+                            using (TelemetryScope.Current.Stage(TelemetryStageEnum.Setup))
+                            {
+                                prepared = await _Evaluator.PrepareTaskAsync(unit.Pack, unit.Task.Id, workspace, run).ConfigureAwait(false);
+                                IWorkspaceSnapshots? snapshots = workspace as IWorkspaceSnapshots;
+                                if (snapshots != null) before = await snapshots.SnapshotAsync(run).ConfigureAwait(false);
+                                else WarnOnce("The files that the subject changed are not listed, because the workspace on " + workspace.HostLabel + " cannot take snapshots.");
+                            }
                         }
                         catch (SandboxException ex)
                         {
                             return CouldNotRun(usage, "the task could not be prepared: " + ex.Message, false);
                         }
                         if (prepared.Problem != null) return CouldNotRun(usage, prepared.Problem, false);
+                        long asked = Stopwatch.GetTimestamp();
                         foreach (RateLimiter rate in unit.Rates) await rate.WaitAsync(run).ConfigureAwait(false);
+                        double rateWaitMs = Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
+                        asked = Stopwatch.GetTimestamp();
+                        double limiterWaitMs = 0;
                         Stopwatch watch = new Stopwatch();
                         try
                         {
                             EpisodeResult episode;
                             using (IDisposable? lease = await PlaceAsync(unit, run).ConfigureAwait(false))
-                            using (BudgetReservation? room = await StartAsync(prepared, run).ConfigureAwait(false))
                             {
+                                limiterWaitMs = Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
+                                using BudgetReservation? room = await StartAsync(prepared, run).ConfigureAwait(false);
                                 if (room == null) return null;
                                 usage.Attempts++;
                                 // Waiting for a place and for the rate limit is not the subject's time.
                                 clock.Resume();
                                 watch.Start();
-                                episode = await EpisodeAsync(unit, prepared, workspace, context, clock.Token, run).ConfigureAwait(false);
+                                episode = await SessionAsync(unit, prepared, workspace, context, attempt, rateWaitMs, limiterWaitMs, clock.Token, run).ConfigureAwait(false);
                                 usage.SubjectMs += watch.ElapsedMilliseconds;
                                 Count(usage, prepared, episode, room);
                             }
@@ -304,9 +369,13 @@ namespace Waffle.Packs
                         {
                             usage.SubjectMs += watch.ElapsedMilliseconds;
                             if (!ex.IsTransient || attempt >= (unit.Settings.MaxRetries ?? 0)) return CouldNotRun(usage, ex.Message, true);
-                            wait = ex.RetryAfter ?? TimeSpan.FromMilliseconds(Math.Min((unit.Settings.RetryBaseDelayMs ?? 0) * Math.Pow(2, attempt), 60000));
+                            wait = RetryWait(unit, ex, attempt);
                             attempt++;
                         }
+                    }
+                    finally
+                    {
+                        using (TelemetryScope.Current.Stage(TelemetryStageEnum.Cleanup)) await new WorkspaceScope(workspace, Warn).DisposeAsync().ConfigureAwait(false);
                     }
                     using (CancellationTokenSource both = CancellationTokenSource.CreateLinkedTokenSource(run, clock.Token))
                     {
@@ -325,17 +394,27 @@ namespace Waffle.Packs
 
         private async Task<IDisposable?> PlaceAsync(PackRunUnit unit, CancellationToken run)
         {
-            if (_Request.LimiterScope == LimiterScopeEnum.Run) return null;
-            Dictionary<string, string> labels = new Dictionary<string, string>(_Request.Labels, StringComparer.Ordinal);
-            foreach (KeyValuePair<string, string> l in unit.Task.Labels) labels[l.Key] = l.Value;
-            return await LeaseAsync(LimiterScopeEnum.Request, labels, run).ConfigureAwait(false);
+            IConcurrencyLimiter? limiter = _Gate ?? _Request.Limiter;
+            return limiter == null ? null : await limiter.AcquireAsync(Place(Labels(unit.Task)), run).ConfigureAwait(false);
         }
 
-        private async Task<IDisposable?> LeaseAsync(LimiterScopeEnum scope, IReadOnlyDictionary<string, string> labels, CancellationToken run)
+        private async Task<IDisposable?> OpenAsync(bool pending, CancellationToken run)
         {
-            if (_Request.Limiter == null) return null;
-            string host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Harness ?? _Subject.Info.Command ?? "subject");
-            return await _Request.Limiter.AcquireAsync(new ConcurrencyRequest { Host = host, RunId = _Request.RunId, Scope = scope, Labels = labels }, run).ConfigureAwait(false);
+            if (_Gate == null || !pending) return null;
+            long asked = Stopwatch.GetTimestamp();
+            try
+            {
+                return await _Gate.OpenAsync(Place(_Request.Labels), run).ConfigureAwait(false);
+            }
+            finally
+            {
+                _Run!.Meter.Waited(Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
+            }
+        }
+
+        private ConcurrencyRequest Place(IReadOnlyDictionary<string, string> labels)
+        {
+            return new ConcurrencyRequest { Host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Harness ?? _Subject.Info.Command ?? "subject"), RunId = _Request.RunId, Labels = labels };
         }
 
         private async Task<BudgetReservation?> StartAsync(PreparedTask prepared, CancellationToken run)
@@ -345,25 +424,57 @@ namespace Waffle.Packs
             BudgetReservation? room = await _Budget.ReserveAsync(input, _Request.Sampling.MaxTokens, true, run).ConfigureAwait(false);
             if (room == null)
             {
-                Stop("the token or cost limit was reached" + (_Budget.Refusal == null ? "" : ": " + _Budget.Refusal));
+                StopAtBudget();
                 return null;
             }
+            bool stopped;
             lock (_Lock)
             {
-                if (_Stopped == null && _Requests >= _MaxRequests) _Stopped = "the limit of " + _MaxRequests + " requests was reached";
-                if (_Stopped == null)
+                stopped = _Stopped != null;
+                if (!stopped && _Requests < _MaxRequests)
                 {
                     _Requests++;
                     return room;
                 }
             }
             room.Dispose();
+            if (!stopped) Stop("the limit of " + _MaxRequests + " requests was reached", "limits.maxRequests");
             return null;
         }
 
-        private async Task<EpisodeResult> EpisodeAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, RequestContext context, CancellationToken trialTime, CancellationToken run)
+        private static TimeSpan RetryWait(PackRunUnit unit, SubjectException ex, int attempt)
+        {
+            return ex.RetryAfter ?? TimeSpan.FromMilliseconds(Math.Min((unit.Settings.RetryBaseDelayMs ?? 0) * Math.Pow(2, attempt), 60000));
+        }
+
+        private async Task<EpisodeResult> SessionAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, RequestContext context, int attempt, double rateWaitMs, double limiterWaitMs, CancellationToken trialTime, CancellationToken run)
+        {
+            using (TelemetryScope<SessionTelemetry> session = TelemetryScope.Current.Begin(PackRecorder.Session(prepared, workspace, attempt)))
+            using (TelemetryScope<TurnTelemetry> turn = session.Begin(CaseMapper.Turn(prepared.Prompt, 0)))
+            {
+                try
+                {
+                    EpisodeResult ret = await EpisodeAsync(unit, prepared, workspace, context, attempt, rateWaitMs, limiterWaitMs, trialTime, run).ConfigureAwait(false);
+                    CaseMapper.Answered(turn.Record, ret.FinalMessage);
+                    turn.End();
+                    session.End();
+                    return ret;
+                }
+                catch (Exception ex)
+                {
+                    turn.Fail(ex);
+                    session.Fail(ex);
+                    throw;
+                }
+            }
+        }
+
+        private async Task<EpisodeResult> EpisodeAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, RequestContext context, int attempt, double rateWaitMs, double limiterWaitMs, CancellationToken trialTime, CancellationToken run)
         {
             EpisodeRequest request = new EpisodeRequest { Prompt = prepared.Prompt, System = prepared.System, Workspace = workspace, SandboxDirectory = workspace.LocalPath ?? "", Sampling = _Request.Sampling, Context = context };
+            AttemptTelemetry started = new AttemptTelemetry { Number = attempt + 1, RateLimitWaitMs = rateWaitMs, LimiterWaitMs = limiterWaitMs };
+            using TelemetryScope<RequestTelemetry> sent = TelemetryScope.Current.Begin(RequestMapper.From(request, _Subject.Info));
+            using (TelemetryScope<AttemptTelemetry> tried = sent.Begin(started))
             using (CancellationTokenSource attemptTime = new CancellationTokenSource())
             using (CancellationTokenSource all = CancellationTokenSource.CreateLinkedTokenSource(run, trialTime, attemptTime.Token))
             {
@@ -371,14 +482,51 @@ namespace Waffle.Packs
                 if (seconds != null) attemptTime.CancelAfter(TimeSpan.FromSeconds(seconds.Value));
                 try
                 {
-                    return await _Subject.RunEpisodeAsync(request, all.Token).ConfigureAwait(false);
+                    EpisodeResult ret = await EpisodeRecorder.RunAsync(_Subject, request, all.Token).ConfigureAwait(false);
+                    RequestMapper.EpisodeSucceeded(started, ret);
+                    if (ret.Usage == null) RequestMapper.Estimated(started, RequestGateway.EstimateTokens(prepared.Prompt) + RequestGateway.EstimateTokens(prepared.System), RequestGateway.EstimateTokens(ret.FinalMessage));
+                    tried.End();
+                    sent.End();
+                    return ret;
                 }
                 catch (Exception ex) when ((ex is OperationCanceledException || ex is SubjectException) && !run.IsCancellationRequested && all.IsCancellationRequested)
                 {
                     int limit = trialTime.IsCancellationRequested ? unit.TimeoutSeconds : seconds ?? unit.TimeoutSeconds;
+                    RequestMapper.Canceled(started, "the subject did not finish within " + limit + " seconds");
+                    tried.End(TelemetryStatusEnum.TimedOut);
+                    sent.End(TelemetryStatusEnum.TimedOut);
                     throw new TimeoutException("the subject did not finish within " + limit + " seconds", ex);
                 }
+                catch (SubjectException ex)
+                {
+                    started.SetMissing(TelemetryMissingEnum.NotApplicable, "statusCode");
+                    if (ex.Failure != SubjectFailureEnum.Timeout && ex.IsTransient && attempt < (unit.Settings.MaxRetries ?? 0)) RequestMapper.Retried(started, RetryWait(unit, ex, attempt));
+                    tried.Fail(ex);
+                    sent.Fail(ex);
+                    throw;
+                }
+                catch (OperationCanceledException)
+                {
+                    RequestMapper.Canceled(started, "canceled");
+                    tried.End(TelemetryStatusEnum.Canceled);
+                    sent.End(TelemetryStatusEnum.Canceled);
+                    throw;
+                }
+                catch (WorkspaceUnavailableException ex)
+                {
+                    started.SetMissing(TelemetryMissingEnum.NotApplicable, "statusCode");
+                    tried.Fail(ex);
+                    sent.Fail(ex);
+                    throw;
+                }
             }
+        }
+
+        private Dictionary<string, string> Labels(PackTask task)
+        {
+            Dictionary<string, string> ret = new Dictionary<string, string>(_Request.Labels, StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> l in task.Labels) ret[l.Key] = l.Value;
+            return ret;
         }
 
         private void Count(TaskResult usage, PreparedTask prepared, EpisodeResult episode, BudgetReservation room)
@@ -389,7 +537,7 @@ namespace Waffle.Packs
             usage.InputTokens += input;
             usage.OutputTokens += output;
             room.Settle(input, output);
-            if (_Budget.Exceeded) Stop("the token or cost limit was reached");
+            if (_Budget.Exceeded) StopAtBudget();
         }
 
         private async Task<TaskResult> GradeAsync(PackRunUnit unit, IWorkspace workspace, WorkspaceSnapshot? before, RequestContext context, EpisodeResult episode, TaskResult usage, CancellationToken run)
@@ -402,14 +550,31 @@ namespace Waffle.Packs
                 if (snapshots != null && before != null)
                 {
                     WorkspaceSnapshot after = await snapshots.SnapshotAsync(run).ConfigureAwait(false);
-                    changes = before.ChangesTo(after).Select(c => new PackFileChange { Path = c.Path, Kind = c.Kind }).ToList();
+                    List<WorkspaceChange> changed = before.ChangesTo(after);
+                    if (TelemetryScope.Current.Keeps(TelemetryRecordKindEnum.FileChange))
+                        foreach (WorkspaceChange c in changed) TelemetryScope.Current.Write(FileChangeMapper.From(c));
+                    changes = changed.Select(c => new PackFileChange { Path = c.Path, Kind = c.Kind }).ToList();
                 }
             }
             catch (SandboxException ex)
             {
                 problem = "changes could not be listed: " + ex.Message;
             }
-            TaskResult ret = await _Evaluator.GradeAsync(unit.Pack, unit.Task.Id, workspace, episode.FinalMessage, false, context, run).ConfigureAwait(false);
+            TaskResult ret;
+            using (TelemetryScope.Current.Stage(TelemetryStageEnum.Grading))
+            using (TelemetryScope<CheckTelemetry> check = TelemetryScope.Current.Begin(PackRecorder.Check(unit.Task)))
+            {
+                try
+                {
+                    ret = await _Evaluator.GradeAsync(unit.Pack, unit.Task.Id, workspace, episode.FinalMessage, false, context, run).ConfigureAwait(false);
+                    PackRecorder.Graded(check, ret, episode.FinalMessage);
+                }
+                catch (Exception ex)
+                {
+                    check.Fail(ex);
+                    throw;
+                }
+            }
             ret.Changes = changes;
             if (problem != null) ret.Reason = ret.Reason.Length > 0 ? ret.Reason + "; " + problem : problem;
             CopyUsage(usage, ret);

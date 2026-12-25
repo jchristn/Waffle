@@ -23,6 +23,8 @@ namespace Waffle.Journaling
 
         internal long JudgeRequests { get; private set; } = 0;
 
+        internal int Resumes { get; private set; } = 0;
+
         // Errored trials that were given another attempt, over every resume.
         internal int RepeatedTrials { get; private set; } = 0;
 
@@ -73,6 +75,7 @@ namespace Waffle.Journaling
                         ToolsUnsupportedReason ??= e.Reason;
                         break;
                     case RunJournalEntryKindEnum.Resumed:
+                        Resumes++;
                         EndedByErrors = false;
                         // Decided by an earlier resume. If that one was interrupted, the trials it did not reach still run.
                         if (e.RepeatedTrials != null) RepeatErrors();

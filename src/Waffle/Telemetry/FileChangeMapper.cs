@@ -5,6 +5,7 @@ namespace Waffle.Telemetry
     using System.Linq;
     using System.Security.Cryptography;
     using System.Text;
+    using Waffle.Workspaces;
 
     /// <summary>
     /// Finds what changed between two states of a folder. Thread safe (stateless).
@@ -47,6 +48,30 @@ namespace Waffle.Telemetry
         public static List<FileChangeTelemetry> FromText(IReadOnlyDictionary<string, string>? before, IReadOnlyDictionary<string, string>? after)
         {
             return From(before?.ToDictionary(p => p.Key, p => Encoding.UTF8.GetBytes(p.Value ?? ""), StringComparer.Ordinal), after?.ToDictionary(p => p.Key, p => Encoding.UTF8.GetBytes(p.Value ?? ""), StringComparer.Ordinal));
+        }
+
+        /// <summary>
+        /// Record for a file that changed in a workspace. Without the content of the file only sizes and hashes are known.
+        /// </summary>
+        /// <param name="change">Change. Not null.</param>
+        /// <returns>Record, ready to write.</returns>
+        /// <exception cref="ArgumentNullException">Change is null.</exception>
+        public static FileChangeTelemetry From(WorkspaceChange change)
+        {
+            ArgumentNullException.ThrowIfNull(change);
+            bool known = (change.Before == null || change.Before.Content != null) && (change.After == null || change.After.Content != null);
+            if (known && (change.Before != null || change.After != null)) return Change(change.Path, change.Before?.Content, change.After?.Content);
+            FileChangeTelemetry r = new FileChangeTelemetry
+            {
+                Path = change.Path,
+                Operation = change.Kind == WorkspaceChangeEnum.Added ? FileOperationEnum.Created : change.Kind == WorkspaceChangeEnum.Deleted ? FileOperationEnum.Deleted : FileOperationEnum.Modified,
+                BytesBefore = change.Before?.Length,
+                BytesAfter = change.After?.Length,
+                HashBefore = change.Before?.Hash,
+                HashAfter = change.After?.Hash
+            };
+            r.SetMissing(TelemetryMissingEnum.NotApplicable, "durationMs", "bytesBefore", "bytesAfter", "hashBefore", "hashAfter");
+            return r;
         }
 
         private static FileChangeTelemetry Change(string path, byte[]? before, byte[]? after)

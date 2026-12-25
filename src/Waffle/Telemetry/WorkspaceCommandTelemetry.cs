@@ -49,7 +49,7 @@ namespace Waffle.Telemetry
         public long? ExitCode { get; set; }
 
         /// <summary>
-        /// Processor time used.
+        /// Processor time used, sampled while the command runs.
         /// Minimum 0.
         /// </summary>
         public double? CpuMs
@@ -59,7 +59,7 @@ namespace Waffle.Telemetry
         }
 
         /// <summary>
-        /// Most memory used.
+        /// Most memory used, sampled while the command runs.
         /// Minimum 0.
         /// </summary>
         public long? PeakMemoryBytes

@@ -10,6 +10,7 @@ namespace Waffle.Cli.Commands
     using Waffle.Exceptions;
     using Waffle.Performance;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// waffle perf: measure latency, throughput, scaling and the context window of a model.
@@ -66,6 +67,7 @@ namespace Waffle.Cli.Commands
             };
             if (request.Settings.Limits?.MaxCostUsd != null && !args.Has("--price-input") && !args.Has("--price-output"))
                 throw new CliUsageException("--max-cost-usd needs --price-input and/or --price-output.");
+            string? trace = TraceFiles.FilePath(env, args);
             string? profile = args.GetString("--run-profile");
             if (!String.IsNullOrEmpty(profile)) request.Profile = await RunProfileJson.ReadFileAsync(env.ResolvePath(profile), token).ConfigureAwait(false);
 
@@ -81,6 +83,13 @@ namespace Waffle.Cli.Commands
                     await env.Stdout.WriteAsync(PerformanceText.Plan(evaluator.Plan(request)).AsMemory(), token).ConfigureAwait(false);
                     return ExitCodes.Success;
                 }
+                JsonLinesTelemetrySink? sink = TraceFiles.Create(trace, false);
+                if (sink != null)
+                {
+                    request.Telemetry = TraceFiles.Options(args);
+                    request.TelemetrySink = sink;
+                    request.Labels = TraceFiles.Labels();
+                }
                 PerformanceProgressPrinter? printer = args.GetFlag("--quiet") ? null : new PerformanceProgressPrinter(env.Stderr);
                 PerformanceResult result = await evaluator.RunAsync(request, printer, token).ConfigureAwait(false);
 
@@ -93,6 +102,7 @@ namespace Waffle.Cli.Commands
                     string path = await OutputFiles.WriteAsync(env, output, json + "\n", CancellationToken.None).ConfigureAwait(false);
                     if (printer != null) await env.Stderr.WriteLineAsync("Wrote " + path).ConfigureAwait(false);
                 }
+                await TraceFiles.AnnounceAsync(env, sink, printer == null).ConfigureAwait(false);
                 bool asJson = toStdout || args.GetString("--format") == "json";
                 await OutputFiles.WriteAsync(env, null, asJson ? json : PerformanceText.Result(result), CancellationToken.None).ConfigureAwait(false);
                 if (token.IsCancellationRequested) return ExitCodes.Canceled;

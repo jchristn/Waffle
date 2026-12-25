@@ -16,6 +16,7 @@ namespace Test.Consumer
     using Waffle.Reporting;
     using Waffle.Subjects;
     using Waffle.Suites;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Uses Waffle the way another product would, through the package alone. Exit code 0 when every step holds.
@@ -32,6 +33,7 @@ namespace Test.Consumer
                 await StepAsync("Evaluate through the host's handler, suite and grader", EvaluateAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Evaluate a subject written by the host", CustomSubjectAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Share one limit between runs", LimitAsync, cts.Token).ConfigureAwait(false);
+                await StepAsync("Stop a run and resume it with the host's own sink, handler, limiter and journal", ResumeAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Grade pack tasks in the host's own workspace", PackAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Read a verdict the host's way and grade an answer without a workspace", OutputAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Tell a workspace that is away from a failed task", AwayAsync, cts.Token).ConfigureAwait(false);
@@ -116,6 +118,51 @@ namespace Test.Consumer
             Expect(!waiting.IsCompleted, "the second request to wait");
             held.Dispose();
             (await waiting.ConfigureAwait(false)).Dispose();
+        }
+
+        private static async Task ResumeAsync(CancellationToken token)
+        {
+            using (HostEndpoint endpoint = new HostEndpoint())
+            using (HostLimiter limiter = new HostLimiter())
+            using (CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                SubjectSpec spec = new SubjectSpec { Endpoint = "http://host.internal/v1", Model = "host-model", ApiKey = "host-secret-key", Transport = endpoint };
+                using (ISubject subject = SubjectFactory.Create(spec, name => null).Subject ?? throw new InvalidOperationException("No subject."))
+                {
+                    EvaluationReport whole = await Evaluator().RunAsync(Request(subject), null, token).ConfigureAwait(false);
+                    int needed = endpoint.Requests;
+
+                    HostJournal journal = new HostJournal();
+                    HostTelemetrySink first = new HostTelemetrySink();
+                    EvaluationRequest request = Request(subject);
+                    request.Concurrency = 1;
+                    request.Limiter = limiter;
+                    request.Journal = journal;
+                    request.TelemetrySink = first;
+                    request.Telemetry = new TelemetryOptions { Level = TelemetryLevelEnum.Full };
+                    WaffleEvaluator evaluator = Evaluator();
+                    evaluator.Events.TrialMeasured = m => stop.Cancel();
+                    EvaluationReport stopped = await evaluator.RunAsync(request, null, stop.Token).ConfigureAwait(false);
+                    int before = endpoint.Requests - needed;
+                    Expect(!stopped.Complete && before > 0 && before < needed, "the run to stop early, after " + before + " of " + needed + " requests");
+
+                    HostTelemetrySink second = new HostTelemetrySink();
+                    request.TelemetrySink = second;
+                    EvaluationReport resumed = await Evaluator().ResumeAsync(request, journal, null, token).ConfigureAwait(false);
+                    Expect(resumed.Complete && resumed.RunId == stopped.RunId, "the same run to be complete: " + resumed.IncompleteReason);
+                    Expect(resumed.Overall.Score == whole.Overall.Score && resumed.ConfigurationHash == whole.ConfigurationHash, "the score of an uninterrupted run, " + whole.Overall.Score + ", got " + resumed.Overall.Score);
+                    Expect(resumed.Cases.Select(c => c.CaseId + c.Score).SequenceEqual(whole.Cases.Select(c => c.CaseId + c.Score)), "the same cases");
+                    Expect(endpoint.Requests - needed == needed, "no request twice, got " + (endpoint.Requests - needed) + " for " + needed);
+                    Expect(limiter.Given == needed && limiter.AllReturned, "one place for each request, all returned, got " + limiter.Given);
+
+                    List<TelemetryRecord> records = first.Records().Concat(second.Records()).ToList();
+                    Expect(first.Completed && second.Completed, "both sinks to be completed");
+                    Expect(records.All(r => r.RunId == resumed.RunId), "the records to name the run");
+                    Expect(records.OfType<AttemptTelemetry>().Count(a => a.Status == TelemetryStatusEnum.Ok) == needed, "one record for each answered request");
+                    Expect(records.OfType<EventTelemetry>().Any(e => e.EventType == TelemetryEventEnum.Resumed), "a record that says the run was resumed");
+                    Expect(!records.Any(r => TelemetryJson.ToText(r).Contains("host-secret-key", StringComparison.Ordinal)), "the key in no record");
+                }
+            }
         }
 
         private static async Task PackAsync(CancellationToken token)

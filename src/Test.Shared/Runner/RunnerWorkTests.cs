@@ -22,6 +22,7 @@ namespace Test.Shared.Runner
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Run profiles, continued runs and task packs on the runner, with the real executor.
@@ -322,6 +323,9 @@ namespace Test.Shared.Runner
                 await f.SendAsync(offer).ConfigureAwait(false);
                 await f.EndAsync("whole").ConfigureAwait(false);
                 int whole = model.Requests.Count;
+                List<TelemetryRecord> telemetry = Telemetry(f, "whole");
+                Ended(telemetry);
+                CoreAssert.Equal("whole " + whole + " " + Report(f, "whole").Cases.Sum(c => c.Trials.Count), telemetry.OfType<RunTelemetry>().Last().Id + " " + telemetry.OfType<AttemptTelemetry>().Count() + " " + telemetry.OfType<TrialTelemetry>().Count(t => t.Status != TelemetryStatusEnum.Running), "run, attempts and trials in the telemetry");
 
                 offer.RunId = "r1";
                 await f.SendAsync(offer).ConfigureAwait(false);
@@ -396,6 +400,22 @@ namespace Test.Shared.Runner
             return offer;
         }
 
+        private static List<TelemetryRecord> Telemetry(RunnerFixture f, string runId)
+        {
+            return f.Server.Records(runId).Where(r => r.Kind == RunnerTelemetrySink.RecordKind).Select(r => TelemetryJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(r.Data!.Value.GetRawText()))!).ToList();
+        }
+
+        /// <summary>
+        /// Whatever was opened is ended by a second record with the same id.
+        /// </summary>
+        private static void Ended(List<TelemetryRecord> records)
+        {
+            HashSet<string> ended = records.Where(r => r.Status != TelemetryStatusEnum.Running).Select(r => r.Id).ToHashSet();
+            List<TelemetryRecord> open = records.Where(r => r.Status == TelemetryStatusEnum.Running && !ended.Contains(r.Id)).ToList();
+            CoreAssert.True(records.Count > 0 && open.Count == 0, "of " + records.Count + " records these never ended: " + String.Join(",", open.Select(r => r.Kind + " " + r.Id)));
+            CoreAssert.Equal(ended.Count, records.Count(r => r.Status != TelemetryStatusEnum.Running), "an ended record came twice");
+        }
+
         private static async Task PackAsync(bool harness, CancellationToken ct)
         {
             using (RunnerFixture f = new RunnerFixture { Executor = null })
@@ -423,6 +443,10 @@ namespace Test.Shared.Runner
                 CoreAssert.Equal("sha256:" + reference.Sha256, packs.Packs.Single().ContentHash, "hash");
                 CoreAssert.Equal("a:Passed,Passed b:Failed,Failed", String.Join(" ", packs.Packs.Single().Tasks.Select(t => t.Task + ":" + String.Join(",", t.Trials.Select(r => r.Outcome)))), "outcomes: " + packs.Packs.Single().Tasks[0].Trials[0].Reason);
                 CoreAssert.Equal(4, f.Server.Records("r1").Count(r => r.Kind == "packTrial"), "a record for each trial");
+                List<TelemetryRecord> telemetry = Telemetry(f, "r1");
+                Ended(telemetry);
+                CoreAssert.Equal(4, telemetry.OfType<TrialTelemetry>().Count(t => t.Status != TelemetryStatusEnum.Running), "telemetry of the trials");
+                CoreAssert.Equal("r1" + EvaluatorRunnerExecutor.PacksRunSuffix, telemetry.OfType<RunTelemetry>().Last().Id, "the packs have a run record of their own");
                 CoreAssert.True(!f.Server.Raw.Exists(r => r.Contains("SECRET-WORK", StringComparison.Ordinal)), "content was sent without capture: " + f.Server.Raw.Find(r => r.Contains("SECRET-WORK", StringComparison.Ordinal)));
                 f.NoViolations();
             }

@@ -237,4 +237,7 @@ string json = PerformanceJson.Serialize(result);
 - A subject that knows its context size can implement `IContextWindowSource`.
 - `SecretValues` are removed from error messages. `RedactEndpoint` hides the host. The user info and query of an endpoint
   URL are never written.
+- `TelemetrySink` receives a record of every sample, request and attempt. The command writes them with `--trace <file>`. See
+  [Telemetry](TELEMETRY.md).
+- `EvaluationRequest.Performance` runs the same measurements after the cases of an evaluation.
 - `PerformanceMath` and `TimeoutAdvisor` can be used alone.

@@ -10,6 +10,7 @@ namespace Test.Shared.Server
     using System.Threading.Tasks;
     using Test.Shared.Core;
     using Test.Shared.Server.Support;
+    using Test.Shared.Telemetry;
     using Touchstone.Core;
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Endpoints;
@@ -41,6 +42,7 @@ namespace Test.Shared.Server
                 ServerSuites.Case(_Suite, "ContentConcurrency", "Many writers of the same content do not disturb each other", ContentConcurrencyAsync),
                 ServerSuites.Case(_Suite, "Hub", "The event hub keeps order and tells a slow client that it lost events", Hub),
                 ServerSuites.Case(_Suite, "Router", "The router prefers what can start now and gives reasons", RouterAsync),
+                ServerSuites.Case(_Suite, "PausingLimiter", "A run is held back by a pause with a lease for each request and with one for the whole run", ct => HostTelemetryTests.PausedRunAsync((gate, shared) => new PausingLimiter(gate, shared), ct)),
                 ServerSuites.Case(_Suite, "Outcome", "An outcome must be an end or a pause, with a report when results are claimed", Outcome)
             });
         }

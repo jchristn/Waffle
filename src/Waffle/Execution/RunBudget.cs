@@ -22,6 +22,11 @@ namespace Waffle.Execution
         /// </summary>
         public const int DefaultOutputTokens = 1024;
 
+        /// <summary>
+        /// Name of the shared token budget among the limits that a run can reach.
+        /// </summary>
+        internal const string SharedLimit = "tokenBudget";
+
         private readonly List<BudgetCap> _Caps = new List<BudgetCap>();
         private readonly decimal? _PriceIn;
         private readonly decimal? _PriceOut;
@@ -244,6 +249,55 @@ namespace Waffle.Execution
             if (priceIn != null) c += input * priceIn.Value / 1000000m;
             if (priceOut != null) c += output * priceOut.Value / 1000000m;
             return Math.Round(c, 6);
+        }
+
+        /// <summary>
+        /// The limits that stopped the run, each with what was used of it. A limit that a request would have passed is
+        /// among them, although less than all of it was used. Empty while nothing was refused and no limit was reached.
+        /// </summary>
+        internal SortedDictionary<string, string> Reached()
+        {
+            SortedDictionary<string, string> ret = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            BudgetCap? cap;
+            string? tripped;
+            lock (_Lock)
+            {
+                cap = _Tripped;
+                tripped = _TrippedLimit;
+            }
+            if (tripped == null) return ret;
+            CultureInfo c = CultureInfo.InvariantCulture;
+            long tokens = InputTokens + OutputTokens;
+            if (cap == null)
+            {
+                ret[SharedLimit] = tokens.ToString(c);
+                return ret;
+            }
+            if (cap.Limits.MaxTokens != null && (tripped == "maxTokens" || tokens >= cap.Limits.MaxTokens.Value)) ret["limits.maxTokens"] = tokens.ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c);
+            if (cap.Limits.MaxCostUsd != null && CostUsd != null && (tripped == "maxCostUsd" || CostUsd >= cap.Limits.MaxCostUsd.Value)) ret["limits.maxCostUsd"] = CostUsd.Value.ToString(c) + " of " + cap.Limits.MaxCostUsd.Value.ToString(c);
+            if (cap.Limits.MaxRequests != null && (tripped == "maxRequests" || Requests >= cap.Limits.MaxRequests.Value)) ret["limits.maxRequests"] = Requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c);
+            return ret;
+        }
+
+        /// <summary>
+        /// Further details of a reached limit for its record: what was used, and why a request was refused.
+        /// </summary>
+        internal Dictionary<string, string> Details(string used)
+        {
+            Guard.NotNull(used, nameof(used));
+            Dictionary<string, string> ret = new Dictionary<string, string>(StringComparer.Ordinal) { ["used"] = used };
+            string? refusal = Refusal;
+            if (refusal != null) ret["refused"] = refusal;
+            return ret;
+        }
+
+        /// <summary>
+        /// Why nothing more is sent. Never empty.
+        /// </summary>
+        internal string Reason()
+        {
+            string text = Describe();
+            return text.Length > 0 ? text : "the budget is used up";
         }
 
         internal void Settle(BudgetReservation held, long input, long output)

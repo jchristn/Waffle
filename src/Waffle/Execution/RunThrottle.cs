@@ -9,6 +9,7 @@ namespace Waffle.Execution
     using Waffle.Judging;
     using Waffle.Reporting;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// The places and request rates of one run. Every scope that gives concurrency or requestsPerMinute has its own limit;
@@ -21,6 +22,7 @@ namespace Waffle.Execution
         private readonly RunConfiguration _Configuration;
         private readonly EvaluationRequest _Request;
         private readonly string _RunId;
+        private readonly RunLeaseGate? _Gate;
         private readonly SemaphoreSlim _Global;
         private readonly RateLimiter _SubjectRate;
         private readonly RateLimiter _JudgeRate;
@@ -33,6 +35,7 @@ namespace Waffle.Execution
             _Configuration = Guard.NotNull(configuration, nameof(configuration));
             _Request = Guard.NotNull(request, nameof(request));
             _RunId = Guard.NotNull(runId, nameof(runId));
+            if (request.Limiter != null && request.LimiterScope == LimiterScopeEnum.Run) _Gate = new RunLeaseGate(request.Limiter);
             int places = configuration.Behavior.Concurrency ?? 4;
             _Global = new SemaphoreSlim(places, places);
             _SubjectRate = new RateLimiter(configuration.Behavior.RequestsPerMinute);
@@ -42,14 +45,19 @@ namespace Waffle.Execution
         }
 
         /// <summary>
+        /// Whether one lease covers the whole run.
+        /// </summary>
+        internal bool HoldsLease
+        {
+            get { return _Gate != null; }
+        }
+
+        /// <summary>
         /// The lease of the whole run, or null when each request takes its own.
         /// </summary>
         internal async Task<IDisposable?> RunLeaseAsync(CancellationToken token)
         {
-            if (_Request.Limiter == null || _Request.LimiterScope != LimiterScopeEnum.Run) return null;
-            ConcurrencyRequest place = Place(SubjectHost(), RequestPurposeEnum.Subject);
-            place.Scope = LimiterScopeEnum.Run;
-            return await _Request.Limiter.AcquireAsync(place, token).ConfigureAwait(false);
+            return _Gate == null ? null : await _Gate.OpenAsync(Place(SubjectHost(), RequestPurposeEnum.Subject), token).ConfigureAwait(false);
         }
 
         internal async Task<List<SemaphoreSlim>> EnterAsync(TemplateSettings template, CancellationToken token)
@@ -121,7 +129,7 @@ namespace Waffle.Execution
             return row != null && row.Value != null && row.Origin == ResolvedSettingTable.ScopeName(SettingScopeEnum.Run);
         }
 
-        private static RequestPolicy Policy(RunSettings settings)
+        private RequestPolicy Policy(RunSettings settings)
         {
             return new RequestPolicy
             {
@@ -131,7 +139,8 @@ namespace Waffle.Execution
                 FirstOutputTimeoutSeconds = settings.FirstOutputTimeoutSeconds,
                 IdleTimeoutSeconds = settings.IdleTimeoutSeconds,
                 Streaming = SettingText.Streaming(settings.Streaming),
-                CaptureContent = settings.CaptureContent ?? false
+                CaptureContent = settings.CaptureContent ?? false,
+                Telemetry = TelemetrySetup.Policy(settings, _Request.Telemetry?.GivenTranscripts ?? _Request.Transcripts)
             };
         }
 
@@ -152,7 +161,7 @@ namespace Waffle.Execution
                 }
             }
             rates.Add(widest);
-            return new RequestPacer(rates, _Request.LimiterScope == LimiterScopeEnum.Run ? null : _Request.Limiter, Place(host, purpose));
+            return new RequestPacer(rates, _Gate ?? _Request.Limiter, Place(host, purpose));
         }
 
         private ConcurrencyRequest Place(string host, RequestPurposeEnum purpose)

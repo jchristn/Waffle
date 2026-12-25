@@ -12,6 +12,7 @@ namespace Waffle.Performance
     using Waffle.Hashing;
     using Waffle.Hosting;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Sends the requests of one performance plan. Used once.
@@ -25,6 +26,7 @@ namespace Waffle.Performance
         private readonly ISubject _Subject;
         private readonly PerformancePlan _Plan;
         private readonly int _Seed;
+        private readonly StepRun _Run;
         private readonly IProgress<PerformanceProgress>? _Progress;
         private readonly CancellationToken _Caller;
         private readonly CancellationTokenSource? _Deadline;
@@ -45,15 +47,18 @@ namespace Waffle.Performance
         private string? _ServedModel = null;
         private bool _AnySuccess = false;
         private int _NotAlone = 0;
+        private readonly RunLeaseGate? _Gate;
 
-        internal PerformanceRunner(PerformanceRequest request, PerformancePlan plan, int seed, IProgress<PerformanceProgress>? progress, CancellationToken token)
+        internal PerformanceRunner(PerformanceRequest request, PerformancePlan plan, int seed, StepRun run, IProgress<PerformanceProgress>? progress, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(plan);
             _Request = request;
             _Subject = Guard.Required(request.Subject, "PerformanceRequest.Subject");
             _Plan = plan;
+            if (request.Limiter != null && request.LimiterScope == LimiterScopeEnum.Run) _Gate = new RunLeaseGate(request.Limiter);
             _Seed = seed;
+            _Run = Guard.NotNull(run, nameof(run));
             _Progress = progress;
             _Caller = token;
             _Clock = request.TimeProvider;
@@ -87,15 +92,20 @@ namespace Waffle.Performance
 
         internal async Task<PerformanceResult> RunAsync()
         {
-            if (_Request.LimiterScope != LimiterScopeEnum.Run) return await MeasureAsync().ConfigureAwait(false);
+            if (_Gate == null) return await MeasureAsync().ConfigureAwait(false);
             IDisposable? lease = null;
+            double asked = Now();
             try
             {
-                lease = await AcquireAsync(true).ConfigureAwait(false);
+                lease = NoteExclusive(await _Gate.OpenAsync(Place(true), _Linked.Token).ConfigureAwait(false));
             }
             catch (OperationCanceledException) when (Stopped())
             {
                 // Nothing is sent then, and the result says why.
+            }
+            finally
+            {
+                _Run.Meter.Waited(Now() - asked);
             }
             using (lease) return await MeasureAsync().ConfigureAwait(false);
         }
@@ -163,6 +173,7 @@ namespace Waffle.Performance
                 if (_StopReason != null) return true;
                 if (!_Linked.IsCancellationRequested) return false;
                 _StopReason = _Caller.IsCancellationRequested ? "canceled" : _DeadlineReason;
+                NoteLimit(_StopReason);
                 return true;
             }
         }
@@ -170,6 +181,20 @@ namespace Waffle.Performance
         private void Stop(string reason)
         {
             lock (_Lock) _StopReason ??= reason;
+            NoteLimit(reason);
+        }
+
+        private void StopAtBudget()
+        {
+            string reason = _Budget.Limit();
+            lock (_Lock) _StopReason ??= reason;
+            foreach (KeyValuePair<string, string> reached in _Budget.Reached()) _Run.Limit(reached.Key, reason, _Budget.Details(reached.Value));
+        }
+
+        private void NoteLimit(string reason)
+        {
+            string? name = StepRun.LimitName(reason);
+            if (name != null) _Run.Limit(name, reason);
         }
 
         private async Task<ContextWindowReport> DiscoverAsync()
@@ -204,17 +229,22 @@ namespace Waffle.Performance
             }
         }
 
-        private Task<IDisposable?> LeaseAsync(bool exclusive)
+        private async Task<IDisposable?> LeaseAsync(bool exclusive)
         {
-            return _Request.LimiterScope == LimiterScopeEnum.Run ? Task.FromResult<IDisposable?>(null) : AcquireAsync(exclusive);
+            IConcurrencyLimiter? limiter = _Gate ?? _Request.Limiter;
+            if (limiter == null) return null;
+            IDisposable lease = await limiter.AcquireAsync(Place(exclusive), _Linked.Token).ConfigureAwait(false);
+            return exclusive && _Gate == null ? NoteExclusive(lease) : lease;
         }
 
-        private async Task<IDisposable?> AcquireAsync(bool exclusive)
+        private ConcurrencyRequest Place(bool exclusive)
         {
-            if (_Request.Limiter == null) return null;
-            ConcurrencyRequest r = new ConcurrencyRequest { Host = _Host, Purpose = RequestPurposeEnum.Performance, RunId = _Request.RunId, Exclusive = exclusive, Scope = _Request.LimiterScope, Labels = _Request.Labels };
-            IDisposable lease = await _Request.Limiter.AcquireAsync(r, _Linked.Token).ConfigureAwait(false);
-            if (exclusive && (lease as IConcurrencyLease)?.Exclusive == false) Interlocked.Exchange(ref _NotAlone, 1);
+            return new ConcurrencyRequest { Host = _Host, Purpose = RequestPurposeEnum.Performance, RunId = _Request.RunId, Exclusive = exclusive, Labels = _Request.Labels };
+        }
+
+        private IDisposable NoteExclusive(IDisposable lease)
+        {
+            if ((lease as IConcurrencyLease)?.Exclusive == false) Interlocked.Exchange(ref _NotAlone, 1);
             return lease;
         }
 
@@ -262,7 +292,7 @@ namespace Waffle.Performance
             try
             {
                 // Simultaneous requests share one exclusive lease: with one each, they would wait for each other.
-                using (IDisposable? lease = state.Plan.Concurrency > 1 ? await LeaseAsync(true).ConfigureAwait(false) : null)
+                using (IDisposable? lease = state.Plan.Concurrency > 1 && _Gate == null ? await LeaseAsync(true).ConfigureAwait(false) : null)
                 {
                     if (state.Plan.WarmupIterations > 0) await PhaseAsync(state, true, state.Plan.WarmupIterations).ConfigureAwait(false);
                     await PhaseAsync(state, false, state.Plan.Repetitions).ConfigureAwait(false);
@@ -294,6 +324,7 @@ namespace Waffle.Performance
                 {
                     if (Stopped() || state.StopReason != null) return;
                     if (!await IterationAsync(state, warmup, client, i).ConfigureAwait(false)) return;
+                    if (pause > 0) _Run.Scope.Event(TelemetryEventEnum.Pause, "Paused between requests.", null, pause);
                     if (pause > 0) await Task.Delay(TimeSpan.FromMilliseconds(pause), _Clock, _Linked.Token).ConfigureAwait(false);
                 }
             }
@@ -358,17 +389,22 @@ namespace Waffle.Performance
             SubjectRequest request = Build(state.Plan, sample);
             double asked = Now();
             await state.Rate.WaitAsync(_Linked.Token).ConfigureAwait(false);
-            using (IDisposable? lease = state.Plan.Concurrency > 1 ? null : await LeaseAsync(true).ConfigureAwait(false))
+            double admitted = Now();
+            using (IDisposable? lease = state.Plan.Concurrency > 1 && _Gate == null ? null : await LeaseAsync(true).ConfigureAwait(false))
             using (BudgetReservation? room = await _Budget.StartAsync(request, _Linked.Token).ConfigureAwait(false))
             {
                 if (room == null)
                 {
-                    Stop(_Budget.Limit());
+                    StopAtBudget();
                     return null;
                 }
                 SubjectException? failure = null;
                 sample.StartOffsetMs = Now();
                 sample.WaitMs = sample.StartOffsetMs - asked;
+                _Run.Meter.Waited(sample.WaitMs);
+                request.CaptureContent |= _Run.Scope.WantsBodies;
+                using PerformanceRecorder recorded = new PerformanceRecorder(_Run, sample, request, _Subject.Info, state.Plan.OutputTokens, admitted - asked);
+                _Run.Meter.Enter();
                 long sent = _Clock.GetTimestamp();
                 try
                 {
@@ -377,6 +413,8 @@ namespace Waffle.Performance
                     sample.EndOffsetMs = sample.StartOffsetMs + elapsed;
                     SampleBuilder.Succeed(sample, request, response, _Subject.Capabilities, elapsed, _Request.MinimumRateWindowMs);
                     _Budget.Settle(room, sample);
+                    recorded.Succeeded(sample, response);
+                    _Run.Meter.Done(TelemetryStatusEnum.Ok);
                     lock (_Lock)
                     {
                         _AnySuccess = true;
@@ -390,6 +428,8 @@ namespace Waffle.Performance
                 catch (OperationCanceledException) when (Stopped())
                 {
                     lock (_Lock) state.Interrupted++;
+                    recorded.Canceled();
+                    _Run.Meter.Done(TelemetryStatusEnum.Canceled);
                     throw;
                 }
                 catch (OperationCanceledException ex)
@@ -397,11 +437,18 @@ namespace Waffle.Performance
                     // The subject gave up by itself.
                     failure = new SubjectException("The request was canceled by the subject: " + ex.Message, ex, null, true) { Failure = SubjectFailureEnum.Timeout };
                 }
+                finally
+                {
+                    _Run.Meter.Leave();
+                }
                 if (failure != null)
                 {
                     double elapsed = _Clock.GetElapsedTime(sent).TotalMilliseconds;
                     sample.EndOffsetMs = sample.StartOffsetMs + elapsed;
                     SampleBuilder.Fail(sample, failure, SecretScrubber.Scrub(failure.Message, _Secrets), elapsed);
+                    bool again = failure.IsTransient && sample.Attempt <= (state.Plan.Settings.Values.MaxRetries ?? 0);
+                    recorded.Failed(sample, failure, again ? RetryDelay(state, sample, failure) : null);
+                    if (!again) _Run.Meter.Done(TelemetryStatusEnum.Error);
                 }
                 if (_Request.RedactEndpoint && sample.Exchange != null) sample.Exchange.Host = "***";
                 lock (_Lock) _Samples.Add(sample);

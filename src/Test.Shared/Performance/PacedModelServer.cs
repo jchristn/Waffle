@@ -4,6 +4,7 @@ namespace Test.Shared.Performance
     using System.Collections.Generic;
     using System.Globalization;
     using System.IO;
+    using System.Linq;
     using System.Net;
     using System.Net.Sockets;
     using System.Text;
@@ -136,7 +137,7 @@ namespace Test.Shared.Performance
             {
                 PacedReply reply = _Reply(request);
                 if (reply.HeaderDelayMs > 0) await Task.Delay(reply.HeaderDelayMs, _Stop.Token).ConfigureAwait(false);
-                await WriteAsync(stream, "HTTP/1.1 " + reply.Status.ToString(CultureInfo.InvariantCulture) + " Scripted\r\nContent-Type: " + reply.MediaType + "\r\nTransfer-Encoding: chunked\r\n\r\n").ConfigureAwait(false);
+                await WriteAsync(stream, "HTTP/1.1 " + reply.Status.ToString(CultureInfo.InvariantCulture) + " Scripted\r\nContent-Type: " + reply.MediaType + "\r\nTransfer-Encoding: chunked\r\n" + String.Concat(reply.Headers.Select(h => h.Key + ": " + h.Value + "\r\n")) + "\r\n").ConfigureAwait(false);
                 foreach (ScriptedChunk chunk in reply.Chunks)
                 {
                     if (chunk.DelayMs != 0) await Task.Delay(chunk.DelayMs, _Stop.Token).ConfigureAwait(false);

@@ -1,8 +1,8 @@
 namespace Waffle.Judging
 {
     using System;
-    using System.Diagnostics;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Cases;
@@ -12,13 +12,14 @@ namespace Waffle.Judging
     using Waffle.Hosting;
     using Waffle.Reporting;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// A judge backed by its own subject (never the model under test): temperature 0, fixed rubric prompt
     /// (JudgePrompts), verdict read from the "VERDICT: PASS|FAIL" line. Transient subject errors and unparseable
     /// replies are retried up to JudgeOptions.MaxRetries times with a short backoff. Thread safe.
     /// </summary>
-    public class SubjectJudge : IJudge, IDisposable
+    public class SubjectJudge : IJudge, IDisposable, ISecretHolder
     {
         private int _RetryBaseDelayMs = 500;
 
@@ -34,6 +35,11 @@ namespace Waffle.Judging
         public long Requests
         {
             get { return Interlocked.Read(ref _Requests); }
+        }
+
+        IEnumerable<string> ISecretHolder.SecretValues
+        {
+            get { return (_Subject as ISecretHolder)?.SecretValues ?? new List<string>(); }
         }
 
         /// <summary>
@@ -100,6 +106,13 @@ namespace Waffle.Judging
                 Context = (request.Origin ?? new RequestContext()).ForJudge()
             };
             policy?.Apply(sr);
+            JudgeVoteTelemetry? vote = TelemetryScope.Current.Record as JudgeVoteTelemetry;
+            if (vote != null)
+            {
+                vote.Prompt = sr.Messages[0].Content;
+                vote.ParseFailures = 0;
+            }
+            sr.CaptureContent |= TelemetryScope.Current.WantsBodies;
 
             string lastProblem = "";
             int attempts = (policy?.MaxRetries ?? _Options.MaxRetries) + 1;
@@ -110,42 +123,66 @@ namespace Waffle.Judging
                 int delay = attempt + 1 < attempts ? (int)Math.Min((long)baseDelay << Math.Min(attempt, 10), 600000) : 0;
                 AttemptMeasurement m = new AttemptMeasurement { Purpose = RequestPurposeEnum.Judge, Round = request.Vote, Number = attempt + 1 };
                 SubjectResponse? response = null;
-                try
+                SubjectException? failure = null;
+                using (TelemetryScope<RequestTelemetry> sent = TelemetryScope.Current.Begin(RequestMapper.From(sr, _Subject.Info, RequestPurposeEnum.Judge)))
+                using (IDisposable? place = policy?.Pacer == null ? null : await policy.Pacer.AdmitAsync(m, token).ConfigureAwait(false))
+                using (TelemetryScope<AttemptTelemetry> tried = sent.Begin(AttemptRecorder.Start(m)))
                 {
-                    using (IDisposable? place = policy?.Pacer == null ? null : await policy.Pacer.AdmitAsync(m, token).ConfigureAwait(false))
+                    Interlocked.Increment(ref _Requests);
+                    m.StartedUtc = DateTime.UtcNow;
+                    long start = Stopwatch.GetTimestamp();
+                    try
                     {
-                        Interlocked.Increment(ref _Requests);
-                        m.StartedUtc = DateTime.UtcNow;
-                        long start = Stopwatch.GetTimestamp();
-                        try
-                        {
-                            response = await AttemptLimit.RunAsync(t => _Subject.SendAsync(sr, t), _Subject.Capabilities, sr.AttemptTimeoutSeconds, token).ConfigureAwait(false);
-                        }
-                        finally
-                        {
-                            m.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-                        }
+                        response = await AttemptLimit.RunAsync(t => _Subject.SendAsync(sr, t), _Subject.Capabilities, sr.AttemptTimeoutSeconds, token).ConfigureAwait(false);
+                    }
+                    catch (SubjectException ex)
+                    {
+                        failure = ex;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        m.Canceled = true;
+                        m.Error = "canceled";
+                        m.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                        AttemptRecorder.Finish(tried, m, null, false);
+                        sent.End(TelemetryStatusEnum.Canceled);
+                        throw;
+                    }
+                    finally
+                    {
+                        m.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    }
+                    if (failure != null)
+                    {
+                        m.Error = failure.Message;
+                        m.Failure = failure.Failure;
+                        m.Exchange = failure.Exchange;
+                        m.RetryDelayMs = failure.IsTransient ? delay : 0;
+                        AttemptRecorder.Finish(tried, m, failure, failure.IsTransient && attempt + 1 < attempts);
+                        sent.Fail(failure);
+                    }
+                    else
+                    {
+                        RequestMapper.Succeeded(tried.Record, response!);
+                        AttemptRecorder.Finish(tried, m, null, false);
+                        sent.End();
                     }
                 }
-                catch (SubjectException ex)
+                if (failure != null)
                 {
-                    m.Error = ex.Message;
-                    m.Failure = ex.Failure;
-                    m.Exchange = ex.Exchange;
-                    m.RetryDelayMs = ex.IsTransient ? delay : 0;
                     request.AttemptEnded?.Invoke(m);
-                    if (!ex.IsTransient) throw new JudgeException("The judge request failed: " + ex.Message, ex);
-                    lastProblem = ex.Message;
+                    if (!failure.IsTransient) throw new JudgeException("The judge request failed: " + failure.Message, failure);
+                    lastProblem = failure.Message;
                     if (delay > 0) await Task.Delay(delay, token).ConfigureAwait(false);
                     continue;
                 }
-                m.Exchange = response.Exchange;
+                m.Exchange = response!.Exchange;
                 m.FinishReason = response.FinishReason;
                 m.ServedModel = response.ServedModel;
                 m.InputTokens = response.Usage?.InputTokens ?? 0;
                 m.OutputTokens = response.Usage?.OutputTokens ?? 0;
-
                 string raw = response.Content ?? "";
+                if (vote != null) vote.RawReply = raw;
                 string? verdict = ResponseText.ExtractAnswer(raw, "VERDICT");
                 string v = ResponseText.Normalize(verdict);
                 if (v.StartsWith("pass", StringComparison.Ordinal) || v.StartsWith("fail", StringComparison.Ordinal))
@@ -158,6 +195,7 @@ namespace Waffle.Judging
                         Raw = raw.Length > 1000 ? raw.Substring(0, 1000) : raw
                     };
                 }
+                if (vote != null) vote.ParseFailures++;
                 if (String.IsNullOrWhiteSpace(raw))
                 {
                     // Reasoning models can spend the whole budget before writing any content: give the next attempt more room.

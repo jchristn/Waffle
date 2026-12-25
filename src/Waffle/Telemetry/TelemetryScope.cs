@@ -6,6 +6,7 @@ namespace Waffle.Telemetry
     using System.Threading;
     using Waffle.Cases;
     using Waffle.Exceptions;
+    using Waffle.Reporting;
     using Waffle.Subjects;
 
     /// <summary>
@@ -17,6 +18,7 @@ namespace Waffle.Telemetry
     public class TelemetryScope : IDisposable
     {
         private static readonly AsyncLocal<TelemetryScope?> _Ambient = new AsyncLocal<TelemetryScope?>();
+        private static readonly TelemetryPolicy _NoPolicy = new TelemetryPolicy(TelemetryLevelEnum.Standard, null, TranscriptRetentionEnum.Failed);
         private static readonly TelemetryScope _Detached = new TelemetryScope(null, null, new EventTelemetry());
 
         private readonly object _Lock = new object();
@@ -26,7 +28,7 @@ namespace Waffle.Telemetry
         private readonly TelemetryTotals _Totals = new TelemetryTotals();
         private readonly long _Started;
         private Dictionary<string, int>? _Names = null;
-        private List<TelemetryRecord>? _Held = null;
+        private List<TelemetryItem>? _Held = null;
         private Activity? _Activity = null;
         private int _EndAfter = 0;
         private int _EndedChildren = 0;
@@ -61,7 +63,7 @@ namespace Waffle.Telemetry
         /// </summary>
         public bool WantsBodies
         {
-            get { return _Recorder != null && _Recorder.WantsBodies; }
+            get { return _Recorder != null && _Recorder.HasSink && Policy.WantsBodies; }
         }
 
         /// <summary>
@@ -80,7 +82,17 @@ namespace Waffle.Telemetry
             get { return _Parent; }
         }
 
+        /// <summary>
+        /// Whether records made here go to a sink. Work that only serves records can be skipped when they do not.
+        /// </summary>
+        internal bool Stores
+        {
+            get { return _Recorder != null && _Recorder.HasSink; }
+        }
+
         internal bool Emits { get; }
+
+        internal TelemetryPolicy Policy { get; }
 
         internal TelemetryTotals Totals
         {
@@ -92,15 +104,16 @@ namespace Waffle.Telemetry
             get { return _Activity; }
         }
 
-        internal TelemetryScope(TelemetryRecorder? recorder, TelemetryScope? parent, TelemetryRecord record)
+        internal TelemetryScope(TelemetryRecorder? recorder, TelemetryScope? parent, TelemetryRecord record, TelemetryPolicy? policy = null)
         {
             ArgumentNullException.ThrowIfNull(record);
+            Policy = policy ?? parent?.Policy ?? recorder?.RunPolicy ?? _NoPolicy;
             _Recorder = recorder;
             _Parent = parent;
             _Record = record;
             if (recorder == null) return;
             _Started = recorder.Timestamp();
-            Emits = recorder.Emits(record.Kind);
+            Emits = recorder.HasSink && TelemetryCatalog.Kind(record.Kind).Level <= Policy.Level;
         }
 
         /// <summary>
@@ -112,8 +125,16 @@ namespace Waffle.Telemetry
         /// <exception cref="ArgumentNullException">Record is null.</exception>
         public TelemetryScope<T> Begin<T>(T record) where T : TelemetryRecord
         {
+            return Begin(record, null);
+        }
+
+        /// <summary>
+        /// Begin work that is recorded in its own way, as everything below it is.
+        /// </summary>
+        internal TelemetryScope<T> Begin<T>(T record, TelemetryPolicy? policy) where T : TelemetryRecord
+        {
             ArgumentNullException.ThrowIfNull(record);
-            TelemetryScope<T> ret = new TelemetryScope<T>(_Recorder, this, record);
+            TelemetryScope<T> ret = new TelemetryScope<T>(_Recorder, this, record, policy);
             if (_Recorder == null) return ret;
             _Recorder.Open(ret, this);
             _Ambient.Value = ret;
@@ -143,16 +164,17 @@ namespace Waffle.Telemetry
         /// <param name="message">Description, or null.</param>
         /// <param name="limit">Name of the limit that was reached, or null.</param>
         /// <param name="delayMs">Wait that followed in milliseconds, or null.</param>
+        /// <param name="attributes">Further details by name, or null.</param>
         /// <exception cref="ArgumentOutOfRangeException">Unknown type.</exception>
-        public void Event(TelemetryEventEnum type, string? message, string? limit = null, double? delayMs = null)
+        public void Event(TelemetryEventEnum type, string? message, string? limit = null, double? delayMs = null, Dictionary<string, string>? attributes = null)
         {
             Guard.Defined(type, nameof(type));
             if (_Recorder == null) return;
-            EventTelemetry e = new EventTelemetry { EventType = type, Message = message, Limit = limit, DelayMs = delayMs };
+            EventTelemetry e = new EventTelemetry { EventType = type, Message = message, Limit = limit, DelayMs = delayMs, Attributes = attributes };
             if (message == null) e.SetMissing(TelemetryMissingEnum.NotApplicable, "message");
             if (limit == null) e.SetMissing(TelemetryMissingEnum.NotApplicable, "limit");
             if (delayMs == null) e.SetMissing(TelemetryMissingEnum.NotApplicable, "delayMs");
-            e.SetMissing(TelemetryMissingEnum.NotApplicable, "attributes");
+            if (attributes == null) e.SetMissing(TelemetryMissingEnum.NotApplicable, "attributes");
             if (type == TelemetryEventEnum.Error) e.Status = TelemetryStatusEnum.Error;
             Write(e);
         }
@@ -206,9 +228,14 @@ namespace Waffle.Telemetry
         /// <exception cref="ArgumentNullException">Vote is null.</exception>
         public TelemetryScope<JudgeVoteTelemetry> BeginVote(JudgeVoteTelemetry vote)
         {
+            return BeginVote(vote, null, null);
+        }
+
+        internal TelemetryScope<JudgeVoteTelemetry> BeginVote(JudgeVoteTelemetry vote, string? checkId, TelemetryPolicy? policy)
+        {
             ArgumentNullException.ThrowIfNull(vote);
-            TelemetryScope? check = _Recorder == null ? null : TelemetryGrading.Current?.Find(vote.Rubric);
-            return (check ?? this).Begin(vote);
+            TelemetryScope? check = _Recorder == null ? null : TelemetryGrading.Current?.Find(vote.Rubric, checkId);
+            return (check ?? this).Begin(vote, policy);
         }
 
         /// <summary>
@@ -291,6 +318,11 @@ namespace Waffle.Telemetry
             if (disposing) Finish(TelemetryStatusEnum.Canceled, true);
         }
 
+        internal bool Keeps(TelemetryRecordKindEnum kind)
+        {
+            return Stores && TelemetryCatalog.Kind(kind).Level <= Policy.Level;
+        }
+
         internal TelemetryScope? Nearest(TelemetryRecordKindEnum kind)
         {
             for (TelemetryScope? s = this; s != null; s = s._Parent)
@@ -367,7 +399,7 @@ namespace Waffle.Telemetry
                 if (_Opened || _Ended) return;
                 _Parent?.EnsureOpened();
                 _Opened = true;
-                _Recorder.WriteOpening(_Record);
+                _Recorder.WriteOpening(_Record, Policy);
             }
         }
 
@@ -375,13 +407,13 @@ namespace Waffle.Telemetry
         /// Keep a record until the outcome of the trial or check is known.
         /// </summary>
         /// <returns>False when it has ended.</returns>
-        internal bool Hold(TelemetryRecord record)
+        internal bool Hold(TelemetryRecord record, TelemetryPolicy policy)
         {
             lock (_Lock)
             {
                 if (_Ended) return false;
-                _Held ??= new List<TelemetryRecord>();
-                _Held.Add(record);
+                _Held ??= new List<TelemetryItem>();
+                _Held.Add(new TelemetryItem(record, policy, false, 0));
                 return true;
             }
         }
@@ -390,14 +422,14 @@ namespace Waffle.Telemetry
         /// Keep a record whose content depends on how this trial ends. Records after it wait too, because they may be its
         /// parents.
         /// </summary>
-        /// <returns>False when nothing is waiting and the record has no content.</returns>
-        internal bool Holds(TelemetryRecord record)
+        /// <returns>False when nothing is waiting and the record has no such content.</returns>
+        internal bool Holds(TelemetryRecord record, TelemetryPolicy policy)
         {
             lock (_Lock)
             {
-                if (_Ended || (_Held == null && TelemetryAccess.ContentSize(record) == 0)) return false;
-                _Held ??= new List<TelemetryRecord>();
-                _Held.Add(record);
+                if (_Ended || (_Held == null && (!policy.DependsOnTrial || TelemetryAccess.ContentSize(record) == 0))) return false;
+                _Held ??= new List<TelemetryItem>();
+                _Held.Add(new TelemetryItem(record, policy, false, 0));
                 return true;
             }
         }
@@ -415,7 +447,7 @@ namespace Waffle.Telemetry
         private void Finish(TelemetryStatusEnum status, bool ambient)
         {
             if (_Recorder == null) return;
-            List<TelemetryRecord>? held;
+            List<TelemetryItem>? held;
             lock (_Lock)
             {
                 if (_Ended) return;
@@ -429,6 +461,23 @@ namespace Waffle.Telemetry
             _Recorder.Close(this, held);
             if (ambient && ReferenceEquals(_Ambient.Value, this)) _Ambient.Value = _Parent;
             _Parent?.ChildEnded(this);
+        }
+
+        /// <summary>
+        /// End without a record. Not possible once something was recorded below this scope.
+        /// </summary>
+        /// <returns>False when the scope has ended or been written already.</returns>
+        internal bool Discard()
+        {
+            lock (_Lock)
+            {
+                if (_Ended || _Opened) return false;
+                _Ended = true;
+                _Held = null;
+            }
+            _Activity?.Dispose();
+            if (ReferenceEquals(_Ambient.Value, this)) _Ambient.Value = _Parent;
+            return true;
         }
 
         private void ChildEnded(TelemetryScope child)

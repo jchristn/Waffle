@@ -50,6 +50,19 @@ namespace Waffle.Performance
             return "limits." + limit + " of " + value + " reached" + (_Budget.Refusal == null ? "" : ": " + _Budget.Refusal);
         }
 
+        /// <summary>
+        /// The limits that stopped the measurement, each with what was used of it.
+        /// </summary>
+        internal SortedDictionary<string, string> Reached()
+        {
+            return _Budget.Reached();
+        }
+
+        internal Dictionary<string, string> Details(string used)
+        {
+            return _Budget.Details(used);
+        }
+
         internal void Settle(BudgetReservation room, PerformanceSample sample)
         {
             ArgumentNullException.ThrowIfNull(room);

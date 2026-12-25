@@ -9,10 +9,13 @@ namespace Waffle
     using Waffle.Hosting;
     using Waffle.Journaling;
     using Waffle.Judging;
+    using Waffle.Packs;
+    using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Scoring;
     using Waffle.Subjects;
     using Waffle.Suites;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Everything a run needs. Validated by WaffleEvaluator before anything is sent.
@@ -396,6 +399,31 @@ namespace Waffle
         public IRunJournal? Journal { get; set; }
 
         /// <summary>
+        /// What to measure when the run profile has a performance step, or null. Whatever it leaves out comes from the run: the
+        /// subject, profile, prices, limiter, labels and secret values. Its telemetry properties are not used. Without it, or when the
+        /// step fails, the run says so in a warning and keeps its other results. Default null.
+        /// </summary>
+        public PerformanceRequest? Performance { get; set; }
+
+        /// <summary>
+        /// What to run when the run profile has a packs step, or null. Without it, or when the step fails, the run says so in
+        /// a warning and keeps its other results. Default null.
+        /// </summary>
+        public PackStepRequest? Packs { get; set; }
+
+        /// <summary>
+        /// How the run is recorded, or null for the defaults. A level or content choice given here replaces the one in the run
+        /// profile. The run adds its own secret values, prices and endpoint setting. Used only with a TelemetrySink. Default null.
+        /// </summary>
+        public TelemetryOptions? Telemetry { get; set; }
+
+        /// <summary>
+        /// Where the records of the run go, or null to record nothing. The run closes the sink at its end and does not dispose
+        /// it. A sink that fails or is slow never changes a result. Default null.
+        /// </summary>
+        public ITelemetrySink? TelemetrySink { get; set; }
+
+        /// <summary>
         /// Whether ResumeAsync runs trials again that ended with an error, for example because the endpoint was away. Trials
         /// that were graded or ran out of their own time stay as they are. The extra attempts can raise the scores, so the
         /// report counts them in RepeatedTrials and has a warning. RunAsync ignores it, and it is not part of the
@@ -556,7 +584,7 @@ namespace Waffle
             {
                 ret.Votes = _Votes;
                 ret.VotePolicy = _VotePolicy;
-                return ret;
+                return TelemetrySetup.Explicit(ret, Telemetry, TelemetrySink);
             }
             ret.Seed = Seed;
             ret.Trials = _Trials;
@@ -593,7 +621,7 @@ namespace Waffle
                     MaxRequests = _MaxRequests == null ? null : Math.Min(_MaxRequests.Value, 9000000000000000)
                 };
             }
-            return ret;
+            return TelemetrySetup.Explicit(ret, Telemetry, TelemetrySink);
         }
 
         private static string? OneOf(string setting, string? value, string name)

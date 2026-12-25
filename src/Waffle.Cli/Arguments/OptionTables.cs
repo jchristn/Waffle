@@ -125,7 +125,24 @@ namespace Waffle.Cli.Arguments
             list.AddRange(Judge());
             list.Add(OptionDefinition.Num("--judge-votes", OptionKindEnum.Int, "<n>", "Votes per judged check, an odd number.", 1, 15, "1"));
             list.Add(OptionDefinition.Str("--judge-vote-policy", "<policy>", "How the votes decide.", "majority", new List<string> { "majority", "unanimous" }));
+            list.AddRange(Tracing(""));
             return list;
+        }
+
+        /// <summary>
+        /// Options for the trace file of a command that sends requests.
+        /// </summary>
+        /// <param name="prefix">Start of each help text, such as "run: " where only one action writes a trace. Not null.</param>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Tracing(string prefix)
+        {
+            ArgumentNullException.ThrowIfNull(prefix);
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--trace", "<file>", prefix + "Write a trace for 'waffle trace', compressed with gzip. Usual name: <name>.trace.jsonl.gz."),
+                OptionDefinition.Str("--telemetry-level", "<level>", prefix + "How much the trace holds.", "standard, or the run profile", new List<string> { "summary", "standard", "full" }),
+                OptionDefinition.Str("--capture-content", "<mode>", prefix + "Keep prompts, responses and other content in the trace.", "failed trials at standard, all at full", new List<string> { "on", "off" })
+            };
         }
 
         /// <summary>
@@ -338,6 +355,7 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Flag("--keep-workspaces", "Leave the workspaces behind for inspection."),
                 OptionDefinition.Flag("--yes", "Skip the harness confirmation prompt (required when not interactive).")
             };
+            list.AddRange(Tracing("run: "));
             list.AddRange(Subject());
             list.AddRange(Judge());
             return list;

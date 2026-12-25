@@ -33,13 +33,15 @@ namespace Waffle.Execution
 
         internal string RunId { get; }
 
+        internal RunRecorder Telemetry { get; }
+
         internal int Waiting
         {
             get { return Volatile.Read(ref _Waiting); }
         }
 
         internal TrialContext(EvaluationRequest request, RunConfiguration configuration, RunThrottle throttle, RequestGateway gateway, PhraseBook phrases, RunState state, JournalRecorder recorder,
-            List<string> warnings, IProgress<EvaluationProgress>? progress, string runId)
+            List<string> warnings, IProgress<EvaluationProgress>? progress, string runId, RunRecorder telemetry)
         {
             Request = Guard.NotNull(request, nameof(request));
             Configuration = Guard.NotNull(configuration, nameof(configuration));
@@ -51,6 +53,7 @@ namespace Waffle.Execution
             Warnings = Guard.NotNull(warnings, nameof(warnings));
             Progress = progress;
             RunId = Guard.NotNull(runId, nameof(runId));
+            Telemetry = Guard.NotNull(telemetry, nameof(telemetry));
         }
 
         internal void Queued(int trials)
