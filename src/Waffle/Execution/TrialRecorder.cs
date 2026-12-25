@@ -29,24 +29,24 @@ namespace Waffle.Execution
             if (skipped != null)
             {
                 status = TelemetryStatusEnum.Skipped;
-                r.StopReason = skipped;
+                r.StopReason = TrialStopReasons.ToolsUnsupported;
             }
             else if (result.TimedOut)
             {
                 status = TelemetryStatusEnum.TimedOut;
-                r.StopReason = "trialTimeoutSeconds";
+                r.StopReason = TrialStopReasons.TrialTimeout;
                 scope.Event(TelemetryEventEnum.Limit, "The trial reached its time limit of " + (settings.Behavior.TrialTimeoutSeconds ?? 0).ToString(CultureInfo.InvariantCulture) + " seconds.", "trialTimeoutSeconds");
             }
             else if (result.Status == TrialStatusEnum.Error) status = TelemetryStatusEnum.Error;
             else if (result.Status == TrialStatusEnum.NotRun)
             {
                 status = TelemetryStatusEnum.Canceled;
-                r.StopReason = "the run stopped";
+                r.StopReason = TrialStopReasons.RunStopped;
             }
             else
             {
                 status = result.Score >= 1 ? TelemetryStatusEnum.Ok : TelemetryStatusEnum.Failed;
-                if (transcript != null && transcript.Sessions.Any(s => s.IterationLimitReached)) r.StopReason = "maxToolIterations";
+                if (transcript != null && transcript.Sessions.Any(s => s.IterationLimitReached)) r.StopReason = TrialStopReasons.ToolIterations;
             }
             if (r.StopReason == null) r.SetMissing(TelemetryMissingEnum.NotApplicable, "stopReason");
             if (r.Error == null) r.SetMissing(TelemetryMissingEnum.NotApplicable, "error");

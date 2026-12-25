@@ -6,6 +6,8 @@ namespace Test.Shared.Server
     using System.IO.Compression;
     using System.Linq;
     using System.Text;
+    using System.Globalization;
+    using System.Text.Json.Nodes;
     using System.Threading;
     using System.Threading.Tasks;
     using SyslogLogging;
@@ -13,6 +15,7 @@ namespace Test.Shared.Server
     using Test.Shared.Server.Support;
     using Touchstone.Core;
     using Waffle.Reporting;
+    using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Jobs;
@@ -35,6 +38,8 @@ namespace Test.Shared.Server
             ApiSuite suite = new ApiSuite("ServerResultApi", "Result routes", kind);
             suite.Settings["WAFFLE_REST_MAX_UPLOAD_BYTES"] = "10000000";
             suite.Add("Import", "An imported report gives every result it holds", ImportAsync);
+            suite.Add("Votes", "Votes of an imported report are kept, and an older report gives its one verdict", VotesAsync);
+            suite.Add("Rest", "An import keeps usage by purpose, settings, changed lines and mutants", RestAsync);
             suite.Add("Again", "The same report is stored once, plain, packed or many times at once", AgainAsync);
             suite.Add("Wrong", "Files that are not reports are refused at once", WrongAsync);
             suite.Add("Trace", "Conversations of an imported report can be browsed as turns, tool calls and a timeline", TraceAsync);
@@ -85,6 +90,79 @@ namespace Test.Shared.Server
             RunUsage usage = (await host.Viewer.GetAsync("/api/v1/runs/" + id + "/usage", ct).ConfigureAwait(false)).Expect(200).As<RunUsage>();
             CoreAssert.True(usage.InputTokens == report.Usage.InputTokens && usage.ByDimension.Count == report.Dimensions.Count, "usage: " + usage.InputTokens + " " + report.Usage.InputTokens + " " + usage.ByDimension.Count);
             CoreAssert.Equal(await TestReports.GoodAsync().ConfigureAwait(false) is byte[] bytes ? Encoding.UTF8.GetString(bytes) : "", (await host.Admin.GetAsync("/api/v1/runs/" + id + "/report", ct).ConfigureAwait(false)).Expect(200).Text, "the report comes back unchanged");
+        }
+
+        private static async Task<string> ImportAsync(ServerHost host, JsonNode report, string name, CancellationToken ct)
+        {
+            report["runId"] = "wfr_" + Guid.NewGuid().ToString("N");
+            return (await SampleWorld.ImportAsync(host.Admin, Encoding.UTF8.GetBytes(report.ToJsonString()), name, ct).ConfigureAwait(false)).RunId!;
+        }
+
+        private static async Task<List<T>> ListAsync<T>(ApiClient client, string run, string list, CancellationToken ct) where T : class
+        {
+            return (await client.GetAsync("/api/v1/runs/" + run + "/" + list + "?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<T>>().Objects;
+        }
+
+        private static async Task VotesAsync(ServerHost host, CancellationToken ct)
+        {
+            JsonNode report = JsonNode.Parse(await TestReports.SmallAsync().ConfigureAwait(false))!;
+            JsonArray checks = report["cases"]!.AsArray().First(c => c!["trials"]!.AsArray().Count > 0 && c["trials"]![0]!["checks"]!.AsArray().Count > 0)!["trials"]![0]!["checks"]!.AsArray();
+            JsonNode check = checks[0]!;
+            check["judged"] = true;
+            check["status"] = "Failed";
+            check["evidence"] = "it rambles";
+            report["judge"] = new JsonObject { ["model"] = "judge-1" };
+            report["schemaVersion"] = "1.0";
+            string old = await ImportAsync(host, report, "one verdict", ct).ConfigureAwait(false);
+            JudgeVote only = (await ListAsync<JudgeVote>(host.Admin, old, "judge-votes", ct).ConfigureAwait(false)).Single();
+            Check judged = (await ListAsync<Check>(host.Admin, old, "checks", ct).ConfigureAwait(false)).Single(c => c.Judged);
+            CoreAssert.True(only.VoteNumber == 1 && only.Passed == false && only.Evidence == "it rambles" && only.JudgeModel == "judge-1" && only.CheckId == judged.Id && only.TrialId == judged.TrialId && only.Agreement == null, "one verdict: " + ServerJson.Serialize(only));
+
+            report["schemaVersion"] = "1.1";
+            check["votes"] = new JsonArray(new JsonObject { ["passed"] = false, ["evidence"] = "a" }, new JsonObject { ["passed"] = true, ["evidence"] = "b" }, new JsonObject { ["error"] = "no verdict" });
+            check["voteAgreement"] = 0.5;
+            string three = await ImportAsync(host, report, "three votes", ct).ConfigureAwait(false);
+            List<JudgeVote> votes = (await ListAsync<JudgeVote>(host.Admin, three, "judge-votes", ct).ConfigureAwait(false)).OrderBy(v => v.VoteNumber).ToList();
+            CoreAssert.Equal("1:False:a:0.5;2:True:b:0.5;3::no verdict:0.5", String.Join(";", votes.Select(v => v.VoteNumber + ":" + v.Passed + ":" + v.Evidence + ":" + v.Agreement?.ToString(CultureInfo.InvariantCulture))), "votes");
+            CoreAssert.True(votes.Select(v => v.Id).Distinct().Count() == 3, "ids");
+
+            check["status"] = "NotGraded";
+            check.AsObject().Remove("votes");
+            CoreAssert.Equal(0, (await ListAsync<JudgeVote>(host.Admin, await ImportAsync(host, report, "no verdict", ct).ConfigureAwait(false), "judge-votes", ct).ConfigureAwait(false)).Count, "a check nobody judged has no vote");
+
+            // Only what is really hidden is marked.
+            List<JudgeVote> hidden = await ListAsync<JudgeVote>(host.Viewer, three, "judge-votes", ct).ConfigureAwait(false);
+            CoreAssert.True(hidden.Count == 3 && hidden.All(v => v.ContentWithheld && v.Evidence == null) && votes.All(v => !v.ContentWithheld), "evidence is hidden");
+            List<Check> before = await ListAsync<Check>(host.Admin, three, "checks", ct).ConfigureAwait(false);
+            List<Check> after = await ListAsync<Check>(host.Viewer, three, "checks", ct).ConfigureAwait(false);
+            foreach (Check item in after)
+            {
+                Check whole = before.Single(c => c.Id == item.Id);
+                CoreAssert.Equal(!String.IsNullOrEmpty(whole.Evidence) || !String.IsNullOrEmpty(whole.Expected) || !String.IsNullOrEmpty(whole.Observed), item.ContentWithheld, "mark of check " + item.CheckKey);
+            }
+            CoreAssert.True((await ListAsync<Trial>(host.Viewer, three, "trials", ct).ConfigureAwait(false)).All(t => !t.ContentWithheld), "trials without an error hide nothing");
+        }
+
+        private static async Task RestAsync(ServerHost host, CancellationToken ct)
+        {
+            JsonNode report = JsonNode.Parse(await TestReports.GoodAsync().ConfigureAwait(false))!;
+            report["schemaVersion"] = "1.1";
+            report["usage"]!["judgeRequests"] = 3;
+            report["packs"] = JsonNode.Parse("{\"complete\":true,\"packs\":[{\"id\":\"p\",\"name\":\"Pack\",\"contentHash\":\"sha256:1\",\"tasks\":[{\"id\":\"t\",\"trials\":[{\"task\":\"t\",\"trial\":1,\"outcome\":\"failed\",\"reason\":\"a mutant lives\",\"mutants\":[{\"id\":\"m1\",\"applied\":true,\"killed\":true,\"reason\":\"\"},{\"id\":\"m2\",\"applied\":true,\"killed\":false,\"reason\":\"the tests still pass\"}]}]}]}]}");
+            string run = await ImportAsync(host, report, "rest", ct).ConfigureAwait(false);
+            TaskResult task = (await ListAsync<TaskResult>(host.Admin, run, "tasks", ct).ConfigureAwait(false)).Single();
+            CoreAssert.True(task.PackName == "Pack" && task.Outcome == "failed" && task.Reason == "a mutant lives", "task: " + ServerJson.Serialize(task));
+            CoreAssert.Equal("m1:True:True:;m2:True:False:the tests still pass", String.Join(";", task.Mutants.Select(m => m.Id + ":" + m.Applied + ":" + m.Killed + ":" + m.Reason)), "mutants");
+            RunUsage usage = (await host.Viewer.GetAsync("/api/v1/runs/" + run + "/usage", ct).ConfigureAwait(false)).Expect(200).As<RunUsage>();
+            CoreAssert.Equal("judge:3:0;subject:" + usage.Requests + ":" + usage.InputTokens, String.Join(";", usage.ByPurpose.Select(g => g.Key + ":" + g.Requests + ":" + g.InputTokens)), "usage by purpose from the totals");
+            List<RunSetting> settings = await ListAsync<RunSetting>(host.Viewer, run, "settings", ct).ConfigureAwait(false);
+            RunSetting trials = settings.Single(s => s.Name == "trials");
+            CoreAssert.True(settings.All(s => s.Origin == "report" && s.OriginName == null) && trials.Group.Length > 0 && trials.AffectsResults == true && settings.Single(s => s.Name == "maxTokens").Unit == "tokens", "settings: " + ServerJson.Serialize(trials));
+            List<FileChange> files = await ListAsync<FileChange>(host.Admin, run, "file-changes", ct).ConfigureAwait(false);
+            FileChange file = files.First(f => f.Operation == "modified" || f.Operation == "created");
+            string diff = (await host.Admin.GetAsync("/api/v1/payloads/" + file.DiffPayloadId + "/content", ct).ConfigureAwait(false)).Expect(200).Text;
+            CoreAssert.True(diff.StartsWith("@@ -", StringComparison.Ordinal) && diff.Split('\n').Count(l => l.StartsWith('+')) == file.LinesAdded && diff.Split('\n').Count(l => l.StartsWith('-')) == file.LinesRemoved, "diff " + file.LinesAdded + " " + file.LinesRemoved + ": " + diff);
+            (await host.Viewer.GetAsync("/api/v1/payloads/" + file.DiffPayloadId + "/content", ct).ConfigureAwait(false)).Fails(403, "contentForbidden");
         }
 
         private static async Task AgainAsync(ServerHost host, CancellationToken ct)

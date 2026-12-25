@@ -39,6 +39,7 @@ namespace Waffle.Server.Core.Database
                 case decimal money: return Money(money);
                 case Enum name: return ServerJson.EnumText(name);
                 case List<RunMessage> messages: return JsonSerializer.Serialize(messages);
+                case List<TaskMutant> mutants: return JsonSerializer.Serialize(mutants);
                 case List<string> list: return JsonSerializer.Serialize(list);
                 case Dictionary<string, string> map: return JsonSerializer.Serialize(map);
                 case Dictionary<string, double> numbers: return JsonSerializer.Serialize(numbers);

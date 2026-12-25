@@ -46,6 +46,18 @@ namespace Waffle.Server.Core.Results
             return "chk_" + Short(Require.NotBlank(trialId, nameof(trialId)) + "|" + Require.NotNull(checkKey, nameof(checkKey)) + "|" + position.ToString(CultureInfo.InvariantCulture));
         }
 
+        /// <summary>
+        /// Id of a judge vote that a report holds.
+        /// </summary>
+        /// <param name="checkId">Check.</param>
+        /// <param name="number">Number of the vote. Minimum 1.</param>
+        /// <returns>Id.</returns>
+        public static string Vote(string checkId, int number)
+        {
+            Require.Range(number, 1, System.Int32.MaxValue, nameof(number));
+            return "jvt_" + Short(Require.NotBlank(checkId, nameof(checkId)) + "|" + number.ToString(CultureInfo.InvariantCulture));
+        }
+
         private static string Short(string text)
         {
             return Tokens.Hash(text).Substring(0, 24);

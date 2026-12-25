@@ -324,8 +324,8 @@ namespace Waffle.Server.Core.Models
         /// <inheritdoc />
         public void WithholdContent()
         {
+            ContentWithheld = !String.IsNullOrEmpty(Error);
             Error = null;
-            ContentWithheld = true;
         }
     }
 }

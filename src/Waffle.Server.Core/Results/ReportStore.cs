@@ -22,7 +22,11 @@ namespace Waffle.Server.Core.Results
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Services;
     using Waffle.Serialization;
+    using Waffle.Configuration;
+    using Waffle.Server.Core.Runs;
+    using Waffle.Telemetry;
     using CaseResult = Waffle.Reporting.CaseResult;
+    using JudgeVote = Waffle.Server.Core.Models.JudgeVote;
     using ToolCallRecord = Waffle.Server.Core.Models.ToolCallRecord;
 
     /// <summary>
@@ -110,6 +114,7 @@ namespace Waffle.Server.Core.Results
             if (create) batch.Add(new List<Run> { run }).Add(run.Labels.Select(l => new RunLabel { TenantId = run.TenantId, RunId = run.Id, Name = l.Key, Value = l.Value }).ToList());
             else batch.UpdateResult(run);
             if (create) batch.Add(Settings(run, report));
+            if (create && report.Packs != null) batch.Add(PackRows.From(run, report.Packs));
             AddDimensions(batch, run, report);
             await AddCasesAsync(batch, payloads, run, report, timed, stored, token).ConfigureAwait(false);
             payloads.AddTo(batch);
@@ -249,7 +254,17 @@ namespace Waffle.Server.Core.Results
                 { "maxTokens", report.Subject.Sampling.MaxTokens }, { "reasoningEffort", report.Subject.Sampling.ReasoningEffort }, { "samplingSeed", report.Subject.Sampling.Seed }
             };
             int position = 0;
-            return values.Select(v => new RunSetting { TenantId = run.TenantId, RunId = run.Id, Position = position++, Step = "behavior", Name = v.Key, Value = v.Value == null ? null : Convert.ToString(v.Value, CultureInfo.InvariantCulture), Origin = "report" }).ToList();
+            List<RunSetting> ret = new List<RunSetting>();
+            foreach (KeyValuePair<string, object?> v in values)
+            {
+                RunSettingDescriptor? known = RunSettingCatalog.Find(v.Key);
+                ret.Add(new RunSetting
+                {
+                    TenantId = run.TenantId, RunId = run.Id, Position = position++, Step = "behavior", Name = v.Key, Value = v.Value == null ? null : Convert.ToString(v.Value, CultureInfo.InvariantCulture), Origin = SettingOrigins.Report,
+                    Group = known?.Group ?? "", Unit = String.IsNullOrEmpty(known?.Unit) ? null : known.Unit, AffectsResults = known?.AffectsResults
+                });
+            }
+            return ret;
         }
 
         private static void AddDimensions(WriteBatch batch, Run run, EvaluationReport report)
@@ -296,6 +311,10 @@ namespace Waffle.Server.Core.Results
             List<RunCase> cases = new List<RunCase>();
             List<Trial> trials = new List<Trial>();
             List<Check> checks = new List<Check>();
+            List<JudgeVote> votes = new List<JudgeVote>();
+            List<string?> models = (report.Judges ?? new List<ReportJudge>()).Select(j => (string?)j.Model).Append(report.Judge?.Model).Where(m => !String.IsNullOrWhiteSpace(m)).Distinct().ToList();
+            // With several judges, the report does not say which one judged a check.
+            string? model = models.Count == 1 ? models[0] : null;
             TranscriptRows rows = new TranscriptRows(run, payloads, stored);
             foreach (CaseResult c in report.Cases)
             {
@@ -339,9 +358,11 @@ namespace Waffle.Server.Core.Results
                         CheckResult k = t.Checks[i];
                         // What was expected and observed, and how long it took, is only in the telemetry.
                         Check? before = stored.TakeCheck(id, k.Id);
+                        string checkId = before?.Id ?? ResultIds.Check(id, k.Id, i);
+                        if (!stored.HasVotes(id)) votes.AddRange(VotesOf(run, id, checkId, model, k));
                         checks.Add(new Check
                         {
-                            Id = before?.Id ?? ResultIds.Check(id, k.Id, i), Expected = before?.Expected, Observed = before?.Observed, DurationMs = before?.DurationMs, TenantId = run.TenantId, RunId = run.Id, Position = checks.Count, TrialId = id, CaseId = row.Id, Template = c.Template, Dimension = c.Dimension, SubDimension = c.SubDimension,
+                            Id = checkId, Expected = before?.Expected, Observed = before?.Observed, DurationMs = before?.DurationMs, TenantId = run.TenantId, RunId = run.Id, Position = checks.Count, TrialId = id, CaseId = row.Id, Template = c.Template, Dimension = c.Dimension, SubDimension = c.SubDimension,
                             CheckKey = String.IsNullOrWhiteSpace(k.Id) ? "check" + (i + 1) : k.Id, Status = Lower(k.Status.ToString()), Grader = k.GradedBy, Judged = k.Judged, Required = k.Required, GroupName = k.Group, Confidence = k.Confidence, Answered = k.Answered, Evidence = k.Evidence
                         });
                     }
@@ -350,7 +371,28 @@ namespace Waffle.Server.Core.Results
             }
             // First, because it removes the checks of trials that ran again.
             rows.AddTo(batch);
-            batch.Add(cases).Add(trials).Add(checks);
+            batch.Add(cases).Add(trials).Add(checks).Add(votes);
+        }
+
+        private static List<JudgeVote> VotesOf(Run run, string trialId, string checkId, string? model, CheckResult check)
+        {
+            List<JudgeVote> ret = new List<JudgeVote>();
+            if (check.Votes != null && check.Votes.Count > 0)
+            {
+                foreach (Judging.JudgeVote vote in check.Votes) ret.Add(new JudgeVote { VoteNumber = ret.Count + 1, Passed = vote.Passed, Evidence = vote.Evidence ?? vote.Error, Agreement = check.VoteAgreement });
+            }
+            // A report before 1.1, and a check with a single vote, has only the verdict.
+            else if (check.Judged && check.Status != CheckStatusEnum.NotGraded) ret.Add(new JudgeVote { VoteNumber = 1, Passed = check.Status == CheckStatusEnum.Passed, Evidence = check.Evidence });
+            foreach (JudgeVote vote in ret)
+            {
+                vote.Id = ResultIds.Vote(checkId, vote.VoteNumber);
+                vote.TenantId = run.TenantId;
+                vote.RunId = run.Id;
+                vote.TrialId = trialId;
+                vote.CheckId = checkId;
+                vote.JudgeModel = model;
+            }
+            return ret;
         }
 
         private sealed class TranscriptRows
@@ -457,9 +499,24 @@ namespace Waffle.Server.Core.Results
                     {
                         file.BeforePayloadId = await _Payloads.AddAsync(s.FilesBefore?.GetValueOrDefault(file.Path), "text/plain", "content", "fileChange", file.Id, "before", token).ConfigureAwait(false);
                         file.AfterPayloadId = file.Operation == "deleted" ? null : await _Payloads.AddAsync(s.FilesAfter?.GetValueOrDefault(file.Path), "text/plain", "content", "fileChange", file.Id, "after", token).ConfigureAwait(false);
+                        if (file.DiffPayloadId == null) await AddDiffAsync(file, s.FilesBefore?.GetValueOrDefault(file.Path), s.FilesAfter?.GetValueOrDefault(file.Path), token).ConfigureAwait(false);
                         _KnownFiles.Add(file);
                     }
                 }
+            }
+
+            private async Task AddDiffAsync(FileChange file, string? before, string? after, CancellationToken token)
+            {
+                FileChangeTelemetry? change = FileChangeMapper.FromText(Single(file.Path, before), Single(file.Path, after)).FirstOrDefault();
+                if (change == null) return;
+                file.LinesAdded = (int?)Math.Min(change.LinesAdded ?? 0, Int32.MaxValue);
+                file.LinesRemoved = (int?)Math.Min(change.LinesRemoved ?? 0, Int32.MaxValue);
+                file.DiffPayloadId = await _Payloads.AddAsync(change.Diff, "text/plain", "content", "fileChange", file.Id, "diff", token).ConfigureAwait(false);
+            }
+
+            private static Dictionary<string, string>? Single(string path, string? text)
+            {
+                return text == null ? null : new Dictionary<string, string> { { path, text } };
             }
 
             private static string? Preview(string? text)
@@ -504,6 +561,7 @@ namespace Waffle.Server.Core.Results
                     };
                     row.BeforePayloadId = await _Payloads.AddAsync(old, "text/plain", "content", "fileChange", row.Id, "before", token).ConfigureAwait(false);
                     row.AfterPayloadId = await _Payloads.AddAsync(now, "text/plain", "content", "fileChange", row.Id, "after", token).ConfigureAwait(false);
+                    await AddDiffAsync(row, old, now, token).ConfigureAwait(false);
                     _Files.Add(row);
                 }
                 return position;

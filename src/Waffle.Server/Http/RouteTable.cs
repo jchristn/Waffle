@@ -804,6 +804,14 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(RunnerEventFilter), ResponseType = typeof(EnumerationResult<RunnerEvent>)
             },
+            new ApiRoute("Runners", "GET", "/api/v1/runner-enrollments", RoleEnum.TenantAdministrator, 200, "List enrollments, without their tokens.", new List<string> {  })
+            {
+                QueryType = typeof(RunnerEnrollmentFilter), ResponseType = typeof(EnumerationResult<RunnerEnrollment>)
+            },
+            new ApiRoute("Runners", "POST", "/api/v1/runner-enrollments/enumerate", RoleEnum.TenantAdministrator, 200, "List enrollments, without their tokens. Filter in the body.", new List<string> {  })
+            {
+                BodyType = typeof(RunnerEnrollmentFilter), ResponseType = typeof(EnumerationResult<RunnerEnrollment>)
+            },
             new ApiRoute("Runners", "POST", "/api/v1/runner-enrollments", RoleEnum.TenantAdministrator, 201, "Create a one-time enrollment token.", new List<string> { "validationFailed", "conflict" })
             {
                 BodyType = typeof(RunnerEnrollmentRequest), ResponseType = typeof(RunnerEnrollmentResponse)

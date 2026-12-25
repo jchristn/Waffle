@@ -105,6 +105,11 @@ namespace Waffle.Server.Core.Database
             return JsonSerializer.Deserialize<List<RunMessage>>(Text(i)) ?? new List<RunMessage>();
         }
 
+        internal List<TaskMutant> Mutants(int i)
+        {
+            return JsonSerializer.Deserialize<List<TaskMutant>>(Text(i)) ?? new List<TaskMutant>();
+        }
+
         internal Dictionary<string, string> Map(int i)
         {
             return JsonSerializer.Deserialize<Dictionary<string, string>>(Text(i)) ?? new Dictionary<string, string>();

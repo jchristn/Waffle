@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Models
 {
     using System;
+    using System.Collections.Generic;
 
     /// <summary>
     /// Result of a pack task.
@@ -16,6 +17,7 @@ namespace Waffle.Server.Core.Models
         private string _Outcome = "";
         private double? _Score = null;
         private double? _DurationMs = null;
+        private List<TaskMutant> _Mutants = new List<TaskMutant>();
         private DateTime _CreatedUtc = Require.Now();
 
         /// <summary>
@@ -118,6 +120,15 @@ namespace Waffle.Server.Core.Models
         /// Trial that holds its trace.
         /// </summary>
         public string? TrialId { get; set; }
+
+        /// <summary>
+        /// Deliberate mistakes the tests of the subject had to find. Default empty.
+        /// </summary>
+        public List<TaskMutant> Mutants
+        {
+            get { return _Mutants; }
+            set { _Mutants = Require.NoNulls(value); }
+        }
 
         /// <summary>
         /// When the record was created.

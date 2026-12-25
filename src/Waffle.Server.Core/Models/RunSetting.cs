@@ -14,6 +14,7 @@ namespace Waffle.Server.Core.Models
         private string _Step = "";
         private string _Name = "";
         private string _Origin = "";
+        private string _Group = "";
         private DateTime _CreatedUtc = Require.Now();
 
         /// <summary>
@@ -81,13 +82,37 @@ namespace Waffle.Server.Core.Models
         public string? Value { get; set; }
 
         /// <summary>
-        /// Where the value came from, such as <c>default</c>, <c>profile</c> or <c>dimension safety</c>.
+        /// Code of the place the value came from, one of <see cref="Runs.SettingOrigins"/>. Default empty.
         /// </summary>
         public string Origin
         {
             get { return _Origin; }
             set { _Origin = value ?? ""; }
         }
+
+        /// <summary>
+        /// Name of the dimension, sub-dimension, template, probe, pack or task the value was set for, or null. Default null.
+        /// </summary>
+        public string? OriginName { get; set; }
+
+        /// <summary>
+        /// Group of the setting, or empty when it is not a setting of a profile. Default empty.
+        /// </summary>
+        public string Group
+        {
+            get { return _Group; }
+            set { _Group = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Unit, or null. Default null.
+        /// </summary>
+        public string? Unit { get; set; }
+
+        /// <summary>
+        /// Whether it can change scores, or null when that is not known. Default null.
+        /// </summary>
+        public bool? AffectsResults { get; set; }
 
         /// <summary>
         /// When the record was created.

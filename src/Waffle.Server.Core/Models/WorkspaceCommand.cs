@@ -190,8 +190,8 @@ namespace Waffle.Server.Core.Models
         /// <inheritdoc />
         public void WithholdContent()
         {
+            ContentWithheld = Arguments.Count > 0;
             Arguments = new List<string>();
-            ContentWithheld = true;
         }
     }
 }

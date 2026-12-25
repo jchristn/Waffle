@@ -1,6 +1,6 @@
 # REST and event contracts
 
-The interface of `Waffle.Server`. The dashboard, the Postman collection and the MCP tools build on it. The server also has an MCP endpoint at `/mcp`, which is not a REST route: `MCP_API.md` describes it. `REST_API.md` shows every route with examples and takes its descriptions from this file. A test compares this file with the routes, roles, types and fields of the running server, so a change to one without the other fails the build.
+The interface of `Waffle.Server`. The dashboard, the Postman collection and the MCP tools build on it. The server also has an MCP endpoint at `/mcp`, which is not a REST route: `POST` carries JSON-RPC messages, `DELETE` ends a session, and `GET` answers 405, because the server opens no stream of its own. `MCP_API.md` describes it. `REST_API.md` shows every route with examples and takes its descriptions from this file. A test compares this file with the routes, roles, types and fields of the running server, so a change to one without the other fails the build.
 
 ## Conventions
 
@@ -11,7 +11,7 @@ The interface of `Waffle.Server`. The dashboard, the Postman collection and the 
 | Time | UTC in ISO 8601, for example `2026-12-25T09:30:00.123456Z`. |
 | Enumerations | Camel case text, such as `waitingForRunner`. |
 | Scores and shares | Numbers from 0 to 1. |
-| Ids | Text with a prefix, such as `run_...`. Treat them as opaque. |
+| Ids | Text with a prefix, such as `run_...`. Treat them as opaque. A path with an empty part, such as `/api/v1/runs/` or `/api/v1/runs//events`, answers 400 `validationFailed` with the field `id`. |
 | Request id | Send `x-request-id` (up to 64 characters) or let the server make one. Every response has it. |
 | Trace | Send `traceparent` to join a trace. |
 
@@ -33,7 +33,7 @@ A new server has the user `admin@waffle` with the password `password`. Nothing a
 - A tenant administrator or viewer always works in its own tenant. A record of another tenant answers 404, exactly like a record that does not exist.
 - A system administrator sees every tenant. Add `?tenantId=` to a list to see one tenant, or to a create request to create the record there. Without it, new records go to the administrator's own tenant.
 - A `tenantId` in a request body is ignored. `?tenantId=` with another tenant answers 404 for other roles.
-- Viewers may read captured content only when the tenant has `allowViewerContent`. Without it, content fields are empty, `contentWithheld` is true, and payload content answers `contentForbidden`.
+- Viewers may read captured content only when the tenant has `allowViewerContent`. Without it, content fields are empty, `contentWithheld` is true on every record that had something to hide, and payload content answers `contentForbidden`.
 
 ### Lists
 
@@ -160,11 +160,11 @@ Every other message is an event:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `phase` | string | `planning`, `running`, `judging`, `scoring` or `done`. |
-| `totalTrials`, `completedTrials`, `activeTrials`, `errors` | integer | Trials. |
-| `inputTokens`, `outputTokens`, `requests`, `retries` | integer | Usage so far. |
+| `phase` | string | `planning`, `running`, `judging`, `scoring` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped. |
+| `totalTrials`, `completedTrials`, `activeTrials`, `errors` | integer | Trials. A resumed run counts those that finished before. |
+| `inputTokens`, `outputTokens`, `requests`, `retries` | integer | Usage so far, also from before a pause. `retries` rises at once, the others when a trial ends. |
 | `estimatedCostUsd` | number or null | Cost so far. |
-| `elapsedMs` | number | Time since the start. |
+| `elapsedMs` | number | Time since the run first started, including pauses. |
 | `message` | string or null | What is happening. |
 
 Close codes: 4401 the session or credential is not valid or was revoked, 4403 the `Origin` is not allowed, 4408 no authentication in time, 1001 the server is stopping. The server checks the session again every 30 seconds.
@@ -376,6 +376,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/runners` | viewer | query `RunnerFilter` | 200 `EnumerationResult<Runner>` |  | List runners. |
 | GET | `/api/v1/runners/{id}` | viewer |  | 200 `Runner` | `notFound` | Read a runner. |
 | GET | `/api/v1/runners/{id}/events` | viewer | query `RunnerEventFilter` | 200 `EnumerationResult<RunnerEvent>` | `notFound` | List events of a runner. |
+| GET | `/api/v1/runner-enrollments` | tenantAdministrator | query `RunnerEnrollmentFilter` | 200 `EnumerationResult<RunnerEnrollment>` |  | List enrollments, without their tokens. |
 | POST | `/api/v1/runner-enrollments` | tenantAdministrator | `RunnerEnrollmentRequest` | 201 `RunnerEnrollmentResponse` | `validationFailed`, `conflict` | Create a one-time enrollment token. |
 | POST | `/api/v1/runners/{id}/revoke` | tenantAdministrator |  | 200 `Runner` | `notFound`, `invalidState` | Revoke the credential of a runner. |
 
@@ -401,6 +402,34 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | `JobState` | `queued`, `running`, `completed`, `failed`, `cancelled` |
 | `ExportFormat` | `json`, `markdown` |
 | `EnumerationOrder` | `createdAscending`, `createdDescending`, `nameAscending`, `nameDescending`, `positionAscending`, `positionDescending`, `scoreAscending`, `scoreDescending`, `durationAscending`, `durationDescending`, `tokensAscending`, `tokensDescending`, `costAscending`, `costDescending`, `startedAscending`, `startedDescending` |
+
+## Code lists
+
+Text fields that hold one of a known set of codes. A closed list is complete for this version. A newer server may add a code, so show an unknown one as it is. An open list names the values known today; a provider can send any other word.
+
+| Name | List | Values |
+|---|---|---|
+| `auditEventType` | closed | `loginSucceeded`, `loginFailed`, `loginLimited`, `loggedOut`, `passwordChanged`, `accessDenied`, `contentRead`, `settingsChanged`, `restartRequested`, `tenantCreated`, `tenantUpdated`, `tenantDeleted`, `userCreated`, `userUpdated`, `userDeleted`, `credentialCreated`, `credentialUpdated`, `credentialDeleted`, `secretCreated`, `secretUpdated`, `secretDeleted`, `subjectCreated`, `subjectUpdated`, `subjectDeleted`, `subjectTested`, `judgeCreated`, `judgeUpdated`, `judgeDeleted`, `profileCreated`, `profileUpdated`, `profileDeleted`, `suiteCreated`, `suiteUpdated`, `suiteDeleted`, `packCreated`, `packUpdated`, `packDeleted`, `baselineCreated`, `baselineUpdated`, `baselineDeleted`, `comparisonCreated`, `comparisonUpdated`, `comparisonDeleted`, `runCreated`, `runUpdated`, `runDeleted`, `runPinned`, `runUnpinned`, `runPaused`, `runResumed`, `runCancelled`, `importStarted`, `exportStarted`, `exportDownloaded`, `runnerEnrollmentCreated`, `runnerRevoked` |
+| `auditResourceType` | closed | `session`, `settings`, `tenant`, `user`, `credential`, `secret`, `subject`, `judge`, `profile`, `suite`, `pack`, `baseline`, `comparison`, `run`, `report`, `payload`, `job`, `runner`, `runnerEnrollment` |
+| `errorClass` | closed | `unknown`, `timeout`, `firstOutputTimeout`, `idleTimeout`, `connection`, `httpStatus`, `malformedResponse`, `streamError`, `streamIncomplete`, `toolsUnsupported` |
+| `missingReason` | closed | `notRecorded`, `notApplicable`, `noResponse`, `notInResponse`, `endpointDidNotStream`, `notReportedByProvider`, `notReportedByHarness`, `notReportedByTransport`, `notMeasuredBySubject`, `connectionReused`, `noPrice`, `notAvailableOnPlatform`, `captureDisabled`, `captureLevel`, `notRetained`, `onRequest`, `dropped`, `redacted` |
+| `stopReason` | closed | `trialTimeoutSeconds`, `maxToolIterations`, `runStopped`, `toolsUnsupported` |
+| `finishReason` | open | `stop`, `length`, `tool_calls`, `content_filter`, `function_call`, `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`, `OTHER` |
+| `settingOrigin` | closed | `default`, `run`, `step`, `dimension`, `subDimension`, `template`, `probe`, `pack`, `task`, `request`, `drawn`, `server`, `report` |
+| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepSkipped`, `stepStopped`, `stepFailed`, `telemetryIncomplete` |
+| `planMessage` | closed | `noJudge`, `subjectJudgesItself`, `packTasksLeftOut`, `contentStorageFull` |
+| `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut` |
+| `healthStatus` | closed | `healthy`, `ready`, `notReady`, `restarting` |
+| `healthCheck` | closed | `database`, `server` |
+| `healthResult` | closed | `ok`, `databaseUnavailable`, `shuttingDown` |
+
+- `errorClass` is a field of `Trial`, `ModelRequest`, `RequestAttempt` and `ErrorGroup`, and a parameter of the events `requestRetried` and `trialFailed`.
+- `missingReason` lists the values in the map `missing` of `PerformanceSample`, `ModelRequest` and `RequestAttempt`. The names in that map are fields of the record.
+- `settingOrigin`: `default` is Waffle's own value, `request` a setting sent with the run, `drawn` a seed the server drew, `server` a value the server's settings changed, and `report` a value of an imported report. The rest are scopes of a run profile. `originName` has the name that belongs to `dimension`, `subDimension`, `template`, `probe`, `pack` and `task`.
+- `reportMessage` codes come from the report. `docs/REPORT_FORMAT.md` lists their parameters. They appear in `Run.messages`, `RunPlanResponse.messages` and in run events of the kinds `limit` and `warning`.
+- `planMessage` codes are warnings of the server about a plan or a new run. `packTasksLeftOut` has the parameter `tasks`. The others have none.
+- `eventCode` codes appear in run events. `runResumedRepeating` has the parameter `trials`. `requestRetried` has `case`, `trial`, `attempt`, `maxRetries`, `errorClass` and `error`. `trialFailed` has `case`, `trial`, `errorClass` and `error`. `error` is left out when the run keeps no content.
+- `healthResult` lists the values in the map `checks` of `HealthResponse`, whose names are in `healthCheck`.
 
 ## Records
 
@@ -469,14 +498,14 @@ A security relevant event. Audit events outlive the accounts in them.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `aud_`. |
 | `tenantId` | string | yes | Tenant. Null for records of the server itself. |
-| `eventType` | string | no | Event, for example `loginSucceeded`, `loginFailed`, `accessDenied`, `payloadRead`, `settingsChanged`. |
+| `eventType` | string | no | Event, for example `loginSucceeded`, `loginFailed`, `accessDenied`, `contentRead`, `settingsChanged`. All are in the code list `auditEventType`. |
 | `outcome` | string | no | `success`, `failure` or `denied`. |
 | `userId` | string | yes | Acting user. |
 | `credentialId` | string | yes | Acting credential. |
 | `principal` | string | yes | Email address or access key of the caller. |
 | `method` | string | yes | HTTP method. |
 | `path` | string | yes | Route template. |
-| `resourceType` | string | yes | Kind of record. |
+| `resourceType` | string | yes | Kind of record, one of `auditResourceType` in the code lists. |
 | `resourceId` | string | yes | Record. |
 | `reason` | string | yes | Explanation. |
 | `statusCode` | integer | yes | Response status. |
@@ -713,6 +742,8 @@ A one-time token that enrolls a runner.
 | `runnerId` | string | yes | Runner that used it. |
 | `createdUtc` | time | no | When the record was created. |
 
+`RunnerEnrollmentFilter`: no extra filters. Sorts by `created`; default `createdDescending`.
+
 ### Run
 
 One evaluation, started here or imported.
@@ -779,6 +810,7 @@ One evaluation, started here or imported.
 | `warnings` | string[] | no | Warnings, at most 200. |
 | `strengths` | string[] | no | Strengths from the report. |
 | `weaknesses` | string[] | no | Weaknesses from the report. |
+| `messages` | `RunMessage[]` | no | Codes and values of the sentences in `warnings`, `strengths`, `weaknesses` and `incompleteReason`, matched by equal text. A sentence without a code has no entry. |
 | `suiteHashes` | map of string | no | Suite id to SHA-256. |
 | `labels` | map of string | no | Free labels. Filter with `labelName` and `labelValue`. |
 | `machine` | string | yes | Machine name from the report. |
@@ -813,7 +845,11 @@ A resolved setting and where its value came from.
 | `scope` | string | yes | Scope the value applies to, such as `dimension safety`. |
 | `name` | string | no | Setting name. |
 | `value` | string | yes | Value as text. Null means not set. |
-| `origin` | string | no | Where the value came from, such as `default`, `profile` or `dimension safety`. |
+| `origin` | string | no | Where the value came from, one of `settingOrigin` in the code lists. |
+| `originName` | string | yes | Name of the dimension, sub-dimension, template, probe, pack or task the value was set for. |
+| `group` | string | no | Group. Empty when it is not a setting of a profile. |
+| `unit` | string | yes | Unit. |
+| `affectsResults` | boolean | yes | Whether it can change scores. Null when that is not known. |
 | `createdUtc` | time | no | When the record was created. |
 
 `RunSettingFilter`: `step`, `name`. Sorts by `created`, `name`, `position`; default `positionAscending`. `search` covers `name`, `scope`.
@@ -854,7 +890,7 @@ Something worth noting during a run.
 | `sequence` | integer | no | Rising number within the run. |
 | `kind` | string | no | `state`, `retry`, `limit`, `pause`, `warning`, `error`, `linkLost` or `resumed`. |
 | `severity` | string | no | `info`, `warning` or `error`. |
-| `code` | string | yes | Stable code for translation. |
+| `code` | string | yes | Stable code, one of `eventCode` or `reportMessage` in the code lists. |
 | `message` | string | yes | English message. |
 | `parameters` | map of string | no | Values for the translated message. |
 | `caseId` | string | yes | Case. |
@@ -991,8 +1027,8 @@ One attempt at a case.
 | `requests` | integer | no | Requests. |
 | `retries` | integer | no | Retries. |
 | `error` | string | yes | Error message. Withheld from callers who may not read content. |
-| `errorClass` | string | yes | Kind of error. |
-| `stopReason` | string | yes | Why the trial ended. |
+| `errorClass` | string | yes | Kind of error, one of `errorClass` in the code lists. |
+| `stopReason` | string | yes | Why the trial ended early, one of `stopReason` in the code lists. |
 | `checksTotal` | integer | no | Checks. |
 | `checksPassed` | integer | no | Checks passed. |
 | `hasTranscript` | boolean | no | Whether its conversation was kept. |
@@ -1044,7 +1080,7 @@ One verdict of a judge.
 | `runId` | string | no | Run. |
 | `trialId` | string | no | Trial. |
 | `checkId` | string | yes | Check it was asked about. |
-| `voteNumber` | integer | no | Vote number, from 1. |
+| `voteNumber` | integer | no | Vote number, from 1. An imported report before 1.1 has one vote for each judged check. |
 | `judgeModel` | string | yes | Judge model. |
 | `passed` | boolean | yes | Verdict. |
 | `confidence` | number | yes | Confidence of the judge. |
@@ -1052,7 +1088,7 @@ One verdict of a judge.
 | `requestId` | string | yes | Model request that carried it. |
 | `promptPayloadId` | string | yes | Prompt. |
 | `replyPayloadId` | string | yes | Raw reply. |
-| `attempts` | integer | no | Attempts needed. |
+| `attempts` | integer | no | Attempts needed. 0 when only a report is known, which does not say. |
 | `parseFailures` | integer | no | Replies that could not be read. |
 | `agreement` | number | yes | Share of votes that agree with the result. |
 | `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
@@ -1079,6 +1115,7 @@ Result of a pack task.
 | `reason` | string | yes | Explanation. |
 | `durationMs` | number | yes | Duration. |
 | `trialId` | string | yes | Trial that holds its trace. |
+| `mutants` | `TaskMutant[]` | no | Deliberate mistakes that the tests written by the subject had to find. Empty for other tasks. |
 | `createdUtc` | time | no | When the record was created. |
 
 `TaskResultFilter`: `packName`, `task`, `outcome`. Sorts by `created`, `name`, `score`; default `createdDescending`. `search` covers `task`.
@@ -1110,7 +1147,7 @@ One timed request.
 | `endToEndTokensPerSecond` | number | yes | Output rate over the whole request. |
 | `status` | string | no | `succeeded`, `failed` or `cancelled`. |
 | `error` | string | yes | Error message. Withheld from callers who may not read content. |
-| `missing` | map of string | no | Reasons for missing fields. |
+| `missing` | map of string | no | Field to the reason why it has no value, one of `missingReason` in the code lists. |
 | `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
 | `createdUtc` | time | no | When the record was created. |
 
@@ -1219,7 +1256,7 @@ One logical request to a model, including its retries.
 | `durationMs` | number | yes | Duration with retries. |
 | `attempts` | integer | no | Attempts. |
 | `status` | string | no | `succeeded`, `failed` or `cancelled`. |
-| `finishReason` | string | yes | Why the model stopped. |
+| `finishReason` | string | yes | Why the model stopped, in the word of the provider. |
 | `inputTokens` | integer | yes | Input tokens. |
 | `outputTokens` | integer | yes | Output tokens. |
 | `cachedInputTokens` | integer | yes | Input tokens read from a cache. |
@@ -1227,10 +1264,10 @@ One logical request to a model, including its retries.
 | `reasoningTokens` | integer | yes | Reasoning tokens. |
 | `tokensSource` | string | yes | `reported` or `estimated`. |
 | `costUsd` | number | yes | Cost in US dollars. |
-| `errorClass` | string | yes | Kind of error. |
+| `errorClass` | string | yes | Kind of error, one of `errorClass` in the code lists. |
 | `requestPayloadId` | string | yes | Request body. |
 | `responsePayloadId` | string | yes | Response body. |
-| `missing` | map of string | no | Reasons for missing fields. |
+| `missing` | map of string | no | Field to the reason why it has no value, one of `missingReason` in the code lists. |
 | `createdUtc` | time | no | When the record was created. |
 
 `ModelRequestFilter`: `trialId`, `purpose`, `provider`, `requestedModel`, `endpointHost`, `status`, `finishReason`, `errorClass`. Sorts by `created`, `position`, `duration`, `tokens`, `cost`; default `positionAscending`.
@@ -1272,14 +1309,14 @@ One HTTP attempt of a model request.
 | `statusCode` | integer | yes | HTTP status. |
 | `responseHeaders` | map of string | no | Allowed response headers. |
 | `providerRequestId` | string | yes | Provider request id. |
-| `errorClass` | string | yes | Kind of error. |
+| `errorClass` | string | yes | Kind of error, one of `errorClass` in the code lists. |
 | `error` | string | yes | Error message. Withheld from callers who may not read content. |
 | `retryDecision` | string | yes | `retried`, `gaveUp` or `notRetryable`. |
 | `retryDelayMs` | number | yes | Delay before the next attempt. |
-| `finishReason` | string | yes | Why the model stopped. |
+| `finishReason` | string | yes | Why the model stopped, in the word of the provider. |
 | `requestPayloadId` | string | yes | Request body. |
 | `responsePayloadId` | string | yes | Response body. |
-| `missing` | map of string | no | Reasons for missing fields. |
+| `missing` | map of string | no | Field to the reason why it has no value, one of `missingReason` in the code lists. |
 | `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
 | `createdUtc` | time | no | When the record was created. |
 
@@ -1371,6 +1408,9 @@ One file changed in a workspace.
 | `lineEndings` | string | yes | `lf`, `crlf`, `mixed` or `none`. |
 | `beforePayloadId` | string | yes | Content before. |
 | `afterPayloadId` | string | yes | Content after. |
+| `diffPayloadId` | string | yes | Difference as text, in the unified format. Null for a binary file. |
+| `linesAdded` | integer | yes | Lines added. |
+| `linesRemoved` | integer | yes | Lines removed. |
 | `createdUtc` | time | no | When the record was created. |
 
 `FileChangeFilter`: `trialId`, `operation`. Sorts by `created`, `position`, `name`; default `positionAscending`. `search` covers `path`.
@@ -1791,7 +1831,8 @@ A setting with its value and origin.
 | `name` | string | no | Setting name. |
 | `group` | string | no | Group. |
 | `value` | string | yes | Value as text. Null means not set. |
-| `origin` | string | no | Where the value came from. |
+| `origin` | string | no | Where the value came from, one of `settingOrigin` in the code lists. |
+| `originName` | string | yes | Name of the dimension, sub-dimension, template, probe, pack or task the value was set for. |
 | `unit` | string | yes | Unit. |
 | `affectsResults` | boolean | no | Whether it can change scores. |
 
@@ -1917,6 +1958,27 @@ An executor and whether it can do the run.
 | `eligible` | boolean | no | Whether it can run it now. |
 | `reason` | string | yes | Why not. |
 
+### RunMessage
+
+A sentence with its code, so that it can be shown in another language.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `text` | string | no | The sentence in English, exactly as in the list that shows it. |
+| `code` | string | no | Stable code, one of `reportMessage` or `planMessage` in the code lists. |
+| `parameters` | map of string | no | Values in the sentence. |
+
+### TaskMutant
+
+One deliberate mistake that tests had to find.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Id within the task. |
+| `applied` | boolean | no | Whether the mistake could be put into the code. |
+| `killed` | boolean | no | Whether the tests found it. |
+| `reason` | string | yes | Explanation. Null when the run keeps no content. |
+
 ### RunPlanResponse
 
 What a run would do.
@@ -1934,6 +1996,7 @@ What a run would do.
 | `estimatedOutputTokens` | integer | no | Estimated output tokens. |
 | `estimatedCostUsd` | number | yes | Estimated cost, when the subject has prices. |
 | `warnings` | string[] | no | Warnings. |
+| `messages` | `RunMessage[]` | no | Codes and values of the sentences in `warnings`, matched by equal text. A sentence without a code has no entry. |
 | `executors` | `RunExecutorOption[]` | no | Executors, at most 100. |
 
 ### RunUsage
@@ -1951,7 +2014,7 @@ Usage of a run.
 | `estimatedCostUsd` | number | yes | Estimated cost in US dollars. |
 | `byDimension` | `UsageGroup[]` | no | Usage of trials by dimension, at most 100. |
 | `byTemplate` | `UsageGroup[]` | no | Usage of trials by template, the 100 largest. |
-| `byPurpose` | `UsageGroup[]` | no | Usage of model requests by purpose. Empty when requests were not recorded. |
+| `byPurpose` | `UsageGroup[]` | no | Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge. |
 
 ### UsageGroup
 
@@ -2044,7 +2107,7 @@ Errors of one kind.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
-| `errorClass` | string | no | Kind of error. |
+| `errorClass` | string | no | Kind of error, one of `errorClass` in the code lists. |
 | `model` | string | yes | Model. |
 | `count` | integer | no | Trials. |
 | `runs` | integer | no | Runs. |
@@ -2118,8 +2181,8 @@ Health of the server.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
-| `status` | string | no | `healthy`, `ready` or `notReady`. |
-| `checks` | map of string | no | Check name to `ok` or a stable code. |
+| `status` | string | no | `healthy` from `/health`, `ready` or `notReady` from `/ready`, and `restarting` from the restart route. |
+| `checks` | map of string | no | Check to its result. `/ready` has `database` (`ok` or `databaseUnavailable`) and `server` (`ok` or `shuttingDown`). Empty for the other routes. |
 
 ### ServerInfo
 

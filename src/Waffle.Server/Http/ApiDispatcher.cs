@@ -99,7 +99,7 @@ namespace Waffle.Server.Http
         public Task UnknownAsync(HttpContextBase http)
         {
             Require.NotNull(http, nameof(http));
-            return SendErrorAsync(http, Info(http), new ServerException(ErrorCodes.RouteNotFound, "There is no such route."));
+            return SendErrorAsync(http, Info(http), HasEmptyPart(http) ? EmptyPart() : new ServerException(ErrorCodes.RouteNotFound, "There is no such route."));
         }
 
         /// <summary>
@@ -138,6 +138,8 @@ namespace Waffle.Server.Http
             using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(http.Token, _Stopping);
             try
             {
+                // The router ignores empty parts, so a client that forgot an id would get the answer of another route.
+                if (HasEmptyPart(http)) throw EmptyPart();
                 if (_Services.IsStopping && route.Role != null) throw new ServerException(ErrorCodes.ShuttingDown, "The server is stopping.", null, 5);
                 Dictionary<string, string> query = QueryBinder.Parse(http.Request.Query.Querystring);
                 if (route.Role != null) caller = await AuthorizeAsync(http, route, info, query, source.Token).ConfigureAwait(false);
@@ -318,6 +320,19 @@ namespace Waffle.Server.Http
             byte[] bytes = Encoding.UTF8.GetBytes(json);
             await http.Response.Send(bytes, token).ConfigureAwait(false);
             return bytes.LongLength;
+        }
+
+        private static bool HasEmptyPart(HttpContextBase http)
+        {
+            string path = http.Request.Url.RawWithoutQuery ?? "";
+            if (!path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)) return false;
+            foreach (string part in path.Substring(1).Split('/')) if (String.IsNullOrWhiteSpace(Uri.UnescapeDataString(part))) return true;
+            return false;
+        }
+
+        private static ServerException EmptyPart()
+        {
+            return ServerException.Invalid("id", "required", "A part of the path is empty. An id is missing, or there is a slash too many.");
         }
 
         private static async Task SendContentAsync(HttpContextBase http, ApiRoute route, ApiContent content, CancellationToken token)

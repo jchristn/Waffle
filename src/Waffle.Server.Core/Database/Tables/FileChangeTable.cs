@@ -26,6 +26,9 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<FileChange>("line_endings", x => x.LineEndings, (x, r, i) => x.LineEndings = r.TextOrNull(i)),
             new Column<FileChange>("before_payload_id", x => x.BeforePayloadId, (x, r, i) => x.BeforePayloadId = r.TextOrNull(i)),
             new Column<FileChange>("after_payload_id", x => x.AfterPayloadId, (x, r, i) => x.AfterPayloadId = r.TextOrNull(i)),
+            new Column<FileChange>("diff_payload_id", x => x.DiffPayloadId, (x, r, i) => x.DiffPayloadId = r.TextOrNull(i)),
+            new Column<FileChange>("lines_added", x => x.LinesAdded, (x, r, i) => x.LinesAdded = r.IntOrNull(i)),
+            new Column<FileChange>("lines_removed", x => x.LinesRemoved, (x, r, i) => x.LinesRemoved = r.IntOrNull(i)),
             new Column<FileChange>("created_utc", x => x.CreatedUtc, (x, r, i) => x.CreatedUtc = r.Time(i))
         })
         {

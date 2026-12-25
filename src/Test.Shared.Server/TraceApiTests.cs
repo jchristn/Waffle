@@ -214,7 +214,7 @@ namespace Test.Shared.Server
         {
             string run = await DoneAsync(host, "summary", ct).ConfigureAwait(false);
             string counts = await CountsAsync(host, run, ct).ConfigureAwait(false);
-            CoreAssert.Equal("phases 2, cases 2, trials 4, sessions 4, turns 4, requests 0, attempts 0, tool-calls 0, commands 0, file-changes 4, harness-events 0, checks 8, judge-votes 0, performance/samples 1", counts, "rows");
+            CoreAssert.Equal("phases 2, cases 2, trials 4, sessions 4, turns 4, requests 0, attempts 0, tool-calls 0, commands 0, file-changes 4, harness-events 0, checks 8, judge-votes 4, performance/samples 1", counts, "rows");
             CoreAssert.True((await ListAsync<Trial>(host, run, "trials", ct).ConfigureAwait(false)).All(t => t.QueueMs >= 0), "trials keep their timing");
         }
 

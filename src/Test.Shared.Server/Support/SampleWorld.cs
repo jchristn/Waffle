@@ -150,6 +150,7 @@ namespace Test.Shared.Server.Support
                 await db.Trials.CreateAsync(new Trial { TenantId = trial.TenantId, RunId = trial.RunId, CaseId = trial.CaseId, CaseKey = trial.CaseKey, Template = trial.Template, Dimension = trial.Dimension, SubDimension = trial.SubDimension, TrialNumber = 90 + i, Position = 1000 + i, Status = "error", ErrorClass = "class" + i, Error = "private words of an error" }, token).ConfigureAwait(false);
                 await db.HarnessEvents.CreateAsync(SampleRecords.Create<HarnessEvent>(references, i), token).ConfigureAwait(false);
             }
+            foreach (string name in new string[] { "world one", "world two" }) await db.RunnerEnrollments.CreateAsync(new RunnerEnrollment { TenantId = trial.TenantId, Name = name, TokenHash = "sha256:" + name, ExpiresUtc = DateTime.UtcNow.AddHours(1) }, token).ConfigureAwait(false);
             await db.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = trial.TenantId, RunnerId = Ids["runners"], EventType = "connected" }, token).ConfigureAwait(false);
             await db.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = trial.TenantId, RunnerId = Ids["runners"], EventType = "disconnected" }, token).ConfigureAwait(false);
         }

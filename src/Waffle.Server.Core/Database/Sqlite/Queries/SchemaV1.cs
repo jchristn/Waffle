@@ -541,6 +541,10 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
                 name TEXT NOT NULL,
                 value TEXT,
                 origin TEXT NOT NULL,
+                origin_name TEXT,
+                group_name TEXT NOT NULL,
+                unit TEXT,
+                affects_results INTEGER,
                 created_utc TEXT NOT NULL
             )
             """,
@@ -915,6 +919,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
                 reason TEXT,
                 duration_ms REAL,
                 trial_id TEXT,
+                mutants TEXT NOT NULL,
                 created_utc TEXT NOT NULL
             )
             """,
@@ -1271,6 +1276,9 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
                 line_endings TEXT,
                 before_payload_id TEXT,
                 after_payload_id TEXT,
+                diff_payload_id TEXT,
+                lines_added INTEGER,
+                lines_removed INTEGER,
                 created_utc TEXT NOT NULL
             )
             """,

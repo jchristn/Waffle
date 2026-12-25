@@ -106,6 +106,13 @@ namespace Waffle.Server.Core.Services
             ret.JudgeRequests = run.JudgeRequests;
             ret.TokensEstimated = run.TokensEstimated;
             ret.EstimatedCostUsd = run.EstimatedCostUsd;
+            // Without records of requests, the totals of the run still say what the subject and the judge used.
+            if (ret.ByPurpose.Count < 1)
+            {
+                bool priced = run.EstimatedCostUsd != null;
+                if (run.JudgeRequests > 0) ret.ByPurpose.Add(new UsageGroup { Key = "judge", Runs = 1, Requests = run.JudgeRequests });
+                if (run.Requests > 0) ret.ByPurpose.Add(new UsageGroup { Key = "subject", Runs = 1, Trials = run.CompletedTrials, Requests = run.Requests, InputTokens = run.InputTokens, OutputTokens = run.OutputTokens, CostUsd = run.EstimatedCostUsd, PricedRuns = priced ? 1 : 0, UnpricedRuns = !priced && run.InputTokens + run.OutputTokens > 0 ? 1 : 0 });
+            }
             return ret;
         }
 

@@ -230,6 +230,8 @@ namespace Test.Shared.Server
         private static async Task RestartAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)
         {
             Run run = await StartAsync(host.Admin, "wait restart", ct).ConfigureAwait(false);
+            // The state changes before the executor gets the run, so the state alone does not say that the first attempt began.
+            await ExecutionAsync(executor, run.Id, 1, ct).ConfigureAwait(false);
             await WaitAsync(host.Admin, run.Id, RunStateEnum.Running, ct).ConfigureAwait(false);
             await host.RestartAsync(ct).ConfigureAwait(false);
             RunExecution second = await ExecutionAsync(executor, run.Id, 2, ct).ConfigureAwait(false);

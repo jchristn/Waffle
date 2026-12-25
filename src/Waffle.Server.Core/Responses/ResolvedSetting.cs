@@ -48,13 +48,18 @@ namespace Waffle.Server.Core.Responses
         public string? Value { get; set; }
 
         /// <summary>
-        /// Where the value came from.
+        /// Code of the place the value came from, one of <see cref="Runs.SettingOrigins"/>. Default empty.
         /// </summary>
         public string Origin
         {
             get { return _Origin; }
             set { _Origin = value ?? ""; }
         }
+
+        /// <summary>
+        /// Name of the dimension, sub-dimension, template, probe, pack or task the value was set for, or null. Default null.
+        /// </summary>
+        public string? OriginName { get; set; }
 
         /// <summary>
         /// Unit.

@@ -106,7 +106,7 @@ namespace Waffle.Server.Core.Runs
             else if (record is TrialTelemetry trial) Add(trial, trialId, state);
             else if (record is ToolCallTelemetry call) await AddAsync(call, trialId, state, token).ConfigureAwait(false);
             else if (record is WorkspaceCommandTelemetry command) await AddAsync(command, trialId, state, token).ConfigureAwait(false);
-            else if (record is FileChangeTelemetry file) Add(file, trialId, state);
+            else if (record is FileChangeTelemetry file) await AddAsync(file, trialId, state, token).ConfigureAwait(false);
             else if (record is HarnessEventTelemetry harness) await AddAsync(harness, trialId, token).ConfigureAwait(false);
             else if (record is JudgeVoteTelemetry vote) await AddAsync(vote, trialId, state, token).ConfigureAwait(false);
             else if (record is CheckTelemetry check) Add(check, trialId, state);
@@ -430,18 +430,20 @@ namespace Waffle.Server.Core.Runs
             return text == null ? 0 : Encoding.UTF8.GetByteCount(text);
         }
 
-        private void Add(FileChangeTelemetry r, string trialId, TelemetryTrial state)
+        private async Task AddAsync(FileChangeTelemetry r, string trialId, TelemetryTrial state, CancellationToken token)
         {
             if (String.IsNullOrWhiteSpace(r.Path)) return;
             string id = Row(Ids.FileChange, r.Id);
             LineEndingEnum? endings = r.LineEndingsAfter ?? r.LineEndingsBefore;
-            _Files[id] = new FileChange
+            FileChange row = new FileChange
             {
                 Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, TrialId = trialId, SessionId = r.ParentId == null ? null : Row(Ids.TrialSession, r.ParentId), Position = state.Place("file", r.Id), Path = r.Path, Operation = Name(r.Operation ?? FileOperationEnum.Modified),
-                SizeBefore = r.BytesBefore, SizeAfter = r.BytesAfter, HashBefore = r.HashBefore, HashAfter = r.HashAfter, LinesBefore = IntOrNull(r.LinesBefore), LinesAfter = IntOrNull(r.LinesAfter), ByteOrderMark = r.ByteOrderMarkAfter ?? r.ByteOrderMarkBefore,
+                SizeBefore = r.BytesBefore, SizeAfter = r.BytesAfter, HashBefore = r.HashBefore, HashAfter = r.HashAfter, LinesBefore = IntOrNull(r.LinesBefore), LinesAfter = IntOrNull(r.LinesAfter), LinesAdded = IntOrNull(r.LinesAdded), LinesRemoved = IntOrNull(r.LinesRemoved), ByteOrderMark = r.ByteOrderMarkAfter ?? r.ByteOrderMarkBefore,
                 // A lone carriage return is not a line ending of the contract. Null says that it is something else.
                 LineEndings = endings == null || endings == LineEndingEnum.Cr ? null : endings.Value.ToString().ToLowerInvariant()
             };
+            row.DiffPayloadId = await StoreAsync(r.Diff, "text/plain", "fileChange", id, "diff", token).ConfigureAwait(false);
+            _Files[id] = row;
             _Kinds.Add("file-changes");
         }
 

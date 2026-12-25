@@ -496,11 +496,12 @@ namespace Waffle.Server.Core.Runs
                 QueuedUtc = Require.Now()
             };
             int position = 0;
-            List<RunSetting> settings = ProfileService.Resolve(draft.Profile, draft.Settings).Select(r => new RunSetting { TenantId = run.TenantId, RunId = run.Id, Position = position++, Step = r.Step, Scope = r.Scope, Name = r.Name, Value = r.Name == "seed" && r.Value == null ? run.Seed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : r.Value, Origin = r.Name == "seed" && r.Value == null ? "drawn" : r.Origin }).ToList();
+            List<RunSetting> settings = ProfileService.Resolve(draft.Profile, draft.Settings).Select(r => new RunSetting { TenantId = run.TenantId, RunId = run.Id, Position = position++, Step = r.Step, Scope = r.Scope, Name = r.Name, Value = r.Name == "seed" && r.Value == null ? run.Seed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : r.Value, Origin = r.Name == "seed" && r.Value == null ? SettingOrigins.Drawn : r.Origin, OriginName = r.OriginName, Group = r.Group, Unit = r.Unit, AffectsResults = r.AffectsResults }).ToList();
             foreach (RunSetting setting in settings.Where(r => r.Name == "telemetryLevel" && r.Value != level))
             {
                 setting.Value = level;
-                setting.Origin = "server";
+                setting.Origin = SettingOrigins.Server;
+                setting.OriginName = null;
             }
             return await StoreAsync(caller, run, settings, token).ConfigureAwait(false);
         }

@@ -374,6 +374,7 @@ namespace Test.Shared.Server.Docs
             string f = "Runners";
             foreach (ApiStep s in Pages(f, "List runners", "/api/v1/runners", "only connected ones", "state=online", "\"state\": \"online\"", "runnerId")) yield return s;
             yield return Step(f, "Create an enrollment token", "POST", "/api/v1/runner-enrollments").Send("{ \"name\": \"workstation {{$timestamp}}\", \"labels\": [\"gpu\"], \"expiresMinutes\": 30 }").Save("enrollmentToken", "token").Say("The token is shown once and works once.");
+            foreach (ApiStep s in Pages(f, "List enrollments", "/api/v1/runner-enrollments", "created since a time", "createdAfterUtc=2026-01-01T00:00:00Z", "\"createdAfterUtc\": \"2026-01-01T00:00:00Z\"")) yield return s;
             yield return Step(f, "Read a runner", "GET", "/api/v1/runners/{{runnerId}}").Need("runnerId");
             foreach (ApiStep s in Pages(f, "List the events of a runner", "/api/v1/runners/{{runnerId}}/events", "of one kind", "eventType=connected", "\"eventType\": \"connected\"")) yield return s.Need("runnerId");
             yield return Step(f, "Revoke a runner", "POST", "/api/v1/runners/{{runnerId}}/revoke").Need("runnerId").Expect(200, 409).Say("The runner has to be enrolled again afterwards.");

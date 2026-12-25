@@ -86,6 +86,9 @@ namespace Test.Shared.Server
         {
             (await host.System.GetAsync("/api/v1/nothing", ct).ConfigureAwait(false)).Fails(404, "routeNotFound");
             (await host.System.SendAsync("PATCH", "/api/v1/users", new { }, ct).ConfigureAwait(false)).Fails(404, "routeNotFound");
+            foreach (string path in new string[] { "/api/v1/runners/", "/api/v1/runs/", "/api/v1/runs//trials", "/api/v1/runs/%20", "/api/v1/runs/%20/trials", "/api/v1/users/", "/api/v1/runs/r/trials/" }) (await host.System.GetAsync(path, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "id");
+            (await host.System.DeleteAsync("/api/v1/users/", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "id");
+            (await host.System.PostAsync("/api/v1/runs//cancel", null, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "id");
             foreach (string bad in new string[] { "{", "[]", "null", "5", "{\"email\":5}", "{\"role\":\"king\"}", "{\"active\":\"yes\"}" }) (await host.Admin.PostAsync("/api/v1/users", bad, ct).ConfigureAwait(false)).Fails(400, "invalidJson");
             (await host.Admin.GetAsync("/api/v1/users?emial=x", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "emial");
             ErrorResponse many = (await host.Admin.GetAsync("/api/v1/users?maxResults=x&active=maybe&createdAfterUtc=yesterday&ordering=up", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "maxResults");
