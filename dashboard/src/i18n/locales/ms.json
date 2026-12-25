@@ -892,7 +892,7 @@
   "mcp.call": "Panggil alat",
   "mcp.choose": "Pilih alat",
   "mcp.connect": "Sambungkan ejen",
-  "mcp.connectHelp": "Tambahkan ini pada konfigurasi klien MCP, dengan kunci akses dan rahsianya.",
+  "mcp.connectHelp": "Untuk Claude Code, letakkan ini dalam .mcp.json di akar projek. Sebelum memulakannya, tetapkan pemboleh ubah persekitaran WAFFLE_KEY kepada kunci akses dan rahsianya, disambung dengan titik bertindih. MCP_API.md menerangkan klien lain.",
   "mcp.connecting": "Menyambung ke pelayan MCP...",
   "mcp.schema": "Skema input",
   "mcp.toolError": "Alat melaporkan ralat.",

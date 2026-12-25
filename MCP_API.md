@@ -18,29 +18,64 @@ curl -s http://127.0.0.1:8840/api/v1/credentials \
   -d '{"name": "My AI client", "role": "viewer"}'
 ```
 
-The answer has `credential.accessKey` and `secretKey`. The secret key is shown only there. Clients send both as one bearer token, joined with a colon. The examples below use the variable `WAFFLE_KEY` for `<accessKey>:<secretKey>`.
+The answer has `credential.accessKey` and `secretKey`. The secret key is shown only there. Clients send both as one bearer token, joined with a colon. Put that token into the environment variable `WAFFLE_KEY`, so that it is in no configuration file of a client that can read the environment:
+
+```sh
+export WAFFLE_KEY='<accessKey>:<secretKey>'
+```
+
+The client must be started with this variable. An app that is opened from the desktop may not see a variable that was set in a terminal.
 
 ### Claude Code
 
 ```sh
-claude mcp add --transport http waffle http://127.0.0.1:8840/mcp --header "Authorization: Bearer $WAFFLE_KEY"
+claude mcp add --transport http --scope user waffle http://127.0.0.1:8840/mcp --header 'Authorization: Bearer ${WAFFLE_KEY}'
 ```
+
+The single quotes matter: Claude Code then saves the name of the variable and reads its value at each start. With double quotes the shell puts the token itself into `~/.claude.json`. In the Windows command prompt, use double quotes, because it leaves `${WAFFLE_KEY}` as it is. Without `--scope user` the server is added for the current project only. `claude mcp list` shows whether the connection works.
+
+To share the server with a project, put this into `.mcp.json` in its root. Claude Code asks each user to approve it:
+
+```json
+{
+  "mcpServers": {
+    "waffle": {
+      "type": "http",
+      "url": "http://127.0.0.1:8840/mcp",
+      "headers": { "Authorization": "Bearer ${WAFFLE_KEY}" }
+    }
+  }
+}
+```
+
+Source: [Claude Code documentation](https://code.claude.com/docs/en/mcp).
 
 ### Claude Desktop
 
-Claude Desktop starts local servers as programs, so it needs a bridge such as `mcp-remote`, which requires Node.js. In `claude_desktop_config.json`:
+A custom connector of Claude Desktop is called from the cloud of Anthropic, so it cannot reach a server on your computer or in a private network. For those, use the bridge [`mcp-remote`](https://github.com/geelen/mcp-remote), which needs Node.js 18 or later. Claude Desktop starts it as a local program.
+
+Claude Desktop does not document a way to read the token from an environment variable. Write the header into a file that only you can read. On macOS and Linux:
+
+```sh
+(umask 077 && printf 'Authorization: Bearer %s\n' "$WAFFLE_KEY" > ~/.waffle-mcp-headers)
+```
+
+Open the configuration with Settings > Developer > Edit Config. It is `claude_desktop_config.json` in `~/Library/Application Support/Claude/` (macOS), `%APPDATA%\Claude\` (Windows) or `~/.config/Claude/` (Linux). Use the full path of the header file:
 
 ```json
 {
   "mcpServers": {
     "waffle": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "http://127.0.0.1:8840/mcp", "--allow-http", "--header", "Authorization:${WAFFLE_AUTH}"],
-      "env": { "WAFFLE_AUTH": "Bearer <accessKey>:<secretKey>" }
+      "args": ["-y", "mcp-remote", "http://127.0.0.1:8840/mcp", "--header-file", "/full/path/to/.waffle-mcp-headers", "--no-oauth"]
     }
   }
 }
 ```
+
+Then restart Claude Desktop. For a server on another computer without HTTPS, add `--allow-http`, and only in a network you trust.
+
+Sources: [local servers](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers), [custom connectors](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp).
 
 ### Cursor
 
@@ -51,38 +86,50 @@ In `~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project:
   "mcpServers": {
     "waffle": {
       "url": "http://127.0.0.1:8840/mcp",
-      "headers": { "Authorization": "Bearer <accessKey>:<secretKey>" }
+      "headers": { "Authorization": "Bearer ${env:WAFFLE_KEY}" }
     }
   }
 }
 ```
+
+Source: [Cursor documentation](https://cursor.com/docs/mcp), which now opens the documentation of Grok Build. It names the same files.
 
 ### Visual Studio Code
 
-In `.vscode/mcp.json`. The editor asks for the key once and stores it:
+For the Copilot harness, in `~/.copilot/mcp-config.json`, or `.mcp.json` in the root of the workspace:
 
 ```json
 {
-  "inputs": [{ "type": "promptString", "id": "waffle-key", "description": "Waffle access key:secret key", "password": true }],
-  "servers": {
+  "mcpServers": {
     "waffle": {
       "type": "http",
       "url": "http://127.0.0.1:8840/mcp",
-      "headers": { "Authorization": "Bearer ${input:waffle-key}" }
+      "headers": { "Authorization": "Bearer ${WAFFLE_KEY}" },
+      "tools": ["*"]
     }
   }
 }
 ```
 
+Copilot requires `tools`, but Claude Code rejects an entry that has it. When a project uses both, keep the entry for Copilot in `~/.copilot/mcp-config.json`. The older `.vscode/mcp.json` and `code --add-mcp` belong to the Local harness, which is deprecated and will be removed in February 2027.
+
+Sources: [Visual Studio Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), [Copilot](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference).
+
 ### Codex
 
-In `~/.codex/config.toml`. Codex reads the token from the environment variable you name:
+```sh
+codex mcp add waffle --url http://127.0.0.1:8840/mcp --bearer-token-env-var WAFFLE_KEY
+```
+
+This writes the following to `~/.codex/config.toml`. The Codex command line, its editor extension and the ChatGPT desktop app share that file:
 
 ```toml
 [mcp_servers.waffle]
 url = "http://127.0.0.1:8840/mcp"
 bearer_token_env_var = "WAFFLE_KEY"
 ```
+
+Source: [Codex documentation](https://learn.chatgpt.com/docs/extend/mcp).
 
 ### Other clients and curl
 

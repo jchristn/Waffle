@@ -20,6 +20,9 @@ export function requiredArguments(schema: Record<string, unknown>): Record<strin
   return Object.fromEntries(Object.entries(all ?? {}).filter(([k]) => required.includes(k)));
 }
 
+/** The project file in which Claude Code looks for MCP servers. */
+const CONFIGURATION_FILE = '.mcp.json';
+
 export default function McpExplorer() {
   const { t } = useText();
   const { api } = useSession();
@@ -33,7 +36,7 @@ export default function McpExplorer() {
   return (
     <>
       <PageHeader page="mcpExplorer" />
-      <details className="panel"><summary>{t('mcp.connect')}</summary><p className="muted">{t('mcp.connectHelp')}</p><CodeViewer title="mcp.json" pretty={false} text={JSON.stringify({ mcpServers: { waffle: { type: 'http', url: address, headers: { Authorization: 'Bearer <accessKey>:<secretKey>' } } } }, null, 2)} /></details>
+      <details className="panel"><summary>{t('mcp.connect')}</summary><p className="muted">{t('mcp.connectHelp')}</p><CodeViewer title={CONFIGURATION_FILE} pretty={false} text={JSON.stringify({ mcpServers: { waffle: { type: 'http', url: address, headers: { Authorization: 'Bearer ${WAFFLE_KEY}' } } } }, null, 2)} /></details>
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading label={t('mcp.connecting')} /> : (
         <div className="split explorer">
           <nav className="panel side-list" aria-label={t('mcp.tools')}>
