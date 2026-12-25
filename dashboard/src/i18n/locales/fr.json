@@ -298,6 +298,8 @@
   "eventType.passwordChanged": "Changement de mot de passe",
   "eventType.restartRequested": "Redémarrage demandé",
   "eventType.revoked": "Révoqué",
+  "eventType.runnerEnrollFailed": "Échec de l'inscription d'un runner",
+  "eventType.runnerEnrollLimited": "Inscription d'un runner bloquée après trop de tentatives",
   "eventType.runnerEnrolled": "Runner inscrit",
   "eventType.settingsChanged": "Réglages modifiés",
   "executor.automatic": "Automatique",

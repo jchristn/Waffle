@@ -23,7 +23,7 @@ namespace Waffle.Server.Core.Security
             "continuationToken", "inputTokens", "outputTokens", "maxTokens", "secretId", "credentialId", "keyReference", "tokensEstimated", "tokensSource",
             "cachedInputTokens", "cacheWriteTokens", "reasoningTokens", "estimatedInputTokens", "estimatedOutputTokens", "accessKey", "secretLast4", "secret", "secrets"
         };
-        private static readonly Regex _Bearer = new Regex(@"(wfs_|wfe_|secret_)[0-9a-f]{16,}|\b(sk|pk|rk)-[A-Za-z0-9_\-]{12,}", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        private static readonly Regex _Bearer = new Regex(@"(wfs_|wfe_|wfr_|secret_)[0-9a-f]{16,}|\b(sk|pk|rk)-[A-Za-z0-9_\-]{12,}", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         /// <summary>
         /// Whether a header, query value or JSON field with this name holds a secret.

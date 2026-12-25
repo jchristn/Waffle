@@ -288,6 +288,8 @@
   "eventType.passwordChanged": "Pertukaran kata laluan",
   "eventType.restartRequested": "Mula semula diminta",
   "eventType.revoked": "Dibatalkan",
+  "eventType.runnerEnrollFailed": "Pendaftaran runner gagal",
+  "eventType.runnerEnrollLimited": "Pendaftaran runner disekat selepas terlalu banyak percubaan",
   "eventType.runnerEnrolled": "Runner didaftarkan",
   "eventType.settingsChanged": "Tetapan diubah",
   "executor.automatic": "Automatik",

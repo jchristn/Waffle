@@ -293,6 +293,8 @@
   "eventType.passwordChanged": "Passwortänderung",
   "eventType.restartRequested": "Neustart angefordert",
   "eventType.revoked": "Widerrufen",
+  "eventType.runnerEnrollFailed": "Registrierung eines Runners fehlgeschlagen",
+  "eventType.runnerEnrollLimited": "Registrierung eines Runners nach zu vielen Versuchen gesperrt",
   "eventType.runnerEnrolled": "Runner registriert",
   "eventType.settingsChanged": "Einstellungen geändert",
   "executor.automatic": "Automatisch",

@@ -293,6 +293,8 @@
   "eventType.passwordChanged": "Password change",
   "eventType.restartRequested": "Restart requested",
   "eventType.revoked": "Revoked",
+  "eventType.runnerEnrollFailed": "Runner enrollment failed",
+  "eventType.runnerEnrollLimited": "Runner enrollment blocked after too many attempts",
   "eventType.runnerEnrolled": "Runner enrolled",
   "eventType.settingsChanged": "Settings changed",
   "executor.automatic": "Automatic",

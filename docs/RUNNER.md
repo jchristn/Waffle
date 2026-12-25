@@ -49,6 +49,9 @@ Options of `enroll`:
 - `--token` can be left out when `WAFFLE_RUNNER_TOKEN` is set, which keeps the token out of the shell history.
 - `--name` is the name shown on the server. The default is the computer name.
 - `--labels gpu,office` helps the server to choose a runner.
+- One address can try 60 times in a minute (server setting `security.loginMaxPerMinute`). After that the server answers
+  `tooManyAttempts`; wait a minute and try again. Behind a proxy, set `rest.trustedProxies` on the server, or all computers
+  behind it count as one.
 - `--replace` enrolls a computer again. Unfinished runs of the earlier enrollment stay on disk but are not delivered.
 - `--allow-insecure` permits `http` to another computer. The credential and all results then travel unprotected.
   Without it, `http` works for `localhost` only.

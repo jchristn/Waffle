@@ -816,7 +816,7 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(RunnerEnrollmentRequest), ResponseType = typeof(RunnerEnrollmentResponse)
             },
-            new ApiRoute("Runners", "POST", "/api/v1/runner-enrollments/redeem", null, 201, "Exchange a one-time token for the credential of a new runner. waffle runner enroll does this.", new List<string> { "validationFailed", "tokenInvalid", "versionMismatch", "conflict" })
+            new ApiRoute("Runners", "POST", "/api/v1/runner-enrollments/redeem", null, 201, "Exchange a one-time token for the credential of a new runner. waffle runner enroll does this.", new List<string> { "validationFailed", "tokenInvalid", "versionMismatch", "conflict", "tooManyAttempts" })
             {
                 BodyType = typeof(RunnerRedeemRequest), ResponseType = typeof(RunnerRedeemResponse)
             },

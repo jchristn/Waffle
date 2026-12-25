@@ -313,6 +313,8 @@
   "eventType.passwordChanged": "تغيير كلمة المرور",
   "eventType.restartRequested": "طلب إعادة التشغيل",
   "eventType.revoked": "ملغى",
+  "eventType.runnerEnrollFailed": "فشل تسجيل المشغّل",
+  "eventType.runnerEnrollLimited": "حظر تسجيل المشغّل بعد محاولات كثيرة",
   "eventType.runnerEnrolled": "تم تسجيل المشغّل",
   "eventType.settingsChanged": "تغيّرت الإعدادات",
   "executor.automatic": "تلقائي",

@@ -25,7 +25,7 @@ namespace Waffle.Server.Core
             "profileCreated", "profileUpdated", "profileDeleted", "suiteCreated", "suiteUpdated", "suiteDeleted", "packCreated", "packUpdated", "packDeleted",
             "baselineCreated", "baselineUpdated", "baselineDeleted", "comparisonCreated", "comparisonUpdated", "comparisonDeleted",
             "runCreated", "runUpdated", "runDeleted", "runPinned", "runUnpinned", "runPaused", "runResumed", "runCancelled",
-            "importStarted", "exportStarted", "exportDownloaded", "runnerEnrollmentCreated", "runnerEnrolled", "runnerRevoked"
+            "importStarted", "exportStarted", "exportDownloaded", "runnerEnrollmentCreated", "runnerEnrolled", "runnerEnrollFailed", "runnerEnrollLimited", "runnerRevoked"
         };
 
         /// <summary>

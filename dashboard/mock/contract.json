@@ -122,6 +122,8 @@
     "exportDownloaded",
     "runnerEnrollmentCreated",
     "runnerEnrolled",
+    "runnerEnrollFailed",
+    "runnerEnrollLimited",
     "runnerRevoked"
    ]
   },
@@ -9767,7 +9769,8 @@
     "validationFailed",
     "tokenInvalid",
     "versionMismatch",
-    "conflict"
+    "conflict",
+    "tooManyAttempts"
    ]
   },
   {

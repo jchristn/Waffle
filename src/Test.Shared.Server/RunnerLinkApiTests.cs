@@ -55,6 +55,9 @@ namespace Test.Shared.Server
             suite.Add("Trace", "The trace of the attempts that count is stored, without content when it is not wanted", TraceAsync);
             suite.Add("Clocks", "Times of a runner with a wrong clock are placed on the server's clock", ClocksAsync);
             suite.Add("Packs", "Packs are offered by the hash runners use, and their results are stored", PacksAsync);
+            suite.Add("RevokedMeanwhile", "A revocation is never taken back by a link that opens, reports or ends at the same time", RevokedMeanwhileAsync);
+            suite.Add("Dead", "A link that dies while it opens leaves nothing behind", DeadAsync);
+            suite.Add("Log", "What a runner reports is one line in the log, without secrets and not longer than needed", LogAsync);
             suite.Add("Revoked", "Revoking a runner tells it, closes its link and fails its run", RevokedAsync);
             return suite.Build();
         }
@@ -568,6 +571,104 @@ namespace Test.Shared.Server
             CoreAssert.True(done.Complete && row.PackId == pack && row.PackName == "Pack" && row.Task == "t1" && row.TrialNumber == 1 && row.Outcome == "passed" && row.Score == 1 && row.DurationMs == 25 && row.Reason == "good", "row: " + row.Outcome + " " + row.PackId);
         }
 
+        private static RunnerHandshake Shake(RunnerCredential made)
+        {
+            return new RunnerHandshake { RunnerId = made.RunnerId, ProtocolVersion = RunnerProtocol.Version, WaffleVersion = "0.2.0" };
+        }
+
+        private static async Task<Runner> StoredAsync(ServerHost host, string id, CancellationToken ct)
+        {
+            return (await host.Server.Services.Database.Runners.ReadAsync(Waffle.Server.Core.Database.TenantScope.All, id, ct).ConfigureAwait(false))!;
+        }
+
+        private static async Task RevokedMeanwhileAsync(ServerHost host, CancellationToken ct)
+        {
+            RunnerHub hub = host.Server.Services.RunnerHub;
+            RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
+            // The credential was good when it was checked, and is revoked before the link is stored.
+            FakeRunnerConnection late = new FakeRunnerConnection(async m =>
+            {
+                if (m is RunnerHandshakeAck) (await host.Admin.PostAsync("/api/v1/runners/" + made.RunnerId + "/revoke", null, ct).ConfigureAwait(false)).Expect(200);
+            });
+            CoreAssert.True(await hub.ConnectAsync(late, Shake(made), made.Secret, "0.2.0", ct).ConfigureAwait(false) == null, "no session");
+            CoreAssert.True(late.Sent.Last() is RunnerCredentialRevoked && hub.Find(made.RunnerId) == null, "the runner is told");
+            CoreAssert.Equal(RunnerStateEnum.Revoked, (await StoredAsync(host, made.RunnerId, ct).ConfigureAwait(false)).State, "after a link that opened");
+
+            Waffle.Server.ServerServices services = host.Server.Services;
+            Waffle.Server.Core.Database.IDatabase slow = PausingDatabase.Around(services.Database);
+            RunnerHub other = new RunnerHub(slow, services.RunnerHub.Leases, services.Events, services.Logging, services.RunnerHub.Times);
+            Waffle.Server.Core.Services.RunnerService service = new Waffle.Server.Core.Services.RunnerService(services.Database, new Waffle.Server.Core.Services.ChangeLog(services.Audit, services.Events), other, services.Audit, new Waffle.Server.Core.Security.LoginLimiter(new Waffle.Server.Core.Settings.SecuritySettings()));
+            Waffle.Server.Core.Services.Caller caller = (await services.Auth.AuthenticateAsync(name => name.Equals("authorization", StringComparison.OrdinalIgnoreCase) ? "Bearer " + host.Admin.Token : null, new Waffle.Server.Core.Services.RequestInfo(), ct).ConfigureAwait(false))!;
+            foreach (string what in new string[] { "heartbeat", "disconnect" })
+            {
+                RunnerCredential busy = await EnrollAsync(host, ct).ConfigureAwait(false);
+                RunnerSession session = (await other.ConnectAsync(new FakeRunnerConnection(), Shake(busy), busy.Secret, "0.2.0", ct).ConfigureAwait(false))!;
+                Task revoking = Task.CompletedTask;
+                bool held = false;
+                // The row was read as online. The revocation gets half a second to come between, and has to wait for its turn.
+                PausingDatabase.HoldNext(slow, async () =>
+                {
+                    held = true;
+                    revoking = Task.Run(() => service.RevokeAsync(caller, busy.RunnerId, ct), ct);
+                    await Task.WhenAny(revoking, Task.Delay(500, ct)).ConfigureAwait(false);
+                });
+                if (what == "heartbeat") await other.ReceiveAsync(session, new RunnerHeartbeat { Sequence = 1, SentUtc = DateTime.UtcNow, ActiveRuns = new List<RunnerActiveRun> { new RunnerActiveRun { RunId = "run_x", LeaseEpoch = 1 } } }, ct).ConfigureAwait(false);
+                else await other.DisconnectAsync(session).ConfigureAwait(false);
+                await revoking.ConfigureAwait(false);
+                Runner after = await StoredAsync(host, busy.RunnerId, ct).ConfigureAwait(false);
+                CoreAssert.True(held && after.State == RunnerStateEnum.Revoked && after.RevokedUtc != null, "after a " + what + ": " + held + " " + after.State);
+            }
+        }
+
+        private static async Task DeadAsync(ServerHost host, CancellationToken ct)
+        {
+            RunnerHub hub = host.Server.Services.RunnerHub;
+            RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
+            FakeRunnerConnection first = new FakeRunnerConnection();
+            RunnerSession old = (await hub.ConnectAsync(first, Shake(made), made.Secret, "0.2.0", ct).ConfigureAwait(false))!;
+            CoreAssert.True(hub.Find(made.RunnerId) == old, "the first link");
+            using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            FakeRunnerConnection dying = new FakeRunnerConnection(m => source.CancelAsync());
+            bool ended = false;
+            try
+            {
+                await hub.ConnectAsync(dying, Shake(made), made.Secret, "0.2.0", source.Token).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is OperationCanceledException || e is Waffle.Server.Core.Errors.ServerException)
+            {
+                ended = true;
+            }
+            CoreAssert.True(ended && hub.Find(made.RunnerId) == null, "no dead link stays");
+            CoreAssert.Equal(RunnerProtocol.CloseReplaced, first.Closed.Single(), "the link it replaced is closed all the same");
+            CoreAssert.Equal(RunnerStateEnum.Offline, (await StoredAsync(host, made.RunnerId, ct).ConfigureAwait(false)).State, "state");
+            CoreAssert.True(await hub.ConnectAsync(new FakeRunnerConnection(), Shake(made), made.Secret, "0.2.0", ct).ConfigureAwait(false) != null, "the next link works");
+            CoreAssert.Equal(RunnerStateEnum.Online, (await StoredAsync(host, made.RunnerId, ct).ConfigureAwait(false)).State, "state");
+        }
+
+        private static async Task LogAsync(ServerHost host, CancellationToken ct)
+        {
+            string folder = System.IO.Path.Combine(host.Folder, "runner-log");
+            System.IO.Directory.CreateDirectory(folder);
+            RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
+            Waffle.Server.ServerServices services = host.Server.Services;
+            SyslogLogging.LoggingModule logging = new SyslogLogging.LoggingModule();
+            await using (logging.ConfigureAwait(false))
+            {
+                logging.Settings.EnableConsole = false;
+                logging.Settings.LogFilename = System.IO.Path.Combine(folder, "log.txt");
+                logging.Settings.FileLogging = SyslogLogging.FileLoggingMode.SingleLogFile;
+                RunnerHub hub = new RunnerHub(services.Database, services.RunnerHub.Leases, services.Events, logging, services.RunnerHub.Times);
+                RunnerSession session = (await hub.ConnectAsync(new FakeRunnerConnection(), Shake(made), made.Secret, "0.2.0", ct).ConfigureAwait(false))!;
+                await hub.ReceiveAsync(session, new RunnerErrorMessage { Code = "x\ny", Message = "first\r\nforged line\u2028 Bearer " + made.Secret + " " + made.Secret + new string('z', 5000) + "END" }, ct).ConfigureAwait(false);
+                await hub.DisconnectAsync(session).ConfigureAwait(false);
+            }
+            string[] lines = System.IO.Directory.GetFiles(folder).SelectMany(f => System.IO.File.ReadAllLines(f)).Where(l => l.Length > 0).ToArray();
+            string line = lines.Single(l => l.Contains("reports", StringComparison.Ordinal));
+            CoreAssert.True(line.Contains("x y: first  forged line", StringComparison.Ordinal) && !lines.Any(l => l.StartsWith("forged", StringComparison.Ordinal)), "one line: " + line);
+            CoreAssert.True(!String.Concat(lines).Contains(made.Secret, StringComparison.Ordinal), "no credential");
+            CoreAssert.True(line.Length < 1300 && !line.Contains("END", StringComparison.Ordinal), "length: " + line.Length);
+        }
+
         private static async Task RevokedAsync(ServerHost host, CancellationToken ct)
         {
             RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
@@ -584,7 +685,9 @@ namespace Test.Shared.Server
             RunnerCredential quiet = await EnrollAsync(host, ct).ConfigureAwait(false);
             using RawRunner second = await RawRunner.ConnectAsync(host, quiet, ct).ConfigureAwait(false);
             await second.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);
-            Runner stored = (await host.Server.Services.Database.Runners.ReadAsync(Waffle.Server.Core.Database.TenantScope.All, quiet.RunnerId, ct).ConfigureAwait(false))!;
+            // The server stores the link after it answered. This test writes past the hub, so it must not write at the same time.
+            Runner stored = await StoredAsync(host, quiet.RunnerId, ct).ConfigureAwait(false);
+            for (; stored.State != RunnerStateEnum.Online; stored = await StoredAsync(host, quiet.RunnerId, ct).ConfigureAwait(false)) await Task.Delay(10, ct).ConfigureAwait(false);
             stored.State = RunnerStateEnum.Revoked;
             await host.Server.Services.Database.Runners.UpdateAsync(stored, ct).ConfigureAwait(false);
             await second.ReceiveAsync<RunnerCredentialRevoked>(ct).ConfigureAwait(false);
