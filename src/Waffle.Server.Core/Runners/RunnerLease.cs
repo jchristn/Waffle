@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Runners
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Runner.Protocol;
@@ -15,6 +16,7 @@ namespace Waffle.Server.Core.Runners
         private readonly object _Lock = new object();
         private TaskCompletionSource _Changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         private long _LastSequence = 0;
+        private bool _IsAnswered = false;
         private bool _NeedsOffer = true;
         private bool _IsLost = false;
         private long _FirstSequence = 0;
@@ -22,6 +24,7 @@ namespace Waffle.Server.Core.Runners
         private RunnerRunCompleted? _Completed = null;
         private RunnerRunRefused? _Refused = null;
         private RunExecution? _Execution = null;
+        private readonly List<KeyValuePair<long, TimeSpan>> _Clocks = new List<KeyValuePair<long, TimeSpan>>();
 
         /// <summary>
         /// Run.
@@ -47,11 +50,6 @@ namespace Waffle.Server.Core.Runners
         /// When the run was handed over, in UTC.
         /// </summary>
         public DateTime OpenedUtc { get; }
-
-        /// <summary>
-        /// How far the server's clock was ahead of the runner's at the end of the run. Default 0. Any value is valid.
-        /// </summary>
-        internal TimeSpan ClockDifference { get; set; } = TimeSpan.Zero;
 
         /// <summary>
         /// One message is stored at a time.
@@ -140,6 +138,44 @@ namespace Waffle.Server.Core.Runners
         }
 
         /// <summary>
+        /// Note how far the server's clock is ahead of the runner's from a message on.
+        /// </summary>
+        /// <param name="sequence">First message it holds for, 0 or more. Later calls have the same or a higher number.</param>
+        /// <param name="difference">Difference. Any value is valid.</param>
+        internal void SetClock(long sequence, TimeSpan difference)
+        {
+            Require.Range(sequence, 0, Int64.MaxValue, nameof(sequence));
+            lock (_Lock)
+            {
+                if (_Clocks.Count > 0 && _Clocks[_Clocks.Count - 1].Key > sequence) throw new ArgumentOutOfRangeException(nameof(sequence), "The clock of a later message is known.");
+                _Clocks.Add(new KeyValuePair<long, TimeSpan>(sequence, difference));
+            }
+        }
+
+        /// <summary>
+        /// How far the server's clock was ahead of the runner's when a message arrived. The same message always gives the same
+        /// answer, so that its records can be stored again with the same times.
+        /// </summary>
+        /// <param name="sequence">Message, 0 or more.</param>
+        /// <returns>Difference, or null when none was measured.</returns>
+        internal TimeSpan? ClockAt(long sequence)
+        {
+            Require.Range(sequence, 0, Int64.MaxValue, nameof(sequence));
+            lock (_Lock)
+            {
+                int low = 0;
+                int high = _Clocks.Count;
+                while (low < high)
+                {
+                    int middle = low + (high - low) / 2;
+                    if (_Clocks[middle].Key <= sequence) low = middle + 1;
+                    else high = middle;
+                }
+                return low < 1 ? null : _Clocks[low - 1].Value;
+            }
+        }
+
+        /// <summary>
         /// Wait until something changes.
         /// </summary>
         /// <returns>Task that ends with the next change. Take it before looking at the state.</returns>
@@ -169,6 +205,7 @@ namespace Waffle.Server.Core.Runners
                 _LastSequence = Math.Max(_LastSequence, message.Sequence);
                 // Whoever sends results has the run.
                 _NeedsOffer = false;
+                _IsAnswered = true;
                 if (message is RunnerRunStateMessage state)
                 {
                     _State = state.State;
@@ -192,15 +229,40 @@ namespace Waffle.Server.Core.Runners
                 _IsLost = _Completed == null && run == null && _LastSequence > 0;
                 _NeedsOffer = !_IsLost && _Completed == null && (run == null || (run.State == RunnerRunStateEnum.WaitingForSecret && !run.Finished));
                 _State = run?.State ?? _State;
+                if (run != null) _IsAnswered = true;
             });
         }
 
         /// <summary>
-        /// Note that the offer was sent, so that it is not sent again until the runner loses it.
+        /// Note that the offer is being sent, so that it is not sent again until the runner loses it.
         /// </summary>
         internal void Offered()
         {
-            Change(() => _NeedsOffer = false);
+            Change(() =>
+            {
+                _NeedsOffer = false;
+                _IsAnswered = false;
+            });
+        }
+
+        /// <summary>
+        /// Note that the runner has the run.
+        /// </summary>
+        internal void Accepted()
+        {
+            Change(() =>
+            {
+                _NeedsOffer = false;
+                _IsAnswered = true;
+            });
+        }
+
+        /// <summary>
+        /// Take an offer back that did not reach the runner, so that it is sent again. An offer that was answered stays.
+        /// </summary>
+        internal void TakeBack()
+        {
+            Change(() => _NeedsOffer = _NeedsOffer || !_IsAnswered);
         }
 
         /// <summary>
@@ -210,7 +272,11 @@ namespace Waffle.Server.Core.Runners
         internal void Refuse(RunnerRunRefused message)
         {
             Require.NotNull(message, nameof(message));
-            Change(() => _Refused = message);
+            Change(() =>
+            {
+                _Refused = message;
+                _IsAnswered = true;
+            });
         }
 
         /// <summary>

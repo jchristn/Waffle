@@ -21,7 +21,7 @@ namespace Waffle.Server.Core.Content
         private readonly string _TenantId;
         private readonly string? _RunId;
         private readonly Dictionary<string, Payload> _Payloads = new Dictionary<string, Payload>();
-        private readonly List<PayloadReference> _References = new List<PayloadReference>();
+        private readonly Dictionary<string, PayloadReference> _References = new Dictionary<string, PayloadReference>(StringComparer.Ordinal);
 
         /// <summary>
         /// Instantiate.
@@ -79,7 +79,9 @@ namespace Waffle.Server.Core.Content
                 payload = new Payload { Id = id, TenantId = _TenantId, Hash = item.Hash, SizeBytes = item.SizeBytes, StoredBytes = item.StoredBytes, ContentType = contentType, Sensitivity = sensitivity };
                 _Payloads[item.Hash] = payload;
             }
-            _References.Add(new PayloadReference { TenantId = _TenantId, PayloadId = payload.Id, RunId = _RunId, OwnerType = ownerType, OwnerId = ownerId, Field = field });
+            // The id follows from what refers to what, so a record that is stored again leaves no second reference.
+            string reference = Ids.PayloadReference + Tokens.Hash(_TenantId + "|" + ownerType + "|" + ownerId + "|" + field + "|" + payload.Id).Substring(0, 24);
+            _References[reference] = new PayloadReference { Id = reference, TenantId = _TenantId, PayloadId = payload.Id, RunId = _RunId, OwnerType = ownerType, OwnerId = ownerId, Field = field };
             return payload.Id;
         }
 
@@ -93,7 +95,9 @@ namespace Waffle.Server.Core.Content
             List<Payload> payloads = _Payloads.Values.OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
             // Content stored before, or expired, is present again with a new creation time.
             batch.Step(sql => TableSql.InsertAsync(sql, TableRegistry.For<Payload>(), payloads, " ON CONFLICT (id) DO UPDATE SET expired_utc = NULL, created_utc = excluded.created_utc, stored_bytes = excluded.stored_bytes"));
-            batch.Add(_References);
+            List<PayloadReference> references = _References.Values.OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+            // The newest reference of a field counts, so one that is stored again becomes the newest.
+            batch.Step(sql => TableSql.InsertAsync(sql, TableRegistry.For<PayloadReference>(), references, " ON CONFLICT (id) DO UPDATE SET created_utc = excluded.created_utc, run_id = excluded.run_id"));
         }
 
         /// <summary>

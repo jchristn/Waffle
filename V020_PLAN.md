@@ -980,9 +980,10 @@ Exit: Newman completes the "Start here" flow, and an MCP client plans, starts an
 
 - [x] Protocol, enrollment, policy, spool, leases and reconnect, tested with a fake server.
 - [x] The same against the real server: enrollment, link, leases, reconnect, delivery without duplicates, packs and profiles. The events of a runner have the same codes as those of the server.
-- [ ] Show the trace of a runner's run while it runs. Today the trace appears when the run ends; events and progress are live.
-- [ ] Limit the attempts to redeem an enrollment token.
-- [ ] End-to-end tests of a pack run with a disconnect, and of a harness with a pack.
+- [x] Show the trace of a runner's run while it runs.
+- [x] Limit the attempts to redeem an enrollment token.
+- [x] End-to-end tests of a pack run with a broken link, a server restart and a runner restart, and of a harness with a pack.
+- [ ] Decide whether trials of pack tasks stay in the list of trials after the run. They are there while it runs; afterwards only the task results are.
 - [x] API, harness and command execution.
 - [x] Pack execution, run profiles, and resuming a run after the runner restarts.
 - [x] Telemetry from runs and packs on a runner. Every record that starts also ends, checked in the runner's tests.

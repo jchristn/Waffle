@@ -38,6 +38,11 @@ namespace Test.Shared.Runner
         /// </summary>
         public Action<RunnerMessage>? OnMessage { get; set; } = null;
 
+        /// <summary>
+        /// Called when a link opens, before anything is sent on it, or null.
+        /// </summary>
+        public Action? OnConnected { get; set; } = null;
+
         /// <inheritdoc />
         public RunnerHandshake BuildHandshake()
         {
@@ -47,6 +52,7 @@ namespace Test.Shared.Runner
         /// <inheritdoc />
         public Task OnConnectedAsync(RunnerHandshakeAck ack, CancellationToken token)
         {
+            OnConnected?.Invoke();
             return Task.CompletedTask;
         }
 

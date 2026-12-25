@@ -38,14 +38,20 @@ namespace Waffle.Server.Core.Runs
         /// Create.
         /// </summary>
         /// <param name="execution">Execution whose records are stored.</param>
-        /// <param name="continued">Whether the records continue what an earlier attempt stored, although the execution is the first. Default false.</param>
-        public ServerTelemetrySink(RunExecution execution, bool continued = false)
+        /// <param name="continued">Whether the records continue what an earlier attempt stored. Null, the default, is true for every execution of the run but the first.</param>
+        public ServerTelemetrySink(RunExecution execution, bool? continued = null)
         {
             _Execution = Require.NotNull(execution, nameof(execution));
-            _IsContinued = continued || execution.Run.Epoch > 1;
+            _IsContinued = continued ?? execution.Run.Epoch > 1;
             _CompleteBefore = execution.Run.TelemetryComplete;
             _DroppedBefore = execution.Run.DroppedRecords;
         }
+
+        /// <summary>
+        /// Whether the rows of the records are stored already, so that the records only bring back what the sink remembers.
+        /// Default false.
+        /// </summary>
+        internal bool IsReplay { get; set; } = false;
 
         /// <summary>
         /// Store records.
@@ -68,7 +74,7 @@ namespace Waffle.Server.Core.Runs
             foreach (TelemetryRecord record in records) await rows.AddAsync(record, token).ConfigureAwait(false);
             WriteBatch batch = new WriteBatch();
             rows.AddTo(batch);
-            if (batch.Count > 0)
+            if (batch.Count > 0 && !IsReplay)
             {
                 payloads.AddTo(batch);
                 Lost = !await _Execution.WriteAsync(batch, rows.Kinds, token).ConfigureAwait(false);

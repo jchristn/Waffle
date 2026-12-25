@@ -307,6 +307,8 @@
   "eventType.passwordChanged": "Смена пароля",
   "eventType.restartRequested": "Запрошен перезапуск",
   "eventType.revoked": "Отозван",
+  "eventType.runnerEnrollFailed": "Регистрация раннера не удалась",
+  "eventType.runnerEnrollLimited": "Регистрация раннера заблокирована: слишком много попыток",
   "eventType.runnerEnrolled": "Раннер зарегистрирован",
   "eventType.settingsChanged": "Настройки изменены",
   "executor.automatic": "Автоматически",

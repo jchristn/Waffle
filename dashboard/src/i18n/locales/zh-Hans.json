@@ -292,6 +292,8 @@
   "eventType.passwordChanged": "更改密码",
   "eventType.restartRequested": "已请求重启",
   "eventType.revoked": "已撤销",
+  "eventType.runnerEnrollFailed": "运行器注册失败",
+  "eventType.runnerEnrollLimited": "尝试次数过多，运行器注册被阻止",
   "eventType.runnerEnrolled": "运行器已注册",
   "eventType.settingsChanged": "更改了设置",
   "executor.automatic": "自动",

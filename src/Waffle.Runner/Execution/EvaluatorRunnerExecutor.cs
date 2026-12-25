@@ -315,20 +315,6 @@ namespace Waffle.Runner.Execution
             else request.Performance = new PerformanceRequest { MaxConcurrency = Math.Clamp(context.Limits.Concurrency, 1, 1024) };
         }
 
-        private static void RemoveContent(EvaluationReport report)
-        {
-            PerformanceContent.RemoveFromWarnings(report);
-            if (report.Performance != null) PerformanceContent.Remove(report.Performance);
-            foreach (CaseResult c in report.Cases)
-            {
-                foreach (TrialResult t in c.Trials)
-                {
-                    if (t.Error != null) t.Error = "removed";
-                    foreach (CheckResult check in t.Checks) check.Evidence = null;
-                }
-            }
-        }
-
         private static Dictionary<string, string> Values(TrialEvent e)
         {
             Dictionary<string, string> ret = new Dictionary<string, string>
@@ -423,7 +409,7 @@ namespace Waffle.Runner.Execution
                 report ??= await EvaluateAsync(context, request, journals, false, null, token).ConfigureAwait(false);
                 // The trace has the bodies.
                 if (report.Performance != null) PerformanceContent.RemoveBodies(report.Performance);
-                if (!context.Offer.CaptureContent) RemoveContent(report);
+                if (!context.Offer.CaptureContent) RunnerReportContent.Remove(report);
                 return report;
             }
         }

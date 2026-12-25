@@ -233,6 +233,7 @@ namespace Waffle.Server.Core.Runs
                 if (run.Pinned) throw new ServerException(ErrorCodes.Pinned, "The run is pinned. Unpin it first.");
                 throw ServerException.InvalidState(ServerJson.EnumText(run.State), "The run has not ended. Cancel it first.");
             }
+            await _Leases.ForgetAsync(id, token).ConfigureAwait(false);
             _Events.Publish("run.deleted", run.TenantId, id, new Dictionary<string, string> { { "id", id } });
             await _Audit.RecordAsync(caller, "runDeleted", "run", id, run.Name, tenantId: run.TenantId, token: token).ConfigureAwait(false);
         }

@@ -302,6 +302,8 @@
   "eventType.passwordChanged": "Cambio de contraseña",
   "eventType.restartRequested": "Reinicio solicitado",
   "eventType.revoked": "Revocado",
+  "eventType.runnerEnrollFailed": "Registro de runner fallido",
+  "eventType.runnerEnrollLimited": "Registro de runner bloqueado por demasiados intentos",
   "eventType.runnerEnrolled": "Runner registrado",
   "eventType.settingsChanged": "Ajustes cambiados",
   "executor.automatic": "Automático",

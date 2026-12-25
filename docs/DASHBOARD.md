@@ -36,6 +36,9 @@ A new run can measure the performance of a model: "Steps" chooses between what t
 step, or both. The review shows what would be measured and what the server's limits skip. The Performance tab shows the times,
 the suggested timeouts, the context size, the effect of the prompt cache, and why something was not measured.
 
+A run on a [runner](RUNNER.md) fills these tabs while it is running, like a run on the server. Its scores and the results of
+its tasks come when it ends.
+
 Three roles exist. A viewer reads. A tenant administrator also starts runs and changes records of the tenant. A system
 administrator also manages tenants, server settings and restarts. Pages and buttons that a role cannot use are left out, and
 the server checks the same rules again.

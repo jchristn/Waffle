@@ -155,9 +155,7 @@ namespace Waffle.Server.Core.Runs
         /// <param name="trial">Trial.</param>
         internal static void RemoveContent(TrialResult trial)
         {
-            Require.NotNull(trial, nameof(trial));
-            if (trial.Error != null) trial.Error = "removed";
-            foreach (CheckResult check in trial.Checks) check.Evidence = null;
+            RunnerReportContent.Remove(Require.NotNull(trial, nameof(trial)));
         }
 
         /// <summary>
@@ -166,23 +164,7 @@ namespace Waffle.Server.Core.Runs
         /// <param name="report">Report.</param>
         internal static void RemoveContent(EvaluationReport report)
         {
-            Require.NotNull(report, nameof(report));
-            foreach (TrialResult trial in report.Cases.SelectMany(c => c.Trials)) RemoveContent(trial);
-            if (report.Performance != null)
-            {
-                PerformanceContent.RemoveFromWarnings(report);
-                PerformanceContent.Remove(report.Performance);
-            }
-            foreach (ReportMessage message in report.Messages ?? new List<ReportMessage>())
-            {
-                string before = message.Text;
-                // Its reasons are Waffle's own, now that the errors of the endpoint are out.
-                if (message.Code == ReportMessageCodes.StepIncomplete) continue;
-                if (!message.Parameters.Remove("error", out string? error) || error.Length < 1) continue;
-                message.Text = before.Replace(error, "removed", StringComparison.Ordinal);
-                if (report.IncompleteReason == before) report.IncompleteReason = message.Text;
-                for (int i = 0; i < report.Warnings.Count; i++) if (report.Warnings[i] == before) report.Warnings[i] = message.Text;
-            }
+            RunnerReportContent.Remove(Require.NotNull(report, nameof(report)));
         }
 
         /// <summary>

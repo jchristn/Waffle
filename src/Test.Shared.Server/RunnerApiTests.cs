@@ -34,6 +34,9 @@ namespace Test.Shared.Server
             suite.Add("Once", "A token works once, also when many requests come together", OnceAsync);
             suite.Add("Refused", "Unknown, expired and incomplete requests and other versions are refused", RefusedAsync);
             suite.Add("Names", "A name belongs to one runner of a tenant, and a revoked runner gives it up", NamesAsync);
+            suite.Add("Audit", "Tokens that do not work are in the audit log with the reason, never with the token", AuditAsync);
+            suite.Add("Limited", "Attempts from one address are limited, also when they come together", (host, ct) => LimitedAsync(kind, ct));
+            suite.Add("Proxy", "Behind a trusted proxy the address of the client counts, and nobody else is believed", (host, ct) => ProxyAsync(kind, ct));
             return suite.Build();
         }
 
@@ -102,6 +105,90 @@ namespace Test.Shared.Server
             stored.ExpiresUtc = DateTime.UtcNow.AddMinutes(-1);
             await enrollments.UpdateAsync(stored, ct).ConfigureAwait(false);
             (await host.Anonymous.PostAsync("/api/v1/runner-enrollments/redeem", Body(token), ct).ConfigureAwait(false)).Fails(400, "tokenInvalid");
+        }
+
+        private static async Task<List<AuditEvent>> AuditAsync(ServerHost host, string type, CancellationToken ct)
+        {
+            return (await host.System.GetAsync("/api/v1/audit-events?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects.Where(a => a.EventType == type).ToList();
+        }
+
+        private static async Task AuditAsync(ServerHost host, CancellationToken ct)
+        {
+            string token = await TokenAsync(host, "audited", ct).ConfigureAwait(false);
+            await EnrollAsync(host, token, ct).ConfigureAwait(false);
+            (await host.Anonymous.PostAsync("/api/v1/runner-enrollments/redeem", Body(token), ct).ConfigureAwait(false)).Fails(400, "tokenInvalid");
+            (await host.Anonymous.PostAsync("/api/v1/runner-enrollments/redeem", Body("wfe_guess"), ct).ConfigureAwait(false)).Fails(400, "tokenInvalid");
+            List<AuditEvent> failed = await AuditAsync(host, "runnerEnrollFailed", ct).ConfigureAwait(false);
+            AuditEvent used = failed.First(a => a.Principal == "audited");
+            CoreAssert.True(used.Outcome == "failure" && used.Reason == "used token" && used.TenantId == host.Admin.TenantId && used.SourceIp == "127.0.0.1", "used: " + used.Reason + " " + used.SourceIp);
+            CoreAssert.True(failed.Any(a => a.Reason == "unknown token" && a.TenantId == null && a.Principal == null), "unknown");
+            string text = (await host.System.GetAsync("/api/v1/audit-events?maxResults=1000", ct).ConfigureAwait(false)).Text;
+            CoreAssert.True(!text.Contains(token, StringComparison.Ordinal) && !text.Contains("wfe_guess", StringComparison.Ordinal), "no token in the log");
+            CoreAssert.True((await host.Admin.GetAsync("/api/v1/audit-events?maxResults=1000", ct).ConfigureAwait(false)).As<EnumerationResult<AuditEvent>>().Objects.Any(a => a.Id == used.Id), "the administrator of the tenant sees a used token");
+        }
+
+        private static Dictionary<string, string> Limits(int perMinute, string? proxies = null)
+        {
+            Dictionary<string, string> ret = new Dictionary<string, string> { { "WAFFLE_SECURITY_LOGIN_MAX_PER_MINUTE", perMinute.ToString(System.Globalization.CultureInfo.InvariantCulture) } };
+            if (proxies != null) ret["WAFFLE_REST_TRUSTED_PROXIES"] = proxies;
+            return ret;
+        }
+
+        private static async Task LimitedAsync(TestDatabaseEnum kind, CancellationToken ct)
+        {
+            // Twelve, because the host signs its own people in from this address.
+            ServerHost host = await ServerHost.StartAsync(kind, Limits(12), null, ct).ConfigureAwait(false);
+            await using (host.ConfigureAwait(false))
+            {
+                string token = await TokenAsync(host, "limited", ct).ConfigureAwait(false);
+                // Sign-ins did not use anything up. Requests that are not complete count too.
+                (await host.Anonymous.PostAsync("/api/v1/runner-enrollments/redeem", new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed");
+                ApiReply[] replies = await Task.WhenAll(Enumerable.Range(0, 30).Select(i => host.Anonymous.PostAsync("/api/v1/runner-enrollments/redeem", Body("wfe_guess" + i), ct))).ConfigureAwait(false);
+                CoreAssert.Equal("11 19", replies.Count(r => r.Status == 400) + " " + replies.Count(r => r.Status == 429), "answered and refused");
+                ApiReply refused = await host.Anonymous.PostAsync("/api/v1/runner-enrollments/redeem", Body(token), ct).ConfigureAwait(false);
+                refused.Fails(429, "tooManyAttempts");
+                int wait = Int32.Parse(refused.Headers["retry-after"], System.Globalization.CultureInfo.InvariantCulture);
+                CoreAssert.True(wait >= 1 && wait <= 60 && refused.Text.Contains("retryAfterSeconds", StringComparison.Ordinal), "wait: " + wait + " " + refused.Text);
+                // A forwarded address is not believed without a trusted proxy.
+                ApiClient forged = new ApiClient(host.Server.BaseUrl);
+                forged.Headers["x-forwarded-for"] = "203.0.113.7";
+                (await forged.PostAsync("/api/v1/runner-enrollments/redeem", Body(token), ct).ConfigureAwait(false)).Fails(429, "tooManyAttempts");
+                RunnerProtocolException? told = null;
+                try
+                {
+                    await EnrollAsync(host, token, ct).ConfigureAwait(false);
+                }
+                catch (RunnerProtocolException e)
+                {
+                    told = e;
+                }
+                CoreAssert.True(told?.Code == RunnerErrorCodes.TooManyAttempts && told.Message.Contains("again", StringComparison.Ordinal) && !told.Message.Contains(token, StringComparison.Ordinal), "the runner says what to do: " + told?.Message);
+                List<AuditEvent> limited = await AuditAsync(host, "runnerEnrollLimited", ct).ConfigureAwait(false);
+                CoreAssert.True(limited.Count == 22 && limited.All(a => a.Outcome == "denied" && a.SourceIp == "127.0.0.1"), "audit: " + limited.Count);
+                await host.SignInAdminAsync(ct).ConfigureAwait(false);
+            }
+        }
+
+        private static async Task ProxyAsync(TestDatabaseEnum kind, CancellationToken ct)
+        {
+            ServerHost host = await ServerHost.StartAsync(kind, Limits(12, "127.0.0.1"), null, ct).ConfigureAwait(false);
+            await using (host.ConfigureAwait(false))
+            {
+                string token = await TokenAsync(host, "proxied", ct).ConfigureAwait(false);
+                ApiClient guesser = new ApiClient(host.Server.BaseUrl);
+                for (int i = 0; i < 12; i++)
+                {
+                    // Only the last address is the proxy's word. The first is made up by the client, to look like somebody new.
+                    guesser.Headers["x-forwarded-for"] = "198.51.100." + i + ", 203.0.113.7";
+                    (await guesser.PostAsync("/api/v1/runner-enrollments/redeem", Body("wfe_guess" + i), ct).ConfigureAwait(false)).Fails(400, "tokenInvalid");
+                }
+                guesser.Headers["x-forwarded-for"] = "198.51.100.99, 203.0.113.7";
+                (await guesser.PostAsync("/api/v1/runner-enrollments/redeem", Body(token), ct).ConfigureAwait(false)).Fails(429, "tooManyAttempts");
+                CoreAssert.Equal("203.0.113.7", (await AuditAsync(host, "runnerEnrollLimited", ct).ConfigureAwait(false)).Single().SourceIp, "address in the log");
+                ApiClient honest = new ApiClient(host.Server.BaseUrl);
+                honest.Headers["x-forwarded-for"] = "203.0.113.8";
+                (await honest.PostAsync("/api/v1/runner-enrollments/redeem", Body(token), ct).ConfigureAwait(false)).Expect(201);
+            }
         }
 
         private static async Task NamesAsync(ServerHost host, CancellationToken ct)

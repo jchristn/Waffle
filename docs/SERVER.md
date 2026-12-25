@@ -338,7 +338,7 @@ The table is written from `SettingsCatalog`. After a change there, run
 | `security.sessionHours` | `24` | 1 to 720 | at once | Lifetime of a session in hours. |
 | `security.loginMaxFailures` | `10` | 1 to 1,000 | at once | Failed sign-ins of one account before it has to wait. |
 | `security.loginLockoutMinutes` | `15` | 1 to 1,440 | at once | Minutes an account waits, and the time over which failures count. |
-| `security.loginMaxPerMinute` | `60` | 1 to 100,000 | at once | Sign-in attempts from one address in a minute. |
+| `security.loginMaxPerMinute` | `60` | 1 to 100,000 | at once | Sign-in attempts from one address in a minute. Attempts to enroll a runner have the same limit and are counted on their own. |
 | `security.allowedEndpointHosts` | empty | list | at once | Hosts that subjects may use. Empty allows every host except link-local and metadata addresses. `*.example.com` allows subdomains. |
 
 ### Settings of `runs`

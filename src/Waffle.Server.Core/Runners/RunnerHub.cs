@@ -23,10 +23,12 @@ namespace Waffle.Server.Core.Runners
     /// </summary>
     public sealed class RunnerHub
     {
+        private const int _MaxLogged = 1000;
         private readonly IDatabase _Database;
         private readonly EventHub _Events;
         private readonly LoggingModule _Logging;
         private readonly ConcurrentDictionary<string, RunnerSession> _Sessions = new ConcurrentDictionary<string, RunnerSession>();
+        private readonly SemaphoreSlim _Rows = new SemaphoreSlim(1, 1);
         private Action _Changed = () => { };
 
         /// <summary>
@@ -121,7 +123,6 @@ namespace Waffle.Server.Core.Runners
 
             foreach (RunnerActiveRun active in handshake.ActiveRuns) ack.Runs.Add(await InstructAsync(runner.Id, active, token).ConfigureAwait(false));
             ack.Accepted = true;
-            Describe(runner, handshake);
             RunnerSession session = new RunnerSession(connection, handshake, runner);
             if (!await connection.SendAsync(ack, token).ConfigureAwait(false)) return null;
             RunnerSession? replaced = null;
@@ -130,16 +131,37 @@ namespace Waffle.Server.Core.Runners
                 replaced = old;
                 return session;
             });
-            await SaveAsync(runner, "connected", "Waffle " + handshake.WaffleVersion + (handshake.Reconnects > 0 ? ", link " + (handshake.Reconnects + 1) : ""), token).ConfigureAwait(false);
-            // After the link is open, so that an execution that wakes up can use it.
-            foreach (Run run in await _Database.Runs.ReadByStatesAsync(RunStates.Active.Concat(RunStates.Waiting).Append(RunStateEnum.Paused).ToList(), token).ConfigureAwait(false))
+            try
             {
-                RunnerLease? lease = run.RunnerId == runner.Id ? await Leases.CurrentAsync(run, token).ConfigureAwait(false) : null;
-                if (lease != null && lease.RunnerId == runner.Id) lease.Held(handshake.ActiveRuns.FirstOrDefault(a => a.RunId == lease.RunId && a.LeaseEpoch == lease.Epoch));
+                Runner? stored = await ChangeAsync(runner.Id, r => r.State != RunnerStateEnum.Revoked && Describe(r, handshake), token).ConfigureAwait(false);
+                if (stored == null || stored.State == RunnerStateEnum.Revoked)
+                {
+                    // Revoked after the credential was checked.
+                    _Sessions.TryRemove(new KeyValuePair<string, RunnerSession>(runner.Id, session));
+                    await connection.SendAsync(new RunnerCredentialRevoked(), token).ConfigureAwait(false);
+                    await ReplaceAsync(replaced).ConfigureAwait(false);
+                    return null;
+                }
+                session.Runner = stored;
+                await AnnounceAsync(stored, "connected", "Waffle " + handshake.WaffleVersion + (handshake.Reconnects > 0 ? ", link " + (handshake.Reconnects + 1) : ""), token).ConfigureAwait(false);
+                await HoldAsync(session, token).ConfigureAwait(false);
+            }
+            catch
+            {
+                // The caller gets no session, so nobody else would take this one away.
+                try
+                {
+                    await DisconnectAsync(session).ConfigureAwait(false);
+                }
+                finally
+                {
+                    await ReplaceAsync(replaced).ConfigureAwait(false);
+                }
+                throw;
             }
             Changed();
             // Last, because an old link that is dead takes a while to close.
-            if (replaced != null) await replaced.Connection.CloseAsync(RunnerProtocol.CloseReplaced, "another link of this runner was opened").ConfigureAwait(false);
+            await ReplaceAsync(replaced).ConfigureAwait(false);
             return session;
         }
 
@@ -164,14 +186,17 @@ namespace Waffle.Server.Core.Runners
                 case RunnerSequencedMessage sequenced:
                     await session.Connection.SendAsync(await Leases.StoreAsync(session.Runner.Id, sequenced, session.ClockDifference ?? TimeSpan.Zero, token).ConfigureAwait(false), token).ConfigureAwait(false);
                     break;
+                // An answer on a link that was replaced is older than the handshake of the new one, which says what the runner has.
+                case RunnerRunAccepted or RunnerRunRefused when Find(session.Runner.Id) != session:
+                    break;
                 case RunnerRunAccepted accepted:
-                    (await LeaseAsync(session, accepted.RunId, accepted.LeaseEpoch, token).ConfigureAwait(false))?.Offered();
+                    (await LeaseAsync(session, accepted.RunId, accepted.LeaseEpoch, token).ConfigureAwait(false))?.Accepted();
                     break;
                 case RunnerRunRefused refused:
                     (await LeaseAsync(session, refused.RunId, refused.LeaseEpoch, token).ConfigureAwait(false))?.Refuse(refused);
                     break;
                 case RunnerErrorMessage error:
-                    _Logging.Warn("[Runners] " + session.Runner.Id + " reports " + error.Code + ": " + error.Message);
+                    _Logging.Warn("[Runners] " + session.Runner.Id + " reports " + Line(error.Code) + ": " + Line(error.Message));
                     Answer(session, error);
                     break;
                 default:
@@ -191,11 +216,15 @@ namespace Waffle.Server.Core.Runners
             foreach (TaskCompletionSource<RunnerMessage> waiting in session.Waiting.Values) waiting.TrySetException(new ServerException(ErrorCodes.EndpointFailed, "The runner disconnected."));
             // A newer link of the same runner stays.
             if (!_Sessions.TryRemove(new KeyValuePair<string, RunnerSession>(session.Runner.Id, session))) return;
-            Runner? runner = await _Database.Runners.ReadAsync(TenantScope.All, session.Runner.Id).ConfigureAwait(false);
-            if (runner == null) return;
-            if (runner.State != RunnerStateEnum.Revoked) runner.State = RunnerStateEnum.Offline;
-            runner.ActiveRuns = 0;
-            await SaveAsync(runner, "disconnected", null, CancellationToken.None).ConfigureAwait(false);
+            Runner? runner = await ChangeAsync(session.Runner.Id, r =>
+            {
+                // A new link can be open by now, and its state counts.
+                if (_Sessions.ContainsKey(r.Id)) return false;
+                if (r.State != RunnerStateEnum.Revoked) r.State = RunnerStateEnum.Offline;
+                r.ActiveRuns = 0;
+                return true;
+            }, CancellationToken.None).ConfigureAwait(false);
+            if (runner != null) await AnnounceAsync(runner, "disconnected", null, CancellationToken.None).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -257,6 +286,59 @@ namespace Waffle.Server.Core.Runners
             }
         }
 
+        /// <summary>
+        /// Change a stored runner. Changes follow each other and each starts with what is stored, so that the end of a link or a
+        /// heartbeat never takes back a revocation.
+        /// </summary>
+        /// <param name="runnerId">Runner.</param>
+        /// <param name="edit">Changes the runner. False leaves the stored one as it is.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Runner as it is now, or null when it does not exist.</returns>
+        internal async Task<Runner?> ChangeAsync(string runnerId, Func<Runner, bool> edit, CancellationToken token)
+        {
+            Require.NotBlank(runnerId, nameof(runnerId));
+            Require.NotNull(edit, nameof(edit));
+            await _Rows.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                Runner? runner = await _Database.Runners.ReadAsync(TenantScope.All, runnerId, token).ConfigureAwait(false);
+                if (runner == null || !edit(runner)) return runner;
+                runner.UpdatedUtc = Require.Now();
+                return await _Database.Runners.UpdateAsync(runner, token).ConfigureAwait(false) ? runner : null;
+            }
+            finally
+            {
+                _Rows.Release();
+            }
+        }
+
+        private static async Task ReplaceAsync(RunnerSession? replaced)
+        {
+            if (replaced != null) await replaced.Connection.CloseAsync(RunnerProtocol.CloseReplaced, "another link of this runner was opened").ConfigureAwait(false);
+        }
+
+        // What a runner writes ends up in the log, where a line break would look like a line of the server.
+        private static string Line(string? text)
+        {
+            string safe = Redactor.Text(String.Concat((text ?? "").Select(c => Char.IsControl(c) || c == '\u2028' || c == '\u2029' ? ' ' : c)));
+            return safe.Length > _MaxLogged ? safe.Substring(0, _MaxLogged) : safe;
+        }
+
+        // After the link is open, so that an execution that wakes up can use it.
+        private async Task HoldAsync(RunnerSession session, CancellationToken token)
+        {
+            List<RunnerLease> held = new List<RunnerLease>();
+            foreach (Run run in await _Database.Runs.ReadByStatesAsync(RunStates.Active.Concat(RunStates.Waiting).Append(RunStateEnum.Paused).ToList(), token).ConfigureAwait(false))
+            {
+                RunnerLease? lease = run.RunnerId == session.Runner.Id ? await Leases.CurrentAsync(run, token).ConfigureAwait(false) : null;
+                if (lease == null || lease.RunnerId != session.Runner.Id) continue;
+                lease.Held(session.Handshake.ActiveRuns.FirstOrDefault(a => a.RunId == lease.RunId && a.LeaseEpoch == lease.Epoch));
+                held.Add(lease);
+            }
+            session.IsReady = true;
+            foreach (RunnerLease lease in held) lease.Touch();
+        }
+
         private static async Task<RunnerSession?> RefuseAsync(IRunnerConnection connection, RunnerHandshakeAck ack, string code, string reason, CancellationToken token)
         {
             ack.Accepted = false;
@@ -271,7 +353,7 @@ namespace Waffle.Server.Core.Runners
             if (message.CorrelationId != null && session.Waiting.TryGetValue(message.CorrelationId, out TaskCompletionSource<RunnerMessage>? waiting)) waiting.TrySetResult(message);
         }
 
-        private static void Describe(Runner runner, RunnerHandshake handshake)
+        private static bool Describe(Runner runner, RunnerHandshake handshake)
         {
             runner.State = RunnerStateEnum.Online;
             runner.Version = handshake.WaffleVersion;
@@ -281,12 +363,11 @@ namespace Waffle.Server.Core.Runners
             runner.Capabilities = handshake.Capabilities.Concat(handshake.Harnesses.Select(h => "harness:" + h)).Concat(handshake.Commands.Select(c => "command:" + c)).Concat(handshake.Packs.Select(p => "pack:" + p.Name)).Distinct(StringComparer.Ordinal).ToList();
             runner.ConnectedUtc = Require.Now();
             runner.LastSeenUtc = runner.ConnectedUtc;
+            return true;
         }
 
-        private async Task SaveAsync(Runner runner, string what, string? message, CancellationToken token)
+        private async Task AnnounceAsync(Runner runner, string what, string? message, CancellationToken token)
         {
-            runner.UpdatedUtc = Require.Now();
-            if (!await _Database.Runners.UpdateAsync(runner, token).ConfigureAwait(false)) return;
             await _Database.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = runner.TenantId, RunnerId = runner.Id, EventType = what, Message = message }, token).ConfigureAwait(false);
             _Events.Publish("runner.updated", runner.TenantId, null, new Dictionary<string, string> { { "id", runner.Id }, { "action", "updated" } });
         }
@@ -330,12 +411,16 @@ namespace Waffle.Server.Core.Runners
             bool changed = now != session.Runner.ActiveRuns;
             if (!changed && DateTime.UtcNow - session.Noted < Times.Recheck) return;
             session.Noted = Require.Now();
-            Runner? runner = await _Database.Runners.ReadAsync(TenantScope.All, session.Runner.Id, token).ConfigureAwait(false);
+            Runner? runner = await ChangeAsync(session.Runner.Id, r =>
+            {
+                // A link that was replaced says nothing about the runner any more.
+                if (r.State == RunnerStateEnum.Revoked || Find(r.Id) != session) return false;
+                r.ActiveRuns = now;
+                r.LastSeenUtc = Require.Now();
+                return true;
+            }, token).ConfigureAwait(false);
             if (runner == null || runner.State == RunnerStateEnum.Revoked) return;
-            runner.ActiveRuns = now;
-            runner.LastSeenUtc = Require.Now();
             session.Runner = runner;
-            await _Database.Runners.UpdateAsync(runner, token).ConfigureAwait(false);
             if (changed) Changed();
         }
     }

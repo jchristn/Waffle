@@ -292,6 +292,8 @@
   "eventType.passwordChanged": "パスワードの変更",
   "eventType.restartRequested": "再起動の要求",
   "eventType.revoked": "失効済み",
+  "eventType.runnerEnrollFailed": "ランナーの登録に失敗しました",
+  "eventType.runnerEnrollLimited": "試行回数超過によるランナーの登録拒否",
   "eventType.runnerEnrolled": "ランナーを登録しました",
   "eventType.settingsChanged": "設定の変更",
   "executor.automatic": "自動",

@@ -27,7 +27,8 @@ leads to the others.
 
 Every panel has an "i" beside its title that explains it. The panels about models and trials count only runs that the
 server does itself. A run on a [runner](RUNNER.md) happens in another process, so its requests appear in the Waffle
-dashboard but not here.
+dashboard, while the run is running, but not here. Attempts to enroll a runner that failed or were limited are in the
+audit log (`runnerEnrollFailed`, `runnerEnrollLimited`) and in the log of the server.
 
 Counts can be a little low after a start. Prometheus reads the numbers every 10 seconds and sees only changes between two
 readings. What happens before the first reading of a new kind of value is missing. Results in Waffle are not affected.

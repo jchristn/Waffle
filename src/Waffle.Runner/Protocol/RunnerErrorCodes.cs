@@ -158,6 +158,11 @@ namespace Waffle.Runner.Protocol
         public const string Busy = "busy";
 
         /// <summary>
+        /// Too many attempts to enroll came from one address. Wait and try again.
+        /// </summary>
+        public const string TooManyAttempts = "tooManyAttempts";
+
+        /// <summary>
         /// An unexpected error. The runner log has the details.
         /// </summary>
         public const string InternalError = "internalError";
@@ -172,7 +177,7 @@ namespace Waffle.Runner.Protocol
             AlreadyFinished, UnknownRun, Unsupported, EndpointNotAllowed, KeyNotAllowed, KeyMissing,
             HarnessNotAllowed, CommandNotAllowed, PackNotAllowed, PackChanged, PolicyUnreadable, InvalidConfiguration,
             SubjectFailed, Timeout, TimeLimit, TooManyRestarts, LeaseLost, Busy,
-            InternalError
+            TooManyAttempts, InternalError
         };
     }
 }

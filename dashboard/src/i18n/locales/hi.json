@@ -297,6 +297,8 @@
   "eventType.passwordChanged": "पासवर्ड परिवर्तन",
   "eventType.restartRequested": "पुनरारंभ का अनुरोध",
   "eventType.revoked": "निरस्त",
+  "eventType.runnerEnrollFailed": "रनर का पंजीकरण विफल",
+  "eventType.runnerEnrollLimited": "बहुत अधिक प्रयासों के बाद रनर का पंजीकरण रोका गया",
   "eventType.runnerEnrolled": "रनर पंजीकृत",
   "eventType.settingsChanged": "सेटिंग बदली गई",
   "executor.automatic": "स्वचालित",

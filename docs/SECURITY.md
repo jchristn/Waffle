@@ -52,6 +52,7 @@ Of session tokens, secret keys and enrollment tokens, the server stores only a S
 
 After `security.loginMaxFailures` failed attempts, an account waits for `security.loginLockoutMinutes`. One address can
 try `security.loginMaxPerMinute` times in a minute. The server counts in memory, so a restart clears the counts.
+Attempts to enroll a runner have the same limit for one address and are counted on their own.
 
 ## Roles
 
@@ -129,7 +130,9 @@ and the harness acts on them with the rights of the account that runs it. Use a 
 for such a runner.
 
 The server gives a runner a credential that works only for the runner link. The token to enroll one works once and
-expires after an hour, unless another time was chosen, up to a day. When you revoke a runner, its link closes within 30
+expires after an hour, unless another time was chosen, up to a day. Enrolling needs no sign-in, so one address can try
+`security.loginMaxPerMinute` times in a minute, whether the token is right or not. Then the server answers 429 with the
+code `tooManyAttempts`. When you revoke a runner, its link closes within 30
 seconds and its runs fail.
 
 A runner reports the results of the runs it was given. The server cannot verify them, so whoever controls the computer
@@ -153,7 +156,7 @@ The dashboard shows text from models only as text. Characters that hide text or 
 
 ## Audit log and request history
 
-The audit log records sign-ins (also failed and limited ones), denied requests, changes to users, credentials, secrets,
+The audit log records sign-ins and enrollments of runners (also failed and limited ones, without the token), denied requests, changes to users, credentials, secrets,
 subjects and other records, the start and deletion of runs, changes to settings, and access to content. Each event has
 the user, the address, the time and the request id. It is also in the server log. Events are deleted after
 `retention.auditDays`. Somebody with access to the database can change them, so send the log to another system if you

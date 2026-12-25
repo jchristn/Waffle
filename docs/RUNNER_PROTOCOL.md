@@ -80,6 +80,9 @@ A failed answer has another status, and its body is:
 | `code` | string | yes | 1 to 64 characters | Error code. |
 | `message` | string | no | cut at 1024 characters | Detail for people. |
 
+A server should limit how often one address can try. Waffle answers 429 with `tooManyAttempts` and a `Retry-After` header
+after `security.loginMaxPerMinute` attempts (default 60) in a minute.
+
 The server must accept a token once, store only a hash of the credential and show the credential only in this answer.
 
 ```json
@@ -327,6 +330,7 @@ answers. Treat an unknown code like `internalError`.
 | `credentialInvalid` | The credential is missing, unknown, expired or belongs to another runner. |
 | `credentialRevoked` | The credential was revoked. The runner cancels its runs. |
 | `tokenInvalid` | The enrollment token is unknown, used or expired. |
+| `tooManyAttempts` | Too many attempts to enroll came from one address. Wait and try again. |
 | `atCapacity` | The runner has no free run. |
 | `stopping` | The runner is shutting down. |
 | `staleLease` | The lease epoch is older than the current one. |

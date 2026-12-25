@@ -41,6 +41,7 @@ alpha and may contain breaking changes.
 - Added guides for running the server (`docs/SERVER.md`), its security (`docs/SECURITY.md`) and using the library in an application (`docs/EMBEDDING.md`). Tests compare the documents with the commands, options, settings and files of the repository.
 - Fixed: `waffle validate` rejected a suite whose cases have the same prompt and differ only in a scripted tool result.
 - Runs on the server and on runners can measure performance, after the cases or alone (`steps`), with a plan, overview, statistics and samples in REST, MCP and the dashboard. The limits of a server run cover cases and measurements together.
+- Runs on a runner show their trace while they run. Attempts to enroll a runner are limited by address and are in the audit log.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

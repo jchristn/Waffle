@@ -126,6 +126,8 @@ namespace Waffle.Runner.Enrollment
             {
                 // Not an answer of the protocol; the status is all there is.
             }
+            // A proxy can answer with a page of its own.
+            if (status == 429) return new RunnerProtocolException(RunnerErrorCodes.TooManyAttempts, "The server refused the enrollment, because too many attempts came from this address. Wait a minute and try again.");
             return new RunnerProtocolException(status == 401 || status == 403 || status == 404 || status == 410 ? RunnerErrorCodes.TokenInvalid : RunnerErrorCodes.InternalError,
                 "The server refused the enrollment with HTTP status " + status.ToString(CultureInfo.InvariantCulture) + ". Create a new token and check the address.");
         }
