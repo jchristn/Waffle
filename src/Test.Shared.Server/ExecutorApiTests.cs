@@ -218,10 +218,33 @@ namespace Test.Shared.Server
             Run run = await StartAsync(host, await SubjectAsync(host, model, ct).ConfigureAwait(false), Settings(), ct).ConfigureAwait(false);
             Run failed = await WaitAsync(host, run.Id, RunStateEnum.Incomplete, ct).ConfigureAwait(false);
             CoreAssert.True(!failed.Complete && failed.IncompleteReason != null && failed.ErrorCount > 0, "reason: " + failed.IncompleteReason);
-            model.Broken = false;
-            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+            int errors = failed.ErrorCount;
+            // The endpoint is still away: a second resume adds to the count.
+            foreach (int round in new int[] { 1, 2 })
+            {
+                model.Broken = round == 1;
+                Run resumed = (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202).As<Run>();
+                CoreAssert.Equal(failed.ErrorCount, resumed.TrialsToRepeat ?? -1, "trials to repeat in round " + round);
+                CoreAssert.True((await host.Admin.GetAsync("/api/v1/audit-events?eventType=runResumed", ct).ConfigureAwait(false)).Expect(200).Text.Contains("repeats " + failed.ErrorCount + " errored trials", StringComparison.Ordinal), "audit entry");
+                if (round == 1) failed = await WaitAsync(host, run.Id, RunStateEnum.Incomplete, ct).ConfigureAwait(false);
+                if (round == 1) errors += failed.ErrorCount;
+            }
             Run done = await WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
-            CoreAssert.True(done.ErrorCount == 0 && done.OverallScore >= 0.98 && done.IncompleteReason == null, "after the endpoint came back: " + done.ErrorCount + " errors, " + done.OverallScore);
+            EvaluationReport report = await ReportAsync(host, run.Id, ct).ConfigureAwait(false);
+            CoreAssert.True(done.ErrorCount == 0 && done.OverallScore >= 0.98 && done.IncompleteReason == null && done.TrialsToRepeat == null, "after the endpoint came back: " + done.ErrorCount + " errors, " + done.OverallScore);
+            CoreAssert.True(report.RepeatedTrials == errors && done.Warnings.Any(w => w.Contains("can raise the scores", StringComparison.Ordinal)), "repeated " + report.RepeatedTrials + " of " + errors);
+
+            // A run that its budget ended keeps its errored trials.
+            using ModelHost some = await HostAsync(ct).ConfigureAwait(false);
+            some.FailsSome = true;
+            Dictionary<string, object> settings = Settings(2, 1);
+            settings["stopAfterIdenticalErrors"] = 1000;
+            settings["limits"] = new { maxRequests = 20 };
+            Run spent = await WaitAsync(host, (await StartAsync(host, await SubjectAsync(host, some, ct).ConfigureAwait(false), settings, ct).ConfigureAwait(false)).Id, RunStateEnum.Incomplete, ct).ConfigureAwait(false);
+            CoreAssert.True(spent.ErrorCount > 0 && spent.IncompleteReason!.Contains("budget", StringComparison.Ordinal), "ended by its budget with errors: " + spent.ErrorCount + " " + spent.IncompleteReason);
+            CoreAssert.Equal(0, (await host.Admin.PostAsync("/api/v1/runs/" + spent.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202).As<Run>().TrialsToRepeat ?? -1, "nothing is repeated");
+            await WaitAsync(host, spent.Id, RunStateEnum.Incomplete, ct).ConfigureAwait(false);
+            CoreAssert.Equal(null, (await ReportAsync(host, spent.Id, ct).ConfigureAwait(false)).RepeatedTrials, "repeated after the budget");
         }
 
         private static async Task FailedTrialsAsync(ServerHost host, CancellationToken ct)

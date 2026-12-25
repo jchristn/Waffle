@@ -57,6 +57,12 @@ namespace Waffle.Server.Core.Runs
         public Subject? JudgeSubject { get; init; }
 
         /// <summary>
+        /// Whether the run had ended as incomplete and a user continues it. Errored trials then run again if it was errors that
+        /// ended it. False after a pause, a cancellation or a restart of the server. Default false.
+        /// </summary>
+        public bool ContinuesIncomplete { get; init; } = false;
+
+        /// <summary>
         /// Judges the profile refers to, by the name used there. Default empty.
         /// </summary>
         public IReadOnlyDictionary<string, RunJudge> NamedJudges { get; init; } = new Dictionary<string, RunJudge>();
@@ -178,13 +184,27 @@ namespace Waffle.Server.Core.Runs
         /// </summary>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Records.</returns>
-        public async Task<List<RunJournalEntry>> ReadJournalAsync(CancellationToken token = default)
+        public Task<List<RunJournalEntry>> ReadJournalAsync(CancellationToken token = default)
         {
+            return ReadJournalAsync(_Database, Run, token);
+        }
+
+        /// <summary>
+        /// Read the journal of a run.
+        /// </summary>
+        /// <param name="database">Database.</param>
+        /// <param name="run">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Entries, oldest first.</returns>
+        internal static async Task<List<RunJournalEntry>> ReadJournalAsync(IDatabase database, Run run, CancellationToken token)
+        {
+            Require.NotNull(database, nameof(database));
+            Require.NotNull(run, nameof(run));
             List<RunJournalEntry> ret = new List<RunJournalEntry>();
-            RunJournalEntryFilter filter = new RunJournalEntryFilter { ParentId = Run.Id, MaxResults = EnumerationQuery.MaxPageSize, Ordering = Enums.EnumerationOrderEnum.CreatedAscending };
+            RunJournalEntryFilter filter = new RunJournalEntryFilter { ParentId = run.Id, MaxResults = EnumerationQuery.MaxPageSize, Ordering = Enums.EnumerationOrderEnum.CreatedAscending };
             do
             {
-                EnumerationResult<RunJournalEntry> page = await _Database.RunJournal.EnumerateAsync(TenantScope.For(Run.TenantId), filter, true, token).ConfigureAwait(false);
+                EnumerationResult<RunJournalEntry> page = await database.RunJournal.EnumerateAsync(TenantScope.For(run.TenantId), filter, true, token).ConfigureAwait(false);
                 ret.AddRange(page.Objects);
                 filter.ContinuationToken = page.ContinuationToken;
             }

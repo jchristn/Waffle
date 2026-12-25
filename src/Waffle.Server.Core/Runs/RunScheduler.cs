@@ -306,11 +306,14 @@ namespace Waffle.Server.Core.Runs
                 run.StartedUtc ??= Require.Now();
                 run.ExecutorName = option.Name;
                 run.RunnerId = option.RunnerId;
+                // Cleared now, so that an attempt after a crash does not look like one that a user asked for.
+                bool incomplete = run.IncompleteReason != null;
+                run.IncompleteReason = null;
                 run.ErrorCode = null;
                 run.ErrorMessage = null;
                 run.CompletedUtc = null;
                 await _Database.Runs.UpdateResultAsync(run).ConfigureAwait(false);
-                execution = await PrepareAsync(run, active.Cancel.Token).ConfigureAwait(false);
+                execution = await PrepareAsync(run, incomplete, active.Cancel.Token).ConfigureAwait(false);
                 active.Attach(execution);
                 outcome = await _Router.Find(option).ExecuteAsync(execution, active.Cancel.Token).ConfigureAwait(false);
             }
@@ -359,7 +362,7 @@ namespace Waffle.Server.Core.Runs
             }
         }
 
-        private async Task<RunExecution> PrepareAsync(Run run, CancellationToken token)
+        private async Task<RunExecution> PrepareAsync(Run run, bool continuesIncomplete, CancellationToken token)
         {
             Judge? judge = await JudgeAsync(run, token).ConfigureAwait(false);
             Subject? judgeSubject = judge == null ? null : await SubjectAsync(run.TenantId, judge.SubjectId, token).ConfigureAwait(false);
@@ -377,6 +380,7 @@ namespace Waffle.Server.Core.Runs
             return new RunExecution(run, _Database, _Store, _Events)
             {
                 Request = request,
+                ContinuesIncomplete = continuesIncomplete,
                 NamedJudges = await JudgesAsync(run, profile, token).ConfigureAwait(false),
                 Subject = await SubjectAsync(run.TenantId, run.SubjectId, token).ConfigureAwait(false),
                 Judge = judge,
