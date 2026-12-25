@@ -892,7 +892,7 @@
   "mcp.call": "ツールを呼び出す",
   "mcp.choose": "ツールを選んでください",
   "mcp.connect": "エージェントを接続",
-  "mcp.connectHelp": "アクセスキーとそのシークレットを入れて、MCP クライアントの設定に追加します。",
+  "mcp.connectHelp": "Claude Code では、これをプロジェクトのルートの .mcp.json に入れます。起動する前に、環境変数 WAFFLE_KEY に、アクセスキーとそのシークレットを半角コロンでつないだ値を設定してください。他のクライアントについては MCP_API.md を参照してください。",
   "mcp.connecting": "MCP サーバーに接続中...",
   "mcp.schema": "入力スキーマ",
   "mcp.toolError": "ツールがエラーを報告しました。",

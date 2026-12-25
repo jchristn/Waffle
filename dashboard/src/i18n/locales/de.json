@@ -909,7 +909,7 @@
   "mcp.call": "Werkzeug aufrufen",
   "mcp.choose": "Wählen Sie ein Werkzeug",
   "mcp.connect": "Agenten verbinden",
-  "mcp.connectHelp": "Fügen Sie dies der Konfiguration eines MCP-Clients hinzu, mit einem Zugriffsschlüssel und seinem Geheimnis.",
+  "mcp.connectHelp": "Für Claude Code gehört dies in .mcp.json im Stammordner eines Projekts. Setzen Sie vor dem Start die Umgebungsvariable WAFFLE_KEY auf einen Zugriffsschlüssel und sein Geheimnis, verbunden mit einem Doppelpunkt. MCP_API.md beschreibt die anderen Clients.",
   "mcp.connecting": "Verbindung zum MCP-Server...",
   "mcp.schema": "Eingabeschema",
   "mcp.toolError": "Das Werkzeug hat einen Fehler gemeldet.",
