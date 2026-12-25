@@ -251,8 +251,10 @@ function performanceColumns() {
 
 export function Tasks({ run }: Props) {
   const { t } = useText();
-  return <RunTable runId={run.id} kind="tasks" record="TaskResult" title={t('run.tab.tasks')} sort="-createdUtc" name={(x: TaskResult) => x.task} specs={['!task=name', 'packName', 'trialNumber', 'outcome', 'score=score', 'reason', 'durationMs', '-packHash', '-createdUtc=created']} filters={[searchFilter(), textFilter('packName'), choiceFilter('outcome', 'status', ['passed', 'failed', 'couldNotRun', 'notGraded'])]} />;
+  return <RunTable runId={run.id} kind="tasks" record="TaskResult" title={t('run.tab.tasks')} sort="-createdUtc" empty={{ title: t('tasksTab.none'), body: t('tasksTab.noneHelp'), icon: 'box' }} name={(x: TaskResult) => x.task} specs={['!task=name', 'packName', 'trialNumber', 'outcome', 'score=score', 'reason', 'durationMs', '-packHash', '-createdUtc=created']} filters={[searchFilter(), textFilter('packName'), choiceFilter('outcome', 'status', ['passed', 'failed', 'couldNotRun', 'notGraded'])]} />;
 }
+
+const JUDGED = { judged: 'true' };
 
 export function JudgeTab({ run }: Props) {
   const { t, label } = useText();
@@ -260,6 +262,14 @@ export function JudgeTab({ run }: Props) {
   const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.runList(run.id, 'judge-votes', q, s), 5000), [api, run.id]));
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Loading />;
+  if (data.total === 0 && run.judgeModel) {
+    return (
+      <>
+        <Notice>{t('judgeTab.noVotes')}</Notice>
+        <RunTable runId={run.id} kind="checks" record="Check" title={t('judgeTab.checks')} extra={JUDGED} name={(c) => c.checkKey} specs={['!checkKey', 'dimension', 'status', 'grader', 'evidence', '-trialId']} filters={[choiceFilter('status', 'status', ['passed', 'failed', 'notGraded'])]} />
+      </>
+    );
+  }
   if (data.total === 0) return <Empty title={t('judgeTab.none')} icon="scale">{t('judgeTab.noneHelp')}</Empty>;
   const votes = data.objects;
   const failures = votes.reduce((n, v) => n + v.parseFailures, 0);
@@ -291,7 +301,7 @@ export function UsageTab({ run }: Props) {
       <div className="tiles">
         <Tile label={label('field', 'inputTokens')} value={formatCompact(data.inputTokens)} note={label('tokensSource', data.tokensEstimated ? 'estimated' : 'reported')} />
         <Tile label={label('field', 'outputTokens')} value={formatCompact(data.outputTokens)} note={label('tokensSource', data.tokensEstimated ? 'estimated' : 'reported')} />
-        <Tile label={label('field', 'requests')} value={formatNumber(data.requests)} to={`/runs/${run.id}/requests`} />
+        <Tile label={label('field', 'requests')} value={data.requests === 0 && data.outputTokens > 0 ? '-' : formatNumber(data.requests)} note={data.requests === 0 && data.outputTokens > 0 ? t('missing.notRecorded') : undefined} to={`/runs/${run.id}/requests`} />
         <Tile label={label('field', 'judgeRequests')} value={formatNumber(data.judgeRequests)} to={`/runs/${run.id}/requests?purpose=judge`} />
         <Tile label={label('field', 'retries')} value={formatNumber(data.retries)} />
         <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(data.estimatedCostUsd)} note={data.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />

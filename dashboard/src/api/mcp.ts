@@ -35,7 +35,7 @@ export class McpClient {
     const response = await this.http.raw({ method: 'POST', path: '/mcp', headers, body: JSON.stringify({ jsonrpc: '2.0', ...(notify ? {} : { id }), method, params }), signal });
     this.session = response.headers.get('mcp-session-id') ?? this.session;
     const text = await response.text();
-    if (!response.ok) throw new ApiError(response.status, response.status === 401 ? 'notAuthenticated' : 'mcpFailed', text.slice(0, 300));
+    if (!response.ok) throw new ApiError(response.status, response.status === 401 ? 'notAuthenticated' : response.status === 404 || response.status === 405 ? 'mcpUnavailable' : 'mcpFailed', text.slice(0, 300), { detail: '' });
     if (notify) return null;
     const reply = readReply(response.headers.get('content-type') ?? '', text, id);
     if (!reply) throw new ApiError(response.status, 'invalidResponse', '');

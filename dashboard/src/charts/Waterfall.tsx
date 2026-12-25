@@ -75,19 +75,19 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
     <figure className="chart waterfall">
       <figcaption className="chart-head">
         <h3>{title}</h3>
-        <div className="row-tight ltr">
+        {placed.length > 0 && <div className="row-tight ltr">
           {tool('prev', t('waterfall.earlier'), panRange(range, whole, -0.5))}
           {tool('next', t('waterfall.later'), panRange(range, whole, 0.5))}
           {tool('minus', t('waterfall.zoomOut'), zoomRange(range, whole, 2))}
           {tool('plus', t('waterfall.zoomIn'), zoomRange(range, whole, 0.5))}
           {chosen?.start != null && <button type="button" className="btn btn-ghost btn-small" onClick={() => { const pad = Math.max(1, (chosen.duration ?? 0) * 0.1); setZoom({ from: Math.max(whole.from, chosen.start! - pad), to: Math.min(whole.to, chosen.start! + (chosen.duration ?? 0) + pad) }); }}>{t('waterfall.fit')}</button>}
           <button type="button" className="btn btn-ghost btn-small" disabled={zoom === null} onClick={() => setZoom(null)}>{t('waterfall.all')}</button>
-        </div>
+        </div>}
       </figcaption>
       <ul className="legend">{kinds.map((k) => <li key={k}><span className="key-box" style={{ background: KIND_COLOR[k] ?? 'var(--series-8)' }} aria-hidden="true" />{label('kind', k)}</li>)}</ul>
       {bars.length === 0 ? <p className="chart-none muted">{t('chart.noData')}</p> : (
         <>
-          <div className="wf-row wf-axis" aria-hidden="true"><span /><span className="wf-track" dir="ltr">{ticks.map((v, i) => <span key={v} className="wf-tick" style={{ left: `${(v / span) * 100}%`, transform: i === 0 ? 'none' : undefined }}>{formatDuration(range.from - whole.from + v)}</span>)}</span></div>
+          {placed.length > 0 && <div className="wf-row wf-axis" aria-hidden="true"><span /><span className="wf-track" dir="ltr">{ticks.map((v, i) => <span key={v} className="wf-tick" style={{ left: `${(v / span) * 100}%`, transform: i === 0 ? 'none' : undefined }}>{formatDuration(range.from - whole.from + v)}</span>)}</span></div>}
           <div ref={box} className="wf-body" style={{ maxHeight }} tabIndex={0} role="listbox" aria-label={title} aria-activedescendant={selected ? `wf-${selected}` : undefined} onScroll={(e) => setTop(e.currentTarget.scrollTop)} onKeyDown={key}>
             <div style={{ height: bars.length * ROW, position: 'relative' }}>
               {bars.slice(first, last).map((b, i) => {
@@ -106,7 +106,7 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
               })}
             </div>
           </div>
-          <p className="muted small">{t('waterfall.range', { from: formatDuration(range.from - whole.from), to: formatDuration(range.to - whole.from), count: bars.length, value: formatNumber(bars.length) })}</p>
+          {placed.length > 0 && <p className="muted small">{t('waterfall.range', { from: formatDuration(range.from - whole.from), to: formatDuration(range.to - whole.from), count: bars.length, value: formatNumber(bars.length) })}</p>}
         </>
       )}
     </figure>

@@ -22,6 +22,13 @@ export function labelFor(group: string, value: string | null | undefined, params
   return humanize(value);
 }
 
+/** An audit event. Changes are named after a kind of record and what happened to it, such as `subjectCreated`. */
+export function eventText(type: string): string {
+  if (i18next.exists(`eventType.${type}`)) return i18next.t(`eventType.${type}`);
+  const [, thing = '', verb = ''] = /^([a-z]\w*?)(Created|Updated|Deleted|Tested|Revoked|Cancelled|Paused|Resumed|Pinned|Unpinned)$/.exec(type) ?? [];
+  return thing ? labelFor('changeEvent', verb, { thing: labelFor('resourceType', thing) }) : humanize(type);
+}
+
 export interface Text {
   t: Translate;
   label: typeof labelFor;

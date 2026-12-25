@@ -34,13 +34,20 @@ export function Live({ run }: { run: Run }) {
   const { t, label } = useText();
   const { api, link, epoch } = useSession();
   const [progress, setProgress] = useState<RunProgress | null>(null);
+  // The elapsed time starts again when a run continues, but the tokens do not, so the rate counts from the first report seen.
+  const [from, setFrom] = useState<{ elapsedMs: number; outputTokens: number } | null>(null);
   const [live, setLive] = useState<RunEvent[]>([]);
   const stored = useRemote(useCallback((s: AbortSignal) => { void epoch; return api.runList(run.id, 'events', { maxResults: 200, ordering: 'positionDescending' }, s); }, [api, run.id, epoch]));
   const phases = useRemote(useCallback((s: AbortSignal) => { void epoch; void run.state; return api.runList(run.id, 'phases', { maxResults: 100 }, s); }, [api, run.id, epoch, run.state]), isActive(run) ? 5000 : 0);
   useLive((events) => {
     const mine = events.filter((e) => e.runId === run.id);
     const last = mine.filter((e) => e.type === 'run.progress').at(-1);
-    if (last) setProgress(last.data as unknown as RunProgress);
+    if (last) {
+      const next = last.data as unknown as RunProgress;
+      // A resumed run plans again and reports nothing done for a moment. What was known stays on screen until it counts again.
+      setProgress((old) => (next.totalTrials === 0 && old !== null && old.totalTrials > 0 ? { ...old, phase: next.phase, message: next.message } : next));
+      setFrom((old) => (old === null || next.elapsedMs < old.elapsedMs ? { elapsedMs: next.elapsedMs, outputTokens: next.outputTokens } : old));
+    }
     const added = mine.filter((e) => e.type === 'run.event').map((e) => e.data as unknown as RunEvent);
     if (added.length > 0) setLive((old) => mergeEvents(old, added));
   });
@@ -48,13 +55,15 @@ export function Live({ run }: { run: Run }) {
   const active = isActive(run);
   const p = progress ?? { phase: active ? 'running' : 'done', totalTrials: run.trialCount, completedTrials: run.completedTrials, activeTrials: 0, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: run.durationMs ?? (run.startedUtc ? Date.now() - Date.parse(run.startedUtc) : 0), message: null };
   const share = p.totalTrials > 0 ? p.completedTrials / p.totalTrials : 0;
+  const rate = progress && from && active ? (p.elapsedMs > from.elapsedMs ? (p.outputTokens - from.outputTokens) / ((p.elapsedMs - from.elapsedMs) / 1000) : null) : !active && run.durationMs ? p.outputTokens / (run.durationMs / 1000) : null;
+  const phase = active && run.state !== 'running' ? label('status', run.state) : label('phase', active ? p.phase : 'done');
   const waiting = Math.max(0, p.totalTrials - p.completedTrials - p.activeTrials);
   return (
     <>
       {active && link !== 'live' && <Notice tone="warning">{t('live.disconnected')}</Notice>}
       {!active && <Notice>{t('live.finished')}</Notice>}
       <section className="panel stack-sm">
-        <div className="row spread"><strong>{label('phase', p.phase)}</strong><span className="num">{formatNumber(p.completedTrials)} / {formatNumber(p.totalTrials)} ({formatPercent(share, 0)})</span></div>
+        <div className="row spread"><strong>{phase}</strong><span className="num">{formatNumber(p.completedTrials)} / {formatNumber(p.totalTrials)} ({formatPercent(share, 0)})</span></div>
         <div className="meter meter-big" role="progressbar" aria-label={t('run.progress')} aria-valuemin={0} aria-valuemax={Math.max(1, p.totalTrials)} aria-valuenow={p.completedTrials}><span style={{ width: `${share * 100}%` }} /></div>
         {p.message && <p className="muted small" dir="auto">{p.message}</p>}
       </section>
@@ -63,16 +72,16 @@ export function Live({ run }: { run: Run }) {
         <Tile label={t('live.waiting')} value={formatNumber(waiting)} />
         <Tile label={label('field', 'errorCount')} value={formatNumber(p.errors)} to={`/runs/${run.id}/cases?t.status=error`} />
         <Tile label={label('field', 'retries')} value={formatNumber(p.retries)} />
-        <Tile label={label('field', 'requests')} value={formatCompact(p.requests)} to={`/runs/${run.id}/requests`} />
+        <Tile label={label('field', 'requests')} value={p.requests === 0 && p.outputTokens > 0 ? '-' : formatCompact(p.requests)} note={p.requests === 0 && p.outputTokens > 0 ? t('missing.notRecorded') : undefined} to={`/runs/${run.id}/requests`} />
         <Tile label={t('newRun.tokens')} value={formatCompact(p.inputTokens + p.outputTokens)} />
-        <Tile label={t('live.rate')} value={p.elapsedMs > 0 ? formatRate(p.outputTokens / (p.elapsedMs / 1000)) : '-'} />
+        <Tile label={t('live.rate')} value={rate === null ? '-' : formatRate(rate)} />
         <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(p.estimatedCostUsd)} />
         <Tile label={t('live.elapsed')} value={formatDuration(p.elapsedMs)} />
       </div>
       <div className="grid-2">
         <section className="panel">
           <h2>{t('live.phases')}</h2>
-          {phases.error && !phases.data ? <ErrorState error={phases.error} onRetry={phases.reload} /> : !phases.data ? <Loading /> : phases.data.objects.length === 0 ? <Empty title={t('live.noPhases')} /> : (
+          {phases.error && !phases.data ? <ErrorState error={phases.error} onRetry={phases.reload} /> : !phases.data ? <Loading /> : phases.data.objects.length === 0 ? <Empty title={active ? t('live.noPhases') : t('run.noneOfKind', { title: t('live.phases') })} /> : (
             <ul className="run-list">{phases.data.objects.map((x) => <li key={x.id}><span><strong>{label('phase', x.name)}</strong> <span className="muted small">{formatNumber(x.completedCount)} / {formatNumber(x.itemCount)}{x.limitReached && <>, {t('live.limit', { limit: x.limitReached })}</>}</span></span><span className="num small">{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
           )}
         </section>

@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import type { Action } from '../../components/ActionMenu.tsx';
 import { columnsFor } from '../../components/columns.tsx';
-import DataTable, { type Column, type Filter } from '../../components/DataTable.tsx';
+import DataTable, { type Column, type DataTableProps, type Filter } from '../../components/DataTable.tsx';
 import RecordInspector from '../../components/RecordInspector.tsx';
 import type { RecordKind } from '../../api/records.ts';
 import type { RunLists } from '../../api/waffle.ts';
@@ -10,9 +10,9 @@ import { useLive } from '../../hooks/useLive.ts';
 import { useText } from '../../i18n/useText.ts';
 
 /** A list of a run's records. Rows open the inspector with every field, unless the page gives its own action. */
-export default function RunTable<K extends keyof RunLists>({ runId, kind, record, specs, columns, filters, title, sort, name, onOpen, actions, prefix, tools, extra }: {
+export default function RunTable<K extends keyof RunLists>({ runId, kind, record, specs, columns, filters, title, sort, name, onOpen, actions, prefix, tools, extra, empty }: {
   runId: string; kind: K; record: RecordKind; specs?: readonly string[]; columns?: readonly Column<RunLists[K]>[]; filters?: readonly Filter[]; title: string; sort?: string; name: (row: RunLists[K]) => string;
-  onOpen?: (row: RunLists[K]) => void; actions?: (row: RunLists[K]) => Action[]; prefix?: string; tools?: ReactNode; extra?: Readonly<Record<string, string | undefined>>;
+  onOpen?: (row: RunLists[K]) => void; actions?: (row: RunLists[K]) => Action[]; prefix?: string; tools?: ReactNode; extra?: Readonly<Record<string, string | undefined>>; empty?: DataTableProps<RunLists[K]>['empty'];
 }) {
   const { t } = useText();
   const { api } = useSession();
@@ -29,7 +29,7 @@ export default function RunTable<K extends keyof RunLists>({ runId, kind, record
         columns={columns ?? columnsFor<RunLists[K] & object>(...(specs ?? []))}
         onOpen={onOpen ?? setView}
         actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => setView(r) }, ...(actions?.(r) ?? [])]}
-        empty={{ title: t('run.noneOfKind', { title }), icon: 'table' }}
+        empty={empty ?? { title: t('run.noneOfKind', { title }), icon: 'table' }}
       />
       {view && <RecordInspector kind={record} record={view as object} title={name(view)} onClose={() => setView(null)} />}
     </>

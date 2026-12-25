@@ -6,7 +6,7 @@ import CodeViewer from '../components/CodeViewer.tsx';
 import Icon from '../components/Icon.tsx';
 import PageHeader from '../components/PageHeader.tsx';
 import { PayloadContent, usePayload } from '../components/PayloadView.tsx';
-import { RecordFields } from '../components/RecordInspector.tsx';
+import { RecordFields, missingReason } from '../components/RecordInspector.tsx';
 import { Empty, ErrorState, Loading, Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
 import Waterfall, { type Bar } from '../charts/Waterfall.tsx';
@@ -99,7 +99,7 @@ export default function TrialPage() {
       >
         <button type="button" className="btn" onClick={() => setExplain(path)}><Icon name="info" />{t('explain.title')}</button>
       </PageHeader>
-      {x.error && <Notice tone="danger"><strong>{label('errorClass', x.errorClass)}</strong> <span dir="auto" className="wrap-anywhere">{x.error}</span></Notice>}
+      {(x.error ?? x.errorClass) && <Notice tone="danger"><strong>{label('errorClass', x.errorClass)}</strong> <span dir="auto" className="wrap-anywhere">{x.error ?? missingReason(x as unknown as Record<string, unknown>, 'error')}</span></Notice>}
       {r.hidden > 0 && <Notice tone="warning">{t('common.moreNotShown', { count: r.hidden })}</Notice>}
       <div className="tiles">
         <Tile label={label('field', 'score')} value={x.status === 'graded' ? formatPercent(x.score) : '-'} note={x.status === 'graded' ? undefined : label('status', x.status)} />

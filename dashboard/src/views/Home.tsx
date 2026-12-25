@@ -118,7 +118,7 @@ function Health() {
         <>
           <dl className="facts">
             <div><dt>{t('shell.server')}</dt><dd><Badge status={data.ready.status} /></dd></div>
-            {Object.entries(data.ready.checks).map(([name, v]) => <div key={name}><dt>{label('health', name)}</dt><dd><Badge status={v === 'ok' ? 'ok' : 'error'} text={v === 'ok' ? undefined : label('error', v)} /></dd></div>)}
+            {Object.entries(data.ready.checks).filter(([name]) => name !== 'server').map(([name, v]) => <div key={name}><dt>{label('health', name)}</dt><dd><Badge status={v === 'ok' ? 'ok' : 'error'} text={v === 'ok' ? undefined : label('error', v)} /></dd></div>)}
             <div><dt>{t('home.runners')}</dt><dd><Link to="/runners?state=online">{formatNumber(data.runners)}</Link></dd></div>
             <div><dt>{label('field', 'queuedRuns')}</dt><dd>{formatNumber(data.info.queuedRuns)}</dd></div>
             {data.info.contentBytes > 0 && <div><dt>{label('field', 'contentBytes')}</dt><dd>{formatBytes(data.info.contentBytes)} / {formatBytes(data.info.contentLimitBytes)}</dd></div>}

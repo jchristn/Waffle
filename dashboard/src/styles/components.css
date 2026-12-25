@@ -113,6 +113,8 @@ table.data .btn-link { min-width: 130px; justify-content: flex-start; }
 .data td .clip { display: inline-block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .cell-check { width: 34px; padding-inline-end: 0 !important; }
 .cell-actions { width: 44px; text-align: end !important; }
+/* The row menu stays in reach while a wide table scrolls sideways. */
+.data td.cell-actions { position: sticky; inset-inline-end: 0; background: var(--surface); }
 .sort { display: inline-flex; gap: 5px; align-items: center; font: inherit; color: inherit; }
 .sort-mark { font-size: 0.6rem; }
 .sort-idle { opacity: 0.45; }

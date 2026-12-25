@@ -42,7 +42,7 @@ export default function RunPage() {
   const { actions, dialogs } = useRunActions(reload, () => void navigate('/runs'));
   if (error && !data) return error.status === 404 ? <Empty title={t('run.notFound')} icon="search" action={<Link className="btn" to="/runs">{t('nav.runs')}</Link>} /> : <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Loading />;
-  const run = fresh && fresh.id === data.id && fresh.updatedUtc >= data.updatedUtc ? fresh : data;
+  const run = fresh && fresh.id === data.id && Date.parse(fresh.updatedUtc) >= Date.parse(data.updatedUtc) ? fresh : data;
   const current = RUN_TABS.find((x) => x === tab);
   const direct = actions(run).filter((a) => ['pause', 'play', 'stop'].includes(a.icon ?? ''));
   return (

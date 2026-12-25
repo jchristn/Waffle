@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { JsonViewer } from './CodeViewer.tsx';
-import FieldValue, { fieldsOf, isMissing } from './FieldValue.tsx';
+import FieldValue, { fieldsOf, isMissing, isWithheld } from './FieldValue.tsx';
 import Icon from './Icon.tsx';
 import Modal from './Modal.tsx';
 import type { RecordKind } from '../api/records.ts';
@@ -15,7 +15,7 @@ export function missingReason(record: Readonly<Record<string, unknown>>, name: s
   const reasons = record.missing;
   const reason = reasons !== null && typeof reasons === 'object' ? (reasons as Record<string, unknown>)[name] : undefined;
   if (typeof reason === 'string' && reason !== '') return i18next.exists(`missing.${reason}`) ? i18next.t(`missing.${reason}`) : reason;
-  if (record.contentWithheld === true && /^(error|evidence|expected|observed|.*Preview|.*PayloadId|arguments|environmentNames)$/.test(name)) return i18next.t('missing.withheld');
+  if (isWithheld(record, name)) return i18next.t('missing.withheld');
   return i18next.t('missing.notRecorded');
 }
 

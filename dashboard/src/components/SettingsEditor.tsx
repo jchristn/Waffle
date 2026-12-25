@@ -116,10 +116,16 @@ function SettingInput({ info, value, resolved, readOnly, onChange, onProblem, cl
   );
 }
 
-/** Where a value came from. The server sends words such as `default`, `profile` or `dimension safety`. */
+/** The server sends words such as `default` or `dimension safety`, or a whole line such as `trials = 5 (run)`. */
+export function originOf(origin: string): string {
+  return / = .*\(([^()]*)\)$/s.exec(origin)?.[1] ?? origin;
+}
+
+/** Where a value came from, in the reader's language. */
 export function originText(origin: string, t: (key: string, params?: Record<string, string>) => string): string {
-  const [kind = '', ...rest] = origin.split(' ');
-  const known = ['default', 'profile', 'run', 'step', 'explicit', 'dimension', 'subDimension', 'template', 'probe', 'pack', 'task'];
-  if (!known.includes(kind)) return origin;
+  const [kind = '', ...rest] = originOf(origin).replace(/^request$/, 'explicit').split(' ');
+  const known = ['default', 'report', 'profile', 'run', 'step', 'explicit', 'dimension', 'subDimension', 'template', 'probe', 'pack', 'task'];
+  if (kind === 'server') return t('shell.server');
+  if (!known.includes(kind)) return originOf(origin);
   return rest.length > 0 ? `${t(`origin.${kind}`)}: ${rest.join(' ')}` : t(`origin.${kind}`);
 }

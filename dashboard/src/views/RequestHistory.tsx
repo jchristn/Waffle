@@ -53,7 +53,8 @@ export default function RequestHistory() {
     if (!(await confirm({ title: t('history.deleteTitle'), message, action: t('common.delete'), danger: true }))) return;
     try {
       if (one) await api.remove('request-history', one.id);
-      else { const r = await api.deleteHistory(filter); notify('success', t('history.deleted', { count: r.deletedCount, value: formatNumber(r.deletedCount) })); }
+      // The server refuses to delete without a filter, so everything means everything until now.
+      else { const r = await api.deleteHistory(Object.keys(filter).length > 0 ? filter : { createdBeforeUtc: new Date().toISOString() }); notify('success', t('history.deleted', { count: r.deletedCount, value: formatNumber(r.deletedCount) })); }
       refresh();
     } catch (e) { notifyError(e); }
   };

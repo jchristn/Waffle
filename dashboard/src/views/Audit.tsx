@@ -5,7 +5,7 @@ import PageHeader from '../components/PageHeader.tsx';
 import RecordInspector from '../components/RecordInspector.tsx';
 import type { AuditEvent } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
-import { useText } from '../i18n/useText.ts';
+import { eventText, useText } from '../i18n/useText.ts';
 
 export default function Audit() {
   const { t } = useText();
@@ -20,7 +20,7 @@ export default function Audit() {
         filters={[searchFilter(), textFilter('eventType'), choiceFilter('outcome', 'status', ['success', 'failure', 'denied']), textFilter('resourceType'), textFilter('resourceId'), ...timeFilters()]}
         empty={{ title: t('resource.none', { page: t('nav.audit') }), icon: 'shield' }}
       />
-      {view && <RecordInspector kind="AuditEvent" record={view} title={view.eventType} onClose={() => setView(null)} />}
+      {view && <RecordInspector kind="AuditEvent" record={view} title={eventText(view.eventType)} onClose={() => setView(null)} />}
     </>
   );
 }

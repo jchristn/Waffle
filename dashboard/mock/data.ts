@@ -11,6 +11,7 @@ export function random(seed: number): () => number {
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+const SETTINGS = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'settings.json'), 'utf8')) as (Record<string, unknown> & { name: string })[];
 const settingsText = fs.readFileSync(path.resolve(import.meta.dirname, '../src/i18n/locales/en.json'), 'utf8');
 const en = JSON.parse(settingsText) as Record<string, string>;
 const recordSource = fs.readFileSync(path.resolve(import.meta.dirname, 'contract.json'), 'utf8');
@@ -265,17 +266,11 @@ function seedSystem(s: Store): void {
     const p = paths[Math.floor(next() * paths.length)]!;
     s.add('RequestHistoryEntry', { tenantId: T, userId: 'usr_admin', principal: 'admin@waffle', sourceIp: '127.0.0.1', method: next() < 0.85 ? 'GET' : 'POST', path: p, url: `${p}?maxResults=25`, statusCode: status, durationMs: 2 + next() * 60, requestHeaders: { accept: 'application/json', authorization: '(removed)' }, responseHeaders: { 'content-type': 'application/json' }, responseBody: status === 200 ? '{"success":true,"objects":[]}' : '{"code":"notFound","message":"No such record."}', responseBodyBytes: 31, requestId: `r${i}`, traceId: `t${i}`, createdUtc: at });
   }
-  for (const [i, x] of [['loginSucceeded', 'success', 'user'], ['subjectCreated', 'success', 'subject'], ['settingsChanged', 'success', 'setting'], ['loginFailed', 'failure', 'user'], ['accessDenied', 'denied', 'tenant']].entries()) s.add('AuditEvent', { tenantId: T, eventType: x[0], outcome: x[1], principal: i === 3 ? 'nobody@waffle' : 'admin@waffle', userId: i === 3 ? null : 'usr_admin', method: 'POST', path: '/api/v1/subjects', resourceType: x[2], resourceId: 'sub_small', reason: i === 4 ? 'The role is too low.' : null, statusCode: [200, 201, 200, 401, 403][i], sourceIp: '127.0.0.1', requestId: `r${i}`, traceId: `t${i}`, createdUtc: iso(s.now - i * 5400000) });
+  for (const [i, x] of [['loginSucceeded', 'success', null], ['subjectCreated', 'success', 'subject'], ['settingsChanged', 'success', 'settings'], ['loginFailed', 'failure', null], ['accessDenied', 'denied', null]].entries()) s.add('AuditEvent', { tenantId: T, eventType: x[0], outcome: x[1], principal: i === 3 ? 'nobody@waffle' : 'admin@waffle', userId: i === 3 ? null : 'usr_admin', method: 'POST', path: '/api/v1/subjects', resourceType: x[2], resourceId: 'sub_small', reason: i === 4 ? 'The role is too low.' : null, statusCode: [200, 201, 200, 401, 403][i], sourceIp: '127.0.0.1', requestId: `r${i}`, traceId: `t${i}`, createdUtc: iso(s.now - i * 5400000) });
   s.add('Job', { tenantId: T, kind: 'export', state: 'completed', progressDone: 1, progressTotal: 1, attempts: 1, maxAttempts: 3, runId: 'run_1008', fileName: 'run_1008.json', createdByUserId: 'usr_admin', startedUtc: iso(s.now - DAY), completedUtc: iso(s.now - DAY + 900), createdUtc: iso(s.now - DAY) });
   s.add('Job', { tenantId: T, kind: 'import', state: 'failed', progressDone: 0, attempts: 3, maxAttempts: 3, fileName: 'old-report.json', errorCode: 'reportInvalid', errorMessage: 'The file is not a Waffle report.', createdByUserId: 'usr_admin', createdUtc: iso(s.now - 2 * DAY) });
-  const setting = (name: string, group: string, type: string, value: string | null, v: Record<string, unknown> = {}) => s.add('SettingInfo', { id: name, name, group, type, value, defaultValue: value, applies: 'live', environmentVariable: `WAFFLE_${name.replace(/\W/g, '_').toUpperCase()}`, ...v });
-  setting('retention.contentDays', 'retention', 'integer', '30', { description: 'Days captured content is kept.', minimum: 1, maximum: 3650 });
-  setting('retention.requestHistoryDays', 'retention', 'integer', '14', { description: 'Days request history is kept.', minimum: 1, maximum: 365 });
-  setting('server.maxActiveRuns', 'server', 'integer', '2', { description: 'Runs this server executes at the same time.', minimum: 0, maximum: 64, applies: 'restart' });
-  setting('server.host', 'server', 'text', '127.0.0.1', { description: 'Address the server listens on.', applies: 'restart', overridden: true });
-  setting('server.corsEnabled', 'server', 'boolean', 'false', { description: 'Whether other origins may call the API.' });
-  setting('logging.level', 'logging', 'text', 'info', { description: 'Least severity that is logged.', allowedValues: ['debug', 'info', 'warning', 'error'] });
-  setting('email.password', 'logging', 'text', null, { description: 'Password for the mail server.', secret: true, isSet: true });
+  // Names, limits and descriptions as the server gave them.
+  for (const x of SETTINGS) s.add('SettingInfo', { id: x.name, ...x });
 }
 
 /** Differences between two runs, in the form of the library's comparison report. */

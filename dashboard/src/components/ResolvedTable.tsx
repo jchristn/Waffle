@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ResolvedSetting } from '../api/types.ts';
 import { RUN_SETTINGS } from '../config/runSettings.ts';
 import { useText } from '../i18n/useText.ts';
-import { originText } from './SettingsEditor.tsx';
+import { originOf, originText } from './SettingsEditor.tsx';
 
 /** Settings with their final value and where each came from. */
 export default function ResolvedTable({ settings, title }: { settings: readonly (Pick<ResolvedSetting, 'step' | 'scope' | 'name' | 'value' | 'origin'> & Partial<ResolvedSetting>)[]; title: string }) {
@@ -12,7 +12,7 @@ export default function ResolvedTable({ settings, title }: { settings: readonly 
   const steps = [...new Set(settings.map((s) => s.step))];
   // The settings stored with a run have no unit, so it comes from the catalog.
   const known = (name: string) => RUN_SETTINGS.find((x) => x.name === name);
-  const rows = settings.filter((s) => (step === '' || s.step === step) && (!changed || s.origin !== 'default'));
+  const rows = settings.filter((s) => (step === '' || s.step === step) && (!changed || originOf(s.origin) !== 'default'));
   return (
     <section className="table-card" aria-label={title}>
       <div className="table-title">

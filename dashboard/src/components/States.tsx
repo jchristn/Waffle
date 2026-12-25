@@ -24,6 +24,8 @@ export function Empty({ title, children, action, icon = 'box' }: { title: string
 
 export function ErrorState({ error, onRetry }: { error: ApiError; onRetry?: () => void }) {
   const { t } = useText();
+  // Not a fault: the tenant decided this, and trying again cannot help.
+  if (error.code === 'contentForbidden') return <Notice>{errorText(error)}</Notice>;
   return (
     <div className="state state-error" role="alert">
       <Icon name="alert" size={26} />

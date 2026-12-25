@@ -42,6 +42,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
   const specs = useMemo(() => endpointFields([], true), []);
   const endpoint = useForm(specs);
   const [key, setKey] = useState('');
+  const [stored, setStored] = useState<string | null>(null);
 
   const close = () => { setDismissed(true); onClose(); };
   const move = (to: number) => { setAttempted(false); setError(null); setAt(to); };
@@ -61,10 +62,12 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
       const values = endpoint.submit();
       if (!values) return;
       void work(async () => {
-        const secret = key.trim() === '' ? null : await api.create('secrets', { name: t('wizard.secretName', { name: String(values.name) }), value: key.trim() });
-        const request = subjectRequest({ ...values, ...(secret ? { secretId: secret.id } : {}) });
-        setSubject(subject ? await api.update('subjects', subject.id, request) : await api.create('subjects', request));
+        // Kept when saving the endpoint fails, because a second try with the same name would be a conflict.
+        const secretId = key.trim() === '' ? stored : (await api.create('secrets', { name: t('wizard.secretName', { name: String(values.name) }), value: key.trim() })).id;
+        setStored(secretId);
         setKey('');
+        const request = subjectRequest({ ...values, ...(secretId ? { secretId } : {}) });
+        setSubject(subject ? await api.update('subjects', subject.id, request) : await api.create('subjects', request));
         setResult(null);
         move(at + 1);
       });

@@ -48,12 +48,11 @@ function shape(kind: string, row: Row, list: boolean): Row | Record<string, unkn
   return copy;
 }
 
-function withhold(kind: string, row: Record<string, unknown>, c: Call): Record<string, unknown> {
+function withhold(row: Record<string, unknown>, c: Call): Record<string, unknown> {
   if (canReadContent(c.user)) return row;
   if (!('contentWithheld' in row)) return row;
   const copy = { ...row, contentWithheld: true };
-  for (const k of ['evidence', 'expected', 'observed', 'argumentsPreview', 'resultPreview']) if (k in copy) (copy as Record<string, unknown>)[k] = null;
-  void kind;
+  for (const k of ['evidence', 'expected', 'observed', 'argumentsPreview', 'resultPreview', 'error']) if (k in copy) (copy as Record<string, unknown>)[k] = null;
   return copy;
 }
 const canReadContent = (user: Row) => user.role !== 'viewer' || store.find('Tenant', user.tenantId)?.allowViewerContent === true;
@@ -160,7 +159,7 @@ function plan(c: Call): Record<string, unknown> {
 }
 
 function resolved(changes: Record<string, unknown>, origin: string): Record<string, unknown>[] {
-  return RUN_SETTINGS.flatMap((s) => s.steps.map((step) => { const v = changes[s.name]; const set = v !== undefined && v !== null; return record('ResolvedSetting', { step, name: s.name, group: s.group, value: set ? String(v) : s.initial ?? null, origin: set ? origin : 'default', unit: s.unit ?? null, affectsResults: s.affectsResults ?? false }); })).map(({ id: _id, ...x }) => x);
+  return RUN_SETTINGS.flatMap((s) => s.steps.map((step) => { const v = changes[s.name]; const set = v !== undefined && v !== null; return record('ResolvedSetting', { step, name: s.name, group: s.group, value: set ? String(v) : s.initial ?? null, origin: `${s.name} = ${set ? String(v) : s.initial ?? 'not set'} (${set ? origin : 'default'})`, unit: s.unit ?? null, affectsResults: s.affectsResults ?? false }); })).map(({ id: _id, ...x }) => x);
 }
 
 function move(c: Call, from: string[], to: string): unknown {
@@ -231,7 +230,7 @@ function serverInfo(): Record<string, unknown> {
   const { id: _id, ...info } = record('ServerInfo', { product: 'Waffle', version: '0.2.0', commit: 'mock', runtime: '.NET 10.0', operatingSystem: 'Linux 6.8', instanceId, startedUtc: nowIso(), databaseType: 'sqlite', schemaVersion: 1, developmentKeys: true, serverExecutorAvailable: true, activeRuns: runs.filter((r) => r.state === 'running').length, queuedRuns: runs.filter((r) => r.state === 'queued' || r.state === 'waitingForRunner').length, contentBytes: 41200000, contentLimitBytes: 10737418240, maxPageSize: 1000 });
   return info;
 }
-const health = () => ({ status: 'ready', checks: { database: 'ok', storage: 'ok' } });
+const health = () => ({ status: 'ready', checks: { database: 'ok', server: 'ok' } });
 const settingsNow = () => { const settings = store.all('SettingInfo').map((s) => shape('SettingInfo', s, false)); return { settings, restartRequired: settings.some((s) => s.pendingRestart) }; };
 const job = (c: Call, v: Record<string, unknown>) => { const j = store.add('Job', { tenantId: c.tenant, state: 'completed', progressDone: 1, progressTotal: 1, attempts: 1, maxAttempts: 3, createdByUserId: c.user.id, startedUtc: nowIso(), completedUtc: nowIso(), createdUtc: nowIso(), updatedUtc: nowIso(), ...v }); setTimeout(() => emit('job.updated', c.tenant, null, shape('Job', j, false)), 200); return j; };
 
@@ -296,7 +295,7 @@ const HANDLERS: Record<string, Handler> = {
     const buckets = Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => { const l = rows.filter((r) => { const t = Date.parse(String(r.createdUtc)); return t >= from + i * step && t < from + (i + 1) * step; }); return { bucketStartUtc: new Date(from + i * step).toISOString(), bucketEndUtc: new Date(from + (i + 1) * step).toISOString(), successCount: good(l), failureCount: l.length - good(l), averageDurationMs: mean(l) }; });
     return { totalCount: rows.length, totalSuccess: good(rows), totalFailure: rows.length - good(rows), averageDurationMs: mean(rows), buckets };
   },
-  'DELETE /api/v1/request-history': (c) => { const gone = select(store.all('RequestHistoryEntry'), c); gone.forEach((r) => drop('RequestHistoryEntry', r.id)); return { deletedCount: gone.length }; },
+  'DELETE /api/v1/request-history': (c) => { if ([...c.query.keys()].every((k) => ['maxResults', 'skip', 'continuationToken', 'ordering', 'tenantId'].includes(k))) throw new Failure(400, 'validationFailed', 'Send at least one filter.', ['filter'], 'required'); const gone = select(store.all('RequestHistoryEntry'), c); gone.forEach((r) => drop('RequestHistoryEntry', r.id)); return { deletedCount: gone.length }; },
   'DELETE /api/v1/request-history/{id}': (c) => { drop('RequestHistoryEntry', own('RequestHistoryEntry', c.ids[0], c).id); return undefined; },
 };
 function record0(kind: string, v: Record<string, unknown>): Record<string, unknown> { const { id: _id, ...x } = record(kind, v); return x; }
@@ -311,9 +310,9 @@ function general(c: Call): unknown {
     const parent = /^\/api\/v1\/(runs|suites|packs|runners)\/\{id\}\//.exec(path);
     if (parent) { const owner = own({ runs: 'Run', suites: 'Suite', packs: 'Pack', runners: 'Runner' }[parent[1] as 'runs'], c.ids[0], c); const key = { runs: 'runId', suites: 'suiteId', packs: 'packId', runners: 'runnerId' }[parent[1] as 'runs']; rows = rows.filter((r) => r[key] === owner.id); }
     const result = page(select(rows, c), c);
-    return { ...result, objects: (result.objects as Row[]).map((r) => withhold(kind, shape(kind, r, true), c)) };
+    return { ...result, objects: (result.objects as Row[]).map((r) => withhold(shape(kind, r, true), c)) };
   }
-  if (method === 'GET' && c.route.response && contract.records[c.route.response]) return withhold(c.route.response, shape(c.route.response, own(c.route.response, c.ids.at(-1), c), false), c);
+  if (method === 'GET' && c.route.response && contract.records[c.route.response]) return withhold(shape(c.route.response, own(c.route.response, c.ids.at(-1), c), false), c);
   const named = NAMED[path.split('/')[3]!];
   if (!named) throw new Failure(501, 'internalError', `The mock does not play ${method} ${path}.`);
   let result: unknown;

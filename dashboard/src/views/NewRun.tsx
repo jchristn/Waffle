@@ -113,15 +113,17 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
   // The plan replaces a long form, so it starts at its top.
   useEffect(() => { document.getElementById('main')?.scrollTo?.(0, 0); }, []);
   const eligible = plan.executors.some((e) => e.eligible);
+  // A run for a runner that is known but not connected is accepted and waits. Without any candidate the server refuses it.
+  const waits = !eligible && plan.executors.some((e) => e.reason === 'offline');
   return (
     <>
       <PageHeader title={t('newRun.reviewTitle')} summary={<p>{t('newRun.reviewAbout')}</p>}>
         <button type="button" className="btn" onClick={onBack}>{t('newRun.change')}</button>
-        <button type="button" className="btn btn-primary" disabled={busy || (plan.trials === 0 && (request.packIds ?? []).length === 0)} onClick={onStart}><Icon name="play" />{t('newRun.start')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || (!eligible && !waits) || (plan.trials === 0 && (request.packIds ?? []).length === 0)} onClick={onStart}><Icon name="play" />{t('newRun.start')}</button>
       </PageHeader>
       {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
       {plan.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{w}</span></Notice>)}
-      {!eligible && <Notice tone="warning">{t('newRun.noExecutor')}</Notice>}
+      {!eligible && <Notice tone="warning">{t(waits ? 'newRun.waitsForRunner' : 'newRun.noExecutor')}</Notice>}
       <div className="tiles">
         <Tile label={label('field', 'subjectId')} value={subject} />
         <Tile label={t('newRun.cases')} value={formatNumber(plan.applicableCases)} note={plan.cases > plan.applicableCases ? t('newRun.notApplicable', { count: plan.cases - plan.applicableCases }) : undefined} />
@@ -135,7 +137,7 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
           <div className="table-title"><h2>{t('nav.quality')}</h2></div>
           <div className="table-scroll" tabIndex={0} role="region" aria-label={t('nav.quality')}><table className="data"><thead><tr><th>{label('field', 'dimension')}</th><th className="end">{label('field', 'cases')}</th><th className="end">{label('field', 'trials')}</th></tr></thead><tbody>{plan.dimensions.map((d) => <tr key={d.dimension}><td>{label('dimension', d.dimension)}</td><td className="end num">{formatNumber(d.applicableCases)}{d.cases > d.applicableCases && <span className="muted"> / {formatNumber(d.cases)}</span>}</td><td className="end num">{formatNumber(d.trials)}</td></tr>)}</tbody></table></div>
         </section>
-        <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : <span dir="auto">{e.reason}</span>}</span></li>)}</ul></section>
+        <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : label('executorReason', e.reason)}</span></li>)}</ul></section>
       </div>
       <ResolvedTable settings={plan.settings} title={t('newRun.resolved')} />
     </>

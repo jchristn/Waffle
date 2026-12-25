@@ -19,7 +19,7 @@ export default function Server() {
         <>
           {data.info.developmentKeys && <Notice tone="warning">{t('server.developmentKeys')}</Notice>}
           {data.info.contentWarning && <Notice tone="warning">{t('server.contentWarning')}</Notice>}
-          <section className="panel"><h2>{t('home.health')}</h2><dl className="facts"><div><dt>{t('shell.server')}</dt><dd><Badge status={data.ready.status} /></dd></div>{Object.entries(data.ready.checks).map(([k, v]) => <div key={k}><dt>{label('health', k)}</dt><dd><Badge status={v === 'ok' ? 'ok' : 'error'} text={v === 'ok' ? undefined : label('error', v)} /></dd></div>)}</dl></section>
+          <section className="panel"><h2>{t('home.health')}</h2><dl className="facts"><div><dt>{t('shell.server')}</dt><dd><Badge status={data.ready.status} /></dd></div>{Object.entries(data.ready.checks).filter(([name]) => name !== 'server').map(([k, v]) => <div key={k}><dt>{label('health', k)}</dt><dd><Badge status={v === 'ok' ? 'ok' : 'error'} text={v === 'ok' ? undefined : label('error', v)} /></dd></div>)}</dl></section>
           <section className="panel"><h2>{t('server.about')}</h2><dl className="facts">{fieldsOf('ServerInfo').map((f) => <div key={f.name}><dt>{label('field', f.name)}</dt><dd><FieldValue name={f.name} value={(data.info as unknown as Record<string, unknown>)[f.name]} /></dd></div>)}</dl></section>
         </>
       )}

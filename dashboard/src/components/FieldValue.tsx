@@ -5,7 +5,7 @@ import { CopyableId } from './CopyButton.tsx';
 import PayloadButton from './PayloadView.tsx';
 import { RECORDS, type RecordKind } from '../api/records.ts';
 import { formatBoolean, formatBytes, formatCurrency, formatDateTime, formatDuration, formatNumber, formatPercent, formatRate, formatTimestamp } from '../i18n/formatters.ts';
-import { labelFor } from '../i18n/useText.ts';
+import { eventText, labelFor } from '../i18n/useText.ts';
 
 export interface RecordField { name: string; type: string; nullable: boolean }
 
@@ -27,7 +27,7 @@ export function fieldsOf(kind: RecordKind): readonly RecordField[] {
 const RATIOS: ReadonlySet<string> = new Set(['score', 'low', 'high', 'overallScore', 'overallLow', 'overallHigh', 'trapScore', 'controlScore', 'trialAgreement', 'paraphraseSpread', 'agreement', 'tolerance']);
 const STATUSES: ReadonlySet<string> = new Set(['status', 'state', 'severity', 'outcome']);
 /** Wire values with translated names: field name to catalog group. */
-const GROUPS: Readonly<Record<string, string>> = { dimension: 'dimension', role: 'role', step: 'step', source: 'source', access: 'access', subjectAccess: 'access', kind: 'kind', purpose: 'purpose', tokensSource: 'tokensSource', operation: 'operation', sensitivity: 'sensitivity', executor: 'executor', telemetryLevel: 'choice', streamingMode: 'choice', auth: 'auth', provider: 'provider', eventType: 'eventType', retryDecision: 'retryDecision', errorClass: 'errorClass' };
+const GROUPS: Readonly<Record<string, string>> = { dimension: 'dimension', role: 'role', step: 'step', source: 'source', access: 'access', subjectAccess: 'access', kind: 'kind', purpose: 'purpose', tokensSource: 'tokensSource', operation: 'operation', sensitivity: 'sensitivity', executor: 'executor', telemetryLevel: 'choice', streamingMode: 'choice', auth: 'auth', provider: 'provider', retryDecision: 'retryDecision', errorClass: 'errorClass' };
 const LONG_TEXT: ReadonlySet<string> = new Set(['error', 'errorMessage', 'evidence', 'expected', 'observed', 'argumentsPreview', 'resultPreview', 'commandLine', 'requestBody', 'responseBody']);
 
 /** Text for a number, by what its name says it measures. */
@@ -45,6 +45,16 @@ export function isMissing(value: unknown): boolean {
   return value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0) || (typeof value === 'object' && Object.keys(value).length === 0);
 }
 
+/**
+ * Whether an empty field was left out because the caller may not read captured content. The server marks the whole record,
+ * so an error is only called hidden when the record says that there was one.
+ */
+export function isWithheld(record: Readonly<Record<string, unknown>>, name: string): boolean {
+  if (record.contentWithheld !== true || !isMissing(record[name])) return false;
+  if (name === 'error') return !isMissing(record.errorClass);
+  return /^(evidence|expected|observed|.*Preview|arguments|environmentNames)$/.test(name);
+}
+
 /** One value, formatted by its name and type. `compact` is for table cells. */
 export default function FieldValue({ name, value, compact = false }: { name: string; value: unknown; compact?: boolean }): ReactNode {
   if (isMissing(value)) return <span className="muted">-</span>;
@@ -55,6 +65,8 @@ export default function FieldValue({ name, value, compact = false }: { name: str
     if (name.endsWith('Utc')) return <time dateTime={value} title={formatTimestamp(value)} className="nowrap">{compact ? formatDateTime(value) : formatTimestamp(value)}</time>;
     if (name === 'confidence') return <Badge status={value} group="confidence" />;
     if (STATUSES.has(name)) return <Badge status={value} />;
+    if (name === 'eventType') return eventText(value);
+    if (name === 'resourceType') return labelFor('resourceType', value);
     const group = GROUPS[name];
     if (group) return compact ? labelFor(group, value) : <span>{labelFor(group, value)}</span>;
     if (name === 'id' || name.endsWith('Id') || /^(hash|configurationHash|hashBefore|hashAfter|packHash)$/.test(name)) return <CopyableId value={value} short={compact} />;

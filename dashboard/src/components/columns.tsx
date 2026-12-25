@@ -1,9 +1,9 @@
 import type { Column, Filter } from './DataTable.tsx';
-import FieldValue from './FieldValue.tsx';
+import FieldValue, { isWithheld } from './FieldValue.tsx';
 import type { Query } from '../api/query.ts';
 import type { Option } from './Form.tsx';
 import i18next from '../i18n/index.ts';
-import { labelFor } from '../i18n/useText.ts';
+import { eventText, labelFor } from '../i18n/useText.ts';
 
 const NUMERIC = /(Ms|Bytes|Usd|Count|Tokens|PerSecond|Score|Total|Passed)$|^(score|trials|requests|retries|kappa|statusCode|seed|taskCount)$/;
 
@@ -15,8 +15,9 @@ export function columnsFor<T extends object>(...specs: string[]): Column<T>[] {
       key: name, label: labelFor('field', name), sort, pinned: mark === '!', hidden: mark === '-', numeric: NUMERIC.test(name),
       help: i18next.exists(`fieldHelp.${name}`) ? i18next.t(`fieldHelp.${name}`) : undefined,
       render: (row: T) => {
+        if (isWithheld(row as Record<string, unknown>, name)) return <span className="muted" title={i18next.t('missing.withheld')}>{i18next.t('missing.withheldShort')}</span>;
         const value = (row as Record<string, unknown>)[name];
-        return mark === '!' && typeof value === 'string' ? value : <FieldValue name={name} value={value} compact />;
+        return mark === '!' && typeof value === 'string' ? (name === 'eventType' ? eventText(value) : value) : <FieldValue name={name} value={value} compact />;
       },
     };
   });
