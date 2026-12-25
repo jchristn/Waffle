@@ -1,5 +1,6 @@
 namespace Waffle.Cases
 {
+    using System;
     using System.Collections.Generic;
 
     /// <summary>
@@ -9,6 +10,7 @@ namespace Waffle.Cases
     {
         private string _Id = "";
         private List<string> _Keywords = new List<string>();
+        private List<SeededLocation>? _Locations = null;
 
         /// <summary>
         /// Item identifier, used in the check id.
@@ -26,6 +28,17 @@ namespace Waffle.Cases
         {
             get { return _Keywords; }
             set { _Keywords = value ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// Where the item sits, for checks with a review: a finding at any of these places is at the right one. Null
+        /// (default) when the place is not graded.
+        /// </summary>
+        /// <exception cref="ArgumentException">The list holds null.</exception>
+        public List<SeededLocation>? Locations
+        {
+            get { return _Locations; }
+            set { _Locations = value == null ? null : Guard.NoNulls(value); }
         }
     }
 }

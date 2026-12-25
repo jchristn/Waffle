@@ -1,5 +1,6 @@
 namespace Waffle.Graders
 {
+    using System.Text.Json.Serialization;
     using Waffle.Cases;
 
     /// <summary>
@@ -67,5 +68,12 @@ namespace Waffle.Graders
         /// calibration: false when the model answered UNKNOWN.
         /// </summary>
         public bool? Answered { get; set; }
+
+        /// <summary>
+        /// seededSet with a review: the counts and every match decision. Null, and left out of the JSON, for every other
+        /// result.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ReviewOutcome? Review { get; set; }
     }
 }

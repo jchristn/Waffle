@@ -131,6 +131,12 @@ namespace Waffle.Suites
                     errors.Add(sourceName + ": " + path + ": invalid JSON: " + DescribeJsonError(ex));
                     continue;
                 }
+                catch (Exception ex) when (ex is WaffleConfigurationException || ex is ArgumentException)
+                {
+                    // A property setter refused the value, for example a line number below 1.
+                    errors.Add(sourceName + ": " + path + ": invalid value: " + ex.Message);
+                    continue;
+                }
                 if (suite == null)
                 {
                     errors.Add(sourceName + ": " + path + ": empty suite file.");

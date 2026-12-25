@@ -143,6 +143,7 @@ namespace Waffle.Scoring
                     s.Metrics["flipRate"] = 1 - s.TrapScore.Value;
                 }
             }
+            ReviewMetrics.Add(s.Metrics, subAll);
             List<CalibrationItem> cal = scored.SelectMany(c => items[c.CaseId]).ToList();
             if (cal.Count > 0) s.Calibration = CalibrationMath.Compute(cal);
             s.Confidence = ConfidenceLabeler.Label(Inputs(subAll, scored, s.Low, s.High, input), settings);
