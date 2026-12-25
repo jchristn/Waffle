@@ -52,7 +52,7 @@ namespace Waffle.Workspaces
                 Task sampling = times == null ? Task.CompletedTask : sampler.RunAsync(process.Id, drain.Token);
                 Task pumps = Task.WhenAll(PumpAsync(process.StandardOutput, stdout, OutputStreamEnum.Output, times, drain.Token), PumpAsync(process.StandardError, stderr, OutputStreamEnum.Error, times, drain.Token));
                 WorkspaceCommandResult result = new WorkspaceCommandResult();
-                using (CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds)))
+                using (CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, ProcessRunner.MaxTimeoutSeconds))))
                 using (CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token))
                 {
                     try

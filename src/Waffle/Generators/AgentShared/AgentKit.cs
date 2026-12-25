@@ -84,7 +84,7 @@ namespace Waffle.Generators.AgentShared
         {
             ArgumentNullException.ThrowIfNull(name);
             ArgumentNullException.ThrowIfNull(argumentsJson);
-            return new ToolCallPlan { Step = step, Name = name, ArgumentsJson = argumentsJson };
+            return new ToolCallPlan { Step = Guard.AtLeastZero(step), Name = name, ArgumentsJson = argumentsJson };
         }
 
         /// <summary>
@@ -205,19 +205,20 @@ namespace Waffle.Generators.AgentShared
         /// Used to keep opening prompts unique, since the reference oracle finds a case by its opening prompt.
         /// </summary>
         /// <param name="ctx">Generator context.</param>
-        /// <param name="min">Minimum.</param>
+        /// <param name="min">Minimum. Any value is valid.</param>
         /// <param name="span">Values per variant, at least 1.</param>
         /// <returns>Number.</returns>
         public static int Unique(GeneratorContext ctx, int min, int span)
         {
             ArgumentNullException.ThrowIfNull(ctx);
-            return min + span * Math.Max(0, ctx.Variant) + ctx.Random.Next(Math.Max(1, span));
+            int width = Math.Max(1, span);
+            return min + width * Math.Max(0, ctx.Variant) + ctx.Random.Next(width);
         }
 
         /// <summary>
         /// Invariant integer text.
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Text.</returns>
         public static string N(int value)
         {
@@ -227,7 +228,7 @@ namespace Waffle.Generators.AgentShared
         /// <summary>
         /// Invariant long integer text.
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Text.</returns>
         public static string N(long value)
         {

@@ -36,6 +36,7 @@ namespace Waffle.Runner.Logging
         public void Write(RunnerLogLevelEnum level, string message)
         {
             ArgumentNullException.ThrowIfNull(message);
+            RunnerGuard.Defined(level, nameof(level));
             if (level < _Lowest) return;
             byte[] line = Encoding.UTF8.GetBytes(Format(DateTime.UtcNow, level, message));
             lock (_Lock)
@@ -56,12 +57,13 @@ namespace Waffle.Runner.Logging
         /// <summary>
         /// Make one line. Line breaks in the message become spaces, so a message cannot imitate another line.
         /// </summary>
-        /// <param name="atUtc">Time, in UTC.</param>
+        /// <param name="atUtc">Time, in UTC. Any value is valid.</param>
         /// <param name="level">Level.</param>
         /// <param name="message">Message, or null.</param>
         /// <returns>Line with its line break.</returns>
         public static string Format(DateTime atUtc, RunnerLogLevelEnum level, string? message)
         {
+            RunnerGuard.Defined(level, nameof(level));
             StringBuilder text = new StringBuilder(message ?? "");
             for (int i = 0; i < text.Length; i++) if (Char.IsControl(text[i])) text[i] = ' ';
             return atUtc.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture) + " " + level.ToString().ToUpperInvariant().PadRight(7) + " " + text + "\n";

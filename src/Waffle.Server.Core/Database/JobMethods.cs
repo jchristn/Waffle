@@ -17,6 +17,7 @@ namespace Waffle.Server.Core.Database
 
         public Task<Job?> ClaimAsync(string owner, DateTime leaseUntilUtc, CancellationToken token = default)
         {
+            leaseUntilUtc = Require.Utc(leaseUntilUtc);
             Require.NotBlank(owner, nameof(owner));
             return Database.WriteAsync(async sql =>
             {
@@ -36,6 +37,7 @@ namespace Waffle.Server.Core.Database
 
         public Task<Job?> RenewAsync(Job job, string owner, DateTime leaseUntilUtc, CancellationToken token = default)
         {
+            leaseUntilUtc = Require.Utc(leaseUntilUtc);
             Require.NotNull(job, nameof(job));
             Require.NotBlank(owner, nameof(owner));
             return Database.WriteAsync(async sql =>
@@ -98,6 +100,7 @@ namespace Waffle.Server.Core.Database
         /// <inheritdoc />
         public Task<long> DeleteEndedAsync(DateTime utc, CancellationToken token = default)
         {
+            utc = Require.Utc(utc);
             return Database.WriteAsync(async sql =>
             {
                 object?[] values = new object?[] { JobStateEnum.Completed, JobStateEnum.Failed, JobStateEnum.Cancelled, utc };

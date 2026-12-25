@@ -113,8 +113,8 @@ namespace Waffle.Subjects.Harness
                         if (tokens.ValueKind != JsonValueKind.Object) continue;
                         long prompt = ApiJson.GetLong(tokens, "prompt");
                         if (prompt == 0) prompt = ApiJson.GetLong(tokens, "input");
-                        input += prompt;
-                        output += ApiJson.GetLong(tokens, "candidates") + ApiJson.GetLong(tokens, "thoughts");
+                        input = Guard.Add(input, Guard.AtLeastZero(prompt));
+                        foreach (string count in new string[] { "candidates", "thoughts" }) output = Guard.Add(output, Guard.AtLeastZero(ApiJson.GetLong(tokens, count)));
                     }
                     if (input > 0 || output > 0) ret.Usage = new TokenUsage { InputTokens = input, OutputTokens = output };
                     ret.ServedModel = ret.ServedModel ?? main ?? first;

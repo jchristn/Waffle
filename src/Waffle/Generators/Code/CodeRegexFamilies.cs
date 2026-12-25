@@ -49,11 +49,12 @@ namespace Waffle.Generators.Code
         /// A seeded specification of one family.
         /// </summary>
         /// <param name="r">Seeded random.</param>
-        /// <param name="family">Family index, 0 to Count - 1.</param>
+        /// <param name="family">Family index, 0 to Count - 1. Clamped.</param>
         /// <returns>Specification.</returns>
         public static RegexSpec Build(SeededRandom r, int family)
         {
             ArgumentNullException.ThrowIfNull(r);
+            family = Math.Clamp(family, 0, Count - 1);
             switch (family)
             {
                 case 0: return OrderId(r);

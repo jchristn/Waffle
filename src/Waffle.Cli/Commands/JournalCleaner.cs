@@ -58,7 +58,7 @@ namespace Waffle.Cli.Commands
         /// Delete a journal if it is still one that may be deleted and is old enough. Everything is checked again.
         /// </summary>
         /// <param name="path">File. Not blank.</param>
-        /// <param name="writtenBeforeUtc">The file must have been written before this time, in UTC.</param>
+        /// <param name="writtenBeforeUtc">The file must have been written before this time, in UTC. Any value is valid.</param>
         /// <returns>Null when it was deleted, otherwise why it stays.</returns>
         /// <exception cref="ArgumentException">path is blank.</exception>
         public static string? Delete(string path, DateTime writtenBeforeUtc)

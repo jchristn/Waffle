@@ -89,7 +89,7 @@ namespace Waffle.Telemetry
                     // A host's own agent does not tell what the harness subject measures.
                     if (r.Adapter == null) AttemptMath.Explain(r, TelemetryMissingEnum.NotMeasuredBySubject, "adapter");
                     if (r.ProcessStartedUtc == null) AttemptMath.Explain(r, TelemetryMissingEnum.NotMeasuredBySubject, "processStartedUtc", "processStartMs", "firstEventMs");
-                    if (r.TotalTokens == null) r.TotalTokens = r.InputTokens + r.OutputTokens;
+                    if (r.TotalTokens == null) r.TotalTokens = Guard.Add(r.InputTokens, r.OutputTokens);
                     break;
                 case JudgeVoteTelemetry r:
                     if (t.JudgeRequests > 0) r.Attempts ??= t.JudgeRequests;
@@ -113,7 +113,7 @@ namespace Waffle.Telemetry
             r.CachedInputTokens ??= t.CachedInput;
             r.CacheWriteTokens ??= t.CacheWrite;
             r.ReasoningTokens ??= t.Reasoning;
-            r.TotalTokens ??= r.InputTokens + r.OutputTokens;
+            r.TotalTokens ??= Guard.Add(r.InputTokens, r.OutputTokens);
             r.InputPricePerMillion ??= t.InputPrice;
             r.OutputPricePerMillion ??= t.OutputPrice;
             r.CostUsd ??= t.Cost;

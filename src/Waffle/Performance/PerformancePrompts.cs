@@ -22,7 +22,7 @@ namespace Waffle.Performance
         /// <summary>
         /// A prompt that begins with its own prefix, so no prompt cache can serve any part of it.
         /// </summary>
-        /// <param name="seed">Run seed.</param>
+        /// <param name="seed">Run seed. Any value is valid.</param>
         /// <param name="key">What the prompt is for. Every different key gives a different prefix. Not blank.</param>
         /// <param name="inputTokens">Approximate size at four characters per token, 1 to 2000000. The fixed text needs
         /// about 80 tokens, so smaller sizes give a prompt of about that size.</param>
@@ -41,7 +41,7 @@ namespace Waffle.Performance
         /// A prompt that shares everything but its last line with other prompts of the same workload, so a prompt cache can
         /// serve nearly all of it.
         /// </summary>
-        /// <param name="seed">Run seed.</param>
+        /// <param name="seed">Run seed. Any value is valid.</param>
         /// <param name="workload">Workload; prompts of the same workload share their beginning. Not blank.</param>
         /// <param name="key">What the prompt is for. Every different key gives a different last line. Not blank.</param>
         /// <param name="inputTokens">Approximate size at four characters per token, 1 to 2000000.</param>

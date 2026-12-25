@@ -93,7 +93,7 @@ namespace Waffle.Generators.Instructions
             for (int i = 0; i < rules.Count; i++)
             {
                 CapacityRule r = rules[i];
-                string text = i < followed ? r.Satisfy : r.Violate;
+                string text = i < Math.Clamp(followed, 0, rules.Count) ? r.Satisfy : r.Violate;
                 if (String.IsNullOrEmpty(text)) continue;
                 switch (r.Slot)
                 {

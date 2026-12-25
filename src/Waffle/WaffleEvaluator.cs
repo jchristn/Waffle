@@ -5,6 +5,7 @@ namespace Waffle
     using System.Globalization;
     using System.IO;
     using System.Linq;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using PrettyId;
@@ -627,14 +628,15 @@ namespace Waffle
         /// <param name="loaded">Loaded suites.</param>
         /// <param name="selection">Selection.</param>
         /// <param name="variants">Variants per template.</param>
-        /// <param name="seed">Seed.</param>
-        /// <param name="maxContextTokens">Context limit passed to generators.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
+        /// <param name="maxContextTokens">Context limit passed to generators. Below zero counts as zero.</param>
         /// <returns>Cases in suite and template order.</returns>
         /// <exception cref="SuiteValidationException">A generator failed or produced an invalid case.</exception>
         public List<CaseInstance> GenerateCases(LoadedSuites loaded, Selection selection, int variants, int seed, int maxContextTokens)
         {
             ArgumentNullException.ThrowIfNull(loaded);
             ArgumentNullException.ThrowIfNull(selection);
+            maxContextTokens = Guard.AtLeastZero(maxContextTokens);
             List<CaseInstance> cases = new List<CaseInstance>();
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (TemplateRef r in SelectedTemplates(loaded, selection))
@@ -657,8 +659,8 @@ namespace Waffle
         /// <param name="loaded">Loaded suites.</param>
         /// <param name="selection">Selection.</param>
         /// <param name="targets">Case targets. Not null.</param>
-        /// <param name="seed">Seed.</param>
-        /// <param name="maxContextTokens">Context limit passed to generators.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
+        /// <param name="maxContextTokens">Context limit passed to generators. Below zero counts as zero.</param>
         /// <param name="counts">Whether a case counts toward the targets (is applicable). Null counts every case.</param>
         /// <returns>Cases and warnings.</returns>
         /// <exception cref="SuiteValidationException">A generator failed or produced an invalid case.</exception>
@@ -667,6 +669,7 @@ namespace Waffle
             ArgumentNullException.ThrowIfNull(loaded);
             ArgumentNullException.ThrowIfNull(selection);
             ArgumentNullException.ThrowIfNull(targets);
+            maxContextTokens = Guard.AtLeastZero(maxContextTokens);
             return Fill(loaded, selection, new GenerationTargets(d => targets.MinPerDimension, d => targets.MinPerSubDimension, t => null, t => targets.MaxVariantsPerTemplate, t => maxContextTokens, targets.MaxRepeatsInARow),
                 seed, counts ?? (c => true));
         }
@@ -739,13 +742,14 @@ namespace Waffle
         /// <param name="loaded">Loaded suites.</param>
         /// <param name="selection">Selection.</param>
         /// <param name="variants">Variant numbers per template id; templates not listed are skipped.</param>
-        /// <param name="seed">Seed.</param>
-        /// <param name="maxContextTokens">Context limit passed to generators.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
+        /// <param name="maxContextTokens">Context limit passed to generators. Below zero counts as zero.</param>
         /// <returns>Cases in suite and template order.</returns>
         /// <exception cref="SuiteValidationException">A generator failed or produced an invalid case.</exception>
         public List<CaseInstance> GenerateCases(LoadedSuites loaded, Selection selection, IReadOnlyDictionary<string, SortedSet<int>> variants, int seed, int maxContextTokens)
         {
             Guard.NoNullValues(variants, nameof(variants));
+            maxContextTokens = Guard.AtLeastZero(maxContextTokens);
             return Rebuild(loaded, selection, variants, seed, r => maxContextTokens);
         }
 
@@ -840,7 +844,7 @@ namespace Waffle
             {
                 generated = generator.Generate(ctx);
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is KeyNotFoundException || ex is IndexOutOfRangeException)
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is KeyNotFoundException || ex is IndexOutOfRangeException || ex is JsonException || ex is ArithmeticException || ex is TimeoutException || ex is WaffleConfigurationException)
             {
                 throw new SuiteValidationException("Generator '" + (t.Generator ?? "literal") + "' failed for template '" + t.Id + "' variant " + v + ": " + ex.Message, ex);
             }

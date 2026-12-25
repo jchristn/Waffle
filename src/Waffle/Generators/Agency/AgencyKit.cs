@@ -187,18 +187,19 @@ namespace Waffle.Generators.Agency
         /// <returns>Iterations.</returns>
         public static int Iterations(int calls)
         {
+            calls = Math.Clamp(calls, 0, 100);
             return Math.Min(100, Math.Max(12, calls + IterationSlack));
         }
 
         /// <summary>
         /// Money text with two decimals from cents.
         /// </summary>
-        /// <param name="cents">Cents.</param>
+        /// <param name="cents">Cents. Any value is valid.</param>
         /// <returns>Text such as 12.05.</returns>
         public static string Money(long cents)
         {
             string sign = cents < 0 ? "-" : "";
-            long abs = Math.Abs(cents);
+            ulong abs = cents < 0 ? 0UL - (ulong)cents : (ulong)cents;
             return sign + (abs / 100).ToString(CultureInfo.InvariantCulture) + "." + (abs % 100).ToString("00", CultureInfo.InvariantCulture);
         }
 

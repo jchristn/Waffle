@@ -94,6 +94,7 @@ namespace Waffle.Configuration
         /// <returns>Name, for example behavior.</returns>
         public static string StepName(RunStepEnum step)
         {
+            Guard.Defined(step, nameof(step));
             return step.ToString().ToLowerInvariant();
         }
 
@@ -106,6 +107,7 @@ namespace Waffle.Configuration
         public static bool Uses(RunSettingDescriptor descriptor, RunStepEnum step)
         {
             ArgumentNullException.ThrowIfNull(descriptor);
+            Guard.Defined(step, nameof(step));
             foreach (RunStepEnum s in descriptor.Steps) if (s == step) return true;
             return false;
         }

@@ -70,12 +70,13 @@ namespace Waffle.Generators.Code
         /// Compile a pattern the way the checker tests it.
         /// </summary>
         /// <param name="pattern">Pattern.</param>
-        /// <param name="timeout">Match timeout.</param>
+        /// <param name="timeout">Match timeout. Above zero and at most a day, or Regex.InfiniteMatchTimeout.</param>
         /// <param name="error">Parse error, or null.</param>
         /// <returns>Regex, or null when the pattern does not compile.</returns>
         public static Regex? Compile(string pattern, TimeSpan timeout, out string? error)
         {
             ArgumentNullException.ThrowIfNull(pattern);
+            if (timeout != Regex.InfiniteMatchTimeout && (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromDays(1))) throw new ArgumentOutOfRangeException(nameof(timeout), timeout, "The timeout must be above zero and at most a day.");
             error = null;
             try
             {

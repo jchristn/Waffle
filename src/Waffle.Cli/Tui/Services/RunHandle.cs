@@ -12,6 +12,8 @@ namespace Waffle.Cli.Tui.Services
     /// </summary>
     public class RunHandle
     {
+        private RunStateEnum _State = RunStateEnum.Queued;
+
         /// <summary>
         /// Most failures kept for display. The count keeps going.
         /// </summary>
@@ -40,7 +42,11 @@ namespace Waffle.Cli.Tui.Services
         /// <summary>
         /// State.
         /// </summary>
-        public RunStateEnum State { get; internal set; } = RunStateEnum.Queued;
+        public RunStateEnum State
+        {
+            get { return _State; }
+            internal set { _State = CliGuard.Defined(value); }
+        }
 
         /// <summary>
         /// When it was queued.
@@ -162,13 +168,13 @@ namespace Waffle.Cli.Tui.Services
         /// <summary>
         /// Time spent running, or since queued when not started.
         /// </summary>
-        /// <param name="nowUtc">Current time.</param>
+        /// <param name="nowUtc">Current time. Any value is valid.</param>
         /// <returns>Elapsed time.</returns>
         public TimeSpan Elapsed(DateTime nowUtc)
         {
             if (StartedUtc == null) return TimeSpan.Zero;
             DateTime end = FinishedUtc ?? nowUtc;
-            return end - StartedUtc.Value;
+            return CliGuard.AtLeastZero(end - StartedUtc.Value);
         }
 
         /// <summary>

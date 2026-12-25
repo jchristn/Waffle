@@ -51,6 +51,7 @@ namespace Waffle.Generators.Review
             ArgumentException.ThrowIfNullOrWhiteSpace(signature);
             ArgumentException.ThrowIfNullOrWhiteSpace(source);
             Guard.NoNulls(defects, nameof(defects));
+            Guard.Defined(language, nameof(language));
             if (defects.Length < 1) throw new ArgumentException("A snippet needs defects.", nameof(defects));
             Language = language;
             Path = path;

@@ -14,7 +14,7 @@ namespace Waffle.Hashing
         /// <summary>
         /// Instantiate with a seed.
         /// </summary>
-        /// <param name="seed">Seed.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
         public SeededRandom(ulong seed)
         {
             _State = seed;
@@ -23,7 +23,7 @@ namespace Waffle.Hashing
         /// <summary>
         /// Instantiate from a run seed and string parts (for example the template id and variant), hashed with FNV-1a.
         /// </summary>
-        /// <param name="seed">Run seed.</param>
+        /// <param name="seed">Run seed. Any value is valid.</param>
         /// <param name="parts">Parts that make the stream unique.</param>
         /// <returns>Generator.</returns>
         public static SeededRandom From(long seed, params string?[] parts)
@@ -67,6 +67,7 @@ namespace Waffle.Hashing
         public int Range(int minInclusive, int maxInclusive)
         {
             if (maxInclusive < minInclusive) throw new ArgumentOutOfRangeException(nameof(maxInclusive), "Upper bound must not be below the lower bound.");
+            if ((long)maxInclusive - minInclusive >= Int32.MaxValue) throw new ArgumentOutOfRangeException(nameof(maxInclusive), "The range must have fewer than " + Int32.MaxValue + " values.");
             return minInclusive + Next(maxInclusive - minInclusive + 1);
         }
 

@@ -33,6 +33,18 @@ namespace Waffle
             return value;
         }
 
+        internal static double Range(double value, double min, double max, [CallerMemberName] string name = "")
+        {
+            // Written so that NaN fails.
+            if (!(value >= min && value <= max)) throw OutOfRange(name, value, min, max);
+            return value;
+        }
+
+        internal static TimeSpan AtLeastZero(TimeSpan value)
+        {
+            return value < TimeSpan.Zero ? TimeSpan.Zero : value;
+        }
+
         internal static int? Range(int? value, int min, int max, [CallerMemberName] string name = "")
         {
             if (value != null && (value.Value < min || value.Value > max)) throw OutOfRange(name, value.Value, min, max);
@@ -101,6 +113,22 @@ namespace Waffle
         internal static decimal? AtLeastZero(decimal? value)
         {
             return value == null ? null : Math.Max(value.Value, 0m);
+        }
+
+        // Sums of counts from outside stop at the largest value and never become negative.
+        internal static long Add(long a, long b)
+        {
+            return a > 0 && b > Int64.MaxValue - a ? Int64.MaxValue : a < 0 && b < Int64.MinValue - a ? Int64.MinValue : a + b;
+        }
+
+        internal static long? Add(long? a, long? b)
+        {
+            return a == null || b == null ? null : Add(a.Value, b.Value);
+        }
+
+        internal static decimal Add(decimal a, decimal b)
+        {
+            return a > 0 && b > Decimal.MaxValue - a ? Decimal.MaxValue : a < 0 && b < Decimal.MinValue - a ? Decimal.MinValue : a + b;
         }
 
         internal static double Fraction(double value)

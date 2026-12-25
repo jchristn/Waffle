@@ -120,7 +120,7 @@ namespace Waffle.Generators.Text
         /// <summary>
         /// Invariant integer text.
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Text.</returns>
         public static string I(long value)
         {

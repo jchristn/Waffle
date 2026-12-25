@@ -38,13 +38,14 @@ namespace Waffle.Judging
         public static CalibrationLabelFile Parse(string json, string source)
         {
             ArgumentNullException.ThrowIfNull(source);
+            ArgumentNullException.ThrowIfNull(json);
             try
             {
                 CalibrationLabelFile? file = JsonSerializer.Deserialize(json, JudgingJsonContext.Default.CalibrationLabelFile);
                 if (file == null) throw new WaffleConfigurationException("Calibration label file '" + source + "' is empty.");
                 return file;
             }
-            catch (JsonException ex)
+            catch (Exception ex) when (ex is JsonException || ex is ArgumentException)
             {
                 throw new WaffleConfigurationException("Calibration label file '" + source + "' is not valid: " + ex.Message, ex);
             }

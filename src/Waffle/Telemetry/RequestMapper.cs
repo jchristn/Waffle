@@ -34,6 +34,7 @@ namespace Waffle.Telemetry
         public static RequestTelemetry From(SubjectRequest request, SubjectInfo info, RequestPurposeEnum purpose)
         {
             ArgumentNullException.ThrowIfNull(request);
+            Guard.Defined(purpose, nameof(purpose));
             RequestTelemetry r = Start(info, purpose);
             Sampling(r, request.Sampling);
             r.ToolDefinitions = request.Tools.Count;
@@ -162,7 +163,7 @@ namespace Waffle.Telemetry
         {
             ArgumentNullException.ThrowIfNull(attempt);
             attempt.RetryDecision = TelemetryRetryEnum.Retried;
-            attempt.RetryDelayMs = delay.TotalMilliseconds;
+            attempt.RetryDelayMs = Guard.AtLeastZero(delay).TotalMilliseconds;
         }
 
         /// <summary>
@@ -175,8 +176,8 @@ namespace Waffle.Telemetry
         public static void Estimated(TelemetryUsage record, long input, long output)
         {
             ArgumentNullException.ThrowIfNull(record);
-            record.InputTokens = input;
-            record.OutputTokens = output;
+            record.InputTokens = Guard.AtLeastZero(input);
+            record.OutputTokens = Guard.AtLeastZero(output);
             record.SetOrigin(TelemetryOriginEnum.Estimated, "inputTokens", "outputTokens");
         }
 
@@ -190,6 +191,7 @@ namespace Waffle.Telemetry
         public static void Usage(TelemetryUsage record, TokenUsage? usage, TelemetryMissingEnum missing)
         {
             ArgumentNullException.ThrowIfNull(record);
+            Guard.Defined(missing, nameof(missing));
             record.InputTokens = usage?.InputTokens;
             record.OutputTokens = usage?.OutputTokens;
             record.CachedInputTokens = usage?.CachedInputTokens;
@@ -279,7 +281,7 @@ namespace Waffle.Telemetry
         {
             ArgumentNullException.ThrowIfNull(call);
             ArgumentNullException.ThrowIfNull(result);
-            ToolCallTelemetry t = ToolCall(call.Id, call.Name, call.ArgumentsJson, result.Result, step, result.IsError, result.Malformed, result.ExitCode, durationMs);
+            ToolCallTelemetry t = ToolCall(call.Id, call.Name, call.ArgumentsJson, result.Result, Guard.AtLeastZero(step), result.IsError, result.Malformed, result.ExitCode, Guard.AtLeastZero(durationMs));
             t.ArgumentParseMs = result.ArgumentParseMs;
             return t;
         }

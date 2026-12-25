@@ -130,6 +130,7 @@ namespace Waffle.Server.Core.Services
         /// <exception cref="ServerException"><c>accessDenied</c>.</exception>
         public void Demand(RoleEnum role)
         {
+            Require.Defined(role, nameof(role));
             if (!Allows(role)) throw new ServerException(ErrorCodes.AccessDenied, "This needs the role " + ServerJson.EnumText(role) + ".").With("requiredRole", ServerJson.EnumText(role));
         }
 

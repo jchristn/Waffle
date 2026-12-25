@@ -54,6 +54,8 @@ namespace Waffle.Subjects
                 if (n < 1) break;
                 double now = Stopwatch.GetElapsedTime(_Started).TotalMilliseconds;
                 int before = all.Length;
+                // The rest of a very long output is read and dropped, so that the process never waits for a full pipe.
+                n = Math.Min(n, ProcessRunner.MaxOutputChars - before);
                 all.Append(buffer, 0, n);
                 for (int i = 0; i < n; i++)
                 {

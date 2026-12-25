@@ -4,6 +4,7 @@ namespace Waffle.Telemetry
     using System.Text;
     using System.Text.Encodings.Web;
     using System.Text.Json;
+    using Waffle.Exceptions;
 
     /// <summary>
     /// Reads and writes telemetry records as one line of JSON each. Thread safe (stateless).
@@ -49,7 +50,7 @@ namespace Waffle.Telemetry
             {
                 return JsonSerializer.Deserialize(json, Context.TelemetryRecord) ?? throw new JsonException("The record is null.");
             }
-            catch (Exception ex) when (ex is JsonException || ex is NotSupportedException || ex is ArgumentException)
+            catch (Exception ex) when (ex is JsonException || ex is NotSupportedException || ex is ArgumentException || ex is WaffleConfigurationException)
             {
                 string? kind = KindOf(json);
                 if (kind != null && !Enum.TryParse<TelemetryRecordKindEnum>(kind, false, out _)) return null;

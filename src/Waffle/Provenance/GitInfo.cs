@@ -2,6 +2,8 @@ namespace Waffle.Provenance
 {
     using System;
     using System.Diagnostics;
+    using System.Threading;
+    using System.Threading.Tasks;
 
     /// <summary>
     /// Git commit and dirty state of a folder, read with the git executable. Thread safe (stateless).
@@ -22,11 +24,12 @@ namespace Waffle.Provenance
         /// Read the git state of a folder.
         /// </summary>
         /// <param name="directory">Folder.</param>
-        /// <param name="timeoutMs">Timeout per git call in milliseconds. Default 5000.</param>
+        /// <param name="timeoutMs">Timeout per git call in milliseconds. Default 5000. Below zero waits as long as it takes.</param>
         /// <returns>Git info; Commit is null when unavailable.</returns>
         public static GitInfo Capture(string directory, int timeoutMs = 5000)
         {
             ArgumentNullException.ThrowIfNull(directory);
+            if (timeoutMs < 0) timeoutMs = Timeout.Infinite;
             GitInfo info = new GitInfo();
             string? commit = Run(directory, timeoutMs, "rev-parse", "--short", "HEAD");
             if (String.IsNullOrWhiteSpace(commit)) return info;
@@ -61,14 +64,16 @@ namespace Waffle.Provenance
                 using (Process? p = Process.Start(psi))
                 {
                     if (p == null) return null;
-                    string output = p.StandardOutput.ReadToEnd();
-                    p.StandardError.ReadToEnd();
+                    // Read both at once and wait with the limit, so that neither a full pipe nor a git that hangs blocks this.
+                    Task<string> output = p.StandardOutput.ReadToEndAsync();
+                    Task<string> error = p.StandardError.ReadToEndAsync();
                     if (!p.WaitForExit(timeoutMs))
                     {
                         try { p.Kill(true); } catch (InvalidOperationException) { }
                         return null;
                     }
-                    return p.ExitCode == 0 ? output : null;
+                    Task.WaitAll(output, error);
+                    return p.ExitCode == 0 ? output.Result : null;
                 }
             }
             catch (System.ComponentModel.Win32Exception)

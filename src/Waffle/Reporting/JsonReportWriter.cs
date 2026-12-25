@@ -59,6 +59,11 @@ namespace Waffle.Reporting
             {
                 throw new ReportFormatException("The report is not valid JSON for schema waffle-report-1.1: " + ex.Message, ex);
             }
+            catch (Exception ex) when (ex is ArgumentException || ex is WaffleConfigurationException)
+            {
+                // A property setter refused the value.
+                throw new ReportFormatException("The report holds an invalid value: " + ex.Message, ex);
+            }
             if (report == null) throw new ReportFormatException("The report is null.");
             if (String.IsNullOrEmpty(report.SchemaVersion) || !report.SchemaVersion.StartsWith("1.", StringComparison.Ordinal))
                 throw new ReportFormatException("Unsupported report schema version '" + report.SchemaVersion + "'; expected 1.x.");

@@ -189,7 +189,7 @@ namespace Waffle.Server.Core
         /// <summary>
         /// Convert a time to UTC and cut it to microseconds. A time without a zone is taken as UTC.
         /// </summary>
-        /// <param name="value">Time.</param>
+        /// <param name="value">Time. Any value is valid.</param>
         /// <returns>UTC time.</returns>
         public static DateTime Utc(DateTime value)
         {
@@ -197,7 +197,11 @@ namespace Waffle.Server.Core
             return new DateTime(utc.Ticks - utc.Ticks % _TicksPerMicrosecond, DateTimeKind.Utc);
         }
 
-        /// <inheritdoc cref="Utc(DateTime)" />
+        /// <summary>
+        /// A time in UTC, to the microsecond, or null. Any value is valid.
+        /// </summary>
+        /// <param name="value">Time, or null.</param>
+        /// <returns>The time.</returns>
         public static DateTime? Utc(DateTime? value)
         {
             return value == null ? null : Utc(value.Value);

@@ -15,7 +15,7 @@ namespace Test.Shared.Core
     {
         private const string _Suite = "SourceGuards";
         private static readonly string[] _Libraries = new string[] { "Waffle", "Waffle.Runner", "Waffle.Server.Core", "Waffle.Server" };
-        private static readonly string[] _Numbers = new string[] { "int", "long", "double", "decimal", "float", "short", "byte", "TimeSpan" };
+        private static readonly string[] _Numbers = new string[] { "int", "long", "double", "decimal", "float", "short", "byte", "uint", "ulong", "ushort", "TimeSpan" };
 
         /// <summary>
         /// The suite.
@@ -83,18 +83,21 @@ namespace Test.Shared.Core
                     foreach (string s in new string[] { "string? A { get; set; }", "bool A { get; set; }", "int A { get; }", "int A { get; private set; }", "string? A\n        {\n            set { _A = value; }\n        }", "int A\n        {\n            set { _A = Guard.AtLeastZero(value); }\n        }" })
                         if (UnguardedProperties(("        public " + s).Split('\n')).Count != 0) throw new InvalidOperationException("The search finds: " + s);
                     List<string> found = _Libraries.Append("Waffle.Cli").SelectMany(l => UnguardedProperties(Path.Combine(root!, "src", l)).Select(f => l + "/" + f)).OrderBy(f => f, StringComparer.Ordinal).ToList();
-                    if (found.Count > 0) throw new InvalidOperationException("Use a backing field with a null, range or clamp check (Guard): " + String.Join(", ", found.Take(20)));
+                    if (found.Count > 0) throw new InvalidOperationException("Use a backing field with a null, range or clamp check (Guard): " + String.Join(", ", found.Take(200)));
                     return Task.CompletedTask;
                 }, null, skip),
-                new TestCaseDescriptor(_Suite, "GuardedNumbers", "Every number that a public method of the server and the tool takes is checked, or may be anything", ct =>
+                new TestCaseDescriptor(_Suite, "GuardedNumbers", "Every number, time and enum that a public method takes is checked, or may be anything", ct =>
                 {
                     // Null is checked by calling the methods, see NullSweep. The limits of a number are only in the code.
-                    foreach (string s in new string[] { "void M(int a)\n        {\n            _A = a;\n        }", "M(string b,\n            double? a) : base(b)\n        {\n        }" })
+                    const string free = "/// <param name=\"b\">Number. Any value is valid.</param>\n        public ";
+                    foreach (string s in new string[] { "void M(int a)\n        {\n            _A = a;\n        }", "M(string b,\n            double? a) : base(b)\n        {\n        }", "void M(int a)\n        {\n            _A = Guard.Add(a, 1);\n        }", "void M(DateTime a)\n        {\n            _A = a;\n        }", "void M(KindEnum a)\n        {\n            if (a == KindEnum.B) return;\n        }", "void M(int a, int b)\n        {\n            if (b < 0) return;\n        }" })
                         if (UnguardedNumbers(("        public " + s).Split('\n')).Count != 1) throw new InvalidOperationException("The search does not find: " + s);
-                    foreach (string s in new string[] { "void M(int a)\n        {\n            if (a < 0) return;\n        }", "void M(int a)\n        {\n            Require.Range(a, 1, 2);\n        }", "void M(int a)\n        {\n            M(a, 1);\n        }", "M(int a) : this(a, 1)\n        {\n        }", "void M(out int a)\n        {\n        }" })
+                    foreach (string s in new string[] { "void M(int a)\n        {\n            if (a < 0) return;\n        }", "void M(int a)\n        {\n            Require.Range(a, 1, 2);\n        }", "void M(int a)\n        {\n            M(a, 1);\n        }", "M(int a) : this(a, 1)\n        {\n        }", "void M(out int a)\n        {\n        }", "void M(KindEnum a)\n        {\n            Guard.Defined(a, nameof(a));\n        }", "void M(TimeSpan a)\n        {\n            throw new NotSupportedException();\n        }" })
                         if (UnguardedNumbers(("        public " + s).Split('\n')).Count != 0) throw new InvalidOperationException("The search finds: " + s);
-                    List<string> found = new string[] { "Waffle.Server.Core", "Waffle.Server", "Waffle.Cli" }.SelectMany(l => Files(Path.Combine(root!, "src", l)).SelectMany(f => UnguardedNumbers(File.ReadAllLines(f)).Select(n => Path.GetFileName(f) + ":" + n))).ToList();
-                    if (found.Count > 0) throw new InvalidOperationException("Check the range, or say \"Any value is valid.\" in the documentation: " + String.Join(", ", found.Take(20)));
+                    // What the documentation says about one parameter does not free the others.
+                    if (UnguardedNumbers(("        " + free + "void M(int a, int b)\n        {\n            _A = a + b;\n        }").Split('\n')).Single() != "M(a)") throw new InvalidOperationException("The search does not tell parameters apart.");
+                    List<string> found = _Libraries.Append("Waffle.Cli").SelectMany(l => Files(Path.Combine(root!, "src", l)).SelectMany(f => UnguardedNumbers(File.ReadAllLines(f)).Select(n => l + "/" + Path.GetFileName(f) + ":" + n))).ToList();
+                    if (found.Count > 0) throw new InvalidOperationException("Check the range, or say \"Any value is valid.\" in the documentation: " + String.Join(", ", found.Take(200)));
                     return Task.CompletedTask;
                 }, null, skip),
                 new TestCaseDescriptor(_Suite, "TelemetryIsWriteOnly", "Generation, grading and scoring never refer to telemetry", ct =>
@@ -170,24 +173,28 @@ namespace Test.Shared.Core
                     continue;
                 }
                 Match m = method.Match(lines[i]);
-                bool anyValue = docs.Contains("Any value is valid.", StringComparison.Ordinal);
+                // Said of one parameter, or of all of them in the summary.
+                bool anyValue = Regex.Replace(docs, "<param name.*?</param>", "").Contains("Any value is valid.", StringComparison.Ordinal);
+                HashSet<string> free = Regex.Matches(docs, "<param name=\"(\\w+)\">((?!</param>).)*Any value is valid\\.").Select(x => x.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
                 docs = "";
                 if (!m.Success || lines[i].EndsWith(';')) continue;
                 string head = "";
                 for (; i < lines.Length && lines[i] != "        {"; i++) head += (head.Length < 1 ? lines[i] : lines[i].Trim()) + " ";
                 string body = "";
                 while (i < lines.Length && lines[i] != "        }") body += lines[i++] + "\n";
-                if (anyValue) continue;
+                if (anyValue || Regex.IsMatch(body, @"^ {8}\{\n {12}throw new NotSupportedException\(.*\);\n$")) continue;
                 int colon = head.IndexOf(") :", StringComparison.Ordinal);
                 string passed = colon < 0 ? "" : head.Substring(colon);
                 // An overload that only hands its parameters on leaves the check to the other one.
                 if (body.Count(c => c == ';') == 1 && Regex.IsMatch(body, @"\b" + m.Groups[1].Value + @"(<[\w, ]+>)?\(")) passed += body;
-                foreach (Match p in Regex.Matches(head.Substring(m.Length - 1, (colon < 0 ? head.Length : colon + 1) - m.Length + 1), @"(?<=[(,] ?)(this |out |ref |in )?(" + String.Join("|", _Numbers) + @")\??\s+(\w+)"))
+                foreach (Match p in Regex.Matches(head.Substring(m.Length - 1, (colon < 0 ? head.Length : colon + 1) - m.Length + 1), @"(?<=[(,] ?)(this |out |ref |in )?(" + String.Join("|", _Numbers) + @"|DateTime|DateTimeOffset|\w+Enum)\??\s+(\w+)"))
                 {
-                    if (p.Groups[1].Value == "out ") continue;
+                    if (p.Groups[1].Value == "out " || free.Contains(p.Groups[3].Value)) continue;
+                    // Asking for one member of an enum says nothing about the numbers that are no member.
+                    bool member = p.Groups[2].Value.EndsWith("Enum", StringComparison.Ordinal);
                     string name = @"\b" + p.Groups[3].Value + @"\b";
-                    bool found = Regex.IsMatch(passed, name) || Regex.IsMatch(body, @"(ThrowIf\w+|Require\.\w+|CliGuard\.\w+|Math\.(Max|Min|Clamp))\((?:[^;()]|\([^()]*\))*" + name)
-                        || Regex.IsMatch(body, name + @" (\?\?|==|!=|<|>|<=|>=|is) ") || Regex.IsMatch(body, @" (<|>|<=|>=) " + name);
+                    bool found = Regex.IsMatch(passed, name) || Regex.IsMatch(body, @"(ThrowIf\w+|\bCheck|ValidateBufferArguments|Require\.\w+|(Cli|Runner)?Guard\.(?!Add\b)\w+|Math\.(Max|Min|Clamp))\((?:[^;()]|\([^()]*\))*" + name)
+                        || (!member && (Regex.IsMatch(body, name + @" (\?\?|==|!=|<|>|<=|>=|is) ") || Regex.IsMatch(body, @" (<|>|<=|>=) " + name)));
                     if (!found) ret.Add(m.Groups[1].Value + "(" + p.Groups[3].Value + ")");
                 }
             }

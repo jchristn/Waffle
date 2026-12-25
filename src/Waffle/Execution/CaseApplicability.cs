@@ -18,11 +18,13 @@ namespace Waffle.Execution
         /// <param name="capabilities">Subject capabilities, or null to treat every capability as present.</param>
         /// <param name="toolMode">Tool mode.</param>
         /// <param name="judgeConfigured">True when a judge is configured.</param>
-        /// <param name="maxContextTokens">Context limit in estimated tokens.</param>
+        /// <param name="maxContextTokens">Context limit in estimated tokens. Below zero counts as zero.</param>
         /// <returns>Null when applicable, otherwise the reason.</returns>
         public static string? Check(CaseInstance testCase, SubjectCapabilities? capabilities, ToolModeEnum toolMode, bool judgeConfigured, int maxContextTokens)
         {
             ArgumentNullException.ThrowIfNull(testCase);
+            Guard.Defined(toolMode, nameof(toolMode));
+            maxContextTokens = Guard.AtLeastZero(maxContextTokens);
             bool multi = testCase.Requires.Contains(RequirementEnum.MultiTurn) || testCase.Sessions.Any(s => s.Turns.Count > 1);
             bool tools = testCase.Requires.Contains(RequirementEnum.Tools) || testCase.Requires.Contains(RequirementEnum.SimulatedTools) || testCase.Sessions.Any(s => s.Tools != null);
             bool simulatedOnly = testCase.Requires.Contains(RequirementEnum.SimulatedTools);

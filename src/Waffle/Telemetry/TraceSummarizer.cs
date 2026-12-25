@@ -58,8 +58,8 @@ namespace Waffle.Telemetry
                         else if (t.Status == TelemetryStatusEnum.Failed) d.Failed++;
                         else if (t.Status != TelemetryStatusEnum.Skipped && t.Status != TelemetryStatusEnum.NotGraded) d.Errors++;
                         d.DurationMs += t.DurationMs ?? 0;
-                        d.InputTokens += t.InputTokens ?? 0;
-                        d.OutputTokens += t.OutputTokens ?? 0;
+                        d.InputTokens = Guard.Add(d.InputTokens, t.InputTokens ?? 0);
+                        d.OutputTokens = Guard.Add(d.OutputTokens, t.OutputTokens ?? 0);
                     }
                     break;
                 case RequestTelemetry r:
@@ -71,8 +71,8 @@ namespace Waffle.Telemetry
                     _Summary.Attempts++;
                     if (a.RetryDecision == TelemetryRetryEnum.Retried) _Summary.Retries++;
                     if (a.ErrorClass != null) Count(_Summary.Errors, a.ErrorClass.Value.ToString());
-                    _Summary.InputTokens += a.InputTokens ?? 0;
-                    _Summary.OutputTokens += a.OutputTokens ?? 0;
+                    _Summary.InputTokens = Guard.Add(_Summary.InputTokens, a.InputTokens ?? 0);
+                    _Summary.OutputTokens = Guard.Add(_Summary.OutputTokens, a.OutputTokens ?? 0);
                     _Summary.CostUsd += (double)(a.CostUsd ?? 0);
                     foreach (string name in _Timings)
                     {

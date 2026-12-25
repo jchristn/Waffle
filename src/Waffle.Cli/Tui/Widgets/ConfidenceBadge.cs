@@ -24,7 +24,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// <param name="label">Confidence label.</param>
         public ConfidenceBadge(ConfidenceLabelEnum label)
         {
-            Label = label;
+            Label = CliGuard.Defined(label, nameof(label));
             _Badge = new Badge(TextFor(label), VariantFor(label));
         }
 
@@ -35,6 +35,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// <returns>Variant.</returns>
         public static BadgeVariant VariantFor(ConfidenceLabelEnum label)
         {
+            CliGuard.Defined(label, nameof(label));
             switch (label)
             {
                 case ConfidenceLabelEnum.High: return BadgeVariant.Success;
@@ -51,6 +52,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// <returns>For example High.</returns>
         public static string TextFor(ConfidenceLabelEnum label)
         {
+            CliGuard.Defined(label, nameof(label));
             return label.ToString();
         }
 
@@ -61,6 +63,7 @@ namespace Waffle.Cli.Tui.Widgets
         /// <returns>Styled text.</returns>
         public static StyledText ToStyledText(ConfidenceLabelEnum label)
         {
+            CliGuard.Defined(label, nameof(label));
             StyledText text = Text.From("[" + TextFor(label) + "]");
             switch (label)
             {

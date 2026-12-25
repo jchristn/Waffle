@@ -12,7 +12,7 @@ namespace Waffle.Reporting
         /// <summary>
         /// Base file name without extension.
         /// </summary>
-        /// <param name="startedUtc">Run start, UTC.</param>
+        /// <param name="startedUtc">Run start, UTC. Any value is valid.</param>
         /// <param name="model">Model name; slugged to lowercase letters, digits, dots and dashes.</param>
         /// <param name="label">Label or null.</param>
         /// <returns>Base name.</returns>

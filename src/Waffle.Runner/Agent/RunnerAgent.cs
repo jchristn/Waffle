@@ -320,6 +320,7 @@ namespace Waffle.Runner.Agent
         /// <inheritdoc />
         public void OnStateChanged(RunnerLinkStateEnum state, string? code, string? reason)
         {
+            RunnerGuard.Defined(state, nameof(state));
             lock (_Lock)
             {
                 _LinkState = state;

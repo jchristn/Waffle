@@ -13,6 +13,7 @@ namespace Waffle.Generators.Code
         private string _Name = "";
         private List<string> _Lines = new List<string>();
         private Dictionary<string, int> _Sites = new Dictionary<string, int>(StringComparer.Ordinal);
+        private CodeLanguageEnum _Language = CodeLanguageEnum.Python;
 
         /// <summary>
         /// Function name as written in the code.
@@ -26,7 +27,12 @@ namespace Waffle.Generators.Code
         /// <summary>
         /// Language.
         /// </summary>
-        public CodeLanguageEnum Language { get; set; } = CodeLanguageEnum.Python;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public CodeLanguageEnum Language
+        {
+            get { return _Language; }
+            set { _Language = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Source lines.

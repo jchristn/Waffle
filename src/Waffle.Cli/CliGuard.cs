@@ -24,6 +24,12 @@ namespace Waffle.Cli
             return value;
         }
 
+        internal static T Defined<T>(T value, [CallerMemberName] string name = "") where T : struct, Enum
+        {
+            if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(name, value, name + " is not a known value.");
+            return value;
+        }
+
         internal static int Range(int value, int min, int max, [CallerMemberName] string name = "")
         {
             if (value < min || value > max) throw OutOfRange(name, value, min, max);

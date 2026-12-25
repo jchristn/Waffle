@@ -32,7 +32,7 @@ namespace Waffle.Generators.Code
         /// <summary>
         /// An integer value.
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Value.</returns>
         public static CodeValue Int(long value)
         {
@@ -42,7 +42,7 @@ namespace Waffle.Generators.Code
         /// <summary>
         /// A floating-point value (the result of true division).
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Value.</returns>
         public static CodeValue Float(double value)
         {
@@ -67,6 +67,7 @@ namespace Waffle.Generators.Code
         /// <returns>Text.</returns>
         public string Render(CodeLanguageEnum language)
         {
+            Guard.Defined(language, nameof(language));
             if (Integer != null) return Integer.Value.ToString(CultureInfo.InvariantCulture);
             if (Real != null)
             {

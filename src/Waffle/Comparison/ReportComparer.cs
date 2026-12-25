@@ -82,11 +82,13 @@ namespace Waffle.Comparison
         /// Two-sided exact binomial sign test: the probability, with p = 0.5, of a split at least as uneven as up
         /// against down.
         /// </summary>
-        /// <param name="up">Cases that improved.</param>
-        /// <param name="down">Cases that got worse.</param>
+        /// <param name="up">Cases that improved. Below zero counts as zero.</param>
+        /// <param name="down">Cases that got worse. Below zero counts as zero.</param>
         /// <returns>P-value in 0..1.</returns>
         public static double SignTest(int up, int down)
         {
+            up = Math.Clamp(up, 0, Int32.MaxValue / 2);
+            down = Math.Clamp(down, 0, Int32.MaxValue / 2);
             int n = up + down;
             if (n <= 0) return 1.0;
             int k = Math.Min(up, down);

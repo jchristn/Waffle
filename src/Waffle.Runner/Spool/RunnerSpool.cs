@@ -193,7 +193,7 @@ namespace Waffle.Runner.Spool
             lock (_Lock)
             {
                 RunnerSpoolEntry? entry;
-                if (_Disposed || !_Entries.TryGetValue(sequence + 1, out entry)) return null;
+                if (_Disposed || sequence < 0 || sequence > RunnerProtocol.MaxSequence || !_Entries.TryGetValue(sequence + 1, out entry)) return null;
                 if (entry.Replacement != null) return entry.Replacement;
                 byte[] bytes = new byte[entry.Length];
                 using (FileStream stream = new FileStream(entry.Segment!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -208,7 +208,7 @@ namespace Waffle.Runner.Spool
         /// <summary>
         /// Forget every message up to a sequence. A lower or unknown sequence has no effect beyond the messages that exist.
         /// </summary>
-        /// <param name="sequence">Sequence that the server stored.</param>
+        /// <param name="sequence">Sequence that the server stored. Any value is valid.</param>
         /// <returns>True when something new was acknowledged.</returns>
         public bool Acknowledge(long sequence)
         {
@@ -228,9 +228,10 @@ namespace Waffle.Runner.Spool
         /// Accept what the server has after a reconnect. When it has messages that this disk lost, numbering continues after
         /// them, so new messages are not mistaken for old ones.
         /// </summary>
-        /// <param name="sequence">Highest sequence that the server stored.</param>
+        /// <param name="sequence">Highest sequence that the server stored. 0 to RunnerProtocol.MaxSequence.</param>
         public void Synchronize(long sequence)
         {
+            RunnerGuard.Range(sequence, 0, RunnerProtocol.MaxSequence, nameof(sequence));
             lock (_Lock)
             {
                 if (_Disposed) return;
@@ -351,13 +352,13 @@ namespace Waffle.Runner.Spool
         {
             string acknowledged = Path.Combine(_Folder, "acknowledged");
             long value;
-            if (File.Exists(acknowledged) && Int64.TryParse(File.ReadAllText(acknowledged), NumberStyles.None, CultureInfo.InvariantCulture, out value)) _Acknowledged = value;
+            if (File.Exists(acknowledged) && Int64.TryParse(File.ReadAllText(acknowledged), NumberStyles.None, CultureInfo.InvariantCulture, out value)) _Acknowledged = Math.Min(value, RunnerProtocol.MaxSequence);
 
             List<long> firsts = new List<long>();
             foreach (string path in Directory.EnumerateFiles(_Folder, _Prefix + "*" + _Suffix))
             {
                 string name = Path.GetFileName(path);
-                if (Int64.TryParse(name.AsSpan(_Prefix.Length, name.Length - _Prefix.Length - _Suffix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0) firsts.Add(value);
+                if (Int64.TryParse(name.AsSpan(_Prefix.Length, name.Length - _Prefix.Length - _Suffix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0 && value <= RunnerProtocol.MaxSequence) firsts.Add(value);
             }
             firsts.Sort();
             foreach (long first in firsts) ScanSegment(first);
@@ -401,7 +402,7 @@ namespace Waffle.Runner.Spool
                 int a = line.IndexOf(' ');
                 int b = a < 0 ? -1 : line.IndexOf(' ', a + 1);
                 long sequence;
-                if (b > 0 && Int64.TryParse(line.AsSpan(0, a), NumberStyles.None, CultureInfo.InvariantCulture, out sequence) && sequence >= first
+                if (b > 0 && Int64.TryParse(line.AsSpan(0, a), NumberStyles.None, CultureInfo.InvariantCulture, out sequence) && sequence >= first && sequence <= RunnerProtocol.MaxSequence
                     && String.Equals(line.Substring(0, b + 1), Header(sequence, line.Substring(b + 1)), StringComparison.Ordinal))
                 {
                     _Entries[sequence] = new RunnerSpoolEntry(sequence, path, start + b + 1, end - start - b - 1, null);

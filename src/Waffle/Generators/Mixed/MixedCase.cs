@@ -118,7 +118,7 @@ namespace Waffle.Generators.Mixed
         /// <summary>
         /// Format an integer with thousands separators (invariant culture).
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Text.</returns>
         public static string Thousands(long value)
         {
@@ -128,7 +128,7 @@ namespace Waffle.Generators.Mixed
         /// <summary>
         /// Invariant integer text.
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Text.</returns>
         public static string Int(long value)
         {

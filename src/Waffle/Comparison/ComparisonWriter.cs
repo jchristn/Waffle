@@ -30,11 +30,12 @@ namespace Waffle.Comparison
         /// <exception cref="Waffle.Exceptions.ReportFormatException">Invalid JSON.</exception>
         public static ComparisonReport FromJson(string json)
         {
+            ArgumentNullException.ThrowIfNull(json);
             try
             {
                 return JsonSerializer.Deserialize(json, ComparisonJsonContext.Default.ComparisonReport) ?? throw new Waffle.Exceptions.ReportFormatException("The comparison is null.");
             }
-            catch (JsonException ex)
+            catch (Exception ex) when (ex is JsonException || ex is ArgumentException || ex is Waffle.Exceptions.WaffleConfigurationException)
             {
                 throw new Waffle.Exceptions.ReportFormatException("Invalid comparison JSON: " + ex.Message, ex);
             }

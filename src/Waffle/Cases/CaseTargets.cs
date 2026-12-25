@@ -118,9 +118,9 @@ namespace Waffle.Cases
         /// <summary>
         /// The depth name for targets and trials, or null when they match no depth.
         /// </summary>
-        /// <param name="minPerDimension">Minimum per dimension.</param>
-        /// <param name="minPerSubDimension">Minimum per sub-dimension.</param>
-        /// <param name="trials">Trials per case.</param>
+        /// <param name="minPerDimension">Minimum per dimension. Any value is valid.</param>
+        /// <param name="minPerSubDimension">Minimum per sub-dimension. Any value is valid.</param>
+        /// <param name="trials">Trials per case. Any value is valid.</param>
         /// <returns>quick, standard, thorough or null.</returns>
         public static string? DepthName(int minPerDimension, int minPerSubDimension, int trials)
         {

@@ -1,5 +1,6 @@
 namespace Waffle.Subjects
 {
+    using System;
     /// <summary>
     /// Describes a subject for the report.
     /// </summary>
@@ -7,11 +8,17 @@ namespace Waffle.Subjects
     {
         private string _Model = "";
         private string _Tools = "off";
+        private AccessKindEnum _Access = AccessKindEnum.Custom;
 
         /// <summary>
         /// Access kind.
         /// </summary>
-        public AccessKindEnum Access { get; set; } = AccessKindEnum.Custom;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public AccessKindEnum Access
+        {
+            get { return _Access; }
+            set { _Access = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// API provider (openai, anthropic, gemini) or null.

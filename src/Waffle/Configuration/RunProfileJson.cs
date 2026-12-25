@@ -189,6 +189,7 @@ namespace Waffle.Configuration
         public static string? ScopeProperty(RunStepEnum step, SettingScopeEnum scope)
         {
             Guard.Defined(step, nameof(step));
+            Guard.Defined(scope, nameof(scope));
             foreach (KeyValuePair<string, SettingScopeEnum> n in _ScopeNames[step]) if (n.Value == scope) return n.Key;
             return null;
         }

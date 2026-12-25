@@ -193,12 +193,11 @@ namespace Waffle.Execution
         /// </summary>
         /// <param name="cases">Cases.</param>
         /// <param name="notApplicable">Not-applicable reasons by case id.</param>
-        /// <param name="trials">Trials per case.</param>
+        /// <param name="trials">Trials per case, at least 1.</param>
+        /// <exception cref="ArgumentOutOfRangeException">Trials is below 1.</exception>
         public RunState(List<CaseInstance> cases, Dictionary<string, string?> notApplicable, int trials)
-            : this(cases, notApplicable, c => trials)
+            : this(cases, notApplicable, Always(trials))
         {
-            ArgumentOutOfRangeException.ThrowIfLessThan(trials, 1);
-            Guard.NoNulls(cases, nameof(cases));
         }
 
         /// <summary>
@@ -224,7 +223,7 @@ namespace Waffle.Execution
                     _DimensionOrder.Add(c.Dimension);
                 }
                 if (notApplicable[c.CaseId] != null) continue;
-                int trials = trialsOf(c);
+                int trials = Guard.Range(trialsOf(c), 1, Int32.MaxValue, nameof(trialsOf))!.Value;
                 TrialResult[] arr = new TrialResult[trials];
                 for (int i = 0; i < trials; i++) arr[i] = new TrialResult { Trial = i + 1, Status = TrialStatusEnum.NotRun };
                 _Trials[c.CaseId] = arr;
@@ -244,6 +243,7 @@ namespace Waffle.Execution
         {
             ArgumentNullException.ThrowIfNull(testCase);
             ArgumentNullException.ThrowIfNull(result);
+            Guard.Defined(retention, nameof(retention));
             lock (_Lock)
             {
                 TrialResult[]? arr;
@@ -291,7 +291,7 @@ namespace Waffle.Execution
         /// Retained transcript of a trial, or null.
         /// </summary>
         /// <param name="caseId">Case id.</param>
-        /// <param name="trial">Trial number.</param>
+        /// <param name="trial">Trial number. Any value is valid.</param>
         /// <returns>Transcript or null.</returns>
         public TrialTranscript? TranscriptOf(string caseId, int trial)
         {
@@ -324,6 +324,7 @@ namespace Waffle.Execution
         public EvaluationProgress Snapshot(EvaluationPhaseEnum phase, RunBudget budget, string? message)
         {
             ArgumentNullException.ThrowIfNull(budget);
+            Guard.Defined(phase, nameof(phase));
             lock (_Lock)
             {
                 EvaluationProgress p = new EvaluationProgress
@@ -347,6 +348,12 @@ namespace Waffle.Execution
                 }
                 return p;
             }
+        }
+
+        private static Func<CaseInstance, int> Always(int trials)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(trials, 1);
+            return c => trials;
         }
 
         private double? LiveScore(string dimension)

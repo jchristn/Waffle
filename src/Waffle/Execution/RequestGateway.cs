@@ -303,8 +303,8 @@ namespace Waffle.Execution
                 }
                 if (failure == null)
                 {
-                    counters.InputTokens += m.InputTokens;
-                    counters.OutputTokens += m.OutputTokens;
+                    counters.InputTokens = Guard.Add(counters.InputTokens, m.InputTokens);
+                    counters.OutputTokens = Guard.Add(counters.OutputTokens, m.OutputTokens);
                     if (m.TokensEstimated)
                     {
                         counters.Estimated = true;

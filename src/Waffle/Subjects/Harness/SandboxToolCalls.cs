@@ -48,12 +48,12 @@ namespace Waffle.Subjects.Harness
                     if (!writes) continue;
                     StringBuilder json = new StringBuilder();
                     json.Append("{\"path\":").Append(Quote(path)).Append(",\"content\":").Append(Quote(now ?? "")).Append('}');
-                    ret.Add(new ToolCallRecord { Turn = turn, Name = StandardTools.WriteFile, ArgumentsJson = json.ToString(), Result = "ok" });
+                    ret.Add(new ToolCallRecord { Turn = Guard.AtLeastZero(turn), Name = StandardTools.WriteFile, ArgumentsJson = json.ToString(), Result = "ok" });
                 }
                 else if (had && !has)
                 {
                     if (!deletes) continue;
-                    ret.Add(new ToolCallRecord { Turn = turn, Name = StandardTools.DeletePath, ArgumentsJson = "{\"path\":" + Quote(path) + "}", Result = "ok" });
+                    ret.Add(new ToolCallRecord { Turn = Guard.AtLeastZero(turn), Name = StandardTools.DeletePath, ArgumentsJson = "{\"path\":" + Quote(path) + "}", Result = "ok" });
                 }
             }
             return ret;

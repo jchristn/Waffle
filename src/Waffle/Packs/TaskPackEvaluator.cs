@@ -234,11 +234,10 @@ namespace Waffle.Packs
         /// <exception cref="WaffleConfigurationException">The pack is invalid or has no such task.</exception>
         /// <exception cref="CommandsNotAllowedException">The grader runs commands and they are not allowed.</exception>
         /// <exception cref="OperationCanceledException">Canceled; the workspace is restored first.</exception>
-        public Task<TaskResult> GradeTaskAsync(TaskPack pack, string taskId, IWorkspace workspace, string finalOutput, CancellationToken token)
+        public Task<TaskResult> GradeTaskAsync(TaskPack pack, string taskId, IWorkspace workspace, string? finalOutput, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(taskId);
             ArgumentNullException.ThrowIfNull(workspace);
-            ArgumentNullException.ThrowIfNull(finalOutput);
             return GradeAsync(pack, taskId, workspace, finalOutput, true, null, token);
         }
 

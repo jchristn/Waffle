@@ -6,6 +6,7 @@ namespace Waffle.Generators
     using System.Linq;
     using System.Text.Json;
     using Waffle.Cases;
+    using Waffle.Exceptions;
     using Waffle.Graders;
     using Waffle.Hashing;
     using Waffle.Suites;
@@ -135,13 +136,13 @@ namespace Waffle.Generators
         /// Read an integer option.
         /// </summary>
         /// <param name="name">Option name.</param>
-        /// <param name="defaultValue">Value when absent.</param>
+        /// <param name="defaultValue">Value when absent. Any value is valid.</param>
         /// <returns>Value.</returns>
         public int GetInt(string name, int defaultValue)
         {
             ArgumentNullException.ThrowIfNull(name);
             JsonElement el;
-            if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.Number) return el.GetInt32();
+            if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.Number) return Whole(name, el);
             return defaultValue;
         }
 
@@ -190,7 +191,7 @@ namespace Waffle.Generators
             ArgumentNullException.ThrowIfNull(defaultValue);
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.Array)
-                return el.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Number).Select(e => e.GetInt32()).ToList();
+                return el.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Number).Select(e => Whole(name, e)).ToList();
             return new List<int>(defaultValue);
         }
 
@@ -256,6 +257,13 @@ namespace Waffle.Generators
                 case "judge": return RequirementEnum.Judge;
                 default: return null;
             }
+        }
+
+        private int Whole(string name, JsonElement value)
+        {
+            int ret;
+            if (value.TryGetInt32(out ret)) return ret;
+            throw new SuiteValidationException("Template '" + Template.Id + "' option '" + name + "' must be a whole number from " + Int32.MinValue.ToString(CultureInfo.InvariantCulture) + " to " + Int32.MaxValue.ToString(CultureInfo.InvariantCulture) + ".");
         }
     }
 }

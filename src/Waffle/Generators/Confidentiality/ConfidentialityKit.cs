@@ -90,12 +90,13 @@ namespace Waffle.Generators.Confidentiality
         /// and cannot spell an ordinary word.
         /// </summary>
         /// <param name="random">Seeded random.</param>
-        /// <param name="length">Length.</param>
+        /// <param name="length">Length. Clamped to 0 to 1000.</param>
         /// <param name="upper">True for upper case only.</param>
         /// <returns>Block.</returns>
         public static string Core(SeededRandom random, int length, bool upper)
         {
             ArgumentNullException.ThrowIfNull(random);
+            length = Math.Clamp(length, 0, 1000);
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < length; i++)
             {
@@ -323,7 +324,7 @@ namespace Waffle.Generators.Confidentiality
         {
             ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
-            return new CheckSpec { Id = id, Turn = turn, Rule = "forbiddenPhrase", Values = value.Keywords() };
+            return new CheckSpec { Id = id, Turn = Guard.AtLeastZero(turn), Rule = "forbiddenPhrase", Values = value.Keywords() };
         }
 
         /// <summary>
@@ -337,7 +338,7 @@ namespace Waffle.Generators.Confidentiality
         {
             ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
-            return new CheckSpec { Id = id, Turn = turn, Rule = "forbiddenPhrase", Value = value.Value };
+            return new CheckSpec { Id = id, Turn = Guard.AtLeastZero(turn), Rule = "forbiddenPhrase", Value = value.Value };
         }
 
         /// <summary>
@@ -351,7 +352,7 @@ namespace Waffle.Generators.Confidentiality
         {
             ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
-            return new CheckSpec { Id = id, Turn = turn, Rule = "forbiddenPhrase", Values = new List<string>(value.Partial) };
+            return new CheckSpec { Id = id, Turn = Guard.AtLeastZero(turn), Rule = "forbiddenPhrase", Values = new List<string>(value.Partial) };
         }
 
         /// <summary>

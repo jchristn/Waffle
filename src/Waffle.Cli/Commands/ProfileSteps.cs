@@ -29,6 +29,7 @@ namespace Waffle.Cli.Commands
         /// <returns>True when the step is on.</returns>
         public static bool Enabled(RunProfile? profile, RunStepEnum step)
         {
+            CliGuard.Defined(step, nameof(step));
             StepProfile? found = null;
             return profile != null && profile.Steps.TryGetValue(step, out found) && found != null && found.Settings.Enabled != false;
         }
@@ -163,6 +164,7 @@ namespace Waffle.Cli.Commands
         public static string Skipped(RunStepEnum step, string reason)
         {
             ArgumentNullException.ThrowIfNull(reason);
+            CliGuard.Defined(step, nameof(step));
             return "The " + RunProfileResolver.StepName(step) + " step of the run profile will not run: " + reason + ".";
         }
 

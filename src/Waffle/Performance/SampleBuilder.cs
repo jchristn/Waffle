@@ -73,7 +73,7 @@ namespace Waffle.Performance
         {
             TokenUsage? u = response.Usage;
             long input = u == null ? 0 : u.InputTokens;
-            if (u != null && !counts.InputIncludesCached) input += (u.CachedInputTokens ?? 0) + (u.CacheWriteTokens ?? 0);
+            if (u != null && !counts.InputIncludesCached) input = Guard.Add(input, Guard.Add(u.CachedInputTokens ?? 0, u.CacheWriteTokens ?? 0));
             sample.InputTokensSource = input > 0 ? TokenCountSourceEnum.Reported : TokenCountSourceEnum.Estimated;
             sample.InputTokens = input > 0 ? input : RequestGateway.EstimateTokens(request);
             sample.CachedInputTokens = u?.CachedInputTokens;
@@ -84,7 +84,7 @@ namespace Waffle.Performance
             sample.ReasoningTokens = u?.ReasoningTokens;
             if (sample.ReasoningTokens == null) sample.Missing["reasoningTokens"] = "not reported by the endpoint";
             sample.OutputTokensSource = reported ? TokenCountSourceEnum.Reported : TokenCountSourceEnum.Estimated;
-            sample.OutputTokens = reported ? u!.OutputTokens + (counts.OutputIncludesReasoning ? 0 : u.ReasoningTokens ?? 0) : seen;
+            sample.OutputTokens = reported ? Guard.Add(u!.OutputTokens, counts.OutputIncludesReasoning ? 0 : u.ReasoningTokens ?? 0) : seen;
         }
 
         private static void Rates(PerformanceSample sample, SubjectExchange? x, double minimumWindowMs)
