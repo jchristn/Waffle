@@ -97,8 +97,16 @@ namespace Waffle.Server.Core.Services
         /// <returns>Usage.</returns>
         public async Task<RunUsage> UsageAsync(Caller caller, string runId, CancellationToken token = default)
         {
-            await RunAsync(caller, runId, token).ConfigureAwait(false);
-            return await _Database.Analytics.RunUsageAsync(runId, token).ConfigureAwait(false);
+            Run run = await RunAsync(caller, runId, token).ConfigureAwait(false);
+            RunUsage ret = await _Database.Analytics.RunUsageAsync(runId, token).ConfigureAwait(false);
+            ret.InputTokens = run.InputTokens;
+            ret.OutputTokens = run.OutputTokens;
+            ret.Requests = run.Requests;
+            ret.Retries = run.Retries;
+            ret.JudgeRequests = run.JudgeRequests;
+            ret.TokensEstimated = run.TokensEstimated;
+            ret.EstimatedCostUsd = run.EstimatedCostUsd;
+            return ret;
         }
 
         /// <summary>List everything recorded in a trial.</summary>

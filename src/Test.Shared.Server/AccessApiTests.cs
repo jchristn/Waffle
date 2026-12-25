@@ -144,7 +144,7 @@ namespace Test.Shared.Server
                 (await host.OtherAdmin.PostAsync("/api/v1/runs/plan", body, ct).ConfigureAwait(false)).Fails(404, "notFound");
             }
             (await host.OtherAdmin.PostAsync("/api/v1/profiles/resolve", new { profileId = world.Ids["profiles"] }, ct).ConfigureAwait(false)).Fails(404, "notFound");
-            (await host.OtherAdmin.PostAsync("/api/v1/templates/agency.mine/preview", new { suiteIds = new string[] { world.Ids["suites"] } }, ct).ConfigureAwait(false)).Fails(404, "notFound");
+            (await host.OtherAdmin.PostAsync("/api/v1/templates/ambiguity.mine/preview", new { suiteIds = new string[] { world.Ids["suites"] } }, ct).ConfigureAwait(false)).Fails(404, "notFound");
             (await host.OtherAdmin.GetAsync("/api/v1/templates?suiteId=" + world.Ids["suites"], ct).ConfigureAwait(false)).Fails(404, "notFound");
         }
 

@@ -26,7 +26,7 @@ namespace Waffle.Server.Http
     public sealed class ApiDispatcher
     {
         private const string _InfoKey = "waffle";
-        private const long _MaxDiscard = 67108864;
+        internal const long MaxDiscard = 67108864;
         private const int _MaxRecordedParse = 4194304;
         private readonly ServerServices _Services;
         private readonly CancellationToken _Stopping;
@@ -252,7 +252,7 @@ namespace Waffle.Server.Http
         private static async Task DiscardAsync(HttpContextBase http, CancellationToken token)
         {
             // Most clients read the answer only after they sent the whole body, so a moderate excess is read and dropped.
-            if (http.Request.ContentLength > _MaxDiscard || http.Request.Data == null) return;
+            if (http.Request.ContentLength > MaxDiscard || http.Request.Data == null) return;
             byte[] buffer = new byte[65536];
             long left = http.Request.ContentLength;
             while (left > 0)

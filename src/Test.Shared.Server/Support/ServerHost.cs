@@ -145,6 +145,16 @@ namespace Test.Shared.Server.Support
             System = await ApiClient.LoginAsync(Server.BaseUrl, "admin@waffle", "password", token).ConfigureAwait(false);
         }
 
+        /// <summary>
+        /// Sign the administrator of the first tenant in again.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task SignInAdminAsync(CancellationToken token)
+        {
+            Admin = await ApiClient.LoginAsync(Server.BaseUrl, "tenantadministrator@a", Password, token).ConfigureAwait(false);
+        }
+
         /// <inheritdoc />
         public async ValueTask DisposeAsync()
         {

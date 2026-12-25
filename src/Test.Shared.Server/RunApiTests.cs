@@ -99,7 +99,7 @@ namespace Test.Shared.Server
             RunPlanResponse all = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
             CoreAssert.True(all.Dimensions.Count > 15, "no selection means everything: " + all.Dimensions.Count);
             string suite = await SampleWorld.IdAsync(host.Admin, "suites", new { name = "plan", files = new object[] { new { path = "a.json", content = SampleWorld.SuiteDocument } } }, ct).ConfigureAwait(false);
-            CoreAssert.Equal(1, (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, suiteIds = new string[] { suite }, selection = new string[] { "agency.mine" }, settings = new { variants = 1 } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>().Cases, "a template of a stored suite");
+            CoreAssert.Equal(1, (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, suiteIds = new string[] { suite }, selection = new string[] { "ambiguity.mine" }, settings = new { variants = 1 } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>().Cases, "a template of a stored suite");
             CoreAssert.Equal(0L, (await host.Admin.GetAsync("/api/v1/runs", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().TotalRecords, "a plan stores no run");
         }
 
@@ -144,7 +144,7 @@ namespace Test.Shared.Server
             CoreAssert.Equal(1L, (await host.Viewer.GetAsync("/api/v1/runs?labelName=team&labelValue=x&state=completed", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().TotalRecords, "filter by label and state");
             // Changing the profile afterwards must not change the run.
             await host.Admin.PutAsync("/api/v1/profiles/" + profile, new { document = new { schemaVersion = "1.0", name = "p", defaults = new { trials = 7 } } }, ct).ConfigureAwait(false);
-            CoreAssert.Equal(2, (await ReadAsync(host.Viewer, created.Id, ct).ConfigureAwait(false)).Trials!.Value, "trials after the profile changed");
+            CoreAssert.Equal(2, (await ReadAsync(host.Viewer, created.Id, ct).ConfigureAwait(false)).Trials, "trials after the profile changed");
         }
 
         private static async Task IdempotencyAsync(ServerHost host, CancellationToken ct)
@@ -327,7 +327,7 @@ namespace Test.Shared.Server
         private static async Task OffAsync(ServerHost host, CancellationToken ct)
         {
             CoreAssert.True((await host.Viewer.GetAsync("/api/v1/server/info", ct).ConfigureAwait(false)).Expect(200).As<ServerInfo>().ServerExecutorAvailable, "available");
-            (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, object> { { "runs.serverExecutor", false } } }, ct).ConfigureAwait(false)).Expect(200);
+            (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, object> { { "runs.serverExecutor", "false" } } }, ct).ConfigureAwait(false)).Expect(200);
             string subject = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
             (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "ambiguity" } }, ct).ConfigureAwait(false)).Fails(409, "noExecutor");
             CoreAssert.True(!(await host.Viewer.GetAsync("/api/v1/server/info", ct).ConfigureAwait(false)).Expect(200).As<ServerInfo>().ServerExecutorAvailable, "turned off");

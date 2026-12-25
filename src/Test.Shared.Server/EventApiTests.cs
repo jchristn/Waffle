@@ -73,7 +73,7 @@ namespace Test.Shared.Server
             (await host.Admin.DeleteAsync("/api/v1/subjects/" + first, ct).ConfigureAwait(false)).Expect(204);
             JsonElement deleted = await viewer.NextAsync("subject.updated", ct).ConfigureAwait(false);
             CoreAssert.True(deleted.GetProperty("data").GetProperty("action").GetString() == "deleted" && deleted.GetProperty("sequence").GetInt64() > created.GetProperty("sequence").GetInt64(), "order");
-            (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, object> { { "retention.auditDays", 99 } } }, ct).ConfigureAwait(false)).Expect(200);
+            (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, object> { { "retention.auditDays", "99" } } }, ct).ConfigureAwait(false)).Expect(200);
             await system.NextAsync("settings.updated", ct).ConfigureAwait(false);
             string mine = await SecretlessAsync(host.OtherAdmin, "event 2", ct).ConfigureAwait(false);
             CoreAssert.Equal(mine, (await other.NextAsync("subject.updated", ct).ConfigureAwait(false)).GetProperty("data").GetProperty("id").GetString()!, "the first subject the other tenant hears of is its own");

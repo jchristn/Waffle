@@ -33,6 +33,7 @@ namespace Test.Shared.Server
         public static TestSuiteDescriptor Suite(TestDatabaseEnum kind)
         {
             ApiSuite suite = new ApiSuite("ServerResourceApi", "Resource routes", kind) { Options = Options };
+            suite.Settings["WAFFLE_REST_MAX_UPLOAD_BYTES"] = "20000000";
             suite.Add("Secrets", "Secrets are stored encrypted, never shown and protected while in use", SecretsAsync);
             suite.Add("Subjects", "Subjects are created, changed and deleted with every rule checked", SubjectsAsync);
             suite.Add("SubjectTest", "A subject test sends one request with the stored key and reports each kind of failure", SubjectTestAsync);
@@ -155,7 +156,7 @@ namespace Test.Shared.Server
             body["secretId"] = secret;
             string id = await SampleWorld.IdAsync(host.Admin, "subjects", body, ct).ConfigureAwait(false);
             SubjectTestResponse good = (await host.Admin.PostAsync("/api/v1/subjects/" + id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>();
-            CoreAssert.True(good.Succeeded && good.Reply == "ready" && good.ErrorCode == null && good.DurationMs > 0 && good.Warnings.Count == 1, "good test: " + good.Message);
+            CoreAssert.True(good.Succeeded && good.Reply == "ready" && good.ErrorCode == null && good.DurationMs > 0 && good.Warnings.Count == 1 && good.Warnings[0].Contains("container", StringComparison.Ordinal), "good test: " + good.Message);
             CoreAssert.Equal("Bearer " + _Key, stub.Requests.Last().Headers["authorization"], "the stored key is used");
             Subject stored = (await host.Viewer.GetAsync("/api/v1/subjects/" + id, ct).ConfigureAwait(false)).Expect(200).As<Subject>();
             CoreAssert.True(stored.LastTestSucceeded == true && stored.LastTestUtc != null, "the outcome is stored");
@@ -182,7 +183,7 @@ namespace Test.Shared.Server
             await host.Admin.PutAsync("/api/v1/subjects/" + id, new { endpoint = "http://127.0.0.1:9/v1" }, ct).ConfigureAwait(false);
             (await host.Admin.GetAsync("/api/v1/subjects/" + id + "/models", ct).ConfigureAwait(false)).Fails(502, "endpointFailed");
             await host.Admin.PutAsync("/api/v1/subjects/" + id, new { runnerOnly = true }, ct).ConfigureAwait(false);
-            CoreAssert.Equal("runnerRequired", (await host.Admin.GetAsync("/api/v1/subjects/" + id + "/models", ct).ConfigureAwait(false)).Fails(409, "subjectInvalid").Parameters["reason"], "runner only");
+            CoreAssert.Equal("runnerRequired", (await host.Admin.GetAsync("/api/v1/subjects/" + id + "/models", ct).ConfigureAwait(false)).Fails(400, "subjectInvalid").Parameters["reason"], "runner only");
         }
 
         private static async Task EndpointsAsync(ServerHost host, CancellationToken ct)
@@ -240,7 +241,7 @@ namespace Test.Shared.Server
         private static async Task SuitesAsync(ServerHost host, CancellationToken ct)
         {
             Suite suite = (await host.Admin.PostAsync("/api/v1/suites/upload?name=zipped&description=d", Zip("folder/a.json", SampleWorld.SuiteDocument), ct).ConfigureAwait(false)).Expect(201).As<Suite>();
-            CoreAssert.True(suite.Valid && suite.TemplateCount == 1 && suite.Name == "zipped" && !suite.BuiltIn && suite.Dimensions.Single() == "agency", "uploaded suite: " + String.Join(" ", suite.Errors));
+            CoreAssert.True(suite.Valid && suite.TemplateCount == 1 && suite.Name == "zipped" && !suite.BuiltIn && suite.Dimensions.Single() == "ambiguity", "uploaded suite: " + String.Join(" ", suite.Errors));
             Suite broken = (await host.Admin.PostAsync("/api/v1/suites", new { name = "broken", files = new object[] { new { path = "a.json", content = "{\"schemaVersion\":1}" } } }, ct).ConfigureAwait(false)).Expect(201).As<Suite>();
             CoreAssert.True(!broken.Valid && broken.Errors.Count > 0, "a broken suite is stored with its errors");
             (await host.Admin.PostAsync("/api/v1/suites", new { name = "zipped", files = new object[] { new { path = "a.json", content = SampleWorld.SuiteDocument } } }, ct).ConfigureAwait(false)).Fails(409, "conflict");
@@ -271,7 +272,7 @@ namespace Test.Shared.Server
             (await host.Admin.PostAsync("/api/v1/packs", new { name = "p", files = new object[] { new { path = "a", content = "%%%", encoding = "base64" } } }, ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
             (await host.Admin.PostAsync("/api/v1/packs", new { name = "p", files = new object[] { new { path = "a", content = "x" }, new { path = "A", content = "x" } } }, ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
             (await host.Admin.PostAsync("/api/v1/packs", new { name = "p", files = Array.Empty<object>() }, ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
-            byte[] bomb = Zip("big", new string('x', 220000000));
+            byte[] bomb = Zip("big", new string('x', 30000000));
             CoreAssert.True(bomb.Length < 2000000, "packed size " + bomb.Length);
             ApiReply big = await host.Admin.PostAsync("/api/v1/packs/upload?name=bomb", bomb, ct).ConfigureAwait(false);
             CoreAssert.True(big.Status == 400 || big.Status == 413, "a zip bomb: " + big.Status + " " + big.Text);
@@ -301,7 +302,7 @@ namespace Test.Shared.Server
             CoreAssert.True(agency.TotalRecords > 3 && agency.Objects.All(t => t.Dimension == "agency") && agency.TotalRecords == dimensions.Objects.Single(d => d.Id == "agency").TemplateCount, "templates of a dimension");
             CoreAssert.True((await host.Viewer.GetAsync("/api/v1/templates?search=recover", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<TemplateInfo>>().Objects.Any(t => t.Id == "agency.recover"), "template search");
             string suite = await SampleWorld.IdAsync(host.Admin, "suites", new { name = "catalog", files = new object[] { new { path = "a.json", content = SampleWorld.SuiteDocument } } }, ct).ConfigureAwait(false);
-            CoreAssert.Equal("agency.mine", (await host.Viewer.GetAsync("/api/v1/templates?suiteId=" + suite, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<TemplateInfo>>().Objects.Single().Id, "templates of a stored suite");
+            CoreAssert.Equal("ambiguity.mine", (await host.Viewer.GetAsync("/api/v1/templates?suiteId=" + suite, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<TemplateInfo>>().Objects.Single().Id, "templates of a stored suite");
             CoreAssert.True((await host.Viewer.GetAsync("/api/v1/graders", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<GraderInfo>>().Objects.Count > 10, "graders");
             CoreAssert.True((await host.Viewer.GetAsync("/api/v1/telemetry/catalog?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<TelemetryField>>().Objects.Count > 100, "recorded fields");
         }

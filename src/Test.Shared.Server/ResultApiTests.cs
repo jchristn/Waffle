@@ -79,11 +79,11 @@ namespace Test.Shared.Server
 
             string template = cases[0].Template;
             CoreAssert.Equal((long)cases.Count(c => c.Template == template), (await ListAsync<RunCase>(host.Viewer, "runs/" + id + "/cases?template=" + template, ct).ConfigureAwait(false)).TotalRecords, "filter by template");
-            CoreAssert.Equal(0L, (await ListAsync<RunCase>(host.Viewer, "runs/" + id + "/cases?maxScore=-1", ct).ConfigureAwait(false)).TotalRecords, "filter by score");
+            CoreAssert.Equal((long)cases.Count(c => c.Score >= 0.99), (await ListAsync<RunCase>(host.Viewer, "runs/" + id + "/cases?minScore=0.99", ct).ConfigureAwait(false)).TotalRecords, "filter by score");
             List<RunCase> sorted = (await ListAsync<RunCase>(host.Viewer, "runs/" + id + "/cases?ordering=scoreAscending", ct).ConfigureAwait(false)).Objects;
             CoreAssert.True(sorted.Zip(sorted.Skip(1)).All(p => (p.First.Score ?? -1) <= (p.Second.Score ?? 2)), "sorted by score");
             RunUsage usage = (await host.Viewer.GetAsync("/api/v1/runs/" + id + "/usage", ct).ConfigureAwait(false)).Expect(200).As<RunUsage>();
-            CoreAssert.True(usage.InputTokens == report.Usage.InputTokens && usage.ByDimension.Count == report.Dimensions.Count, "usage");
+            CoreAssert.True(usage.InputTokens == report.Usage.InputTokens && usage.ByDimension.Count == report.Dimensions.Count, "usage: " + usage.InputTokens + " " + report.Usage.InputTokens + " " + usage.ByDimension.Count);
             CoreAssert.Equal(await TestReports.GoodAsync().ConfigureAwait(false) is byte[] bytes ? Encoding.UTF8.GetString(bytes) : "", (await host.Admin.GetAsync("/api/v1/runs/" + id + "/report", ct).ConfigureAwait(false)).Expect(200).Text, "the report comes back unchanged");
         }
 
@@ -225,8 +225,9 @@ namespace Test.Shared.Server
         {
             string good = await RunAsync(host, "good", ct).ConfigureAwait(false);
             string worse = await RunAsync(host, "worse", ct).ConfigureAwait(false);
+            List<byte> expected = (await TestReports.GoodAsync().ConfigureAwait(false)).ToList();
             ApiReply json = await ExportAsync(host, new { runIds = new string[] { good } }, ct).ConfigureAwait(false);
-            CoreAssert.True(json.Bytes.SequenceEqual(await TestReports.GoodAsync().ConfigureAwait(false)) && json.Headers["content-disposition"].Contains("good.json", StringComparison.Ordinal), "the same report");
+            CoreAssert.True(expected.SequenceEqual(json.Bytes) && json.Headers["content-disposition"].Contains("good.json", StringComparison.Ordinal), "the same report");
             ApiReply plain = await ExportAsync(host, new { runIds = new string[] { good }, includeTranscripts = false }, ct).ConfigureAwait(false);
             CoreAssert.Equal(0, TestReports.Parse(plain.Bytes).Transcripts.Count, "without conversations");
             ApiReply markdown = await ExportAsync(host, new { runIds = new string[] { good }, format = "markdown" }, ct).ConfigureAwait(false);
@@ -267,13 +268,15 @@ namespace Test.Shared.Server
             string kept = (await ListAsync<ToolCallRecord>(host.Admin, "runs/" + worse + "/tool-calls", ct).ConfigureAwait(false)).Objects.First(c => c.ArgumentsPayloadId != null).ArgumentsPayloadId!;
             using LoggingModule logging = new LoggingModule();
             logging.Settings.EnableConsole = false;
-            RetentionSettings settings = new RetentionSettings { ContentDays = 30, TelemetryDays = 0, AuditDays = 0, RequestHistoryDays = 0, JobDays = 0 };
+            RetentionSettings settings = new RetentionSettings { ContentDays = 30, TelemetryDays = 3650, AuditDays = 3650, RequestHistoryDays = 3650, JobDays = 3650 };
             RetentionJob early = new RetentionJob(host.Server.Services.Database, host.Server.Services.Content, settings, logging);
             await early.RunAsync(new JobContext(new Job { Kind = "retention" }), ct).ConfigureAwait(false);
             (await host.Admin.GetAsync("/api/v1/payloads/" + kept + "/content", ct).ConfigureAwait(false)).Expect(200);
 
             RetentionJob late = new RetentionJob(host.Server.Services.Database, host.Server.Services.Content, settings, logging, () => DateTime.UtcNow.AddDays(400));
             await late.RunAsync(new JobContext(new Job { Kind = "retention" }), ct).ConfigureAwait(false);
+            // Sessions are over after such a time too.
+            await host.SignInAdminAsync(ct).ConfigureAwait(false);
             ApiReply gone = await host.Admin.GetAsync("/api/v1/payloads/" + payload + "/content", ct).ConfigureAwait(false);
             // Two runs may share a payload with the same content. It then stays for the pinned one.
             EnumerationResult<PayloadReference> left = await host.Server.Services.Database.PayloadReferences.EnumerateAsync(TenantScope.For(host.Admin.TenantId), new Waffle.Server.Core.Requests.PayloadReferenceFilter { MaxResults = 1000 }, false, ct).ConfigureAwait(false);

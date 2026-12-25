@@ -24,7 +24,7 @@ namespace Test.Shared.Server.Support
         /// <returns>JSON.</returns>
         public static Task<byte[]> GoodAsync()
         {
-            return MakeAsync("good", new BehaviorModel(), new List<string> { "ambiguity", "agency.efficient" }, 1);
+            return MakeAsync("good", new BehaviorModel(), new List<string> { "ambiguity", "agency" }, 2);
         }
 
         /// <summary>
@@ -33,7 +33,7 @@ namespace Test.Shared.Server.Support
         /// <returns>JSON.</returns>
         public static Task<byte[]> WorseAsync()
         {
-            return MakeAsync("worse", new Quitter(), new List<string> { "ambiguity", "agency.efficient" }, 1);
+            return MakeAsync("worse", new Quitter(), new List<string> { "ambiguity", "agency" }, 2);
         }
 
         /// <summary>

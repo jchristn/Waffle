@@ -479,7 +479,8 @@ namespace Waffle.Server.Core.Services
                 spec = await BuildSpecAsync(subject, token).ConfigureAwait(false);
                 SubjectBuildResult built = SubjectFactory.Create(spec, name => null, null);
                 using ISubject client = built.Subject ?? throw new WaffleConfigurationException("The subject could not be built.");
-                ret.Warnings.AddRange(built.Warnings);
+                // The factory warns about keys on a command line, but this key came from the store.
+                ret.Warnings.AddRange(built.Warnings.Where(w => !w.Contains("--api-key", StringComparison.Ordinal)));
                 Waffle.Subjects.SubjectRequest request = new Waffle.Subjects.SubjectRequest();
                 request.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = "Reply with the word ready." });
                 SubjectResponse response = await client.SendAsync(request, limit.Token).ConfigureAwait(false);

@@ -33,6 +33,15 @@ namespace Waffle.Server.Events
         private readonly ServerOptions _Options;
         private readonly Func<HttpContextBase, RequestInfo> _Info;
         private readonly CancellationToken _Stopping;
+        private int _Active = 0;
+
+        /// <summary>
+        /// Clients connected now.
+        /// </summary>
+        internal int Active
+        {
+            get { return Volatile.Read(ref _Active); }
+        }
 
         internal EventSocket(ServerServices services, ServerOptions options, Func<HttpContextBase, RequestInfo> info, CancellationToken stopping)
         {
@@ -47,6 +56,7 @@ namespace Waffle.Server.Events
             Require.NotNull(http, nameof(http));
             Require.NotNull(session, nameof(session));
             using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(_Stopping);
+            Interlocked.Increment(ref _Active);
             try
             {
                 string? origin = http.Request.RetrieveHeaderValue("origin");
@@ -68,6 +78,10 @@ namespace Waffle.Server.Events
             {
                 // The client is gone.
                 _Services.Logging.Debug("[Events] client left: " + e.Message);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _Active);
             }
         }
 
@@ -184,7 +198,7 @@ namespace Waffle.Server.Events
             Task beating = BeatAsync(session, writing, source.Token);
             Task checking = CheckAsync(caller, source.Token);
             Task first = await Task.WhenAny(reading, sending, beating, checking).ConfigureAwait(false);
-            if (_Stopping.IsCancellationRequested) await CloseAsync(session, (int)WebSocketCloseStatus.EndpointUnavailable, "server is stopping").ConfigureAwait(false);
+            if (_Stopping.IsCancellationRequested || (first == sending && _Services.IsStopping)) await CloseAsync(session, (int)WebSocketCloseStatus.EndpointUnavailable, "server is stopping").ConfigureAwait(false);
             else if (first == checking && checking.IsCompletedSuccessfully)
             {
                 await SendAsync(session, writing, Error(ErrorCodes.NotAuthenticated, "The session or credential is no longer valid."), source.Token).ConfigureAwait(false);
@@ -247,6 +261,8 @@ namespace Waffle.Server.Events
                 message["runId"] = item.RunId;
                 message["data"] = item.Data;
                 await SendAsync(session, writing, message, token).ConfigureAwait(false);
+                // The last event. The caller closes the socket.
+                if (item.Type == "server.stopping") return;
                 if (subscription.Reader.Count > 0 || !subscription.TakeLost()) continue;
                 Dictionary<string, object?> resync = Message("resync");
                 resync["sequence"] = _Services.Events.Sequence;

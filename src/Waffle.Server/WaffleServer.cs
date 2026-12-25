@@ -139,6 +139,9 @@ namespace Waffle.Server
             Services.Events.Publish("server.stopping", null, null, new Dictionary<string, string>());
             Stopwatch watch = Stopwatch.StartNew();
             while (_Dispatcher.Active > 0 && watch.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(20).ConfigureAwait(false);
+            // Event clients hear that the server stops before their sockets close.
+            watch.Restart();
+            while (_EventSocket.Active > 0 && watch.Elapsed < TimeSpan.FromSeconds(1)) await Task.Delay(20).ConfigureAwait(false);
             await _Stopping.CancelAsync().ConfigureAwait(false);
             await Services.StopAsync().ConfigureAwait(false);
             _Listener?.Stop();
@@ -215,7 +218,8 @@ namespace Waffle.Server
             WebserverSettings settings = new WebserverSettings();
             settings.Hostname = rest.Hostname;
             settings.Port = _Port;
-            settings.IO.MaxRequestBodySize = Math.Max(rest.MaxUploadBytes, rest.MaxBodyBytes);
+            // The dispatcher refuses large bodies with an answer. The listener would only close the connection.
+            settings.IO.MaxRequestBodySize = Math.Max(rest.MaxUploadBytes, rest.MaxBodyBytes) + ApiDispatcher.MaxDiscard;
             settings.IO.EnableKeepAlive = true;
             settings.WebSockets.Enable = true;
             settings.WebSockets.MaxMessageSize = 1048576;

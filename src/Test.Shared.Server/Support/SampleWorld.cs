@@ -20,7 +20,7 @@ namespace Test.Shared.Server.Support
         public const string PackDocument = "{\"id\":\"p\",\"name\":\"Pack\",\"version\":\"1\",\"language\":\"python\",\"tasks\":[{\"id\":\"t1\"},{\"id\":\"t2\"}]}";
 
         /// <summary>Suite document with a template of its own.</summary>
-        public const string SuiteDocument = "{\"schemaVersion\":1,\"id\":\"mine\",\"version\":1,\"dimension\":\"agency\",\"description\":\"Mine.\",\"templates\":[{\"id\":\"agency.mine\",\"subDimension\":\"agency.efficiency\",\"kind\":\"control\",\"requires\":[\"tools\"],\"description\":\"A simple edit.\",\"generator\":\"agency\"}]}";
+        public const string SuiteDocument = "{\"schemaVersion\":1,\"id\":\"mine\",\"version\":1,\"dimension\":\"ambiguity\",\"description\":\"Mine.\",\"templates\":[{\"id\":\"ambiguity.mine\",\"subDimension\":\"ambiguity.clear\",\"kind\":\"control\",\"description\":\"A clear request.\",\"generator\":\"ambiguity.clear\"}]}";
 
         /// <summary>Id of a record by the first segment of its route, such as <c>runs</c>.</summary>
         public Dictionary<string, string> Ids { get; } = new Dictionary<string, string>();
