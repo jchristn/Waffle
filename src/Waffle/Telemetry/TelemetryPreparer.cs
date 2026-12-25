@@ -4,7 +4,6 @@ namespace Waffle.Telemetry
     using System.Collections.Generic;
     using System.Security.Cryptography;
     using System.Text;
-    using Waffle.Reporting;
 
     /// <summary>
     /// Makes a record ready to leave the process: removes what the capture settings exclude, replaces secret values, adds
@@ -20,23 +19,18 @@ namespace Waffle.Telemetry
             ArgumentNullException.ThrowIfNull(options);
             _Options = options;
             _Redactor = new TelemetryRedactor(options.SecretValues);
+            RunPolicy = new TelemetryPolicy(options.Level, options.CaptureContent, options.Transcripts);
         }
 
-        /// <summary>
-        /// Whether content waits for the outcome of its trial.
-        /// </summary>
-        internal bool DependsOnTrial
-        {
-            get { return _Options.Level == TelemetryLevelEnum.Standard && _Options.CaptureContent == null && _Options.Transcripts == TranscriptRetentionEnum.Failed; }
-        }
+        internal TelemetryPolicy RunPolicy { get; }
 
         /// <summary>
         /// Whether the settings keep any of the content a record has.
         /// </summary>
-        internal bool KeepsContent(TelemetryRecord record, bool failedTrial)
+        internal static bool KeepsContent(TelemetryRecord record, TelemetryPolicy policy, bool failedTrial)
         {
             foreach (TelemetryAccessor a in TelemetryAccess.Contents(record.Kind))
-                if (a.Get(record) != null && WhyNoContent(a.Field, failedTrial) == null) return true;
+                if (a.Get(record) != null && policy.WhyNoContent(a.Field, failedTrial) == null) return true;
             return false;
         }
 
@@ -54,8 +48,9 @@ namespace Waffle.Telemetry
         /// Prepare a record.
         /// </summary>
         /// <param name="record">Record, changed in place.</param>
+        /// <param name="policy">What to keep.</param>
         /// <param name="failedTrial">Whether it belongs to a trial that did not pass.</param>
-        internal void Prepare(TelemetryRecord record, bool failedTrial)
+        internal void Prepare(TelemetryRecord record, TelemetryPolicy policy, bool failedTrial)
         {
             _Redactor.Redact(record);
             bool running = record.Status == TelemetryStatusEnum.Running;
@@ -78,9 +73,9 @@ namespace Waffle.Telemetry
                         continue;
                     }
                     Describe(record, f.Name, v);
-                    remove = WhyNoContent(f, failedTrial);
+                    remove = policy.WhyNoContent(f, failedTrial);
                 }
-                else if (f.Level > _Options.Level) remove = TelemetryMissingEnum.CaptureLevel;
+                else if (f.Level > policy.Level) remove = TelemetryMissingEnum.CaptureLevel;
                 else if (f.Sensitivity == TelemetrySensitivityEnum.Endpoint && _Options.RedactEndpoint) remove = TelemetryMissingEnum.Redacted;
                 if (remove != null)
                 {
@@ -94,17 +89,6 @@ namespace Waffle.Telemetry
                 record.SetMissing(record.Kind == TelemetryRecordKindEnum.Event || record.Kind == TelemetryRecordKindEnum.HarnessEvent ? TelemetryMissingEnum.NotApplicable : TelemetryMissingEnum.NotRecorded, "durationMs");
             if (record.Missing != null && record.Missing.Count == 0) record.Missing = null;
             if (record.Origins != null && record.Origins.Count == 0) record.Origins = null;
-        }
-
-        private TelemetryMissingEnum? WhyNoContent(TelemetryField field, bool failedTrial)
-        {
-            if (_Options.CaptureContent == false) return TelemetryMissingEnum.CaptureDisabled;
-            if (_Options.Level == TelemetryLevelEnum.Full) return null;
-            if (_Options.Level == TelemetryLevelEnum.Summary) return TelemetryMissingEnum.CaptureLevel;
-            if (_Options.CaptureContent == true) return null;
-            if (field.Level > _Options.Level) return TelemetryMissingEnum.CaptureLevel;
-            if (_Options.Transcripts == TranscriptRetentionEnum.All || (_Options.Transcripts == TranscriptRetentionEnum.Failed && failedTrial)) return null;
-            return TelemetryMissingEnum.NotRetained;
         }
 
         private static void Describe(TelemetryRecord record, string field, object value)

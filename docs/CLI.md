@@ -187,6 +187,11 @@ These options are shared by `run`, `check` and `profile save`.
 | `--quiet` | off | No progress or summary on stderr. |
 | `--no-color` | off | No ANSI colors. Colors are also off when stderr is redirected or `NO_COLOR` is set. |
 | `--log-file <file>` | none | Debug log through SyslogLogging. Secrets are redacted. |
+| `--trace <file>` | none | Write a telemetry trace for `waffle trace`, compressed with gzip. Usual name: `<name>.trace.jsonl.gz`. A new run replaces the file, `resume` adds to it. See [Telemetry](TELEMETRY.md). |
+| `--telemetry-level summary\|standard\|full` | `standard`, or the run profile | How much the trace holds. Needs `--trace`. |
+| `--capture-content on\|off` | failed trials at `standard`, all at `full` | Keep prompts, responses and other content in the trace, or leave them out. Needs `--trace`. |
+
+`waffle perf` and `waffle pack run` take the three trace options too.
 
 ### Console output
 
@@ -371,7 +376,7 @@ default, because the extra attempts can raise the scores. The report counts them
 and usage includes the first attempts. Graded trials and trials that ran out of their own time are never repeated.
 
 The options of the first run are in the journal, with their paths in full, so a run can be resumed from any folder. An
-option you give replaces the stored one. Limits, time limits, concurrency, retries and output may change. Anything that
+option you give replaces the stored one. Limits, time limits, concurrency, retries, output and trace options may change. Anything that
 changes the result (model, seed, trials, sampling, suites, the run profile, the Waffle version) is refused, and the
 message names the difference.
 

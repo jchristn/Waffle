@@ -18,6 +18,7 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Server.Core.Settings;
     using Waffle.Subjects;
     using RunJournalEntry = Waffle.Journaling.RunJournalEntry;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Runs evaluations of API subjects inside the server.
@@ -117,6 +118,25 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
+        /// How a run is recorded.
+        /// </summary>
+        /// <param name="run">Run.</param>
+        /// <returns>Options.</returns>
+        internal static TelemetryOptions Telemetry(Run run)
+        {
+            Require.NotNull(run, nameof(run));
+            return new TelemetryOptions
+            {
+                Level = Enum.TryParse<TelemetryLevelEnum>(run.TelemetryLevel, true, out TelemetryLevelEnum level) && Enum.IsDefined(level) ? level : TelemetryLevelEnum.Standard,
+                // Null keeps what the level says: all content at full, that of failed trials at standard.
+                CaptureContent = run.CaptureContent ? null : false,
+                Transcripts = Retention(run),
+                // Each start of the run is a part, so that its records get ids of their own.
+                Part = Math.Max(0, run.Epoch - 1)
+            };
+        }
+
+        /// <summary>
         /// Remove texts that can quote a prompt or a reply.
         /// </summary>
         /// <param name="trial">Trial.</param>
@@ -156,7 +176,8 @@ namespace Waffle.Server.Core.Runs
             evaluator.Events.TrialStarted = e => gate.BeginTrial();
             evaluator.Events.Retry = e => events.Add("retry", "warning", run.CaptureContent ? e.Message : "A request was sent again.");
             evaluator.Events.Error = e => events.Add("error", "error", e.CaseId + " trial " + e.Trial + (run.CaptureContent ? ": " + e.Message : ""));
-            // TELEMETRY: set request.TelemetrySink = new ServerTelemetrySink(execution) and request.Telemetry (level, captureContent and transcripts of the run; Part = run.Epoch - 1) here.
+            request.TelemetrySink = new ServerTelemetrySink(execution);
+            request.Telemetry = Telemetry(run);
             EvaluatorProgress progress = new EvaluatorProgress(execution, gate.EndTrial);
             try
             {

@@ -43,7 +43,7 @@ namespace Waffle.Server.Mcp.Tools
                     McpParameter.Choice("purpose", "Only requests made for this.", new string[] { "subject", "judge", "performance", "workspace" }),
                     McpParameter.Text("provider", "Only this provider.", 128),
                     McpParameter.Text("requestedModel", "Only this model name.", 256),
-                    McpParameter.Choice("status", "Only this status.", new string[] { "succeeded", "failed" }),
+                    McpParameter.Choice("status", "Only this status.", new string[] { "succeeded", "failed", "cancelled" }),
                     McpParameter.Text("finishReason", "Only this finish reason.", 128),
                     McpParameter.Text("errorClass", "Only this kind of error.", 128)
                 }.Concat(McpLists.Common(new string[] { "position", "duration", "tokens", "cost", "created" }, null)).ToList(), _Own,

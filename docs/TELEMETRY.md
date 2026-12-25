@@ -32,6 +32,14 @@ waffle trace check run.trace.jsonl.gz                        # does every record
 `summary` and `list` can also be filtered with `--status`, `--dimension`, `--case`, `--trial` and `--below`, and `--format` gives JSON or CSV.
 An export is a trace again.
 
+`waffle run`, `waffle resume`, `waffle perf` and `waffle pack run` write one with `--trace <file>`:
+
+```sh
+waffle run --model qwen3:8b --output run.json --trace run.trace.jsonl.gz --telemetry-level full
+```
+
+A new run replaces the file. A resumed run adds to it, so the file then holds both parts.
+
 `schemas/waffle-telemetry-1.0.schema.json` describes a line. New fields and kinds may be added within 1.x; readers
 should skip kinds they do not know.
 
@@ -70,6 +78,10 @@ was in progress. `waffle trace` shows such work with status `Interrupted`.
 
 `sequence` gives the order in which records were made. A gap means that a record was lost. `offsetMs` and `durationMs` come from
 a clock that never jumps; `startUtc` is the start of the run plus the offset.
+
+`waffle perf` and `waffle pack run` make a run of their own, with one phase. In an evaluation whose profile turns the
+`performance` or `packs` step on, they are phases of that run. Trials of pack tasks belong to a case named
+`pack:<pack>/<task>`.
 
 The duration of a trial includes the time it waited for its turn, which `queueMs` gives.
 
@@ -116,6 +128,9 @@ read a missing value as zero.
 Waffle cannot see time spent waiting inside a provider. `firstOutputMs` is the time to first output and says nothing about
 its parts.
 
+Other gaps: the requests that look up a model's context window are not recorded, and the processor time and memory of a command are
+sampled every 50 ms, so a very short command may have neither.
+
 ## Levels and content
 
 | Level | Contents |
@@ -125,7 +140,7 @@ its parts.
 | `full` | Everything. |
 
 Fields with sensitivity `content` hold prompts, answers, tool output and files. `captureContent` turns them off at any level, or on
-at `standard`. The `content` field always gives the size in bytes and the SHA-256 of what was there, so two runs can still be compared.
+at `standard`. A run profile can set it for a step or a dimension. The `content` field always gives the size in bytes and the SHA-256 of what was there, so two runs can still be compared.
 
 ## Secrets
 
@@ -177,6 +192,18 @@ Every label has a fixed set of values. A dimension, provider or grader that is n
 names are never labels. An exporter for Prometheus adds `_total` to counters.
 
 ## Use from .NET
+
+Give a sink to a run:
+
+```csharp
+request.TelemetrySink = new JsonLinesTelemetrySink("run.trace.jsonl.gz");
+request.Telemetry = new TelemetryOptions { Level = TelemetryLevelEnum.Full };
+```
+
+`EvaluationRequest`, `PerformanceRequest` and `PackEvaluationRequest` have both properties. Without a sink nothing is recorded. The level and
+`CaptureContent` in the options replace the values of the run profile; leave them unset to use the profile's. Waffle adds
+the keys and header values of its own subjects and judges to `SecretValues`. A subject you write yourself has to list its secrets there or in the
+request. The label `waffle.executor` sets `executor`; without it that field is `library`.
 
 A sink implements `ITelemetrySink`. `MemoryTelemetrySink`, `JsonLinesTelemetrySink` and `FanOutTelemetrySink` are included. `TraceReader` reads
 a trace file:
@@ -374,7 +401,7 @@ One attempt at a case. Recorded from level `summary`.
 | `checksFailed` | integer | checks | summary | derived | normal | Checks that failed. |
 | `checksNotGraded` | integer | checks | summary | derived | normal | Checks that could not be graded. |
 | `score` | number |  | summary | derived | normal | Share of required checks that passed. |
-| `outcome` | text |  | summary | derived | normal | Outcome as the report states it: Graded, Error, NotApplicable or NotRun. |
+| `outcome` | text |  | summary | derived | normal | Outcome as the report states it: Graded, Error, NotApplicable or NotRun. For a pack task: Passed, Failed, CouldNotRun or NotGraded. |
 | `stopReason` | text |  | summary | derived | normal | Why the trial ended early. |
 | `error` | text |  | summary | measured | normal | Error message. |
 | `contextStartTokens` | integer | tokens | summary | reported | normal | Input tokens of the first request. |
@@ -563,8 +590,8 @@ One command run in a workspace. Recorded from level `standard`.
 | `workingDirectory` | text |  | standard | configured | private | Working folder. |
 | `environmentNames` | list |  | standard | configured | normal | Names of the environment variables that were set. Values are never recorded. |
 | `exitCode` | integer |  | standard | measured | normal | Exit code. |
-| `cpuMs` | number | ms | standard | measured | normal | Processor time used. |
-| `peakMemoryBytes` | integer | bytes | standard | measured | normal | Most memory used. |
+| `cpuMs` | number | ms | standard | measured | normal | Processor time used, sampled while the command runs. |
+| `peakMemoryBytes` | integer | bytes | standard | measured | normal | Most memory used, sampled while the command runs. |
 | `timeoutSeconds` | integer | seconds | standard | configured | normal | Time limit. |
 | `timedOut` | boolean |  | standard | measured | normal | Whether the time limit stopped the command. |
 | `stdoutBytes` | integer | bytes | standard | measured | normal | Size of standard output. |

@@ -13,13 +13,14 @@ namespace Waffle.Subjects.Command
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Subjects;
+    using Waffle.Telemetry;
 
     /// <summary>
     /// Subject that runs any executable once per turn: the prompt goes in through stdin, a file or an argument, the response is read from stdout.
     /// Arguments are passed literally through ProcessStartInfo.ArgumentList; no shell is involved. Single turn only.
     /// Thread safe: each call starts its own process.
     /// </summary>
-    public class CommandSubject : ISubject
+    public class CommandSubject : ISubject, ISecretHolder
     {
         private readonly CommandSubjectOptions _Options;
 
@@ -28,6 +29,11 @@ namespace Waffle.Subjects.Command
 
         /// <inheritdoc />
         public SubjectCapabilities Capabilities { get; }
+
+        IEnumerable<string> ISecretHolder.SecretValues
+        {
+            get { return _Options.Environment.Values.ToList(); }
+        }
 
         /// <summary>
         /// Instantiate the subject.

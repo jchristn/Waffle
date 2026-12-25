@@ -628,7 +628,7 @@ export interface RunPhase {
   position: number;
   /** `load`, `plan`, `generate`, `evaluate`, `judge`, `performance`, `packs` or `score`. */
   name: string;
-  /** `running`, `completed`, `failed` or `skipped`. */
+  /** `running`, `completed`, `failed`, `skipped` or `cancelled`. */
   status: string;
   /** Start. */
   startedUtc: string | null;
@@ -1060,7 +1060,7 @@ export interface PerformanceSample {
   outputTokensPerSecond: number | null;
   /** Output rate over the whole request. */
   endToEndTokensPerSecond: number | null;
-  /** `succeeded` or `failed`. */
+  /** `succeeded`, `failed` or `cancelled`. */
   status: string;
   /** Error message. Withheld from callers who may not read content. */
   error: string | null;
@@ -1224,7 +1224,7 @@ export interface ModelRequest {
   durationMs: number | null;
   /** Attempts. */
   attempts: number;
-  /** `succeeded` or `failed`. */
+  /** `succeeded`, `failed` or `cancelled`. */
   status: string;
   /** Why the model stopped. */
   finishReason: string | null;

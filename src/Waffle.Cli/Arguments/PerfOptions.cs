@@ -65,6 +65,7 @@ namespace Waffle.Cli.Arguments
             list.Add(OptionDefinition.Flag("--redact-endpoint", "Hide the endpoint host in the result."));
             list.Add(OptionDefinition.Flag("--dry-run", "Print the workloads and the request and token estimate, then exit."));
             list.Add(OptionDefinition.Flag("--quiet", "No progress on stderr."));
+            list.AddRange(OptionTables.Tracing(""));
             return list;
         }
 

@@ -37,7 +37,12 @@ namespace Waffle.Subjects
         /// <exception cref="ArgumentNullException">Start info is null.</exception>
         /// <exception cref="SubjectException">The process could not be started.</exception>
         /// <exception cref="OperationCanceledException">Canceled; the process tree is killed first.</exception>
-        public static async Task<ProcessRunResult> RunAsync(ProcessStartInfo startInfo, string? standardInput, int timeoutSeconds, CancellationToken token)
+        public static Task<ProcessRunResult> RunAsync(ProcessStartInfo startInfo, string? standardInput, int timeoutSeconds, CancellationToken token)
+        {
+            return RunAsync(startInfo, standardInput, timeoutSeconds, null, token);
+        }
+
+        internal static async Task<ProcessRunResult> RunAsync(ProcessStartInfo startInfo, string? standardInput, int timeoutSeconds, ProcessTrace? trace, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(startInfo);
             if (timeoutSeconds < 1) timeoutSeconds = 1;
@@ -54,7 +59,9 @@ namespace Waffle.Subjects
                 process.StartInfo = startInfo;
                 try
                 {
+                    trace?.Starting();
                     process.Start();
+                    trace?.Started();
                 }
                 catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException || ex is FileNotFoundException)
                 {
@@ -62,7 +69,7 @@ namespace Waffle.Subjects
                 }
                 using ProcessWatch watch = new ProcessWatch(process, Observer);
 
-                Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+                Task<string> stdout = trace == null ? process.StandardOutput.ReadToEndAsync() : trace.ReadAsync(process.StandardOutput);
                 Task<string> stderr = process.StandardError.ReadToEndAsync();
 
                 try
