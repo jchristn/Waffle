@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as checks from '../../scripts/i18n-check.mjs';
 import * as f from '../../src/i18n/formatters.ts';
@@ -29,12 +31,19 @@ describe('languages', () => {
     await setActiveLocale('en');
     expect(document.documentElement.dir).toBe('ltr');
   });
-  it('has every text in every language, with a review status that says no', async () => {
-    for (const { code, pseudo } of LOCALES) {
+  it('has every text in every language', async () => {
+    for (const { code } of LOCALES) {
       if (code === 'en') continue;
       const catalog = await loadCatalog(code);
       for (const key of Object.keys(ENGLISH)) if (!/_(one|other)$/.test(key)) expect(catalog[key], `${code} ${key}`).toBeTruthy();
-      if (!pseudo) expect((status as unknown as Record<string, { reviewed: boolean }>)[code]?.reviewed, code).toBe(false);
+    }
+  });
+  it('says in its documentation which languages a person has reviewed', () => {
+    const page = fs.readFileSync(path.resolve(import.meta.dirname, '../../../docs/I18N.md'), 'utf8');
+    for (const [code, s] of Object.entries(status as unknown as Record<string, { reviewed: boolean; reviewer: string | null }>)) {
+      const row = page.split('\n').find((l) => l.startsWith(`| \`${code}\` |`));
+      expect(row?.includes('Awaits review'), code).toBe(!s.reviewed);
+      expect(Boolean(s.reviewer), code).toBe(s.reviewed);
     }
   });
 });
