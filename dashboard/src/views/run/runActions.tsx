@@ -1,0 +1,65 @@
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import type { Action } from '../../components/ActionMenu.tsx';
+import { ResourceForm } from '../../components/ResourcePage.tsx';
+import type { Judge, Run, RunState } from '../../api/types.ts';
+import { ALL } from '../../components/columns.tsx';
+import type { RunAction } from '../../api/waffle.ts';
+import { useFeedback } from '../../context/FeedbackContext.tsx';
+import { useSession } from '../../context/SessionContext.tsx';
+import { useText } from '../../i18n/useText.ts';
+
+const ACTIVE: ReadonlySet<RunState> = new Set<RunState>(['queued', 'waitingForRunner', 'running', 'pausing', 'paused', 'cancelling']);
+export const isActive = (run: Pick<Run, 'state'>): boolean => ACTIVE.has(run.state);
+const ALLOWED: Readonly<Record<RunAction, readonly RunState[]>> = { pause: ['running'], resume: ['paused'], cancel: ['queued', 'waitingForRunner', 'running', 'pausing', 'paused'] };
+
+type Dialog = { kind: 'rename' | 'clone' | 'baseline'; run: Run } | { kind: 'replay'; run: Run; judges: Judge[] };
+
+/** What can be done with a run, for its page and for the list. Render `dialogs` once on the page. */
+export function useRunActions(reload: () => void, onDeleted: () => void = reload): { actions: (run: Run) => Action[]; dialogs: ReactNode; exportRuns: (ids: string[], done?: () => void) => void } {
+  const { t, label } = useText();
+  const { api, can } = useSession();
+  const { confirm, notify, notifyError } = useFeedback();
+  const navigate = useNavigate();
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const admin = can('tenantAdministrator');
+  const attempt = async (work: () => Promise<unknown>, after: () => void = reload) => { try { await work(); after(); } catch (e) { notifyError(e); } };
+
+  const exportRuns = (ids: string[], done?: () => void) => void attempt(() => api.exportRuns({ runIds: ids, format: 'json' }), () => { notify('success', t('run.exportStarted')); done?.(); void navigate('/jobs'); });
+  const actions = (run: Run): Action[] => {
+    if (!admin) return [];
+    const act = (action: RunAction, icon: 'pause' | 'play' | 'stop'): Action[] => (ALLOWED[action].includes(run.state) ? [{ label: t(`run.action.${action}`), icon, danger: action === 'cancel', onSelect: () => void (async () => {
+      if (action === 'cancel' && !(await confirm({ title: t('run.cancelTitle', { name: run.name }), message: t('run.cancelBody'), action: t('run.action.cancel'), danger: true }))) return;
+      await attempt(() => api.runAction(run.id, action));
+    })() }] : []);
+    const finished = !isActive(run);
+    return [
+      ...act('pause', 'pause'), ...act('resume', 'play'), ...act('cancel', 'stop'),
+      { label: t('run.action.rename'), icon: 'sliders', onSelect: () => setDialog({ kind: 'rename', run }) },
+      { label: t('run.action.clone'), icon: 'copy', disabled: run.source === 'import', onSelect: () => setDialog({ kind: 'clone', run }) },
+      { label: t('run.action.replay'), icon: 'scale', disabled: !finished, onSelect: () => void attempt(async () => setDialog({ kind: 'replay', run, judges: (await api.list('judges', ALL)).objects }), () => undefined) },
+      { label: t(run.pinned ? 'run.action.unpin' : 'run.action.pin'), icon: 'pin', onSelect: () => void attempt(() => api.pinRun(run.id, !run.pinned)) },
+      { label: t('run.action.baseline'), icon: 'flag', disabled: run.overallScore === null, onSelect: () => setDialog({ kind: 'baseline', run }) },
+      { label: t('run.action.compare'), icon: 'compare', disabled: run.overallScore === null, onSelect: () => void navigate(`/compare?new=1&candidateRunId=${run.id}`) },
+      { label: t('run.action.export'), icon: 'download', disabled: !finished, onSelect: () => exportRuns([run.id]) },
+      { label: t('common.delete'), icon: 'close', danger: true, disabled: run.pinned || !finished, onSelect: () => void (async () => {
+        if (await confirm({ title: t('resource.deleteTitle', { name: run.name }), message: t('run.deleteBody'), action: t('common.delete'), danger: true })) await attempt(() => api.remove('runs', run.id), onDeleted);
+      })() },
+    ];
+  };
+
+  const close = () => setDialog(null);
+  const name = (required: boolean) => ({ name: 'name', label: label('field', 'name'), type: 'text' as const, required, maxLength: 256 });
+  const go = (run: Run) => { close(); void navigate(`/runs/${run.id}/live`); };
+  let dialogs: ReactNode = null;
+  if (dialog?.kind === 'rename') {
+    dialogs = <ResourceForm title={t('run.action.rename')} source={{ name: dialog.run.name, labels: dialog.run.labels }} onClose={close} specs={[name(true), { name: 'labels', label: label('field', 'labels'), type: 'pairs', maxLength: 8000, help: t('form.pairsHelp') }]} onSave={async (v) => { await api.updateRun(dialog.run.id, v); close(); reload(); }} />;
+  } else if (dialog?.kind === 'clone') {
+    dialogs = <ResourceForm title={t('run.action.clone')} source={{ name: t('resource.copyOf', { name: dialog.run.name }).slice(0, 256) }} action={t('newRun.start')} onClose={close} specs={[name(false)]} onSave={async (v) => go(await api.cloneRun(dialog.run.id, v))} />;
+  } else if (dialog?.kind === 'baseline') {
+    dialogs = <ResourceForm title={t('run.action.baseline')} source={{ name: dialog.run.name.slice(0, 128) }} onClose={close} specs={[{ ...name(true), maxLength: 128 }]} onSave={async (v) => { await api.create('baselines', { ...v, runId: dialog.run.id }); close(); notify('success', t('resource.saved')); }} />;
+  } else if (dialog?.kind === 'replay') {
+    dialogs = <ResourceForm title={t('run.action.replay')} source={null} action={t('newRun.start')} onClose={close} note={<p className="muted">{t('run.replayAbout')}</p>} specs={[{ name: 'judgeId', label: label('field', 'judgeId'), type: 'select', required: true, choices: dialog.judges.map((j) => ({ value: j.id, label: j.name })) }, name(false)]} onSave={async (v) => go(await api.replayRun(dialog.run.id, v))} />;
+  }
+  return { actions, dialogs, exportRuns };
+}

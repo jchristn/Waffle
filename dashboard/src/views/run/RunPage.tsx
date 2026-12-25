@@ -1,0 +1,82 @@
+import { useCallback, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import ActionMenu from '../../components/ActionMenu.tsx';
+import Badge, { Tag } from '../../components/Badge.tsx';
+import { CopyableId } from '../../components/CopyButton.tsx';
+import Icon from '../../components/Icon.tsx';
+import PageHeader from '../../components/PageHeader.tsx';
+import { Empty, ErrorState, Loading, Notice } from '../../components/States.tsx';
+import type { Run } from '../../api/types.ts';
+import { useSession } from '../../context/SessionContext.tsx';
+import { useLive } from '../../hooks/useLive.ts';
+import { useRemote } from '../../hooks/useRemote.ts';
+import { formatDateTime } from '../../i18n/formatters.ts';
+import { labelFor, useText } from '../../i18n/useText.ts';
+import ExplainScore from './ExplainScore.tsx';
+import { useRunActions } from './runActions.tsx';
+import { Cases, Configuration, Environment, JudgeTab, Overview, Performance, Raw, Requests, Tasks, Tools, UsageTab } from './RunTabs.tsx';
+import { Live, Timeline } from './RunLive.tsx';
+
+export const RUN_TABS = ['overview', 'live', 'cases', 'timeline', 'requests', 'tools', 'performance', 'tasks', 'judge', 'usage', 'configuration', 'environment', 'raw'] as const;
+export type RunTab = (typeof RUN_TABS)[number];
+
+/** Why a run stopped or failed, from its stable code. */
+function errorOf(run: Run): string {
+  return run.errorCode ? labelFor('error', run.errorCode) : (run.errorMessage ?? '');
+}
+
+export default function RunPage() {
+  const { id = '', tab = 'overview' } = useParams();
+  const { t, label } = useText();
+  const { api, epoch } = useSession();
+  const navigate = useNavigate();
+  const [explain, setExplain] = useState(false);
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => { void epoch; return api.get('runs', id, s); }, [api, id, epoch]));
+  const [fresh, setFresh] = useState<Run | null>(null);
+  useLive((events) => {
+    // Run events carry the whole record, so the page needs no extra request.
+    const last = events.filter((e) => e.runId === id && (e.type === 'run.updated' || e.type === 'run.stateChanged')).at(-1);
+    if (last && typeof last.data.id === 'string' && typeof last.data.state === 'string') setFresh(last.data as unknown as Run);
+  });
+  const { actions, dialogs } = useRunActions(reload, () => void navigate('/runs'));
+  if (error && !data) return error.status === 404 ? <Empty title={t('run.notFound')} icon="search" action={<Link className="btn" to="/runs">{t('nav.runs')}</Link>} /> : <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <Loading />;
+  const run = fresh && fresh.id === data.id && fresh.updatedUtc >= data.updatedUtc ? fresh : data;
+  const current = RUN_TABS.find((x) => x === tab);
+  const direct = actions(run).filter((a) => ['pause', 'play', 'stop'].includes(a.icon ?? ''));
+  return (
+    <>
+      <PageHeader
+        title={run.name} crumbs={[{ label: t('nav.runs'), to: '/runs' }]}
+        summary={<div className="row"><Badge status={run.state} />{run.model && <Tag mono>{run.model}</Tag>}{run.pinned && <Tag>{label('field', 'pinned')}</Tag>}{run.source !== 'server' && <Tag>{label('source', run.source)}</Tag>}<span>{formatDateTime(run.startedUtc ?? run.createdUtc)}</span><CopyableId value={run.id} short /></div>}
+      >
+        {direct.map((a) => <button key={a.label} type="button" className={a.danger ? 'btn btn-danger' : 'btn'} onClick={a.onSelect}>{a.icon && <Icon name={a.icon} />}{a.label}</button>)}
+        <button type="button" className="btn" disabled={run.overallScore === null} onClick={() => setExplain(true)}><Icon name="info" />{t('explain.title')}</button>
+        <ActionMenu name={run.name} actions={actions(run).filter((a) => !direct.includes(a) && !direct.some((d) => d.label === a.label))} />
+      </PageHeader>
+      {(run.errorCode || run.errorMessage) && <Notice tone="danger"><strong>{errorOf(run)}</strong>{run.errorMessage && run.errorCode && <div dir="auto" className="small">{run.errorMessage}</div>}</Notice>}
+      {run.incompleteReason && <Notice tone="warning"><strong>{t('run.incomplete')}</strong> <span dir="auto">{run.incompleteReason}</span></Notice>}
+      {!run.telemetryComplete && <Notice tone="warning">{t('run.telemetryGap', { count: run.droppedRecords })}</Notice>}
+      {run.contentExpiredUtc && <Notice>{t('payload.expired', { date: formatDateTime(run.contentExpiredUtc) })}</Notice>}
+      <nav className="tabs" aria-label={t('run.sections')}>{RUN_TABS.map((x) => <Link key={x} to={`/runs/${run.id}${x === 'overview' ? '' : `/${x}`}`} aria-current={x === current ? 'page' : undefined}>{t(`run.tab.${x}`)}</Link>)}</nav>
+      <div className="stack" key={current}>
+        {current === 'overview' && <Overview run={run} onExplain={() => setExplain(true)} />}
+        {current === 'live' && <Live run={run} />}
+        {current === 'cases' && <Cases run={run} />}
+        {current === 'timeline' && <Timeline run={run} />}
+        {current === 'requests' && <Requests run={run} />}
+        {current === 'tools' && <Tools run={run} />}
+        {current === 'performance' && <Performance run={run} />}
+        {current === 'tasks' && <Tasks run={run} />}
+        {current === 'judge' && <JudgeTab run={run} />}
+        {current === 'usage' && <UsageTab run={run} />}
+        {current === 'configuration' && <Configuration run={run} />}
+        {current === 'environment' && <Environment run={run} />}
+        {current === 'raw' && <Raw run={run} />}
+        {!current && <Empty title={t('notFound.title')} icon="search" action={<Link className="btn" to={`/runs/${run.id}`}>{t('run.tab.overview')}</Link>} />}
+      </div>
+      {explain && <ExplainScore run={run} onClose={() => setExplain(false)} />}
+      {dialogs}
+    </>
+  );
+}
