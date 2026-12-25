@@ -963,7 +963,7 @@ At this point Armada can replace its battery grading.
 - [x] REST, OpenAPI and WebSocket events.
 - [x] Live telemetry of runs. A resumed run keeps its earlier records and places new ones later on the timeline.
 - [x] MCP tools, `REST_API.md`, `MCP_API.md` and the Postman collection.
-- [ ] Check the MCP client setup instructions against each client's current documentation.
+- [x] Check the MCP client setup instructions against each client's current documentation. Tried with Claude Code, Codex and the bridge for Claude Desktop; Cursor and Visual Studio Code were only checked against their documentation.
 
 Exit: Newman completes the "Start here" flow, and an MCP client plans, starts and explains a run.
 
