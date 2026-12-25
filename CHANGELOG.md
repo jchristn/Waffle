@@ -8,6 +8,9 @@ alpha and may contain breaking changes.
 - Added `IHttpTransport`, so a host can supply its own HTTP handler, and `HostConcurrencyLimiter`, a limit shared by several runs.
 - Added run profiles: settings for each step, dimension, sub-dimension, template, probe, pack and task.
 - API subjects can stream responses and report the timing of each attempt.
+- Fixed: a reasoning effort failed on Claude 4.7 and later, which refuse a thinking budget. Claude 4.6 and later now get adaptive thinking with the effort.
+- Fixed: a Claude 4.7 or later model could not be used as the judge or pass `waffle check`, because Waffle sent temperature 0, which those models refuse.
+- Fixed: signed reasoning from Claude and Gemini was dropped between tool calls. It now goes back unchanged. Agent scores of models that reason between calls can change.
 - Property setters now check their values. `EvaluationRequest` and the settings below it throw `WaffleConfigurationException` when a value is assigned, where 0.1.0 threw when the run started. Null collections and text in other types become empty.
 
 ## 0.1.0 (alpha, 2026-12-25)

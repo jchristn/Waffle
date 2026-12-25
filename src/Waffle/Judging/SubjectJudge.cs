@@ -70,7 +70,7 @@ namespace Waffle.Judging
         {
             ArgumentNullException.ThrowIfNull(request);
             if (_Disposed) throw new ObjectDisposedException(nameof(SubjectJudge));
-            SamplingSettings sampling = new SamplingSettings { Temperature = 0, MaxTokens = _Options.MaxTokens };
+            SamplingSettings sampling = new SamplingSettings { Temperature = _Subject.Capabilities.Sampling ? 0 : null, MaxTokens = _Options.MaxTokens };
             SubjectRequest sr = new SubjectRequest
             {
                 System = JudgePrompts.System,

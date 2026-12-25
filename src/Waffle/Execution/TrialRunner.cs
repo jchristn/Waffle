@@ -110,7 +110,7 @@ namespace Waffle.Execution
 
                     if (host == null || response.ToolCalls.Count < 1)
                     {
-                        ChatMessage assistant = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "" };
+                        ChatMessage assistant = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ProviderContent = response.ProviderContent };
                         if (response.ToolCalls.Count > 0) assistant.ToolCalls = new List<ToolCall>(response.ToolCalls);
                         history.Add(assistant);
                         st.Messages.Add(assistant);
@@ -134,7 +134,7 @@ namespace Waffle.Execution
                         string id = String.IsNullOrEmpty(c.Id) ? "call_" + turnIndex.ToString(CultureInfo.InvariantCulture) + "_" + step.ToString(CultureInfo.InvariantCulture) + "_" + i.ToString(CultureInfo.InvariantCulture) : c.Id;
                         calls.Add(new ToolCall { Id = id, Name = c.Name, ArgumentsJson = String.IsNullOrWhiteSpace(c.ArgumentsJson) ? "{}" : c.ArgumentsJson });
                     }
-                    ChatMessage withCalls = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ToolCalls = calls };
+                    ChatMessage withCalls = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ToolCalls = calls, ProviderContent = response.ProviderContent };
                     history.Add(withCalls);
                     st.Messages.Add(withCalls);
 
