@@ -131,7 +131,7 @@ namespace Waffle.Generators.Agency
             if (String.IsNullOrWhiteSpace(json)) return null;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(json))
+                using (JsonDocument doc = JsonText.Parse(json))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
                     List<KeyValuePair<string, string>> ret = new List<KeyValuePair<string, string>>();
@@ -156,7 +156,7 @@ namespace Waffle.Generators.Agency
             if (String.IsNullOrWhiteSpace(json)) return null;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(json))
+                using (JsonDocument doc = JsonText.Parse(json))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
                     List<List<string>> ret = new List<List<string>>();
@@ -240,8 +240,8 @@ namespace Waffle.Generators.Agency
             if (actual == null) return false;
             try
             {
-                using (JsonDocument e = JsonDocument.Parse(expectedFieldsJson))
-                using (JsonDocument a = JsonDocument.Parse(actual))
+                using (JsonDocument e = JsonText.Parse(expectedFieldsJson))
+                using (JsonDocument a = JsonText.Parse(actual))
                 {
                     if (e.RootElement.ValueKind != JsonValueKind.Object || a.RootElement.ValueKind != JsonValueKind.Object) return false;
                     foreach (JsonProperty p in e.RootElement.EnumerateObject())
@@ -271,8 +271,8 @@ namespace Waffle.Generators.Agency
             ArgumentNullException.ThrowIfNull(b);
             try
             {
-                using (JsonDocument da = JsonDocument.Parse(a))
-                using (JsonDocument db = JsonDocument.Parse(b))
+                using (JsonDocument da = JsonText.Parse(a))
+                using (JsonDocument db = JsonText.Parse(b))
                 {
                     return JsonEquals(da.RootElement, db.RootElement);
                 }

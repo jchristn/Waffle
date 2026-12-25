@@ -42,7 +42,7 @@ namespace Waffle.Reporting
             EvaluationReport? report;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
+                using (JsonDocument doc = JsonText.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object)
                         throw new ReportFormatException("This is not a Waffle report: the JSON is not an object.");

@@ -88,7 +88,7 @@ namespace Waffle.Subjects.Harness
                 if (!line.StartsWith("{", StringComparison.Ordinal)) continue;
                 try
                 {
-                    using (JsonDocument doc = JsonDocument.Parse(line))
+                    using (JsonDocument doc = JsonText.Parse(line))
                     {
                         JsonElement models = ApiJson.Get(doc.RootElement, "modelUsage");
                         if (models.ValueKind != JsonValueKind.Object) continue;

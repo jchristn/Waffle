@@ -79,7 +79,7 @@ namespace Waffle.Subjects.Api
             if (String.IsNullOrWhiteSpace(json)) return null;
             try
             {
-                return JsonNode.Parse(json);
+                using (JsonDocument doc = JsonText.Parse(json)) return JsonText.Node(doc.RootElement);
             }
             catch (JsonException)
             {

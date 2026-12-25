@@ -57,7 +57,7 @@ namespace Waffle.Configuration
             }
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 16 }))
+                using (JsonDocument doc = JsonText.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 16 }))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object)
                     {

@@ -29,7 +29,7 @@ namespace Waffle.Graders.Checkers
             List<List<string>> expected = new List<List<string>>();
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(expectedJson))
+                using (JsonDocument doc = JsonText.Parse(expectedJson))
                 {
                     foreach (JsonElement r in doc.RootElement.EnumerateArray()) expected.Add(r.EnumerateArray().Select(c => c.GetString() ?? "").ToList());
                 }

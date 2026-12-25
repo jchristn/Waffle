@@ -92,7 +92,7 @@ namespace Waffle.Subjects.Harness
             if (start < 0) return ret;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(trimmed.Substring(start)))
+                using (JsonDocument doc = JsonText.Parse(trimmed.Substring(start)))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object) return ret;
                     string? response = ApiJson.GetString(doc.RootElement, "response");

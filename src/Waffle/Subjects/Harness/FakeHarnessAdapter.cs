@@ -106,7 +106,7 @@ namespace Waffle.Subjects.Harness
                 {
                     try
                     {
-                        using (JsonDocument doc = JsonDocument.Parse(trimmed))
+                        using (JsonDocument doc = JsonText.Parse(trimmed))
                         {
                             ret.Usage = ReadUsage(doc.RootElement);
                             continue;

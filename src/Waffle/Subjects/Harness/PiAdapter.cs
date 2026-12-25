@@ -97,7 +97,7 @@ namespace Waffle.Subjects.Harness
                 if (!line.StartsWith("{", StringComparison.Ordinal)) continue;
                 try
                 {
-                    using (JsonDocument doc = JsonDocument.Parse(line))
+                    using (JsonDocument doc = JsonText.Parse(line))
                     {
                         JsonElement root = doc.RootElement;
                         if (root.ValueKind != JsonValueKind.Object) continue;

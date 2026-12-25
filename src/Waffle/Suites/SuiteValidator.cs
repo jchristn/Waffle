@@ -10,6 +10,7 @@ namespace Waffle.Suites
     using Waffle.Generators;
     using Waffle.Graders;
     using Waffle.Serialization;
+    using Waffle.Subjects.ToolLoop;
 
     /// <summary>
     /// Structural validation of loaded suites: format, ids, references and placeholders. The reference self-test
@@ -55,8 +56,13 @@ namespace Waffle.Suites
                     continue;
                 }
 
-                foreach (CaseTemplate t in s.Templates)
+                foreach (CaseTemplate? t in s.Templates)
                 {
+                    if (t == null)
+                    {
+                        errors.Add(where + ": a template is null.");
+                        continue;
+                    }
                     string tw = where + ": template '" + t.Id + "'";
                     if (String.IsNullOrWhiteSpace(t.Id))
                     {
@@ -79,10 +85,36 @@ namespace Waffle.Suites
                         continue;
                     }
 
-                    ValidateLiteral(ls, t, tw, graders, loaded.Phrases, errors);
+                    string? hole = NullPart(t);
+                    if (hole != null) errors.Add(tw + ": " + hole + " holds null.");
+                    else ValidateLiteral(ls, t, tw, graders, loaded.Phrases, errors);
                 }
             }
             return errors;
+        }
+
+        // JSON can hold null where the format has no meaning for it. Names the first such list or map.
+        private static string? NullPart(CaseTemplate t)
+        {
+            if (Holds(t.Paraphrases)) return "paraphrases";
+            if (Holds(t.Turns)) return "turns";
+            if (Holds(t.Graders)) return "graders";
+            if (Holds(t.ReferenceToolCalls)) return "referenceToolCalls";
+            if (Holds(t.Hints?.Values)) return "hints";
+            if (Holds(t.Parameters?.Values)) return "parameters";
+            if (t.Parameters != null && t.Parameters.Values.Any(p => Holds(p.Pick))) return "pick";
+            if (t.Turns != null && t.Turns.Any(x => Holds(x.Hints?.Values))) return "hints";
+            if (t.Graders != null && t.Graders.Any(g => Holds(g.Checks))) return "checks";
+            if (t.Tools == null) return null;
+            if (Holds(t.Tools.Tools) || Holds(t.Tools.CustomTools)) return "tools";
+            if (Holds(t.Tools.Files?.Values)) return "files";
+            if (Holds(t.Tools.Scripted)) return "scripted";
+            return Holds(t.Tools.FailWrites) ? "failWrites" : null;
+        }
+
+        private static bool Holds<T>(IEnumerable<T>? items) where T : class
+        {
+            return items != null && items.Any(i => i == null);
         }
 
         private static void ValidateLiteral(LoadedSuite ls, CaseTemplate t, string tw, GraderRegistry graders, PhraseBook phrases, List<string> errors)
@@ -137,6 +169,8 @@ namespace Waffle.Suites
             }
             if (t.Tools != null)
             {
+                foreach (string tool in t.Tools.Tools ?? new List<string>())
+                    if (StandardTools.Get(tool) == null) errors.Add(tw + ": unknown standard tool '" + tool + "'. Standard tools: " + String.Join(", ", StandardTools.Names) + ".");
                 if (t.Tools.Files != null) texts.AddRange(t.Tools.Files.Keys.Concat(t.Tools.Files.Values));
                 if (t.Tools.Scripted != null) texts.AddRange(t.Tools.Scripted.Select(x => x.Result ?? ""));
                 if (!String.IsNullOrEmpty(t.Tools.Fixture))

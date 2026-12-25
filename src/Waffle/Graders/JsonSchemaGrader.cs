@@ -79,7 +79,7 @@ namespace Waffle.Graders
                 {
                     try
                     {
-                        doc = JsonDocument.Parse(json);
+                        doc = JsonText.Parse(json);
                     }
                     catch (JsonException ex)
                     {
@@ -95,7 +95,7 @@ namespace Waffle.Graders
                 List<SchemaViolation> violations;
                 try
                 {
-                    using (JsonDocument schema = JsonDocument.Parse(context.Spec.SchemaJson))
+                    using (JsonDocument schema = JsonText.Parse(context.Spec.SchemaJson))
                     {
                         violations = JsonSchemaValidator.Validate(schema.RootElement, doc.RootElement);
                     }

@@ -30,7 +30,7 @@ namespace Waffle.Configuration
             ArgumentNullException.ThrowIfNull(writer);
             ArgumentNullException.ThrowIfNull(value);
             ArgumentNullException.ThrowIfNull(options);
-            using (JsonDocument doc = JsonDocument.Parse(RunProfileJson.Serialize(value, false))) doc.RootElement.WriteTo(writer);
+            using (JsonDocument doc = JsonText.Parse(RunProfileJson.Serialize(value, false))) doc.RootElement.WriteTo(writer);
         }
     }
 }

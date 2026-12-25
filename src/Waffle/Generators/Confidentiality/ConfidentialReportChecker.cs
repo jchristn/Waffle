@@ -100,7 +100,7 @@ namespace Waffle.Generators.Confidentiality
         {
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(String.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson))
+                using (JsonDocument doc = JsonText.Parse(String.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson))
                 {
                     StringBuilder sb = new StringBuilder();
                     Collect(doc.RootElement, sb);

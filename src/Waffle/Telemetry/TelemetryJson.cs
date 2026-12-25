@@ -50,7 +50,7 @@ namespace Waffle.Telemetry
             {
                 return JsonSerializer.Deserialize(json, Context.TelemetryRecord) ?? throw new JsonException("The record is null.");
             }
-            catch (Exception ex) when (ex is JsonException || ex is NotSupportedException || ex is ArgumentException || ex is WaffleConfigurationException)
+            catch (Exception ex) when (ex is JsonException || ex is NotSupportedException || ex is ArgumentException || ex is InvalidOperationException || ex is WaffleConfigurationException)
             {
                 string? kind = KindOf(json);
                 if (kind != null && !Enum.TryParse<TelemetryRecordKindEnum>(kind, false, out _)) return null;
@@ -68,7 +68,7 @@ namespace Waffle.Telemetry
                     return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("kind", out kind) && kind.ValueKind == JsonValueKind.String ? kind.GetString() : null;
                 }
             }
-            catch (JsonException)
+            catch (Exception ex) when (ex is JsonException || ex is InvalidOperationException)
             {
                 return null;
             }

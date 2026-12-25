@@ -57,14 +57,14 @@ namespace Waffle.Subjects.Api.Streaming
             foreach (AnthropicStreamBlock b in _Blocks.Values)
             {
                 JsonObject block = (JsonObject)b.Start.DeepClone();
-                string type = (string?)block["type"] ?? "";
+                string type = Text(block["type"]);
                 if (type == "text")
                 {
-                    block["text"] = ((string?)block["text"] ?? "") + b.Text;
+                    block["text"] = Text(block["text"]) + b.Text;
                 }
                 else if (type == "thinking")
                 {
-                    block["thinking"] = ((string?)block["thinking"] ?? "") + b.Thinking;
+                    block["thinking"] = Text(block["thinking"]) + b.Thinking;
                     if (b.Signature != null) block["signature"] = b.Signature;
                 }
                 else if (b.Input.Length > 0)
@@ -78,6 +78,11 @@ namespace Waffle.Subjects.Api.Streaming
             JsonObject root = (JsonObject)_Message.DeepClone();
             root["content"] = content;
             return root;
+        }
+
+        private static string Text(JsonNode? node)
+        {
+            return node is JsonValue value && value.TryGetValue(out string? text) ? text ?? "" : "";
         }
 
         private StreamPartEnum AcceptDelta(JsonElement data)
@@ -110,7 +115,7 @@ namespace Waffle.Subjects.Api.Streaming
         {
             if (from.ValueKind != JsonValueKind.Object) return;
             foreach (JsonProperty p in from.EnumerateObject())
-                if (p.Value.ValueKind != JsonValueKind.Null) to[p.Name] = JsonNode.Parse(p.Value.GetRawText());
+                if (p.Value.ValueKind != JsonValueKind.Null) to[p.Name] = JsonText.Node(p.Value);
         }
     }
 }

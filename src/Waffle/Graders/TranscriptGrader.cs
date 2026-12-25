@@ -203,7 +203,7 @@ namespace Waffle.Graders
             if (String.IsNullOrEmpty(expected)) return true;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(String.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson))
+                using (JsonDocument doc = JsonText.Parse(String.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object)
                         return name == "*" && (argumentsJson ?? "").IndexOf(expected, StringComparison.OrdinalIgnoreCase) >= 0;
@@ -231,7 +231,7 @@ namespace Waffle.Graders
         {
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(String.IsNullOrWhiteSpace(json) ? "{}" : json))
+                using (JsonDocument doc = JsonText.Parse(String.IsNullOrWhiteSpace(json) ? "{}" : json))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object) return doc.RootElement.GetRawText();
                     return String.Join("\u001f", doc.RootElement.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal).Select(p => p.Name + "=" + p.Value.GetRawText()));

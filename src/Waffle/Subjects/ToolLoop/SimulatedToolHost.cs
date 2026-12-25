@@ -166,7 +166,7 @@ namespace Waffle.Subjects.ToolLoop
             string text = String.IsNullOrWhiteSpace(json) ? "{}" : json;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(text))
+                using (JsonDocument doc = JsonText.Parse(text))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
                     Dictionary<string, string> ret = new Dictionary<string, string>(StringComparer.Ordinal);

@@ -246,7 +246,7 @@ namespace Waffle.Graders
                             return R(spec, false, "response does not start with JSON: " + ResponseText.Quote(First(t, 40)));
                         try
                         {
-                            using (JsonDocument doc = JsonDocument.Parse(t))
+                            using (JsonDocument doc = JsonText.Parse(t))
                             {
                                 return R(spec, true, "JSON only");
                             }

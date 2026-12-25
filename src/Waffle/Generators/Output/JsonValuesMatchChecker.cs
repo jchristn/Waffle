@@ -34,8 +34,8 @@ namespace Waffle.Generators.Output
             if (start < 0 || end <= start) return One(context, false, "no JSON found");
             try
             {
-                using (JsonDocument got = JsonDocument.Parse(text.Substring(start, end - start + 1)))
-                using (JsonDocument want = JsonDocument.Parse(expected))
+                using (JsonDocument got = JsonText.Parse(text.Substring(start, end - start + 1)))
+                using (JsonDocument want = JsonText.Parse(expected))
                 {
                     string? diff = Compare(got.RootElement, want.RootElement, "$");
                     return One(context, diff == null, diff ?? "values match");

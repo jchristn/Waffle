@@ -3,6 +3,8 @@ namespace Waffle.Execution
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Text.Json;
+    using System.Text.RegularExpressions;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Cases;
@@ -76,7 +78,8 @@ namespace Waffle.Execution
                     recorded.Complete(r, transcript.Sessions.LastOrDefault()?.TurnResponses.LastOrDefault());
                     results.AddRange(r);
                 }
-                catch (Exception ex) when (ex is GraderException || ex is JudgeException || ex is KeyNotFoundException || ex is ArgumentException || ex is FormatException || ex is InvalidOperationException)
+                catch (Exception ex) when (ex is GraderException || ex is JudgeException || ex is KeyNotFoundException || ex is ArgumentException || ex is FormatException || ex is InvalidOperationException
+                    || ex is RegexMatchTimeoutException || ex is JsonException || ex is ArithmeticException)
                 {
                     lock (warnings) MessageLog.Add(warnings, ReportMessages.GraderFailed(testCase.CaseId, spec.Type, ex.Message));
                     List<CheckResult> none = spec.Checks.Select(c => NotGraded(c, spec.Type, "grader error: " + ex.Message)).ToList();
