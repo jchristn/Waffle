@@ -195,7 +195,7 @@ namespace Waffle.Telemetry
         }
 
         /// <summary>
-        /// Outcome as the report states it: Graded, Error, NotApplicable or NotRun.
+        /// Outcome as the report states it: Graded, Error, NotApplicable or NotRun. For a pack task: Passed, Failed, CouldNotRun or NotGraded.
         /// </summary>
         public string? Outcome { get; set; }
 

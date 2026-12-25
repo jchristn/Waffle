@@ -43,6 +43,8 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 | `profile` | The run profile, or null. Since 1.1. |
 | `resolvedSettings` | Every setting with `step`, `scope`, `name`, `setting`, `value`, `origin` and `replaces`, or null. Since 1.1. |
 | `labels` | Names and values given to the run, or null. Since 1.1. |
+| `performance` | Result of the run's performance step, in the format of `waffle perf --format json`, or null. No part of the score. Since 1.1. |
+| `packs` | Result of the run's packs step, in the format of `waffle pack run --output`, or null. No part of the score. Since 1.1. |
 | `selection` | `requested`, `dimensions`, `subDimensions`. |
 | `settings` | `variants` (0 when the run used case targets), `minCasesPerDimension` and `minCasesPerSubDimension` (the case targets, or null for a fixed-variant run), `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`, `streaming` (since 1.1). |
 | `suites` | `id`, `version`, `sha256`, `source` for each suite used. |

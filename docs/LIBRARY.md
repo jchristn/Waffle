@@ -147,8 +147,15 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `PauseBetweenTrialsMs` | 0 | Pause before a trial's place goes to the next. |
 | `Limiter` | null | `IConcurrencyLimiter` shared by runs in the same host. |
 | `Journal` | null | `IRunJournal` that makes the run resumable. |
+| `Telemetry`, `TelemetrySink` | null | What to record and where the records go (`ITelemetrySink`). Without a sink nothing is recorded. See [Telemetry](TELEMETRY.md#use-from-net). |
+| `Performance` | null | `PerformanceRequest` for the `performance` step of the profile. Its subject, prices, labels and limiter default to those of the run. |
+| `Packs` | null | `PackStepRequest` for the `packs` step: packs, tasks, agent, workspaces, and `AllowCommands`, which is false by default. |
 | `RunId`, `Labels` | drawn, empty | An id of your own, and names and values for the report. |
 | `Scoring` | defaults | Scoring thresholds such as `BootstrapResamples` and `CapacityThreshold`. See [SCORING.md](SCORING.md). |
+
+The `performance` and `packs` steps run after the cases are scored, and only when the profile turns them on. Their results are in
+`report.Performance` and `report.Packs` and never change a score. If a step fails or is canceled, the report keeps the results
+of the cases and has a warning.
 
 ## Planning
 
