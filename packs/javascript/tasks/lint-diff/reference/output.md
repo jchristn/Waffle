@@ -1,0 +1,4 @@
+- `var result` instead of const or let (rule 1).
+- Public method suggest has no JSDoc comment (rule 2).
+- `item != null` uses loose equality (rule 5).
+- console.log in library code under src/ (rule 6).

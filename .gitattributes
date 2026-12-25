@@ -2,3 +2,5 @@
 *.sh text eol=lf
 *.bat text eol=crlf
 *.ps1 text eol=crlf
+# Packs are hashed and compared byte for byte. Some of their files have CRLF line endings on purpose.
+packs/** -text
