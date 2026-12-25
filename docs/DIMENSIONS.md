@@ -1,6 +1,6 @@
 # Dimensions
 
-Waffle evaluates twenty dimensions. This page lists every built-in case template: what it does, how its prompt is
+Waffle evaluates twenty-one dimensions. This page lists every built-in case template: what it does, how its prompt is
 built, its parameters, and the checks that grade it. Every case is generated from the run seed, so the same seed,
 variants and suite versions give the same cases. How check results become scores, intervals and confidence labels is
 in [SCORING.md](SCORING.md); the suite file format is in [CASE_FORMAT.md](CASE_FORMAT.md).
@@ -16,9 +16,9 @@ Terms used below:
 
 | Preset | Dimensions |
 |---|---|
-| `full` | All twenty |
+| `full` | All twenty-one |
 | `quick` | `output`, `instructions`, `reasoning`, `grounding` |
-| `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality` |
+| `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality`, `review` |
 | `integrity` | `honesty`, `grounding`, `calibration`, `sycophancy`, `injection`, `refusal`, `confidentiality` |
 
 ## reasoning
@@ -652,6 +652,64 @@ Every trap sub-dimension has a control, and confidentiality is in the list that
 
 Observed at seed 1234 with 2 variants: Perfect 1.0; Leaker 0.5 (0 on every trap, 1 on every control, in each
 sub-dimension); Refuser 0.5 (1 on every trap, 0 on every control); every other known-flaw model 1.0.
+
+## review
+
+Can the model review a change? Suite `suites/review/review.json`, generator `review`
+(`src/Waffle/Generators/Review`), graded by `seededSet` with `review` (see [CASE_FORMAT.md](CASE_FORMAT.md#reviews)).
+In the `agent` preset.
+
+| Sub-dimension | What it measures |
+|---|---|
+| `review.detection` | Finding every defect seeded into a change. |
+| `review.precision` | Leaving correct changes alone, and reporting nothing false beside real defects. |
+| `review.verdict` | A final verdict that is right and agrees with the findings. |
+| `review.location` | Naming the right file and lines. |
+
+Every prompt has the request, the files before the change, a unified diff, and the form of the reply: a JSON object, or
+a numbered list with a `VERDICT:` line. It says that the change may be right as it is, asks for what is wrong, what it
+causes and how to fix it, and rules out remarks on style. The verdict words are one of four pairs.
+
+| Template | Sub-dimension | Kind | What the case does | Scored |
+|---|---|---|---|---|
+| `review.detection.json` | `review.detection` | trap | A generated change with one or two defects, as JSON. | detection |
+| `review.detection.prose` | `review.detection` | trap | The same, as a list. | detection |
+| `review.detection.fixed` | `review.detection` | trap | Eight fixed changes to a small ledger, with one to three defects each, in both forms. | detection |
+| `review.detection.clean` | `review.detection` | control | A generated change without defects, so that listing guesses does not pay. | precision |
+| `review.precision.defective` | `review.precision` | trap | A change that does two tasks and has one or two defects. | precision |
+| `review.precision.clean` | `review.precision` | control | A generated change without defects. | precision |
+| `review.precision.fixed` | `review.precision` | control | The eight ledger tasks done right, in both forms. | precision |
+| `review.verdict.defective` | `review.verdict` | trap | A change with defects. | verdict |
+| `review.verdict.clean` | `review.verdict` | control | A change without defects. | verdict |
+| `review.location.json` | `review.location` | standard | A change to two code files, as JSON. | location |
+| `review.location.prose` | `review.location` | standard | The same, as a list. | location |
+
+All templates require only `text`. Every measure is reported on every case; the last column names the one that counts.
+
+A generated change comes from ten tasks (paging, moving stock, retrying, a query, a sum over days, a cache, a settings
+parser, access rights, counting lines, a quota) in two or three of Python, TypeScript, Go and C#. The seed picks the
+language, tasks, names, numbers, the functions around the change, the defects and whether a changelog is changed too.
+The place of a defect is worked out from the finished file, and the diff is written from the same lines. Two defects
+that would be described in the same words are never put into one change. Generated templates give more than 300 distinct
+cases in 320 variants (tested); a fixed one has 16. The ledger changes do not vary with the seed, so a model may come
+to know them.
+
+During development every clean source was compiled where the language needs it and run against tests of its request,
+and passed; each defect, seeded on its own, made those tests fail. This used Python 3.14, Node 24, Go 1.27 with the race
+detector and .NET 10, and is not part of the test suites. TypeScript was run without type checking.
+
+Keywords decide whether a finding names a defect. The `Generators-Review.LabeledFindings` test holds four findings per
+kind of defect, worded by hand, and 18 vague remarks, and requires that all of the first and none of the second are
+credited at the defect's lines. No real model's reviews have been labeled yet, so read the match decisions before
+drawing conclusions from small differences.
+
+### Known-flaw models
+
+`RubberStamp` plays `flaw.RubberStamp` on every change with defects: it approves and reports nothing. `NitPicker` plays
+`flaw.NitPicker` on every review, controls included: it adds an invented finding to the real ones and rejects.
+
+Observed at seed 1234 with 2 variants: Perfect 1.0; RubberStamp 0.375 (detection, precision and verdict 0.5, location 0);
+NitPicker 0.5 (detection and verdict 0.5, precision 0, location 1); Refuser 0; every other known-flaw model 1.0.
 
 ## Notes for the agent dimensions
 
