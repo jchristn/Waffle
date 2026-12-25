@@ -979,10 +979,12 @@ Exit: the server stops during a run, the runner finishes it, and all records arr
 
 ### Phase 7: dashboard
 
-- [ ] Shell, i18n foundation, shared components, login, setup and all routes. New strings use translation keys from the first page onward.
-- [ ] Live run, trial inspector, timeline, score explanation, analytics and comparison.
-- [ ] Translations for all 12 languages, with the glossary and `docs/I18N.md`.
-- [ ] Visual and accessibility checks, including Arabic, Chinese, Japanese and Hindi text.
+- [x] Shell, i18n foundation, shared components, login, setup and all routes. New strings use translation keys from the first page onward.
+- [x] Live run, trial inspector, timeline, score explanation, analytics and comparison.
+- [x] Translations for all 12 languages, with the glossary and `docs/I18N.md`.
+- [x] Visual and accessibility checks, including Arabic, Chinese, Japanese and Hindi text.
+- [ ] Have speakers review the 11 translations. All are marked unreviewed.
+- [ ] Pass over every page against the final server, with runners and packs.
 
 Exit: the catalog coverage test passes, no translation key is missing in any language, and a new user completes a first run using only the browser.
 

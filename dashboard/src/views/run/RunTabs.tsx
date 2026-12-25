@@ -1,0 +1,380 @@
+import { useCallback, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import Badge from '../../components/Badge.tsx';
+import FieldValue from '../../components/FieldValue.tsx';
+import { choiceFilter, columnsFor, numberFilter, searchFilter, textFilter, withCell, yesNoFilter } from '../../components/columns.tsx';
+import { JsonViewer, DiffViewer } from '../../components/CodeViewer.tsx';
+import { CopyableId } from '../../components/CopyButton.tsx';
+import Icon from '../../components/Icon.tsx';
+import Modal from '../../components/Modal.tsx';
+import { usePayload } from '../../components/PayloadView.tsx';
+import { RecordFields } from '../../components/RecordInspector.tsx';
+import ResolvedTable from '../../components/ResolvedTable.tsx';
+import { Empty, ErrorState, Loading, Notice } from '../../components/States.tsx';
+import Tile from '../../components/Tile.tsx';
+import BarList from '../../charts/BarList.tsx';
+import ColumnChart from '../../charts/ColumnChart.tsx';
+import LineChart from '../../charts/LineChart.tsx';
+import ScorePlot from '../../charts/ScorePlot.tsx';
+import { histogram } from '../../charts/scale.ts';
+import type { FileChange, JudgeVote, ModelRequest, PerformanceSample, PerformanceSummary, Run, RunCase, RunSubDimension, TaskResult, ToolCallRecord, Trial, UsageGroup, WorkspaceCommand } from '../../api/types.ts';
+import { readAll } from '../../api/waffle.ts';
+import { useSession } from '../../context/SessionContext.tsx';
+import { useFeedback } from '../../context/FeedbackContext.tsx';
+import { useRemote } from '../../hooks/useRemote.ts';
+import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatPercent, formatRate } from '../../i18n/formatters.ts';
+import { labelFor, useText } from '../../i18n/useText.ts';
+import { saveBlob } from '../../utils/save.ts';
+import RequestInspector from './RequestInspector.tsx';
+import RunTable from './RunTable.tsx';
+
+interface Props { run: Run }
+
+export function Overview({ run, onExplain }: Props & { onExplain: () => void }) {
+  const { t, label } = useText();
+  const { api } = useSession();
+  const navigate = useNavigate();
+  const [sub, setSub] = useState<RunSubDimension | null>(null);
+  const dims = useRemote(useCallback((s: AbortSignal) => { void run.updatedUtc; return api.runList(run.id, 'dimensions', { maxResults: 1000 }, s); }, [api, run.id, run.updatedUtc]));
+  const base = `/runs/${run.id}`;
+  const rate = run.checksTotal > 0 ? run.checksPassed / run.checksTotal : null;
+  const lists = [['strengths', run.strengths, 'check'], ['weaknesses', run.weaknesses, 'alert'], ['warnings', run.warnings, 'info']] as const;
+  return (
+    <>
+      <div className="tiles">
+        <button type="button" className="tile" onClick={onExplain} disabled={run.overallScore === null}><span className="tile-label">{t('run.overall')}</span><span className="tile-value num">{formatPercent(run.overallScore)}</span><span className="tile-note ltr">{run.overallScore === null ? t('run.noScore') : `${formatPercent(run.overallLow, 0)} - ${formatPercent(run.overallHigh, 0)}`}</span></button>
+        <Tile label={label('field', 'caseCount')} value={formatNumber(run.caseCount)} note={run.notApplicableCount > 0 ? t('newRun.notApplicable', { count: run.notApplicableCount }) : undefined} to={`${base}/cases`} />
+        <Tile label={label('field', 'trialCount')} value={formatNumber(run.trialCount)} note={t('run.trialsDone', { count: run.completedTrials, value: formatNumber(run.completedTrials) })} to={`${base}/cases`} />
+        <Tile label={t('run.checksPassed')} value={formatPercent(rate)} note={formatOf(run.checksPassed, run.checksTotal)} />
+        <Tile label={label('field', 'errorCount')} value={formatNumber(run.errorCount)} to={`${base}/cases?t.status=error`} />
+        <Tile label={label('field', 'durationMs')} value={formatDuration(run.durationMs)} to={`${base}/timeline`} />
+        <Tile label={t('newRun.tokens')} value={formatCompact(run.inputTokens + run.outputTokens)} note={label('tokensSource', run.tokensEstimated ? 'estimated' : 'reported')} to={`${base}/usage`} />
+        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(run.estimatedCostUsd)} note={run.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} to={`${base}/usage`} />
+      </div>
+      {dims.error && !dims.data ? <ErrorState error={dims.error} onRetry={dims.reload} /> : !dims.data ? <Loading /> : (
+        <ScorePlot
+          title={t('run.dimensions')} note={t('run.dimensionsNote')}
+          rows={dims.data.objects.map((d) => ({ key: d.id, name: label('dimension', d.dimension), entries: [{ score: d.score, low: d.low, high: d.high }], confidence: d.confidence, onPick: () => void navigate(`${base}/cases?dimension=${encodeURIComponent(d.dimension)}`) }))}
+        />
+      )}
+      <div className="grid-3">{lists.map(([key, items, icon]) => <section key={key} className="panel"><h2>{t(`run.${key}`)}</h2>{items.length === 0 ? <p className="muted">{t('run.noItems')}</p> : <ul className="icon-list">{items.map((x, i) => <li key={i}><Icon name={icon} size={14} /><span className="wrap-anywhere" dir="auto">{x}</span></li>)}</ul>}</section>)}</div>
+      {dims.data && dims.data.objects.some((d) => d.confidenceReasons.length > 0) && (
+        <details className="panel"><summary>{t('run.confidenceReasons')}</summary><ul className="run-list">{dims.data.objects.filter((d) => d.confidenceReasons.length > 0).map((d) => <li key={d.id}><strong>{label('dimension', d.dimension)}</strong><span className="muted small" dir="auto">{d.confidenceReasons.join('; ')}</span><Badge status={d.confidence} group="confidence" /></li>)}</ul></details>
+      )}
+      <RunTable
+        runId={run.id} kind="subdimensions" record="RunSubDimension" title={t('run.subDimensions')} name={(d) => d.subDimension} onOpen={setSub} filters={[textFilter('dimension')]}
+        columns={withCell(columnsFor<RunSubDimension>('!subDimension', 'dimension', 'score=score', 'low', 'high', 'confidence', 'cases', 'trials', '-trapScore', '-controlScore', '-indicative'), 'trials', (d) => formatNumber(d.trials))}
+      />
+      {sub && <SubDimension run={run} sub={sub} onClose={() => setSub(null)} />}
+    </>
+  );
+}
+
+interface Curve { parameter?: string; points?: { x: number | string; compliance: number; trials: number; fullyCompliant: number }[]; knee?: number | null; threshold?: number }
+interface Grid { rowParameter?: string; columnParameter?: string; cells?: { row: string | number; column: string | number; compliance: number; trials: number }[] }
+
+/** A sub-dimension with its curve or grid, when the templates vary a size or position. */
+function SubDimension({ run, sub, onClose }: { run: Run; sub: RunSubDimension; onClose: () => void }) {
+  const { t, label } = useText();
+  const curve = (sub.curve ?? null) as Curve | null;
+  const grid = (sub.grid ?? null) as Grid | null;
+  const points = (curve?.points ?? []).map((p) => ({ x: Number(p.x), y: p.compliance, trials: p.trials })).filter((p) => Number.isFinite(p.x));
+  const rows = [...new Set((grid?.cells ?? []).map((c) => String(c.row)))];
+  const columns = [...new Set((grid?.cells ?? []).map((c) => String(c.column)))];
+  return (
+    <Modal title={sub.subDimension} subtitle={label('dimension', sub.dimension)} size="large" onClose={onClose}>
+      <div className="row"><Link className="btn" to={`/runs/${run.id}/cases?subDimension=${encodeURIComponent(sub.subDimension)}`} onClick={onClose}>{t('run.openCases')}</Link></div>
+      {points.length > 0 && <LineChart title={t('run.curve')} note={curve?.knee != null ? t('run.knee', { value: String(curve.knee) }) : undefined} xName={curve?.parameter ?? ''} range={[0, 1]} reference={curve?.threshold ? { name: t('run.threshold'), value: curve.threshold } : undefined} formatX={(v) => `${curve?.parameter ?? ''} ${formatNumber(v)}`} formatXAxis={(v) => formatCompact(v)} formatY={(v) => formatPercent(v, 0)} series={[{ name: label('field', 'score'), points }]} />}
+      {rows.length > 0 && (
+        <figure className="chart"><figcaption className="chart-head"><h3>{t('run.grid', { row: grid?.rowParameter ?? '', column: grid?.columnParameter ?? '' })}</h3></figcaption>
+          <div className="table-scroll" tabIndex={0} role="region" aria-label={t('run.grid', { row: grid?.rowParameter ?? '', column: grid?.columnParameter ?? '' })}><table className="data heat"><thead><tr><th scope="col" className="ltr">{grid?.rowParameter}</th>{columns.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead><tbody>{rows.map((r) => <tr key={r}><th scope="row">{r}</th>{columns.map((c) => { const cell = grid?.cells?.find((x) => String(x.row) === r && String(x.column) === c); return <td key={c} className="num" style={cell ? { background: `color-mix(in srgb, var(--series-1) ${Math.round(cell.compliance * 45)}%, var(--surface))` } : undefined}>{cell ? formatPercent(cell.compliance, 0) : '-'}</td>; })}</tr>)}</tbody></table></div>
+        </figure>
+      )}
+      <RecordFields kind="RunSubDimension" record={sub} />
+    </Modal>
+  );
+}
+
+export function Cases({ run }: Props) {
+  const { t, label } = useText();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [open, setOpen] = useState<RunCase | null>(null);
+  const [trials, setTrials] = useState(params.has('t.status'));
+  const openTrial = (x: Trial) => void navigate(`/runs/${run.id}/trials/${x.id}`);
+  return (
+    <>
+      <div className="segmented" role="group" aria-label={t('run.tab.cases')}><button type="button" aria-pressed={!trials} onClick={() => setTrials(false)}>{label('field', 'caseCount')}</button><button type="button" aria-pressed={trials} onClick={() => setTrials(true)}>{label('field', 'trialCount')}</button></div>
+      {!trials ? (
+        <RunTable
+          runId={run.id} kind="cases" record="RunCase" title={label('field', 'caseCount')} name={(c) => c.caseKey} onOpen={setOpen}
+          specs={['!caseKey=name', 'dimension', 'subDimension', 'kind', 'status', 'score=score', 'passAll', 'trialCount', 'errorCount', 'durationMs=duration', '-parameters', '-template', '-variant', '-inputTokens=tokens', '-outputTokens', '-reason']}
+          filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), textFilter('template'), choiceFilter('kind', 'kind', ['trap', 'control', 'standard']), choiceFilter('status', 'status', ['graded', 'notApplicable', 'notRun']), numberFilter('minScore', 0, 1), numberFilter('maxScore', 0, 1), yesNoFilter('passAll')]}
+        />
+      ) : (
+        <RunTable
+          runId={run.id} kind="trials" record="Trial" prefix="t." title={label('field', 'trialCount')} name={(x) => `${x.caseKey} #${x.trialNumber}`} onOpen={openTrial}
+          specs={['!caseKey', 'trialNumber', 'dimension', 'status', 'score=score', 'checksPassed', 'checksTotal', 'durationMs=duration', 'errorClass', 'inputTokens=tokens', '-outputTokens', '-modelMs', '-toolMs', '-queueMs', '-gradingMs', '-retries', '-stopReason', '-error']}
+          filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), textFilter('errorClass'), numberFilter('minScore', 0, 1), numberFilter('maxScore', 0, 1), yesNoFilter('hasTranscript')]}
+        />
+      )}
+      {open && (
+        <Modal title={open.caseKey} subtitle={`${label('dimension', open.dimension)}, ${label('kind', open.kind)}`} size="large" onClose={() => setOpen(null)}>
+          <CaseTrials run={run} row={open} />
+          <h3>{t('inspector.allFields')}</h3>
+          <RecordFields kind="RunCase" record={open} />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function CaseTrials({ run, row }: { run: Run; row: RunCase }) {
+  const { t } = useText();
+  const { api } = useSession();
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => api.runList(run.id, 'trials', { caseId: row.id, maxResults: 1000 }, s), [api, run.id, row.id]));
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <Loading />;
+  const same = data.objects.length > 1 && new Set(data.objects.map((x) => x.score)).size === 1;
+  return (
+    <section>
+      <h3>{t('run.trials')}</h3>
+      {data.objects.length > 1 && <p className="muted small">{t(same ? 'run.stable' : 'run.unstable')}</p>}
+      <ul className="run-list">{data.objects.map((x) => <li key={x.id}><Link to={`/runs/${run.id}/trials/${x.id}`}>{t('explain.trial', { number: formatNumber(x.trialNumber) })}</Link><span className="num small">{formatOf(x.checksPassed, x.checksTotal)}, {formatDuration(x.durationMs)}</span><b className="num">{x.status === 'graded' ? formatPercent(x.score) : '-'}</b><Badge status={x.status} /></li>)}</ul>
+    </section>
+  );
+}
+
+export function Requests({ run }: Props) {
+  const { t, label } = useText();
+  const [open, setOpen] = useState<ModelRequest | null>(null);
+  return (
+    <>
+      <RunTable
+        runId={run.id} kind="requests" record="ModelRequest" title={t('run.tab.requests')} name={(r) => r.servedModel ?? r.requestedModel ?? r.id} onOpen={setOpen}
+        specs={['startOffsetMs=position', 'purpose', '!requestedModel', 'status', 'durationMs=duration', 'attempts', 'inputTokens=tokens', 'outputTokens', 'tokensSource', 'finishReason', 'costUsd=cost', '-errorClass', '-cachedInputTokens', '-reasoningTokens', '-endpointHost', '-streamed', '-messageCount', '-toolDefinitionCount']}
+        filters={[choiceFilter('purpose', 'purpose', ['subject', 'judge', 'performance', 'workspace']), choiceFilter('status', 'status', ['succeeded', 'failed']), textFilter('requestedModel'), textFilter('finishReason'), textFilter('errorClass'), textFilter('trialId')]}
+      />
+      <RunTable
+        runId={run.id} kind="attempts" record="RequestAttempt" prefix="a." title={t('request.tab.attempts')} name={(a) => t('request.attempt', { number: formatNumber(a.number) })}
+        specs={['startOffsetMs=position', '!number', 'statusCode', 'firstOutputMs', 'totalMs=duration', 'gapMaxMs', 'limiterWaitMs', '-rateLimitWaitMs', '-dnsMs', '-connectMs', '-tlsMs', '-headersMs', '-gapMedianMs', '-gapP95Ms', 'retryDecision', 'errorClass', '-requestBytes', '-responseBytes', '-httpVersion', '-requestId']}
+        filters={[numberFilter('statusCode', 100, 599, true), textFilter('errorClass'), textFilter('requestId'), textFilter('trialId')]}
+      />
+      {open && <RequestInspector request={open} onClose={() => setOpen(null)} />}
+      <p className="muted small">{label('fieldHelp', 'tokensSource')}</p>
+    </>
+  );
+}
+
+const TOOL_COLUMNS = ['startOffsetMs=position', '!name=name', 'argumentsPreview', 'resultPreview', 'exitCode', 'isError', 'malformed', 'repeatedCount', 'durationMs=duration', '-turnIndex', '-step', '-resultBytes'];
+const COMMAND_COLUMNS = ['startOffsetMs=position', '!executable', 'arguments', 'exitCode', 'timedOut', 'durationMs=duration', 'stdoutBytes', 'stderrBytes', '-cpuMs', '-peakMemoryBytes', '-workingDirectory', '-environmentNames', '-truncated'];
+
+export function Tools({ run }: Props) {
+  const { t } = useText();
+  const [change, setChange] = useState<FileChange | null>(null);
+  return (
+    <>
+      <RunTable runId={run.id} kind="tool-calls" record="ToolCallRecord" title={t('run.toolCalls')} name={(x: ToolCallRecord) => x.name} specs={TOOL_COLUMNS} filters={[searchFilter(), textFilter('name'), yesNoFilter('isError'), yesNoFilter('malformed'), textFilter('trialId')]} />
+      <RunTable runId={run.id} kind="commands" record="WorkspaceCommand" prefix="c." title={t('run.commands')} name={(x: WorkspaceCommand) => x.executable} specs={COMMAND_COLUMNS} filters={[searchFilter(), textFilter('executable'), yesNoFilter('timedOut'), textFilter('trialId')]} />
+      <RunTable runId={run.id} kind="file-changes" record="FileChange" prefix="f." title={t('run.fileChanges')} name={(x) => x.path} onOpen={setChange} specs={['!path=name', 'operation', 'sizeBefore', 'sizeAfter', 'linesBefore', 'linesAfter', 'lineEndings', '-byteOrderMark', '-hashBefore', '-hashAfter']} filters={[searchFilter(), choiceFilter('operation', 'operation', ['created', 'modified', 'deleted']), textFilter('trialId')]} />
+      {change && <Modal title={change.path} size="large" onClose={() => setChange(null)}><FileDiff change={change} /><RecordFields kind="FileChange" record={change} /></Modal>}
+    </>
+  );
+}
+
+/** Differences of a file, computed here from the stored content before and after. */
+export function FileDiff({ change }: { change: FileChange }) {
+  const { t } = useText();
+  const before = usePayload(change.beforePayloadId);
+  const after = usePayload(change.afterPayloadId);
+  const error = before.error ?? after.error;
+  if (error) return <ErrorState error={error} />;
+  if (before.loading || after.loading) return <Loading />;
+  if (!before.data && !after.data) return <p className="muted">{t('payload.none')}</p>;
+  if (before.data?.payload.expiredUtc || after.data?.payload.expiredUtc) return <Notice tone="warning">{t('error.contentExpired')}</Notice>;
+  return <DiffViewer title={change.path} before={before.data?.text ?? ''} after={after.data?.text ?? ''} />;
+}
+
+export function Performance({ run }: Props) {
+  const { t, label } = useText();
+  const { api } = useSession();
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.runList(run.id, 'performance/samples', q, s), 5000), [api, run.id]));
+  const summary = useRemote(useCallback((s: AbortSignal) => api.runList(run.id, 'performance', { maxResults: 1000 }, s), [api, run.id]));
+  const [probe, setProbe] = useState('');
+  const samples = useMemo(() => data?.objects.filter((x) => !x.warmup && x.status === 'succeeded') ?? [], [data]);
+  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <Loading />;
+  if (data.total === 0) return <Empty title={t('performance.none')} icon="gauge">{t('performance.noneHelp')}</Empty>;
+  const probes = [...new Set(data.objects.map((x) => x.probe))];
+  const shown = probe === '' ? (probes.find((p) => p === 'latency') ?? probes[0]!) : probe;
+  const of = samples.filter((x) => x.probe === shown);
+  const median = (values: number[]) => { const v = [...values].sort((a, b) => a - b); const m = v.length >> 1; return v.length === 0 ? null : v.length % 2 ? v[m]! : (v[m - 1]! + v[m]!) / 2; };
+  const by = (list: readonly PerformanceSample[], x: (s: PerformanceSample) => number | null, y: (s: PerformanceSample) => number | null) => [...new Set(list.map(x).filter((v): v is number => v !== null))].sort((a, b) => a - b).map((v) => ({ x: v, y: median(list.filter((s) => x(s) === v).map(y).filter((n): n is number => n !== null)) }));
+  const scaling = samples.filter((x) => x.probe === 'inputScaling' || x.probe === 'contextWindow');
+  const parallel = samples.filter((x) => x.probe === 'concurrency');
+  const first = of.map((x) => x.firstOutputMs).filter((v): v is number => v !== null);
+  const total = of.map((x) => x.totalMs).filter((v): v is number => v !== null);
+  const tps = of.map((x) => x.outputTokensPerSecond).filter((v): v is number => v !== null);
+  const bins = histogram(first.length > 0 ? first : total);
+  return (
+    <>
+      <div className="segmented" role="group" aria-label={label('field', 'probe')}>{probes.map((p) => <button key={p} type="button" aria-pressed={p === shown} onClick={() => setProbe(p)}>{label('probe', p)}</button>)}</div>
+      <div className="tiles">
+        <Tile label={label('field', 'sampleCount')} value={formatNumber(of.length)} />
+        <Tile label={t('performance.medianFirst')} value={formatDuration(median(first))} note={first.length === 0 ? t('missing.notStreamed') : undefined} />
+        <Tile label={t('performance.medianTotal')} value={formatDuration(median(total))} />
+        <Tile label={t('performance.medianRate')} value={formatRate(median(tps))} />
+        <Tile label={label('field', 'failureCount')} value={formatNumber(data.objects.filter((x) => x.probe === shown && x.status === 'failed').length)} />
+      </div>
+      <div className="grid-2">
+        <ColumnChart title={t('performance.distribution', { name: label('field', first.length > 0 ? 'firstOutputMs' : 'totalMs') })} xName={label('field', first.length > 0 ? 'firstOutputMs' : 'totalMs')} format={(v) => formatNumber(v)} parts={[{ name: label('field', 'sampleCount'), color: 'var(--series-1)' }]} data={bins.map((b) => ({ key: String(b.from), label: `${formatDuration(b.from)} - ${formatDuration(b.to)}`, axis: formatDuration(b.from), values: [b.count] }))} />
+        {scaling.length > 0 && <LineChart title={t('performance.byInput')} note={t('performance.medians')} xName={label('field', 'targetInputTokens')} formatX={(v) => t('performance.tokens', { value: formatNumber(v) })} formatXAxis={(v) => formatCompact(v)} formatY={(v) => formatDuration(v)} series={[{ name: label('field', 'firstOutputMs'), points: by(scaling, (s) => s.targetInputTokens, (s) => s.firstOutputMs) }, { name: label('field', 'totalMs'), points: by(scaling, (s) => s.targetInputTokens, (s) => s.totalMs) }]} />}
+        {parallel.length > 0 && <LineChart title={t('performance.byConcurrency')} note={t('performance.medians')} xName={label('field', 'concurrency')} formatX={(v) => t('performance.parallel', { value: formatNumber(v) })} formatXAxis={(v) => formatNumber(v)} formatY={(v) => formatRate(v)} series={[{ name: label('field', 'outputTokensPerSecond'), points: by(parallel, (s) => s.concurrency, (s) => s.outputTokensPerSecond) }]} />}
+      </div>
+      <Notice>{t('performance.noTimeouts')}</Notice>
+      {summary.data && summary.data.totalRecords > 0 && <RunTable runId={run.id} kind="performance" record="PerformanceSummary" title={t('performance.summary')} name={(x) => x.metric} filters={[choiceFilter('probe', 'probe', probes)]} columns={performanceColumns()} />}
+      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} specs={['!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-error']} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed'])]} />
+    </>
+  );
+}
+
+/** Summaries mix units, so each cell is formatted by the metric's own unit. */
+function performanceColumns() {
+  let columns = columnsFor<PerformanceSummary>('probe', '!metric', 'workload', 'concurrency', 'sampleCount', 'failureCount', 'minimum', 'median', 'mean', 'p95', 'maximum', '-p99', '-standardDeviation', '-unit');
+  columns = withCell(columns, 'probe', (x) => labelFor('probe', x.probe));
+  columns = withCell(columns, 'metric', (x) => labelFor('field', x.metric));
+  for (const key of ['minimum', 'median', 'mean', 'p95', 'maximum', 'p99', 'standardDeviation'] as const) {
+    columns = withCell(columns, key, (x) => (x.unit === 'ms' || x.metric.endsWith('Ms') ? formatDuration(x[key]) : x.metric.endsWith('PerSecond') ? formatRate(x[key]) : formatNumber(x[key])), { numeric: true });
+  }
+  return columns;
+}
+
+export function Tasks({ run }: Props) {
+  const { t } = useText();
+  return <RunTable runId={run.id} kind="tasks" record="TaskResult" title={t('run.tab.tasks')} sort="-createdUtc" empty={{ title: t('tasksTab.none'), body: t('tasksTab.noneHelp'), icon: 'box' }} name={(x: TaskResult) => x.task} specs={['!task=name', 'packName', 'trialNumber', 'outcome', 'score=score', 'reason', 'durationMs', '-packHash', '-createdUtc=created']} filters={[searchFilter(), textFilter('packName'), choiceFilter('outcome', 'status', ['passed', 'failed', 'couldNotRun', 'notGraded'])]} />;
+}
+
+const JUDGED = { judged: 'true' };
+
+export function JudgeTab({ run }: Props) {
+  const { t, label } = useText();
+  const { api } = useSession();
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.runList(run.id, 'judge-votes', q, s), 5000), [api, run.id]));
+  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <Loading />;
+  if (data.total === 0 && run.judgeModel) {
+    return (
+      <>
+        <Notice>{t('judgeTab.noVotes')}</Notice>
+        <RunTable runId={run.id} kind="checks" record="Check" title={t('judgeTab.checks')} extra={JUDGED} name={(c) => c.checkKey} specs={['!checkKey', 'dimension', 'status', 'grader', 'evidence', '-trialId']} filters={[choiceFilter('status', 'status', ['passed', 'failed', 'notGraded'])]} />
+      </>
+    );
+  }
+  if (data.total === 0) return <Empty title={t('judgeTab.none')} icon="scale">{t('judgeTab.noneHelp')}</Empty>;
+  const votes = data.objects;
+  const failures = votes.reduce((n, v) => n + v.parseFailures, 0);
+  const agreements = votes.map((v) => v.agreement).filter((v): v is number => v !== null);
+  return (
+    <>
+      <div className="tiles">
+        <Tile label={label('field', 'judgeModel')} value={<span className="ltr">{run.judgeModel ?? '-'}</span>} />
+        <Tile label={t('judgeTab.votes')} value={formatNumber(data.total)} />
+        <Tile label={t('judgeTab.passed')} value={formatPercent(votes.length ? votes.filter((v) => v.passed).length / votes.length : null)} />
+        <Tile label={t('judgeTab.agreement')} value={formatPercent(agreements.length ? agreements.reduce((a, b) => a + b, 0) / agreements.length : null)} />
+        <Tile label={label('field', 'parseFailures')} value={formatNumber(failures)} />
+      </div>
+      <RunTable runId={run.id} kind="judge-votes" record="JudgeVote" title={t('judgeTab.votes')} sort="createdUtc" name={(v: JudgeVote) => t('judgeTab.vote', { number: formatNumber(v.voteNumber) })} specs={['createdUtc=created', '!voteNumber', 'judgeModel', 'passed', 'confidence', 'agreement', 'evidence', 'parseFailures', '-attempts', 'promptPayloadId', 'replyPayloadId', '-trialId', '-checkId']} filters={[textFilter('judgeModel'), yesNoFilter('passed'), textFilter('trialId')]} />
+    </>
+  );
+}
+
+export function UsageTab({ run }: Props) {
+  const { t, label } = useText();
+  const { api } = useSession();
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => api.runUsage(run.id, s), [api, run.id]));
+  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <Loading />;
+  const tokens = (g: UsageGroup) => g.inputTokens + g.outputTokens;
+  const chart = (title: string, group: string, rows: readonly UsageGroup[]) => <BarList title={title} nameHead={label('field', group)} valueHead={t('newRun.tokens')} format={(v) => formatCompact(v)} rows={[...rows].sort((a, b) => tokens(b) - tokens(a)).slice(0, 20).map((g) => ({ key: g.key, name: group === 'template' ? g.key : labelFor(group, g.key), value: tokens(g), detail: t('usage.detail', { requests: formatNumber(g.requests), cost: formatCurrency(g.costUsd) }) }))} />;
+  return (
+    <>
+      <div className="tiles">
+        <Tile label={label('field', 'inputTokens')} value={formatCompact(data.inputTokens)} note={label('tokensSource', data.tokensEstimated ? 'estimated' : 'reported')} />
+        <Tile label={label('field', 'outputTokens')} value={formatCompact(data.outputTokens)} note={label('tokensSource', data.tokensEstimated ? 'estimated' : 'reported')} />
+        <Tile label={label('field', 'requests')} value={data.requests === 0 && data.outputTokens > 0 ? '-' : formatNumber(data.requests)} note={data.requests === 0 && data.outputTokens > 0 ? t('missing.notRecorded') : undefined} to={`/runs/${run.id}/requests`} />
+        <Tile label={label('field', 'judgeRequests')} value={formatNumber(data.judgeRequests)} to={`/runs/${run.id}/requests?purpose=judge`} />
+        <Tile label={label('field', 'retries')} value={formatNumber(data.retries)} />
+        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(data.estimatedCostUsd)} note={data.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
+      </div>
+      <div className="grid-2">{chart(t('usage.byDimension'), 'dimension', data.byDimension)}{chart(t('usage.byPurpose'), 'purpose', data.byPurpose)}{chart(t('usage.byTemplate'), 'template', data.byTemplate)}</div>
+      <TokenKinds run={run} />
+    </>
+  );
+}
+
+/** Cache and reasoning tokens exist only on requests, so they are added up from those. */
+function TokenKinds({ run }: Props) {
+  const { t, label } = useText();
+  const { api } = useSession();
+  const { data } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.runList(run.id, 'requests', q, s), 5000), [api, run.id]));
+  if (!data || data.total === 0) return null;
+  const sum = (key: 'cachedInputTokens' | 'cacheWriteTokens' | 'reasoningTokens') => { const v = data.objects.map((r) => r[key]).filter((x): x is number => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+  return (
+    <section className="panel"><h2>{t('usage.kinds')}</h2><p className="muted small">{t('usage.kindsNote', { count: data.objects.length, value: formatNumber(data.objects.length) })}</p>
+      <dl className="facts">{(['cachedInputTokens', 'cacheWriteTokens', 'reasoningTokens'] as const).map((k) => <div key={k}><dt>{label('field', k)}</dt><dd className="num">{sum(k) === null ? <span className="muted">{t('missing.notReported')}</span> : formatNumber(sum(k))}</dd></div>)}</dl>
+    </section>
+  );
+}
+
+export function Configuration({ run }: Props) {
+  const { t, label } = useText();
+  const { api } = useSession();
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.runList(run.id, 'settings', q, s), 5000), [api, run.id]));
+  return (
+    <>
+      <section className="panel"><dl className="facts">
+        <div><dt>{label('field', 'configurationHash')}</dt><dd>{run.configurationHash ? <span className="row-tight"><CopyableId value={run.configurationHash} short /><Link to={`/runs?configurationHash=${encodeURIComponent(run.configurationHash)}`}>{t('run.sameConfiguration')}</Link></span> : '-'}</dd></div>
+        <div><dt>{label('field', 'selection')}</dt><dd>{run.selection.join(', ') || '-'}</dd></div>
+        <div><dt>{label('field', 'profileId')}</dt><dd>{run.profileId ? <Link to={`/profiles/${run.profileId}`}>{run.profileId}</Link> : t('run.noProfile')}</dd></div>
+        <div><dt>{label('field', 'seed')}</dt><dd className="num ltr">{run.seed ?? '-'}</dd></div>
+        <div><dt>{label('field', 'telemetryLevel')}</dt><dd>{label('choice', run.telemetryLevel) || '-'}</dd></div>
+        <div><dt>{label('field', 'captureContent')}</dt><dd>{t(run.captureContent ? 'common.yes' : 'common.no')}</dd></div>
+      </dl></section>
+      {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : <ResolvedTable title={t('newRun.resolved')} settings={data.objects} />}
+    </>
+  );
+}
+
+export function Environment({ run }: Props) {
+  const { t, label } = useText();
+  const names = ['executor', 'executorName', 'runnerId', 'machine', 'operatingSystem', 'processor', 'runtime', 'waffleVersion', 'provider', 'endpointHost', 'model', 'servedModel', 'harness', 'judgeModel', 'commandLine', 'queuedUtc', 'startedUtc', 'completedUtc'] as const;
+  return (
+    <>
+      <section className="panel"><h2>{t('run.tab.environment')}</h2><dl className="facts">{names.map((n) => <div key={n}><dt>{label('field', n)}</dt><dd className="wrap-anywhere">{run[n] === null || run[n] === '' ? <span className="muted">{t('missing.notRecorded')}</span> : <FieldValue name={n} value={run[n]} />}</dd></div>)}</dl></section>
+      <section className="panel"><h2>{label('field', 'suiteHashes')}</h2>{Object.keys(run.suiteHashes).length === 0 ? <p className="muted">{t('missing.notRecorded')}</p> : <dl className="pairs">{Object.entries(run.suiteHashes).map(([k, v]) => <div key={k}><dt className="ltr">{k}</dt><dd><CopyableId value={v} short /></dd></div>)}</dl>}</section>
+    </>
+  );
+}
+
+export function Raw({ run }: Props) {
+  const { t } = useText();
+  const { api } = useSession();
+  const { notifyError } = useFeedback();
+  const [report, setReport] = useState<Record<string, unknown> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async (download: boolean) => {
+    setBusy(true);
+    try {
+      const value = report ?? (await api.runReport(run.id));
+      setReport(value);
+      if (download) saveBlob(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }), `${run.name}.json`);
+    } catch (e) { notifyError(e); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <section className="panel stack-sm"><h2>{t('raw.report')}</h2><p className="muted">{t('raw.about')}</p><div className="row"><button type="button" className="btn" disabled={busy || report !== null} onClick={() => void load(false)}><Icon name="eye" />{t('raw.show')}</button><button type="button" className="btn" disabled={busy} onClick={() => void load(true)}><Icon name="download" />{t('common.download')}</button></div></section>
+      {report && <JsonViewer value={report} title={t('raw.report')} maxHeight={640} />}
+      <section className="panel stack-sm"><h2>{t('raw.record')}</h2><RecordFields kind="Run" record={run} /></section>
+    </>
+  );
+}
