@@ -81,8 +81,8 @@ namespace Waffle.Runner.Protocol
             RunnerGuard.Range(maxInlineBytes, 1024, 1024 * 1024, nameof(maxInlineBytes));
             if (record.Data == null) throw new RunnerProtocolException(RunnerErrorCodes.InvalidMessage, "The record has no data.");
             string json = record.Data.Value.GetRawText();
+            if (RunnerProtocol.SizeOf(record.Data.Value) <= maxInlineBytes) return new List<RunnerRecord> { record };
             byte[] raw = Encoding.UTF8.GetBytes(json);
-            if (raw.Length <= maxInlineBytes) return new List<RunnerRecord> { record };
 
             string text;
             using (MemoryStream packed = new MemoryStream())

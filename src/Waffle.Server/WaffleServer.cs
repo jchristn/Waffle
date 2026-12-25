@@ -16,6 +16,7 @@ namespace Waffle.Server
     using Waffle.Server.Core.Settings;
     using Waffle.Server.Events;
     using Waffle.Server.Http;
+    using Waffle.Server.Mcp;
     using Waffle.Server.Routes;
     using WatsonWebserver;
     using WatsonWebserver.Core;
@@ -31,6 +32,7 @@ namespace Waffle.Server
         private readonly TaskCompletionSource<bool> _StopAsked = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly ApiDispatcher _Dispatcher;
         private readonly EventSocket _EventSocket;
+        private readonly McpEndpoint _Mcp;
         private readonly HandlerMap _Handlers = new HandlerMap();
         private Webserver? _Listener = null;
         private PrometheusScrapeCollector? _HttpMetrics = null;
@@ -60,6 +62,14 @@ namespace Waffle.Server
         public DateTime StartedUtc { get; } = Require.Now();
 
         /// <summary>
+        /// Address of the inner MCP listener, which only answers this server. Empty before the start.
+        /// </summary>
+        internal string McpAddress
+        {
+            get { return _Mcp.InnerAddress; }
+        }
+
+        /// <summary>
         /// Address to reach the server from this computer.
         /// </summary>
         public string BaseUrl
@@ -83,6 +93,7 @@ namespace Waffle.Server
             Services = new ServerServices(settings, parts);
             _Dispatcher = new ApiDispatcher(Services, _Stopping.Token);
             _EventSocket = new EventSocket(Services, parts, ApiDispatcher.Info, _Stopping.Token);
+            _Mcp = new McpEndpoint(this, _Dispatcher.Translate);
             string version = typeof(WaffleServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
             int plus = version.IndexOf('+', StringComparison.Ordinal);
             Version = plus < 0 ? version : version.Substring(0, plus);
@@ -105,6 +116,7 @@ namespace Waffle.Server
             await Services.StartAsync(token).ConfigureAwait(false);
             StartTelemetry();
             Register();
+            _Mcp.Start(FreePort);
             Listen(rest);
             Services.Logging.Info("[Server] listening on " + BaseUrl);
         }
@@ -152,6 +164,7 @@ namespace Waffle.Server
         {
             await StopAsync().ConfigureAwait(false);
             _Listener?.Dispose();
+            _Mcp.Dispose();
             _HttpMetrics?.Dispose();
             _ServerMetrics?.Dispose();
             _Telemetry?.Dispose();
@@ -243,6 +256,7 @@ namespace Waffle.Server
                 if (route.Path.Contains('{', StringComparison.Ordinal)) ret.Routes.PreAuthentication.Parameter.Add(method, route.Path, http => _Dispatcher.HandleAsync(http, route, handler), null, default, null, OpenApiDescriber.Describe(route));
                 else ret.Routes.PreAuthentication.Static.Add(method, route.Path, http => _Dispatcher.HandleAsync(http, route, handler), null, default, null, OpenApiDescriber.Describe(route));
             }
+            McpRoutes.Bind(ret, _Dispatcher, _Mcp, Services);
             ret.WebSocket(EventSocket.Path, _EventSocket.HandleAsync);
             OpenApiSettings openApi = OpenApiDescriber.Settings(Version);
             WatsonWebserver.Core.OpenApi.WebserverExtensions.UseOpenApi(ret, openApi);

@@ -961,7 +961,8 @@ At this point Armada can replace its battery grading.
 - [ ] Performance probes and task packs on the server.
 - [x] REST, OpenAPI and WebSocket events.
 - [ ] Live telemetry of runs, once the evaluator emits it.
-- [ ] MCP tools, `REST_API.md`, `MCP_API.md` and the Postman collection.
+- [x] MCP tools, `REST_API.md`, `MCP_API.md` and the Postman collection.
+- [ ] Check the MCP client setup instructions against each client's current documentation.
 
 Exit: Newman completes the "Start here" flow, and an MCP client plans, starts and explains a run.
 
