@@ -23,6 +23,18 @@ namespace Waffle.Execution
             return (Limits.MaxTokens != null && tokens >= Limits.MaxTokens.Value) || (Limits.MaxCostUsd != null && cost != null && cost.Value >= Limits.MaxCostUsd.Value);
         }
 
+        internal string ReachedLimit(long tokens)
+        {
+            return Limits.MaxTokens != null && tokens >= Limits.MaxTokens.Value ? "maxTokens" : "maxCostUsd";
+        }
+
+        // What would pass a limit if a request used all it may: a setting name, or null when there is room.
+        internal string? Exceeded(decimal tokens, decimal? cost)
+        {
+            if (Limits.MaxTokens != null && tokens > Limits.MaxTokens.Value) return "maxTokens";
+            return Limits.MaxCostUsd != null && cost != null && cost.Value > Limits.MaxCostUsd.Value ? "maxCostUsd" : null;
+        }
+
         internal bool RequestsSpent(long requests)
         {
             return Limits.MaxRequests != null && requests >= Limits.MaxRequests.Value;

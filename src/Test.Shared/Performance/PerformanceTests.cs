@@ -393,14 +393,16 @@ namespace Test.Shared.Performance
 
         private static async Task LimitsAsync(CancellationToken token)
         {
-            // Each response uses 4,000 + 101 tokens and costs 0.004 + 0.00101.
+            // Each response uses 4,000 + 101 tokens and costs 0.004 + 0.00101. It may use 4,000 + 256 and cost 0.004 + 0.00256.
             PricingSettings prices = new PricingSettings { InputPerMillionTokens = 1, OutputPerMillionTokens = 10 };
             Dictionary<RunLimits, int> limits = new Dictionary<RunLimits, int>
             {
                 { new RunLimits { MaxRequests = 3 }, 3 },
-                { new RunLimits { MaxTokens = 8203 }, 3 },
-                { new RunLimits { MaxTokens = 8202 }, 2 },
-                { new RunLimits { MaxCostUsd = 0.0101m }, 3 },
+                { new RunLimits { MaxTokens = 2 * 4101 + 4256 }, 3 },
+                { new RunLimits { MaxTokens = 2 * 4101 + 4255 }, 2 },
+                { new RunLimits { MaxTokens = 4255 }, 0 },
+                { new RunLimits { MaxCostUsd = 0.01658m }, 3 },
+                { new RunLimits { MaxCostUsd = 0.01657m }, 2 },
                 { new RunLimits { MaxCostUsd = 0m }, 0 }
             };
             foreach (KeyValuePair<RunLimits, int> limit in limits)
@@ -431,7 +433,7 @@ namespace Test.Shared.Performance
         {
             MeasuredSubject subject = new MeasuredSubject(n => MeasuredSubject.Reply(100, 1100));
             PerformanceRequest ask = Ask(subject, 1, 5, PerformanceProbes.Latency);
-            ask.Settings!.Limits = new RunLimits { MaxRequests = 6, MaxTokens = 6 * 4101 };
+            ask.Settings!.Limits = new RunLimits { MaxRequests = 6, MaxTokens = 5 * 4101 + 4256 };
             PerformanceResult r = await RunAsync(ask, token).ConfigureAwait(false);
             CoreAssert.True(r.Complete && subject.Requests.Count == 6, "reasons: " + String.Join("; ", r.IncompleteReasons));
 

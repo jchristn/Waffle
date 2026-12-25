@@ -58,7 +58,7 @@ namespace Waffle.Performance
             _Clock = request.TimeProvider;
             _Start = _Clock.GetTimestamp();
             RunSettings step = plan.StepSettings.Values;
-            _Budget = new PerformanceBudget(step.Limits, request.Pricing);
+            _Budget = new PerformanceBudget(step.Limits, request.Pricing, request.TokenBudget, new TokenBudgetRequest { Purpose = RequestPurposeEnum.Performance, RunId = request.RunId, Labels = request.Labels });
             _StepRate = new RateLimiter(step.RequestsPerMinute);
             _Host = ConcurrencyRequest.HostOf(_Subject.Info.Endpoint, _Subject.Info.Access.ToString().ToLowerInvariant() + ":" + (_Subject.Info.Harness ?? _Subject.Info.Command ?? _Subject.Info.Model));
             _Secrets = new List<string>(request.SecretValues);
@@ -334,12 +334,11 @@ namespace Waffle.Performance
             double asked = Now();
             await state.Rate.WaitAsync(_Linked.Token).ConfigureAwait(false);
             using (IDisposable? lease = state.Plan.Concurrency > 1 ? null : await LeaseAsync(true).ConfigureAwait(false))
+            using (BudgetReservation? room = await _Budget.StartAsync(request, _Linked.Token).ConfigureAwait(false))
             {
-                _Linked.Token.ThrowIfCancellationRequested();
-                string? limit = _Budget.Start();
-                if (limit != null)
+                if (room == null)
                 {
-                    Stop(limit);
+                    Stop(_Budget.Limit());
                     return null;
                 }
                 SubjectException? failure = null;
@@ -352,7 +351,7 @@ namespace Waffle.Performance
                     double elapsed = _Clock.GetElapsedTime(sent).TotalMilliseconds;
                     sample.EndOffsetMs = sample.StartOffsetMs + elapsed;
                     SampleBuilder.Succeed(sample, request, response, _Subject.Info.Provider, elapsed, _Request.MinimumRateWindowMs);
-                    _Budget.Add(sample);
+                    _Budget.Settle(room, sample);
                     lock (_Lock)
                     {
                         _AnySuccess = true;

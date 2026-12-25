@@ -123,6 +123,9 @@ where they came from.
   covers the agent and its retries, not the grading.
 - `onTrialTimeout` is `fail` for packs. Set it to `error` to report `couldNotRun` instead.
 - Each trial and each retry gets a new workspace.
+- Token and cost limits are checked before an agent starts. Nothing bounds an episode, so Waffle expects each one to use
+  at least as much as the largest before it (at first the prompt and 1,024 tokens of output). The first episodes can
+  therefore still pass a small limit. Agents that are already at work finish and are graded.
 
 A pack's pass rate is the mean of its tasks' pass rates. The 95% Wilson interval counts tasks, not trials, because
 trials of one task are not independent. Pack results never change the dimension scores or the overall score.

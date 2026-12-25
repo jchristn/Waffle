@@ -1,7 +1,7 @@
 namespace Waffle.Configuration
 {
     /// <summary>
-    /// Usage limits for a run or a step. Reaching one stops it and marks the run incomplete.
+    /// Usage limits for a run or a step. A request that could pass one is not sent; the run then stops and is incomplete.
     /// </summary>
     public class RunLimits
     {

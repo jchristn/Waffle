@@ -17,6 +17,7 @@ namespace Waffle
     using Waffle.Generators;
     using Waffle.Graders;
     using Waffle.Hashing;
+    using Waffle.Hosting;
     using Waffle.Journaling;
     using Waffle.Judging;
     using Waffle.Provenance;
@@ -141,7 +142,7 @@ namespace Waffle
             Dictionary<string, string?> notApplicable = new Dictionary<string, string?>(StringComparer.Ordinal);
             foreach (CaseInstance c in cases) notApplicable[c.CaseId] = config.Applicability(c, subject.Capabilities);
 
-            RunBudget budget = new RunBudget(config.Caps(), request.Pricing);
+            RunBudget budget = new RunBudget(config.Caps(), request.Pricing, request.TokenBudget, new TokenBudgetRequest { RunId = runId, Labels = new Dictionary<string, string>(request.Labels, StringComparer.Ordinal) });
             RequestGateway gateway = new RequestGateway(subject, new RateLimiter(null), budget, config.Behavior.MaxRetries ?? 4, config.Behavior.RetryBaseDelayMs ?? 1000);
             List<string> warnings = new List<string>(config.Warnings);
             warnings.AddRange(generation.Warnings);
@@ -154,11 +155,13 @@ namespace Waffle
             using (CancellationTokenSource runLimit = Limit(config.Behavior.RunTimeoutSeconds, sw.Elapsed))
             using (CancellationTokenSource stepLimit = Limit(config.Behavior.StepTimeoutSeconds, TimeSpan.Zero))
             using (CancellationTokenSource runCts = CancellationTokenSource.CreateLinkedTokenSource(token, runLimit.Token, stepLimit.Token))
+            using (CancellationTokenSource sendCts = CancellationTokenSource.CreateLinkedTokenSource(runCts.Token))
             {
+                gateway.Stopping = sendCts.Token;
                 gateway.OnBudgetExceeded = () =>
                 {
                     state.BudgetExceeded = true;
-                    try { runCts.Cancel(); } catch (ObjectDisposedException) { }
+                    try { sendCts.Cancel(); } catch (ObjectDisposedException) { }
                 };
                 state.OnStop = () =>
                 {
@@ -803,7 +806,7 @@ namespace Waffle
                 long queued = System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
-                    held = await context.Throttle.EnterAsync(template, token).ConfigureAwait(false);
+                    held = await context.Throttle.EnterAsync(template, context.Gateway.Stopping).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -811,7 +814,7 @@ namespace Waffle
                 }
                 m.PlaceWaitMs = System.Diagnostics.Stopwatch.GetElapsedTime(queued).TotalMilliseconds;
                 m.StartedUtc = DateTime.UtcNow;
-                if (token.IsCancellationRequested) return;
+                if (token.IsCancellationRequested || context.Gateway.Budget.Exceeded) return;
                 bool usesTools = settings.ToolsEnabled && testCase.Sessions.Any(x => x.Tools != null);
                 string? toolsReason = state.ToolsUnsupportedReason;
                 if (usesTools && toolsReason != null)

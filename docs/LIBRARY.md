@@ -126,7 +126,7 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `MaxToolIterations` | 12 | Tool loop limit per turn, 1 to 100. |
 | `MaxErrorRate` | 0.05 | Above this share of errored trials the report is marked incomplete. |
 | `StopAfterIdenticalErrors` | 5 | Stop early when this many trials in a row fail with the same error before any trial succeeds. 0 never stops early. |
-| `MaxTokensTotal`, `MaxCostUsd`, `Pricing` | none | Budget caps. `MaxCostUsd` needs `Pricing`. When a cap is reached the run stops cleanly and the report is marked incomplete. |
+| `MaxTokensTotal`, `MaxCostUsd`, `Pricing` | none | Budgets, checked before each request. `MaxCostUsd` needs `Pricing`. When a request has no room the run stops cleanly and the report is marked incomplete. See [Budgets](#budgets). |
 | `SuiteDirectories` | empty | Extra suite folders. |
 | `SuiteSources` | empty | Extra suites implemented in code (`ISuiteSource`). |
 | `IncludeBuiltInSuites` | true | Load the suites embedded in the library. |
@@ -146,6 +146,7 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `MaxRequests` | null | Request budget, retries included. |
 | `PauseBetweenTrialsMs` | 0 | Pause before a trial's place goes to the next. |
 | `Limiter` | null | `IConcurrencyLimiter` shared by runs in the same host. |
+| `TokenBudget` | null | `ITokenBudget` shared by several evaluators, see [Budgets](#budgets). |
 | `Journal` | null | `IRunJournal` that makes the run resumable. |
 | `RunId`, `Labels` | drawn, empty | An id of your own, and names and values for the report. |
 | `Scoring` | defaults | Scoring thresholds such as `BootstrapResamples` and `CapacityThreshold`. See [SCORING.md](SCORING.md). |
@@ -184,6 +185,50 @@ first.Limiter = limiter;
 second.Limiter = limiter;
 await Task.WhenAll(evaluator.RunAsync(first, null, token), evaluator.RunAsync(second, null, token)).ConfigureAwait(false);
 ```
+
+### Budgets
+
+`MaxTokensTotal`, `MaxCostUsd` and `limits` in a run profile are checked before a request is sent. A request goes out only
+when these fit in the limit together:
+
+- the tokens used so far,
+- the tokens reserved for requests in flight, and
+- the most this request may use: its input at four characters per token, plus its maximum output.
+
+Afterwards the real use replaces the reserved amount. The maximum output is `Sampling.MaxTokens`, else the limit that the
+subject says it sends by itself (`SubjectCapabilities.DefaultMaxOutputTokens`, which the Anthropic subject sets), else an
+estimate: 1,024 tokens (`RunBudget.DefaultOutputTokens`) or the largest output of the run so far, whichever is more. An agent
+episode sends requests of its own, so nothing bounds it. It reserves at least the largest input and output of an earlier
+episode of the run.
+
+When a request has no room, nothing more is sent. Requests in flight finish, count and are graded. The report is
+incomplete and `IncompleteReason` says what was used and what the next request could have used. Set `Sampling.MaxTokens` to
+get the most out of a small budget. A request can still pass the limit when it uses more than was reserved, for example
+with a tokenizer that makes more tokens of a text than the estimate.
+
+> **Different from 0.1.0.** Version 0.1.0 sent requests until the limit had been reached, so a run could pass it by
+> everything that was in flight, and it canceled the rest. A run that used to pass its budget slightly and complete now
+> stops before it and is incomplete. Give it the room for one more request: the prompt plus the maximum output.
+> Runs without a budget are not affected.
+
+One budget can cover several runs, of any kind. `EvaluationRequest`, `PerformanceRequest` and `PackEvaluationRequest`
+take one, in addition to their own limits:
+
+```csharp
+SharedTokenBudget budget = new SharedTokenBudget(2000000, 25m);
+evaluation.TokenBudget = budget;
+performance.TokenBudget = budget;
+packs.TokenBudget = budget;
+// Afterwards: budget.InputTokens, budget.OutputTokens, budget.CostUsd
+```
+
+A request that is refused by the shared budget ends its own run only. The limits can be raised at any time for later
+runs. Cost uses each run's own `Pricing`. Judge requests are in neither budget. Tokens that `ResumeAsync` reads from a
+journal count toward the limits of the request, not toward the shared budget. To keep the budget elsewhere, implement
+`ITokenBudget`: `ReserveAsync` returns a reservation or null, and the reservation is settled with the real use or
+disposed to give it back.
+
+### Journals
 
 A journal makes a run resumable:
 

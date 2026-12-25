@@ -26,8 +26,9 @@ waffle perf --model m --dry-run                                   # the plan, wi
 
 The default plan sends 66 requests with about 432,000 input tokens. Check `--dry-run` with `--price-input` and
 `--price-output` before you point it at a paid endpoint, and set `--max-requests`, `--max-tokens-total` or
-`--max-cost-usd` to bound it. Requests that are already in flight when the token or cost limit is reached still finish,
-so those two can be passed by the size of the requests in flight.
+`--max-cost-usd` to bound it. The token and cost limits are checked before each request, with the most it may use: the
+prompt and the whole `outputTokens`. A measurement therefore stops before the limit rather than after it. Requests in
+flight finish and count.
 
 ## Probes
 
@@ -213,6 +214,7 @@ string json = PerformanceJson.Serialize(result);
 - `RunAsync` does not throw when it is canceled, times out or reaches a limit. It returns what it has with
   `Complete` false and the reasons in `IncompleteReasons`.
 - It does not dispose the subject or the limiter.
+- `TokenBudget` shares one budget with other runs, see [Budgets](LIBRARY.md#budgets).
 - Progress is reported once for each attempt, from several threads when there are several clients.
 - A subject reports times through `SubjectResponse.Exchange`. For one that does not, only the total time is measured.
 - A subject that knows its context size can implement `IContextWindowSource`.

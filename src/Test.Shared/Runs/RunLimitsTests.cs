@@ -54,7 +54,7 @@ namespace Test.Shared.Runs
                 Case("CostLimit", "A cost limit in a profile stops the run", CostLimitAsync),
                 Case("Measurements", "Each trial is measured once, with every attempt, wait and retry", MeasurementsAsync),
                 Case("MeasurementHandlerFailure", "An exception from the measurement handler does not disturb the run", MeasurementHandlerFailureAsync),
-                Case("BudgetDirect", "RunBudget counts, refuses and restores", BudgetDirectAsync),
+                Case("BudgetDirect", "RunBudget counts and restores", BudgetDirectAsync),
                 Case("PolicyGuards", "Policies, measurements and pacers reject or clamp bad values", PolicyGuardsAsync)
             });
         }
@@ -348,24 +348,25 @@ namespace Test.Shared.Runs
 
         private static async Task TokenLimitsAsync(CancellationToken token)
         {
-            // Every request uses 12 tokens.
+            // Every request uses 12 tokens and reserves 14.
             foreach (KeyValuePair<string, string> c in new Dictionary<string, string>
             {
-                { "\"limits\":{\"maxTokens\":30},|", "36 of 30 tokens, run limit of the profile" },
-                { "|\"limits\":{\"maxTokens\":20}", "24 of 20 tokens, behavior limit of the profile" },
-                { "\"limits\":{\"maxTokens\":20},|\"limits\":{\"maxTokens\":50}", "24 of 20 tokens, run limit of the profile" }
+                { "\"limits\":{\"maxTokens\":30},|", "24 of 30 tokens, the next request could use 14, run limit of the profile" },
+                { "|\"limits\":{\"maxTokens\":20}", "12 of 20 tokens, the next request could use 14, behavior limit of the profile" },
+                { "\"limits\":{\"maxTokens\":20},|\"limits\":{\"maxTokens\":50}", "12 of 20 tokens, the next request could use 14, run limit of the profile" }
             })
             {
                 string[] parts = c.Key.Split('|');
                 EvaluationRequest q = RunFixture.Request(new RecordingSubject());
                 q.Profile = RunFixture.Profile("\"behavior\":{" + parts[1] + "}", parts[0]);
+                q.Sampling.MaxTokens = 2;
                 q.Concurrency = 1;
                 EvaluationReport r = await RunFixture.RunAsync(q, token).ConfigureAwait(false);
                 CoreAssert.Equal("budget cap reached (" + c.Value + ")", r.IncompleteReason ?? "complete", c.Key);
             }
             EvaluationRequest own = RunFixture.Request(new RecordingSubject());
             own.Profile = RunFixture.Profile("\"behavior\":{\"limits\":{\"maxTokens\":13}}", "\"limits\":{\"maxTokens\":13},");
-            own.MaxTokensTotal = 1000;
+            own.MaxTokensTotal = 5000;
             CoreAssert.True((await RunFixture.RunAsync(own, token).ConfigureAwait(false)).Complete, "the request's limit replaces both");
         }
 
@@ -374,9 +375,10 @@ namespace Test.Shared.Runs
             EvaluationRequest q = RunFixture.Request(new RecordingSubject());
             q.Profile = RunFixture.Profile("\"behavior\":{\"limits\":{\"maxCostUsd\":0.00002}}");
             q.Pricing.InputPerMillionTokens = 1;
+            q.Sampling.MaxTokens = 2;
             q.Concurrency = 1;
             EvaluationReport r = await RunFixture.RunAsync(q, token).ConfigureAwait(false);
-            CoreAssert.True(!r.Complete && r.Usage.Requests == 2 && r.IncompleteReason!.Contains("behavior limit of the profile", StringComparison.Ordinal), r.Usage.Requests + " requests: " + r.IncompleteReason);
+            CoreAssert.True(!r.Complete && r.Usage.Requests == 1 && r.IncompleteReason!.Contains("behavior limit of the profile", StringComparison.Ordinal), r.Usage.Requests + " requests: " + r.IncompleteReason);
         }
 
         private static EvaluationEvents Collect(List<TrialMeasurement> into)
@@ -437,9 +439,6 @@ namespace Test.Shared.Runs
             CoreAssert.True(b.Restore(60, 50, 7) && b.Requests == 7 && b.InputTokens == 60, "restore trips the limit");
             b = new RunBudget(null, null, null);
             CoreAssert.True(!b.Restore(-5, -5, -5) && b.InputTokens == 0 && b.Requests == 0, "negative counts are clamped");
-            CoreAssert.True(b.TryRequest() && b.Requests == 1, "no limit");
-            Parallel.For(0, 1000, i => b.TryRequest());
-            CoreAssert.Equal(1001L, b.Requests, "requests counted from many threads");
             return Task.CompletedTask;
         }
 

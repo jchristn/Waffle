@@ -1,8 +1,13 @@
 namespace Waffle.Performance
 {
     using System;
+    using System.Collections.Generic;
+    using System.Threading;
+    using System.Threading.Tasks;
     using Waffle.Configuration;
     using Waffle.Execution;
+    using Waffle.Hosting;
+    using Waffle.Subjects;
 
     /// <summary>
     /// Usage of a measurement and its limits. Thread safe.
@@ -11,56 +16,52 @@ namespace Waffle.Performance
     {
         private readonly object _Lock = new object();
         private readonly RunLimits _Limits;
-        private readonly PricingSettings _Pricing;
-        private long _Requests = 0;
-        private long _Input = 0;
-        private long _Output = 0;
+        private readonly RunBudget _Budget;
         private bool _Estimated = false;
 
-        internal PerformanceBudget(RunLimits? limits, PricingSettings pricing)
+        internal PerformanceBudget(RunLimits? limits, PricingSettings pricing, ITokenBudget? shared, TokenBudgetRequest ask)
         {
             ArgumentNullException.ThrowIfNull(pricing);
+            ArgumentNullException.ThrowIfNull(ask);
             _Limits = limits ?? new RunLimits();
-            _Pricing = pricing;
+            _Budget = new RunBudget(new List<BudgetCap> { new BudgetCap("", _Limits) }, pricing, shared, ask);
         }
 
         /// <summary>
-        /// Count a request that is about to be sent.
+        /// Count a request that is about to be sent and set aside what it may use.
         /// </summary>
-        /// <returns>Null when it may be sent, else the limit that was reached.</returns>
-        internal string? Start()
+        /// <returns>The reservation, or null when a limit leaves no room.</returns>
+        internal Task<BudgetReservation?> StartAsync(SubjectRequest request, CancellationToken token)
         {
-            lock (_Lock)
-            {
-                if (_Limits.MaxRequests != null && _Requests >= _Limits.MaxRequests.Value) return "limits.maxRequests of " + PerformancePlanner.Text(_Limits.MaxRequests.Value) + " reached";
-                if (_Limits.MaxTokens != null && _Input + _Output >= _Limits.MaxTokens.Value) return "limits.maxTokens of " + PerformancePlanner.Text(_Limits.MaxTokens.Value) + " reached";
-                decimal? cost = Cost();
-                if (_Limits.MaxCostUsd != null && cost != null && cost.Value >= _Limits.MaxCostUsd.Value)
-                    return "limits.maxCostUsd of " + _Limits.MaxCostUsd.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " reached";
-                _Requests++;
-                return null;
-            }
+            ArgumentNullException.ThrowIfNull(request);
+            return _Budget.ReserveAsync(RequestGateway.EstimateTokens(request), request.Sampling.MaxTokens, false, token);
         }
 
-        internal void Add(PerformanceSample sample)
+        /// <summary>
+        /// The limit that stopped the measurement.
+        /// </summary>
+        internal string Limit()
         {
+            string? limit = _Budget.TrippedLimit;
+            if (limit == "shared") return _Budget.Describe();
+            string value = limit == "maxRequests" ? PerformancePlanner.Text(_Limits.MaxRequests ?? 0)
+                : limit == "maxTokens" ? PerformancePlanner.Text(_Limits.MaxTokens ?? 0)
+                : (_Limits.MaxCostUsd ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return "limits." + limit + " of " + value + " reached" + (_Budget.Refusal == null ? "" : ": " + _Budget.Refusal);
+        }
+
+        internal void Settle(BudgetReservation room, PerformanceSample sample)
+        {
+            ArgumentNullException.ThrowIfNull(room);
             ArgumentNullException.ThrowIfNull(sample);
-            lock (_Lock)
-            {
-                _Input += sample.InputTokens ?? 0;
-                _Output += sample.OutputTokens ?? 0;
-                if (sample.InputTokensSource == TokenCountSourceEnum.Estimated || sample.OutputTokensSource == TokenCountSourceEnum.Estimated) _Estimated = true;
-            }
+            room.Settle(sample.InputTokens ?? 0, sample.OutputTokens ?? 0);
+            if (sample.InputTokensSource != TokenCountSourceEnum.Estimated && sample.OutputTokensSource != TokenCountSourceEnum.Estimated) return;
+            lock (_Lock) _Estimated = true;
         }
 
         internal PerformanceUsage Usage()
         {
-            lock (_Lock) return new PerformanceUsage { Requests = _Requests, InputTokens = _Input, OutputTokens = _Output, Estimated = _Estimated, CostUsd = Cost() };
-        }
-
-        private decimal? Cost()
-        {
-            return RunBudget.Cost(_Input, _Output, _Pricing.InputPerMillionTokens, _Pricing.OutputPerMillionTokens);
+            lock (_Lock) return new PerformanceUsage { Requests = _Budget.Requests, InputTokens = _Budget.InputTokens, OutputTokens = _Budget.OutputTokens, Estimated = _Estimated, CostUsd = _Budget.CostUsd };
         }
     }
 }

@@ -86,6 +86,12 @@ namespace Waffle.Performance
         public IConcurrencyLimiter? Limiter { get; set; }
 
         /// <summary>
+        /// Budget shared with other evaluators, or null (the default). It is asked before every request to the subject, in
+        /// addition to the limits of this request, and told the real use afterwards.
+        /// </summary>
+        public ITokenBudget? TokenBudget { get; set; }
+
+        /// <summary>
         /// Run id for the limiter and the result, or null.
         /// </summary>
         public string? RunId { get; set; }

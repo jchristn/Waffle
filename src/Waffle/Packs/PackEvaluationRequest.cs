@@ -79,6 +79,13 @@ namespace Waffle.Packs
         public IConcurrencyLimiter? Limiter { get; set; }
 
         /// <summary>
+        /// Budget shared with other evaluators, or null (the default). It is asked before every episode, in
+        /// addition to the limits of this request,and told the real use afterwards. Judge requests are
+        /// not counted.
+        /// </summary>
+        public ITokenBudget? TokenBudget { get; set; }
+
+        /// <summary>
         /// Seconds the subject may work when neither the profile nor the manifest says so. Default 3600, minimum 1, maximum 86400.
         /// </summary>
         /// <exception cref="ArgumentOutOfRangeException">Out of range.</exception>

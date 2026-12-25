@@ -5,6 +5,8 @@ namespace Waffle.Subjects
     /// </summary>
     public class SubjectCapabilities
     {
+        private int? _DefaultMaxOutputTokens = null;
+
         /// <summary>
         /// Supports conversations with more than one user turn.
         /// </summary>
@@ -36,5 +38,17 @@ namespace Waffle.Subjects
         /// an attempt that takes too long.
         /// </summary>
         public bool AttemptTimeout { get; set; } = false;
+
+        /// <summary>
+        /// Output limit the subject sends when a request sets none, or null (the default) when it sends none. Token budgets
+        /// reserve this much; without it they use an estimate.
+        /// Minimum 1.
+        /// </summary>
+        /// <exception cref="System.ArgumentOutOfRangeException">Less than 1.</exception>
+        public int? DefaultMaxOutputTokens
+        {
+            get { return _DefaultMaxOutputTokens; }
+            set { _DefaultMaxOutputTokens = Guard.Range(value, 1, System.Int32.MaxValue); }
+        }
     }
 }
