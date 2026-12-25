@@ -47,6 +47,7 @@ options are checked against the ranges listed below; a value out of range exits 
 | `waffle perf` | Measures latency, throughput, scaling and context window, and suggests timeouts. See [Performance measurements](PERFORMANCE.md). |
 | `waffle trace <file>` | Summarizes a telemetry trace. `trace list` shows records, `trace export` writes them as JSON lines or CSV, and `trace check` verifies that every record fits into the tree. See [Telemetry](TELEMETRY.md). |
 | `waffle pack list\|show\|validate\|convert\|run` | Task packs for agents that edit files. See [Task packs](PACKS.md). |
+| `waffle runner <action>` | Connects this computer to a Waffle server and runs evaluations for it. See [Runner](RUNNER.md). |
 | `waffle validate [--suite-dir <dir>]` | Validates a suite folder (or the built-in suites) against the case format. |
 | `waffle compare --baseline <a.json> --candidate <b.json>` | Paired comparison with significance; exits 1 on regression. |
 | `waffle report <report.json> --format table\|md\|json` | Re-renders a report. |

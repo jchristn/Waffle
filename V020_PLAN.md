@@ -965,9 +965,11 @@ Exit: Newman completes the "Start here" flow, and an MCP client plans, starts an
 
 ### Phase 6: runner
 
-- [ ] Protocol, enrollment, policy, spool, leases and reconnect.
-- [ ] API, harness, command and pack execution.
-- [ ] Service installation on macOS, Linux and Windows.
+- [x] Protocol, enrollment, policy, spool, leases and reconnect, tested with a fake server.
+- [ ] The same against the real server.
+- [x] API, harness and command execution.
+- [ ] Pack execution, run profiles, and resuming a run after the runner restarts.
+- [ ] Service installation on macOS, Linux and Windows. The code and files are tested with a fake command runner; no real service has been installed.
 
 Exit: the server stops during a run, the runner finishes it, and all records arrive once after restart. The same API run gives equal scores on the server and runner with the stub model.
 

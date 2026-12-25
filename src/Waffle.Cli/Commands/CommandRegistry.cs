@@ -32,7 +32,8 @@ namespace Waffle.Cli.Commands
                 new TuiCommand(),
                 new ProfileCommand(),
                 new TaskPackCommand(),
-                new RunProfileCommand()
+                new RunProfileCommand(),
+                new RunnerCommand()
             };
         }
 

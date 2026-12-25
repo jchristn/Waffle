@@ -17,6 +17,7 @@ alpha and may contain breaking changes.
 - Checks can take several judge votes, and scopes can use different judges.
 - Report schema 1.1 stores the profile, resolved settings, labels and votes. Reports from 1.0 still load.
 - Comparisons list the settings that differ and warn when sampling, tools, judging or streaming differ.
+- Added `waffle runner`, which connects a computer to a Waffle server and runs evaluations there: API endpoints, agent harnesses and local commands. The computer's owner decides what is allowed, keys can stay on the computer, and results are kept on disk while the server is away. It can run as a launchd, systemd or Windows background service.
 - Added telemetry records for every run, case, trial, request, attempt, tool call, check and judge vote, with a documented field catalog and JSON schema, `.trace.jsonl.gz` files, and OpenTelemetry traces and metrics named `Waffle`. `waffle trace` summarizes, lists, exports and checks a trace.
 - Added task packs: small repositories with tasks that test agents which edit files. Eight packs ship with Waffle (C#, Go, Java, JavaScript, PHP, Python, Ruby and Rust). `waffle pack` lists, shows, validates, converts and runs them. Commands run only with `--allow-commands`, after Waffle prints them and the content hash of the pack.
 - Added `IWorkspace` and `IWorkspaceProvider`, so a host can supply its own workspaces.

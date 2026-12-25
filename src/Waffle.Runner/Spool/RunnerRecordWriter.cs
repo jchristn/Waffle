@@ -1,0 +1,264 @@
+namespace Waffle.Runner.Spool
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Text.Json;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Runner.Execution;
+    using Waffle.Runner.Logging;
+    using Waffle.Runner.Protocol;
+    using Waffle.Runner.Security;
+
+    /// <summary>
+    /// Collects the records of one attempt, removes secrets and writes them to the spool in batches. When memory or disk
+    /// runs low it drops content first and records second, and counts what it dropped. Thread safe.
+    /// </summary>
+    public class RunnerRecordWriter : IRunnerRecordWriter, IDisposable
+    {
+        /// <summary>
+        /// Kind of the record that holds the report.
+        /// </summary>
+        public const string ReportKind = "report";
+
+        private const int _MaxInlineBytes = 512 * 1024;
+        private const int _MaxBatchChars = 1024 * 1024;
+        private const int _FlushChars = 256 * 1024;
+        private const long _MaxQueuedChars = 32 * 1024 * 1024;
+        private readonly object _Lock = new object();
+        private readonly object _FlushLock = new object();
+        private readonly RunnerSpool _Spool;
+        private readonly RunnerSpoolBudget _Budget;
+        private readonly RunnerSecrets _Secrets;
+        private readonly IRunnerLog _Log;
+        private readonly Action _Written;
+        private readonly int _Attempt;
+        private readonly bool _CaptureContent;
+        private readonly TimeSpan _Interval;
+        private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
+        private readonly SemaphoreSlim _Hurry = new SemaphoreSlim(0, 1);
+        private readonly Task _Loop;
+        private List<RunnerRecord> _Queue = new List<RunnerRecord>();
+        private long _QueuedChars = 0;
+        private long _Sequence = 0;
+        private long _DroppedRecords = 0;
+        private long _DroppedContent = 0;
+        private bool _Disposed = false;
+
+        /// <summary>
+        /// Records made, including dropped ones.
+        /// </summary>
+        public long Records
+        {
+            get { lock (_Lock) return _Sequence; }
+        }
+
+        /// <summary>
+        /// Records dropped.
+        /// </summary>
+        public long DroppedRecords
+        {
+            get { lock (_Lock) return _DroppedRecords; }
+        }
+
+        /// <summary>
+        /// Records whose content was dropped for lack of space.
+        /// </summary>
+        public long DroppedContent
+        {
+            get { lock (_Lock) return _DroppedContent; }
+        }
+
+        /// <summary>
+        /// Instantiate and start the timer.
+        /// </summary>
+        /// <param name="spool">Spool. Not null.</param>
+        /// <param name="budget">Shared limit. Not null.</param>
+        /// <param name="secrets">Known secrets. Not null.</param>
+        /// <param name="log">Log. Not null.</param>
+        /// <param name="attempt">Attempt, at least 1.</param>
+        /// <param name="captureContent">Whether content may be recorded.</param>
+        /// <param name="interval">Longest time a record waits in memory. Above zero.</param>
+        /// <param name="written">Called after a batch was written. Not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Attempt or interval is out of range.</exception>
+        public RunnerRecordWriter(RunnerSpool spool, RunnerSpoolBudget budget, RunnerSecrets secrets, IRunnerLog log, int attempt, bool captureContent, TimeSpan interval, Action written)
+        {
+            _Spool = RunnerGuard.NotNull(spool, nameof(spool));
+            _Budget = RunnerGuard.NotNull(budget, nameof(budget));
+            _Secrets = RunnerGuard.NotNull(secrets, nameof(secrets));
+            _Log = RunnerGuard.NotNull(log, nameof(log));
+            _Written = RunnerGuard.NotNull(written, nameof(written));
+            _Attempt = RunnerGuard.Range(attempt, 1, 1000000, nameof(attempt));
+            _CaptureContent = captureContent;
+            _Interval = RunnerGuard.Range(interval, TimeSpan.FromMilliseconds(1), TimeSpan.FromDays(1), nameof(interval));
+            _Loop = Task.Run(LoopAsync);
+        }
+
+        /// <inheritdoc />
+        public void Write(string kind, string json, string? jsonWithoutContent)
+        {
+            RunnerGuard.Id(kind, nameof(kind));
+            ArgumentNullException.ThrowIfNull(json);
+            if (String.Equals(kind, ReportKind, StringComparison.Ordinal)) throw new ArgumentException("The runner writes the report record itself.", nameof(kind));
+            string text = _CaptureContent || jsonWithoutContent == null ? json : jsonWithoutContent;
+            bool hurry;
+            RunnerSpoolRoomEnum room = _Budget.RoomFor(text.Length);
+            lock (_Lock)
+            {
+                if (_Disposed) return;
+                _Sequence++;
+                bool reduced = false;
+                if (room == RunnerSpoolRoomEnum.NoContent && _CaptureContent && jsonWithoutContent != null)
+                {
+                    text = jsonWithoutContent;
+                    reduced = true;
+                    _DroppedContent++;
+                }
+                if (room >= RunnerSpoolRoomEnum.NoRecords || _QueuedChars + text.Length > _MaxQueuedChars)
+                {
+                    if (_DroppedRecords++ == 0) _Log.Write(RunnerLogLevelEnum.Warning, "Records are being dropped, because too many wait to be sent.");
+                    return;
+                }
+                _Queue.Add(new RunnerRecord { Attempt = _Attempt, Sequence = _Sequence, Kind = kind, Data = Parse(text), ContentDropped = reduced });
+                _QueuedChars += text.Length;
+                hurry = _QueuedChars >= _FlushChars;
+            }
+            if (hurry) Hurry();
+        }
+
+        /// <summary>
+        /// Write everything collected, then the report.
+        /// </summary>
+        /// <param name="json">Report as JSON. Not null.</param>
+        /// <returns>False when there was no room for it.</returns>
+        /// <exception cref="ArgumentNullException">Json is null.</exception>
+        /// <exception cref="IOException">It could not be written.</exception>
+        public bool WriteReport(string json)
+        {
+            ArgumentNullException.ThrowIfNull(json);
+            RunnerRecord record;
+            lock (_Lock)
+            {
+                _Sequence++;
+                record = new RunnerRecord { Attempt = _Attempt, Sequence = _Sequence, Kind = ReportKind, Data = Parse(json) };
+            }
+            Flush();
+            List<RunnerRecord> parts = RunnerRecordAssembler.Split(record, _MaxInlineBytes);
+            long size = 0;
+            foreach (RunnerRecord p in parts) size += p.Chunk == null ? json.Length : p.Chunk.Content.Length;
+            if (_Budget.RoomFor(size) == RunnerSpoolRoomEnum.Full)
+            {
+                lock (_Lock) _DroppedRecords++;
+                _Log.Write(RunnerLogLevelEnum.Error, "The report was dropped, because the space for unsent messages is used up.");
+                return false;
+            }
+            foreach (RunnerRecord part in parts) _Spool.Append(new RunnerTelemetryBatch { Records = new List<RunnerRecord> { part } });
+            _Written();
+            return true;
+        }
+
+        /// <summary>
+        /// Write everything collected so far to the spool.
+        /// </summary>
+        public void Flush()
+        {
+            lock (_FlushLock)
+            {
+                List<RunnerRecord> records;
+                lock (_Lock)
+                {
+                    if (_Queue.Count < 1) return;
+                    records = _Queue;
+                    _Queue = new List<RunnerRecord>();
+                    _QueuedChars = 0;
+                }
+                List<RunnerRecord> batch = new List<RunnerRecord>();
+                long size = 0;
+                foreach (RunnerRecord record in records)
+                {
+                    foreach (RunnerRecord part in RunnerRecordAssembler.Split(record, _MaxInlineBytes))
+                    {
+                        // Characters can take up to three bytes, so leave room below the message limit.
+                        long length = part.Chunk == null ? System.Text.Encoding.UTF8.GetByteCount(part.Data!.Value.GetRawText()) : part.Chunk.Content.Length;
+                        if (batch.Count > 0 && (batch.Count >= 500 || size + length > _MaxBatchChars))
+                        {
+                            Append(batch);
+                            batch = new List<RunnerRecord>();
+                            size = 0;
+                        }
+                        batch.Add(part);
+                        size += length;
+                    }
+                }
+                if (batch.Count > 0) Append(batch);
+            }
+            _Written();
+        }
+
+        /// <summary>
+        /// Stop the timer. Call Flush first to keep what was collected.
+        /// </summary>
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+
+        /// <summary>
+        /// Stop the timer.
+        /// </summary>
+        /// <param name="disposing">Whether called from Dispose.</param>
+        protected virtual void Dispose(bool disposing)
+        {
+            if (!disposing) return;
+            lock (_Lock)
+            {
+                if (_Disposed) return;
+                _Disposed = true;
+            }
+            _Stop.Cancel();
+        }
+
+        private JsonElement Parse(string json)
+        {
+            using (JsonDocument doc = JsonDocument.Parse(_Secrets.ScrubJson(json), new JsonDocumentOptions { MaxDepth = 256 })) return doc.RootElement.Clone();
+        }
+
+        private void Append(List<RunnerRecord> records)
+        {
+            try
+            {
+                _Spool.Append(new RunnerTelemetryBatch { Records = records });
+            }
+            catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is RunnerProtocolException)
+            {
+                lock (_Lock) _DroppedRecords += records.Count;
+                _Log.Write(RunnerLogLevelEnum.Error, "Records were lost: " + ex.Message);
+            }
+        }
+
+        private void Hurry()
+        {
+            try { _Hurry.Release(); }
+            catch (SemaphoreFullException) { }
+        }
+
+        private async Task LoopAsync()
+        {
+            try
+            {
+                while (true)
+                {
+                    await _Hurry.WaitAsync(_Interval, _Stop.Token).ConfigureAwait(false);
+                    Flush();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Disposed.
+            }
+        }
+    }
+}
