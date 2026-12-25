@@ -948,7 +948,7 @@ This is the first point at which Armada can replace its Behavior evaluation and 
 - [x] Keep the harness sandbox from following links. Found during this work; 0.1.0 has the same defect.
 - [ ] Add the `review` dimension, flawed models and baselines.
 
-Exit: every pack with an available toolchain validates, and `Test.Consumer` grades a task in its own workspace.
+Exit: every pack with an available toolchain validates, and `Test.Consumer` grades a task in its own workspace. Both parts were met on 2026-12-25.
 
 At this point Armada can replace its battery grading.
 

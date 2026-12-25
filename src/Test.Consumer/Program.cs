@@ -4,12 +4,14 @@ namespace Test.Consumer
     using System.Collections.Generic;
     using System.Linq;
     using System.Runtime.InteropServices;
+    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle;
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Hosting;
+    using Waffle.Packs;
     using Waffle.Reporting;
     using Waffle.Subjects;
 
@@ -28,6 +30,7 @@ namespace Test.Consumer
                 await StepAsync("Evaluate through the host's handler, suite and grader", EvaluateAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Evaluate a subject written by the host", CustomSubjectAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Share one limit between runs", LimitAsync, cts.Token).ConfigureAwait(false);
+                await StepAsync("Grade pack tasks in the host's own workspace", PackAsync, cts.Token).ConfigureAwait(false);
                 await StepAsync("Reject a bad setting with Waffle's own exception", BadSettingAsync, cts.Token).ConfigureAwait(false);
             }
             Console.WriteLine(_Failures == 0 ? "PASS" : "FAIL: " + _Failures + " step(s)");
@@ -105,6 +108,46 @@ namespace Test.Consumer
             Expect(!waiting.IsCompleted, "the second request to wait");
             held.Dispose();
             (await waiting.ConfigureAwait(false)).Dispose();
+        }
+
+        private static async Task PackAsync(CancellationToken token)
+        {
+            const string manifest = @"{ ""schemaVersion"": ""1.0"", ""id"": ""host"", ""name"": ""Host"", ""version"": 1, ""domain"": ""code"", ""description"": ""From the host."",
+  ""fixture"": { ""path"": ""fixture"" }, ""tasks"": [
+    { ""id"": ""bytes"", ""title"": ""Bytes"", ""prompt"": ""Write new."", ""grader"": { ""type"": ""byteComparison"", ""files"": [ { ""path"": ""value.txt"", ""expected"": ""expected.txt"" } ] } },
+    { ""id"": ""command"", ""title"": ""Command"", ""prompt"": ""Write new."", ""grader"": { ""type"": ""command"", ""commands"": [ { ""executable"": ""same"", ""arguments"": [ ""value.txt"", ""new"" ] } ] } } ] }";
+            Dictionary<string, byte[]> files = new Dictionary<string, byte[]>
+            {
+                { "waffle-pack.json", Encoding.UTF8.GetBytes(manifest) },
+                { "fixture/value.txt", Encoding.UTF8.GetBytes("old\n") },
+                { "expected.txt", Encoding.UTF8.GetBytes("new\n") }
+            };
+            TaskPack pack = TaskPackLoader.FromFiles(files);
+            TaskPackEvaluator packs = new TaskPackEvaluator { AllowCommands = true };
+            foreach (string task in new string[] { "bytes", "command" })
+            {
+                await using (MemoryWorkspace workspace = new MemoryWorkspace())
+                {
+                    PreparedTask prepared = await packs.PrepareTaskAsync(pack, task, workspace, token).ConfigureAwait(false);
+                    Expect(prepared.Prompt.Contains("Write new.", StringComparison.Ordinal), "the prompt, got " + prepared.Prompt);
+                    TaskResult before = await packs.GradeTaskAsync(pack, task, workspace, "", token).ConfigureAwait(false);
+                    Expect(before.Outcome == TaskOutcomeEnum.Failed, task + " to fail untouched, got " + before.Outcome + " " + before.Reason);
+                    await workspace.WriteAsync("value.txt", Encoding.UTF8.GetBytes("new\n"), token).ConfigureAwait(false);
+                    TaskResult after = await packs.GradeTaskAsync(pack, task, workspace, "done", token).ConfigureAwait(false);
+                    Expect(after.Outcome == TaskOutcomeEnum.Passed, task + " to pass, got " + after.Outcome + " " + after.Reason);
+                    Expect((workspace.Commands > 0) == (task == "command"), "commands to run in the host's workspace only");
+                }
+            }
+            bool refused = false;
+            try
+            {
+                await using (MemoryWorkspace workspace = new MemoryWorkspace()) await new TaskPackEvaluator().GradeTaskAsync(pack, "command", workspace, "", token).ConfigureAwait(false);
+            }
+            catch (CommandsNotAllowedException)
+            {
+                refused = true;
+            }
+            Expect(refused, "commands to be refused by default");
         }
 
         private static Task BadSettingAsync(CancellationToken token)
