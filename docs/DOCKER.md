@@ -87,9 +87,9 @@ old one as `security.previousMasterKey` on the Settings page. [SERVER.md](SERVER
 All other settings are on the **Settings** page of the dashboard. Most apply at once. The page says when one needs a
 restart, and can restart the server for you: Compose starts it again, and runs that were in progress go on.
 
-The settings are stored in `waffle.json` in the server's volume. `docker/waffle/waffle.json` holds the ones a new volume
-starts with. You can also give any setting as an environment variable of the `server` service in `compose.yaml`, for
-example `WAFFLE_RUNS_MAX_ACTIVE`. A variable wins over the page, which then cannot change that setting.
+The settings are stored in `waffle.json` in the server's volume. `docker/factory/waffle/waffle.json` holds the ones a new volume
+starts with, among them `retention.telemetryDays`, the days that detailed telemetry is kept. You can also give any
+setting as an environment variable of the `server` service in `compose.yaml`, for example `WAFFLE_RUNS_MAX_ACTIVE`. A variable wins over the page, which then cannot change that setting.
 
 ### Open Waffle to your network
 
@@ -159,7 +159,8 @@ Leave out the third command if you use SQLite.
 
 `docker compose stop` in the folder `docker` stops everything, and `docker/start.sh` starts it again.
 
-To begin again with factory settings, run `docker/reset.sh` or `docker\reset.bat`. It lists the containers and volumes
+To begin again with factory settings, run `docker/factory/reset.sh` or
+`docker\factory\reset.bat`. It lists the containers and volumes
 it will delete and continues only when you type `RESET`. It touches nothing outside this Compose project. The keys in
 `docker/.env` stay.
 
@@ -182,8 +183,18 @@ docker compose --profile postgres down -v
 
 ## Images
 
-`docker/build.sh v0.2.0` builds both images for your computer. With `--push` it builds them for amd64 and arm64 and sends
-them to the registry you are signed in to. Both run without root rights. Neither contains a Docker client, an agent or a
+These scripts are in the root of the repository, each as `.sh` and `.bat`:
+
+| Script | Builds |
+|---|---|
+| `build-server.sh <tag>` | `jchristn77/waffle-server` |
+| `build-dashboard.sh <tag>` | `jchristn77/waffle-dashboard` |
+| `build-all.sh <tag>` | Both |
+
+They build for amd64 and arm64 and publish to Docker Hub with your tag and `latest`. With `--local` before the tag they
+build for your computer only and publish nothing. `BUILDER` and `PLATFORMS` choose another builder and other platforms.
+
+Both images run without root rights. Neither contains a Docker client, an agent or a
 sign-in of one.
 
 You can also run the server image alone. It keeps everything in one volume. Its factory settings send traces and logs to
@@ -191,6 +202,7 @@ a collector that does not exist here, so this example turns that off:
 
 ```sh
 docker run -d --name waffle -p 127.0.0.1:8840:8840 -v waffle-data:/app/data \
-  -e WAFFLE_SECURITY_MASTER_KEY="$(openssl rand -hex 32)" -e WAFFLE_METRICS_OTLP_ENDPOINT= \
+  -e WAFFLE_SECURITY_MASTER_KEY="$(openssl rand -hex 32)" \
+  -e WAFFLE_METRICS_OTLP_TRACES=false -e WAFFLE_METRICS_OTLP_LOGS=false \
   jchristn77/waffle-server:v0.2.0
 ```

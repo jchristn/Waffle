@@ -6,7 +6,7 @@ namespace Waffle.Server.Core.Settings
     public class RetentionSettings
     {
         private int _ContentDays = 30;
-        private int _TelemetryDays = 90;
+        private int _TelemetryDays = 365;
         private int _RequestHistoryDays = 30;
         private int _AuditDays = 365;
         private int _JobDays = 30;

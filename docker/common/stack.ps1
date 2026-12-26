@@ -1,4 +1,4 @@
-# Does the work of start.bat, update.bat and reset.bat. Usage: stack.ps1 start [-Postgres] | update | reset
+# Does the work of start.bat, update.bat and factory\reset.bat. Usage: stack.ps1 start [-Postgres] | update | reset
 param([Parameter(Mandatory = $true)][ValidateSet('start', 'update', 'reset')][string]$Action, [switch]$Postgres)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)

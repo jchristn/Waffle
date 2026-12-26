@@ -23,7 +23,7 @@ namespace Test.Shared.Docs
         private static readonly string[] _Foreign = new string[]
         {
             // docker/*.sh, scripts/*.sh and docker compose
-            "--postgres", "--docker", "--no-model", "--push", "--profile",
+            "--postgres", "--docker", "--no-model", "--push", "--local", "--profile",
             // agent programs
             "--standalone", "--auto", "--print", "--dangerously-skip-permissions", "--output-format", "--resume", "--session", "--session-id", "--model",
             "--permission-mode", "--continue", "--yolo", "--skip-trust", "--force", "--scope", "--allow-http",

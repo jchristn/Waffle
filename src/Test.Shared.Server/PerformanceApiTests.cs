@@ -52,7 +52,7 @@ namespace Test.Shared.Server
             suite.Add("Import", "Measurements of an imported report can be read, exported and deleted", ImportAsync);
             suite.Add("Progress", "The measurement has progress of its own, and its results are announced", ProgressAsync);
             suite.Add("Mcp", "An AI client reads statistics and overview with one tool, and starts a measurement within a limit", McpAsync);
-            suite.Add("Retention", "After 90 days the telemetry is gone, and what was measured stays", RetentionAsync);
+            suite.Add("Retention", "After 365 days the telemetry is gone, and what was measured stays", RetentionAsync);
             return suite.Build();
         }
 
@@ -374,13 +374,13 @@ namespace Test.Shared.Server
             Run run = await ExecutorApiTests.WaitAsync(host, (await StartAsync(host, await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false), Profile(), null, ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             using SyslogLogging.LoggingModule logging = new SyslogLogging.LoggingModule();
             logging.Settings.EnableConsole = false;
-            foreach (int days in new int[] { 89, 91 })
+            foreach (int days in new int[] { 364, 366 })
             {
                 RetentionJob job = new RetentionJob(host.Server.Services.Database, host.Server.Services.Content, new RetentionSettings(), logging, () => DateTime.UtcNow.AddDays(days));
                 await job.RunAsync(new JobContext(new Job { Kind = "retention" }), ct).ConfigureAwait(false);
                 // Sessions are over after such a time too.
                 await host.SignInAdminAsync(ct).ConfigureAwait(false);
-                CoreAssert.Equal(days < 90, (await ListAsync<ModelRequest>(host.Admin, run.Id, "requests", ct).ConfigureAwait(false)).Count > 0, "requests after " + days + " days");
+                CoreAssert.Equal(days < 365, (await ListAsync<ModelRequest>(host.Admin, run.Id, "requests", ct).ConfigureAwait(false)).Count > 0, "requests after " + days + " days");
                 CoreAssert.Equal(_Requests, (await ListAsync<PerformanceSample>(host.Admin, run.Id, "performance/samples", ct).ConfigureAwait(false)).Count, "samples");
                 CoreAssert.True((await ListAsync<PerformanceSummary>(host.Admin, run.Id, "performance", ct).ConfigureAwait(false)).Count > 0 && (await OverviewAsync(host.Admin, run.Id, ct).ConfigureAwait(false)).Complete, "statistics and overview");
             }

@@ -25,6 +25,21 @@ namespace Test.Shared.Tui
     public static class TuiTests
     {
         /// <summary>
+        /// Tests of the TUI and the commands keep settings, journals and run profiles out of the user's own folder.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public static async Task OwnConfigFolder(CancellationToken token)
+        {
+            string user = Waffle.Cli.Profiles.ConfigPaths.DefaultDirectory();
+            using (TuiTestHost host = new TuiTestHost())
+                TuiAssert.True(host.Context.Options.Env.ResolveConfigDirectory() != user, "The TUI tests use the folder of the user.");
+            string command = user;
+            await global::Test.Shared.Cli.CliHarness.RunAsync(new[] { "suites" }, e => command = e.ResolveConfigDirectory(), token).ConfigureAwait(false);
+            TuiAssert.True(command != user, "The command tests use the folder of the user.");
+        }
+
+        /// <summary>
         /// A redirected or small terminal cannot run the TUI; an interactive one of the minimum size can.
         /// </summary>
         /// <param name="token">Cancellation token.</param>

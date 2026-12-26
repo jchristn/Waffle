@@ -33,7 +33,7 @@ services:
       OTEL_DOTNET_EXPERIMENTAL_OTLP_RETRY: in_memory
     volumes:
       - server-data:/app/data
-      - ./waffle:/app/factory:ro
+      - ./factory/waffle:/app/factory:ro
     # Models that run on this computer are reached as http://host.docker.internal:<port>.
     extra_hosts: ["host.docker.internal:host-gateway"]
     # A stopping server lets requests finish and saves its runs.
