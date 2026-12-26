@@ -31,6 +31,7 @@ namespace Test.Shared.Server.Support
         private int _Count = 0;
         private int _JudgeCount = 0;
         private int _DelayMs = 0;
+        private int _HoldJudgeFrom = Int32.MaxValue;
         private int _Measured = 0;
         private int _MostMeasured = 0;
         private int _Measuring = 0;
@@ -148,11 +149,22 @@ namespace Test.Shared.Server.Support
         }
 
         /// <summary>
+        /// Give some more verdicts and hold back those after them until <see cref="Release"/>.
+        /// </summary>
+        /// <param name="more">Verdicts that are still given. Not negative.</param>
+        public void HoldJudgeAfter(int more)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(more);
+            Volatile.Write(ref _HoldJudgeFrom, Judged + more + 1);
+        }
+
+        /// <summary>
         /// Send the answers that were held back, and all later ones at once.
         /// </summary>
         public void Release()
         {
             Volatile.Write(ref _HoldFrom, Int32.MaxValue);
+            Volatile.Write(ref _HoldJudgeFrom, Int32.MaxValue);
             _Open.Set();
         }
 
@@ -197,7 +209,11 @@ namespace Test.Shared.Server.Support
                 TokenUsage usage = new TokenUsage { InputTokens = 10, OutputTokens = 5 };
                 if (stub.Model == "judge")
                 {
-                    Interlocked.Increment(ref _JudgeCount);
+                    if (Interlocked.Increment(ref _JudgeCount) >= Volatile.Read(ref _HoldJudgeFrom))
+                    {
+                        _Open.Reset();
+                        _Open.Wait();
+                    }
                     return new StubReply { Content = "The response is clear.\nVERDICT: PASS\nEVIDENCE: clear", Usage = usage };
                 }
                 if (Interlocked.Increment(ref _Count) >= Volatile.Read(ref _HoldFrom)) _Open.Reset();

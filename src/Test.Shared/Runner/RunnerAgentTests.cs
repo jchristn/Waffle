@@ -847,7 +847,14 @@ namespace Test.Shared.Runner
                 foreach (string file in Directory.EnumerateFiles(f.Folder, "*", SearchOption.AllDirectories))
                 {
                     if (file.EndsWith(".lock", StringComparison.Ordinal)) continue;
-                    using (StreamReader reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))) files.Add(Path.GetFileName(file) + "\n" + await reader.ReadToEndAsync(ct).ConfigureAwait(false));
+                    try
+                    {
+                        using (StreamReader reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))) files.Add(Path.GetFileName(file) + "\n" + await reader.ReadToEndAsync(ct).ConfigureAwait(false));
+                    }
+                    catch (FileNotFoundException) when (file.EndsWith(".tmp", StringComparison.Ordinal))
+                    {
+                        // The runner is still at work, and moves a finished file from its temporary name to its own.
+                    }
                 }
                 CoreAssert.True(files.Exists(t => t.StartsWith("spool-", StringComparison.Ordinal)) && files.Exists(t => t.StartsWith("run.json", StringComparison.Ordinal)), "files were read");
                 string escaped = System.Text.Json.JsonSerializer.Serialize(local, StringJsonContext.Default.String).Trim('"');

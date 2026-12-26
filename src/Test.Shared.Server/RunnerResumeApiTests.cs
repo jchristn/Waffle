@@ -276,11 +276,11 @@ namespace Test.Shared.Server
 
             // The run starts over, and what model and judge used before leaves less for the second part.
             long limit = whole.TotalRequests + 2;
-            model.DelayMs = 60;
+            model.HoldJudgeAfter(2);
             Run run = await BeginAsync(new { maxRequests = limit }).ConfigureAwait(false);
             await UntilAsync(host, run.Id, r => r.State == RunStateEnum.Running && r.JudgeRequests >= 2, "some verdicts", ct).ConfigureAwait(false);
             run = await ActAsync(host, run.Id, "cancel", RunStateEnum.Cancelled, ct).ConfigureAwait(false);
-            model.DelayMs = 0;
+            model.Release();
             Run first = run;
             await machine.ForgetAsync().ConfigureAwait(false);
             await machine.ConnectAsync(ct).ConfigureAwait(false);
