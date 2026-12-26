@@ -95,6 +95,7 @@ describe('reasons why nothing can run', () => {
   it('are part of the message', () => {
     expect(errorText(new ApiError(409, 'noExecutor', '', { reason: 'labels' }))).toBe('Nothing can run this right now. No runner has the labels you asked for.');
     expect(errorText(new ApiError(409, 'noExecutor', ''))).toBe('Nothing can run this right now.');
+    expect(errorText(new ApiError(409, 'noExecutor', '', { reason: 'harnessNotAllowed', remedy: 'waffle runner allow harness codex' }))).toMatch(/To allow it, run this on the computer of the runner: \u2066waffle runner allow harness codex\u2069$/);
     expect(reasonText('brandNew')).toBe('Brand New');
   });
 });

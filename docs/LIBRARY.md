@@ -936,7 +936,10 @@ namespace Example
 
 ## Exceptions
 
-Every exception Waffle throws derives from `WaffleException`.
+Every exception about a run, a suite, a subject or a file derives from `WaffleException`. Mistakes in the calling code give the
+usual types of .NET instead: `ArgumentNullException` for a missing argument, such as `RunAsync(null)`, `ArgumentException` or
+`ArgumentOutOfRangeException` for a value that a method or property refuses, `ObjectDisposedException` after `Dispose`, and
+`OperationCanceledException` from operations that were cancelled and have no partial result.
 
 | Exception | Thrown when |
 |---|---|

@@ -56,7 +56,7 @@ namespace Waffle.Reporting
             if (voted.Count > 0) Row(sb, "Judge votes", voted.Count.ToString(CultureInfo.InvariantCulture) + " checks judged more than once, mean agreement " + F2(voted.Average(c => c.VoteAgreement!.Value)));
             Row(sb, "Suites", String.Join(", ", report.Suites.Select(s => s.Id + " v" + s.Version + " (" + Short(s.Sha256, 8) + ")")));
             Row(sb, "Configuration hash", report.ConfigurationHash);
-            Row(sb, "Machine", report.Provenance.Machine + ", " + report.Provenance.Os + ", " + report.Provenance.Cpu + ", " + report.Provenance.Runtime);
+            Row(sb, "Machine", (report.Provenance.Machine.Length > 0 ? report.Provenance.Machine + ", " : "") + report.Provenance.Os + ", " + report.Provenance.Cpu + ", " + report.Provenance.Runtime);
             if (report.Provenance.CommandLine != null) Row(sb, "Command line", "`" + report.Provenance.CommandLine.Replace("`", "'") + "`");
             sb.Append('\n');
             foreach (string note in report.Subject.Notes) sb.Append("> ").Append(Text(note)).Append('\n');

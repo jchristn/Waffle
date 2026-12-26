@@ -49,6 +49,7 @@ namespace Test.Shared.Server
             suite.Add("Failing", "An endpoint that fails the measurement leaves the scores and a reason without its text, and can be continued", FailingAsync);
             suite.Add("Content", "Who may not read content sees no error text, and a run without content stores none", ContentAsync);
             suite.Add("Harness", "The step of a harness is left out with a warning", HarnessAsync);
+            suite.Add("RunnerProgress", "A runner reports the progress of its measurements", RunnerProgressAsync);
             suite.Add("Import", "Measurements of an imported report can be read, exported and deleted", ImportAsync);
             suite.Add("Progress", "The measurement has progress of its own, and its results are announced", ProgressAsync);
             suite.Add("Mcp", "An AI client reads statistics and overview with one tool, and starts a measurement within a limit", McpAsync);
@@ -171,6 +172,14 @@ namespace Test.Shared.Server
             CoreAssert.True(skipped.Requests == 0 && skipped.SkipReason!.Contains("4 are allowed", StringComparison.Ordinal), "above the server's limit for a host: " + skipped.SkipReason);
             RunPlanResponse only = await Plan(new { subjectId = subject, selection, steps = new string[] { "performance" } }).ConfigureAwait(false);
             CoreAssert.True(only.Trials == 0 && only.Cases == 0 && only.EstimatedRequests == 0 && only.Performance != null && !only.Messages.Any(m => m.Code == "noJudge"), "only the measurement: " + only.Cases + " " + String.Join(";", only.Warnings));
+            CoreAssert.True(!only.Messages.Any(m => m.Code == ReportMessageCodes.NothingEnabled), "no cases are wanted: " + String.Join(";", only.Warnings));
+            RunMessage reason = with.Messages.Single(m => m.Text == skipped.SkipReason);
+            CoreAssert.True(reason.Code == ReportMessageCodes.WorkloadAboveConcurrency && reason.Parameters["needed"] == "8" && reason.Parameters["limit"] == "4", "code of the reason: " + reason.Code);
+            foreach (long limit in new long[] { without.EstimatedRequests - 1, without.EstimatedRequests * 10 })
+            {
+                RunPlanResponse tight = await Plan(new { subjectId = subject, selection, settings = new { maxRequests = limit } }).ConfigureAwait(false);
+                CoreAssert.True(tight.Messages.Any(m => m.Code == ReportMessageCodes.BudgetTight && tight.Warnings.Contains(m.Text)) == limit < without.EstimatedRequests, "limit of " + limit + ": " + String.Join(";", tight.Warnings));
+            }
         }
 
         private static async Task SettingsAsync(ServerHost host, CancellationToken ct)
@@ -265,6 +274,8 @@ namespace Test.Shared.Server
             CoreAssert.True(run.IncompleteReason!.Contains("3 failed iterations", StringComparison.Ordinal) && !ServerJson.Serialize(run).Contains("secret prompt", StringComparison.Ordinal), "the reason does not quote the endpoint: " + run.IncompleteReason);
             RunPerformance overview = await OverviewAsync(host.Admin, run.Id, ct).ConfigureAwait(false);
             CoreAssert.True(overview.Measured && !overview.Complete && overview.Workloads.Single().Failures["httpStatus"] == 3 && overview.IncompleteReasons.Any(r => r.Contains("secret prompt", StringComparison.Ordinal)), "somebody who may read content sees the error: " + ServerJson.Serialize(overview));
+            RunPerformanceWorkload stopped = overview.Workloads.Single();
+            foreach (string sentence in overview.IncompleteReasons.Append(stopped.IncompleteReason!)) CoreAssert.True(overview.Messages.Any(m => m.Text == sentence && ReportMessageCodes.All.Contains(m.Code)), "a code for: " + sentence);
             List<PerformanceSample> samples = await ListAsync<PerformanceSample>(host.Admin, run.Id, "performance/samples?status=failed", ct).ConfigureAwait(false);
             CoreAssert.True(samples.Count == 3 && samples.All(s => s.Error != null && s.Missing["firstOutputMs"] == "noResponse"), "failed samples");
             model.ProbesBroken = false;

@@ -119,7 +119,7 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Str("--journal", "<file>", "Journal for 'waffle resume'. The file is kept after the run.", "a file in the configuration folder, deleted when the run is complete"),
                 OptionDefinition.Flag("--no-journal", "Keep no journal; an interrupted run cannot be resumed."),
                 OptionDefinition.Str("--transcripts", "<mode>", "Transcript retention.", "failed", new List<string> { "none", "failed", "all" }),
-                OptionDefinition.Flag("--redact-endpoint", "Hide the subject and judge endpoint hosts in reports, including the recorded command line."),
+                OptionDefinition.Flag("--redact-endpoint", "Hide the subject and judge endpoint hosts in reports, including the recorded command line, and leave out the name of this computer."),
                 OptionDefinition.Str("--fail-under", "<dim=score,...>", "Exit 1 when a listed dimension (or sub-dimension, or overall) scores below its threshold.", "", null, true),
                 OptionDefinition.Flag("--dry-run", "Print the case count, request estimate and token estimate, then exit."),
                 OptionDefinition.Flag("--yes", "Skip the harness confirmation prompt (required when not interactive)."),

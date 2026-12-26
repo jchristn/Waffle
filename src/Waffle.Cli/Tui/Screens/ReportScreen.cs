@@ -190,7 +190,7 @@ namespace Waffle.Cli.Tui.Screens
             list.Set("Auth", _Report.Subject.Auth == null ? "" : _Report.Subject.Auth.Mode + " " + (_Report.Subject.Auth.Source ?? ""));
             list.Set("Judge", _Report.Judge == null ? "none" : _Report.Judge.Model);
             list.AddSection("Machine");
-            list.Set("Machine", _Report.Provenance.Machine);
+            if (_Report.Provenance.Machine.Length > 0) list.Set("Machine", _Report.Provenance.Machine);
             list.Set("OS", _Report.Provenance.Os);
             list.Set("CPU", _Report.Provenance.Cpu);
             list.Set("Runtime", _Report.Provenance.Runtime);

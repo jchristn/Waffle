@@ -1,9 +1,10 @@
 import Badge from '../../components/Badge.tsx';
 import { Notice } from '../../components/States.tsx';
 import Tile from '../../components/Tile.tsx';
-import type { RunPerformance, RunPerformanceWorkload } from '../../api/types.ts';
+import type { RunMessage, RunPerformance, RunPerformanceWorkload } from '../../api/types.ts';
 import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatRate } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
+import { sentenceText } from '../../utils/messages.ts';
 
 const seconds = (value: number | null): string => formatDuration(value === null ? null : value * 1000);
 const tokens = (value: number | null): string => (value === null ? '-' : formatNumber(value));
@@ -13,8 +14,8 @@ export function PerformanceNotices({ found }: { found: RunPerformance }) {
   const { t } = useText();
   return (
     <>
-      {!found.complete && <Notice tone="warning"><strong>{t('performance.incomplete')}</strong>{found.incompleteReasons.map((r) => <span key={r} className="wrap-anywhere" dir="auto"> {r}</span>)}</Notice>}
-      {found.warnings.map((w) => <Notice key={w} tone="warning"><span className="wrap-anywhere" dir="auto">{w}</span></Notice>)}
+      {!found.complete && <Notice tone="warning"><strong>{t('performance.incomplete')}</strong>{found.incompleteReasons.map((r) => <span key={r} className="wrap-anywhere" dir="auto"> {sentenceText(r, found.messages)}</span>)}</Notice>}
+      {found.warnings.map((w) => <Notice key={w} tone="warning"><span className="wrap-anywhere" dir="auto">{sentenceText(w, found.messages)}</span></Notice>)}
     </>
   );
 }
@@ -34,7 +35,7 @@ export default function PerformanceOverview({ found }: { found: RunPerformance }
           <Tile label={label('field', 'stallTimeoutSeconds')} value={seconds(found.stallTimeoutSeconds)} />
           <Tile label={label('field', 'timeoutSamples')} value={formatNumber(found.timeoutSamples)} />
         </div>
-        {found.timeoutReason && <p className="muted small wrap-anywhere" dir="auto">{found.timeoutReason}</p>}
+        {found.timeoutReason && <p className="muted small wrap-anywhere" dir="auto">{sentenceText(found.timeoutReason, found.messages)}</p>}
       </section>
       {(found.contextComparison !== null || cached) && (
         <div className="tiles">
@@ -54,12 +55,12 @@ export default function PerformanceOverview({ found }: { found: RunPerformance }
           <Tile label={label('field', 'durationMs')} value={formatDuration(found.durationMs)} />
         </div>
       </section>
-      {found.workloads.length > 0 && <Workloads list={found.workloads} />}
+      {found.workloads.length > 0 && <Workloads list={found.workloads} messages={found.messages} />}
     </>
   );
 }
 
-function Workloads({ list }: { list: readonly RunPerformanceWorkload[] }) {
+function Workloads({ list, messages }: { list: readonly RunPerformanceWorkload[]; messages: readonly RunMessage[] }) {
   const { t, label } = useText();
   return (
     <section className="table-card">
@@ -67,14 +68,14 @@ function Workloads({ list }: { list: readonly RunPerformanceWorkload[] }) {
       <div className="table-scroll" tabIndex={0} role="region" aria-label={t('performance.workloads')}>
         <table className="data">
           <thead><tr><th>{label('field', 'probe')}</th><th className="end">{label('field', 'targetInputTokens')}</th><th className="end">{label('field', 'concurrency')}</th><th className="end">{label('field', 'succeeded')}</th><th className="end">{label('field', 'requestsPerSecond')}</th><th className="end">{label('field', 'outputTokensPerSecond')}</th><th>{label('field', 'status')}</th></tr></thead>
-          <tbody>{list.map((w, i) => <Workload key={`${i} ${w.name}`} w={w} />)}</tbody>
+          <tbody>{list.map((w, i) => <Workload key={`${i} ${w.name}`} w={w} messages={messages} />)}</tbody>
         </table>
       </div>
     </section>
   );
 }
 
-function Workload({ w }: { w: RunPerformanceWorkload }) {
+function Workload({ w, messages }: { w: RunPerformanceWorkload; messages: readonly RunMessage[] }) {
   const { label } = useText();
   const failures = Object.entries(w.failures);
   const reason = w.skipReason ?? w.incompleteReason;
@@ -88,7 +89,7 @@ function Workload({ w }: { w: RunPerformanceWorkload }) {
       <td className="end num">{w.outputTokensPerSecond === null ? '-' : formatRate(w.outputTokensPerSecond)}</td>
       <td>
         <Badge status={w.skipReason !== null ? 'skipped' : w.complete ? 'completed' : 'incomplete'} />
-        {reason && <span className="muted small wrap-anywhere" dir="auto"> {reason}</span>}
+        {reason && <span className="muted small wrap-anywhere" dir="auto"> {sentenceText(reason, messages)}</span>}
         {failures.map(([kind, count]) => <div key={kind} className="muted small">{label('errorClass', kind)}: {formatNumber(count)}</div>)}
       </td>
     </tr>

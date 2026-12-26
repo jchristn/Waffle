@@ -127,6 +127,26 @@ namespace Test.Shared.Server.Support
         }
 
         /// <summary>
+        /// Wait until the runner ends by itself, and return why.
+        /// </summary>
+        /// <returns>Code of the exception, or null when it ended without one.</returns>
+        public async Task<string?> EndedAsync()
+        {
+            string? code = null;
+            try
+            {
+                await _Agent.WaitAsync(TimeSpan.FromSeconds(60)).ConfigureAwait(false);
+            }
+            catch (RunnerProtocolException e)
+            {
+                code = e.Code;
+            }
+            _Stop?.Dispose();
+            _Stop = null;
+            return code;
+        }
+
+        /// <summary>
         /// Wait until the server shows a state.
         /// </summary>
         /// <param name="state">State.</param>

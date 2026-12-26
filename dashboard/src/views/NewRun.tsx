@@ -9,7 +9,7 @@ import Badge from '../components/Badge.tsx';
 import { Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
 import { toApiError, type ApiError } from '../api/errors.ts';
-import type { RunPlanPerformance, RunPlanResponse, RunRequest } from '../api/types.ts';
+import type { RunMessage, RunPlanPerformance, RunPlanResponse, RunRequest } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
 import { formatCompact, formatCurrency, formatNumber } from '../i18n/formatters.ts';
@@ -145,16 +145,16 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
           <div className="table-title"><h2>{t('nav.quality')}</h2></div>
           <div className="table-scroll" tabIndex={0} role="region" aria-label={t('nav.quality')}><table className="data"><thead><tr><th>{label('field', 'dimension')}</th><th className="end">{label('field', 'cases')}</th><th className="end">{label('field', 'trials')}</th></tr></thead><tbody>{plan.dimensions.map((d) => <tr key={d.dimension}><td>{label('dimension', d.dimension)}</td><td className="end num">{formatNumber(d.applicableCases)}{d.cases > d.applicableCases && <span className="muted"> / {formatNumber(d.cases)}</span>}</td><td className="end num">{formatNumber(d.trials)}</td></tr>)}</tbody></table></div>
         </section>
-        <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : reasonText(e.reason ?? '')}</span></li>)}</ul></section>
+        <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : reasonText(e.reason ?? '')}</span>{!e.eligible && e.remedy && <span className="small">{t('newRun.runnerRemedy')} <code className="ltr wrap-anywhere">{e.remedy}</code></span>}</li>)}</ul></section>
       </div>
-      {plan.performance && <Measurements plan={plan.performance} />}
+      {plan.performance && <Measurements plan={plan.performance} messages={plan.messages} />}
       <ResolvedTable settings={plan.settings} title={t('newRun.resolved')} />
     </>
   );
 }
 
 /** What the performance step would send. It is apart from the numbers of the cases, as in the results. */
-function Measurements({ plan }: { plan: RunPlanPerformance }) {
+function Measurements({ plan, messages }: { plan: RunPlanPerformance; messages: readonly RunMessage[] }) {
   const { t, label } = useText();
   return (
     <section className="table-card">
@@ -168,7 +168,7 @@ function Measurements({ plan }: { plan: RunPlanPerformance }) {
       <div className="table-scroll" tabIndex={0} role="region" aria-label={t('newRun.measurements')}>
         <table className="data">
           <thead><tr><th>{label('field', 'probe')}</th><th className="end">{label('field', 'targetInputTokens')}</th><th className="end">{label('field', 'concurrency')}</th><th className="end">{label('field', 'requests')}</th><th>{label('field', 'status')}</th></tr></thead>
-          <tbody>{plan.workloads.map((w, i) => <tr key={`${i} ${w.name}`}><td>{label('probe', w.probe)}</td><td className="end num">{formatNumber(w.targetInputTokens)}</td><td className="end num">{formatNumber(w.concurrency)}</td><td className="end num">{formatNumber(w.requests)}</td><td><Badge status={w.skipReason === null ? 'ready' : 'skipped'} />{w.skipReason && <span className="muted small wrap-anywhere" dir="auto"> {w.skipReason}</span>}</td></tr>)}</tbody>
+          <tbody>{plan.workloads.map((w, i) => <tr key={`${i} ${w.name}`}><td>{label('probe', w.probe)}</td><td className="end num">{formatNumber(w.targetInputTokens)}</td><td className="end num">{formatNumber(w.concurrency)}</td><td className="end num">{formatNumber(w.requests)}</td><td><Badge status={w.skipReason === null ? 'ready' : 'skipped'} />{w.skipReason && <span className="muted small wrap-anywhere" dir="auto"> {sentenceText(w.skipReason, messages)}</span>}</td></tr>)}</tbody>
         </table>
       </div>
     </section>

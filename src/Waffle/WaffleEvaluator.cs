@@ -1289,6 +1289,8 @@ namespace Waffle
             EvaluationReport report = BuildHead(request, config, subject, loaded, cases, seed, started, runId, gateway.ServedModel);
 
             report.Provenance = EnvironmentCapture.Capture();
+            // Who hides the endpoint wants to share the report, and the name of a computer says who made it.
+            if (request.RedactEndpoint) report.Provenance.Machine = "";
             report.Provenance.CommandLine = request.CommandLine;
             foreach (string dir in request.SuiteDirectories) report.Provenance.SuiteDirectories.Add(dir + " @ " + GitInfo.Capture(dir).ToString());
 

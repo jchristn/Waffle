@@ -270,6 +270,10 @@ namespace Test.Shared.Telemetry
             CoreAssert.True(report.Performance != null && report.Packs != null && host.Length > 0, "steps: " + String.Join("; ", report.Warnings));
             string json = JsonReportWriter.Serialize(report);
             foreach (string secret in RecordedRuns.Canaries.Append(host)) CoreAssert.True(!json.Contains(secret, StringComparison.Ordinal), secret + " is in the report");
+            string machine = MarkdownReportWriter.Render(report).Split('\n').Single(l => l.StartsWith("| Machine |", StringComparison.Ordinal));
+            CoreAssert.True(report.Provenance.Machine == "" && report.Provenance.Os.Length > 0 && machine.StartsWith("| Machine | " + report.Provenance.Os.Substring(0, 5), StringComparison.Ordinal), "the name of the computer: " + machine);
+            EvaluationReport open = await RunFixture.RunAsync(RunFixture.Request(new RecordingSubject()), token).ConfigureAwait(false);
+            CoreAssert.Equal(Environment.MachineName, open.Provenance.Machine, "without the option it is there");
         }
 
         // The cases of the fixture send one request each; the steps come after them.

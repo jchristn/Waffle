@@ -6,7 +6,7 @@ namespace Waffle.Cli.Console
     using Waffle.Performance;
 
     /// <summary>
-    /// Prints a line when a workload starts to report and for each failed attempt. Thread safe.
+    /// Prints a line when a workload starts, for each finished iteration with its seconds, and for each failed attempt. Thread safe.
     /// </summary>
     public class PerformanceProgressPrinter : IProgress<PerformanceProgress>
     {

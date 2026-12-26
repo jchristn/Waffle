@@ -2052,6 +2052,7 @@ What the performance step of a run found out besides its statistics and samples.
 | `complete` | boolean | no | Whether everything planned was measured. |
 | `incompleteReasons` | string[] | no | Why it is not complete, in English. |
 | `warnings` | string[] | no | What to know when reading the numbers, in English. |
+| `messages` | RunMessage[] | no | Codes and values of the sentences in incompleteReasons, warnings, timeoutReason and the reasons of the workloads, found by their text. |
 | `startedUtc` | time | yes | When the step started, or null. |
 | `durationMs` | number | no | Milliseconds the step took. |
 | `requests` | integer | no | Requests of the step, warm-up and retries included. They are not part of the usage of the run. |

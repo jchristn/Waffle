@@ -217,7 +217,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--results-dir <dir>` | none | Write both reports as `<yyyyMMdd-HHmmss UTC>-<model slug>[-<label>].json` and `.md`. When given without `--output`, nothing is written to stdout. |
 | `--label <text>` | none | Added to file names and the report. |
 | `--transcripts none\|failed\|all` | `failed` | Transcript retention. `replay` needs `all`. |
-| `--redact-endpoint` | off | Replace the host of the subject and judge endpoints with `***` everywhere in the reports, including the recorded command line. |
+| `--redact-endpoint` | off | Replace the host of the subject and judge endpoints with `***` everywhere in the reports, including the recorded command line, and leave out the name of this computer. |
 | `--fail-under <id=score,...>` | none | Exit 1 when a listed dimension, sub-dimension or `overall` scores below its threshold (0 to 1). An id that was not evaluated counts as missed. Repeatable. |
 | `--suite-dir <dir>` | none | Extra suites, repeatable (holdout cases). |
 | `--dry-run` | off | Print the case count, the case target and the dimension with the fewest cases, context limit, request estimate, token estimate and cost estimate to stdout, plus a warning for any dimension whose templates cannot reach the target, then exit 0. Sends no requests to the model (for a harness subject the harness is run once with `--version` to record its version; no episode starts). |

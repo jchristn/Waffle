@@ -326,7 +326,7 @@ export interface Pack {
   version: string | null;
   /** Toolchain or language from the pack. */
   language: string | null;
-  /** SHA-256 over all files. Runners approve packs by this hash. */
+  /** Content hash of the pack, 64 hexadecimal digits: the one that `waffle pack validate` shows after `sha256:`. Runners approve packs by it. */
   hash: string;
   /** Files. */
   fileCount: number;
@@ -1840,7 +1840,7 @@ export interface SubjectTestResponse {
   succeeded: boolean;
   /** What happened. */
   message: string;
-  /** Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, or a code of the runner protocol when a runner tested it. */
+  /** Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, `emptyReply`, or a code of the runner protocol when a runner tested it. */
   errorCode: string | null;
   /** Model that answered. */
   servedModel: string | null;
@@ -2162,6 +2162,8 @@ export interface RunExecutorOption {
   eligible: boolean;
   /** Why not. */
   reason: string | null;
+  /** Command that allows the work, to run on the computer of the runner, or null when no command does. */
+  remedy: string | null;
 }
 
 /** A sentence with its code, so that it can be shown in another language. */
@@ -2260,6 +2262,8 @@ export interface RunPerformance {
   incompleteReasons: string[];
   /** What to know when reading the numbers, in English. */
   warnings: string[];
+  /** Codes and values of the sentences in incompleteReasons, warnings, timeoutReason and the reasons of the workloads, found by their text. */
+  messages: RunMessage[];
   /** When the step started, or null. */
   startedUtc: string | null;
   /** Milliseconds the step took. */
@@ -2498,7 +2502,7 @@ export interface ExportRequest {
 
 /** Runner to enroll. */
 export interface RunnerEnrollmentRequest {
-  /** Runner name. Required. At most 128 characters. */
+  /** Runner name. Required. At most 128 characters. It wins over a name that the runner sends when it enrolls. */
   name?: string | null;
   /** Labels, at most 32. */
   labels?: string[] | null;

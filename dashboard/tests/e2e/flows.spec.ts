@@ -124,6 +124,18 @@ test('a run is planned, reviewed, started, paused, resumed and cancelled', async
   expect(problems).toEqual([]);
 });
 
+test('a plan shows the command that lets a runner take the run', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs/new');
+  const choices = await field(page, 'subjectId').locator('option').allInnerTexts();
+  await field(page, 'subjectId').selectOption({ label: choices.find((c) => /coding agent/i.test(c))! });
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  const refused = page.locator('#main li', { hasText: 'laptop' });
+  await expect(refused).toContainText('To allow it, run this on the computer of the runner:');
+  await expect(refused.locator('code')).toHaveText('waffle runner allow harness codex');
+  expect(await accessibility(page)).toEqual([]);
+});
+
 test('performance is planned beside the cases or alone, and the request names the steps', async ({ page }) => {
   await signIn(page);
   await go(page, '/runs/new');
@@ -135,7 +147,7 @@ test('performance is planned beside the cases or alone, and the request names th
   await field(page, 'concurrencyLevels').fill('1, 64');
   await page.getByRole('button', { name: 'Review plan' }).click();
   const measurements = page.locator('section', { has: page.getByRole('heading', { name: 'Performance measurements' }) });
-  await expect(measurements).toContainText('needs 64 simultaneous requests, and 16 are allowed');
+  await expect(measurements).toContainText('Requests needed at the same time: 64. Allowed: 16.');
   await expect(page.getByRole('region', { name: 'Quality' })).toContainText('Tool use');
   expect(await accessibility(page)).toEqual([]);
 

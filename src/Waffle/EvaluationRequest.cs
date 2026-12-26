@@ -297,7 +297,8 @@ namespace Waffle
         }
 
         /// <summary>
-        /// Replace the endpoint host with *** in the report.
+        /// Replace the endpoint host with *** in the report, and leave out the name of the computer.
+        /// Any value is valid. Default false.
         /// </summary>
         public bool RedactEndpoint { get; set; } = false;
 

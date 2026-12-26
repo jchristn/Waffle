@@ -16,7 +16,10 @@ export function reasonText(reason: string): string {
 
 /** The server sends a stable code. Text comes from the catalog, and the server's English only when the code is new. */
 export function errorText(error: ApiError): string {
-  if (error.code === 'noExecutor' && typeof error.parameters.reason === 'string') return `${i18next.t('error.noExecutor')} ${reasonText(error.parameters.reason)}`;
+  if (error.code === 'noExecutor' && typeof error.parameters.reason === 'string') {
+    const remedy = typeof error.parameters.remedy === 'string' ? ` ${i18next.t('newRun.runnerRemedy')} \u2066${error.parameters.remedy}\u2069` : '';
+    return `${i18next.t('error.noExecutor')} ${reasonText(error.parameters.reason)}${remedy}`;
+  }
   return translated(error.code, error.parameters) ?? (error.message || i18next.t('error.unexpected'));
 }
 

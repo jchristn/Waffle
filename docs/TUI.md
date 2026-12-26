@@ -26,7 +26,7 @@ bottom shows the keys that work right now.
 ┌─────── Waffle ───────┐┌──────────── Filter ────────────┐┌──────────────── Case preview ────────────────┐
 │ Dashboard            ││type to filter templates        ││> Seed    1234                                │
 │                      │├────────── Templates ───────────┤│  Variant 0                                   │
-│ EVALUATE             ││▾ All dimensions (80 templates) ││  [ Generate ] [ Reset ]                      │
+│ EVALUATE             ││▾ All dimensions (120 templates)││  [ Generate ] [ Reset ]                      │
 │   New evaluation     ││  ▾ reasoning (6)               │├──────────────────────────────────────────────┤
 │   Runs             2 ││      reasoning.arithmetic.mul  ││Reference passes its checks                   │
 │   Models             ││      reasoning.constraints.sc  │├────────────────── Details ───────────────────┤
@@ -55,7 +55,7 @@ pane with focus has a heavy frame.
 | Results | Leaderboard | `g l` | Models ranked by dimension |
 | Results | Compare | `g c` | Two reports side by side |
 | Results | Trends | `g t` | One model over time |
-| Catalog | Dimensions | `g i` | The 20 behavioral dimensions |
+| Catalog | Dimensions | `g i` | The 21 behavioral dimensions |
 | Catalog | Templates | `g p` | Templates and a preview of the cases they generate |
 | System | Settings | `g s` | Preferences |
 | System | About | | Version, folders and a key summary |

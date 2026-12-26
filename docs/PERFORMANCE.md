@@ -242,10 +242,14 @@ string json = PerformanceJson.Serialize(result);
 
 - `Plan` sends nothing. Both methods throw `WaffleConfigurationException` for an invalid request.
 - `RunAsync` does not throw when it is canceled, times out or reaches a limit. It returns what it has with
-  `Complete` false and the reasons in `IncompleteReasons`.
+  `Complete` false and the reasons in `IncompleteReasons`. `Messages` has a code and values for each reason, also for those of
+  the workloads. [Codes of sentences](REPORT_FORMAT.md#codes-of-sentences) lists them.
+- When the endpoint cannot be reached at all, because the connection is refused or the host is unknown, measuring stops after
+  `StopAfterUnreachable` attempts in a row (default 3, 0 for never). Once something has answered, it takes at least two whole
+  rounds of retries. A slow endpoint and other errors do not count.
 - It does not dispose the subject or the limiter.
 - `TokenBudget` shares one budget with other runs, see [Budgets](LIBRARY.md#budgets).
-- Progress is reported once for each attempt, from several threads when there are several clients.
+- Progress is reported when a workload starts, with `Sample` null, and once for each attempt, from several threads when there are several clients.
 - A subject reports times through `SubjectResponse.Exchange`. For one that does not, only the total time is measured.
 - A subject that knows its context size can implement `IContextWindowSource`.
 - `SecretValues` are removed from error messages. `RedactEndpoint` hides the host. The user info and query of an endpoint

@@ -56,7 +56,7 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 | `warnings` | Run-level warnings, for example a model without tool calling (its tool cases are not applicable), judge failures, or a run in which no case was applicable. |
 | `messages` | Codes and values of the sentences in `strengths`, `weaknesses`, `warnings` and `incompleteReason`, or null. See [Codes of sentences](#codes-of-sentences). New in 1.1. |
 | `usage` | `inputTokens`, `outputTokens`, `requests`, `retries`, `judgeRequests`, `estimatedCostUsd`, `tokensEstimated`. |
-| `provenance` | `machine`, `os`, `cpu`, `runtime`, `commandLine` (secrets replaced by `***`), `suiteDirectories`. |
+| `provenance` | `machine` (the name of the computer, empty with `--redact-endpoint`), `os`, `cpu`, `runtime`, `commandLine` (secrets replaced by `***`), `suiteDirectories`. |
 | `cases` | One entry per case (below). |
 | `transcripts` | Retained transcripts by reference (`caseId`, `trial`, `transcript`). |
 
@@ -185,7 +185,8 @@ Table cells escape `|`. Generated text contains no em dashes.
 
 Secret values (API keys, header values) are always replaced by `***` everywhere in the report, including transcripts
 and the recorded command line. `--redact-endpoint` also replaces the endpoint host with `***`, keeping the scheme,
-port and path.
+port and path, and leaves out the name of the computer. Telemetry never holds that name. Paths, such as those of suite
+folders, stay and can hold the name of a user, so read a report before you publish it.
 
 ## Reading reports
 
