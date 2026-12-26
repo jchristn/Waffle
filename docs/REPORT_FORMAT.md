@@ -56,7 +56,7 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 | `strengths`, `weaknesses` | Text generated from the counts (see `SCORING.md`). |
 | `warnings` | Run-level warnings, for example a model without tool calling (its tool cases are not applicable), judge failures, or a run in which no case was applicable. |
 | `messages` | Codes and values of the sentences in `strengths`, `weaknesses`, `warnings` and `incompleteReason`, or null. See [Codes of sentences](#codes-of-sentences). New in 1.1. |
-| `usage` | `inputTokens`, `outputTokens`, `requests`, `retries`, `judgeRequests`, `estimatedCostUsd`, `tokensEstimated`. |
+| `usage` | `inputTokens`, `outputTokens`, `requests`, `retries`, `judgeRequests`, `estimatedCostUsd`, `tokensEstimated`. All but `judgeRequests` are about the model. Since 1.1 the judge has `judgeInputTokens`, `judgeOutputTokens`, `judgeCostUsd` and `judgeTokensEstimated` of its own: null tokens mean that no request was measured, and a null cost that the prices of the judge are not known. |
 | `provenance` | `machine` (the name of the computer, empty with `--redact-endpoint`), `os`, `cpu`, `runtime`, `commandLine` (secrets replaced by `***`), `suiteDirectories`. |
 | `cases` | One entry per case (below). |
 | `transcripts` | Retained transcripts by reference (`caseId`, `trial`, `transcript`). |

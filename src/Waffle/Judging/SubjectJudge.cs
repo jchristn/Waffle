@@ -179,8 +179,10 @@ namespace Waffle.Judging
                 m.Exchange = response!.Exchange;
                 m.FinishReason = response.FinishReason;
                 m.ServedModel = response.ServedModel;
-                m.InputTokens = response.Usage?.InputTokens ?? 0;
-                m.OutputTokens = response.Usage?.OutputTokens ?? 0;
+                m.InputTokens = response.Usage?.InputTokens ?? RequestGateway.EstimateTokens(sr);
+                m.OutputTokens = response.Usage?.OutputTokens ?? RequestGateway.EstimateTokens(response.Content);
+                m.TokensEstimated = response.Usage == null;
+                m.CostUsd = RunBudget.Cost(m.InputTokens, m.OutputTokens, _Options.Pricing.InputPerMillionTokens, _Options.Pricing.OutputPerMillionTokens);
                 string raw = response.Content ?? "";
                 if (vote != null) vote.RawReply = raw;
                 string? verdict = ResponseText.ExtractAnswer(raw, "VERDICT");

@@ -1602,6 +1602,34 @@
         },
         "tokensEstimated": {
           "type": "boolean"
+        },
+        "judgeInputTokens": {
+          "description": "Input tokens of the judge, or null when no request to a judge was measured. They are no part of inputTokens.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "judgeOutputTokens": {
+          "description": "Output tokens of the judge, or null when no request to a judge was measured. They are no part of outputTokens.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "judgeCostUsd": {
+          "description": "Cost of the judge in US dollars, or null when it used nothing or its prices are not known. It is no part of estimatedCostUsd.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "judgeTokensEstimated": {
+          "description": "Whether some token counts of the judge were estimated.",
+          "type": "boolean"
         }
       },
       "required": [

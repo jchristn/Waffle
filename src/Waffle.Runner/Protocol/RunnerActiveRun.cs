@@ -21,6 +21,9 @@ namespace Waffle.Runner.Protocol
         private long _Requests = 0;
         private long _Retries = 0;
         private long _JudgeRequests = 0;
+        private long? _JudgeInputTokens = null;
+        private long? _JudgeOutputTokens = null;
+        private decimal? _JudgeCostUsd = null;
         private long _ChecksTotal = 0;
         private long _ChecksPassed = 0;
         private decimal? _EstimatedCostUsd = null;
@@ -248,6 +251,36 @@ namespace Waffle.Runner.Protocol
         {
             get { return _JudgeRequests; }
             set { _JudgeRequests = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of the judge so far, or null when none were measured.
+        /// Default null, clamped to 0 or more.
+        /// </summary>
+        public long? JudgeInputTokens
+        {
+            get { return _JudgeInputTokens; }
+            set { _JudgeInputTokens = value == null ? null : RunnerGuard.Count(value.Value); }
+        }
+
+        /// <summary>
+        /// Output tokens of the judge so far, or null when none were measured.
+        /// Default null, clamped to 0 or more.
+        /// </summary>
+        public long? JudgeOutputTokens
+        {
+            get { return _JudgeOutputTokens; }
+            set { _JudgeOutputTokens = value == null ? null : RunnerGuard.Count(value.Value); }
+        }
+
+        /// <summary>
+        /// Cost of the judge so far in US dollars, or null when it is not known.
+        /// Default null, clamped to 0 or more.
+        /// </summary>
+        public decimal? JudgeCostUsd
+        {
+            get { return _JudgeCostUsd; }
+            set { _JudgeCostUsd = value < 0 ? 0 : value; }
         }
 
         /// <summary>

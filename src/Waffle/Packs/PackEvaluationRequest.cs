@@ -173,6 +173,12 @@ namespace Waffle.Packs
         public ITelemetrySink? TelemetrySink { get; set; }
 
         /// <summary>
+        /// Whether a cancelled evaluation returns the trials that finished, with Complete false, instead of throwing
+        /// OperationCanceledException. What they used is then not lost. Default false.
+        /// </summary>
+        public bool ReturnsPartialResult { get; set; } = false;
+
+        /// <summary>
         /// Recorder of the run that contains this step, or null when the step is a run of its own.
         /// </summary>
         internal TelemetryRecorder? Recorder { get; set; }

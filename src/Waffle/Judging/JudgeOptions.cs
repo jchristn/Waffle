@@ -20,6 +20,7 @@ namespace Waffle.Judging
         private double? _Kappa = null;
         private int _MaxRetries = DefaultMaxRetries;
         private int _MaxTokens = DefaultMaxTokens;
+        private PricingSettings _Pricing = new PricingSettings();
 
         /// <summary>
         /// Model family override; null detects it from the model name.
@@ -65,6 +66,17 @@ namespace Waffle.Judging
         {
             get { return _MaxTokens; }
             set { _MaxTokens = Guard.Setting(value, 1, Int32.MaxValue); }
+        }
+
+        /// <summary>
+        /// Prices of the judge, for the part of the cost that is its own. Without them that part is unknown. Default without
+        /// prices. Never null.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">Null.</exception>
+        public PricingSettings Pricing
+        {
+            get { return _Pricing; }
+            set { _Pricing = Guard.NotNull(value); }
         }
     }
 }

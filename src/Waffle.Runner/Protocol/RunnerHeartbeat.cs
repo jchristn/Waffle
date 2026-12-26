@@ -12,6 +12,7 @@ namespace Waffle.Runner.Protocol
         private long _Sequence = 1;
         private DateTime _SentUtc = DateTime.UnixEpoch;
         private List<RunnerActiveRun> _ActiveRuns = new List<RunnerActiveRun>();
+        private List<RunnerKeptRun> _KeptRuns = new List<RunnerKeptRun>();
         private double? _RoundTripMs = null;
         private int _Reconnects = 0;
         private int _FreeRuns = 0;
@@ -54,6 +55,16 @@ namespace Waffle.Runner.Protocol
         {
             get { return _ActiveRuns; }
             set { _ActiveRuns = RunnerGuard.Items(value, 1000); }
+        }
+
+        /// <summary>
+        /// Runs that ended before they were complete and can continue here under a new lease, also those whose end is not acknowledged.
+        /// Limits: at most 1000 items.
+        /// </summary>
+        public List<RunnerKeptRun> KeptRuns
+        {
+            get { return _KeptRuns; }
+            set { _KeptRuns = RunnerGuard.Items(value, 1000); }
         }
 
         /// <summary>
@@ -105,6 +116,7 @@ namespace Waffle.Runner.Protocol
             base.Validate();
             RunnerGuard.Required(SentUtc, "sentUtc");
             foreach (RunnerActiveRun item in ActiveRuns) item.Validate();
+            foreach (RunnerKeptRun item in KeptRuns) item.Validate();
         }
     }
 }

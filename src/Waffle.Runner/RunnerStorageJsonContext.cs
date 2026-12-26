@@ -14,6 +14,7 @@ namespace Waffle.Runner
     [JsonSerializable(typeof(RunnerCredential))]
     [JsonSerializable(typeof(RunnerPolicy))]
     [JsonSerializable(typeof(RunnerRunFile))]
+    [JsonSerializable(typeof(RunnerKeptFile))]
     [JsonSerializable(typeof(RunnerStatus))]
     [JsonSerializable(typeof(List<RunnerProcessEntry>))]
     [JsonSerializable(typeof(List<RunnerFinishedLease>))]

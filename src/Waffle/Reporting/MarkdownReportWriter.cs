@@ -99,6 +99,12 @@ namespace Waffle.Reporting
             Row(sb, "Input tokens", report.Usage.InputTokens.ToString(CultureInfo.InvariantCulture) + (report.Usage.TokensEstimated ? " (some estimated)" : ""));
             Row(sb, "Output tokens", report.Usage.OutputTokens.ToString(CultureInfo.InvariantCulture));
             Row(sb, "Judge requests", report.Usage.JudgeRequests.ToString(CultureInfo.InvariantCulture));
+            if (report.Usage.JudgeInputTokens != null || report.Usage.JudgeOutputTokens != null)
+            {
+                Row(sb, "Judge input tokens", (report.Usage.JudgeInputTokens ?? 0).ToString(CultureInfo.InvariantCulture) + (report.Usage.JudgeTokensEstimated ? " (some estimated)" : ""));
+                Row(sb, "Judge output tokens", (report.Usage.JudgeOutputTokens ?? 0).ToString(CultureInfo.InvariantCulture));
+                Row(sb, "Estimated cost of the judge", report.Usage.JudgeCostUsd == null ? "not estimated (no prices given)" : UsdText.Fixed(report.Usage.JudgeCostUsd.Value));
+            }
             Row(sb, "Estimated cost", report.Usage.EstimatedCostUsd == null ? "not estimated (no prices given)" : UsdText.Fixed(report.Usage.EstimatedCostUsd.Value));
             return sb.ToString().Replace("\u2014", "-");
         }

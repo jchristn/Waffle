@@ -8,6 +8,7 @@ namespace Waffle.Journaling
     using System.Threading.Tasks;
     using Waffle.Exceptions;
     using Waffle.Execution;
+    using Waffle.Judging;
     using Waffle.Performance;
     using Waffle.Reporting;
 
@@ -66,10 +67,29 @@ namespace Waffle.Journaling
             });
         }
 
-        internal Task TrialAsync(string caseId, TrialResult result, TrialTranscript? transcript, int judgeRequests)
+        internal Task TrialAsync(string caseId, TrialResult result, TrialTranscript? transcript, JudgeMeter judge)
         {
             ArgumentNullException.ThrowIfNull(result);
-            return AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Trial, CaseId = caseId, Trial = result.Trial, Result = result, Transcript = transcript, JudgeRequests = judgeRequests });
+            return AppendAsync(WithJudge(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Trial, CaseId = caseId, Trial = result.Trial, Result = result, Transcript = transcript }, judge));
+        }
+
+        /// <summary>
+        /// Record what the judge used for a trial that will run again.
+        /// </summary>
+        internal Task JudgedAsync(string caseId, int trial, JudgeMeter judge)
+        {
+            return AppendAsync(WithJudge(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Judging, CaseId = caseId, Trial = trial }, judge));
+        }
+
+        private static RunJournalEntry WithJudge(RunJournalEntry entry, JudgeMeter judge)
+        {
+            ArgumentNullException.ThrowIfNull(judge);
+            entry.JudgeRequests = (int)Math.Min(judge.Requests, Int32.MaxValue);
+            entry.JudgeInputTokens = judge.InputTokens;
+            entry.JudgeOutputTokens = judge.OutputTokens;
+            entry.JudgeCostUsd = judge.CostUsd;
+            entry.JudgeTokensEstimated = judge.Estimated ? true : null;
+            return entry;
         }
 
         internal Task NoteAsync(RunJournalEntryKindEnum kind, string? reason)

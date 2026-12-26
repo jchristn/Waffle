@@ -25,6 +25,7 @@ namespace Waffle.Runner.Protocol
         private List<string> _Commands = new List<string>();
         private List<RunnerPackRef> _Packs = new List<RunnerPackRef>();
         private List<RunnerActiveRun> _ActiveRuns = new List<RunnerActiveRun>();
+        private List<RunnerKeptRun> _KeptRuns = new List<RunnerKeptRun>();
         private int _Reconnects = 0;
         private int _HeartbeatIntervalMs = 15000;
 
@@ -204,6 +205,16 @@ namespace Waffle.Runner.Protocol
         }
 
         /// <summary>
+        /// Runs that ended before they were complete and can continue here under a new lease, also those whose end is not acknowledged.
+        /// Limits: at most 1000 items.
+        /// </summary>
+        public List<RunnerKeptRun> KeptRuns
+        {
+            get { return _KeptRuns; }
+            set { _KeptRuns = RunnerGuard.Items(value, 1000); }
+        }
+
+        /// <summary>
         /// Links made since the runner started, less one.
         /// Limits: 0 or more; a negative value becomes 0.
         /// Default 0.
@@ -238,6 +249,7 @@ namespace Waffle.Runner.Protocol
             RunnerGuard.Required(SentUtc, "sentUtc");
             foreach (RunnerPackRef item in Packs) item.Validate();
             foreach (RunnerActiveRun item in ActiveRuns) item.Validate();
+            foreach (RunnerKeptRun item in KeptRuns) item.Validate();
         }
     }
 }

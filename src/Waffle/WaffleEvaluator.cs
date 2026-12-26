@@ -173,7 +173,7 @@ namespace Waffle
             MessageLog warnings = new MessageLog();
             warnings.Take(config.Warnings);
             warnings.Take(generation.Warnings);
-            RunState state = new RunState(cases, notApplicable, c => config.For(c.TemplateId).Trials);
+            RunState state = new RunState(cases, notApplicable, c => config.For(c.TemplateId).Trials) { Judge = history?.Judge ?? new JudgeMeter() };
             JournalRecorder recorder = new JournalRecorder(journal, request.SecretValues, w => { lock (warnings) MessageLog.Add(warnings, w); });
             // Judge requests from before an interruption, on top of what the judge objects counted.
             long judgeRequestsBefore = history == null ? 0 : Math.Max(0, history.JudgeRequests - config.Judges.Sum(j => j.Requests));
@@ -257,6 +257,8 @@ namespace Waffle
             EvaluationReport report = await recorded.PhaseAsync(TelemetryPhaseEnum.Score,
                 () => Task.FromResult(BuildReport(request, config, subject, loaded, cases, state, seed, started, runId, gateway, warnings)), r => r.Dimensions.Count).ConfigureAwait(false);
             report.Usage.JudgeRequests += judgeRequestsBefore;
+            state.Judge.WriteTo(report.Usage);
+            if (history != null) report.Usage.Requests += history.CutRequests;
             if (history != null && history.RepeatedTrials > 0)
             {
                 report.RepeatedTrials = history.RepeatedTrials;
@@ -965,6 +967,7 @@ namespace Waffle
             settings = settings.WithContext(new RequestContext { RunId = context.RunId, CaseKey = RequestContext.KeyOf(context.RunId, testCase.CaseId), Trial = trial, Labels = request.Labels });
             TrialMeasurement m = new TrialMeasurement { RunId = context.RunId, CaseId = testCase.CaseId, Template = testCase.TemplateId, Dimension = testCase.Dimension, SubDimension = testCase.SubDimension, Trial = trial, Result = result };
             List<AttemptMeasurement> judging = new List<AttemptMeasurement>();
+            JudgeMeter judged = new JudgeMeter();
             List<SemaphoreSlim> held = new List<SemaphoreSlim>();
             bool sent = false;
             string? skipped = null;
@@ -1036,7 +1039,12 @@ namespace Waffle
                         try
                         {
                             JudgePanel panel = context.Throttle.Panel(template);
-                            panel.AttemptEnded = judging.Add;
+                            panel.AttemptEnded = a =>
+                            {
+                                judging.Add(a);
+                                judged.Add(a);
+                                state.Judge.Add(a);
+                            };
                             panel.Origin = settings.Context;
                             panel.Meter = context.Telemetry.Votes;
                             result.Checks = await TrialGrader.GradeWithPanelAsync(testCase, outcome.Transcript, Graders, Checkers, context.Phrases, panel, context.Warnings, token).ConfigureAwait(false);
@@ -1070,7 +1078,9 @@ namespace Waffle
                 context.Telemetry.Trials.Leave();
                 context.Telemetry.Trials.Done(TrialRecorder.End(recorded, result, skipped, template, outcome.Transcript));
                 if (finished)
-                    await context.Recorder.TrialAsync(testCase.CaseId, result, RunState.Retain(result, outcome.Transcript, request.Transcripts) ? outcome.Transcript : null, judging.Count).ConfigureAwait(false);
+                    await context.Recorder.TrialAsync(testCase.CaseId, result, RunState.Retain(result, outcome.Transcript, request.Transcripts) ? outcome.Transcript : null, judged).ConfigureAwait(false);
+                else if (judged.Requests > 0)
+                    await context.Recorder.JudgedAsync(testCase.CaseId, trial, judged).ConfigureAwait(false);
                 state.Complete(testCase, result, sent ? outcome.Transcript : null, request.Transcripts);
                 if (sent) state.Ended();
                 if (sent && Events.TrialMeasured != null)

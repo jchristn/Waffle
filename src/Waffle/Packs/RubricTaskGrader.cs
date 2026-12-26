@@ -67,8 +67,10 @@ namespace Waffle.Packs
                 result.Summary = task.Grader.OutputSchema == null && schema == null ? "needs a judge" : "meets the output schema; needs a judge";
                 return;
             }
+            JudgeMeter used = new JudgeMeter();
             JudgeRequest request = new JudgeRequest
             {
+                AttemptEnded = used.Add,
                 Criterion = PackText.Decode(pack.ReadFile(task.Grader.Rubric ?? "")),
                 Context = TaskPrompt.Build(pack, task),
                 Response = PackOutput.Head(output, _JudgedChars),
@@ -88,6 +90,10 @@ namespace Waffle.Packs
                 result.Outcome = TaskOutcomeEnum.NotGraded;
                 result.Reason = ex.Message;
                 result.Summary = "the judge gave no verdict";
+            }
+            finally
+            {
+                used.WriteTo(result);
             }
         }
 

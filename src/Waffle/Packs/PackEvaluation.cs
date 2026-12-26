@@ -14,6 +14,10 @@ namespace Waffle.Packs
         private long _InputTokens = 0;
         private long _OutputTokens = 0;
         private decimal? _CostUsd = null;
+        private long _JudgeRequests = 0;
+        private long? _JudgeInputTokens = null;
+        private long? _JudgeOutputTokens = null;
+        private decimal? _JudgeCostUsd = null;
         private List<PackResult> _Packs = new List<PackResult>();
 
         /// <summary>
@@ -80,6 +84,55 @@ namespace Waffle.Packs
             get { return _CostUsd; }
             set { _CostUsd = Guard.AtLeastZero(value); }
         }
+
+        /// <summary>
+        /// Requests to the judge, retries included. Default 0. Negative values become 0.
+        /// </summary>
+        public long JudgeRequests
+        {
+            get { return _JudgeRequests; }
+            set { _JudgeRequests = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of the judge, or null when no request to a judge was measured. They are no part of InputTokens.
+        /// Default null. Negative values become 0.
+        /// </summary>
+        public long? JudgeInputTokens
+        {
+            get { return _JudgeInputTokens; }
+            set { _JudgeInputTokens = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of the judge, or null when no request to a judge was measured. They are no part of OutputTokens.
+        /// Default null. Negative values become 0.
+        /// </summary>
+        public long? JudgeOutputTokens
+        {
+            get { return _JudgeOutputTokens; }
+            set { _JudgeOutputTokens = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Cost of the judge in US dollars, or null when it used nothing or its prices are not known. It is no part of
+        /// CostUsd. Default null. Negative values become 0.
+        /// </summary>
+        public decimal? JudgeCostUsd
+        {
+            get { return _JudgeCostUsd; }
+            set { _JudgeCostUsd = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Whether some token counts of the judge were estimated, because it does not report usage. Default false.
+        /// </summary>
+        public bool JudgeTokensEstimated { get; set; } = false;
+
+        /// <summary>
+        /// Whether some token counts of the subject were estimated, because it does not report usage. Default false.
+        /// </summary>
+        public bool TokensEstimated { get; set; } = false;
 
         /// <summary>
         /// Results by pack, in the order given. Never null.

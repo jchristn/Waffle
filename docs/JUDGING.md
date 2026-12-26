@@ -27,7 +27,9 @@ dimensions are scored on their deterministic checks, and the not graded items ar
   replies are retried up to `JudgeOptions.MaxRetries` (default 3) times with exponential backoff starting at 500 ms.
   When no verdict comes back, the check is `NotGraded` with the error as evidence, and the report gets a warning
   ("The judge failed on N of M judged checks ...") so a judge problem is never silent.
-- Every judge request is counted in `usage.judgeRequests`.
+- Every judge request is counted in `usage.judgeRequests`, with its tokens in `usage.judgeInputTokens` and `usage.judgeOutputTokens`. They
+  are estimated when the judge reports none. `usage.judgeCostUsd` needs `JudgeOptions.Pricing`; without it the cost of the judge is
+  unknown, not zero. The other fields of `usage` and the limits of a run are about the model only.
 
 ## Votes
 

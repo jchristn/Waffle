@@ -39,6 +39,11 @@ namespace Waffle.Journaling
         /// The performance step ended. A complete result is not measured again when the run is resumed. An incomplete one is,
         /// unless the limits leave nothing for it, and what it used still counts toward them.
         /// </summary>
-        Performance
+        Performance,
+
+        /// <summary>
+        /// What the judge used for a trial that was cut off while it was graded, so that it still counts.
+        /// </summary>
+        Judging
     }
 }
