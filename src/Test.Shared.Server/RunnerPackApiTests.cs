@@ -93,8 +93,11 @@ namespace Test.Shared.Server
             PackBuilder builder = new PackBuilder();
             foreach (string id in _Tasks) builder.Task(id, "{'type':'command','commands':[" + PackBuilder.Sh("grep -q done value.txt") + "]}");
             string hash = builder.Save(folder);
+            string go = Path.Combine(root, "go");
+            // Once four tasks are through, the others wait until the trouble is over, however slow the computer is.
+            string hold = "while [ ! -e '" + go + "' ] && [ \"$(grep -c ^end '" + log + "')\" -ge 4 ]; do sleep 0.05; done; ";
             // Writes a line when it begins a task and when it is through, so that repeated work can be counted. Task d is never solved.
-            string script = "read x; for t in a b c d; do case \"$x\" in *\"Do $t.\"*) echo begin $t >> '" + log + "'; sleep 0.3; [ $t = d ] || echo done > value.txt; echo end $t >> '" + log + "';; esac; done; echo ready";
+            string script = "read x; for t in a b c d; do case \"$x\" in *\"Do $t.\"*) echo begin $t >> '" + log + "'; " + hold + "sleep 0.3; [ $t = d ] || echo done > value.txt; echo end $t >> '" + log + "';; esac; done; echo ready";
             Func<string, int> lines = start => File.Exists(log) ? File.ReadAllLines(log).Count(l => l.StartsWith(start, StringComparison.Ordinal)) : 0;
             try
             {
@@ -134,6 +137,7 @@ namespace Test.Shared.Server
                     CoreAssert.True(lines("end") < 8, "the runner stopped in the middle");
                     await machine.ConnectAsync(ct).ConfigureAwait(false);
                 }
+                await File.WriteAllTextAsync(go, "", ct).ConfigureAwait(false);
 
                 Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
                 List<TaskResult> tasks = await ListAsync<TaskResult>(host, run, "tasks", ct).ConfigureAwait(false);
