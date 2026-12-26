@@ -122,3 +122,85 @@ test('the menu of a row does not move a wide table, and a covered heading comes 
   await expect(heading).toBeFocused();
   await expect.poll(() => heading.evaluate((x) => { const b = x.getBoundingClientRect(); return [b.left + 3, b.right - 3].every((at) => x.contains(document.elementFromPoint(at, b.top + b.height / 2))); })).toBe(true);
 });
+
+/** Cells whose numbers are partly behind an edge of their box or under the menus: how many there are, and what can still be read in them. Also cells that are hidden for no reason. */
+const cutAtEdges = (page: Page): Promise<{ start: number; end: number; seen: string[]; needless: string[] }> => page.evaluate(() => {
+  const result = { start: 0, end: 0, seen: [] as string[], needless: [] as string[] };
+  const rtl = document.documentElement.dir === 'rtl';
+  const hidden = (e: Element | null, top: Element): boolean => { for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.opacity === '0' || (x === top && /, 0\)$/.test(s.color))) return true; if (x === top) return false; } return false; };
+  for (const table of Array.from(document.querySelectorAll<HTMLTableElement>('#main table.data'))) {
+    const box = table.closest<HTMLElement>('.table-scroll')!.getBoundingClientRect(), menu = table.querySelector('thead .cell-actions')?.getBoundingClientRect();
+    const left = rtl && menu ? menu.right : box.left, right = !rtl && menu ? menu.left : box.right;
+    const columns = new Map<number, { cut: boolean; hidden: string[] }>();
+    for (const row of Array.from(table.tBodies[0]!.rows).filter((r) => !r.hasAttribute('aria-hidden'))) {
+      for (const cell of Array.from(row.cells)) {
+        if (cell.matches('.cell-actions, .cell-check') || cell.querySelector('.btn-link')) continue;
+        const numeric = cell.matches('.end, .num');
+        if (!numeric && cell.offsetWidth > 220) continue;
+        const column = columns.get(cell.cellIndex) ?? { cut: false, hidden: [] };
+        columns.set(cell.cellIndex, column);
+        const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+          const text = (node.textContent ?? '').trim();
+          if (text === '' || node.parentElement!.closest('.sr-only')) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const gone = hidden(node.parentElement, cell);
+          if (gone) column.hidden.push(text);
+          for (const r of Array.from(range.getClientRects())) {
+            const atLeft = r.left < left - 0.6 && r.right > left + 0.6, atRight = r.left < right - 0.6 && r.right > right + 0.6;
+            if (!atLeft && !atRight) continue;
+            column.cut = true;
+            if (!numeric && !/\p{Nd}/u.test(text)) continue;
+            result[atLeft !== rtl ? 'start' : 'end']++;
+            // Beside the menus the menu column itself lies over the numbers, which another test measures.
+            if (!gone && !(menu && cell.matches('.end') && atLeft === rtl)) result.seen.push(`${text} at the ${atLeft ? 'left' : 'right'}`);
+          }
+        }
+      }
+    }
+    for (const c of columns.values()) if (!c.cut) result.needless.push(...c.hidden);
+  }
+  return { ...result, seen: [...new Set(result.seen)], needless: [...new Set(result.needless)] };
+});
+
+test.describe('a table that is scrolled sideways', () => {
+  for (const locale of ['en', 'ar']) {
+    test(`shows numbers, scores, times and money whole or not at all at both edges, ${locale}`, async ({ page }) => {
+      test.setTimeout(180000);
+      await signIn(page, { locale });
+      const found = { start: 0, end: 0 };
+      for (const width of [1280, 1000, 700]) {
+        await page.setViewportSize({ width, height: 860 });
+        for (const route of ['/runs', '/runs/run_1008/cases?t.status=graded', '/runs/run_1008/requests', '/runs/run_1008/performance', '/request-history', COMPARISON]) {
+          await go(page, route);
+          await expect(page.locator('#main table.data tbody tr').first()).toBeVisible();
+          for (const scrolled of [0, 25, 60, 110, 170, 240, 320, 410, 520, 700, 100000]) {
+            await page.locator('#main .table-scroll').evaluateAll((all, by) => { for (const x of all) x.scrollLeft = document.documentElement.dir === 'rtl' ? -by : by; }, scrolled);
+            await expect.poll(async () => { const { seen, needless } = await cutAtEdges(page); return { seen, needless }; }, { message: `${route} at ${width}, scrolled by ${scrolled}` }).toEqual({ seen: [], needless: [] });
+            const { start, end } = await cutAtEdges(page);
+            found.start += start;
+            found.end += end;
+          }
+        }
+      }
+      // Without a number on an edge the test would say nothing.
+      expect(found.start).toBeGreaterThan(20);
+      expect(found.end).toBeGreaterThan(20);
+    });
+  }
+
+  test('hides nothing from a screen reader', async ({ page }) => {
+    await signIn(page);
+    await page.setViewportSize({ width: 700, height: 860 });
+    await go(page, '/runs');
+    const cells = page.locator('#main table.data tbody [data-cut]');
+    const box = page.locator('#main .table-scroll').first();
+    for (let by = 20; by < 900 && (await cells.count()) === 0; by += 20) { await box.evaluate((x, to) => { x.scrollLeft = to; }, by); await page.waitForTimeout(50); }
+    const cell = cells.first();
+    await expect(cell).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+    await expect(page.getByRole('cell', { name: (await cell.innerText()).trim(), exact: true }).first()).toBeAttached();
+    await box.evaluate((x) => { x.scrollLeft = 0; });
+    await expect.poll(async () => (await cutAtEdges(page)).needless).toEqual([]);
+  });
+});

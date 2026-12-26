@@ -190,7 +190,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   const windowed = !cards && rows.length > WINDOW_FROM;
   const from = windowed ? Math.max(0, Math.floor(view.top / ROW) - OVERSCAN) : 0;
   const to = windowed ? Math.min(rows.length, Math.ceil((view.top + view.height) / ROW) + OVERSCAN) : rows.length;
-  const cover = useCover(scroller, !cards && actions !== undefined);
+  const cover = useCover(scroller, !cards);
   const onScroll = () => { cover(); if (windowed && scroller.current) setView({ top: scroller.current.scrollTop, height: scroller.current.clientHeight }); };
 
   // A row that left the page since it was chosen is not acted on, so the number in a question is right.

@@ -134,6 +134,9 @@ table.data .btn-link { min-width: 130px; justify-content: flex-start; }
 /* Grows over a number that would only be seen in part, see useCover.ts. */
 .data .cell-actions::before { content: ''; position: absolute; inset-block: 0; inset-inline-end: 100%; width: var(--cover, 0); background: inherit; border-inline-start: var(--cover-line, 0) solid var(--border); }
 .data.cards .cell-actions::before { content: none; }
+/* A value that the edge of the box would cut, see useCover.ts. It stays in the page for screen readers. */
+.data [data-cut] { color: transparent; }
+.data [data-cut] * { opacity: 0; pointer-events: none; }
 /* A number that leads to what it counts. */
 .btn-number { min-width: 28px; min-height: 24px; padding: 2px 6px; border-radius: 4px; color: var(--link, var(--accent)); text-decoration: underline; font-variant-numeric: inherit; }
 .btn-number:hover { background: var(--surface-hover); }

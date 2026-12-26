@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon.tsx';
+import TableScroll from '../../components/TableScroll.tsx';
 import { useNarrow } from '../../hooks/useNarrow.ts';
 import { formatNumber, formatPercent } from '../../i18n/formatters.ts';
 import { dimensionText, useText } from '../../i18n/useText.ts';
@@ -35,7 +36,7 @@ export default function ChangedCases({ comparisonId, cases, only, asked, onClear
       </div>
       <p className="table-note muted small">{t('compare.changedHelp')}</p>
       {rows.length === 0 ? <p className="chart-none muted">{t('compare.changedNone')}</p> : (
-        <div className="table-scroll" tabIndex={0} role="region" aria-label={t('compare.changedCases')}>
+        <TableScroll label={t('compare.changedCases')}>
           <table className={cards ? 'data cards' : 'data'} role={cards ? 'table' : undefined}>
             <thead><tr><th scope="col">{label('field', 'caseKey')}</th><th scope="col">{label('field', 'subDimension')}</th><th scope="col">{label('field', 'kind')}</th>{[t('compare.baseline'), t('compare.candidate'), t('compare.difference')].map((h) => <th key={h} scope="col" className="end">{h}</th>)}</tr></thead>
             <tbody role={cards ? 'rowgroup' : undefined}>
@@ -54,7 +55,7 @@ export default function ChangedCases({ comparisonId, cases, only, asked, onClear
               })}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       {rows.length > most && <div className="table-bar"><button type="button" className="btn btn-small" onClick={() => setMost((n) => n + STEP)}>{t('compare.showMore', { count: rows.length - most, value: formatNumber(rows.length - most) })}</button></div>}
     </section>
