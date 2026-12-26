@@ -14,6 +14,10 @@ COPY . .
 RUN dotnet publish src/Waffle.Server/Waffle.Server.csproj -c Release -a "$TARGETARCH" --no-restore --self-contained false -o /out
 
 FROM mcr.microsoft.com/dotnet/runtime:10.0.16
+LABEL org.opencontainers.image.title="Waffle server" \
+      org.opencontainers.image.description="Tests how language models and agents behave, and scores them. REST API, live events and MCP." \
+      org.opencontainers.image.source="https://github.com/jchristn/Waffle" \
+      org.opencontainers.image.licenses="MIT"
 # curl is for the health check only.
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

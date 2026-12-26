@@ -22,6 +22,10 @@ if [ "$local_only" -eq 1 ]; then
   exit 0
 fi
 docker buildx build --builder "${BUILDER:-cloud-jchristn77-jchristn77}" --platform "${PLATFORMS:-linux/amd64,linux/arm64}" \
+  --label "org.opencontainers.image.version=${tag#v}" --label "org.opencontainers.image.revision=$(git rev-parse HEAD 2>/dev/null || echo unknown)" \
+  --annotation "index:org.opencontainers.image.title=Waffle dashboard" --annotation "index:org.opencontainers.image.version=${tag#v}" \
+  --annotation "index:org.opencontainers.image.description=Web interface of Waffle, which tests how language models and agents behave, and scores them." \
+  --annotation "index:org.opencontainers.image.source=https://github.com/jchristn/Waffle" --annotation "index:org.opencontainers.image.licenses=MIT" \
   -t "$image:$tag" -t "$image:latest" --push dashboard
 docker pull "$image:$tag"
 docker pull "$image:latest"

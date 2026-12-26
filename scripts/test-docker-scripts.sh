@@ -140,6 +140,8 @@ for script in build-server build-dashboard build-all; do
   build 0 "$script" v9.9.9
   has "$work/build.log" "--platform linux/amd64,linux/arm64"
   has "$work/build.log" "--push"
+  has "$work/build.log" "--label org.opencontainers.image.version=9.9.9 "
+  has "$work/build.log" "--annotation index:org.opencontainers.image.source=https://github.com/jchristn/Waffle"
 done
 [ "$(grep -c '^buildx build' "$work/build.log")" -eq 2 ] || fail "build-all does not build both images."
 export FAKE_FAIL="build -t jchristn77/waffle-server:v9.9.9 -f src/Waffle.Server/Dockerfile ."

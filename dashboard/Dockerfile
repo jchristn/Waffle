@@ -11,6 +11,10 @@ COPY . .
 RUN npx vite build && node scripts/check-dist.mjs
 
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine
+LABEL org.opencontainers.image.title="Waffle dashboard" \
+      org.opencontainers.image.description="Web interface of Waffle, which tests how language models and agents behave, and scores them." \
+      org.opencontainers.image.source="https://github.com/jchristn/Waffle" \
+      org.opencontainers.image.licenses="MIT"
 ENV WAFFLE_API_UPSTREAM="http://waffle-server:8840" \
     NGINX_ENVSUBST_FILTER="^WAFFLE_"
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template

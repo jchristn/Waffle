@@ -18,7 +18,16 @@ if "%BUILDER%"=="" set BUILDER=cloud-jchristn77-jchristn77
 if "%PLATFORMS%"=="" set PLATFORMS=linux/amd64,linux/arm64
 pushd "%~dp0"
 if "%LOCAL_ONLY%"=="1" goto local
-docker buildx build --builder %BUILDER% --platform %PLATFORMS% -t %IMAGE%:%TAG% -t %IMAGE%:latest --push dashboard || goto failed
+set VERSION=%TAG%
+if "%TAG:~0,1%"=="v" set VERSION=%TAG:~1%
+set REVISION=unknown
+for /f %%r in ('git rev-parse HEAD 2^>nul') do set REVISION=%%r
+docker buildx build --builder %BUILDER% --platform %PLATFORMS% ^
+  --label "org.opencontainers.image.version=%VERSION%" --label "org.opencontainers.image.revision=%REVISION%" ^
+  --annotation "index:org.opencontainers.image.title=Waffle dashboard" --annotation "index:org.opencontainers.image.version=%VERSION%" ^
+  --annotation "index:org.opencontainers.image.description=Web interface of Waffle, which tests how language models and agents behave, and scores them." ^
+  --annotation "index:org.opencontainers.image.source=https://github.com/jchristn/Waffle" --annotation "index:org.opencontainers.image.licenses=MIT" ^
+  -t %IMAGE%:%TAG% -t %IMAGE%:latest --push dashboard || goto failed
 docker pull %IMAGE%:%TAG% || goto failed
 docker pull %IMAGE%:latest || goto failed
 popd
