@@ -147,6 +147,10 @@ namespace Test.Shared.Runner
             {
                 // The test ended.
             }
+            catch (SocketException) when (stop.IsCancellationRequested)
+            {
+                // Windows can end a waiting accept with an aborted operation instead.
+            }
         }
 
         private static async Task WithServerAsync(Func<string, NetworkStream, Task> answer, Func<Uri, HttpClient, Task> test)
