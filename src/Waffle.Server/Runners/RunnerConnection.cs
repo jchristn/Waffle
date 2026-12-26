@@ -24,6 +24,12 @@ namespace Waffle.Server.Runners
         /// </summary>
         internal CancellationToken Closed { get; }
 
+        /// <inheritdoc />
+        public bool IsOpen
+        {
+            get { return !Closed.IsCancellationRequested && _Session.IsConnected; }
+        }
+
         internal RunnerConnection(WebSocketSession session)
         {
             _Session = Require.NotNull(session, nameof(session));

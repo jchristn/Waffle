@@ -30,6 +30,11 @@ namespace Test.Shared.Server.Support
         public Func<RunnerMessage, bool> Arrives { get; init; } = m => true;
 
         /// <summary>
+        /// Whether the link says that it is open. Default true.
+        /// </summary>
+        public bool IsOpen { get; set; } = true;
+
+        /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="onSend">Called after each message, or null.</param>

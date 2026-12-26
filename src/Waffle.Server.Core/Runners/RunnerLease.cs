@@ -18,6 +18,7 @@ namespace Waffle.Server.Core.Runners
         private long _LastSequence = 0;
         private bool _IsAnswered = false;
         private bool _NeedsOffer = true;
+        private bool _MayHaveOffer = true;
         private bool _IsLost = false;
         private long _FirstSequence = 0;
         private bool _HasRun = false;
@@ -72,6 +73,15 @@ namespace Waffle.Server.Core.Runners
         public bool NeedsOffer
         {
             get { lock (_Lock) return _NeedsOffer; }
+        }
+
+        /// <summary>
+        /// Whether an offer can have reached the runner. False only while it is certain that none was sent. Default true, because
+        /// nothing is known about a lease from before a restart of the server.
+        /// </summary>
+        public bool MayHaveOffer
+        {
+            get { lock (_Lock) return _MayHaveOffer; }
         }
 
         /// <summary>
@@ -249,6 +259,14 @@ namespace Waffle.Server.Core.Runners
         }
 
         /// <summary>
+        /// Note that the lease was opened just now, so nobody was told about it.
+        /// </summary>
+        internal void Opened()
+        {
+            Change(() => _MayHaveOffer = false);
+        }
+
+        /// <summary>
         /// Note that the offer is being sent, so that it is not sent again until the runner loses it.
         /// </summary>
         internal void Offered()
@@ -256,6 +274,7 @@ namespace Waffle.Server.Core.Runners
             Change(() =>
             {
                 _NeedsOffer = false;
+                _MayHaveOffer = true;
                 _IsAnswered = false;
             });
         }

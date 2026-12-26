@@ -277,8 +277,10 @@ Runs continue while the link is down. When the runner process stops, unfinished 
 key that the server sent in an offer is not stored, so such a run then has the state `waitingForSecret` until the server
 sends the same offer again.
 
-The server marks a run `waitingForRunner` when its runner has been away for 60 minutes. It never gives the run to
-another runner by itself, because that could repeat paid work. If a user moves the run, the server raises the epoch and
+The server marks a run `waitingForRunner` when its runner has been away for 60 minutes. It does not give the run to
+another runner by itself, because that could repeat paid work. There is one exception: the server chose the runner, no
+trial of the run was started yet, and the link ended before the server sent the offer. Then any suitable runner can get the run at once. An offer that
+was sent counts as received, even without an answer, and so does every offer from before a restart of the server. If a user moves the run, the server raises the epoch and
 answers the old runner with `discard`.
 
 `credentialRevoked`, as a message, as the code of a refused handshake or as close status 4001, cancels the runner's runs, because

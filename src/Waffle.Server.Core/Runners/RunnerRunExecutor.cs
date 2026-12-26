@@ -69,6 +69,8 @@ namespace Waffle.Server.Core.Runners
         {
             Require.NotNull(work, nameof(work));
             RunnerLease? lease = work.Run == null ? null : await _Hub.Leases.CurrentAsync(work.Run, token).ConfigureAwait(false);
+            // The run was paused, for example, before it reached the runner that had been chosen.
+            if (lease != null && work.RunnerId == null && !lease.MayHaveOffer && _Hub.Find(lease.RunnerId) == null) lease = null;
             RunnerFilter filter = new RunnerFilter { MaxResults = EnumerationQuery.MaxPageSize, Ordering = EnumerationOrderEnum.CreatedAscending };
             EnumerationResult<Runner> runners = await _Database.Runners.EnumerateAsync(TenantScope.For(work.TenantId), filter, true, token).ConfigureAwait(false);
             List<Run> active = await _Database.Runs.ReadByStatesAsync(RunStates.Active, token).ConfigureAwait(false);
@@ -100,7 +102,10 @@ namespace Waffle.Server.Core.Runners
         {
             Require.NotNull(execution, nameof(execution));
             Run run = execution.Run;
-            RunnerLease lease = await _Hub.Leases.CurrentAsync(run, token).ConfigureAwait(false)
+            RunnerLease? current = await _Hub.Leases.CurrentAsync(run, token).ConfigureAwait(false);
+            // A lease that nobody was told about ends when another runner was chosen since.
+            if (current != null && !current.MayHaveOffer && current.RunnerId != run.RunnerId) current = null;
+            RunnerLease lease = current
                 ?? await _Hub.Leases.OpenAsync(run, run.RunnerId ?? throw new InvalidOperationException("The run " + run.Id + " has no runner."), token).ConfigureAwait(false);
             lease.Attach(execution);
             try
@@ -219,6 +224,12 @@ namespace Waffle.Server.Core.Runners
                     {
                         away ??= DateTime.UtcNow;
                         if (execution.PauseRequested.IsCancellationRequested) return await StopAsync(execution, lease, trace, RunStateEnum.Paused).ConfigureAwait(false);
+                        if (!lease.MayHaveOffer && execution.Request?.RunnerId == null && !RunResumeCheck.HasWork(execution.Run))
+                        {
+                            // The runner went away before it was told, so another one can take the run without repeating anything.
+                            await _Hub.Leases.DropAsync(lease.RunId, lease.Epoch, token).ConfigureAwait(false);
+                            return new RunOutcome(RunStateEnum.WaitingForRunner, null) { ReleasesRunner = true };
+                        }
                         Runner? runner = await _Database.Runners.ReadAsync(TenantScope.All, lease.RunnerId, token).ConfigureAwait(false);
                         if (runner == null || runner.State == RunnerStateEnum.Revoked)
                         {
@@ -255,9 +266,16 @@ namespace Waffle.Server.Core.Runners
                             if (session.IsReady && (unsent == null || DateTime.UtcNow - unsent.Value >= _Poll))
                             {
                                 RunnerRunOffer offer = await OfferAsync(execution, lease, token).ConfigureAwait(false);
-                                // Noted first, because the answer can come before sending returns.
-                                lease.Offered();
-                                unsent = await session.Connection.SendAsync(offer, token).ConfigureAwait(false) ? null : DateTime.UtcNow;
+                                if (session.Connection.IsOpen)
+                                {
+                                    // Noted first, because the answer can come before sending returns.
+                                    lease.Offered();
+                                    unsent = await session.Connection.SendAsync(offer, token).ConfigureAwait(false) ? null : DateTime.UtcNow;
+                                }
+                                else
+                                {
+                                    unsent = DateTime.UtcNow;
+                                }
                                 // While the offer was made, the link can have been replaced. A link that opens after this look finds the lease itself.
                                 if (unsent != null || _Hub.Find(lease.RunnerId) != session) lease.TakeBack();
                             }

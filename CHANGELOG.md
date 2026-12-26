@@ -84,6 +84,8 @@ alpha and may contain breaking changes.
 - Runs on a runner go on from their finished trials after they were cancelled or the runner was started again. The server says before Resume when that is not possible.
 - Tokens and cost of the judge are part of every total and are named beside it. An unknown price stays unknown.
 - The record of a run shows the progress of measurements, and lists of runs in MCP have totals.
+- A run for which the server chose a runner goes to another suitable runner when the first one disconnects before the
+  server has sent it the offer. After that it still stays with its runner, so that no paid work is repeated.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 39 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

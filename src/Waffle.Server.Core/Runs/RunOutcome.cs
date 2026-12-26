@@ -35,6 +35,11 @@ namespace Waffle.Server.Core.Runs
         public string? ErrorMessage { get; init; }
 
         /// <summary>
+        /// Whether the run no longer belongs to the runner that was chosen, so that any runner may take it. Default false.
+        /// </summary>
+        public bool ReleasesRunner { get; init; } = false;
+
+        /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="state">State that is not in progress.</param>

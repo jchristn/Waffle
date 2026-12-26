@@ -89,6 +89,7 @@ namespace Waffle.Server.Core.Runners
             Require.NotBlank(runnerId, nameof(runnerId));
             await DropAsync(run.Id, Int32.MaxValue, token).ConfigureAwait(false);
             RunnerLease ret = new RunnerLease(run.Id, run.TenantId, runnerId, run.Epoch, Require.Now());
+            ret.Opened();
             RunJournalEntry entry = new RunJournalEntry { CreatedUtc = ret.OpenedUtc, TenantId = run.TenantId, RunId = run.Id, Epoch = run.Epoch, Kind = _LeaseKind, EntryKey = Number(run.Epoch), Document = JsonSerializer.Serialize(runnerId) };
             await _Database.ApplyAsync(new WriteBatch().AddNew(new List<RunJournalEntry> { entry }), token).ConfigureAwait(false);
             await _Loading.WaitAsync(token).ConfigureAwait(false);

@@ -10,6 +10,11 @@ namespace Waffle.Server.Core.Runners
     public interface IRunnerConnection
     {
         /// <summary>
+        /// Whether the link is open as far as this side knows. When it is false, a message is not sent at all.
+        /// </summary>
+        bool IsOpen { get; }
+
+        /// <summary>
         /// Send a message.
         /// </summary>
         /// <param name="message">Message.</param>

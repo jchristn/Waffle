@@ -473,6 +473,11 @@ namespace Waffle.Server.Core.Runs
                 execution?.Latest?.CopyPacksTo(stored);
             }
 
+            if (outcome?.ReleasesRunner == true)
+            {
+                stored.RunnerId = null;
+                stored.ExecutorName = null;
+            }
             stored.TelemetryComplete = run.TelemetryComplete;
             stored.DroppedRecords = run.DroppedRecords;
             stored.ErrorCode = outcome?.ErrorCode;

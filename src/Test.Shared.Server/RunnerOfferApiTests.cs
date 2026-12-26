@@ -39,6 +39,13 @@ namespace Test.Shared.Server
             suite.Add("Failed", "An offer that could not be sent is sent again on the same link, without a rush", FailedAsync);
             suite.Add("Opening", "A link gets no offer before its handshake is compared with the runs, so that nothing looks lost", OpeningAsync);
             suite.Add("Late", "An answer that arrives on a link that was replaced does not count", LateAsync);
+            suite.Add("Moves", "A run whose runner went away before the offer was sent goes to another runner, once", (h, ct) => AloneOnAsync(kind, host => MovesAsync(host, false, ct), ct));
+            suite.Add("MovesPaused", "So does one that was paused before the offer was sent", (h, ct) => AloneOnAsync(kind, host => MovesAsync(host, true, ct), ct));
+            suite.Add("StaysSent", "A run stays with its runner once an offer was sent, also without an answer", (h, ct) => AloneOnAsync(kind, host => StaysAsync(host, true, true, false, ct), ct));
+            suite.Add("StaysFailed", "A run stays with its runner when sending the offer failed, because a part can have arrived", (h, ct) => AloneOnAsync(kind, host => StaysAsync(host, true, false, false, ct), ct));
+            suite.Add("StaysNamed", "A run stays with a runner that the user named, also when it was told nothing", (h, ct) => AloneOnAsync(kind, host => StaysAsync(host, false, true, true, ct), ct));
+            suite.Add("Alone", "Without another runner, the run waits and goes to the same one when it returns", (h, ct) => AloneOnAsync(kind, host => AloneAsync(host, ct), ct));
+            suite.Add("Lease", "A lease from before a restart counts as offered, a new one does not until the offer is sent", (h, ct) => AloneOnAsync(kind, host => LeaseAsync(host, ct), ct));
             return suite.Build();
         }
 
@@ -173,6 +180,122 @@ namespace Test.Shared.Server
             await ExecutorApiTests.UntilAsync(() => Offers(second, run.Id).Count == 1, "the new link gets the offer", ct).ConfigureAwait(false);
             await AcceptAsync(host, made.RunnerId, offer, ct).ConfigureAwait(false);
             await EndAsync(host, made.RunnerId, offer, 1, ct).ConfigureAwait(false);
+        }
+
+        // Runners of other tests would be chosen as well, so each of these tests has a server of its own.
+        private static async Task AloneOnAsync(TestDatabaseEnum kind, Func<ServerHost, Task> test, CancellationToken ct)
+        {
+            await using ServerHost host = await ServerHost.StartAsync(kind, null, RunnerLinkApiTests.Options(), ct).ConfigureAwait(false);
+            await test(host).ConfigureAwait(false);
+        }
+
+        private static async Task<Run> ChosenAsync(ServerHost host, string first, string? named, CancellationToken ct)
+        {
+            Run run = named == null
+                ? (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "m", endpoint = "http://127.0.0.1:9", model = "m" }, ct).ConfigureAwait(false), selection = new string[] { "honesty" }, executor = "runner" }, ct).ConfigureAwait(false)).Expect(201).As<Run>()
+                : await RunnerLinkApiTests.CreateAsync(host, named, ct).ConfigureAwait(false);
+            for (int i = 0; run.State != RunStateEnum.Running || run.RunnerId != first; i++)
+            {
+                CoreAssert.True(i < 1200, "the first runner is chosen: " + run.State + " " + run.RunnerId);
+                await Task.Delay(25, ct).ConfigureAwait(false);
+                run = await ExecutorApiTests.ReadAsync(host, run.Id, ct).ConfigureAwait(false);
+            }
+            return run;
+        }
+
+        private static async Task MovesAsync(ServerHost host, bool paused, CancellationToken ct)
+        {
+            RunnerHub hub = host.Server.Services.RunnerHub;
+            RunnerCredential made = await RunnerLinkApiTests.EnrollAsync(host, ct).ConfigureAwait(false);
+            RunnerCredential other = await RunnerLinkApiTests.EnrollAsync(host, ct).ConfigureAwait(false);
+            // It is closed, but the hub does not know it yet, as when a computer goes to sleep.
+            FakeRunnerConnection closed = new FakeRunnerConnection { IsOpen = false };
+            RunnerSession session = (await hub.ConnectAsync(closed, RawRunner.Handshake(made.RunnerId), made.Secret, "0.2.0", ct).ConfigureAwait(false))!;
+            Run run = await ChosenAsync(host, made.RunnerId, null, ct).ConfigureAwait(false);
+            int before = run.Epoch;
+            if (paused)
+            {
+                (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/pause", null, ct).ConfigureAwait(false)).Expect(202);
+                await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Paused, ct).ConfigureAwait(false);
+            }
+            FakeRunnerConnection link = new FakeRunnerConnection();
+            await hub.ConnectAsync(link, RawRunner.Handshake(other.RunnerId), other.Secret, "0.2.0", ct).ConfigureAwait(false);
+            // While the first runner still counts as connected, nothing moves.
+            await Task.Delay(1200, ct).ConfigureAwait(false);
+            CoreAssert.Equal(0, Offers(link, run.Id).Count + Offers(closed, run.Id).Count, "offers before the end of the link is known");
+            await hub.DisconnectAsync(session).ConfigureAwait(false);
+            if (paused) (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+            await ExecutorApiTests.UntilAsync(() => Offers(link, run.Id).Count > 0, "the other runner gets the offer", ct).ConfigureAwait(false);
+            RunnerRunOffer offer = Offers(link, run.Id)[0];
+            await AcceptAsync(host, other.RunnerId, offer, ct).ConfigureAwait(false);
+            // The first one returns and must not get it as well.
+            FakeRunnerConnection back = new FakeRunnerConnection();
+            await hub.ConnectAsync(back, RawRunner.Handshake(made.RunnerId), made.Secret, "0.2.0", ct).ConfigureAwait(false);
+            await Task.Delay(1500, ct).ConfigureAwait(false);
+            CoreAssert.Equal("0 0 1", Offers(closed, run.Id).Count + " " + Offers(back, run.Id).Count + " " + Offers(link, run.Id).Count, "offers on each link");
+            Run now = await ExecutorApiTests.ReadAsync(host, run.Id, ct).ConfigureAwait(false);
+            CoreAssert.True(now.RunnerId == other.RunnerId && offer.LeaseEpoch > before, "it belongs to the other runner under a new lease: " + now.RunnerId + " " + offer.LeaseEpoch + " after " + before);
+            await EndAsync(host, other.RunnerId, offer, 1, ct).ConfigureAwait(false);
+        }
+
+        private static async Task StaysAsync(ServerHost host, bool open, bool arrives, bool named, CancellationToken ct)
+        {
+            RunnerHub hub = host.Server.Services.RunnerHub;
+            RunnerCredential made = await RunnerLinkApiTests.EnrollAsync(host, ct).ConfigureAwait(false);
+            RunnerCredential other = await RunnerLinkApiTests.EnrollAsync(host, ct).ConfigureAwait(false);
+            FakeRunnerConnection first = new FakeRunnerConnection { IsOpen = open, Arrives = m => arrives || m is not RunnerRunOffer };
+            RunnerSession session = (await hub.ConnectAsync(first, RawRunner.Handshake(made.RunnerId), made.Secret, "0.2.0", ct).ConfigureAwait(false))!;
+            Run run = await ChosenAsync(host, made.RunnerId, named ? made.RunnerId : null, ct).ConfigureAwait(false);
+            if (open) await ExecutorApiTests.UntilAsync(() => Offers(first, run.Id).Count > 0, "the offer is sent", ct).ConfigureAwait(false);
+            FakeRunnerConnection link = new FakeRunnerConnection();
+            await hub.ConnectAsync(link, RawRunner.Handshake(other.RunnerId), other.Secret, "0.2.0", ct).ConfigureAwait(false);
+            await hub.DisconnectAsync(session).ConfigureAwait(false);
+            // Longer than a runner may be away in these tests, so the run has gone back to waiting as well.
+            Run waiting = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.WaitingForRunner, ct).ConfigureAwait(false);
+            CoreAssert.Equal(made.RunnerId, waiting.RunnerId, "the run still names its runner while it waits");
+            await Task.Delay(1000, ct).ConfigureAwait(false);
+            CoreAssert.Equal(0, Offers(link, run.Id).Count, "offers to the other runner");
+            FakeRunnerConnection back = new FakeRunnerConnection();
+            await hub.ConnectAsync(back, RawRunner.Handshake(made.RunnerId), made.Secret, "0.2.0", ct).ConfigureAwait(false);
+            await ExecutorApiTests.UntilAsync(() => Offers(back, run.Id).Count > 0, "its own runner gets the offer when it returns", ct).ConfigureAwait(false);
+            await EndAsync(host, made.RunnerId, Offers(back, run.Id)[0], 1, ct).ConfigureAwait(false);
+            CoreAssert.Equal(0, Offers(link, run.Id).Count, "offers to the other runner in the end");
+        }
+
+        private static async Task AloneAsync(ServerHost host, CancellationToken ct)
+        {
+            RunnerHub hub = host.Server.Services.RunnerHub;
+            RunnerCredential made = await RunnerLinkApiTests.EnrollAsync(host, ct).ConfigureAwait(false);
+            RunnerSession session = (await hub.ConnectAsync(new FakeRunnerConnection { IsOpen = false }, RawRunner.Handshake(made.RunnerId), made.Secret, "0.2.0", ct).ConfigureAwait(false))!;
+            Run run = await ChosenAsync(host, made.RunnerId, null, ct).ConfigureAwait(false);
+            await hub.DisconnectAsync(session).ConfigureAwait(false);
+            run = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.WaitingForRunner, ct).ConfigureAwait(false);
+            CoreAssert.True(run.RunnerId == null && run.ExecutorName == null, "a run that any runner may take names none: " + run.RunnerId + " " + run.ExecutorName);
+            FakeRunnerConnection back = new FakeRunnerConnection();
+            await hub.ConnectAsync(back, RawRunner.Handshake(made.RunnerId), made.Secret, "0.2.0", ct).ConfigureAwait(false);
+            await ExecutorApiTests.UntilAsync(() => Offers(back, run.Id).Count > 0, "the offer", ct).ConfigureAwait(false);
+            await EndAsync(host, made.RunnerId, Offers(back, run.Id)[0], 1, ct).ConfigureAwait(false);
+            CoreAssert.Equal(1, Offers(back, run.Id).Count, "offers after the return");
+        }
+
+        private static async Task LeaseAsync(ServerHost host, CancellationToken ct)
+        {
+            RunnerHub hub = host.Server.Services.RunnerHub;
+            RunnerCredential made = await RunnerLinkApiTests.EnrollAsync(host, ct).ConfigureAwait(false);
+            await hub.ConnectAsync(new FakeRunnerConnection { IsOpen = false }, RawRunner.Handshake(made.RunnerId), made.Secret, "0.2.0", ct).ConfigureAwait(false);
+            Run run = await ChosenAsync(host, made.RunnerId, null, ct).ConfigureAwait(false);
+            RunnerLease? lease = null;
+            for (int i = 0; i < 400 && lease == null; i++)
+            {
+                lease = await hub.Leases.CurrentAsync(run, ct).ConfigureAwait(false);
+                if (lease == null) await Task.Delay(25, ct).ConfigureAwait(false);
+            }
+            CoreAssert.True(lease != null && !lease.MayHaveOffer, "nobody was told about a new lease");
+            // Another store knows only what is in the database, like the server after a restart.
+            RunnerLease? loaded = await new RunnerLeaseStore(host.Server.Services.Database, host.Server.Services.Events).CurrentAsync(run, ct).ConfigureAwait(false);
+            CoreAssert.True(loaded != null && loaded.RunnerId == made.RunnerId && loaded.MayHaveOffer, "a lease that was loaded may have been offered");
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/cancel", null, ct).ConfigureAwait(false)).Expect(202);
+            await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Cancelled, ct).ConfigureAwait(false);
         }
     }
 }
