@@ -109,6 +109,57 @@ test('setup goes on with an endpoint that was saved before, also after a reload'
   await expect(page).toHaveURL(/\/runs\/[^/]+\/live$/);
 });
 
+test('setup asks before input that is not saved is lost, and not after it was saved', async ({ page }) => {
+  await signIn(page, { as: 'research', wizard: true });
+  await page.goto('/home');
+  const wizard = page.getByRole('dialog', { name: 'Setup' });
+  const question = page.getByRole('alertdialog', { name: 'Discard your changes?' });
+  const open = () => page.getByRole('button', { name: 'Setup', exact: true }).click();
+  // Nothing was entered, and the current password alone can come from the browser.
+  await open();
+  await field(page, 'currentPassword').fill('password');
+  await page.keyboard.press('Escape');
+  await expect(wizard).toHaveCount(0);
+  await open();
+  await field(page, 'newPassword').fill('another one');
+  await wizard.getByRole('button', { name: 'Close' }).click();
+  await expect(question).toBeVisible();
+  expect(await accessibility(page)).toEqual([]);
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(field(page, 'newPassword')).toHaveValue('another one');
+  await page.getByTestId('wizard-skip').click();
+  await question.getByRole('button', { name: 'Discard changes' }).click();
+  // The next step, and the password is gone.
+  await page.locator('#wizard-existing').selectOption({ label: 'Enter another endpoint' });
+  await wizard.getByRole('button', { name: 'Back' }).click();
+  await expect(field(page, 'newPassword')).toHaveValue('');
+  await page.getByTestId('wizard-skip').click();
+  await field(page, 'name').fill('Second model');
+  await page.locator('input[name="key"]').fill('sk-typed');
+  await page.keyboard.press('Escape');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(field(page, 'name')).toHaveValue('Second model');
+  const closing = page.waitForEvent('dialog');
+  void page.reload().catch(() => undefined);
+  const asked = await closing;
+  expect(asked.type()).toBe('beforeunload');
+  await asked.dismiss();
+  await field(page, 'endpoint').fill('http://127.0.0.1:11434/v1');
+  await field(page, 'model').fill('model-2');
+  await wizard.getByRole('button', { name: 'Save endpoint' }).click();
+  await expect(wizard.getByRole('button', { name: 'Test connection' })).toBeVisible();
+  // It is saved, so going back and closing asks nothing. A change after that asks again.
+  await wizard.getByRole('button', { name: 'Back' }).click();
+  await expect(field(page, 'name')).toHaveValue('Second model');
+  await field(page, 'model').fill('model-3');
+  await page.keyboard.press('Escape');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await field(page, 'model').fill('model-2');
+  await page.keyboard.press('Escape');
+  await expect(wizard).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+});
+
 test('a run is planned, reviewed, started, paused, resumed and cancelled', async ({ page }) => {
   const problems = watch(page);
   await signIn(page);
@@ -200,6 +251,12 @@ test('the performance tab shows what was measured, also when it is incomplete', 
   await go(page, '/runs/run_1008/performance');
   await expect(page.getByRole('heading', { name: 'Suggested timeouts' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'What was measured' })).toContainText('Skipped');
+  // A note stays inside its tile, however narrow the tile is.
+  const note = page.locator('#main .tile .badge', { hasText: 'The endpoint allows less' });
+  for (const width of [1280, 1000, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await note.evaluate((x) => { const [a, b] = [x.getBoundingClientRect(), x.closest('.tile')!.getBoundingClientRect()]; return a.left >= b.left && a.right <= b.right; }), `at ${width}`).toBe(true);
+  }
   await expect(page.getByText('Not everything was measured.')).toHaveCount(0);
   expect(await accessibility(page)).toEqual([]);
   await go(page, '/runs/run_1009/performance');

@@ -170,13 +170,13 @@ namespace Test.Shared.Server
         private static async Task PagingAsync(ServerHost host, SampleWorld world, CancellationToken ct)
         {
             await host.Server.Services.History.FlushAsync(ct).ConfigureAwait(false);
-            string before = "&createdBeforeUtc=" + Uri.EscapeDataString(DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+            string before = "&createdBeforeUtc=" + Uri.EscapeDataString(world.CreatedUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
             int lists = 0;
             foreach (ApiRoute route in RouteTable.All.Where(r => r.Method == "POST" && r.Path.EndsWith("/enumerate", StringComparison.Ordinal)))
             {
                 string path = Fill(route.Path.Substring(0, route.Path.Length - "/enumerate".Length), world);
                 ApiClient client = route.Role == RoleEnum.SystemAdministrator ? host.System : host.Admin;
-                // These two grow with every request of this test.
+                // These two grow with every request. The server writes the history of a request after its answer, so the records of the last requests can still be missing.
                 string fixedEnd = path.EndsWith("request-history", StringComparison.Ordinal) || path.EndsWith("audit-events", StringComparison.Ordinal) ? before : "";
                 JsonElement all = (await client.GetAsync(path + "?maxResults=1000" + fixedEnd, ct).ConfigureAwait(false)).Expect(200).Json;
                 List<string> expected = all.GetProperty("objects").EnumerateArray().Select(o => o.GetRawText()).ToList();

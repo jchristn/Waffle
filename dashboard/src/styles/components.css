@@ -134,6 +134,9 @@ table.data .btn-link { min-width: 130px; justify-content: flex-start; }
 /* Grows over a number that would only be seen in part, see useCover.ts. */
 .data .cell-actions::before { content: ''; position: absolute; inset-block: 0; inset-inline-end: 100%; width: var(--cover, 0); background: inherit; border-inline-start: var(--cover-line, 0) solid var(--border); }
 .data.cards .cell-actions::before { content: none; }
+/* A value that the edge of the box would cut, see useCover.ts. It stays in the page for screen readers. */
+.data [data-cut] { color: transparent; }
+.data [data-cut] * { opacity: 0; pointer-events: none; }
 /* A number that leads to what it counts. */
 .btn-number { min-width: 28px; min-height: 24px; padding: 2px 6px; border-radius: 4px; color: var(--link, var(--accent)); text-decoration: underline; font-variant-numeric: inherit; }
 .btn-number:hover { background: var(--surface-hover); }
@@ -188,7 +191,8 @@ table.data .btn-link { min-width: 130px; justify-content: flex-start; }
 
 /* Tiles */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.tile { display: grid; align-content: start; gap: 2px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; min-width: 0; }
+.tile { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; min-width: 0; }
+.tile .badge { max-width: 100%; white-space: normal; }
 a.tile:hover { border-color: var(--accent); color: var(--text); }
 .tile-label { font-size: var(--fs-xs); color: var(--text-muted); overflow-wrap: anywhere; }
 .tile-value { font-size: 1.45rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }

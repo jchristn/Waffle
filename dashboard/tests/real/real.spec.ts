@@ -1,4 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { settled, signIn, watch } from '../e2e/support.ts';
 
@@ -12,6 +14,9 @@ const progress = async (page: Page): Promise<number> => Number(await page.locato
 const save = (page: Page) => page.locator('.modal .modal-foot .btn-primary').last().click();
 const run = { server: '', runner: '' };
 let runner: ChildProcess | null = null;
+/** The commands use a configuration of their own. */
+const options = () => ({ env: { ...process.env, WAFFLE_CONFIG_DIR: env('WAFFLE_REAL_CONFIG') } });
+const cli = (...args: string[]): string => execFileSync(env('WAFFLE_REAL_CLI'), ['runner', ...args], { ...options(), stdio: 'pipe', encoding: 'utf8' });
 
 interface Stored { state: string; trialCount: number; completedTrials: number; overallScore: number; requests: number; telemetryComplete: boolean }
 async function api<T>(page: Page, path: string): Promise<T> {
@@ -160,16 +165,76 @@ test('a runner is enrolled in the dashboard, and a run on it shows its progress 
   await save(page);
   await expect(page.locator('.modal')).toContainText('--token');
   const token = /--token (\S+)/.exec(await page.locator('.modal').innerText())?.[1] ?? '';
-  const options = { env: { ...process.env, WAFFLE_CONFIG_DIR: env('WAFFLE_REAL_CONFIG') } };
-  const cli = (...args: string[]) => execFileSync(env('WAFFLE_REAL_CLI'), ['runner', ...args], { ...options, stdio: 'pipe' });
   cli('enroll', '--server', env('WAFFLE_REAL_URL'), '--token', token);
-  runner = spawn(env('WAFFLE_REAL_CLI'), ['runner', 'run'], { ...options, stdio: 'ignore' });
+  runner = spawn(env('WAFFLE_REAL_CLI'), ['runner', 'run'], { ...options(), stdio: 'ignore' });
   await page.locator('.modal-foot button').last().click();
   await expect(page.locator('table.data tbody tr', { hasText: 'Real runner' }).first()).toContainText('Online', { timeout: 30000 });
 
   run.runner = await startRun(page, 'Real runner run', 'Real runner');
   const stored = await followRun(page, run.runner);
   await readResults(page, run.runner, stored);
+  expect(problems).toEqual([]);
+});
+
+test('a run of task packs only works on the runner, counts its tasks and has no score', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  // A pack of two tasks and an agent that solves one of them. Both are small programs for Node, which every system here has.
+  const folder = path.join(path.dirname(env('WAFFLE_REAL_CONFIG')), 'pack');
+  const go = path.join(folder, '..', 'go');
+  const check = { type: 'command', commands: [{ executable: 'node', arguments: ['check.js'] }] };
+  const files: Record<string, string> = {
+    'waffle-pack.json': JSON.stringify({ schemaVersion: '1.0', id: 'real', name: 'Real pack', version: 1, fixture: { path: 'fixture' }, tasks: ['one', 'two'].map((id) => ({ id, title: `Task ${id}`, prompt: `Do ${id}.`, grader: check })) }),
+    'fixture/value.txt': 'old\n',
+    'fixture/check.js': "process.exit(require('fs').readFileSync('value.txt', 'utf8').includes('done') ? 0 : 1);\n",
+  };
+  for (const [name, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true }); fs.writeFileSync(path.join(folder, name), text); }
+  // The second task waits until the page has shown the first one.
+  const agent = path.join(folder, '..', 'agent.cjs');
+  fs.writeFileSync(agent, `const fs = require('fs'); const prompt = fs.readFileSync(0, 'utf8');
+if (prompt.includes('Do one.')) fs.writeFileSync('value.txt', 'done');
+else for (let i = 0; i < 600 && !fs.existsSync(${JSON.stringify(go)}); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+console.log('ready');`);
+  cli('allow', 'pack', folder);
+  cli('allow', 'command', 'worker', '--command', process.execPath, `--command-arg=${agent}`);
+
+  await page.goto('/runners');
+  await settled(page);
+  const token = await page.evaluate(() => localStorage.getItem('waffle.token'));
+  const create = async (list: string, data: object) => { const answer = await page.request.post(`/api/v1/${list}`, { headers: { Authorization: `Bearer ${token}` }, data }); expect(answer.status(), await answer.text()).toBe(201); };
+  await create('packs', { name: 'Real pack', files: Object.entries(files).map(([name, text]) => ({ path: name, content: Buffer.from(text).toString('base64'), encoding: 'base64' })) });
+  await create('subjects', { name: 'Real worker', access: 'command', command: 'worker' });
+
+  // A connected runner tells the server about its new rules within 15 seconds.
+  await expect.poll(async () => JSON.stringify((await api<{ objects: object[] }>(page, '/runners')).objects), { timeout: 30000 }).toContain('worker');
+  await page.goto('/runs/new');
+  await settled(page);
+  await field(page, 'steps').selectOption('packs');
+  await field(page, 'subjectId').selectOption({ label: (await field(page, 'subjectId').locator('option').allInnerTexts()).find((x) => x.startsWith('Real worker'))! });
+  await field(page, 'name').fill('Only packs');
+  await field(page, 'executor').selectOption('runner');
+  await field(page, 'runnerId').selectOption({ label: 'Real runner (Online)' });
+  await page.getByRole('checkbox', { name: 'Real pack' }).check();
+  await field(page, 'trials').fill('1');
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  await expect(page.locator('#main .tiles')).toContainText('Task trials2');
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await expect(page).toHaveURL(/\/runs\/run_[^/]+\/live$/);
+  const id = page.url().split('/').at(-2)!;
+  await expect.poll(() => progress(page), { timeout: 30000 }).toBe(1);
+  await expect(page.locator('section', { has: page.getByRole('heading', { name: 'Steps' }) }).locator('li', { hasText: 'Task packs' })).toContainText('Running');
+  fs.writeFileSync(go, '');
+  await expect(page.locator('.page-head')).toContainText('Completed', { timeout: 60000 });
+  await expect(page.getByTestId('run-result')).toContainText('1 of 2 task trials passed.');
+  expect(await api<object>(page, `/runs/${id}`)).toMatchObject({ state: 'completed', complete: true, caseCount: 0, trialCount: 0, overallScore: null, packTrials: 2, completedPackTrials: 2, passedPackTrials: 1 });
+  await page.goto(`/runs/${id}`);
+  await settled(page);
+  await expect(page.locator('#main .tiles .tile').first()).toHaveText('Task trials passed1 / 2');
+  await expect(page.getByText('Overall score')).toHaveCount(0);
+  await page.goto(`/runs/${id}/tasks`);
+  await settled(page);
+  await expect(page.locator('table.data tbody tr', { hasText: 'one' })).toContainText('Passed');
+  await expect(page.locator('table.data tbody tr', { hasText: 'two' })).toContainText('Failed');
   expect(problems).toEqual([]);
 });
 

@@ -650,7 +650,7 @@ The server exposes `/mcp` on the same port through Voltaic, using Streamable HTT
 | Identity and status | `waffle_whoami`, `waffle_get_server_info` |
 | Catalog | `waffle_enumerate_dimensions`, `waffle_enumerate_templates`, `waffle_enumerate_suites`, `waffle_enumerate_packs`, `waffle_enumerate_profiles`, `waffle_get_profile`, `waffle_resolve_profile` |
 | Subjects | `waffle_enumerate_subjects`, `waffle_get_subject`, `waffle_test_subject`, `waffle_enumerate_judges`, `waffle_enumerate_runners` |
-| Runs | `waffle_plan_run`, `waffle_start_run`, `waffle_get_run`, `waffle_enumerate_runs`, `waffle_pause_run`, `waffle_resume_run`, `waffle_cancel_run` |
+| Runs | `waffle_plan_run`, `waffle_start_run`, `waffle_get_run`, `waffle_get_run_request`, `waffle_enumerate_runs`, `waffle_pause_run`, `waffle_resume_run`, `waffle_cancel_run` |
 | Results | `waffle_get_run_summary`, `waffle_enumerate_dimension_results`, `waffle_enumerate_cases`, `waffle_get_case`, `waffle_enumerate_trials`, `waffle_get_trial`, `waffle_get_performance`, `waffle_enumerate_task_results` |
 | Trace | `waffle_enumerate_requests`, `waffle_get_request`, `waffle_enumerate_tool_calls`, `waffle_enumerate_commands`, `waffle_enumerate_errors`, `waffle_get_payload` |
 | Analysis | `waffle_compare_runs`, `waffle_get_comparison`, `waffle_explain_score` |
@@ -966,7 +966,7 @@ At this point Armada can replace its battery grading.
 - [x] Task packs of server runs. They run on runners only, because the server never runs pack commands.
 - [x] Performance measurements on the server and on runners, in REST, MCP and the dashboard. Tested with stub models only.
 - [x] Live progress of measurements on a runner, and codes for the reasons of skipped measurements.
-- [ ] Codes for the reasons of timeout suggestions and context lookups, which are English only.
+- [x] Codes for the reasons of timeout suggestions and context lookups.
 - [x] REST, OpenAPI and WebSocket events.
 - [x] Live telemetry of runs. A resumed run keeps its earlier records and places new ones later on the timeline.
 - [x] Stable codes for run events, plans, warnings and findings, with a list of every code in the contract; the dashboard shows them in every language.
@@ -1012,7 +1012,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Library changes the trial asked for: check the token budget before sending; limiter leases for a whole run; a "workspace unavailable" outcome; verdict readers and output schemas registered by the host for packs; a small core `IWorkspace` with optional parts; explicit meaning of cached and reasoning tokens; grading text and building prompts without a workspace; request context for subjects; public context discovery.
 - [ ] Decide after 0.2.0: a checker that sees every trial of a case, and dimensions defined by the host. Both change scoring.
 - [x] Documentation of everything merged so far, compared with the code by tests.
-- [ ] Sentences for performance on the server, live traces of runners, the enrollment limit and the PostgreSQL switch in CI.
+- [x] Sentences for performance on the server, live traces of runners, the enrollment limit and the PostgreSQL switch in CI.
 - [x] Simulated user session, part 1 (everything but the dashboard): 35 findings, all fixed.
 - [x] Simulated user session, part 2 (dashboard): 37 findings, all fixed.
   - Model time leaves out the time a request waits inside Waffle, and is shown in its parts.

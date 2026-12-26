@@ -152,11 +152,11 @@ namespace Waffle.Performance
 
             result.Samples = Ordered();
             result.ServedModel = _ServedModel ?? _Subject.Info.ServedModel;
-            if (contextProbe) result.ContextWindow = ResultWriter.Context(_Plan.Probes[PerformanceProbes.ContextWindow], context!);
+            if (contextProbe) result.ContextWindow = ResultWriter.Context(_Plan.Probes[PerformanceProbes.ContextWindow], context!, _Messages);
             result.Usage = _Budget.Usage();
             result.DurationMs = Now();
             ResultWriter.Conclude(result, _Stop, _Request.TimeoutSuggestions, _Messages);
-            if (!_Subject.Capabilities.SamplingSeed && _Plan.Workloads.Any(w => w.Settings.Values.SamplingSeed != null)) result.Warnings.Add(RunConfiguration.SeedWarning(_Subject.Info.Model));
+            if (!_Subject.Capabilities.SamplingSeed && _Plan.Workloads.Any(w => w.Settings.Values.SamplingSeed != null)) result.Warnings.Add(Note(ReportMessages.SeedUnsupported(_Subject.Info.Model, false)));
             if (Volatile.Read(ref _NotAlone) == 1) result.Warnings.Add(Note(PerformanceMessages.NotAlone()));
             if (_HeldMs >= _SharedMs || _HeldWorkloads > 0) result.Warnings.Add(Note(PerformanceMessages.Shared(_HeldMs, _HeldWorkloads, _Others)));
             result.Messages = PerformanceMessages.Of(result, _Messages);
@@ -210,21 +210,37 @@ namespace Waffle.Performance
         {
             IContextWindowSource? source = _Subject as IContextWindowSource;
             if (source == null)
-                return new ContextWindowReport { Reason = "reading the context size is not supported for " + (_Subject.Info.Provider ?? _Subject.Info.Access.ToString().ToLowerInvariant()) + " subjects" };
-            if (Stopped()) return new ContextWindowReport { Reason = _Stop?.Text };
+                return Without(PerformanceMessages.ContextNotSupported(_Subject.Info.Provider ?? _Subject.Info.Access.ToString().ToLowerInvariant()));
+            if (Stopped()) return Without(_Stop);
             try
             {
                 using (IDisposable? lease = await LeaseAsync(false).ConfigureAwait(false))
                 {
                     ContextWindowReport ret = await source.DiscoverContextWindowAsync(_Linked.Token).ConfigureAwait(false);
-                    if (ret.Reason != null) ret.Reason = SecretScrubber.Scrub(ret.Reason, _Secrets);
-                    return ret;
+                    return ret.Reason == null ? ret : Scrubbed(ret);
                 }
             }
             catch (OperationCanceledException) when (Stopped())
             {
-                return new ContextWindowReport { Reason = _Stop?.Text };
+                return Without(_Stop);
             }
+        }
+
+        private static ContextWindowReport Without(ReportMessage? reason)
+        {
+            return new ContextWindowReport { Reason = reason?.Text, Message = reason };
+        }
+
+        // The report belongs to the subject, which may give the same one again.
+        private ContextWindowReport Scrubbed(ContextWindowReport report)
+        {
+            ReportMessage? message = report.Message;
+            string reason = SecretScrubber.Scrub(report.Reason!, _Secrets);
+            // A subject that changes only the text would be shown with the wrong sentence.
+            if (message == null || message.Text != report.Reason || message.Code.Length < 1) return new ContextWindowReport { Findings = report.Findings, Reason = reason };
+            ReportMessage clean = new ReportMessage { Code = message.Code, Text = reason };
+            foreach (KeyValuePair<string, string> v in message.Parameters) clean.With(v.Key, SecretScrubber.Scrub(v.Value ?? "", _Secrets));
+            return new ContextWindowReport { Findings = report.Findings, Reason = reason, Message = clean };
         }
 
         private void SkipWhatDoesNotFit(ContextWindowFinding? limit)

@@ -162,8 +162,8 @@ namespace Waffle.Performance
 
         /// <summary>
         /// Codes and values of the sentences that say why something was not measured: in IncompleteReasons, in the warnings about
-        /// skipped workloads, in SkipReason and IncompleteReason of a workload and in the reason of the timeouts. Each has the
-        /// sentence as its text. Null when there are none.
+        /// skipped workloads, timeouts and context, in SkipReason and IncompleteReason of a workload and in the reasons of the
+        /// timeouts and of the context window. Each has the sentence as its text. Null when there are none.
         /// Contains no null.
         /// </summary>
         public List<ReportMessage>? Messages

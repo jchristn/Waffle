@@ -46,6 +46,7 @@ namespace Waffle.Performance
             foreach (PerformanceWorkload workload in result.Workloads) workload.IncompleteReason = Without(workload.IncompleteReason, errors);
             result.IncompleteReasons = result.IncompleteReasons.ConvertAll(r => Without(r, errors)!);
             result.Warnings = result.Warnings.ConvertAll(w => Without(w, errors)!);
+            if (result.ContextWindow != null) result.ContextWindow.Reason = Without(result.ContextWindow.Reason, errors);
             foreach (ReportMessage message in result.Messages ?? new List<ReportMessage>())
             {
                 message.Text = Without(message.Text, errors)!;
@@ -77,7 +78,9 @@ namespace Waffle.Performance
         private static List<string> Errors(PerformanceResult result)
         {
             // The longest first, because one error can be part of another.
-            return result.Samples.Select(s => s.Error).Where(e => !String.IsNullOrEmpty(e) && e != Removed).Select(e => e!).Distinct(StringComparer.Ordinal).OrderByDescending(e => e.Length).ToList();
+            // The lookup of the context size is no sample, and its error is only in the message.
+            IEnumerable<string?> lookup = (result.Messages ?? new List<ReportMessage>()).Where(m => m.Code == ReportMessageCodes.ContextNotReached).Select(m => m.Parameters.GetValueOrDefault("error"));
+            return result.Samples.Select(s => s.Error).Concat(lookup).Where(e => !String.IsNullOrEmpty(e) && e != Removed).Select(e => e!).Distinct(StringComparer.Ordinal).OrderByDescending(e => e.Length).ToList();
         }
 
         private static string? Without(string? text, List<string> errors)

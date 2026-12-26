@@ -48,6 +48,7 @@ namespace Test.Shared.Server
             suite.Add("Budget", "A limit of the run counts for cases and measurements together", BudgetAsync);
             suite.Add("Failing", "An endpoint that fails the measurement leaves the scores and a reason without its text, and can be continued", FailingAsync);
             suite.Add("Content", "Who may not read content sees no error text, and a run without content stores none", ContentAsync);
+            suite.Add("Reasons", "Why timeouts and the context size are missing has a code, and its error is kept from who may not read content", ReasonsAsync);
             suite.Add("Harness", "The step of a harness is left out with a warning", HarnessAsync);
             suite.Add("RunnerProgress", "A runner reports the progress of its measurements", RunnerProgressAsync);
             suite.Add("Import", "Measurements of an imported report can be read, exported and deleted", ImportAsync);
@@ -307,6 +308,21 @@ namespace Test.Shared.Server
                 List<RunJournalEntry> journal = (await host.Server.Services.Database.RunJournal.EnumerateAsync(TenantScope.All, new RunJournalEntryFilter { ParentId = run.Id, MaxResults = 1000 }, true, ct).ConfigureAwait(false)).Objects;
                 CoreAssert.True(journal.Any(e => e.Document.Contains("secret prompt", StringComparison.Ordinal)) == content, "journal with content " + content);
             }
+        }
+
+        private static async Task ReasonsAsync(ServerHost host, CancellationToken ct)
+        {
+            // Nothing answers at this address: neither the question for the context size nor a measurement.
+            string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "gone " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m" }, ct).ConfigureAwait(false);
+            object settings = new { repetitions = 3, warmupIterations = 0, maxRetries = 0, inputTokens = new int[] { 200 }, outputTokens = 16, concurrencyLevels = new int[] { 1 } };
+            Run started = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, steps = new string[] { "performance" }, settings }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            Run run = await ExecutorApiTests.WaitAsync(host, started.Id, RunStateEnum.Incomplete, ct).ConfigureAwait(false);
+            RunPerformance seen = await OverviewAsync(host.Admin, run.Id, ct).ConfigureAwait(false);
+            RunMessage context = seen.Messages.Single(m => m.Text == seen.ContextReason);
+            CoreAssert.True(context.Code == ReportMessageCodes.ContextNotReached && context.Parameters["error"].Length > 10 && seen.ContextComparison == "notReported", "context: " + ServerJson.Serialize(seen));
+            CoreAssert.True(seen.RequestTimeoutSeconds == null && seen.Messages.Single(m => m.Text == seen.TimeoutReason).Code == ReportMessageCodes.TimeoutsNoSuccess, "timeouts: " + seen.TimeoutReason);
+            RunPerformance viewer = await OverviewAsync(host.Viewer, run.Id, ct).ConfigureAwait(false);
+            CoreAssert.True(viewer.ContentWithheld && viewer.Messages.Single(m => m.Text == viewer.ContextReason).Parameters["error"] == PerformanceContent.Removed && !ServerJson.Serialize(viewer).Contains(context.Parameters["error"], StringComparison.Ordinal), "without the error: " + viewer.ContextReason);
         }
 
         private static async Task HarnessAsync(ServerHost host, CancellationToken ct)

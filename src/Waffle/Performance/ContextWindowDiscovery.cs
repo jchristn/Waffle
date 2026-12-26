@@ -9,6 +9,7 @@ namespace Waffle.Performance
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Exceptions;
+    using Waffle.Reporting;
     using Waffle.Subjects;
 
     /// <summary>
@@ -73,9 +74,15 @@ namespace Waffle.Performance
                 if (!ollama && !Done(report)) await LookAsync(report, _Root + "/api/v0/models/" + Uri.EscapeDataString(_Model), null, r => ContextWindowParser.Model(r, "/api/v0/models"), token).ConfigureAwait(false);
                 if (!ollama && !Done(report)) await LookAsync(report, _Root + "/info", null, ContextWindowParser.TextGenerationInfo, token).ConfigureAwait(false);
             }
-            if (report.Findings.Count < 1) report.Reason ??= "the endpoint does not report a context size for " + _Model;
-            else report.Reason = null;
+            if (report.Findings.Count > 0) Explain(report, null);
+            else if (report.Reason == null) Explain(report, PerformanceMessages.ContextNotReported(_Model));
             return report;
+        }
+
+        private static void Explain(ContextWindowReport report, ReportMessage? message)
+        {
+            report.Reason = message?.Text;
+            report.Message = message;
         }
 
         private static bool Done(ContextWindowReport report)
@@ -101,12 +108,12 @@ namespace Waffle.Performance
                 catch (SubjectException ex)
                 {
                     // A server without this route answers with an error, which is the normal case here.
-                    if (ex.Failure == SubjectFailureEnum.Connection || ex.Failure == SubjectFailureEnum.Timeout) report.Reason = "the endpoint could not be reached: " + ex.Message;
+                    if (ex.Failure == SubjectFailureEnum.Connection || ex.Failure == SubjectFailureEnum.Timeout) Explain(report, PerformanceMessages.ContextNotReached(ex.Message));
                     return false;
                 }
                 catch (HttpRequestException ex)
                 {
-                    if (ex.StatusCode == null) report.Reason = "the endpoint could not be reached: " + ex.Message;
+                    if (ex.StatusCode == null) Explain(report, PerformanceMessages.ContextNotReached(ex.Message));
                     return false;
                 }
                 catch (JsonException)
@@ -115,7 +122,7 @@ namespace Waffle.Performance
                 }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested)
                 {
-                    report.Reason = "the endpoint did not answer within " + _LookupTimeoutSeconds + " seconds";
+                    Explain(report, PerformanceMessages.ContextNoAnswer(_LookupTimeoutSeconds));
                     return false;
                 }
             }

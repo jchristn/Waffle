@@ -30,6 +30,7 @@ import { sentenceText } from '../../utils/messages.ts';
 import { onlyPacks } from '../../utils/runResult.ts';
 import PackResults, { PackTile } from './PackResults.tsx';
 import { ReplayNote, TotalTiles } from '../../components/RunNotes.tsx';
+import TableScroll from '../../components/TableScroll.tsx';
 import { isReplay, onlyMeasured, runTotals } from '../../utils/runNumbers.ts';
 import PerformanceOverview, { PerformanceNotices } from './PerformanceOverview.tsx';
 import RequestInspector from './RequestInspector.tsx';
@@ -125,7 +126,7 @@ function SubDimension({ run, sub, onClose }: { run: Run; sub: RunSubDimension; o
       {points.length > 0 && <LineChart title={t('run.curve')} note={curve?.knee != null ? t('run.knee', { value: String(curve.knee) }) : undefined} xName={curve?.parameter ?? ''} range={[0, 1]} reference={curve?.threshold ? { name: t('run.threshold'), value: curve.threshold } : undefined} formatX={(v) => `${curve?.parameter ?? ''} ${formatNumber(v)}`} formatXAxis={(v) => formatCompact(v)} formatY={(v) => formatPercent(v, 0)} series={[{ name: label('field', 'score'), points }]} />}
       {rows.length > 0 && (
         <figure className="chart"><figcaption className="chart-head"><h3>{t('run.grid', { row: grid?.rowParameter ?? '', column: grid?.columnParameter ?? '' })}</h3></figcaption>
-          <div className="table-scroll" tabIndex={0} role="region" aria-label={t('run.grid', { row: grid?.rowParameter ?? '', column: grid?.columnParameter ?? '' })}><table className="data heat"><thead><tr><th scope="col" className="ltr">{grid?.rowParameter}</th>{columns.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead><tbody>{rows.map((r) => <tr key={r}><th scope="row">{r}</th>{columns.map((c) => { const cell = grid?.cells?.find((x) => String(x.row) === r && String(x.column) === c); return <td key={c} className="num" style={cell ? { background: `color-mix(in srgb, var(--series-1) ${Math.round(cell.compliance * 45)}%, var(--surface))` } : undefined}>{cell ? formatPercent(cell.compliance, 0) : '-'}</td>; })}</tr>)}</tbody></table></div>
+          <TableScroll label={t('run.grid', { row: grid?.rowParameter ?? '', column: grid?.columnParameter ?? '' })}><table className="data heat"><thead><tr><th scope="col" className="ltr">{grid?.rowParameter}</th>{columns.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead><tbody>{rows.map((r) => <tr key={r}><th scope="row">{r}</th>{columns.map((c) => { const cell = grid?.cells?.find((x) => String(x.row) === r && String(x.column) === c); return <td key={c} className="num" style={cell ? { background: `color-mix(in srgb, var(--series-1) ${Math.round(cell.compliance * 45)}%, var(--surface))` } : undefined}>{cell ? formatPercent(cell.compliance, 0) : '-'}</td>; })}</tr>)}</tbody></table></TableScroll>
         </figure>
       )}
       <RecordFields kind="RunSubDimension" record={sub} />

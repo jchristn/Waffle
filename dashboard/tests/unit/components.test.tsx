@@ -211,6 +211,20 @@ describe('performance overview', () => {
     expect(screen.getByText('Incomplete')).toBeTruthy();
     expect(screen.getByText(/Refused with an HTTP status: 3/)).toBeTruthy();
   });
+  it('explains missing timeouts and a missing context size with their codes', () => {
+    const messages: RunPerformance['messages'] = [
+      { code: 'timeoutsNoSuccess', text: 'no measured request succeeded', parameters: {} },
+      { code: 'contextNotReached', text: 'the endpoint could not be reached: refused', parameters: { error: 'refused' } },
+      { code: 'contextReportedSmaller', text: 'smaller', parameters: { reported: '16384', configured: '32768' } },
+    ];
+    const gone = found(true, { messages, warnings: ['smaller'], timeoutReason: 'no measured request succeeded', contextComparison: 'notReported', reportedContextTokens: null, contextReason: 'the endpoint could not be reached: refused' });
+    mount(<><PerformanceNotices found={gone} /><PerformanceOverview found={gone} /></>);
+    expect(screen.getByText('No measured request succeeded, so there are no timeouts to suggest.')).toBeTruthy();
+    expect(screen.getByText('The endpoint could not be reached to read the context size. refused')).toBeTruthy();
+    expect(screen.getByText('The endpoint allows 16,384 tokens of context. The run is set to 32,768, so longer prompts may fail or be cut.')).toBeTruthy();
+    // It did not say that it reports none, because nobody could ask it.
+    expect(screen.queryByText('The endpoint does not report it')).toBeNull();
+  });
   it('has a dash for what was not measured, and leaves out context and cache', () => {
     mount(<PerformanceOverview found={found(true, { requestTimeoutSeconds: null, inactivityTimeoutSeconds: null, stallTimeoutSeconds: null, timeoutReason: 'needs 5 samples', contextComparison: null, cacheColdMedianMs: null, cacheWarmMedianMs: null, estimatedCostUsd: null, workloads: [] })} />);
     expect(tile('Whole request').textContent).toContain('-');

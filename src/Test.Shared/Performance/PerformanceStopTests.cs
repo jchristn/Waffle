@@ -40,6 +40,10 @@ namespace Test.Shared.Performance
                 new TestCaseDescriptor(_Suite, "Simultaneous", "Requests that are refused at the same time count once", SimultaneousAsync),
                 new TestCaseDescriptor(_Suite, "Never", "Zero never stops for this reason", NeverAsync),
                 new TestCaseDescriptor(_Suite, "Codes", "Every reason has a code with its values", CodesAsync),
+                new TestCaseDescriptor(_Suite, "ContextCodes", "Every reason for a missing context size has a code with its values, without secrets", ContextCodesAsync),
+                new TestCaseDescriptor(_Suite, "ContextContent", "Removing content removes the error of the context lookup from the reason and its code", ContextContentAsync),
+                new TestCaseDescriptor(_Suite, "TimeoutCodes", "Missing and doubtful timeout suggestions have a code", TimeoutCodesAsync),
+                new TestCaseDescriptor(_Suite, "WarningCodes", "Every warning of a measurement has a code with its values", WarningCodesAsync),
                 new TestCaseDescriptor(_Suite, "Content", "Removing content removes errors from the coded reasons", ContentAsync),
                 new TestCaseDescriptor(_Suite, "Estimate", "The plan warns when the estimate is near or above a limit", EstimateAsync)
             });
@@ -88,6 +92,103 @@ namespace Test.Shared.Performance
                 CoreAssert.Equal("3", Of(r, "endpointNotReached").Parameters["attempts"], "attempts");
                 CoreAssert.True(r.IncompleteReasons.Single().StartsWith("the endpoint cannot be reached, so measuring stopped after 3 attempts: ", StringComparison.Ordinal), r.IncompleteReasons[0]);
                 CoreAssert.True(r.Workloads.All(w => w.IncompleteReason == r.IncompleteReasons[0]), "both workloads say so");
+            }
+        }
+
+        private static async Task<PerformanceResult> LookupAsync(ContextWindowReport report, CancellationToken token)
+        {
+            PerformanceRequest ask = Ask(new MeasuredSubject(n => MeasuredSubject.Reply(1, 2)) { Context = n => report }, 1, PerformanceProbes.ContextWindow);
+            ask.SecretValues.Add("canary-secret");
+            return await RunAsync(ask, token).ConfigureAwait(false);
+        }
+
+        private static async Task<ContextWindowReport> DiscoverAsync(Exception? failure, CancellationToken token)
+        {
+            return await new ContextWindowDiscovery(new Uri("http://host.invalid/v1"), "m-1", (uri, body, t) => failure == null ? Task.FromResult(System.Text.Json.JsonDocument.Parse("{}")) : Task.FromException<System.Text.Json.JsonDocument>(failure)).RunAsync(token).ConfigureAwait(false);
+        }
+
+        private static async Task ContextCodesAsync(CancellationToken token)
+        {
+            Dictionary<string, Exception?> cases = new Dictionary<string, Exception?>
+            {
+                { "contextNotReported model=m-1", null },
+                { "contextNotReached error=down canary-secret", new SubjectException("down canary-secret", null, true) { Failure = SubjectFailureEnum.Connection } },
+                { "contextNotReached error=no route", new System.Net.Http.HttpRequestException("no route") },
+                { "contextNoAnswer seconds=10", new OperationCanceledException() }
+            };
+            foreach (KeyValuePair<string, Exception?> c in cases)
+            {
+                ContextWindowReport report = await DiscoverAsync(c.Value, token).ConfigureAwait(false);
+                CoreAssert.Equal(c.Key, report.Message!.Code + " " + String.Join(",", report.Message.Parameters.Select(p => p.Key + "=" + p.Value)), "code of the lookup");
+                CoreAssert.Equal(report.Reason, report.Message.Text, "the text of the code is the reason");
+                PerformanceResult r = await LookupAsync(report, token).ConfigureAwait(false);
+                ReportMessage found = Of(r, report.Message.Code);
+                CoreAssert.True(found.Text == r.ContextWindow!.Reason && r.Messages!.Count(m => m.Text == found.Text) == 1, "one code for the reason of the result: " + r.ContextWindow.Reason);
+                CoreAssert.True(!(found.Text + String.Join(" ", found.Parameters.Values)).Contains("canary-secret", StringComparison.Ordinal), "a secret in " + found.Text);
+                CoreAssert.Equal(c.Key.Contains("canary-secret", StringComparison.Ordinal), report.Reason!.Contains("canary-secret", StringComparison.Ordinal), "the report of the subject stays as it is");
+            }
+
+            PerformanceResult harness = await RunAsync(Ask(new ScriptedSubject(q => new SubjectResponse { Content = "x" }), 1, PerformanceProbes.ContextWindow), token).ConfigureAwait(false);
+            CoreAssert.True(Of(harness, "contextNotSupported").Text == harness.ContextWindow!.Reason && Of(harness, "contextNotSupported").Parameters["provider"].Length > 0, "a subject that cannot be asked");
+            PerformanceResult silent = await LookupAsync(new ContextWindowReport(), token).ConfigureAwait(false);
+            CoreAssert.True(Of(silent, "contextNotReported").Text == silent.ContextWindow!.Reason && Of(silent, "contextNotReported").Parameters["model"].Length < 1, "a report without a reason");
+            PerformanceResult own = await LookupAsync(new ContextWindowReport { Reason = "words of a host" }, token).ConfigureAwait(false);
+            CoreAssert.True(own.ContextWindow!.Reason == "words of a host" && !(own.Messages ?? new List<ReportMessage>()).Any(m => m.Text == own.ContextWindow.Reason), "text without a code stays text");
+            ReportMessage other = new ReportMessage("contextNoAnswer", "another sentence");
+            own = await LookupAsync(new ContextWindowReport { Reason = "words of a host", Message = other }, token).ConfigureAwait(false);
+            CoreAssert.True(own.ContextWindow!.Reason == "words of a host" && !(own.Messages ?? new List<ReportMessage>()).Any(m => m.Code == "contextNoAnswer"), "a code for another sentence does not count");
+
+            ContextWindowReport small = new ContextWindowReport();
+            small.Findings.Add(new ContextWindowFinding { Source = "/test", Kind = ContextWindowKindEnum.Served, Tokens = 4096 });
+            PerformanceRequest ask = Ask(new MeasuredSubject(n => MeasuredSubject.Reply(1, 2)) { Context = n => small }, 1, PerformanceProbes.ContextWindow);
+            ask.Settings!.MaxContextTokens = 8192;
+            PerformanceResult less = await RunAsync(ask, token).ConfigureAwait(false);
+            ReportMessage warning = Of(less, "contextReportedSmaller");
+            CoreAssert.True(less.ContextWindow!.Reason == null && less.Warnings.Contains(warning.Text) && warning.Parameters["reported"] == "4096" && warning.Parameters["configured"] == "8192", warning.Text);
+        }
+
+        private static async Task ContextContentAsync(CancellationToken token)
+        {
+            ContextWindowReport report = await DiscoverAsync(new System.Net.Http.HttpRequestException("private words"), token).ConfigureAwait(false);
+            PerformanceResult r = await LookupAsync(report, token).ConfigureAwait(false);
+            CoreAssert.True(r.ContextWindow!.Reason!.Contains("private words", StringComparison.Ordinal) && r.Samples.Count == 0, "the error is there without any sample");
+            PerformanceContent.Remove(r);
+            CoreAssert.Equal("the endpoint could not be reached: removed", r.ContextWindow.Reason, "reason");
+            CoreAssert.True(Of(r, "contextNotReached").Text == r.ContextWindow.Reason && Of(r, "contextNotReached").Parameters["error"] == "removed", "code");
+        }
+
+        private static async Task TimeoutCodesAsync(CancellationToken token)
+        {
+            PerformanceResult none = await RunAsync(Ask(new MeasuredSubject(n => throw Down(false)), 3), token).ConfigureAwait(false);
+            CoreAssert.True(none.Timeouts.RequestSeconds == null && Of(none, "timeoutsNoSuccess").Text == none.Timeouts.Reason, "no suggestion: " + none.Timeouts.Reason);
+            PerformanceRequest once = Ask(new MeasuredSubject(n => n == 0 ? throw new SubjectException("slow", null, false) { Failure = SubjectFailureEnum.Timeout } : MeasuredSubject.Reply(1, 2)), 3);
+            PerformanceResult some = await RunAsync(once, token).ConfigureAwait(false);
+            CoreAssert.True(some.Timeouts.RequestSeconds > 0 && some.Timeouts.Reason == null && some.Warnings.Contains(Of(some, "timeoutsMaybeShort").Text), "a doubtful suggestion: " + String.Join("; ", some.Warnings));
+            PerformanceResult good = await RunAsync(Ask(new MeasuredSubject(n => MeasuredSubject.Reply(1, 2)), 3), token).ConfigureAwait(false);
+            CoreAssert.True(good.Timeouts.RequestSeconds > 0 && good.Messages == null, "nothing to say about a good one");
+        }
+
+        private static async Task WarningCodesAsync(CancellationToken token)
+        {
+            foreach (string code in new string[] { "firstOutputStreamingOff", "firstOutputNotStreamed", "firstOutputNotMeasured" })
+            {
+                MeasuredSubject subject = new MeasuredSubject(n => new SubjectResponse
+                {
+                    Content = "x", Usage = new TokenUsage { InputTokens = 5 },
+                    Exchange = code == "firstOutputNotMeasured" ? null : new SubjectExchange { TotalMs = 5, StreamRequested = true }
+                });
+                subject.Capabilities.SamplingSeed = false;
+                PerformanceRequest ask = Ask(subject, 2);
+                ask.Settings!.SamplingSeed = 7;
+                ask.Settings.Streaming = code == "firstOutputStreamingOff" ? "off" : "on";
+                PerformanceResult r = await RunAsync(ask, token).ConfigureAwait(false);
+                CoreAssert.True(Of(r, code).Text.StartsWith("No first-output times: ", StringComparison.Ordinal), Of(r, code).Text);
+                Of(r, "outputTokensEstimated");
+                CoreAssert.Equal("measured", Of(r, "samplingSeedUnsupported").Parameters["model"], "the model of the seed");
+                ReportMessage size = Of(r, "inputSizeDiffers");
+                PerformanceWorkload w = r.Workloads.Single();
+                CoreAssert.Equal(w.Name + " " + w.TargetInputTokens + " 5", size.Parameters["workload"] + " " + size.Parameters["target"] + " " + size.Parameters["counted"], size.Text);
+                CoreAssert.True(r.Warnings.All(t => r.Messages!.Count(m => m.Text == t) == 1), "a warning without a code: " + String.Join("; ", r.Warnings));
             }
         }
 

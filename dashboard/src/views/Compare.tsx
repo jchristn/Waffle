@@ -11,6 +11,7 @@ import PageHeader from '../components/PageHeader.tsx';
 import { RecordFields } from '../components/RecordInspector.tsx';
 import { ErrorState, Loading, Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
+import TableScroll from '../components/TableScroll.tsx';
 import ScorePlot from '../charts/ScorePlot.tsx';
 import type { Comparison, ExportFormat } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
@@ -158,7 +159,7 @@ function Differences({ title, rows, tolerance, group, onChanged }: { title: stri
   return (
     <section className="table-card" aria-label={title}>
       <div className="table-title"><h2>{title}</h2><span className="muted small">{t('compare.points')}</span></div>
-      <div className="table-scroll" tabIndex={0} role="region" aria-label={title}>
+      <TableScroll label={title}>
         <table className={cards ? 'data cards' : 'data'} role={cards ? 'table' : undefined}>
           <thead><tr><th scope="col">{label('field', group ?? 'subDimension')}</th>{heads.map((h) => <th key={h} scope="col" className="end">{h}</th>)}<th scope="col">{label('field', 'result')}</th></tr></thead>
           <tbody role={cards ? 'rowgroup' : undefined}>{rows.map((d) => {
@@ -176,7 +177,7 @@ function Differences({ title, rows, tolerance, group, onChanged }: { title: stri
             );
           })}</tbody>
         </table>
-      </div>
+      </TableScroll>
     </section>
   );
 }

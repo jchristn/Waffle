@@ -69,9 +69,62 @@ namespace Waffle.Performance
             return new ReportMessage(ReportMessageCodes.WorkloadNoSuccess, "no request succeeded");
         }
 
-        internal static ReportMessage NoMeasuredSuccess()
+        internal static ReportMessage NoTimeouts()
         {
-            return new ReportMessage(ReportMessageCodes.WorkloadNoSuccess, "no measured request succeeded");
+            return new ReportMessage(ReportMessageCodes.TimeoutsNoSuccess, "no measured request succeeded");
+        }
+
+        internal static ReportMessage TimeoutsMaybeShort()
+        {
+            return new ReportMessage(ReportMessageCodes.TimeoutsMaybeShort, "Some requests timed out. They are not part of the timeout suggestions, which may therefore be too short.");
+        }
+
+        internal static ReportMessage ContextNotSupported(string provider)
+        {
+            return new ReportMessage(ReportMessageCodes.ContextNotSupported, "reading the context size is not supported for " + provider + " subjects").With("provider", provider);
+        }
+
+        internal static ReportMessage ContextNotReported(string? model)
+        {
+            return new ReportMessage(ReportMessageCodes.ContextNotReported, "the endpoint does not report a context size" + (model == null ? "" : " for " + model)).With("model", model);
+        }
+
+        internal static ReportMessage ContextNotReached(string error)
+        {
+            return new ReportMessage(ReportMessageCodes.ContextNotReached, "the endpoint could not be reached: " + error).With("error", error);
+        }
+
+        internal static ReportMessage ContextNoAnswer(int seconds)
+        {
+            return new ReportMessage(ReportMessageCodes.ContextNoAnswer, "the endpoint did not answer within " + N(seconds) + " seconds").With("seconds", seconds);
+        }
+
+        internal static ReportMessage ContextReportedSmaller(int reported, int configured)
+        {
+            return new ReportMessage(ReportMessageCodes.ContextReportedSmaller, "The endpoint reports a context of " + PerformancePlanner.Text(reported) + " tokens, less than the configured " + PerformancePlanner.Text(configured) + ". Longer prompts may fail or be cut.")
+                .With("reported", reported).With("configured", configured);
+        }
+
+        internal static ReportMessage NoFirstOutput(string reason)
+        {
+            string code = reason switch
+            {
+                SampleBuilder.StreamingOff => ReportMessageCodes.FirstOutputStreamingOff,
+                SampleBuilder.StreamingRefused or SampleBuilder.NotStreamed => ReportMessageCodes.FirstOutputNotStreamed,
+                _ => ReportMessageCodes.FirstOutputNotMeasured
+            };
+            return new ReportMessage(code, "No first-output times: " + reason + ".");
+        }
+
+        internal static ReportMessage OutputTokensEstimated()
+        {
+            return new ReportMessage(ReportMessageCodes.OutputTokensEstimated, "The endpoint did not report output tokens for every request, so some rates rest on estimates.");
+        }
+
+        internal static ReportMessage InputSizeDiffers(string workload, long target, long counted)
+        {
+            return new ReportMessage(ReportMessageCodes.InputSizeDiffers, workload + " aimed for " + PerformancePlanner.Text(target) + " input tokens; the endpoint counted " + PerformancePlanner.Text(counted) + ".")
+                .With("target", target).With("counted", counted).With(_Workload, workload);
         }
 
         internal static ReportMessage NotAlone()
@@ -116,6 +169,7 @@ namespace Waffle.Performance
             texts.AddRange(result.Warnings);
             texts.AddRange(result.Workloads.SelectMany(w => new string?[] { w.SkipReason, w.IncompleteReason }));
             texts.Add(result.Timeouts.Reason);
+            texts.Add(result.ContextWindow?.Reason);
             return MessageLog.For(texts, known);
         }
 

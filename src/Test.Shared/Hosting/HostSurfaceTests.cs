@@ -19,6 +19,7 @@ namespace Test.Shared.Hosting
     using Waffle.Judging;
     using Waffle.Packs;
     using Waffle.Performance;
+    using Waffle.Reporting;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
     using Waffle.Subjects.Command;
@@ -211,7 +212,9 @@ namespace Test.Shared.Hosting
                     subject.Capabilities.SamplingSeed = honored;
                     EvaluationRequest r = RunFixture.Request(subject);
                     r.Sampling.Seed = seed;
-                    CoreAssert.Equal(expected, (await RunFixture.RunAsync(r, token).ConfigureAwait(false)).Warnings.Count(w => w.StartsWith(_Seed + "recorded", StringComparison.Ordinal)), "evaluation, " + which);
+                    EvaluationReport seeded = await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+                    CoreAssert.Equal(expected, seeded.Warnings.Count(w => w.StartsWith(_Seed + "recorded", StringComparison.Ordinal)), "evaluation, " + which);
+                    CoreAssert.Equal(expected, (seeded.Messages ?? new List<ReportMessage>()).Count(m => m.Code == ReportMessageCodes.SamplingSeedUnsupported && m.Parameters["model"] == "recorded" && seeded.Warnings.Contains(m.Text)), "the code of the warning, " + which);
                     CoreAssert.Equal(expected, (await SuiteValidationTests.Evaluator().PlanAsync(r, token).ConfigureAwait(false)).Warnings.Count(w => w.StartsWith(_Seed, StringComparison.Ordinal)), "plan, " + which);
                     if (seed != null) CoreAssert.True(subject.Received.All(q => q.Sampling.Seed == seed), "the subject still gets the seed");
 

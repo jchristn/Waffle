@@ -324,6 +324,19 @@
     "workloadIterationsMissing",
     "workloadNoSuccess",
     "workloadsAllSkipped",
+    "timeoutsNoSuccess",
+    "timeoutsMaybeShort",
+    "contextNotSupported",
+    "contextNotReported",
+    "contextNotReached",
+    "contextNoAnswer",
+    "contextReportedSmaller",
+    "firstOutputStreamingOff",
+    "firstOutputNotStreamed",
+    "firstOutputNotMeasured",
+    "outputTokensEstimated",
+    "inputSizeDiffers",
+    "samplingSeedUnsupported",
     "compareUnmatched",
     "compareSeeds",
     "compareTooFewCases",
@@ -6793,7 +6806,7 @@
      "name": "messages",
      "type": "RunMessage[]",
      "nullable": false,
-     "text": "Codes and values of the sentences in incompleteReasons, warnings, timeoutReason and the reasons of the workloads, found by their text."
+     "text": "Codes and values of the sentences in incompleteReasons, warnings, timeoutReason, contextReason and the reasons of the workloads, found by their text."
     },
     {
      "name": "startedUtc",
@@ -6890,6 +6903,12 @@
      "type": "string",
      "nullable": true,
      "text": "`notReported`, `equal`, `reportedSmaller` or `reportedLarger`, or null when it was not looked up."
+    },
+    {
+     "name": "contextReason",
+     "type": "string",
+     "nullable": true,
+     "text": "Why the endpoint's context size is not known, in English, or null when it is known or was not looked up."
     },
     {
      "name": "cacheColdMedianMs",

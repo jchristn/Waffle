@@ -76,8 +76,11 @@ alpha and may contain breaking changes.
 - Runs of task packs only (`"steps": ["packs"]`), with their own plan, progress and overview.
 - Live lists steps from their start and shows the result with how to read it, and screen readers hear the progress. "Duplicate and change" opens New run with everything a run was started with (`GET /api/v1/runs/{id}/request`). Input that is not saved is not lost without a question or when a session ends. Setup continues with a saved endpoint.
 - Fixed: a run cancelled while it waited for its runner kept steps that never ended.
+- The MCP tool `waffle_get_run_request` returns the request of a run, to start it again with changes.
+- The reasons for missing timeouts and context sizes, and all warnings of a performance measurement, have codes and are translated.
+- Wide tables never show a part of a number or time at an edge. Setup asks before input that is not saved is lost.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
-- The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
+- The server has an MCP endpoint at `/mcp` with 39 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.
 - Added `waffle runner`, which connects a computer to a Waffle server and runs evaluations there: API endpoints, agent harnesses and local commands. The computer's owner decides what is allowed, keys can stay on the computer, and results are kept on disk while the server is away. It can run as a launchd, systemd or Windows background service. It applies run profiles within the owner's limits, continues interrupted runs without repeating finished trials, and runs approved task packs.
 - Added telemetry records for every run, case, trial, request, attempt, tool call, check and judge vote, with a documented field catalog and JSON schema, `.trace.jsonl.gz` files, and OpenTelemetry traces and metrics named `Waffle`. `waffle trace` summarizes, lists, exports and checks a trace.

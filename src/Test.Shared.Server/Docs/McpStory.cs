@@ -34,6 +34,7 @@ namespace Test.Shared.Server.Docs
             "waffle_cancel_run|{ \"runId\": \"{{mcpRunId}}\" }",
             "waffle_enumerate_runs|{ \"state\": \"completed\", \"maxResults\": {{pageSize}} }",
             "waffle_get_run|{ \"runId\": \"{{runId}}\" }",
+            "waffle_get_run_request|{ \"runId\": \"{{runId}}\" }",
             "waffle_get_run_summary|{ \"runId\": \"{{runId}}\" }",
             "waffle_enumerate_dimension_results|{ \"runId\": \"{{runId}}\" }",
             "waffle_explain_score|{ \"runId\": \"{{importedRunId}}\", \"dimension\": \"ambiguity\", \"maxExamples\": 2 }",

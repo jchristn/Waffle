@@ -48,6 +48,7 @@ describe('reasons of measurements', () => {
   it('name the measurement, the numbers and the error of the endpoint', () => {
     expect(codeText('workloadFailuresInARow', { workload: 'parallel-16', failures: '3', error: 'Too many requests' })).toBe('parallel-16: It stopped after too many failures in a row: 3. Too many requests');
     expect(codeText('workloadAboveMaxContext', { needed: '132000', limit: '32768' })).toBe('It needs 132,000 tokens of context. The setting allows 32,768.');
+    expect(codeText('inputSizeDiffers', { workload: 'latency', target: '4000', counted: '2512' })).toBe('latency: It should send 4,000 input tokens. The endpoint counted 2,512.');
     expect(codeText('budgetTight', { tokens: '900', maxTokens: '1000' })).toContain('900');
     expect(codeText('budgetTight', {})).toBeNull();
   });
@@ -102,6 +103,8 @@ describe('coded messages', () => {
       // A name keeps its own order inside a right-to-left sentence.
       expect(text.includes('\u2068CASE\u2069'), locale.code).toBe(locale.dir === 'rtl');
       expect(text.startsWith('\u200f'), locale.code).toBe(locale.dir === 'rtl');
+      // Also when the name of a measurement comes first.
+      expect(codeText('inputSizeDiffers', { workload: 'latency', target: '4000', counted: '2512' })!.startsWith('\u200f'), locale.code).toBe(locale.dir === 'rtl');
     }
   });
 });
