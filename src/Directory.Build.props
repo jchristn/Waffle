@@ -10,6 +10,8 @@
     <Authors>Joel Christner</Authors>
     <Copyright>(c) Joel Christner</Copyright>
     <Deterministic>true</Deterministic>
+    <!-- Release files name their sources as /_/src/..., not by the folder of the person who built them. -->
+    <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
     <PackageProjectUrl>https://github.com/jchristn/waffle</PackageProjectUrl>
     <RepositoryUrl>https://github.com/jchristn/waffle</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
