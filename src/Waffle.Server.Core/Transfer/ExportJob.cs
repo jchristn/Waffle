@@ -4,7 +4,6 @@ namespace Waffle.Server.Core.Transfer
     using System.Collections.Generic;
     using System.IO;
     using System.IO.Compression;
-    using System.Linq;
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
@@ -69,7 +68,7 @@ namespace Waffle.Server.Core.Transfer
                     Run run = await _Database.Runs.ReadAsync(TenantScope.For(tenantId), input.RunIds[i], token).ConfigureAwait(false) ?? throw ServerException.NotFound("run", input.RunIds[i]);
                     byte[] json = await _Reports.ReadAsync(run, input.IncludeTranscripts, input.IncludeEvidence, token).ConfigureAwait(false);
                     byte[] content = input.Format == ExportFormatEnum.Markdown ? Encoding.UTF8.GetBytes(MarkdownReportWriter.Render(ReportStore.Parse(json))) : json;
-                    string name = FileName(run.Name);
+                    string name = ExportNames.From(run.Name, "report");
                     if (!names.Add(name)) names.Add(name = name + "-" + run.Id);
                     if (zip == null)
                     {
@@ -95,12 +94,6 @@ namespace Waffle.Server.Core.Transfer
             payloads.AddTo(batch);
             await _Database.ApplyAsync(batch, token).ConfigureAwait(false);
             context.Progress(input.RunIds.Count, input.RunIds.Count);
-        }
-
-        private static string FileName(string name)
-        {
-            string ret = String.Concat(name.Select(c => Char.IsLetterOrDigit(c) || c == '-' || c == '_' || c == '.' ? c : '-')).Trim('-', '.');
-            return ret.Length < 1 ? "report" : ret.Length > 100 ? ret.Substring(0, 100) : ret;
         }
     }
 }

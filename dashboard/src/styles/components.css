@@ -40,6 +40,7 @@
 .toasts { position: fixed; bottom: 16px; inset-inline-end: 16px; z-index: 80; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px)); }
 .toast { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow); font-size: var(--fs-sm); }
 .toast > span { flex: 1; }
+.toast > .btn { flex: none; }
 .toast > .icon { margin-top: 3px; }
 .toast-success > .icon { color: var(--success); }
 .toast-error > .icon { color: var(--danger); }
@@ -91,8 +92,9 @@ legend { padding: 0 6px; font-weight: 650; font-size: var(--fs-sm); }
 
 /* Tables */
 .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
-.table-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px 0; }
-.table-note { padding: 10px 14px; }
+.table-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px 10px; }
+.table-title:has(+ .table-bar) { padding-bottom: 0; }
+.table-card > .muted, .table-card > .tiles { margin: 0 14px 12px; }
 .table-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 12px; font-size: var(--fs-xs); }
 .table-bar-end { margin-inline-start: auto; flex-wrap: wrap; }
 .table-count { color: var(--text-muted); }
@@ -125,7 +127,38 @@ table.data .btn-link { min-width: 130px; justify-content: flex-start; }
 .cell-check { width: 34px; padding-inline-end: 0 !important; }
 .cell-actions { width: 44px; text-align: end !important; }
 /* The row menu stays in reach while a wide table scrolls sideways. */
-.data td.cell-actions { position: sticky; inset-inline-end: 0; background: var(--surface); }
+.data .cell-actions { position: sticky; inset-inline-end: 0; }
+.data td.cell-actions { background: var(--surface); }
+/* A total with the part of it that is named below. */
+.with-part .muted { display: inline-block; max-width: 110px; white-space: normal; }
+/* Grows over a number that would only be seen in part, see useCover.ts. */
+.data .cell-actions::before { content: ''; position: absolute; inset-block: 0; inset-inline-end: 100%; width: var(--cover, 0); background: inherit; border-inline-start: var(--cover-line, 0) solid var(--border); }
+.data.cards .cell-actions::before { content: none; }
+/* A number that leads to what it counts. */
+.btn-number { min-width: 28px; min-height: 24px; padding: 2px 6px; border-radius: 4px; color: var(--link, var(--accent)); text-decoration: underline; font-variant-numeric: inherit; }
+.btn-number:hover { background: var(--surface-hover); }
+.table-note { padding: 4px 14px 10px; }
+
+/* Rows as cards on a phone, so that no value stands behind the edge or the row menu. */
+.card-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; align-items: center; padding: 2px 12px 10px; font-size: var(--fs-xs); }
+.card-bar select { width: auto; max-width: 220px; min-height: 28px; padding: 3px 7px; }
+.cards, .cards tbody { display: block; }
+.cards thead { display: none; }
+.cards tr { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 11px 12px; border-top: 1px solid var(--border); content-visibility: auto; contain-intrinsic-size: auto 240px; }
+.cards tr:has(> .cell-actions) { padding-inline-end: 46px; }
+.cards-check tr { padding-inline-start: 40px; }
+.data.cards td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+.data.cards td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-xs); color: var(--text-muted); }
+.data.cards .end { text-align: start; }
+.data.cards .cell-main { grid-column: 1 / -1; order: -1; font-weight: 600; }
+.data.cards td.cell-check, .data.cards td.cell-actions { position: absolute; top: 9px; width: auto; background: none; }
+.data.cards td.cell-check { inset-inline-start: 12px; }
+.data.cards td.cell-actions { inset-inline-end: 8px; }
+.data.cards td .clip { max-width: 100%; }
+.data.cards .badge { max-width: 100%; white-space: normal; }
+.data.cards .btn-link { min-width: 0; text-align: start; }
+.data.cards .clickable:hover td, .data.cards tr[aria-selected='true'] td { background: none; }
+.data.cards tr[aria-selected='true'] { background: var(--surface-hover); }
 .sort { display: inline-flex; gap: 5px; align-items: center; font: inherit; color: inherit; }
 .sort-mark { font-size: 0.6rem; }
 .sort-idle { opacity: 0.45; }

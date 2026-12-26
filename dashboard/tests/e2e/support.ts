@@ -6,9 +6,11 @@ export const RUN_TABS = ['overview', 'live', 'cases', 'timeline', 'requests', 't
 /** The first trial of the run and the first comparison. `go` finds their ids. */
 export const TRIAL = `${RUN}/trials/@trial`;
 export const COMPARISON = '/compare/@comparison';
+/** Both replies to a case whose score differs in the first comparison. */
+export const COMPARED_CASE = '/compare/@changed';
 /** Every page of the dashboard. */
 export const ROUTES = [
-  '/home', '/runs', '/runs/new', ...RUN_TABS.map((t) => `${RUN}/${t}`), TRIAL, '/compare', COMPARISON, '/baselines', '/subjects', '/judges', '/secrets', '/profiles', '/suites', '/packs', '/runners', '/jobs',
+  '/home', '/runs', '/runs/new', ...RUN_TABS.map((t) => `${RUN}/${t}`), TRIAL, '/compare', COMPARISON, COMPARED_CASE, '/baselines', '/subjects', '/judges', '/secrets', '/profiles', '/suites', '/packs', '/runners', '/jobs',
   '/analytics/quality', '/analytics/performance', '/analytics/usage', '/analytics/errors', '/telemetry/requests', '/telemetry/tool-calls', '/telemetry/commands', '/telemetry/checks', '/telemetry/catalog',
   '/request-history', '/api-explorer', '/mcp-explorer', '/settings', '/server', '/tenants', '/users', '/credentials', '/audit', '/no-such-page',
 ];
@@ -34,6 +36,14 @@ export async function signIn(page: Page, { as = 'admin', theme = 'light', locale
 
 const found = new Map<string, string>();
 
+async function changedCase(page: Page): Promise<string> {
+  const { token } = (await (await page.request.post('/api/v1/auth/login', { data: { email: 'admin@waffle', password: 'password' } })).json()) as { token: string };
+  const read = async (path: string) => (await page.request.get(path, { headers: { Authorization: `Bearer ${token}` } })).json() as Promise<unknown>;
+  const { objects } = (await read('/api/v1/comparisons?maxResults=1')) as { objects: { id: string }[] };
+  const { report } = (await read(`/api/v1/comparisons/${objects[0]!.id}`)) as { report: { changedCases: { caseId: string }[] } };
+  return `${objects[0]!.id}/case?key=${encodeURIComponent(report.changedCases[0]!.caseId)}`;
+}
+
 /** Open a page and wait for its content. */
 export async function go(page: Page, route: string): Promise<void> {
   const names = { '@trial': '/api/v1/runs/run_1008/trials?maxResults=1', '@comparison': '/api/v1/comparisons?maxResults=1' };
@@ -47,6 +57,7 @@ export async function go(page: Page, route: string): Promise<void> {
     }
     address = address.replace(name, found.get(name)!);
   }
+  if (route.includes('@changed')) address = route.replace('@changed', await changedCase(page));
   await page.goto(address);
   await settled(page);
 }

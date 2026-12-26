@@ -155,6 +155,7 @@ namespace Waffle.Server.Core.Database
             conditions.Equal("id", id);
             conditions.Equal("pinned", false);
             conditions.In("state", RunStates.Ended);
+            conditions.Raw("NOT EXISTS (SELECT 1 FROM baselines WHERE baselines.run_id = runs.id)");
             return Database.WriteAsync(async sql =>
             {
                 if (await sql.ExecuteAsync("DELETE FROM runs" + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) < 1) return false;

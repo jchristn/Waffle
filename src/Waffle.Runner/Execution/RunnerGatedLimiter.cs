@@ -16,6 +16,7 @@ namespace Waffle.Runner.Execution
         private readonly RunnerPauseGate _Gate;
         private readonly IConcurrencyLimiter _Shared;
         private readonly string? _RunId;
+        private readonly string? _Group;
         private int _RunLeases = 0;
 
         /// <summary>
@@ -24,12 +25,15 @@ namespace Waffle.Runner.Execution
         /// <param name="gate">Pause gate of the run. Not null.</param>
         /// <param name="shared">Limit shared by all runs. Not null.</param>
         /// <param name="runId">Run id for the shared limit, or null to keep the one that is asked with.</param>
+        /// <param name="group">Whose run it is, or null to keep the group of each request. Runs of one group may be named to each other. Not blank.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public RunnerGatedLimiter(RunnerPauseGate gate, IConcurrencyLimiter shared, string? runId)
+        public RunnerGatedLimiter(RunnerPauseGate gate, IConcurrencyLimiter shared, string? runId, string? group = null)
         {
             _Gate = RunnerGuard.NotNull(gate, nameof(gate));
             _Shared = RunnerGuard.NotNull(shared, nameof(shared));
             _RunId = runId;
+            if (group != null) ArgumentException.ThrowIfNullOrWhiteSpace(group);
+            _Group = group;
         }
 
         /// <inheritdoc />
@@ -38,7 +42,7 @@ namespace Waffle.Runner.Execution
             ArgumentNullException.ThrowIfNull(request);
             await _Gate.EnterAsync(token).ConfigureAwait(false);
             if (request.Scope == LimiterScopeEnum.Request && Volatile.Read(ref _RunLeases) > 0) return new ConcurrencyLease(() => { });
-            ConcurrencyRequest mine = new ConcurrencyRequest { Host = request.Host, Purpose = request.Purpose, RunId = _RunId ?? request.RunId, Exclusive = request.Exclusive, Scope = request.Scope, Labels = request.Labels };
+            ConcurrencyRequest mine = new ConcurrencyRequest { Host = request.Host, Purpose = request.Purpose, RunId = _RunId ?? request.RunId, Exclusive = request.Exclusive, Scope = request.Scope, Labels = request.Labels, Group = _Group ?? request.Group };
             IDisposable lease = await _Shared.AcquireAsync(mine, token).ConfigureAwait(false);
             if (request.Scope != LimiterScopeEnum.Run) return lease;
             Interlocked.Increment(ref _RunLeases);

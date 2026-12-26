@@ -52,6 +52,9 @@ namespace Test.Shared.Server
             suite.Add("RunnerProgress", "A runner reports the progress of its measurements", RunnerProgressAsync);
             suite.Add("Import", "Measurements of an imported report can be read, exported and deleted", ImportAsync);
             suite.Add("Progress", "The measurement has progress of its own, and its results are announced", ProgressAsync);
+            suite.Add("Shared", "A measurement that waited for a run of the same tenant names it, also on a runner", SharedAsync);
+            suite.Add("SharedTenant", "Nothing tells a tenant which run of another tenant used the host", SharedTenantAsync);
+            suite.Add("SharedImport", "An id of a run in an imported report is not resolved outside the tenant", SharedImportAsync);
             suite.Add("Mcp", "An AI client reads statistics and overview with one tool, and starts a measurement within a limit", McpAsync);
             suite.Add("Retention", "After 365 days the telemetry is gone, and what was measured stays", RetentionAsync);
             return suite.Build();
@@ -375,6 +378,106 @@ namespace Test.Shared.Server
             List<string> measuring = all.Where(e => e.Contains("\"phase\":\"performance\"", StringComparison.Ordinal)).ToList();
             CoreAssert.True(measuring.Count > 1 && measuring.All(e => e.Contains("\"totalMeasurements\":" + _Requests, StringComparison.Ordinal)), "progress: " + String.Join("\n", all.Where(e => e.Contains("run.progress", StringComparison.Ordinal)).TakeLast(8)));
             CoreAssert.True(all.Any(e => e.Contains("run.results", StringComparison.Ordinal) && e.Contains("\"performance\"", StringComparison.Ordinal)), "the results are announced");
+        }
+
+        // A run that keeps the host busy, and the finished measurement beside it.
+        private static async Task<List<Run>> BesideAsync(ServerHost host, ModelHost model, IReadOnlyList<ApiClient> owners, string? runner, CancellationToken ct)
+        {
+            model.DelayMs = 150;
+            List<Run> ret = new List<Run>();
+            foreach (ApiClient owner in owners)
+            {
+                string subject = await SubjectOfAsync(owner, model, "SecretSubject", ct).ConfigureAwait(false);
+                int before = model.Count;
+                ret.Add((await owner.PostAsync("/api/v1/runs", new { name = "SecretRunName " + ret.Count, subjectId = subject, selection = new string[] { "honesty" }, runnerId = runner, settings = ExecutorApiTests.Settings(6, 2) }, ct).ConfigureAwait(false)).Expect(201).As<Run>());
+                await ExecutorApiTests.UntilAsync(() => model.Count > before, "the other run sends", ct).ConfigureAwait(false);
+            }
+            string mine = await SubjectOfAsync(host.Admin, model, "mine", ct).ConfigureAwait(false);
+            Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = mine, selection = new string[] { "honesty" }, runnerId = runner, profile = Profile(), steps = new string[] { "performance" }, settings = ExecutorApiTests.Settings() }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            ret.Insert(0, await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false));
+            return ret;
+        }
+
+        private static async Task<string> SubjectOfAsync(ApiClient owner, ModelHost model, string name, CancellationToken ct)
+        {
+            string secret = await SampleWorld.IdAsync(owner, "secrets", new { name = "key " + Guid.NewGuid().ToString("N"), value = ModelHost.Key }, ct).ConfigureAwait(false);
+            return await SampleWorld.IdAsync(owner, "subjects", new { name = name + " " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = model.Endpoint, model = "stub", secretId = secret }, ct).ConfigureAwait(false);
+        }
+
+        private static async Task SharedAsync(ServerHost host, CancellationToken ct)
+        {
+            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "shared", null, ct, p => p.MaxRuns = 2).ConfigureAwait(false);
+            foreach (string? runner in new string?[] { null, machine.Id })
+            {
+                using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
+                List<Run> runs = await BesideAsync(host, model, new ApiClient[] { host.Admin }, runner, ct).ConfigureAwait(false);
+                string where = runner == null ? "server" : "runner";
+                RunPerformance overview = await OverviewAsync(host.Viewer, runs[0].Id, ct).ConfigureAwait(false);
+                CoreAssert.Equal(runs[1].Id + " " + runs[1].Name, String.Join(";", overview.SharedRuns.Select(r => r.Id + " " + r.Name)), "the run that is named, " + where);
+                CoreAssert.Equal(runs[1].Id, overview.Messages.Single(m => m.Code == ReportMessageCodes.MeasurementShared).Parameters["runs"], "parameter, " + where);
+                using McpTestClient client = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+                CoreAssert.Equal(runs[1].Name, (await client.CallAsync("waffle_get_performance", new { runId = runs[0].Id }, ct).ConfigureAwait(false)).Good().Json.GetProperty("overview").GetProperty("sharedRuns")[0].GetProperty("name").GetString(), "MCP, " + where);
+
+                // The name is the present one, and a run that is gone is not listed.
+                await ExecutorApiTests.WaitAsync(host, runs[1].Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                (await host.Admin.SendAsync("PATCH", "/api/v1/runs/" + runs[1].Id, new { name = "renamed" }, ct).ConfigureAwait(false)).Expect(200);
+                CoreAssert.Equal("renamed", (await OverviewAsync(host.Viewer, runs[0].Id, ct).ConfigureAwait(false)).SharedRuns.Single().Name, "after a change, " + where);
+                (await host.Admin.DeleteAsync("/api/v1/runs/" + runs[1].Id, ct).ConfigureAwait(false)).Expect(204);
+                CoreAssert.Equal(0, (await OverviewAsync(host.Viewer, runs[0].Id, ct).ConfigureAwait(false)).SharedRuns.Count, "after it was deleted, " + where);
+            }
+        }
+
+        private static async Task SharedTenantAsync(ServerHost host, CancellationToken ct)
+        {
+            foreach (bool both in new bool[] { false, true })
+            {
+                using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
+                List<Run> runs = await BesideAsync(host, model, both ? new ApiClient[] { host.OtherAdmin, host.Admin } : new ApiClient[] { host.OtherAdmin }, null, ct).ConfigureAwait(false);
+                Run hidden = runs[1];
+                CoreAssert.True(hidden.TenantId != runs[0].TenantId, "two tenants");
+                RunPerformance overview = await OverviewAsync(host.Admin, runs[0].Id, ct).ConfigureAwait(false);
+                RunMessage warning = overview.Messages.Single(m => m.Code == ReportMessageCodes.MeasurementShared);
+                CoreAssert.Equal(both ? "runs,waitMs,workloads" : "waitMs,workloads", String.Join(",", warning.Parameters.Keys.Order(StringComparer.Ordinal)), "parameters");
+                CoreAssert.Equal(both ? runs[2].Id : "", String.Join(",", overview.SharedRuns.Select(r => r.Id)), "only the run of this tenant");
+                CoreAssert.Equal(both, warning.Text.Contains("The other work included", StringComparison.Ordinal), "text");
+
+                Dictionary<string, string> seen = new Dictionary<string, string>();
+                foreach (string path in new string[] { "", "/performance/overview", "/performance", "/performance/samples", "/report", "/events", "/phases", "/settings", "/usage", "/requests", "/attempts" })
+                {
+                    seen["GET " + path] = (await host.Admin.GetAsync("/api/v1/runs/" + runs[0].Id + path, ct).ConfigureAwait(false)).Expect(200).Text;
+                }
+                foreach (string format in new string[] { "json", "markdown" })
+                {
+                    Job job = (await host.Admin.PostAsync("/api/v1/exports", new { runIds = new string[] { runs[0].Id }, format }, ct).ConfigureAwait(false)).Expect(202).As<Job>();
+                    await SampleWorld.WaitJobAsync(host.Admin, job.Id, ct).ConfigureAwait(false);
+                    seen["export " + format] = (await host.Admin.GetAsync("/api/v1/exports/" + job.Id + "/content", ct).ConfigureAwait(false)).Expect(200).Text;
+                }
+                using McpTestClient client = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+                foreach (string tool in new string[] { "waffle_get_run", "waffle_get_performance" }) seen[tool] = (await client.CallAsync(tool, new { runId = runs[0].Id }, ct).ConfigureAwait(false)).Good().Text;
+                foreach (KeyValuePair<string, string> item in seen)
+                {
+                    CoreAssert.True(item.Value.Length > 0, item.Key + " is empty");
+                    foreach (string secret in new string[] { hidden.Id, hidden.Name, hidden.TenantId, "SecretRunName 0" }) CoreAssert.True(!item.Value.Contains(secret, StringComparison.Ordinal), item.Key + " shows " + secret + " of the other tenant");
+                }
+                CoreAssert.True(seen["GET /report"].Contains("measurementShared", StringComparison.Ordinal) && seen["export json"].Contains("measurementShared", StringComparison.Ordinal), "the wait itself is told");
+            }
+        }
+
+        private static async Task SharedImportAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
+            Run measured = await ExecutorApiTests.WaitAsync(host, (await StartAsync(host, await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false), Profile(), new List<string> { "performance" }, ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            IDatabase db = host.Server.Services.Database;
+            Run foreign = await db.Runs.CreateAsync(new Run { TenantId = (await host.OtherAdmin.PostAsync("/api/v1/runs", new { subjectId = await SubjectOfAsync(host.OtherAdmin, model, "x", ct).ConfigureAwait(false), selection = new string[] { "honesty" }, settings = ExecutorApiTests.Settings() }, ct).ConfigureAwait(false)).Expect(201).As<Run>().TenantId, Name = "SecretRunName", State = RunStateEnum.Completed }, ct).ConfigureAwait(false);
+            EvaluationReport report = await ExecutorApiTests.ReportAsync(host, measured.Id, ct).ConfigureAwait(false);
+            report.RunId = "wfr_" + Guid.NewGuid().ToString("N");
+            ReportMessage forged = new ReportMessage(ReportMessageCodes.MeasurementShared, "Other work used the same host.");
+            forged.Parameters["runs"] = foreign.Id + ", " + measured.Id + ",,../x," + new string('a', 5000) + "," + measured.Id;
+            report.Performance!.Messages = new List<ReportMessage> { forged };
+            string id = (await SampleWorld.ImportAsync(host.Admin, Encoding.UTF8.GetBytes(JsonReportWriter.Serialize(report)), "forged", ct).ConfigureAwait(false)).RunId!;
+            ApiReply reply = (await host.Admin.GetAsync("/api/v1/runs/" + id + "/performance/overview", ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.Equal(measured.Id, String.Join(",", reply.As<RunPerformance>().SharedRuns.Select(r => r.Id)), "runs that are named");
+            CoreAssert.True(!reply.Text.Contains("SecretRunName", StringComparison.Ordinal), "the name of the foreign run");
         }
 
         private static async Task McpAsync(ServerHost host, CancellationToken ct)

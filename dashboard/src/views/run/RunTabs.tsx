@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Badge from '../../components/Badge.tsx';
 import FieldValue, { selectionText } from '../../components/FieldValue.tsx';
-import { choiceFilter, columnsFor, numberFilter, searchFilter, textFilter, withCell, yesNoFilter } from '../../components/columns.tsx';
+import { choiceFilter, columnsFor, numberFilter, percentFilter, searchFilter, textFilter, withCell, yesNoFilter } from '../../components/columns.tsx';
 import { JsonViewer, DiffViewer } from '../../components/CodeViewer.tsx';
 import { CopyableId } from '../../components/CopyButton.tsx';
 import Icon from '../../components/Icon.tsx';
@@ -25,6 +25,7 @@ import { useRemote } from '../../hooks/useRemote.ts';
 import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatPercent, formatRate } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { saveBlob } from '../../utils/save.ts';
+import { trialStatus } from '../../utils/verdict.ts';
 import { sentenceText } from '../../utils/messages.ts';
 import { onlyPacks } from '../../utils/runResult.ts';
 import PackResults, { PackTile } from './PackResults.tsx';
@@ -145,14 +146,14 @@ export function Cases({ run }: Props) {
       {!trials ? (
         <RunTable
           runId={run.id} kind="cases" record="RunCase" title={label('field', 'caseCount')} name={(c) => c.caseKey} onOpen={setOpen}
-          specs={['!caseKey=name', 'dimension', 'subDimension', 'kind', 'status', 'score=score', 'passAll', 'trialCount', 'errorCount', 'durationMs=duration', '-parameters', '-template', '-variant', '-inputTokens=tokens', '-outputTokens', '-reason']}
-          filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), textFilter('template'), choiceFilter('kind', 'kind', ['trap', 'control', 'standard']), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), numberFilter('minScore', 0, 1), numberFilter('maxScore', 0, 1), yesNoFilter('passAll')]}
+          specs={['!caseKey=name', 'dimension', 'subDimension', 'kind', 'status', 'score=score', 'passAll', 'trialCount', 'errorCount', 'durationMs=duration', '-parameters', '-template', '-variant', '-inputTokens', '-outputTokens=tokens', '-reason']}
+          filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), textFilter('template'), choiceFilter('kind', 'kind', ['trap', 'control', 'standard']), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), percentFilter('minScore'), percentFilter('maxScore'), yesNoFilter('passAll')]}
         />
       ) : (
         <RunTable
           runId={run.id} kind="trials" record="Trial" prefix="t." title={label('field', 'trialCount')} name={(x) => `${x.caseKey} #${x.trialNumber}`} onOpen={openTrial}
-          specs={['!caseKey', 'trialNumber', 'dimension', 'status', 'score=score', 'checksPassed', 'checksTotal', 'durationMs=duration', 'errorClass', 'inputTokens=tokens', '-outputTokens', '-totalMs', 'modelMs', '-queueMs', '-requestWaitMs', '-retryWaitMs', '-firstOutputWaitMs', '-generatingMs', '-toolMs', '-gradingMs', '-retries', '-stopReason', '-error']}
-          filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), textFilter('errorClass'), numberFilter('minScore', 0, 1), numberFilter('maxScore', 0, 1), yesNoFilter('hasTranscript')]}
+          columns={withCell(columnsFor<Trial>('!caseKey', 'trialNumber', 'dimension', 'status', 'score=score', 'checksPassed', 'checksTotal', 'durationMs=duration', 'errorClass', 'inputTokens', 'outputTokens=tokens', '-totalMs', 'modelMs', '-queueMs', '-requestWaitMs', '-retryWaitMs', '-firstOutputWaitMs', '-generatingMs', '-toolMs', '-gradingMs', '-retries', '-stopReason', '-error'), 'status', (x) => <Badge status={trialStatus(x)} />)}
+          filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), textFilter('errorClass'), percentFilter('minScore'), percentFilter('maxScore'), yesNoFilter('hasTranscript')]}
         />
       )}
       {open && (
@@ -177,7 +178,7 @@ function CaseTrials({ run, row }: { run: Run; row: RunCase }) {
     <section>
       <h3>{t('run.trials')}</h3>
       {data.objects.length > 1 && <p className="muted small">{t(same ? 'run.stable' : 'run.unstable')}</p>}
-      <ul className="run-list">{data.objects.map((x) => <li key={x.id}><Link to={`/runs/${run.id}/trials/${x.id}`}>{t('explain.trial', { number: formatNumber(x.trialNumber) })}</Link><span className="num small">{formatOf(x.checksPassed, x.checksTotal)}, {formatDuration(x.durationMs)}</span><b className="num">{x.status === 'graded' ? formatPercent(x.score) : '-'}</b><Badge status={x.status} /></li>)}</ul>
+      <ul className="run-list">{data.objects.map((x) => <li key={x.id}><Link to={`/runs/${run.id}/trials/${x.id}`}>{t('explain.trial', { number: formatNumber(x.trialNumber) })}</Link><span className="num small">{formatOf(x.checksPassed, x.checksTotal)}, {formatDuration(x.durationMs)}</span><b className="num">{x.status === 'graded' ? formatPercent(x.score) : '-'}</b><Badge status={trialStatus(x)} /></li>)}</ul>
     </section>
   );
 }
@@ -189,7 +190,7 @@ export function Requests({ run }: Props) {
     <>
       <RunTable
         runId={run.id} kind="requests" record="ModelRequest" title={t('run.tab.requests')} name={(r) => r.servedModel ?? r.requestedModel ?? r.id} onOpen={setOpen}
-        specs={['startOffsetMs=position', 'purpose', '!requestedModel', 'status', 'durationMs=duration', 'attempts', 'inputTokens=tokens', 'outputTokens', 'tokensSource', 'finishReason', 'costUsd=cost', '-refusedBy', '-errorClass', '-cachedInputTokens', '-reasoningTokens', '-endpointHost', '-streamed', '-messageCount', '-toolDefinitionCount']}
+        specs={['startOffsetMs=position', 'purpose', '!requestedModel', 'status', 'durationMs=duration', 'attempts', 'inputTokens', 'outputTokens=tokens', 'tokensSource', 'finishReason', 'costUsd=cost', '-refusedBy', '-errorClass', '-cachedInputTokens', '-reasoningTokens', '-endpointHost', '-streamed', '-messageCount', '-toolDefinitionCount']}
         filters={[choiceFilter('purpose', 'purpose', ['subject', 'judge', 'performance', 'workspace']), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled']), textFilter('requestedModel'), textFilter('finishReason'), textFilter('errorClass'), textFilter('trialId')]}
       />
       <RunTable

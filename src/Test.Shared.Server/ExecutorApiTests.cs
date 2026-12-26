@@ -253,7 +253,8 @@ namespace Test.Shared.Server
         private static async Task ProgressAsync(ServerHost host, CancellationToken ct)
         {
             using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
-            model.DelayMs = 120;
+            // Long answers first: progress is sent about once a second, and must meet both trials at work.
+            model.DelayMs = 1500;
             model.FailsSome = true;
             Dictionary<string, object> settings = Settings(2, 2);
             settings["maxRetries"] = 1;
@@ -262,6 +263,8 @@ namespace Test.Shared.Server
             using EventClient client = await EventClient.SignInAsync(host, host.Admin, ct).ConfigureAwait(false);
             Run run = await StartAsync(host, await SubjectAsync(host, model, ct).ConfigureAwait(false), settings, ct).ConfigureAwait(false);
             Task<List<RunProgress>> following = FollowAsync(client, run.Id, RunStateEnum.Paused, ct);
+            await UntilAsync(() => model.Count >= 6, "the first trials", ct).ConfigureAwait(false);
+            model.DelayMs = 120;
             await UntilAsync(() => model.Count >= run.TrialCount / 2, "the run is under way", ct).ConfigureAwait(false);
             (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/pause", null, ct).ConfigureAwait(false)).Expect(202);
             List<RunProgress> first = await following.ConfigureAwait(false);

@@ -259,7 +259,7 @@ namespace Waffle.Server.Core.Runs
             return await ChangedAsync(caller, id, "runUpdated", "run.updated", token).ConfigureAwait(false);
         }
 
-        /// <summary>Delete a run that has ended.</summary>
+        /// <summary>Delete a run that has ended, is not pinned and is not the run of a baseline. Its comparisons go with it.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="id">Run.</param>
         /// <param name="token">Cancellation token.</param>
@@ -273,7 +273,9 @@ namespace Waffle.Server.Core.Runs
             {
                 run = await ReadAsync(caller, id, token).ConfigureAwait(false);
                 if (run.Pinned) throw new ServerException(ErrorCodes.Pinned, "The run is pinned. Unpin it first.");
-                throw ServerException.InvalidState(ServerJson.EnumText(run.State), "The run has not ended. Cancel it first.");
+                if (!RunStates.Ended.Contains(run.State)) throw ServerException.InvalidState(ServerJson.EnumText(run.State), "The run has not ended. Cancel it first.");
+                Baseline? baseline = (await _Database.Baselines.EnumerateAsync(TenantScope.For(run.TenantId), new BaselineFilter { RunId = id, MaxResults = 1 }, false, token).ConfigureAwait(false)).Objects.FirstOrDefault();
+                throw new ServerException(ErrorCodes.InUse, "The baseline " + (baseline?.Name ?? "of this run") + " uses this run. Delete it or give it another run first.").With("usedBy", baseline?.Id);
             }
             await _Leases.ForgetAsync(id, token).ConfigureAwait(false);
             _Events.Publish("run.deleted", run.TenantId, id, new Dictionary<string, string> { { "id", id } });

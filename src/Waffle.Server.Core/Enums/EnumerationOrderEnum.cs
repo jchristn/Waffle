@@ -2,6 +2,7 @@ namespace Waffle.Server.Core.Enums
 {
     /// <summary>
     /// Order of a list. A list supports the orders for which it has a field.
+    /// <c>activeDescending</c> gives the runs that have not ended first, and the newest first in both groups.
     /// </summary>
     public enum EnumerationOrderEnum
     {
@@ -21,7 +22,9 @@ namespace Waffle.Server.Core.Enums
         CostAscending,
         CostDescending,
         StartedAscending,
-        StartedDescending
+        StartedDescending,
+        ActiveAscending,
+        ActiveDescending
 #pragma warning restore CS1591
     }
 }

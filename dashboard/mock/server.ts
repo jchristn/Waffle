@@ -70,9 +70,12 @@ function page(rows: Record<string, unknown>[], c: Call): Record<string, unknown>
   return { success: true, maxResults, skip, continuationToken: remaining > 0 ? `t${skip + maxResults}` : null, endOfResults: remaining === 0, totalRecords: rows.length, recordsRemaining: remaining, totalMs: 1.5, objects };
 }
 
+const OPEN: ReadonlySet<string> = new Set(['queued', 'waitingForRunner', 'running', 'pausing', 'paused', 'cancelling']);
 const SORT: Record<string, (r: Row) => unknown> = {
   created: (r) => r.createdUtc, name: (r) => r.name ?? r.caseKey ?? r.path ?? r.dimension, position: (r) => r.position ?? r.sequence, score: (r) => r.score ?? r.overallScore, duration: (r) => r.durationMs ?? r.totalMs,
-  tokens: (r) => (r.inputTokens === null ? null : Number(r.inputTokens) + Number(r.outputTokens)), cost: (r) => r.costUsd ?? r.estimatedCostUsd, started: (r) => r.startedUtc,
+  tokens: (r) => r.totalTokens ?? r.outputTokens, cost: (r) => ('totalCostUsd' in r ? r.totalCostUsd : r.costUsd), started: (r) => r.startedUtc,
+  // Runs that have not ended come first in descending order. The newest is first among equals in both directions.
+  active: (r) => (OPEN.has(String(r.state)) ? 1 : 0),
 };
 
 /** Checks the query of a list against the contract, then filters and sorts. */
@@ -107,7 +110,7 @@ function select(rows: Row[], c: Call): Row[] {
   if (ordering && (!parts || !list.sorts.includes(parts[1]!))) throw new Failure(400, 'validationFailed', 'This list cannot be sorted that way.', ['ordering']);
   if (parts) {
     const value = SORT[parts[1]!]!, sign = parts[2] === 'Ascending' ? 1 : -1;
-    result = [...result].sort((a, b) => { const x = value(a) as string | number | null, y = value(b) as string | number | null; return x === y ? 0 : x === null || x === undefined ? 1 : y === null || y === undefined ? -1 : (x < y ? -1 : 1) * sign; });
+    result = [...result].sort((a, b) => { const x = value(a) as string | number | null, y = value(b) as string | number | null; return x === y ? (parts[1] === 'active' ? String(b.createdUtc).localeCompare(String(a.createdUtc)) : 0) : x === null || x === undefined ? -sign : y === null || y === undefined ? sign : (x < y ? -1 : 1) * sign; });
   }
   return result;
 }
@@ -244,7 +247,7 @@ function analytics(kind: 'scores' | 'latency' | 'usage' | 'errors', c: Call): Re
   const byId = new Map(runs.map((r) => [r.id, r]));
   const dimension = c.query.get('dimension');
   if (kind === 'scores') {
-    const points = runs.filter((r) => r.overallScore !== null).flatMap((r) => [{ dimension: 'overall', score: r.overallScore, low: r.overallLow, high: r.overallHigh, cases: r.caseCount }, ...store.all('RunDimension').filter((d) => d.runId === r.id)].filter((d) => !dimension || d.dimension === dimension).map((d) => ({ runId: r.id, runName: r.name, subjectId: r.subjectId, model: r.model, dimension: d.dimension, score: d.score, low: d.low, high: d.high, cases: d.cases, atUtc: r.completedUtc })));
+    const points = runs.filter((r) => r.overallScore !== null).flatMap((r) => [{ dimension: 'overall', score: r.overallScore, low: r.overallLow, high: r.overallHigh, cases: r.caseCount }, ...store.all('RunDimension').filter((d) => d.runId === r.id)].filter((d) => !dimension || d.dimension === dimension).map((d) => ({ runId: r.id, runName: r.name, subjectId: r.subjectId, model: r.model, dimension: d.dimension, score: d.score, low: d.low, high: d.high, cases: d.cases, selection: r.selection, selectionHash: d.dimension === 'overall' ? String((r.selection as string[]).join()).replace(/[^a-z]/g, '').slice(0, 16) : `${String(d.dimension)}0`, atUtc: r.completedUtc })));
     return page(points, c);
   }
   const requests = store.all('ModelRequest').filter((r) => byId.has(String(r.runId)));
@@ -328,7 +331,7 @@ const HANDLERS: Record<string, Handler> = {
   'POST /api/v1/runs': (c) => { const p = plan(c) as { trials: number; applicableCases: number; packs: { trials: number } | null }; return newRun(c, own('Subject', String(c.body.subjectId), c), p.packs && p.trials === 0 ? { trialCount: 0, caseCount: 0, packTrials: p.packs.trials, state: 'running' } : { packTrials: p.packs?.trials ?? 0 }); },
   'GET /api/v1/runs/{id}/request': requestOf,
   'PATCH /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); Object.assign(r, values('Run', c.body), { updatedUtc: nowIso() }); emit('run.updated', String(r.tenantId), r.id, shape('Run', r, false)); return r; },
-  'DELETE /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); if (r.pinned) throw new Failure(409, 'pinned'); drop('Run', r.id); emit('run.deleted', String(r.tenantId), r.id, { id: r.id }); return undefined; },
+  'DELETE /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); if (r.pinned) throw new Failure(409, 'pinned'); if (OPEN.has(String(r.state))) throw new Failure(409, 'invalidState'); if (store.all('Baseline').some((b) => b.runId === r.id)) throw new Failure(409, 'inUse'); for (const x of store.all('Comparison').filter((v) => v.baselineRunId === r.id || v.candidateRunId === r.id)) drop('Comparison', x.id); drop('Run', r.id); emit('run.deleted', String(r.tenantId), r.id, { id: r.id }); return undefined; },
   'POST /api/v1/runs/{id}/pause': (c) => move(c, ['queued', 'waitingForRunner', 'running'], 'paused'), 'POST /api/v1/runs/{id}/resume': (c) => move(c, ['paused', 'incomplete', 'failed', 'cancelled'], 'running'),
   'POST /api/v1/runs/{id}/cancel': (c) => move(c, ['queued', 'waitingForRunner', 'running', 'pausing', 'paused'], 'cancelled'),
   'POST /api/v1/runs/{id}/clone': (c) => { const r = own('Run', c.ids[0], c); return newRun(c, own('Subject', String(r.subjectId), c), { parentRunId: r.id, name: String(c.body.name ?? `${r.name} copy`) }); },
@@ -341,8 +344,20 @@ const HANDLERS: Record<string, Handler> = {
   'GET /api/v1/payloads/{id}/content': (c) => { const p = own('Payload', c.ids[0], c); if (!canReadContent(c.user)) throw new Failure(403, 'contentForbidden'); const x = store.content.get(p.id)!; return { type: x.type, bytes: x.bytes } satisfies Raw; },
   'GET /api/v1/analytics/scores': (c) => analytics('scores', c), 'GET /api/v1/analytics/latency': (c) => analytics('latency', c), 'GET /api/v1/analytics/usage': (c) => analytics('usage', c), 'GET /api/v1/analytics/errors': (c) => analytics('errors', c),
   'POST /api/v1/imports': (c) => { if (!('runId' in c.body) && !('schemaVersion' in c.body)) throw new Failure(400, 'reportInvalid'); return job(c, { tenantId: writeTenant(c), kind: 'import', fileName: c.query.get('name') }); },
-  'POST /api/v1/exports': (c) => job(c, { kind: 'export', runId: (c.body.runIds as string[] | undefined)?.[0] ?? c.body.runId, fileName: 'run.json' }),
-  'GET /api/v1/exports/{id}/content': (c) => { own('Job', c.ids[0], c); return { type: 'application/json', bytes: Buffer.from('{"schemaVersion":"1.0"}') } satisfies Raw; },
+  // Takes a moment, as on the real server.
+  'POST /api/v1/exports': (c) => {
+    const ids = c.body.runIds as string[], markdown = c.body.format === 'markdown';
+    const name = ids.length > 1 ? 'waffle-reports.zip' : `${String(own('Run', ids[0], c).name).replace(/[^\w ,-]/g, '-')}.${markdown ? 'md' : 'json'}`;
+    const j = job(c, { kind: 'export', state: 'running', progressDone: 0, progressTotal: ids.length, completedUtc: null, runId: ids.length === 1 ? ids[0] : null });
+    setTimeout(() => { Object.assign(j, { state: 'completed', progressDone: ids.length, completedUtc: nowIso(), fileName: name }); emit('job.updated', c.tenant, null, shape('Job', j, false)); }, 700);
+    return j;
+  },
+  'GET /api/v1/exports/{id}/content': (c) => { const markdown = String(own('Job', c.ids[0], c).fileName).endsWith('.md'); return { type: markdown ? 'text/markdown' : 'application/json', bytes: Buffer.from(markdown ? '# Waffle report\n' : '{"schemaVersion":"1.0"}') } satisfies Raw; },
+  'GET /api/v1/comparisons/{id}/content': (c) => {
+    const x = own('Comparison', c.ids[0], c), format = c.query.get('format') ?? 'json';
+    if (format !== 'json' && format !== 'markdown') throw new Failure(400, 'validationFailed', 'Unknown format.', ['format']);
+    return { type: format === 'json' ? 'application/json' : 'text/markdown', bytes: Buffer.from(format === 'json' ? JSON.stringify(x.report) : `# Comparison: ${String(x.name)}\n`) } satisfies Raw;
+  },
   'POST /api/v1/jobs/{id}/cancel': (c) => Object.assign(own('Job', c.ids[0], c), { state: 'cancelled', cancelRequested: true }), 'POST /api/v1/jobs/{id}/retry': (c) => Object.assign(own('Job', c.ids[0], c), { state: 'queued', errorCode: null, errorMessage: null }),
   'POST /api/v1/runner-enrollments': (c) => ({ enrollment: shape('RunnerEnrollment', store.add('RunnerEnrollment', { tenantId: writeTenant(c), name: c.body.name, expiresUtc: new Date(Date.now() + 900000).toISOString() }), false), token: `wre_${randomUUID().replaceAll('-', '')}` }),
   'DELETE /api/v1/runners/{id}': (c) => { const r = own('Runner', c.ids[0], c); if (r.state !== 'revoked') throw new Failure(409, 'invalidState'); drop('Runner', r.id); return undefined; },
@@ -515,7 +530,7 @@ setInterval(() => {
     const tasks = Number(run.trialCount) === 0 && Number(run.packTrials) > 0;
     const done = tasks ? 0 : Math.min(Number(run.trialCount) - 2, Number(run.completedTrials) + 1);
     if (tasks) run.completedPackTrials = Math.min(Number(run.packTrials) - 1, Number(run.completedPackTrials) + 1);
-    Object.assign(run, { completedTrials: done, inputTokens: Number(run.inputTokens) + 420, outputTokens: Number(run.outputTokens) + 130, requests: Number(run.requests) + 1 });
+    Object.assign(run, { completedTrials: done, inputTokens: Number(run.inputTokens) + 420, outputTokens: Number(run.outputTokens) + 130, totalTokens: Number(run.totalTokens) + 550, requests: Number(run.requests) + 1 });
     emit('run.progress', String(run.tenantId), run.id, { phase: tasks ? 'packs' : 'running', packTrials: run.packTrials, completedPackTrials: run.completedPackTrials, passedPackTrials: run.passedPackTrials, totalTrials: run.trialCount, completedTrials: done, activeTrials: 2, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: Date.now() - Date.parse(String(run.startedUtc)), message: null });
   }
 }, 1000).unref();

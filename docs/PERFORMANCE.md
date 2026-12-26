@@ -71,7 +71,9 @@ the workload stops. When nothing has succeeded at all by then, the whole measure
 same process runs on that host while it is timed. A workload with several clients holds one exclusive lease for all of
 them. Time spent waiting for a lease or a rate limit is stored as `waitMs` and is in no latency. When other work of
 the process held the host, for example another run of the same server, a warning with the code `measurementShared`
-says how long the requests waited. Work that other programs send to the host is not seen. With `LimiterScope` `Run`
+says how long the requests waited. It names the other run when that run has the same `ConcurrencyRequest.Group`. A server
+uses the tenant as the group, and tells its runners the group of each run. So a run of another tenant is never named, and
+the warning does not say that there was one. Work that other programs send to the host is not seen. With `LimiterScope` `Run`
 one exclusive lease covers the whole measurement, so other work cannot run between two requests either. When the
 limiter says that it could not honor an exclusive lease, the result has a warning.
 

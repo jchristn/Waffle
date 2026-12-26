@@ -152,7 +152,7 @@ reasons in the performance result; there the parameter `workload` names the work
 | `measurementCanceled` | Reason of a performance result: canceled. No parameters. |
 | `measurementTimeLimit` | Reason of a performance result: a time limit was reached. Parameters `setting` (`stepTimeoutSeconds` or `runTimeoutSeconds`) and `seconds`. |
 | `measurementNotAlone` | Warning of a performance result: the limiter could not keep other work off the host. No parameters. |
-| `measurementShared` | Warning of a performance result: requests waited for other work on the same host. Parameters `waitMs` and `workloads`, the number of workloads whose rates are missing for that reason. |
+| `measurementShared` | Warning of a performance result: requests waited for other work on the same host. Parameters `waitMs` and `workloads`, the number of workloads whose rates are missing for that reason. `runs` has the ids of the runs that it waited for, separated by a comma and a space, at most 10. It is there only when runs of the same `ConcurrencyRequest.Group` are known, on a server those of the same tenant. |
 | `measurementNothingSucceeded` | Reason of a performance result: the first iterations all failed. Parameters `failures` and `error`. |
 | `endpointNotReached` | Reason of a performance result: the endpoint cannot be reached at all. Parameters `attempts` and `error`. |
 | `workloadFailuresInARow` | Reason of a performance result: a workload stopped, because too many iterations failed in a row. Parameters `failures` and `error`. |

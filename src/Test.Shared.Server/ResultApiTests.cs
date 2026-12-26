@@ -23,6 +23,7 @@ namespace Test.Shared.Server
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Settings;
+    using Waffle.Server.Core.Transfer;
     using Comparison = Waffle.Server.Core.Models.Comparison;
 
     /// <summary>
@@ -50,6 +51,9 @@ namespace Test.Shared.Server
             suite.Add("Baselines", "Baselines point to runs with results", BaselinesAsync);
             suite.Add("Trends", "Scores, latency and usage are summed up and filtered", TrendsAsync);
             suite.Add("Exports", "Exports give the report back, as JSON, Markdown or zip", ExportsAsync);
+            suite.Add("Changed", "A comparison lists the cases that changed, and anybody who may read it can download it", ChangedAsync);
+            suite.Add("Selections", "Scores say what they cover, so runs with different selections can be told apart", SelectionsAsync);
+            suite.Add("DeleteRun", "The run of a baseline is not deleted, and comparisons go with their run", DeleteRunAsync);
             suite.Add("Jobs", "Jobs that ended cannot be cancelled or repeated unless they failed", JobsAsync);
             suite.Add("Retention", "Retention removes old content, keeps results and spares pinned runs", RetentionAsync);
             suite.Add("Journals", "Retention deletes journals of runs that did not complete, and of paused runs only when asked", JournalsAsync);
@@ -318,6 +322,7 @@ namespace Test.Shared.Server
 
         private static async Task ExportsAsync(ServerHost host, CancellationToken ct)
         {
+            Names();
             string good = await RunAsync(host, "good", ct).ConfigureAwait(false);
             string worse = await RunAsync(host, "worse", ct).ConfigureAwait(false);
             List<byte> expected = (await TestReports.GoodAsync().ConfigureAwait(false)).ToList();
@@ -332,6 +337,80 @@ namespace Test.Shared.Server
             (await host.Admin.PostAsync("/api/v1/exports", new { runIds = Array.Empty<string>() }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "runIds");
             (await host.Admin.PostAsync("/api/v1/exports", new { runIds = Enumerable.Repeat(good, 101) }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "runIds");
             (await host.Admin.PostAsync("/api/v1/exports", new { runIds = new string[] { "run_nothing" } }, ct).ConfigureAwait(false)).Fails(404, "notFound");
+        }
+
+        private static async Task ChangedAsync(ServerHost host, CancellationToken ct)
+        {
+            string good = await RunAsync(host, "good", ct).ConfigureAwait(false);
+            string worse = await RunAsync(host, "worse", ct).ConfigureAwait(false);
+            Comparison made = (await host.Admin.PostAsync("/api/v1/comparisons", new { name = "../a b|<x>", baselineRunId = good, candidateRunId = worse }, ct).ConfigureAwait(false)).Expect(201).As<Comparison>();
+            ComparisonReport report = ComparisonWriter.FromJson(made.Report!.Value.GetRawText());
+            CoreAssert.True(report.ChangedCases.Count > 0 && report.ChangedCases.Count == report.Dimensions.Sum(d => d.Discordant) && report.NeededChanges == 6, "changed cases: " + report.ChangedCases.Count);
+            // Each case leads to its record in both runs, with the same scores.
+            ChangedCase first = report.ChangedCases[0];
+            foreach (KeyValuePair<string, double> side in new Dictionary<string, double> { { good, first.Baseline }, { worse, first.Candidate } })
+            {
+                RunCase found = (await ListAsync<RunCase>(host.Viewer, "runs/" + side.Key + "/cases?caseKey=" + Uri.EscapeDataString(first.CaseId), ct).ConfigureAwait(false)).Objects.Single();
+                CoreAssert.True(found.Score != null && Math.Abs(found.Score.Value - side.Value) < 1e-9 && found.Dimension == first.Dimension, "the case in " + side.Key);
+                CoreAssert.True((await ListAsync<Trial>(host.Viewer, "runs/" + side.Key + "/trials?caseKey=" + Uri.EscapeDataString(first.CaseId), ct).ConfigureAwait(false)).TotalRecords == found.TrialCount, "its trials");
+            }
+
+            ApiReply json = (await host.Viewer.GetAsync("/api/v1/comparisons/" + made.Id + "/content", ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.Equal(report.ChangedCases.Count, ComparisonWriter.FromJson(json.Text).ChangedCases.Count, "the same comparison");
+            CoreAssert.True(json.Headers["content-disposition"].EndsWith("''a-b--x.json", StringComparison.Ordinal), json.Headers["content-disposition"]);
+            ApiReply markdown = (await host.Viewer.GetAsync("/api/v1/comparisons/" + made.Id + "/content?format=markdown", ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.True(markdown.Text.Contains(first.CaseId, StringComparison.Ordinal) && markdown.Text.TrimEnd().EndsWith("RESULT: REGRESSION", StringComparison.Ordinal) && markdown.Headers["content-disposition"].EndsWith(".md", StringComparison.Ordinal), markdown.Text);
+            foreach (string wrong in new string[] { "html", "JSON", "0", "json,markdown" }) (await host.Viewer.GetAsync("/api/v1/comparisons/" + made.Id + "/content?format=" + wrong, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "format");
+            (await host.OtherAdmin.GetAsync("/api/v1/comparisons/" + made.Id + "/content", ct).ConfigureAwait(false)).Fails(404, "notFound");
+            // A reply or evidence never enters a comparison.
+            foreach (TrialResult trial in TestReports.Parse(await TestReports.WorseAsync().ConfigureAwait(false)).Cases.SelectMany(c => c.Trials))
+                foreach (Waffle.Graders.CheckResult check in trial.Checks.Where(c => c.Evidence?.Length > 20))
+                    CoreAssert.True(!json.Text.Contains(check.Evidence!, StringComparison.Ordinal) && !markdown.Text.Contains(check.Evidence!, StringComparison.Ordinal), "evidence in the file: " + check.Evidence);
+        }
+
+        private static async Task SelectionsAsync(ServerHost host, CancellationToken ct)
+        {
+            string good = await RunAsync(host, "good", ct).ConfigureAwait(false);
+            string worse = await RunAsync(host, "worse", ct).ConfigureAwait(false);
+            string other = await RunAsync(host, "other", ct).ConfigureAwait(false);
+            List<ScorePoint> points = (await ListAsync<ScorePoint>(host.Viewer, "analytics/scores", ct).ConfigureAwait(false)).Objects;
+            ScorePoint Of(string run, string dimension) { return points.Single(p => p.RunId == run && p.Dimension == dimension); }
+            CoreAssert.True(Of(good, "overall").SelectionHash.Length == 16 && Of(good, "overall").SelectionHash == Of(worse, "overall").SelectionHash, "the same dimensions");
+            CoreAssert.True(Of(good, "overall").SelectionHash != Of(other, "overall").SelectionHash, "other dimensions");
+            CoreAssert.True(Of(good, "agency").SelectionHash == Of(worse, "agency").SelectionHash && Of(good, "agency").SelectionHash != Of(good, "ambiguity").SelectionHash && Of(good, "agency").SelectionHash != Of(good, "overall").SelectionHash, "one dimension");
+            CoreAssert.True(Of(good, "overall").Selection.SequenceEqual((await host.Viewer.GetAsync("/api/v1/runs/" + good, ct).ConfigureAwait(false)).Expect(200).As<Run>().Selection), "what was asked for");
+            // A dimension that lost a part is not the same measurement any more, although its name is.
+            await host.Server.Services.Database.RunSubDimensions.DeleteAsync(TenantScope.All, (await ListAsync<RunSubDimension>(host.Viewer, "runs/" + worse + "/subdimensions?dimension=agency", ct).ConfigureAwait(false)).Objects[0].Id, ct).ConfigureAwait(false);
+            points = (await ListAsync<ScorePoint>(host.Viewer, "analytics/scores", ct).ConfigureAwait(false)).Objects;
+            CoreAssert.True(Of(good, "agency").SelectionHash != Of(worse, "agency").SelectionHash && Of(good, "overall").SelectionHash != Of(worse, "overall").SelectionHash && Of(good, "ambiguity").SelectionHash == Of(worse, "ambiguity").SelectionHash, "a missing part");
+        }
+
+        private static async Task DeleteRunAsync(ServerHost host, CancellationToken ct)
+        {
+            string good = await RunAsync(host, "good", ct).ConfigureAwait(false);
+            string worse = await RunAsync(host, "worse", ct).ConfigureAwait(false);
+            Baseline baseline = (await host.Admin.PostAsync("/api/v1/baselines", new { name = "keep", runId = good }, ct).ConfigureAwait(false)).Expect(201).As<Baseline>();
+            Comparison comparison = (await host.Admin.PostAsync("/api/v1/comparisons", new { baselineRunId = good, candidateRunId = worse }, ct).ConfigureAwait(false)).Expect(201).As<Comparison>();
+            (await host.Viewer.DeleteAsync("/api/v1/runs/" + worse, ct).ConfigureAwait(false)).Fails(403, "accessDenied");
+            CoreAssert.Equal(baseline.Id, (await host.Admin.DeleteAsync("/api/v1/runs/" + good, ct).ConfigureAwait(false)).Fails(409, "inUse").Parameters["usedBy"], "the baseline is named");
+            (await host.Admin.PostAsync("/api/v1/runs/" + good + "/pin", null, ct).ConfigureAwait(false)).Expect(200);
+            (await host.Admin.DeleteAsync("/api/v1/runs/" + good, ct).ConfigureAwait(false)).Fails(409, "pinned");
+            (await host.Admin.DeleteAsync("/api/v1/runs/" + good + "/pin", ct).ConfigureAwait(false)).Expect(200);
+            (await host.Admin.DeleteAsync("/api/v1/runs/" + worse, ct).ConfigureAwait(false)).Expect(204);
+            (await host.Admin.GetAsync("/api/v1/comparisons/" + comparison.Id, ct).ConfigureAwait(false)).Fails(404, "notFound");
+            (await host.Admin.GetAsync("/api/v1/baselines/" + baseline.Id, ct).ConfigureAwait(false)).Expect(200);
+            (await host.Admin.DeleteAsync("/api/v1/baselines/" + baseline.Id, ct).ConfigureAwait(false)).Expect(204);
+            (await host.Admin.DeleteAsync("/api/v1/runs/" + good, ct).ConfigureAwait(false)).Expect(204);
+        }
+
+        private static void Names()
+        {
+            Dictionary<string, string> expected = new Dictionary<string, string>
+            {
+                { "", "report" }, { "...", "report" }, { "../../etc/passwd", "etc-passwd" }, { "C:\\a\\b", "C--a-b" }, { "a\nb\0\u202e<img>|", "a-b---img" }, { "\u8a55\u4fa1 1", "\u8a55\u4fa1-1" },
+                { "con", "report-con" }, { "NUL.txt", "report-NUL.txt" }, { "com1", "report-com1" }, { "company", "company" }, { "lptx", "lptx" }, { new string('a', 99) + ". b", new string('a', 99) }
+            };
+            foreach (KeyValuePair<string, string> item in expected) CoreAssert.Equal(item.Value, ExportNames.From(item.Key, "report"), "file name of " + item.Key);
         }
 
         private static async Task JobsAsync(ServerHost host, CancellationToken ct)

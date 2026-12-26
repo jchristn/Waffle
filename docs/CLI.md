@@ -343,7 +343,8 @@ waffle compare --baseline <a.json> --candidate <b.json> [options]
 
 Exits 1 on a regression, or when the case sets differ without `--allow-partial`. `too few cases to tell` means that no
 change could be significant with so few matched cases. It is a warning and does not change the exit code
-(`docs/SCORING.md`).
+(`docs/SCORING.md`). `not certain` means that the score moved by more than the tolerance, but too few cases changed in one
+direction to rule out chance. `md` and `json` also list every case that changed, with both scores.
 
 ## report
 

@@ -1,15 +1,19 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import ConfirmDialog, { type ConfirmRequest } from '../components/ConfirmDialog.tsx';
-import Icon from '../components/Icon.tsx';
+import Icon, { type IconName } from '../components/Icon.tsx';
 import { toApiError } from '../api/errors.ts';
 import { errorText } from '../utils/errorText.ts';
 import { useText } from '../i18n/useText.ts';
 
 type Tone = 'success' | 'error' | 'info';
-interface Toast { id: number; tone: Tone; message: string }
+/** A button in a message, such as Download. Such a message stays until it is used or dismissed. */
+export interface ToastAction { label: string; icon?: IconName; onSelect: () => void }
+interface Toast { id: number; tone: Tone; message: string; action?: ToastAction }
 
 interface FeedbackValue {
-  notify: (tone: Tone, message: string) => void;
+  /** Shows a message and returns its number, for `dismiss`. */
+  notify: (tone: Tone, message: string, action?: ToastAction) => number;
+  dismiss: (id: number) => void;
   /** Show a failed call as a message. */
   notifyError: (error: unknown) => void;
   /** Ask before a destructive action. Resolves false when dismissed. */
@@ -29,13 +33,14 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(1);
 
   const dismiss = useCallback((id: number) => setToasts((list) => list.filter((x) => x.id !== id)), []);
-  const notify = useCallback((tone: Tone, message: string) => {
+  const notify = useCallback((tone: Tone, message: string, action?: ToastAction) => {
     const id = nextId.current++;
-    setToasts((list) => [...list.slice(-3), { id, tone, message }]);
+    setToasts((list) => [...list.slice(-3), { id, tone, message, action }]);
     // Errors stay until dismissed, so they can be read and copied.
-    if (tone !== 'error') setTimeout(() => dismiss(id), LIFETIME_MS);
+    if (tone !== 'error' && !action) setTimeout(() => dismiss(id), LIFETIME_MS);
+    return id;
   }, [dismiss]);
-  const notifyError = useCallback((error: unknown) => notify('error', errorText(toApiError(error))), [notify]);
+  const notifyError = useCallback((error: unknown) => { notify('error', errorText(toApiError(error))); }, [notify]);
   const confirm = useCallback((request: ConfirmRequest) => new Promise<boolean>((resolve) => {
     answer.current?.(false);
     answer.current = resolve;
@@ -49,7 +54,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
   const clear = useCallback(() => { finish(false); setToasts([]); }, [finish]);
 
-  const value = useMemo(() => ({ notify, notifyError, confirm, clear }), [notify, notifyError, confirm, clear]);
+  const value = useMemo(() => ({ notify, dismiss, notifyError, confirm, clear }), [notify, dismiss, notifyError, confirm, clear]);
   return (
     <FeedbackContext.Provider value={value}>
       {children}
@@ -59,6 +64,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           <div key={toast.id} className={`toast toast-${toast.tone}`} role={toast.tone === 'error' ? 'alert' : 'status'}>
             <Icon name={toast.tone === 'success' ? 'check' : toast.tone === 'error' ? 'alert' : 'info'} />
             <span className="wrap-anywhere">{toast.message}</span>
+            {toast.action && <button type="button" className="btn btn-small" onClick={toast.action.onSelect}>{toast.action.icon && <Icon name={toast.action.icon} size={13} />}{toast.action.label}</button>}
             <button type="button" className="icon-btn icon-btn-sm" onClick={() => dismiss(toast.id)} aria-label={t('common.dismiss')}><Icon name="close" size={14} /></button>
           </div>
         ))}

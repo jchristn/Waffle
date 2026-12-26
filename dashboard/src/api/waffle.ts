@@ -105,6 +105,7 @@ export class WaffleApi {
   importReport(file: Blob, name: string, tenantId?: string | null): Promise<T.Job> { return this.http.json('POST', `${V1}/imports`, { raw: new Blob([file], { type: 'application/json' }), query: this.scoped('imports', { name }, tenantId) }); }
   exportRuns(body: T.ExportRequest): Promise<T.Job> { return this.http.post(`${V1}/exports`, body); }
   exportContent(jobId: string): Promise<Blob> { return this.http.blob(`${V1}/exports/${id(jobId)}/content`); }
+  comparisonContent(key: string, format: T.ExportFormat): Promise<Blob> { return this.http.blob(`${V1}/comparisons/${id(key)}/content`, { query: { format } }); }
   jobAction(key: string, action: 'cancel' | 'retry'): Promise<T.Job> { return this.http.post(`${V1}/jobs/${id(key)}/${action}`); }
 
   runnerEnrollments(query?: Query, signal?: AbortSignal): Promise<T.Page<T.RunnerEnrollment>> { return this.http.get(`${V1}/runner-enrollments`, { ...this.scoped('runners'), ...query }, signal); }

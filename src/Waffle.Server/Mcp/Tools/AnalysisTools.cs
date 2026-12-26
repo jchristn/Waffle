@@ -39,7 +39,7 @@ namespace Waffle.Server.Mcp.Tools
         public static IEnumerable<McpTool> All()
         {
             yield return new McpTool(_Group, "waffle_compare_runs", "Compare two runs", RoleEnum.TenantAdministrator,
-                "Compares the cases two runs share, stores the comparison and returns it: the change of each dimension with its interval, and whether it is a regression. A dimension regressed when its score fell by more than the tolerance and the change is significant. Sends nothing to a model.",
+                "Compares the cases two runs share, stores the comparison and returns it: the change of each dimension with its interval, and whether it is a regression. A dimension regressed when its score fell by more than the tolerance and the change is significant. A dimension with uncertain or tooFewCases may have changed: too few cases changed in one direction to tell. neededChanges is the fewest that must. Sends nothing to a model.",
                 new List<McpParameter>
                 {
                     McpParameter.Id("baselineRunId", "Run to compare with. Give this or baselineId.", false),
@@ -52,18 +52,18 @@ namespace Waffle.Server.Mcp.Tools
                     Comparison item = await call.Services.Analysis.CreateComparisonAsync(call.Caller, call.To<ComparisonRequest>(), call.Token).ConfigureAwait(false);
                     JsonObject ret = Describe(item);
                     ret["dimensions"] = Rows(item, "dimensions");
-                    ret["nextStep"] = "waffle_get_comparison with this id returns the sub-dimensions or the cases only one run has.";
+                    ret["nextStep"] = "waffle_get_comparison with this id returns the sub-dimensions, the cases that changed or the cases only one run has.";
                     return ret;
                 })
             {
                 Changes = true, Errors = new List<string> { ErrorCodes.ComparisonInvalid }
             };
             yield return new McpTool(_Group, "waffle_get_comparison", "Get a comparison", RoleEnum.Viewer,
-                "Returns a stored comparison with one part of its details: the change of each dimension, the change of each sub-dimension, or the keys of cases that only one run has.",
+                "Returns a stored comparison with one part of its details: the change of each dimension, the change of each sub-dimension, the cases whose score changed with both scores, or the keys of cases that only one run has. In a row, uncertain or tooFewCases means that the comparison shows neither a change nor that nothing changed. Report it that way.",
                 new List<McpParameter>
                 {
                     McpParameter.Id("comparisonId", "Comparison, from waffle_compare_runs."),
-                    McpParameter.Choice("part", "Part to return.", new string[] { "dimensions", "subDimensions", "unmatchedCases" }, "dimensions")
+                    McpParameter.Choice("part", "Part to return.", new string[] { "dimensions", "subDimensions", "changedCases", "unmatchedCases" }, "dimensions")
                 }.Concat(McpLists.Paging()).ToList(), async call =>
                 {
                     Comparison item = await call.Services.Analysis.ReadComparisonAsync(call.Caller, call.Id("comparisonId"), call.Token).ConfigureAwait(false);
@@ -98,6 +98,8 @@ namespace Waffle.Server.Mcp.Tools
             ret["warnings"] = McpShape.First(item.Warnings, 20);
             ret["dimensionCount"] = Rows(item, "dimensions").Count;
             ret["subDimensionCount"] = Rows(item, "subDimensions").Count;
+            ret["neededChanges"] = item.Report != null && item.Report.Value.TryGetProperty("neededChanges", out JsonElement needed) && needed.ValueKind == JsonValueKind.Number ? needed.GetInt32() : 0;
+            ret["changedCaseCount"] = Rows(item, "changedCases").Count;
             ret["unmatchedCaseCount"] = Rows(item, "unmatchedCases").Count;
             return ret;
         }

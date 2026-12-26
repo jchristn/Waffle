@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Responses
 {
     using System;
+    using System.Collections.Generic;
 
     /// <summary>
     /// Score of a dimension in one run.
@@ -14,6 +15,8 @@ namespace Waffle.Server.Core.Responses
         private double? _Low = null;
         private double? _High = null;
         private int _Cases = 0;
+        private List<string> _Selection = new List<string>();
+        private string _SelectionHash = "";
         private DateTime _AtUtc = Require.Now();
 
         /// <summary>
@@ -87,6 +90,25 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _Cases; }
             set { _Cases = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// What the run was asked to measure, such as <c>quick</c>. Null becomes empty. Default empty, which means unknown.
+        /// </summary>
+        public List<string> Selection
+        {
+            get { return _Selection; }
+            set { _Selection = value ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// Hash of the sub-dimensions behind the score. Only scores with the same value cover the same behaviors, so only those
+        /// belong in one line. Null becomes empty. Default empty.
+        /// </summary>
+        public string SelectionHash
+        {
+            get { return _SelectionHash; }
+            set { _SelectionHash = value ?? ""; }
         }
 
         /// <summary>

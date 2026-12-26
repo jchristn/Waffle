@@ -19,9 +19,11 @@ namespace Waffle.Server.Core.Runs
         /// </summary>
         /// <param name="gate">Gate of the run.</param>
         /// <param name="inner">Limiter shared by all runs.</param>
-        public PausingLimiter(RunnerPauseGate gate, IConcurrencyLimiter inner)
+        /// <param name="runId">Run that asks, or null to keep the id of each request.</param>
+        /// <param name="group">Tenant of the run, or null. Runs of one tenant may be named to each other. Not blank.</param>
+        public PausingLimiter(RunnerPauseGate gate, IConcurrencyLimiter inner, string? runId = null, string? group = null)
         {
-            _Limiter = new RunnerGatedLimiter(Require.NotNull(gate, nameof(gate)), Require.NotNull(inner, nameof(inner)), null);
+            _Limiter = new RunnerGatedLimiter(Require.NotNull(gate, nameof(gate)), Require.NotNull(inner, nameof(inner)), runId, group);
         }
 
         /// <inheritdoc />

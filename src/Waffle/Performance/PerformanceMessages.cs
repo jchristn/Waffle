@@ -79,11 +79,15 @@ namespace Waffle.Performance
             return new ReportMessage(ReportMessageCodes.MeasurementNotAlone, "The limiter could not keep other work off the host, so the times may include waiting for it.");
         }
 
-        internal static ReportMessage Shared(double waitMs, int workloads)
+        internal static ReportMessage Shared(double waitMs, int workloads, IReadOnlyCollection<string> runs)
         {
+            Guard.NotNull(runs, nameof(runs));
             string text = "Other work used the same host during the measurement, and requests waited " + (waitMs / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " s for it. The times leave this out.";
             if (workloads > 0) text += " Rates of simultaneous requests are missing for " + N(workloads) + (workloads == 1 ? " workload." : " workloads.");
-            return new ReportMessage(ReportMessageCodes.MeasurementShared, text).With("waitMs", (long)Math.Round(waitMs)).With("workloads", workloads);
+            string named = String.Join(", ", runs.Take(10));
+            if (named.Length > 0) text += " The other work included " + named + ".";
+            ReportMessage ret = new ReportMessage(ReportMessageCodes.MeasurementShared, text).With("waitMs", (long)Math.Round(waitMs)).With("workloads", workloads);
+            return named.Length > 0 ? ret.With("runs", named) : ret;
         }
 
         internal static ReportMessage AllSkipped()

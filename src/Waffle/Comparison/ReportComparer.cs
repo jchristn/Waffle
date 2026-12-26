@@ -17,7 +17,7 @@ namespace Waffle.Comparison
     /// means), and the delta (candidate minus baseline) gets a paired, stratified percentile bootstrap interval
     /// (resampling matched case ids, seeded). Significant: the interval excludes zero. Regression: delta below
     /// minus Tolerance and significant. Improvement: delta above Tolerance and significant. Calibration-scored
-    /// dimensions are compared on check pass rates. Thread safe (stateless).
+    /// dimensions are compared on check pass rates. Uncertain: the delta is beyond the tolerance and not significant. Thread safe (stateless).
     /// </summary>
     public static class ReportComparer
     {
@@ -70,10 +70,15 @@ namespace Waffle.Comparison
                 else if (!String.Equals(other.Sha256, s.Sha256, StringComparison.Ordinal)) Warn(ret, ReportMessageCodes.CompareSuiteContent, "Suite " + s.Id + " content differs between the reports at the same version.", "suite", s.Id);
             }
 
+            ret.NeededChanges = NeededChanges(opt);
             List<string> dims = matched.Select(k => b[k].Dimension).Distinct(StringComparer.Ordinal).OrderBy(d => DimensionCatalog.IndexOf(d)).ThenBy(d => d, StringComparer.Ordinal).ToList();
             foreach (string dim in dims)
             {
                 List<string> ids = matched.Where(k => b[k].Dimension == dim).ToList();
+                ret.ChangedCases.AddRange(ids.Where(k => Direction(b[k], c2[k]) != 0).Select(k => new ChangedCase
+                {
+                    CaseId = k, Dimension = dim, SubDimension = b[k].SubDimension, Kind = b[k].Kind, Baseline = b[k].Score ?? 0, Candidate = c2[k].Score ?? 0
+                }));
                 ret.Dimensions.Add(Pair(dim, ids, b, c2, opt, CaseAggregator.DimensionScore));
                 foreach (string sub in ids.Select(k => b[k].SubDimension).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal))
                     ret.SubDimensions.Add(Pair(sub, ids.Where(k => b[k].SubDimension == sub).ToList(), b, c2, opt, CaseAggregator.SubDimensionScore));
@@ -124,15 +129,33 @@ namespace Waffle.Comparison
         }
 
         /// <summary>
-        /// The fewest matched cases with which a change can be significant: the sign test gives a value below the limit when all
-        /// of them move in one direction. 0 when the limit is 0, because then no number of cases is enough.
+        /// The fewest cases that have to change, all in one direction, for the sign test to give a value below the limit. 0 when the
+        /// limit is 0, because then no number of cases is enough.
         /// </summary>
-        private static int NeededCases(ComparisonOptions opt)
+        private static int NeededChanges(ComparisonOptions opt)
         {
             if (opt.Alpha <= 0) return 0;
             int cases = 1;
             while (SignTest(cases, 0) >= opt.Alpha) cases++;
-            return Math.Max(cases, opt.MinMatchedCases);
+            return cases;
+        }
+
+        /// <summary>
+        /// The fewest matched cases with which a change can be significant, or 0 when no number is enough.
+        /// </summary>
+        private static int NeededCases(ComparisonOptions opt)
+        {
+            int changes = NeededChanges(opt);
+            return changes < 1 ? 0 : Math.Max(changes, opt.MinMatchedCases);
+        }
+
+        /// <summary>
+        /// 1 when the candidate scored higher, -1 when it scored lower, 0 when the scores are equal.
+        /// </summary>
+        private static int Direction(CaseResult baseline, CaseResult candidate)
+        {
+            double delta = (candidate.Score ?? 0) - (baseline.Score ?? 0);
+            return delta > 1e-12 ? 1 : delta < -1e-12 ? -1 : 0;
         }
 
         private static double LogChoose(int n, int k)
@@ -159,8 +182,8 @@ namespace Waffle.Comparison
                 }, opt.BootstrapResamples, SeededRandom.From(opt.Seed, "compare", id));
             r.Low = iv.Low;
             r.High = iv.High;
-            int up = ids.Count(k => (c[k].Score ?? 0) - (b[k].Score ?? 0) > 1e-12);
-            int down = ids.Count(k => (b[k].Score ?? 0) - (c[k].Score ?? 0) > 1e-12);
+            int up = ids.Count(k => Direction(b[k], c[k]) > 0);
+            int down = ids.Count(k => Direction(b[k], c[k]) < 0);
             r.Discordant = up + down;
             r.SignTestP = r.Discordant == 0 ? (double?)null : SignTest(up, down);
             bool intervalExcludesZero = iv.Low != null && iv.High != null && (iv.Low.Value > 1e-12 || iv.High.Value < -1e-12);
@@ -169,6 +192,7 @@ namespace Waffle.Comparison
             r.Significant = intervalExcludesZero && ids.Count >= Math.Max(1, opt.MinMatchedCases) && r.SignTestP != null && r.SignTestP.Value < opt.Alpha;
             r.Regression = r.Significant && r.Delta.Value < -opt.Tolerance;
             r.Improvement = r.Significant && r.Delta.Value > opt.Tolerance;
+            r.Uncertain = !r.Significant && Math.Abs(r.Delta.Value) > opt.Tolerance;
             return r;
         }
     }

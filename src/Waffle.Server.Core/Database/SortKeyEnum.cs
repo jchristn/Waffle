@@ -9,6 +9,7 @@ namespace Waffle.Server.Core.Database
         Duration,
         Tokens,
         Cost,
-        Started
+        Started,
+        Active
     }
 }

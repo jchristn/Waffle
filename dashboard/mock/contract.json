@@ -65,7 +65,9 @@
    "costAscending",
    "costDescending",
    "startedAscending",
-   "startedDescending"
+   "startedDescending",
+   "activeAscending",
+   "activeDescending"
   ]
  },
  "codes": {
@@ -1880,6 +1882,18 @@
      "type": "integer",
      "nullable": true,
      "text": "Output tokens of the judge when stored conversations were judged again, or null in other runs."
+    },
+    {
+     "name": "totalTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "All tokens of the run: input and output of the cases, of the performance step, and of the judge when stored conversations were judged again."
+    },
+    {
+     "name": "totalCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of everything the run did in US dollars, or null when a part of it is not known."
     },
     {
      "name": "maxTokens",
@@ -4970,7 +4984,7 @@
      "name": "report",
      "type": "JSON",
      "nullable": true,
-     "text": "Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`."
+     "text": "Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`. Its `changedCases` list the cases whose score differs, with `caseId`, `dimension`, `subDimension`, `kind`, `baseline` and `candidate`. A row of `dimensions` or `subDimensions` with `uncertain` or `tooFewCases` shows neither a change nor that nothing changed; `neededChanges` is the fewest cases that must change in one direction, or 0."
     },
     {
      "name": "updatedUtc",
@@ -6890,6 +6904,12 @@
      "text": "Median total time of repeated prompts, or null when the cache was not measured."
     },
     {
+     "name": "sharedRuns",
+     "type": "RunReference[]",
+     "nullable": false,
+     "text": "Runs of the same tenant that used the host during the measurement and made it wait, at most 10, with their present names. Runs that were deleted are left out. Empty when there were none, and when the other work belongs to another tenant: nothing tells that."
+    },
+    {
      "name": "workloads",
      "type": "RunPerformanceWorkload[]",
      "nullable": false,
@@ -6900,6 +6920,23 @@
      "type": "boolean",
      "nullable": false,
      "text": "Whether error texts are left out because the caller may not read content."
+    }
+   ]
+  },
+  "RunReference": {
+   "about": "Another run, by id and name.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Id of the run."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Name of the run as it is now."
     }
    ]
   },
@@ -7349,6 +7386,18 @@
      "type": "integer",
      "nullable": false,
      "text": "Graded cases."
+    },
+    {
+     "name": "selection",
+     "type": "string[]",
+     "nullable": false,
+     "text": "What the run was asked to measure, such as `quick`. Empty when it is unknown."
+    },
+    {
+     "name": "selectionHash",
+     "type": "string",
+     "nullable": false,
+     "text": "Hash of the sub-dimensions behind the score. Only scores with the same value cover the same behaviors."
     },
     {
      "name": "atUtc",
@@ -8300,7 +8349,8 @@
     "duration",
     "tokens",
     "cost",
-    "started"
+    "started",
+    "active"
    ],
    "order": "createdDescending",
    "search": true
@@ -9714,7 +9764,8 @@
    "errors": [
     "notFound",
     "invalidState",
-    "pinned"
+    "pinned",
+    "inUse"
    ]
   },
   {
@@ -10296,6 +10347,20 @@
    "response": "Comparison",
    "errors": [
     "notFound"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/comparisons/{id}/content",
+   "role": "viewer",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "application/octet-stream",
+   "errors": [
+    "notFound",
+    "invalidState",
+    "validationFailed"
    ]
   },
   {

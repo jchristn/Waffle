@@ -12,6 +12,7 @@ namespace Waffle.Runner.Protocol
     {
         private string _RunId = "";
         private long _LeaseEpoch = 1;
+        private string? _Group = null;
         private RunnerSubject _Subject = new RunnerSubject();
         private RunnerRunSettings _Settings = new RunnerRunSettings();
         private List<RunnerPackRef> _Packs = new List<RunnerPackRef>();
@@ -44,6 +45,17 @@ namespace Waffle.Runner.Protocol
         {
             get { return _LeaseEpoch; }
             set { _LeaseEpoch = RunnerGuard.Range(value, 1, Int64.MaxValue); }
+        }
+
+        /// <summary>
+        /// Whose run it is: runs with the same group belong to the same tenant, and a measurement may name them to each other.
+        /// Null when the server does not say, and then no run is named.
+        /// Limits: 1 to 64 letters, digits, _, -.
+        /// </summary>
+        public string? Group
+        {
+            get { return _Group; }
+            set { _Group = value == null ? null : RunnerGuard.Id(value); }
         }
 
         /// <summary>

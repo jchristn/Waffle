@@ -2,6 +2,7 @@ import type { Column, Filter } from './DataTable.tsx';
 import FieldValue, { isWithheld } from './FieldValue.tsx';
 import type { Query } from '../api/query.ts';
 import type { Option } from './Form.tsx';
+import { percentLabel } from '../i18n/formatters.ts';
 import i18next from '../i18n/index.ts';
 import { eventText, labelFor } from '../i18n/useText.ts';
 
@@ -45,6 +46,8 @@ export const searchFilter = (): Filter => ({ name: 'search', label: i18next.t('t
 export const choiceFilter = (name: string, group: string, values: readonly string[]): Filter => ({ name, label: labelFor('field', name), type: 'select', choices: options(group, values) });
 export const yesNoFilter = (name: string): Filter => ({ name, label: labelFor('field', name), type: 'select', choices: [{ value: 'true', label: i18next.t('common.yes') }, { value: 'false', label: i18next.t('common.no') }] });
 export const numberFilter = (name: string, min: number, max: number, integer = false): Filter => ({ name, label: labelFor('field', name), type: 'number', min, max, integer });
+/** A score or rate from 0 to 100%. The address and the server keep the ratio, so links stay the same in every language. */
+export const percentFilter = (name: string): Filter => ({ name, label: percentLabel(labelFor('field', name)), type: 'percent', min: 0, max: 1 });
 export const timeFilters = (): Filter[] => [
   { name: 'createdAfterUtc', label: i18next.t('table.after'), type: 'datetime' },
   { name: 'createdBeforeUtc', label: i18next.t('table.before'), type: 'datetime' },

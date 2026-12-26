@@ -4,6 +4,7 @@ namespace Waffle.Comparison
     using System.Globalization;
     using System.Text;
     using System.Text.Json;
+    using Waffle.Reporting;
 
     /// <summary>
     /// Renders comparisons as JSON and Markdown. The Markdown ends with a final "RESULT: PASS" or
@@ -51,10 +52,12 @@ namespace Waffle.Comparison
             ArgumentNullException.ThrowIfNull(comparison);
             StringBuilder sb = new StringBuilder();
             sb.Append("# Waffle comparison\n\n");
-            sb.Append("Baseline: ").Append(comparison.BaselineModel).Append(" (").Append(comparison.BaselineRunId).Append(")\n\n");
-            sb.Append("Candidate: ").Append(comparison.CandidateModel).Append(" (").Append(comparison.CandidateRunId).Append(")\n\n");
+            sb.Append("Baseline: ").Append(MarkdownReportWriter.Text(comparison.BaselineModel)).Append(" (").Append(MarkdownReportWriter.Text(comparison.BaselineRunId)).Append(")\n\n");
+            sb.Append("Candidate: ").Append(MarkdownReportWriter.Text(comparison.CandidateModel)).Append(" (").Append(MarkdownReportWriter.Text(comparison.CandidateRunId)).Append(")\n\n");
             sb.Append("Tolerance ").Append(F(comparison.Options.Tolerance)).Append(", ").Append(comparison.Options.BootstrapResamples).Append(" paired bootstrap resamples. A change is significant only when the interval excludes zero, at least ").Append(comparison.Options.MinMatchedCases).Append(" cases matched, and a paired sign test over the cases that changed gives p below ").Append(F(comparison.Options.Alpha)).Append(".\n\n");
-            foreach (string w in comparison.Warnings) sb.Append("- Warning: ").Append(w.Replace("\u2014", "-")).Append('\n');
+            if (comparison.NeededChanges > 0 && (comparison.Dimensions.Exists(Unclear) || comparison.SubDimensions.Exists(Unclear)))
+                sb.Append("\"Not certain\" and \"too few cases to tell\" do not mean that nothing changed. At least ").Append(comparison.NeededChanges).Append(" cases have to change in one direction before a change can be significant, and more when others change in the other direction.\n\n");
+            foreach (string w in comparison.Warnings) sb.Append("- Warning: ").Append(MarkdownReportWriter.Text(w)).Append('\n');
             if (comparison.Warnings.Count > 0) sb.Append('\n');
             sb.Append("| Dimension | Baseline | Candidate | Delta | 95% interval | Cases | Verdict |\n|---|---|---|---|---|---|---|\n");
             foreach (DimensionComparison d in comparison.Dimensions) Row(sb, d);
@@ -67,23 +70,34 @@ namespace Waffle.Comparison
             {
                 sb.Append("\n| Setting that differs | Where | Baseline | Candidate |\n|---|---|---|---|\n");
                 foreach (SettingDifference d in comparison.SettingDifferences)
-                    sb.Append("| ").Append(d.Setting).Append(" | ").Append(Cell(d.Where())).Append(" | ").Append(Cell(d.Baseline)).Append(" | ").Append(Cell(d.Candidate)).Append(" |\n");
+                    sb.Append("| ").Append(Cell(d.Setting)).Append(" | ").Append(Cell(d.Where())).Append(" | ").Append(Cell(d.Baseline)).Append(" | ").Append(Cell(d.Candidate)).Append(" |\n");
+            }
+            if (comparison.ChangedCases.Count > 0)
+            {
+                sb.Append("\n| Changed case | Baseline | Candidate | Delta |\n|---|---|---|---|\n");
+                foreach (ChangedCase c in comparison.ChangedCases)
+                    sb.Append("| ").Append(Cell(c.CaseId)).Append(" | ").Append(F(c.Baseline)).Append(" | ").Append(F(c.Candidate)).Append(" | ").Append(Signed(c.Candidate - c.Baseline)).Append(" |\n");
             }
             sb.Append("\nRESULT: ").Append(comparison.Regression ? "REGRESSION" : "PASS").Append('\n');
             return sb.ToString();
         }
 
+        private static bool Unclear(DimensionComparison d)
+        {
+            return d.Uncertain || d.TooFewCases;
+        }
+
         private static void Row(StringBuilder sb, DimensionComparison d)
         {
-            string verdict = d.Regression ? "regression" : d.Improvement ? "improvement" : d.Significant ? "significant, within tolerance" : d.TooFewCases ? "too few cases to tell" : "no significant change";
-            sb.Append("| ").Append(d.Id).Append(" | ").Append(F(d.Baseline)).Append(" | ").Append(F(d.Candidate)).Append(" | ").Append(Signed(d.Delta))
+            string verdict = d.Regression ? "regression" : d.Improvement ? "improvement" : d.Significant ? "significant, within tolerance" : d.TooFewCases ? "too few cases to tell" : d.Uncertain ? "not certain" : "no significant change";
+            sb.Append("| ").Append(Cell(d.Id)).Append(" | ").Append(F(d.Baseline)).Append(" | ").Append(F(d.Candidate)).Append(" | ").Append(Signed(d.Delta))
                 .Append(" | ").Append(d.Low == null || d.High == null ? "n/a" : "[" + Signed(d.Low) + ", " + Signed(d.High) + "]")
                 .Append(" | ").Append(d.MatchedCases).Append(" | ").Append(verdict).Append(" |\n");
         }
 
         private static string Cell(string? text)
         {
-            return text == null ? "not set" : text.Replace("|", "\\|", StringComparison.Ordinal).Replace("\u2014", "-").ReplaceLineEndings(" ");
+            return text == null ? "not set" : MarkdownReportWriter.Cell(text);
         }
 
         private static string F(double? v)

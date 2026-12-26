@@ -21,7 +21,7 @@ export type RunState = 'queued' | 'waitingForRunner' | 'running' | 'pausing' | '
 export type RunSource = 'server' | 'import' | 'replay';
 export type JobState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type ExportFormat = 'json' | 'markdown';
-export type EnumerationOrder = 'createdAscending' | 'createdDescending' | 'nameAscending' | 'nameDescending' | 'positionAscending' | 'positionDescending' | 'scoreAscending' | 'scoreDescending' | 'durationAscending' | 'durationDescending' | 'tokensAscending' | 'tokensDescending' | 'costAscending' | 'costDescending' | 'startedAscending' | 'startedDescending';
+export type EnumerationOrder = 'createdAscending' | 'createdDescending' | 'nameAscending' | 'nameDescending' | 'positionAscending' | 'positionDescending' | 'scoreAscending' | 'scoreDescending' | 'durationAscending' | 'durationDescending' | 'tokensAscending' | 'tokensDescending' | 'costAscending' | 'costDescending' | 'startedAscending' | 'startedDescending' | 'activeAscending' | 'activeDescending';
 
 /** An isolated customer or team. Every other record belongs to one. */
 export interface Tenant {
@@ -555,6 +555,10 @@ export interface Run {
   judgeInputTokens: number | null;
   /** Output tokens of the judge when stored conversations were judged again, or null in other runs. */
   judgeOutputTokens: number | null;
+  /** All tokens of the run: input and output of the cases, of the performance step, and of the judge when stored conversations were judged again. */
+  totalTokens: number;
+  /** Estimated cost of everything the run did in US dollars, or null when a part of it is not known. */
+  totalCostUsd: number | null;
   /** Token limit for the run. */
   maxTokens: number | null;
   /** Cost limit for the run in US dollars. */
@@ -1637,7 +1641,7 @@ export interface Comparison {
   result: string;
   /** Warnings, such as settings that differ. */
   warnings: string[];
-  /** Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`. */
+  /** Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`. Its `changedCases` list the cases whose score differs, with `caseId`, `dimension`, `subDimension`, `kind`, `baseline` and `candidate`. A row of `dimensions` or `subDimensions` with `uncertain` or `tooFewCases` shows neither a change nor that nothing changed; `neededChanges` is the fewest cases that must change in one direction, or 0. */
   report: unknown;
   /** Last change. */
   updatedUtc: string;
@@ -2383,10 +2387,20 @@ export interface RunPerformance {
   cacheColdMedianMs: number | null;
   /** Median total time of repeated prompts, or null when the cache was not measured. */
   cacheWarmMedianMs: number | null;
+  /** Runs of the same tenant that used the host during the measurement and made it wait, at most 10, with their present names. Runs that were deleted are left out. Empty when there were none, and when the other work belongs to another tenant: nothing tells that. */
+  sharedRuns: RunReference[];
   /** What was measured. */
   workloads: RunPerformanceWorkload[];
   /** Whether error texts are left out because the caller may not read content. */
   contentWithheld: boolean;
+}
+
+/** Another run, by id and name. */
+export interface RunReference {
+  /** Id of the run. */
+  id: string;
+  /** Name of the run as it is now. */
+  name: string;
 }
 
 /** Outcome of one set of timed requests. */
@@ -2553,6 +2567,10 @@ export interface ScorePoint {
   high: number | null;
   /** Graded cases. */
   cases: number;
+  /** What the run was asked to measure, such as `quick`. Empty when it is unknown. */
+  selection: string[];
+  /** Hash of the sub-dimensions behind the score. Only scores with the same value cover the same behaviors. */
+  selectionHash: string;
   /** Start of the run. */
   atUtc: string;
 }

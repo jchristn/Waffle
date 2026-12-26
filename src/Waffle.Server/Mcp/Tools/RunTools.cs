@@ -67,7 +67,7 @@ namespace Waffle.Server.Mcp.Tools
                 Errors = new List<string> { ErrorCodes.NotFound }
             };
             yield return McpLists.Create<RunFilter, Run>(_Group, "waffle_enumerate_runs", "List runs",
-                "Lists runs with state, scores and usage, newest first. Filter by subject, model, state, score or label.",
+                "Lists runs with state, scores and usage, newest first. ordering activeDescending puts the runs that have not ended first. Filter by subject, model, state, score or label.",
                 new List<McpParameter>
                 {
                     McpParameter.Choice("state", "Only runs in this state.", Enum.GetValues<RunStateEnum>().Select(s => ServerJson.EnumText(s)).ToList()),
@@ -82,7 +82,7 @@ namespace Waffle.Server.Mcp.Tools
                     McpParameter.Flag("complete", "Only runs in which every planned trial ran, or only ones that miss trials."),
                     McpParameter.Text("labelName", "Only runs with this label.", 128),
                     McpParameter.Text("labelValue", "Only runs whose label labelName has this value.", 256)
-                }.Concat(McpLists.Common(new string[] { "created", "name", "score", "duration", "tokens", "cost", "started" }, "the name, model or subject name")).ToList(), Array.Empty<string>(),
+                }.Concat(McpLists.Common(new string[] { "created", "name", "score", "duration", "tokens", "cost", "started", "active" }, "the name, model or subject name")).ToList(), Array.Empty<string>(),
                 Fields, "waffle_get_run_summary returns the scores of a run, waffle_get_run every field.", false,
                 (call, filter) => call.Services.Runs.ListAsync(call.Caller, filter, call.Token));
             yield return Action("waffle_pause_run", "Pause a run", "Pauses a waiting or running run. Trials in progress finish and no new ones start. waffle_resume_run continues it.",
