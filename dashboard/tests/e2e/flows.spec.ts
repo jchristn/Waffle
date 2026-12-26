@@ -315,7 +315,7 @@ test('a comparison takes its tolerance in percent', async ({ page }) => {
   await submit(page).click();
   await expect(page.getByText('Enter a value from 0% to 100%.')).toBeVisible();
   await tolerance.fill('2.5');
-  const asked = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/comparisons'));
+  const asked = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/comparisons'));
   await submit(page).click();
   expect((await asked).postDataJSON()).toMatchObject({ tolerance: 0.025 });
 });
