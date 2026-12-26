@@ -105,6 +105,28 @@ namespace Waffle.Performance
                 .With("reported", reported).With("configured", configured);
         }
 
+        internal static ReportMessage NoFirstOutput(string reason)
+        {
+            string code = reason switch
+            {
+                SampleBuilder.StreamingOff => ReportMessageCodes.FirstOutputStreamingOff,
+                SampleBuilder.StreamingRefused or SampleBuilder.NotStreamed => ReportMessageCodes.FirstOutputNotStreamed,
+                _ => ReportMessageCodes.FirstOutputNotMeasured
+            };
+            return new ReportMessage(code, "No first-output times: " + reason + ".");
+        }
+
+        internal static ReportMessage OutputTokensEstimated()
+        {
+            return new ReportMessage(ReportMessageCodes.OutputTokensEstimated, "The endpoint did not report output tokens for every request, so some rates rest on estimates.");
+        }
+
+        internal static ReportMessage InputSizeDiffers(string workload, long target, long counted)
+        {
+            return new ReportMessage(ReportMessageCodes.InputSizeDiffers, workload + " aimed for " + PerformancePlanner.Text(target) + " input tokens; the endpoint counted " + PerformancePlanner.Text(counted) + ".")
+                .With("target", target).With("counted", counted).With(_Workload, workload);
+        }
+
         internal static ReportMessage NotAlone()
         {
             return new ReportMessage(ReportMessageCodes.MeasurementNotAlone, "The limiter could not keep other work off the host, so the times may include waiting for it.");

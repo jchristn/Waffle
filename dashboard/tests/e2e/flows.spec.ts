@@ -251,6 +251,12 @@ test('the performance tab shows what was measured, also when it is incomplete', 
   await go(page, '/runs/run_1008/performance');
   await expect(page.getByRole('heading', { name: 'Suggested timeouts' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'What was measured' })).toContainText('Skipped');
+  // A note stays inside its tile, however narrow the tile is.
+  const note = page.locator('#main .tile .badge', { hasText: 'The endpoint allows less' });
+  for (const width of [1280, 1000, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await note.evaluate((x) => { const [a, b] = [x.getBoundingClientRect(), x.closest('.tile')!.getBoundingClientRect()]; return a.left >= b.left && a.right <= b.right; }), `at ${width}`).toBe(true);
+  }
   await expect(page.getByText('Not everything was measured.')).toHaveCount(0);
   expect(await accessibility(page)).toEqual([]);
   await go(page, '/runs/run_1009/performance');

@@ -146,6 +146,12 @@ namespace Waffle.Reporting
                 "The model " + model + " does not accept temperature or top-p, so requests may fail. Set: " + settings + ".").With("model", model).With("settings", settings);
         }
 
+        internal static ReportMessage SeedUnsupported(string? model, bool judge)
+        {
+            return new ReportMessage(ReportMessageCodes.SamplingSeedUnsupported,
+                "The sampling seed is not sent to " + (judge ? "judge " : "") + model + ", because its subject does not support one. Answers can differ between runs.").With("model", model);
+        }
+
         internal static ReportMessage JournalFailed(string error)
         {
             return new ReportMessage(ReportMessageCodes.JournalFailed, "The journal could not be written, so this run cannot be resumed from here on: " + error).With("error", error);

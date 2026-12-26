@@ -145,13 +145,13 @@ namespace Waffle.Performance
             foreach (PerformanceWorkload w in result.Workloads.Where(w => w.SkipReason != null)) Add(result.Warnings, w.Name, w.SkipReason!, " was skipped: it ", ".", messages);
             if (result.ContextWindow != null && result.ContextWindow.Comparison == ContextComparisonEnum.ReportedSmaller)
                 Add(result.Warnings, PerformanceMessages.ContextReportedSmaller(result.ContextWindow.ReportedTokens ?? 0, result.ContextWindow.ConfiguredTokens), messages);
-            if (good.Count > 0 && good.All(s => s.FirstOutputMs == null)) result.Warnings.Add("No first-output times: " + good[0].Missing["firstOutputMs"] + ".");
-            if (good.Any(s => s.OutputTokensSource == TokenCountSourceEnum.Estimated)) result.Warnings.Add("The endpoint did not report output tokens for every request, so some rates rest on estimates.");
+            if (good.Count > 0 && good.All(s => s.FirstOutputMs == null)) Add(result.Warnings, PerformanceMessages.NoFirstOutput(good[0].Missing["firstOutputMs"]), messages);
+            if (good.Any(s => s.OutputTokensSource == TokenCountSourceEnum.Estimated)) Add(result.Warnings, PerformanceMessages.OutputTokensEstimated(), messages);
             foreach (PerformanceWorkload w in result.Workloads.Where(w => w.InputTokens.Median != null && !w.InputTokens.Estimated && w.TargetInputTokens > 0))
             {
                 double actual = w.InputTokens.Median!.Value;
                 if (Math.Abs(actual - w.TargetInputTokens) / w.TargetInputTokens > _NotableSizeDifference)
-                    result.Warnings.Add(w.Name + " aimed for " + PerformancePlanner.Text(w.TargetInputTokens) + " input tokens; the endpoint counted " + PerformancePlanner.Text((long)Math.Round(actual)) + ".");
+                    Add(result.Warnings, PerformanceMessages.InputSizeDiffers(w.Name, w.TargetInputTokens, (long)Math.Round(actual)), messages);
             }
             if (result.Samples.Any(s => s.Failure == SubjectFailureEnum.Timeout || s.Failure == SubjectFailureEnum.FirstOutputTimeout || s.Failure == SubjectFailureEnum.IdleTimeout))
                 Add(result.Warnings, PerformanceMessages.TimeoutsMaybeShort(), messages);

@@ -166,6 +166,12 @@ reasons in the performance result; there the parameter `workload` names the work
 | `contextNotReached` | Reason of a performance result: the endpoint could not be reached to ask for its context size. Parameter `error`. |
 | `contextNoAnswer` | Reason of a performance result: the endpoint did not answer the question for its context size in time. Parameter `seconds`. |
 | `contextReportedSmaller` | Warning of a performance result: the endpoint reports less context than the setting maxContextTokens. Parameters `reported` and `configured`. |
+| `firstOutputStreamingOff` | Warning of a performance result: there are no first-output times, because streaming was turned off. No parameters. |
+| `firstOutputNotStreamed` | Warning of a performance result: there are no first-output times, because the endpoint refused streaming or did not stream. No parameters. |
+| `firstOutputNotMeasured` | Warning of a performance result: there are no first-output times, because the subject does not measure them or sent no output. No parameters. |
+| `outputTokensEstimated` | Warning of a performance result: the endpoint did not report every number of output tokens, so some rates rest on estimates. No parameters. |
+| `inputSizeDiffers` | Warning of a performance result: the endpoint counted clearly more or fewer input tokens than a workload aimed for. Parameters `workload`, `target` and `counted`. |
+| `samplingSeedUnsupported` | Warning: the sampling seed is not sent to a model, because its subject does not support one. Parameter `model`. |
 | `emptyAnswers` | Warning: most answers of the subject were empty. Parameters `empty` and `answers`. |
 | `budgetTight` | Warning of a plan: the estimate is near or above a limit. Parameters as in `budgetReached`, with the estimate as the use. |
 | `compareUnmatched` | Comparison: some cases are only in one report. Parameter `cases`. |

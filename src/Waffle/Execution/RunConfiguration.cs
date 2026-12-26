@@ -216,14 +216,9 @@ namespace Waffle.Execution
         private void WarnSeed()
         {
             if (_Request.Subject != null && !_Request.Subject.Capabilities.SamplingSeed && _Templates.Values.Any(t => t.Enabled && t.Behavior.SamplingSeed != null))
-                Warnings.Add(SeedWarning(_Request.Subject.Info.Model));
+                MessageLog.Add(Warnings, ReportMessages.SeedUnsupported(_Request.Subject.Info.Model, false));
             foreach (string judge in _Templates.Values.Where(t => t.Enabled && t.Judging.SamplingSeed != null && t.Judge is SubjectJudge s && !s.HonorsSeed).Select(t => t.Judge!.Info.Model).Distinct(StringComparer.Ordinal))
-                Warnings.Add(SeedWarning("judge " + judge));
-        }
-
-        internal static string SeedWarning(string model)
-        {
-            return "The sampling seed is not sent to " + model + ", because its subject does not support one. Answers can differ between runs.";
+                MessageLog.Add(Warnings, ReportMessages.SeedUnsupported(judge, true));
         }
 
         private void Check(LoadedSuites loaded)

@@ -43,6 +43,7 @@ namespace Test.Shared.Performance
                 new TestCaseDescriptor(_Suite, "ContextCodes", "Every reason for a missing context size has a code with its values, without secrets", ContextCodesAsync),
                 new TestCaseDescriptor(_Suite, "ContextContent", "Removing content removes the error of the context lookup from the reason and its code", ContextContentAsync),
                 new TestCaseDescriptor(_Suite, "TimeoutCodes", "Missing and doubtful timeout suggestions have a code", TimeoutCodesAsync),
+                new TestCaseDescriptor(_Suite, "WarningCodes", "Every warning of a measurement has a code with its values", WarningCodesAsync),
                 new TestCaseDescriptor(_Suite, "Content", "Removing content removes errors from the coded reasons", ContentAsync),
                 new TestCaseDescriptor(_Suite, "Estimate", "The plan warns when the estimate is near or above a limit", EstimateAsync)
             });
@@ -165,6 +166,30 @@ namespace Test.Shared.Performance
             CoreAssert.True(some.Timeouts.RequestSeconds > 0 && some.Timeouts.Reason == null && some.Warnings.Contains(Of(some, "timeoutsMaybeShort").Text), "a doubtful suggestion: " + String.Join("; ", some.Warnings));
             PerformanceResult good = await RunAsync(Ask(new MeasuredSubject(n => MeasuredSubject.Reply(1, 2)), 3), token).ConfigureAwait(false);
             CoreAssert.True(good.Timeouts.RequestSeconds > 0 && good.Messages == null, "nothing to say about a good one");
+        }
+
+        private static async Task WarningCodesAsync(CancellationToken token)
+        {
+            foreach (string code in new string[] { "firstOutputStreamingOff", "firstOutputNotStreamed", "firstOutputNotMeasured" })
+            {
+                MeasuredSubject subject = new MeasuredSubject(n => new SubjectResponse
+                {
+                    Content = "x", Usage = new TokenUsage { InputTokens = 5 },
+                    Exchange = code == "firstOutputNotMeasured" ? null : new SubjectExchange { TotalMs = 5, StreamRequested = true }
+                });
+                subject.Capabilities.SamplingSeed = false;
+                PerformanceRequest ask = Ask(subject, 2);
+                ask.Settings!.SamplingSeed = 7;
+                ask.Settings.Streaming = code == "firstOutputStreamingOff" ? "off" : "on";
+                PerformanceResult r = await RunAsync(ask, token).ConfigureAwait(false);
+                CoreAssert.True(Of(r, code).Text.StartsWith("No first-output times: ", StringComparison.Ordinal), Of(r, code).Text);
+                Of(r, "outputTokensEstimated");
+                CoreAssert.Equal("measured", Of(r, "samplingSeedUnsupported").Parameters["model"], "the model of the seed");
+                ReportMessage size = Of(r, "inputSizeDiffers");
+                PerformanceWorkload w = r.Workloads.Single();
+                CoreAssert.Equal(w.Name + " " + w.TargetInputTokens + " 5", size.Parameters["workload"] + " " + size.Parameters["target"] + " " + size.Parameters["counted"], size.Text);
+                CoreAssert.True(r.Warnings.All(t => r.Messages!.Count(m => m.Text == t) == 1), "a warning without a code: " + String.Join("; ", r.Warnings));
+            }
         }
 
         private static async Task SingleAsync(CancellationToken token)

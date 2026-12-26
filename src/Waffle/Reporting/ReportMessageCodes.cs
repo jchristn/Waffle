@@ -285,6 +285,36 @@ namespace Waffle.Reporting
         public const string ContextReportedSmaller = "contextReportedSmaller";
 
         /// <summary>
+        /// Warning of a performance result: there are no first-output times, because streaming was turned off. No parameters.
+        /// </summary>
+        public const string FirstOutputStreamingOff = "firstOutputStreamingOff";
+
+        /// <summary>
+        /// Warning of a performance result: there are no first-output times, because the endpoint refused streaming or did not stream. No parameters.
+        /// </summary>
+        public const string FirstOutputNotStreamed = "firstOutputNotStreamed";
+
+        /// <summary>
+        /// Warning of a performance result: there are no first-output times, because the subject does not measure them or sent no output. No parameters.
+        /// </summary>
+        public const string FirstOutputNotMeasured = "firstOutputNotMeasured";
+
+        /// <summary>
+        /// Warning of a performance result: the endpoint did not report every number of output tokens, so some rates rest on estimates. No parameters.
+        /// </summary>
+        public const string OutputTokensEstimated = "outputTokensEstimated";
+
+        /// <summary>
+        /// Warning of a performance result: the endpoint counted clearly more or fewer input tokens than a workload aimed for. Parameters `workload`, `target` and `counted`.
+        /// </summary>
+        public const string InputSizeDiffers = "inputSizeDiffers";
+
+        /// <summary>
+        /// Warning: the sampling seed is not sent to a model, because its subject does not support one. Parameter `model`.
+        /// </summary>
+        public const string SamplingSeedUnsupported = "samplingSeedUnsupported";
+
+        /// <summary>
         /// Warning: most answers of the subject were empty. Parameters `empty` and `answers`.
         /// </summary>
         public const string EmptyAnswers = "emptyAnswers";
@@ -338,6 +368,7 @@ namespace Waffle.Reporting
             MeasurementCanceled, MeasurementTimeLimit, MeasurementNotAlone, MeasurementShared, MeasurementNothingSucceeded, EndpointNotReached, WorkloadAboveMaxContext, WorkloadAboveEndpointContext, WorkloadAboveConcurrency,
             WorkloadFailuresInARow, WorkloadIterationsMissing, WorkloadNoSuccess, WorkloadsAllSkipped,
             TimeoutsNoSuccess, TimeoutsMaybeShort, ContextNotSupported, ContextNotReported, ContextNotReached, ContextNoAnswer, ContextReportedSmaller,
+            FirstOutputStreamingOff, FirstOutputNotStreamed, FirstOutputNotMeasured, OutputTokensEstimated, InputSizeDiffers, SamplingSeedUnsupported,
             CompareUnmatched, CompareSeeds, CompareTooFewCases, CompareSettings, CompareSuiteVersion, CompareSuiteContent
         };
     }

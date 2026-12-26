@@ -156,7 +156,7 @@ namespace Waffle.Performance
             result.Usage = _Budget.Usage();
             result.DurationMs = Now();
             ResultWriter.Conclude(result, _Stop, _Request.TimeoutSuggestions, _Messages);
-            if (!_Subject.Capabilities.SamplingSeed && _Plan.Workloads.Any(w => w.Settings.Values.SamplingSeed != null)) result.Warnings.Add(RunConfiguration.SeedWarning(_Subject.Info.Model));
+            if (!_Subject.Capabilities.SamplingSeed && _Plan.Workloads.Any(w => w.Settings.Values.SamplingSeed != null)) result.Warnings.Add(Note(ReportMessages.SeedUnsupported(_Subject.Info.Model, false)));
             if (Volatile.Read(ref _NotAlone) == 1) result.Warnings.Add(Note(PerformanceMessages.NotAlone()));
             if (_HeldMs >= _SharedMs || _HeldWorkloads > 0) result.Warnings.Add(Note(PerformanceMessages.Shared(_HeldMs, _HeldWorkloads, _Others)));
             result.Messages = PerformanceMessages.Of(result, _Messages);

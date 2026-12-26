@@ -12,6 +12,9 @@ namespace Waffle.Performance
     internal static class SampleBuilder
     {
         private const string _Failed = "the request failed";
+        internal const string StreamingOff = "streaming was off";
+        internal const string StreamingRefused = "the endpoint refused streaming";
+        internal const string NotStreamed = "the endpoint did not stream";
         private const string _NotMeasured = "the subject does not measure it";
 
         internal static void Succeed(PerformanceSample sample, SubjectRequest request, SubjectResponse response, SubjectCapabilities counts, double elapsedMs, double minimumWindowMs)
@@ -64,9 +67,9 @@ namespace Waffle.Performance
         {
             if (x == null) return _NotMeasured;
             if (x.Streamed) return "the response contained no output";
-            if (request.Streaming == StreamingModeEnum.Off) return "streaming was off";
+            if (request.Streaming == StreamingModeEnum.Off) return StreamingOff;
             // Auto stops asking once an endpoint has refused.
-            return x.StreamRefused || !x.StreamRequested ? "the endpoint refused streaming" : "the endpoint did not stream";
+            return x.StreamRefused || !x.StreamRequested ? StreamingRefused : NotStreamed;
         }
 
         private static void Tokens(PerformanceSample sample, SubjectRequest request, SubjectResponse response, SubjectCapabilities counts)

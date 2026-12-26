@@ -9,7 +9,7 @@ type Values = Readonly<Record<string, string>>;
 /** Parameters that are the wire value of something with a translated name: parameter to catalog group. */
 const GROUPS: Readonly<Record<string, string>> = { confidence: 'confidence', dimension: 'dimension', errorClass: 'errorClass', id: 'dimension', outcome: 'status', reason: 'stepReason', state: 'status', step: 'step' };
 /** Parameters that count something. Codes and names can be digits too, so a number is never guessed from its look. */
-const COUNTS: ReadonlySet<string> = new Set(['answers', 'attempt', 'attempts', 'cases', 'compliant', 'configured', 'contents', 'dimensions', 'empty', 'errors', 'failed', 'failures', 'few', 'judged', 'left', 'limit', 'maxRetries', 'needed', 'records', 'reported', 'target', 'tasks', 'trial', 'trials', 'value', 'workloads']);
+const COUNTS: ReadonlySet<string> = new Set(['answers', 'attempt', 'attempts', 'cases', 'compliant', 'configured', 'contents', 'counted', 'dimensions', 'empty', 'errors', 'failed', 'failures', 'few', 'judged', 'left', 'limit', 'maxRetries', 'needed', 'records', 'reported', 'target', 'tasks', 'trial', 'trials', 'value', 'workloads']);
 
 const rightToLeft = (): boolean => localeMeta(activeLocale()).dir === 'rtl';
 
@@ -58,15 +58,15 @@ export function codeText(code: string | null | undefined, parameters: Values | n
   const raw = parameters ?? {};
   const values: Record<string, string> = { limits: budgetText(raw) };
   for (const [name, value] of Object.entries(raw)) values[name] = valueText(name, value);
-  // The mark keeps a sentence that starts with a Latin name from being laid out left to right.
-  const text = `${rightToLeft() ? '\u200f' : ''}${i18next.t(`message.${code}`, values)}`;
+  const text = i18next.t(`message.${code}`, values);
   if ((code === 'budgetReached' || code === 'budgetTight') && values.limits === '') return null;
   // A value the server left out would show as a placeholder, and then its own sentence says more.
   if (text.includes('{{')) return null;
   const next = code === 'budgetReached' ? nextText(raw) : '';
   // A list of reasons names the measurement each of them is about.
   const about = raw.workload ? `${isolate(raw.workload)}:` : '';
-  return [about, text, next, raw.error ? isolate(raw.error) : ''].filter((x) => x !== '').join(' ');
+  // The mark keeps a sentence that starts with a Latin name from being laid out left to right.
+  return (rightToLeft() ? '\u200f' : '') + [about, text, next, raw.error ? isolate(raw.error) : ''].filter((x) => x !== '').join(' ');
 }
 
 /** A sentence of a run or a plan in the reader's language. Messages are matched by the English sentence they stand for. */
