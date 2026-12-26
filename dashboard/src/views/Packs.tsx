@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Badge from '../components/Badge.tsx';
-import { columnsFor, searchFilter, textFilter, withCell, yesNoFilter } from '../components/columns.tsx';
+import { columnsFor, searchFilter, textFilter, withCell, withTenant, yesNoFilter } from '../components/columns.tsx';
 import DataTable from '../components/DataTable.tsx';
 import FileBrowser from '../components/FileBrowser.tsx';
 import Icon from '../components/Icon.tsx';
@@ -14,6 +14,7 @@ import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote } from '../hooks/useRemote.ts';
+import { useTenantNames } from '../hooks/useTenantField.ts';
 import { useText } from '../i18n/useText.ts';
 import { Validation } from './ProfileEditor.tsx';
 import { MAX_ARCHIVE } from './Suites.tsx';
@@ -29,6 +30,7 @@ function PackList() {
   const { confirm, notify, notifyError } = useFeedback();
   const navigate = useNavigate();
   const [version, setVersion] = useState(0);
+  const tenantNames = useTenantNames();
   const [uploading, setUploading] = useState(false);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   useLiveReload(['pack.updated'], reload);
@@ -45,12 +47,12 @@ function PackList() {
       <Notice>{t('pack.runnerNote')}</Notice>
       <DataTable
         id="packs" version={version} defaultSort="-createdUtc" load={useCallback((q, s) => api.list('packs', q, s), [api])} rowId={(p) => p.id} rowName={(p) => p.name} onOpen={open}
-        columns={withCell(columnsFor<Pack>('!name=name', 'description', 'version', 'language', 'taskCount', 'valid', '-fileCount', '-sizeBytes', '-hash', 'createdUtc=created'), 'valid', (p) => <Badge status={p.valid ? 'valid' : 'invalid'} />)}
+        columns={withTenant(withCell(columnsFor<Pack>('!name=name', 'description', 'version', 'language', 'taskCount', 'valid', '-fileCount', '-sizeBytes', '-hash', 'createdUtc=created'), 'valid', (p) => <Badge status={p.valid ? 'valid' : 'invalid'} />), tenantNames)}
         filters={[searchFilter(), textFilter('language'), yesNoFilter('valid')]}
         actions={(p) => [{ label: t('common.view'), icon: 'eye', onSelect: () => open(p) }, ...(admin ? [{ label: t('common.delete'), icon: 'close' as const, danger: true, onSelect: () => void remove(p) }] : [])]}
         empty={{ title: t('resource.none', { page: t('nav.packs') }), body: t('about.packs'), action: upload, icon: 'box' }}
       />
-      {uploading && <UploadDialog title={t('pack.upload')} help={t('pack.uploadHelp')} accept=".zip,application/zip" maxBytes={MAX_ARCHIVE} withDescription onClose={() => setUploading(false)} onSend={async (file, name, description) => { const p = await api.upload('packs', file, name, description); setUploading(false); open(p); }} />}
+      {uploading && <UploadDialog title={t('pack.upload')} help={t('pack.uploadHelp')} accept=".zip,application/zip" maxBytes={MAX_ARCHIVE} withDescription onClose={() => setUploading(false)} onSend={async (file, name, description, tenantId) => { const p = await api.upload('packs', file, name, description, tenantId); setUploading(false); open(p); }} />}
     </>
   );
 }

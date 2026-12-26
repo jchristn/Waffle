@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Badge from '../components/Badge.tsx';
-import { columnsFor, searchFilter, withCell, yesNoFilter } from '../components/columns.tsx';
+import { columnsFor, searchFilter, withCell, withTenant, yesNoFilter } from '../components/columns.tsx';
 import type { FieldSpec } from '../components/Form.tsx';
 import Icon from '../components/Icon.tsx';
 import { ResourceForm } from '../components/ResourcePage.tsx';
@@ -17,6 +17,7 @@ import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote } from '../hooks/useRemote.ts';
+import { splitTenant, useTenantField, useTenantNames } from '../hooks/useTenantField.ts';
 import { formatNumber, formatPercent, NO_VALUE } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { sentenceText } from '../utils/messages.ts';
@@ -56,15 +57,19 @@ function ComparisonList() {
   const baselines = useChoices('baselines');
   const creating = admin && params.get('new') === '1';
   const setCreating = (open: boolean) => setParams(open ? { new: '1' } : {}, { replace: true });
-  const scored = runs.filter((r) => r.overallScore !== null).map((r) => ({ value: r.id, label: r.model ? `${r.name} (${r.model})` : r.name }));
+  const scored = runs.filter((r) => r.overallScore !== null).map((r) => ({ value: r.id, label: r.model ? `${r.name} (${r.model})` : r.name, tenantId: r.tenantId }));
   const nameOf = (runId: string) => runs.find((r) => r.id === runId)?.name ?? runId;
   const create = admin && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('compare.new')}</button>;
   const against = params.has('baselineId') ? 'baseline' : 'run';
+  const tenantField = useTenantField();
+  // A comparison that starts from a run or a baseline belongs to its tenant.
+  const tenantOf = runs.find((r) => r.id === params.get('candidateRunId') || r.id === params.get('baselineRunId'))?.tenantId ?? baselines.find((b) => b.id === params.get('baselineId'))?.tenantId;
   const specs: FieldSpec[] = [
+    ...(tenantField ? [tenantField] : []),
     { name: 'candidateRunId', label: label('field', 'candidateRunId'), type: 'select', required: true, choices: scored, help: t('compare.candidateHelp') },
     { name: 'against', label: t('compare.against'), type: 'select', required: true, choices: [{ value: 'run', label: t('compare.aRun') }, { value: 'baseline', label: t('compare.aBaseline') }], initial: against },
     { name: 'baselineRunId', label: label('field', 'baselineRunId'), type: 'select', required: true, choices: scored, visible: (v) => v.against === 'run' },
-    { name: 'baselineId', label: label('field', 'baselineId'), type: 'select', required: true, choices: baselines.map((b) => ({ value: b.id, label: b.name })), visible: (v) => v.against === 'baseline' },
+    { name: 'baselineId', label: label('field', 'baselineId'), type: 'select', required: true, choices: baselines.map((b) => ({ value: b.id, label: b.name, tenantId: b.tenantId })), visible: (v) => v.against === 'baseline' },
     { name: 'tolerance', label: label('field', 'tolerance'), type: 'number', required: true, min: 0, max: 1, initial: '0.02', help: t('compare.toleranceHelp') },
     { name: 'name', label: label('field', 'name'), type: 'text', maxLength: 256 },
   ];
@@ -76,6 +81,7 @@ function ComparisonList() {
   columns = withCell(columns, 'result', (c) => <Badge status={c.regression ? 'regressed' : 'ok'} />);
   columns = withCell(columns, 'baselineRunId', (c) => nameOf(c.baselineRunId));
   columns = withCell(columns, 'candidateRunId', (c) => nameOf(c.candidateRunId));
+  columns = withTenant(columns, useTenantNames());
   return (
     <>
       <PageHeader page="compare">{create}</PageHeader>
@@ -89,8 +95,8 @@ function ComparisonList() {
       {creating && runs.length > 0 && (
         <ResourceForm
           title={t('compare.new')} action={t('compare.create')} specs={specs} onClose={() => setCreating(false)}
-          source={{ candidateRunId: params.get('candidateRunId') ?? '', baselineRunId: params.get('baselineRunId') ?? '', baselineId: params.get('baselineId') ?? '' }}
-          onSave={async (v) => { const c = await api.create('comparisons', Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'against'))); void navigate(`/compare/${c.id}`); }}
+          source={{ tenantId: tenantOf, candidateRunId: params.get('candidateRunId') ?? '', baselineRunId: params.get('baselineRunId') ?? '', baselineId: params.get('baselineId') ?? '' }}
+          onSave={async (v) => { const { tenantId, rest } = splitTenant(v); const c = await api.create('comparisons', Object.fromEntries(Object.entries(rest).filter(([k]) => k !== 'against')), tenantId); void navigate(`/compare/${c.id}`); }}
         />
       )}
     </>

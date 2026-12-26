@@ -96,11 +96,10 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
-            Secret ret = new Secret { TenantId = caller.WriteTenantId, Name = Input.Text(request.Name, "name", true)!, Description = Input.KeepOptional(request.Description, null) };
-            if (String.IsNullOrEmpty(request.Value)) throw ServerException.Invalid("value", "required", "`value` is required.");
-            SetValue(ret, request.Value);
+            Secret ret = new Secret { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Input.Text(request.Name, "name", true)!, Description = Input.KeepOptional(request.Description, null) };
+            SetValue(ret, request.Value ?? "", "`value` is required.");
             await _Database.Secrets.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "secret", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "secret", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -120,12 +119,11 @@ namespace Waffle.Server.Core.Services
             ret.Description = Input.KeepOptional(request.Description, ret.Description);
             if (request.Value != null)
             {
-                if (request.Value.Length < 1) throw ServerException.Invalid("value", "required", "`value` must not be empty. Leave it out to keep the stored value.");
-                SetValue(ret, request.Value);
+                SetValue(ret, request.Value, "`value` must not be empty. Leave it out to keep the stored value.");
             }
             ret.UpdatedUtc = Require.Now();
             if (!await _Database.Secrets.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("secret", id);
-            await _Changes.RecordAsync(caller, "secret", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "secret", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -142,7 +140,7 @@ namespace Waffle.Server.Core.Services
             Subject? user = (await _Database.Subjects.EnumerateAsync(TenantScope.For(secret.TenantId), new SubjectFilter { SecretId = id, MaxResults = 1 }, false, token).ConfigureAwait(false)).Objects.FirstOrDefault();
             if (user != null) throw InUse("The subject " + user.Name + " uses this secret.", user.Id);
             await _Database.Secrets.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "secret", "deleted", id, secret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "secret", "deleted", id, secret.Name, secret.TenantId, token).ConfigureAwait(false);
         }
 
         /// <summary>List subjects.</summary>
@@ -150,11 +148,13 @@ namespace Waffle.Server.Core.Services
         /// <param name="filter">Filter.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page.</returns>
-        public Task<EnumerationResult<Subject>> ListSubjectsAsync(Caller caller, SubjectFilter filter, CancellationToken token = default)
+        public async Task<EnumerationResult<Subject>> ListSubjectsAsync(Caller caller, SubjectFilter filter, CancellationToken token = default)
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(filter, nameof(filter));
-            return _Database.Subjects.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
+            EnumerationResult<Subject> ret = await _Database.Subjects.EnumerateAsync(caller.Scope, filter, false, token).ConfigureAwait(false);
+            foreach (Subject subject in ret.Objects) Hide(caller, subject);
+            return ret;
         }
 
         /// <summary>Read a subject.</summary>
@@ -166,7 +166,9 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
-            return await _Database.Subjects.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("subject", id);
+            Subject ret = await _Database.Subjects.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("subject", id);
+            Hide(caller, ret);
+            return ret;
         }
 
         /// <summary>Create a subject.</summary>
@@ -178,10 +180,10 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
-            Subject ret = new Subject { TenantId = caller.WriteTenantId, Name = Input.Text(request.Name, "name", true)!, Provider = request.Provider == null ? "openai" : null };
+            Subject ret = new Subject { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Input.Text(request.Name, "name", true)!, Provider = request.Provider == null ? "openai" : null };
             await ApplyAsync(ret, request, token).ConfigureAwait(false);
             await _Database.Subjects.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "subject", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "subject", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -201,7 +203,7 @@ namespace Waffle.Server.Core.Services
             await ApplyAsync(ret, request, token).ConfigureAwait(false);
             ret.UpdatedUtc = Require.Now();
             if (!await _Database.Subjects.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("subject", id);
-            await _Changes.RecordAsync(caller, "subject", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "subject", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -224,7 +226,7 @@ namespace Waffle.Server.Core.Services
                 if (run != null) throw InUse("The run " + run.Name + " uses this subject and has not ended.", run.Id);
             }
             await _Database.Subjects.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "subject", "deleted", id, subject.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "subject", "deleted", id, subject.Name, subject.TenantId, token).ConfigureAwait(false);
         }
 
         /// <summary>Send one short request to a subject and store the outcome.</summary>
@@ -246,7 +248,7 @@ namespace Waffle.Server.Core.Services
                 stored.LastTestSucceeded = ret.Succeeded;
                 stored.LastTestMessage = ret.Message.Length > 1000 ? ret.Message.Substring(0, 1000) : ret.Message;
                 await _Database.Subjects.UpdateAsync(stored, token).ConfigureAwait(false);
-                await _Changes.RecordAsync(caller, "subject", "tested", id, stored.TenantId, token).ConfigureAwait(false);
+                await _Changes.RecordAsync(caller, "subject", "tested", id, stored.Name, stored.TenantId, token).ConfigureAwait(false);
             }
             return ret;
         }
@@ -303,17 +305,32 @@ namespace Waffle.Server.Core.Services
                 EnableTools = subject.EnableTools,
                 Transport = _Transport
             };
-            if (subject.SecretId == null) return ret;
-            Secret secret = await _Database.Secrets.ReadAsync(TenantScope.For(subject.TenantId), subject.SecretId, token).ConfigureAwait(false) ?? throw new ServerException(ErrorCodes.SubjectInvalid, "The secret of this subject no longer exists.").With("reason", "secretMissing");
+            foreach (KeyValuePair<string, string> header in subject.HeaderSecrets)
+            {
+                string value = await DecryptAsync(subject, header.Value, "The secret for the header " + header.Key, token).ConfigureAwait(false);
+                if (value.Length > 8192 || value.Any(Char.IsControl)) throw new ServerException(ErrorCodes.SubjectInvalid, "The secret for the header " + header.Key + " has line breaks or more than 8,192 characters and cannot be sent as a header.").With("reason", "secretUnusable");
+                ret.Headers.Add(header.Key + ": " + value);
+            }
+            if (subject.SecretId != null) ret.ApiKey = await DecryptAsync(subject, subject.SecretId, "The secret of this subject", token).ConfigureAwait(false);
+            return ret;
+        }
+
+        private static void Hide(Caller caller, Subject subject)
+        {
+            if (!caller.Allows(RoleEnum.TenantAdministrator)) subject.Headers = HeaderSecrecy.ForViewers(subject.Headers);
+        }
+
+        private async Task<string> DecryptAsync(Subject subject, string id, string what, CancellationToken token)
+        {
+            Secret secret = await _Database.Secrets.ReadAsync(TenantScope.For(subject.TenantId), id, token).ConfigureAwait(false) ?? throw new ServerException(ErrorCodes.SubjectInvalid, what + " no longer exists.").With("reason", "secretMissing");
             try
             {
-                ret.ApiKey = _Protector.Unprotect(secret.ValueEncrypted, secret.TenantId, secret.Id);
+                return _Protector.Unprotect(secret.ValueEncrypted, secret.TenantId, secret.Id);
             }
             catch (CryptographicException e)
             {
-                throw new ServerException(ErrorCodes.SubjectInvalid, "The secret of this subject cannot be decrypted with the current master key. Set `security.previousMasterKey` or store the value again.", null, null, e).With("reason", "secretUnreadable");
+                throw new ServerException(ErrorCodes.SubjectInvalid, what + " cannot be decrypted with the current master key. Set `security.previousMasterKey` or store the value again.", null, null, e).With("reason", "secretUnreadable");
             }
-            return ret;
         }
 
         /// <summary>List judges.</summary>
@@ -349,10 +366,10 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
-            Judge ret = new Judge { TenantId = caller.WriteTenantId, Name = Input.Text(request.Name, "name", true)!, SubjectId = Input.Text(request.SubjectId, "subjectId", true)! };
+            Judge ret = new Judge { TenantId = await WriteTenant.OfSubjectAsync(_Database, caller, request.SubjectId, token).ConfigureAwait(false), Name = Input.Text(request.Name, "name", true)!, SubjectId = Input.Text(request.SubjectId, "subjectId", true)! };
             await ApplyAsync(ret, request, token).ConfigureAwait(false);
             await _Database.Judges.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "judge", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "judge", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -373,7 +390,7 @@ namespace Waffle.Server.Core.Services
             await ApplyAsync(ret, request, token).ConfigureAwait(false);
             ret.UpdatedUtc = Require.Now();
             if (!await _Database.Judges.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("judge", id);
-            await _Changes.RecordAsync(caller, "judge", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "judge", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -388,7 +405,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Judge judge = await ReadJudgeAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Judges.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "judge", "deleted", id, judge.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "judge", "deleted", id, judge.Name, judge.TenantId, token).ConfigureAwait(false);
         }
 
         private static ServerException InUse(string message, string usedBy)
@@ -405,11 +422,17 @@ namespace Waffle.Server.Core.Services
         private static string Clean(string message, SubjectSpec spec)
         {
             string ret = Redactor.Text(message);
-            return String.IsNullOrEmpty(spec.ApiKey) ? ret : ret.Replace(spec.ApiKey, Redactor.Mask, StringComparison.Ordinal);
+            if (!String.IsNullOrEmpty(spec.ApiKey)) ret = ret.Replace(spec.ApiKey, Redactor.Mask, StringComparison.Ordinal);
+            // Short values, such as a version number, are no keys and would hide half of the message.
+            foreach (string value in spec.Headers.Select(h => h.Substring(h.IndexOf(':', StringComparison.Ordinal) + 1).Trim()).Where(v => v.Length >= 8)) ret = ret.Replace(value, Redactor.Mask, StringComparison.Ordinal);
+            return ret;
         }
 
-        private void SetValue(Secret secret, string value)
+        private void SetValue(Secret secret, string given, string missing)
         {
+            string value = Input.Key(given);
+            if (value.Length < 1) throw ServerException.Invalid("value", "required", missing);
+            secret.ValueTrimmed = value.Length != given.Length;
             secret.ValueEncrypted = _Protector.Protect(value, secret.TenantId, secret.Id);
             secret.KeyId = _Protector.KeyId;
             secret.KeyState = _Protector.StateOf(secret.KeyId);
@@ -427,7 +450,8 @@ namespace Waffle.Server.Core.Services
             subject.AuthHeader = Input.KeepOptional(request.AuthHeader, subject.AuthHeader);
             subject.SecretId = Input.KeepOptional(request.SecretId, subject.SecretId);
             subject.KeyReference = Input.KeepOptional(request.KeyReference, subject.KeyReference);
-            subject.Headers = Input.Map(request.Headers, subject.Headers, "headers");
+            subject.Headers = Trimmed(Input.Map(request.Headers, subject.Headers, "headers"));
+            subject.HeaderSecrets = Trimmed(Input.Map(request.HeaderSecrets, subject.HeaderSecrets, "headerSecrets", 64));
             subject.TimeoutSeconds = request.TimeoutSeconds ?? subject.TimeoutSeconds;
             subject.EnableTools = request.EnableTools ?? subject.EnableTools;
             subject.Harness = Input.KeepOptional(request.Harness, subject.Harness);
@@ -448,12 +472,7 @@ namespace Waffle.Server.Core.Services
             if (!_Auths.Contains(subject.Auth)) throw ServerException.Invalid("auth", "invalid", "`auth` must be default, bearer, header, query or none.");
             if (subject.Auth == "header" && subject.AuthHeader == null) throw ServerException.Invalid("authHeader", "required", "`authHeader` is required when `auth` is header.");
             if (subject.AuthHeader != null && !IsHeaderName(subject.AuthHeader)) throw ServerException.Invalid("authHeader", "invalid", "`authHeader` is not a header name.");
-            foreach (KeyValuePair<string, string> header in subject.Headers)
-            {
-                if (!IsHeaderName(header.Key) || header.Value.Any(Char.IsControl)) throw ServerException.Invalid("headers", "invalid", "`" + header.Key + "` is not a valid header.");
-                // Headers are shown to viewers, so a key does not belong here.
-                if (Redactor.IsSecret(header.Key)) throw ServerException.Invalid("headers", "invalid", "`" + header.Key + "` holds a key. Store the key as a secret and set `auth` and `authHeader`.");
-            }
+            await CheckHeadersAsync(subject, token).ConfigureAwait(false);
             if (subject.KeyReference != null && !subject.RunnerOnly) throw ServerException.Invalid("keyReference", "invalid", "`keyReference` needs `runnerOnly`, because only a runner can read it.");
             if (subject.KeyReference != null && subject.SecretId != null) throw ServerException.Invalid("keyReference", "invalid", "Use either `keyReference` or `secretId`.");
             if (subject.Endpoint != null)
@@ -463,6 +482,44 @@ namespace Waffle.Server.Core.Services
                 else await _Guard.ResolveAsync(_Guard.CheckUrl(subject.Endpoint), token).ConfigureAwait(false);
             }
             if (subject.SecretId != null && await _Database.Secrets.ReadAsync(TenantScope.For(subject.TenantId), subject.SecretId, token).ConfigureAwait(false) == null) throw ServerException.Invalid("secretId", "notFound", "There is no such secret in this tenant.");
+        }
+
+        private static Dictionary<string, string> Trimmed(Dictionary<string, string> map)
+        {
+            Dictionary<string, string> ret = new Dictionary<string, string>();
+            foreach (KeyValuePair<string, string> item in map) ret[Input.Key(item.Key)] = Input.Key(item.Value);
+            return ret;
+        }
+
+        private async Task CheckHeadersAsync(Subject subject, CancellationToken token)
+        {
+            foreach (KeyValuePair<string, string> header in subject.Headers)
+            {
+                if (!IsHeaderName(header.Key) || header.Value.Any(Char.IsControl)) throw ServerException.Invalid("headers", "invalid", "`" + header.Key + "` is not a valid header.");
+                if (Redactor.IsSecret(header.Key)) throw ServerException.Invalid("headers", "invalid", "`" + header.Key + "` holds a key. Store the key as a secret and name the secret in `headerSecrets`, or use `secretId` with `auth` and `authHeader`.");
+            }
+            foreach (KeyValuePair<string, string> header in subject.HeaderSecrets)
+            {
+                if (!IsHeaderName(header.Key)) throw ServerException.Invalid("headerSecrets", "invalid", "`" + header.Key + "` is not a valid header name.");
+                if (await _Database.Secrets.ReadAsync(TenantScope.For(subject.TenantId), header.Value, token).ConfigureAwait(false) == null) throw ServerException.Invalid("headerSecrets", "notFound", "There is no such secret in this tenant for the header `" + header.Key + "`.");
+            }
+            if (subject.Headers.Count + subject.HeaderSecrets.Count > 32) throw ServerException.Invalid("headerSecrets", "outOfRange", "`headers` and `headerSecrets` may have at most 32 entries together.");
+            List<string> names = subject.Headers.Keys.Concat(subject.HeaderSecrets.Keys).ToList();
+            string? key = subject.SecretId == null && subject.KeyReference == null ? null : KeyHeader(subject);
+            if (key != null) names.Add(key);
+            string? twice = names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).FirstOrDefault();
+            if (twice == null) return;
+            string field = subject.HeaderSecrets.Keys.Contains(twice, StringComparer.OrdinalIgnoreCase) ? "headerSecrets" : "headers";
+            throw ServerException.Invalid(field, "invalid", "The header `" + twice + "` is given twice." + (String.Equals(key, twice, StringComparison.OrdinalIgnoreCase) ? " The key of the subject is already sent in it." : ""));
+        }
+
+        /// <summary>Header that carries the key of a subject, or null when the key goes another way.</summary>
+        private static string? KeyHeader(Subject subject)
+        {
+            if (subject.Auth == "header") return subject.AuthHeader;
+            if (subject.Auth == "bearer") return "Authorization";
+            if (subject.Auth != "default") return null;
+            return subject.Provider switch { "anthropic" => "x-api-key", "gemini" => "x-goog-api-key", _ => "Authorization" };
         }
 
         private static void CheckForm(string endpoint)

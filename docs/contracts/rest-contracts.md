@@ -31,7 +31,7 @@ A new server has the user `admin@waffle` with the password `password`. Nothing a
 `systemAdministrator` includes `tenantAdministrator`, which includes `viewer`. The Role column shows the lowest role a route accepts.
 
 - A tenant administrator or viewer always works in its own tenant. A record of another tenant answers 404, exactly like a record that does not exist.
-- A system administrator sees every tenant. Add `?tenantId=` to a list to see one tenant, or to a create request to create the record there. Without it, new records go to the administrator's own tenant.
+- A system administrator sees every tenant. Add `?tenantId=` to a list to see one tenant, or to a create, upload or import request to create the record there. A server with one tenant needs no `tenantId`. With several tenants a create request without it is refused with `validationFailed` for the field `tenantId`, so that no record lands in a tenant that nobody chose. Records that belong to another record take its tenant: a judge and a run that of the subject, a credential that of the user, and a comparison, baseline, export, clone or replay that of the run.
 - A `tenantId` in a request body is ignored. `?tenantId=` with another tenant answers 404 for other roles.
 - Viewers may read captured content only when the tenant has `allowViewerContent`. Without it, content fields are empty, `contentWithheld` is true on every record that had something to hide, and payload content answers `contentForbidden`.
 
@@ -84,7 +84,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 
 | Status | Code | Meaning |
 |---|---|---|
-| 400 | `invalidCredentials` | Wrong current password in a password change. |
+| 400 | `invalidCredentials` | Wrong current password in a password change. `fields` names `currentPassword`. |
 | 401 | `invalidCredentials` | Unknown address or wrong password in a sign-in. |
 | 409 | `tenantRequired` | The address and password match in several tenants. Send `tenantId`. |
 | 429 | `tooManyAttempts` | Too many failed sign-ins, or too many attempts to enroll a runner. Wait `Retry-After` seconds, which are also in the parameter `retryAfterSeconds`. |
@@ -101,7 +101,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 403 | `roleTooHigh` | The role is above the caller's, or above the owner's for a credential. |
 | 403 | `contentForbidden` | The caller may not read captured content. |
 | 404 | `notFound` | No such record in this tenant. |
-| 409 | `conflict` | Another record already has this name, or a last administrator would be lost. |
+| 409 | `conflict` | Another record already has this name or email address, and `fields` names the field, or a last administrator would be lost. |
 | 409 | `protected` | The record cannot be deleted, disabled or lowered. |
 | 409 | `builtIn` | Built-in records cannot be changed. |
 | 409 | `inUse` | Another record uses it. `parameters.usedBy` names it. |
@@ -202,6 +202,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 
 | Method | Path | Role | Request | Status and response | Errors | Description |
 |---|---|---|---|---|---|---|
+| GET | `/api/v1/auth/options` | anonymous |  | 200 `SignInOptions` |  | What a sign-in page may show: whether the address and password of a new server still work. |
 | POST | `/api/v1/auth/login` | anonymous | `LoginRequest` | 200 `LoginResponse` | `validationFailed`, `invalidCredentials`, `tenantRequired`, `tooManyAttempts` | Sign in. A wrong password and an unknown address give the same answer. |
 | POST | `/api/v1/auth/logout` | viewer |  | 204 | `validationFailed` | End the current session. A credential has no session and gets `validationFailed`. |
 | GET | `/api/v1/auth/me` | viewer |  | 200 `IdentityResponse` |  | The caller. |
@@ -526,6 +527,7 @@ A security relevant event. Audit events outlive the accounts in them.
 | `path` | string | yes | Route template. |
 | `resourceType` | string | yes | Kind of record, one of `auditResourceType` in the code lists. |
 | `resourceId` | string | yes | Record. |
+| `resourceName` | string | yes | Name of the record when the event happened, for a user the email address. It is still there after the record was deleted. |
 | `reason` | string | yes | Explanation. |
 | `statusCode` | integer | yes | Response status. |
 | `sourceIp` | string | yes | Caller address. |
@@ -533,7 +535,7 @@ A security relevant event. Audit events outlive the accounts in them.
 | `traceId` | string | yes | Trace id. |
 | `createdUtc` | time | no | When the record was created. |
 
-`AuditEventFilter`: `eventType`, `outcome`, `userId`, `resourceType`, `resourceId`. Sorts by `created`; default `createdDescending`. `search` covers `principal`, `reason`, `eventType`.
+`AuditEventFilter`: `eventType`, `outcome`, `userId`, `resourceType`, `resourceId`. Sorts by `created`; default `createdDescending`. `search` covers `principal`, `resourceName`, `reason`, `eventType`.
 
 ### Secret
 
@@ -547,6 +549,7 @@ An encrypted value, usually an endpoint key. The value is never returned.
 | `description` | string | yes | Description. |
 | `last4` | string | yes | Last four characters of the value, when it is at least 12 characters long. |
 | `keyState` | SecretKeyState | no | Which master key encrypted the value: the `current` one, the `previous` one, the built-in `development` key, or one that is `missing`, so that the value cannot be read. Only `current` needs nothing. For the others, store the secret again. |
+| `valueTrimmed` | boolean | no | True only in the answer to a request that sent a value with white space or line ends around it. The server left them out. |
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
@@ -570,7 +573,9 @@ A model endpoint, harness or command that can be evaluated.
 | `authHeader` | string | yes | Header name when `auth` is `header`. |
 | `secretId` | string | yes | Stored secret that holds the endpoint key. |
 | `keyReference` | string | yes | Key held by the runner, such as `env:OPENAI_API_KEY`. The server never sees the key. |
-| `headers` | map of string | no | Extra request headers that are not secret. |
+| `headers` | map of string | no | Extra request headers with a readable value. Viewers get `[redacted]` in place of values that seem to be keys. |
+| `headerSecrets` | map of string | no | Extra request headers that take their value from a stored secret: the id of the secret by header name. |
+| `headerWarnings` | string[] | no | Names of the headers whose readable value seems to be a key, by the name of the header or by the value. Store it as a secret and name it in `headerSecrets`. |
 | `timeoutSeconds` | integer | no | Time allowed for one attempt. 1 to 3600. |
 | `enableTools` | boolean | no | Whether the endpoint accepts tool definitions. |
 | `harness` | string | yes | Harness name for `harness` access. |
@@ -586,7 +591,7 @@ A model endpoint, harness or command that can be evaluated.
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
-`SubjectFilter`: `access`, `provider`, `model`, `secretId`, `active`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`, `model`, `endpoint`.
+`SubjectFilter`: `access`, `provider`, `model`, `secretId` (as the key or for a header), `active`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`, `model`, `endpoint`.
 
 ### Judge
 
@@ -1598,6 +1603,14 @@ Sign-in request.
 | `password` | string | yes | Password. Required. At most 1024 characters. |
 | `tenantId` | string | yes | Tenant. Needed only when the same email address and password exist in several tenants. At most 64 characters. |
 
+### SignInOptions
+
+What a sign-in page may show to somebody who is not signed in.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `defaultSignIn` | boolean | no | Whether the address and password of a new server, `admin@waffle` and `password`, still work. |
+
 ### LoginResponse
 
 A new session.
@@ -1684,7 +1697,7 @@ Secret to create or change.
 |---|---|---|---|
 | `name` | string | yes | Display name. Required to create. At most 128 characters. |
 | `description` | string | yes | Description. At most 1024 characters. |
-| `value` | string | yes | Value. Required to create. Omit it in an update to keep the stored value. At most 65536 characters. |
+| `value` | string | yes | Value. Required to create. Omit it in an update to keep the stored value. At most 65536 characters. White space and line ends around it are left out, and `valueTrimmed` in the answer says so. |
 
 ### SubjectRequest
 
@@ -1702,7 +1715,8 @@ Subject to create or change.
 | `authHeader` | string | yes | Header name when `auth` is `header`. At most 128 characters. |
 | `secretId` | string | yes | Stored secret of the same tenant. An empty string removes it. At most 64 characters. |
 | `keyReference` | string | yes | Key held by the runner, such as `env:NAME`. Needs `runnerOnly`. At most 256 characters. |
-| `headers` | map of string | yes | Extra headers, at most 32. Headers that carry keys are refused; use a secret. |
+| `headers` | map of string | yes | Extra headers with a readable value, at most 32 together with `headerSecrets`. Headers that carry keys, such as `Authorization`, are refused; name them in `headerSecrets`. |
+| `headerSecrets` | map of string | yes | Extra headers that take their value from a stored secret of the same tenant: the id of the secret by header name. The value is sent as it is stored, so a secret for `Authorization` starts with a word such as `Bearer`. An empty map removes all. |
 | `timeoutSeconds` | integer | yes | Time allowed for one attempt. 1 to 3600. |
 | `enableTools` | boolean | yes | Whether the endpoint accepts tool definitions. |
 | `harness` | string | yes | Harness name. Required for `harness` access. At most 64 characters. |
@@ -2414,7 +2428,7 @@ A problem with one field.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `field` | string | no | Field in camel case, or a JSON path. |
-| `code` | string | no | Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown` or `notFound`. |
+| `code` | string | no | Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, or `incorrect` for a wrong current password. |
 | `message` | string | no | English message. |
 
 ### ErrorResponse

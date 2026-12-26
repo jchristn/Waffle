@@ -39,6 +39,7 @@ namespace Test.Shared.Server
             suite.Add("LastAdministrator", "The protected administrator cannot be removed", LastAdministratorAsync);
             suite.Add("Credentials", "Credentials work until they expire, are disabled or their owner loses the role", CredentialsAsync);
             suite.Add("Audit", "Security events are recorded without secrets", AuditAsync);
+            suite.Add("AuditNames", "An audit event has the name of its record, also after the record is gone, and never a secret value", AuditNamesAsync);
             suite.Add("History", "Requests are recorded without secrets and can be searched, summarized and deleted", HistoryAsync);
             suite.Add("Settings", "Settings are listed with limits, changed at once and never show secrets", SettingsAsync);
             return suite.Build();
@@ -173,17 +174,27 @@ namespace Test.Shared.Server
         {
             ApiClient first = await ApiClient.LoginAsync(host.Server.BaseUrl, "admin@waffle", "password", ct).ConfigureAwait(false);
             ApiClient second = await ApiClient.LoginAsync(host.Server.BaseUrl, "admin@waffle", "password", ct).ConfigureAwait(false);
-            (await first.PostAsync("/api/v1/auth/password", new { currentPassword = "nope", newPassword = "new password" }, ct).ConfigureAwait(false)).Fails(400, "invalidCredentials");
+            (await first.PostAsync("/api/v1/auth/password", new { currentPassword = "nope", newPassword = "new password" }, ct).ConfigureAwait(false)).Fails(400, "invalidCredentials", "currentPassword");
+            CoreAssert.True(await DefaultSignInAsync(host, ct).ConfigureAwait(false), "the first password still works");
             (await first.PostAsync("/api/v1/auth/password", new { currentPassword = "password", newPassword = "short" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "newPassword");
             (await first.PostAsync("/api/v1/auth/password", new { newPassword = "new password" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "currentPassword");
             (await first.PostAsync("/api/v1/auth/password", new { currentPassword = "password", newPassword = "new password" }, ct).ConfigureAwait(false)).Expect(204);
+            CoreAssert.True(!await DefaultSignInAsync(host, ct).ConfigureAwait(false), "the first password was changed");
             (await first.GetAsync("/api/v1/auth/me", ct).ConfigureAwait(false)).Expect(200);
             (await second.GetAsync("/api/v1/auth/me", ct).ConfigureAwait(false)).Fails(401, "notAuthenticated");
             await host.RestartAsync(ct).ConfigureAwait(false);
             (await host.Anonymous.PostAsync("/api/v1/auth/login", new { email = "admin@waffle", password = "password" }, ct).ConfigureAwait(false)).Fails(401, "invalidCredentials");
             ApiClient again = await ApiClient.LoginAsync(host.Server.BaseUrl, "admin@waffle", "new password", ct).ConfigureAwait(false);
             (await again.PostAsync("/api/v1/auth/password", new { currentPassword = "new password", newPassword = "password" }, ct).ConfigureAwait(false)).Expect(204);
+            CoreAssert.True(await DefaultSignInAsync(host, ct).ConfigureAwait(false), "the first password works again");
             await host.SignInSystemAsync(ct).ConfigureAwait(false);
+        }
+
+        private static async Task<bool> DefaultSignInAsync(ServerHost host, CancellationToken ct)
+        {
+            ApiReply reply = (await host.Anonymous.GetAsync("/api/v1/auth/options", ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.Equal(1, reply.Json.EnumerateObject().Count(), "nothing else is told to somebody who is not signed in: " + reply.Text);
+            return reply.As<SignInOptions>().DefaultSignIn;
         }
 
         private static async Task SameAddressAsync(ServerHost host, CancellationToken ct)
@@ -200,7 +211,7 @@ namespace Test.Shared.Server
         {
             Tenant tenant = (await host.System.PostAsync("/api/v1/tenants", new { name = " acme " }, ct).ConfigureAwait(false)).Expect(201).As<Tenant>();
             CoreAssert.True(tenant.Name == "acme" && tenant.Active && !tenant.AllowViewerContent, "defaults");
-            (await host.System.PostAsync("/api/v1/tenants", new { name = "acme" }, ct).ConfigureAwait(false)).Fails(409, "conflict");
+            (await host.System.PostAsync("/api/v1/tenants", new { name = "acme" }, ct).ConfigureAwait(false)).Fails(409, "conflict", "name");
             (await host.System.PostAsync("/api/v1/tenants", new { name = " " }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "name");
             (await host.System.PutAsync("/api/v1/tenants/" + tenant.Id, new { allowViewerContent = true }, ct).ConfigureAwait(false)).Expect(200);
             tenant = (await host.System.GetAsync("/api/v1/tenants/" + tenant.Id, ct).ConfigureAwait(false)).Expect(200).As<Tenant>();
@@ -228,7 +239,7 @@ namespace Test.Shared.Server
             CoreAssert.True(!(await host.Admin.PutAsync("/api/v1/users/" + user.Id, new { @protected = true, tenantId = host.OtherAdmin.TenantId }, ct).ConfigureAwait(false)).Expect(200).As<User>().Protected, "in a record that comes back it is left out");
             foreach (string bad in new string[] { "x", "a@", "@b", "a@b@c", "a b@c", "a@b,c@d" }) (await host.Admin.PostAsync("/api/v1/users", new { email = bad, password = ServerHost.Password }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "email");
             (await host.Admin.PostAsync("/api/v1/users", new { email = "p@a", password = "1234567" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "password");
-            (await host.Admin.PostAsync("/api/v1/users", new { email = "new@example.com", password = ServerHost.Password }, ct).ConfigureAwait(false)).Fails(409, "conflict");
+            (await host.Admin.PostAsync("/api/v1/users", new { email = "new@example.com", password = ServerHost.Password }, ct).ConfigureAwait(false)).Fails(409, "conflict", "email");
             (await host.Admin.PostAsync("/api/v1/users", new { email = "s@a", password = ServerHost.Password, role = "systemAdministrator" }, ct).ConfigureAwait(false)).Fails(403, "roleTooHigh");
             (await host.Admin.PutAsync("/api/v1/users/" + user.Id, new { role = "systemAdministrator" }, ct).ConfigureAwait(false)).Fails(403, "roleTooHigh");
 
@@ -312,6 +323,41 @@ namespace Test.Shared.Server
             CoreAssert.Equal(denied.Id, (await host.Admin.GetAsync("/api/v1/audit-events/" + denied.Id, ct).ConfigureAwait(false)).Expect(200).As<AuditEvent>().Id, "read one");
             (await host.OtherAdmin.GetAsync("/api/v1/audit-events/" + denied.Id, ct).ConfigureAwait(false)).Fails(404, "notFound");
             CoreAssert.True((await host.Admin.PostAsync("/api/v1/audit-events/enumerate", new { eventType = "loginFailed" }, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects.All(e => e.EventType == "loginFailed"), "filter");
+        }
+
+        private static async Task AuditNamesAsync(ServerHost host, CancellationToken ct)
+        {
+            string name = "Atlas " + Guid.NewGuid().ToString("N");
+            string subject = "";
+            Dictionary<string, object> bodies = new Dictionary<string, object>
+            {
+                { "secret", new { name, value = "sk-atlas-never-shown" } },
+                { "subject", new { name, access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m" } },
+                { "profile", new { name, document = new { schemaVersion = "1.0", name = "w" } } },
+                { "suite", new { name, files = new object[] { new { path = "a.json", content = SampleWorld.SuiteDocument } } } },
+                { "pack", new { name, files = new object[] { new { path = "waffle-pack.json", content = SampleWorld.PackDocument }, new { path = "t1/task.md", content = "do" } } } },
+                { "credential", new { name } },
+                { "user", new { email = name.Replace(' ', '.').ToLowerInvariant() + "@a", password = ServerHost.Password } }
+            };
+            foreach (KeyValuePair<string, object> item in bodies)
+            {
+                JsonElement made = (await host.Admin.PostAsync("/api/v1/" + item.Key + "s", item.Value, ct).ConfigureAwait(false)).Expect(201).Json;
+                string id = (item.Key == "credential" ? made.GetProperty("credential") : made).GetProperty("id").GetString()!;
+                if (item.Key == "subject") subject = id;
+                else (await host.Admin.DeleteAsync("/api/v1/" + item.Key + "s/" + id, ct).ConfigureAwait(false)).Expect(204);
+                await NamedAsync(host, item.Key, id, item.Key == "user" ? name.Replace(' ', '.').ToLowerInvariant() + "@a" : name, item.Key == "subject" ? 1 : 2, ct).ConfigureAwait(false);
+            }
+            (await host.Admin.PutAsync("/api/v1/subjects/" + subject, new { name = name + " renamed" }, ct).ConfigureAwait(false)).Expect(200);
+            List<AuditEvent> events = (await host.Admin.GetAsync("/api/v1/audit-events?resourceId=" + subject, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects;
+            CoreAssert.True(events[0].ResourceName == name + " renamed" && events[1].ResourceName == name, "every event keeps the name of its time");
+            ApiReply found = (await host.Admin.GetAsync("/api/v1/audit-events?maxResults=1000&search=" + Uri.EscapeDataString(name), ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.True(found.Json.GetProperty("totalRecords").GetInt64() >= 12 && !found.Text.Contains("never-shown", StringComparison.Ordinal), "search by name: " + found.Text);
+        }
+
+        private static async Task NamedAsync(ServerHost host, string kind, string id, string name, int count, CancellationToken ct)
+        {
+            List<AuditEvent> events = (await host.Admin.GetAsync("/api/v1/audit-events?resourceType=" + kind + "&resourceId=" + id, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects;
+            CoreAssert.True(events.Count == count && events.All(e => e.ResourceName == name), kind + " events with a name: " + String.Join(", ", events.Select(e => e.EventType + "=" + e.ResourceName)));
         }
 
         private static async Task HistoryAsync(ServerHost host, CancellationToken ct)

@@ -36,25 +36,29 @@ const id = encodeURIComponent;
 /** Named calls for every route the pages use. Pages never build an address themselves. */
 export class WaffleApi {
   readonly http: ApiClient;
-  /** Tenant chosen by a system administrator. Empty means every tenant in lists, and the own tenant when creating. */
+  /** Tenant chosen by a system administrator. Empty means every tenant in lists. A new record then needs a tenant of its own. */
   tenantId = '';
 
   constructor(http: ApiClient) {
     this.http = http;
   }
 
-  private scoped(kind: string, query?: Query): Query | undefined {
-    return this.tenantId && !UNSCOPED.has(kind) ? { ...query, tenantId: this.tenantId } : query;
+  /** Adds the tenant to a query: the one given for a new record, or the chosen one. */
+  private scoped(kind: string, query?: Query, tenantId?: string | null): Query | undefined {
+    const tenant = tenantId || this.tenantId;
+    return tenant && !UNSCOPED.has(kind) ? { ...query, tenantId: tenant } : query;
   }
 
   login(body: T.LoginRequest): Promise<T.LoginResponse> { return this.http.post(`${V1}/auth/login`, body); }
+  /** What the sign-in page may show. Needs no session. */
+  signInOptions(signal?: AbortSignal): Promise<T.SignInOptions> { return this.http.get(`${V1}/auth/options`, undefined, signal); }
   logout(): Promise<void> { return this.http.post(`${V1}/auth/logout`); }
   me(signal?: AbortSignal): Promise<T.IdentityResponse> { return this.http.get(`${V1}/auth/me`, undefined, signal); }
   changePassword(body: T.PasswordChangeRequest): Promise<void> { return this.http.post(`${V1}/auth/password`, body); }
 
   list<K extends keyof Lists>(kind: K, query?: Query, signal?: AbortSignal): Promise<T.Page<Lists[K]>> { return this.http.get(`${V1}/${kind}`, this.scoped(kind, query), signal); }
   get<K extends keyof Lists>(kind: K, key: string, signal?: AbortSignal): Promise<Lists[K]> { return this.http.get(`${V1}/${kind}/${id(key)}`, undefined, signal); }
-  create<K extends keyof Editable>(kind: K, body: Editable[K]): Promise<K extends 'credentials' ? T.CredentialCreatedResponse : Lists[K]> { return this.http.post(`${V1}/${kind}`, body, { query: this.scoped(kind) }); }
+  create<K extends keyof Editable>(kind: K, body: Editable[K], tenantId?: string | null): Promise<K extends 'credentials' ? T.CredentialCreatedResponse : Lists[K]> { return this.http.post(`${V1}/${kind}`, body, { query: this.scoped(kind, undefined, tenantId) }); }
   update<K extends keyof Editable>(kind: K, key: string, body: Editable[K]): Promise<Lists[K]> { return this.http.json('PUT', `${V1}/${kind}/${id(key)}`, { body }); }
   remove(kind: keyof Editable | 'runs' | 'runners' | 'request-history', key: string): Promise<void> { return this.http.json('DELETE', `${V1}/${kind}/${id(key)}`); }
 
@@ -69,8 +73,8 @@ export class WaffleApi {
   testSubject(key: string): Promise<T.SubjectTestResponse> { return this.http.post(`${V1}/subjects/${id(key)}/test`); }
   subjectModels(key: string, signal?: AbortSignal): Promise<T.Page<T.ModelInfo>> { return this.http.get(`${V1}/subjects/${id(key)}/models`, { maxResults: 1000 }, signal); }
   previewTemplate(key: string, body: T.TemplatePreviewRequest): Promise<T.TemplatePreviewResponse> { return this.http.post(`${V1}/templates/${id(key)}/preview`, body); }
-  upload(kind: 'suites' | 'packs', file: Blob, name: string, description: string): Promise<T.Suite | T.Pack> {
-    return this.http.json('POST', `${V1}/${kind}/upload`, { raw: new Blob([file], { type: 'application/zip' }), query: this.scoped(kind, { name, description }) });
+  upload(kind: 'suites' | 'packs', file: Blob, name: string, description: string, tenantId?: string | null): Promise<T.Suite | T.Pack> {
+    return this.http.json('POST', `${V1}/${kind}/upload`, { raw: new Blob([file], { type: 'application/zip' }), query: this.scoped(kind, { name, description }, tenantId) });
   }
   validateStored(kind: 'suites' | 'packs', key: string): Promise<T.ValidationResponse> { return this.http.post(`${V1}/${kind}/${id(key)}/validate`); }
   files<K extends 'suites' | 'packs'>(kind: K, key: string, query?: Query, signal?: AbortSignal): Promise<T.Page<K extends 'suites' ? T.SuiteFile : T.PackFile>> { return this.http.get(`${V1}/${kind}/${id(key)}/files`, query, signal); }
@@ -80,7 +84,7 @@ export class WaffleApi {
   resolveProfile(body: T.ProfileResolveRequest, signal?: AbortSignal): Promise<T.ProfileResolveResponse> { return this.http.post(`${V1}/profiles/resolve`, body, { signal }); }
 
   planRun(body: T.RunRequest, signal?: AbortSignal): Promise<T.RunPlanResponse> { return this.http.post(`${V1}/runs/plan`, body, { signal }); }
-  startRun(body: T.RunRequest): Promise<T.Run> { return this.http.post(`${V1}/runs`, body, { query: this.scoped('runs') }); }
+  startRun(body: T.RunRequest, tenantId?: string | null): Promise<T.Run> { return this.http.post(`${V1}/runs`, body, { query: this.scoped('runs', undefined, tenantId) }); }
   updateRun(key: string, body: T.RunUpdateRequest): Promise<T.Run> { return this.http.json('PATCH', `${V1}/runs/${id(key)}`, { body }); }
   runAction(key: string, action: RunAction): Promise<T.Run> { return this.http.post(`${V1}/runs/${id(key)}/${action}`); }
   cloneRun(key: string, body: T.RunCloneRequest): Promise<T.Run> { return this.http.post(`${V1}/runs/${id(key)}/clone`, body); }
@@ -96,14 +100,14 @@ export class WaffleApi {
   payload(key: string, signal?: AbortSignal): Promise<T.Payload> { return this.http.get(`${V1}/payloads/${id(key)}`, undefined, signal); }
   payloadContent(key: string, signal?: AbortSignal): Promise<Blob> { return this.http.blob(`${V1}/payloads/${id(key)}/content`, { signal }); }
 
-  importReport(file: Blob, name: string): Promise<T.Job> { return this.http.json('POST', `${V1}/imports`, { raw: new Blob([file], { type: 'application/json' }), query: this.scoped('imports', { name }) }); }
+  importReport(file: Blob, name: string, tenantId?: string | null): Promise<T.Job> { return this.http.json('POST', `${V1}/imports`, { raw: new Blob([file], { type: 'application/json' }), query: this.scoped('imports', { name }, tenantId) }); }
   exportRuns(body: T.ExportRequest): Promise<T.Job> { return this.http.post(`${V1}/exports`, body); }
   exportContent(jobId: string): Promise<Blob> { return this.http.blob(`${V1}/exports/${id(jobId)}/content`); }
   jobAction(key: string, action: 'cancel' | 'retry'): Promise<T.Job> { return this.http.post(`${V1}/jobs/${id(key)}/${action}`); }
 
   runnerEnrollments(query?: Query, signal?: AbortSignal): Promise<T.Page<T.RunnerEnrollment>> { return this.http.get(`${V1}/runner-enrollments`, { ...this.scoped('runners'), ...query }, signal); }
   runnerEvents(key: string, query?: Query, signal?: AbortSignal): Promise<T.Page<T.RunnerEvent>> { return this.http.get(`${V1}/runners/${id(key)}/events`, query, signal); }
-  enrollRunner(body: T.RunnerEnrollmentRequest): Promise<T.RunnerEnrollmentResponse> { return this.http.post(`${V1}/runner-enrollments`, body, { query: this.scoped('runners') }); }
+  enrollRunner(body: T.RunnerEnrollmentRequest, tenantId?: string | null): Promise<T.RunnerEnrollmentResponse> { return this.http.post(`${V1}/runner-enrollments`, body, { query: this.scoped('runners', undefined, tenantId) }); }
   revokeRunner(key: string): Promise<T.Runner> { return this.http.post(`${V1}/runners/${id(key)}/revoke`); }
 
   historySummary(query: Query, signal?: AbortSignal): Promise<T.RequestHistorySummary> { return this.http.get(`${V1}/request-history/summary`, query, signal); }

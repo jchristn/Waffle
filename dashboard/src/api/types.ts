@@ -119,6 +119,8 @@ export interface AuditEvent {
   resourceType: string | null;
   /** Record. */
   resourceId: string | null;
+  /** Name of the record when the event happened, for a user the email address. It is still there after the record was deleted. */
+  resourceName: string | null;
   /** Explanation. */
   reason: string | null;
   /** Response status. */
@@ -147,6 +149,8 @@ export interface Secret {
   last4: string | null;
   /** Which master key encrypted the value: the `current` one, the `previous` one, the built-in `development` key, or one that is `missing`, so that the value cannot be read. Only `current` needs nothing. For the others, store the secret again. */
   keyState: SecretKeyState;
+  /** True only in the answer to a request that sent a value with white space or line ends around it. The server left them out. */
+  valueTrimmed: boolean;
   /** Last change. */
   updatedUtc: string;
   /** When the record was created. */
@@ -179,8 +183,12 @@ export interface Subject {
   secretId: string | null;
   /** Key held by the runner, such as `env:OPENAI_API_KEY`. The server never sees the key. */
   keyReference: string | null;
-  /** Extra request headers that are not secret. */
+  /** Extra request headers with a readable value. Viewers get `[redacted]` in place of values that seem to be keys. */
   headers: Record<string, string>;
+  /** Extra request headers that take their value from a stored secret: the id of the secret by header name. */
+  headerSecrets: Record<string, string>;
+  /** Names of the headers whose readable value seems to be a key, by the name of the header or by the value. Store it as a secret and name it in `headerSecrets`. */
+  headerWarnings: string[];
   /** Time allowed for one attempt. 1 to 3600. */
   timeoutSeconds: number;
   /** Whether the endpoint accepts tool definitions. */
@@ -1731,6 +1739,12 @@ export interface LoginRequest {
   tenantId?: string | null;
 }
 
+/** What a sign-in page may show to somebody who is not signed in. */
+export interface SignInOptions {
+  /** Whether the address and password of a new server, `admin@waffle` and `password`, still work. */
+  defaultSignIn: boolean;
+}
+
 /** A new session. */
 export interface LoginResponse {
   /** Session token. Send it as `Authorization: Bearer <token>`. */
@@ -1823,7 +1837,7 @@ export interface SecretRequest {
   name?: string | null;
   /** Description. At most 1024 characters. */
   description?: string | null;
-  /** Value. Required to create. Omit it in an update to keep the stored value. At most 65536 characters. */
+  /** Value. Required to create. Omit it in an update to keep the stored value. At most 65536 characters. White space and line ends around it are left out, and `valueTrimmed` in the answer says so. */
   value?: string | null;
 }
 
@@ -1849,8 +1863,10 @@ export interface SubjectRequest {
   secretId?: string | null;
   /** Key held by the runner, such as `env:NAME`. Needs `runnerOnly`. At most 256 characters. */
   keyReference?: string | null;
-  /** Extra headers, at most 32. Headers that carry keys are refused; use a secret. */
+  /** Extra headers with a readable value, at most 32 together with `headerSecrets`. Headers that carry keys, such as `Authorization`, are refused; name them in `headerSecrets`. */
   headers?: Record<string, string> | null;
+  /** Extra headers that take their value from a stored secret of the same tenant: the id of the secret by header name. The value is sent as it is stored, so a secret for `Authorization` starts with a word such as `Bearer`. An empty map removes all. */
+  headerSecrets?: Record<string, string> | null;
   /** Time allowed for one attempt. 1 to 3600. */
   timeoutSeconds?: number | null;
   /** Whether the endpoint accepts tool definitions. */
@@ -2739,7 +2755,7 @@ export interface SettingsUpdateRequest {
 export interface FieldError {
   /** Field in camel case, or a JSON path. */
   field: string;
-  /** Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown` or `notFound`. */
+  /** Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, or `incorrect` for a wrong current password. */
   code: string;
   /** English message. */
   message: string;

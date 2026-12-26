@@ -86,8 +86,14 @@ namespace Waffle.Server.Core.Runners
             ret.AuthHeader = spec.AuthHeader;
             if (subject.KeyReference != null) ret.ApiKeyRef = subject.KeyReference;
             else ret.ApiKey = spec.ApiKey;
-            ret.Headers = subject.Headers.Select(h => new RunnerHeader { Name = h.Key, Value = h.Value }).ToList();
+            ret.Headers = spec.Headers.Select(Header).ToList();
             return ret;
+        }
+
+        private static RunnerHeader Header(string line)
+        {
+            int at = line.IndexOf(':', StringComparison.Ordinal);
+            return new RunnerHeader { Name = line.Substring(0, at), Value = line.Substring(at + 1).Trim() };
         }
 
         private static RunnerRunSettings Settings(RunExecution execution, Subject subject)

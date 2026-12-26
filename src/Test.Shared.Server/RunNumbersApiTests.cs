@@ -288,6 +288,8 @@ namespace Test.Shared.Server
 
             (await host.Viewer.DeleteAsync("/api/v1/runners/" + made.RunnerId, ct).ConfigureAwait(false)).Fails(403, "accessDenied");
             (await host.Admin.DeleteAsync("/api/v1/runners/" + made.RunnerId, ct).ConfigureAwait(false)).Expect(204);
+            List<AuditEvent> deleted = (await host.Admin.GetAsync("/api/v1/audit-events?eventType=runnerDeleted&resourceId=" + made.RunnerId, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects;
+            CoreAssert.True(deleted.Count == 1 && !String.IsNullOrEmpty(deleted[0].ResourceName) && deleted[0].ResourceName != made.RunnerId, "the audit log keeps the name of the runner");
             (await host.Admin.GetAsync("/api/v1/runners/" + made.RunnerId, ct).ConfigureAwait(false)).Fails(404, "notFound");
             (await host.Admin.DeleteAsync("/api/v1/runners/" + made.RunnerId, ct).ConfigureAwait(false)).Fails(404, "notFound");
             CoreAssert.Equal(made.RunnerId, (await ExecutorApiTests.ReadAsync(host, run.Id, ct).ConfigureAwait(false)).RunnerId, "its runs stay");

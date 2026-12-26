@@ -55,7 +55,7 @@ test('a new user reaches a first run without changing the password', async ({ pa
   await wizard.getByRole('button', { name: 'Save endpoint' }).click();
   await expect(field(page, 'endpoint')).toHaveAttribute('aria-invalid', 'true');
   await field(page, 'endpoint').fill('http://127.0.0.1:11434/v1');
-  await page.locator('#wizard-key').fill('sk-test');
+  await page.locator('input[name="key"]').fill('sk-test');
   await wizard.getByRole('button', { name: 'Save endpoint' }).click();
   await wizard.getByRole('button', { name: 'Test connection' }).click();
   await wizard.getByRole('button', { name: 'Continue' }).click();
@@ -84,6 +84,7 @@ test('a run is planned, reviewed, started, paused, resumed and cancelled', async
   const problems = watch(page);
   await signIn(page);
   await go(page, '/runs/new');
+  await field(page, 'tenantId').selectOption('ten_default');
   await page.getByRole('button', { name: 'Review plan' }).click();
   await expect(field(page, 'subjectId')).toHaveAttribute('aria-invalid', 'true');
   const choices = await field(page, 'subjectId').locator('option').allInnerTexts();
@@ -102,7 +103,7 @@ test('a run is planned, reviewed, started, paused, resumed and cancelled', async
   expect(await accessibility(page)).toEqual([]);
   // Pressing Start twice gives one run.
   const started: string[] = [];
-  page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/v1/runs')) started.push(r.postData() ?? ''); });
+  page.on('request', (r) => { if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/runs') started.push(r.postData() ?? ''); });
   await page.getByRole('button', { name: 'Start run' }).dblclick();
   await expect(page).toHaveURL(/\/runs\/[^/]+\/live$/);
   expect(new Set(started.map((s) => (JSON.parse(s) as { idempotencyKey: string }).idempotencyKey)).size).toBe(1);
@@ -127,6 +128,7 @@ test('a run is planned, reviewed, started, paused, resumed and cancelled', async
 test('a plan shows the command that lets a runner take the run', async ({ page }) => {
   await signIn(page);
   await go(page, '/runs/new');
+  await field(page, 'tenantId').selectOption('ten_default');
   const choices = await field(page, 'subjectId').locator('option').allInnerTexts();
   await field(page, 'subjectId').selectOption({ label: choices.find((c) => /coding agent/i.test(c))! });
   await page.getByRole('button', { name: 'Review plan' }).click();
@@ -139,6 +141,7 @@ test('a plan shows the command that lets a runner take the run', async ({ page }
 test('performance is planned beside the cases or alone, and the request names the steps', async ({ page }) => {
   await signIn(page);
   await go(page, '/runs/new');
+  await field(page, 'tenantId').selectOption('ten_default');
   const choices = await field(page, 'subjectId').locator('option').allInnerTexts();
   await field(page, 'subjectId').selectOption({ label: choices.find((c) => /^large/i.test(c))! });
   await expect(field(page, 'repetitions')).toHaveCount(0);
@@ -157,7 +160,7 @@ test('performance is planned beside the cases or alone, and the request names th
   await expect(page.getByRole('heading', { name: 'Dimensions' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Review plan' }).click();
   await expect(measurements).toBeVisible();
-  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/v1/runs'));
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/runs');
   await page.getByRole('button', { name: 'Start run' }).click();
   expect((JSON.parse((await sent).postData() ?? '{}') as { steps: string[] }).steps).toEqual(['performance']);
   await expect(page).toHaveURL(/\/runs\/[^/]+\/live$/);
@@ -201,6 +204,7 @@ test('a subject is created, checked, edited and deleted', async ({ page }) => {
   await signIn(page);
   await go(page, '/subjects');
   await page.locator('.page-actions .btn-primary').click();
+  await field(page, 'tenantId').selectOption('ten_default');
   await submit(page).click();
   await expect(field(page, 'name')).toHaveAttribute('aria-invalid', 'true');
   await field(page, 'name').fill('Flow subject');
@@ -228,6 +232,7 @@ test('a new access key is shown once', async ({ page }) => {
   await signIn(page);
   await go(page, '/credentials');
   await page.locator('.page-actions .btn-primary').click();
+  await field(page, 'tenantId').selectOption('ten_default');
   await field(page, 'name').fill('Flow key');
   const user = field(page, 'userId');
   if (await user.count()) await user.selectOption({ index: 1 });
@@ -349,6 +354,7 @@ test('a size is typed in its unit, and saving sends only what was changed', asyn
 test('the plan folds the settings of steps that do not run', async ({ page }) => {
   await signIn(page);
   await go(page, '/runs/new');
+  await field(page, 'tenantId').selectOption('ten_default');
   const choices = await field(page, 'subjectId').locator('option').allInnerTexts();
   await field(page, 'subjectId').selectOption({ label: choices.find((c) => /^large/i.test(c))! });
   await page.getByRole('button', { name: 'Review plan' }).click();

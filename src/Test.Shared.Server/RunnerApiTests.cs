@@ -68,7 +68,7 @@ namespace Test.Shared.Server
             Runner stored = (await host.Server.Services.Database.Runners.ReadAsync(TenantScope.All, made.RunnerId, ct).ConfigureAwait(false))!;
             CoreAssert.True(stored.TenantId == host.Admin.TenantId && stored.CredentialHash.Length > 0 && stored.CredentialHash != made.Secret, "only a hash is stored");
             CoreAssert.Equal("enrolled", (await host.Viewer.GetAsync("/api/v1/runners/" + made.RunnerId + "/events", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunnerEvent>>().Objects.Single().EventType, "event");
-            CoreAssert.True((await host.Admin.GetAsync("/api/v1/audit-events?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects.Any(a => a.EventType == "runnerEnrolled"), "audit log");
+            CoreAssert.True((await host.Admin.GetAsync("/api/v1/audit-events?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects.Any(a => a.EventType == "runnerEnrolled" && a.ResourceType == "runner" && a.ResourceId != null && a.ResourceName != null && a.Reason == null), "audit log");
 
             RunnerCredential plain = await EnrollAsync(host, await TokenAsync(host, "plain", ct).ConfigureAwait(false), ct, new List<string> { "own" }).ConfigureAwait(false);
             CoreAssert.Equal("own", (await host.Viewer.GetAsync("/api/v1/runners/" + plain.RunnerId, ct).ConfigureAwait(false)).Expect(200).As<Runner>().Labels.Single(), "the runner's labels count when the administrator set none");

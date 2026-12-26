@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Field, FormSummary, useForm, type FieldSpec } from '../components/Form.tsx';
 import Icon from '../components/Icon.tsx';
@@ -12,6 +12,7 @@ import { toApiError, type ApiError } from '../api/errors.ts';
 import type { RunMessage, RunPlanPerformance, RunPlanResponse, RunRequest } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
+import { splitTenant, useTenantField } from '../hooks/useTenantField.ts';
 import { formatCompact, formatCurrency, formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { sentenceText } from '../utils/messages.ts';
@@ -29,12 +30,13 @@ export default function NewRun() {
   const { api } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const tenantField = useTenantField();
   const subjects = useChoices('subjects').filter((s) => s.active);
   const judges = useChoices('judges').filter((j) => j.active);
   const profiles = useChoices('profiles');
   const dimensions = useChoices('dimensions');
-  const suites = useChoices('suites').filter((s) => !s.builtIn);
-  const packs = useChoices('packs');
+  const allSuites = useChoices('suites').filter((s) => !s.builtIn);
+  const allPacks = useChoices('packs');
   const runners = useChoices('runners').filter((r) => r.state !== 'revoked');
   const [selection, setSelection] = useState<readonly string[]>(() => (params.get('selection') ?? '').split(',').filter((x) => /^[A-Za-z0-9_.-]+$/.test(x)));
   const [suiteIds, setSuiteIds] = useState<readonly string[]>([]);
@@ -42,7 +44,7 @@ export default function NewRun() {
   const [settings, setSettings] = useState<SettingValues>({});
   const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
   const [every, setEvery] = useState(false);
-  const [plan, setPlan] = useState<{ request: RunRequest; result: RunPlanResponse } | null>(null);
+  const [plan, setPlan] = useState<{ request: RunRequest; tenantId: string | null; result: RunPlanResponse } | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -50,34 +52,47 @@ export default function NewRun() {
   const [key, setKey] = useState('');
 
   const specs: FieldSpec[] = [
-    { name: 'subjectId', label: label('field', 'subjectId'), type: 'select', required: true, choices: subjects.map((s) => ({ value: s.id, label: s.model ? `${s.name} (${s.model})` : s.name })) },
-    { name: 'profileId', label: label('field', 'profileId'), type: 'select', choices: profiles.map((p) => ({ value: p.id, label: p.name })), help: t('newRun.profileHelp') },
-    { name: 'judgeId', label: label('field', 'judgeId'), type: 'select', choices: judges.map((j) => ({ value: j.id, label: j.name })), help: t('newRun.judgeHelp') },
+    ...(tenantField ? [tenantField] : []),
+    { name: 'subjectId', label: label('field', 'subjectId'), type: 'select', required: true, choices: subjects.map((s) => ({ value: s.id, label: s.model ? `${s.name} (${s.model})` : s.name, tenantId: s.tenantId })) },
+    { name: 'profileId', label: label('field', 'profileId'), type: 'select', choices: profiles.map((p) => ({ value: p.id, label: p.name, tenantId: p.tenantId })), help: t('newRun.profileHelp') },
+    { name: 'judgeId', label: label('field', 'judgeId'), type: 'select', choices: judges.map((j) => ({ value: j.id, label: j.name, tenantId: j.tenantId })), help: t('newRun.judgeHelp') },
     { name: 'name', label: label('field', 'name'), type: 'text', maxLength: 256, help: t('newRun.nameHelp') },
     { name: 'steps', label: label('field', 'steps'), type: 'select', required: true, choices: Object.keys(STEPS).map((v) => ({ value: v, label: label('runSteps', v) })), initial: 'profile', help: t('newRun.stepsHelp') },
     { name: 'executor', label: label('field', 'executor'), type: 'select', required: true, choices: ['automatic', 'server', 'runner'].map((v) => ({ value: v, label: label('executor', v) })), initial: 'automatic' },
-    { name: 'runnerId', label: label('field', 'runnerId'), type: 'select', choices: runners.map((r) => ({ value: r.id, label: `${r.name} (${label('status', r.state)})` })), visible: (v) => v.executor === 'runner' },
+    { name: 'runnerId', label: label('field', 'runnerId'), type: 'select', choices: runners.map((r) => ({ value: r.id, label: `${r.name} (${label('status', r.state)})`, tenantId: r.tenantId })), visible: (v) => v.executor === 'runner' },
     { name: 'runnerLabels', label: t('newRun.runnerLabels'), type: 'list', maxLength: 4000, visible: (v) => v.executor === 'runner', help: t('form.listHelp') },
     { name: 'labels', label: label('field', 'labels'), type: 'pairs', maxLength: 8000, help: t('form.pairsHelp') },
   ];
   const form = useForm(specs, useMemo(() => ({ subjectId: params.get('subjectId') ?? '', profileId: params.get('profileId') ?? '' }), [params]));
+
+  // Records of one tenant only. A link that names a subject or a profile also says which.
+  const linked = subjects.find((s) => s.id === params.get('subjectId'))?.tenantId ?? profiles.find((p) => p.id === params.get('profileId'))?.tenantId;
+  const { set } = form;
+  const preset = useRef(false);
+  useEffect(() => { if (tenantField && linked && !preset.current) { preset.current = true; set('tenantId', linked); } }, [tenantField, linked, set]);
+  const inTenant = (x: { tenantId: string | null }) => !tenantField || x.tenantId === null || x.tenantId === form.values.tenantId;
+  const suites = allSuites.filter(inTenant);
+  const packs = allPacks.filter(inTenant);
 
   const review = async () => {
     setAttempted(true);
     setFailure(null);
     const values = form.submit();
     if (!values || Object.keys(problems).length > 0) return;
-    const request: RunRequest = { ...values, steps: STEPS[String(values.steps)] ?? null, selection: selection.length > 0 ? [...selection] : null, suiteIds: [...suiteIds], packIds: [...packIds], settings: Object.keys(settings).length > 0 ? settings : undefined };
+    const { tenantId, rest } = splitTenant(values);
+    const request: RunRequest = { ...rest, steps: STEPS[String(values.steps)] ?? null, selection: selection.length > 0 ? [...selection] : null, suiteIds: suiteIds.filter((x) => suites.some((s) => s.id === x)), packIds: packIds.filter((x) => packs.some((p) => p.id === x)), settings: Object.keys(settings).length > 0 ? settings : undefined };
     setBusy(true);
-    try { setPlan({ request, result: await api.planRun(request) }); setKey(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`); } catch (e) { setFailure(toApiError(e)); form.setServerError(toApiError(e)); } finally { setBusy(false); }
+    try { setPlan({ request, tenantId, result: await api.planRun(request) }); setKey(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`); } catch (e) { setFailure(toApiError(e)); form.setServerError(toApiError(e)); } finally { setBusy(false); }
   };
   const start = async () => {
     if (!plan) return;
     setBusy(true);
     setFailure(null);
-    try { const run = await api.startRun({ ...plan.request, idempotencyKey: key }); void navigate(`/runs/${run.id}/live`); } catch (e) { setFailure(toApiError(e)); setBusy(false); }
+    try { const run = await api.startRun({ ...plan.request, idempotencyKey: key }, plan.tenantId); void navigate(`/runs/${run.id}/live`); } catch (e) { setFailure(toApiError(e)); setBusy(false); }
   };
   const toggle = (list: readonly string[], set: (l: readonly string[]) => void, value: string) => set(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
+  // The first fields say what is evaluated, the others where.
+  const asked = specs.findIndex((s) => s.name === 'steps') + 1;
   const measures = STEPS[String(form.values.steps)]?.includes('performance') === true;
   const onlyMeasures = measures && form.values.steps === 'performance';
   const available = settingsAt(null, 'run').filter((s) => every || COMMON.includes(s.name) || (measures && MEASURING.includes(s.name)));
@@ -90,7 +105,7 @@ export default function NewRun() {
       <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); void review(); }}>
         <FormSummary form={form} attempted={attempted} />
         {failure?.fields.filter((f) => !specs.some((s) => s.name === f.field)).map((f) => <Notice key={f.field + f.message} tone="danger"><code className="ltr">{f.field}</code> {fieldErrorText(f)}</Notice>)}
-        <section className="panel"><h2>{t('newRun.what')}</h2><div className="form-grid">{specs.slice(0, 5).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
+        <section className="panel"><h2>{t('newRun.what')}</h2><div className="form-grid">{specs.slice(0, asked).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
         {!onlyMeasures && <section className="panel stack-sm">
           <h2>{t('newRun.selection')}</h2>
           <p className="muted">{t('newRun.selectionHelp')}</p>
@@ -109,7 +124,7 @@ export default function NewRun() {
           <p className="muted">{t('newRun.settingsHelp')}</p>
           <SettingsEditor settings={available} values={settings} onChange={setSettings} onProblem={(name, problem) => setProblems((old) => { const next = { ...old }; if (problem) next[name] = problem; else delete next[name]; return next; })} />
         </section>
-        <section className="panel"><h2>{t('newRun.where')}</h2><div className="form-grid">{specs.slice(5).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
+        <section className="panel"><h2>{t('newRun.where')}</h2><div className="form-grid">{specs.slice(asked).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
         <div className="row"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="eye" />{busy ? t('newRun.planning') : t('newRun.review')}</button>{attempted && Object.keys(problems).length > 0 && <span className="field-error" role="alert">{t('form.problems', { count: Object.keys(problems).length })}</span>}</div>
       </form>
     </>

@@ -99,6 +99,13 @@ namespace Test.Shared.Server
                     now = now.AddSeconds(60);
                     CoreAssert.Equal<int?>(null, limiter.Begin("c", "9"), "a minute later");
                 }),
+                Case("HeaderSecrecy", "Headers that carry keys are known by their name and by their value", () =>
+                {
+                    foreach (string name in new string[] { "Authorization", "x-api-key", "Cookie", "X-Team-Key", "X-Auth", "x-session-id", "X-Access-Token" }) CoreAssert.True(HeaderSecrecy.IsCredential(name), name);
+                    foreach (string name in new string[] { "X-Org", "Accept", "X-Keyboard", "X-Author", "OpenAI-Organization", "anthropic-version" }) CoreAssert.True(!HeaderSecrecy.IsCredential(name), name);
+                    foreach (string value in new string[] { "sk-team-0123456789", "Bearer abcdefgh123", "ghp_0123456789abcdef", "AIzaSyA0123456789", "eyJhbGciOiJI.eyJzdWIi.x", "0123456789abcdef0123456789abcdef0123" }) CoreAssert.True(HeaderSecrecy.LooksLikeKey(value), value);
+                    foreach (string value in new string[] { "", "research", "2023-06-01", "application/json", "org-0123456789abcdefghijklmnopqrstuv", "3f2b8c1e-4c55-4c8e-9d38-0a6f3f0b2a11", "a sentence with 32 characters and 1 digit" }) CoreAssert.True(!HeaderSecrecy.LooksLikeKey(value), value);
+                }),
                 Case("Redaction", "Headers, queries and bodies lose their secrets and keep the rest", () =>
                 {
                     foreach (string prefix in new string[] { "wfs_", "wfe_", "wfr_", "secret_" })

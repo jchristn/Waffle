@@ -65,6 +65,10 @@ alpha and may contain breaking changes.
 - Judging a run again counts only the use of the judge, and says why when it is not possible.
 - Plans leave out cases that the subject cannot run. Cases whose trials all failed have the status `error`.
 - Runners that were revoked can be deleted, and the question before revoking names the active runs.
+- The dashboard keeps the chosen tenant, shows it on phones, and asks for it in every form when all tenants are shown. With several tenants, a system administrator names the tenant of a new record in REST and MCP too.
+- Extra headers of subjects and judges can come from stored secrets. Readable values that look like keys give a warning and are hidden from viewers. White space around pasted keys is removed.
+- Audit events keep the name of the record. The dialog for a new runner shows every step.
+- Fixed: duplicating a profile lost its settings.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

@@ -19,6 +19,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<AuditEvent>("path", x => x.Path, (x, r, i) => x.Path = r.TextOrNull(i)),
             new Column<AuditEvent>("resource_type", x => x.ResourceType, (x, r, i) => x.ResourceType = r.TextOrNull(i)),
             new Column<AuditEvent>("resource_id", x => x.ResourceId, (x, r, i) => x.ResourceId = r.TextOrNull(i)),
+            new Column<AuditEvent>("resource_name", x => x.ResourceName, (x, r, i) => x.ResourceName = r.TextOrNull(i)),
             new Column<AuditEvent>("reason", x => x.Reason, (x, r, i) => x.Reason = r.TextOrNull(i)),
             new Column<AuditEvent>("status_code", x => x.StatusCode, (x, r, i) => x.StatusCode = r.IntOrNull(i)),
             new Column<AuditEvent>("source_ip", x => x.SourceIp, (x, r, i) => x.SourceIp = r.TextOrNull(i)),
@@ -27,7 +28,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<AuditEvent>("created_utc", x => x.CreatedUtc, (x, r, i) => x.CreatedUtc = r.Time(i))
         })
         {
-            Search = new List<string> { "principal", "reason", "event_type" },
+            Search = new List<string> { "principal", "resource_name", "reason", "event_type" },
             Sorts = new Dictionary<SortKeyEnum, SortColumn>
             {
                 { SortKeyEnum.Created, new SortColumn("created_utc", SortKindEnum.Time, false) }

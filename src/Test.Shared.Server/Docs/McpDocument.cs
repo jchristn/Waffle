@@ -263,7 +263,7 @@ The answer has the header `Mcp-Session-Id`. Send it with every later request. Th
 | Sign-in | The headers of the REST API: `Authorization: Bearer <accessKey>:<secretKey>`, `Authorization: Bearer <session token>`, `x-token`, or `x-access-key` with `x-secret-key`. Every request is checked. A revoked or expired credential gets 401 on its next request, also in an open session. |
 | Session | `initialize` opens one. It belongs to the caller that opened it and ends after an hour without requests, with `DELETE /mcp`, or when the server restarts. A request for an ended session answers 404, and the client has to initialize again. Clients of the protocol revision without sessions work too. |
 | Roles | `tools/list` returns only the tools that the caller's role may use. `waffle_whoami` names the others. |
-| Tenants | A caller works in its own tenant. A system administrator can add `?tenantId=<id>` to the address to work in another one. |
+| Tenants | A caller works in its own tenant. A system administrator reaches every tenant, or only one with `?tenantId=<id>` in the address. A new run takes the tenant of its subject, a comparison that of its runs. |
 | Browsers | A page can only call the endpoint when its origin is the server itself or in the setting `rest.corsOrigins`. Others get 403. |
 | Speed | At most 100 tool calls per second from one address. A call above that is not run. Its result has `isError: true` and says so in text only, without a `code`. Wait a moment and send it again. |
 | Size | A request may have `rest.maxBodyBytes` bytes, otherwise 413. |

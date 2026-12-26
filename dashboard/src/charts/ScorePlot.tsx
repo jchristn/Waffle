@@ -12,7 +12,7 @@ const pct = (v: number) => `${Math.min(100, Math.max(0, v * 100))}%`;
 /** Scores from 0 to 100% with their 95% intervals. One entry per run, so the same plot compares runs. */
 export default function ScorePlot({ title, note, rows, series }: { title: string; note?: string; rows: readonly ScoreRow[]; series?: readonly string[] }) {
   const { t, label } = useText();
-  const text = (e: ScoreEntry | null | undefined) => (e && e.score !== null ? `${formatPercent(e.score)} (${formatPercent(e.low, 0)} - ${formatPercent(e.high, 0)})` : NO_VALUE);
+  const text = (e: ScoreEntry | null | undefined) => (e && e.score !== null ? `${formatPercent(e.score)} (${formatPercent(e.low)} - ${formatPercent(e.high)})` : NO_VALUE);
   const names = series ?? [t('chart.score')];
   return (
     <ChartFrame title={title} note={note} legend={names.map((n, i) => ({ name: n, color: `var(--series-${i + 1})` }))} table={{ head: [t('chart.name'), ...names], rows: rows.map((r) => [r.name, ...r.entries.map(text)]) }}>

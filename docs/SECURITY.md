@@ -40,6 +40,9 @@ only people on the same computer can use it. Do these things before you change t
 
 ## Sign-in
 
+The sign-in page shows the address and password of a new server only while they still work. For that, `GET /api/v1/auth/options`
+answers yes or no to somebody who is not signed in, and nothing else.
+
 People sign in with an address and a password. The server stores passwords as PBKDF2-SHA256 hashes with a salt and
 `security.passwordIterations` rounds. A sign-in gives a token that is valid for `security.sessionHours`. When a password
 changes, the other sessions of that user end.
@@ -69,6 +72,9 @@ Each user belongs to one tenant. A record of another tenant looks like one that 
 | Audit log and request history | none | of the own tenant | of every tenant |
 | Tenants, server settings, restart | none | none | yes |
 
+A system administrator who creates a record while several tenants exist has to name one, with `?tenantId=` or in the form.
+Records that belong to another record take its tenant, for example a judge that of its subject.
+
 Nobody can give a role that is higher than their own, and the last active system administrator cannot be removed.
 
 ## API keys and other secrets
@@ -76,6 +82,14 @@ Nobody can give a role that is higher than their own, and the last active system
 The server encrypts a stored API key with AES-256-GCM. The key for that comes from the master key, and the result is
 bound to the tenant and the record, so a value that is copied to another row in the database does not decrypt. No API
 returns a stored key. It shows the last four characters, and only for keys of 12 characters or more.
+
+White space and line ends around a pasted key are left out, and the answer says so. Passwords are never changed.
+
+Extra headers of a subject can take their value from a stored secret too (`headerSecrets`), and such a value is never
+returned. A server or a runner sends it as it is stored, so a secret for `Authorization` starts with a word such as `Bearer`.
+Readable headers (`headers`) are for values that everybody in the tenant may know. When the name or the value looks like a
+key, `headerWarnings` names the header, the form shows a warning, and viewers see `[redacted]` in place of the value.
+Waffle cannot recognize every key, so store keys as secrets.
 
 **A tenant administrator can still get hold of a stored key** by sending it to an endpoint of their own: they choose the
 address of a subject and the key that is sent there. `security.allowedEndpointHosts` limits the addresses. A key that
@@ -158,7 +172,7 @@ The dashboard shows text from models only as text. Characters that hide text or 
 
 The audit log records sign-ins and enrollments of runners (also failed and limited ones, without the token), denied requests, changes to users, credentials, secrets,
 subjects and other records, the start and deletion of runs, changes to settings, and access to content. Each event has
-the user, the address, the time and the request id. A line about it is also in the server log, with the id and the email
+the user, the address, the time, the request id and the name of the record, which stays readable after the record was deleted. A line about it is also in the server log, with the id and the email
 address of the user, the tenant, the address, the record and the request id. When a sign-in fails for an account that does
 not exist, the log leaves out what was typed, because it may be a password in the wrong field. The audit log keeps it.
 Reasons and other details are only in the audit log. Characters that could start a new line or imitate another field are

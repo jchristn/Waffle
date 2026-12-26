@@ -3,6 +3,7 @@ namespace Waffle.Server.Core.Models
     using System;
     using System.Collections.Generic;
     using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Security;
 
     /// <summary>
     /// A model endpoint, harness or command that can be evaluated.
@@ -15,6 +16,7 @@ namespace Waffle.Server.Core.Models
         private SubjectAccessEnum _Access = default;
         private string _Auth = "default";
         private Dictionary<string, string> _Headers = new Dictionary<string, string>();
+        private Dictionary<string, string> _HeaderSecrets = new Dictionary<string, string>();
         private int _TimeoutSeconds = 300;
         private decimal? _InputPricePerMillionTokens = null;
         private decimal? _OutputPricePerMillionTokens = null;
@@ -104,12 +106,29 @@ namespace Waffle.Server.Core.Models
         public string? KeyReference { get; set; }
 
         /// <summary>
-        /// Extra request headers that are not secret.
+        /// Extra request headers with a readable value. Viewers do not see values that seem to be keys.
         /// </summary>
         public Dictionary<string, string> Headers
         {
             get { return _Headers; }
             set { _Headers = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Extra request headers that take their value from a stored secret: the id of the secret by header name.
+        /// </summary>
+        public Dictionary<string, string> HeaderSecrets
+        {
+            get { return _HeaderSecrets; }
+            set { _HeaderSecrets = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Names of the headers whose readable value seems to be a key. It should be stored as a secret and named in <c>headerSecrets</c>.
+        /// </summary>
+        public IReadOnlyList<string> HeaderWarnings
+        {
+            get { return HeaderSecrecy.Suspicious(_Headers); }
         }
 
         /// <summary>

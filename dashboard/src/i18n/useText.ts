@@ -40,6 +40,11 @@ export function eventText(type: string): string {
   return thing ? labelFor('changeEvent', verb, { thing: labelFor('resourceType', thing) }) : humanize(type);
 }
 
+/** An audit event with the name of its record, such as `Secret changed: Atlas key`. */
+export function auditText(event: { eventType: string; resourceName: string | null }): string {
+  return event.resourceName ? i18next.t('audit.named', { event: eventText(event.eventType), name: event.resourceName }) : eventText(event.eventType);
+}
+
 export interface Text {
   t: Translate;
   label: typeof labelFor;

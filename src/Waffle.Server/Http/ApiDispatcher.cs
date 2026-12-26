@@ -184,7 +184,7 @@ namespace Waffle.Server.Http
                 ServerException error = Translate(e, info);
                 sent = await SendErrorAsync(http, info, error, caller?.User.Id).ConfigureAwait(false);
                 sentBytes = sent.Length;
-                if (caller != null && error.Status == 403) await _Services.Audit.RecordAsync(caller, "accessDenied", null, null, error.Code, "denied").ConfigureAwait(false);
+                if (caller != null && error.Status == 403) await _Services.Audit.RecordAsync(caller, "accessDenied", null, null, null, error.Code, "denied").ConfigureAwait(false);
             }
             finally
             {
@@ -249,7 +249,7 @@ namespace Waffle.Server.Http
             if (caller == null) throw new ServerException(ErrorCodes.NotAuthenticated, "Sign in first.");
             if (!caller.Allows(route.Role!.Value))
             {
-                await _Services.Audit.RecordAsync(caller, "accessDenied", null, null, "needs " + ServerJson.EnumText(route.Role.Value), "denied", token: token).ConfigureAwait(false);
+                await _Services.Audit.RecordAsync(caller, "accessDenied", null, null, null, "needs " + ServerJson.EnumText(route.Role.Value), "denied", token: token).ConfigureAwait(false);
                 throw new ServerException(ErrorCodes.AccessDenied, "This needs the role " + ServerJson.EnumText(route.Role.Value) + ".").With("requiredRole", ServerJson.EnumText(route.Role.Value));
             }
             if (!query.TryGetValue(QueryBinder.TenantParameter, out string? tenantId) || tenantId.Length < 1) return caller;
