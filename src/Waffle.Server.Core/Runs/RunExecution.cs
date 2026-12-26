@@ -292,7 +292,10 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(run, nameof(run));
             decimal? priceIn = Subject?.InputPricePerMillionTokens;
             decimal? priceOut = Subject?.OutputPricePerMillionTokens;
-            run.EstimatedCostUsd = RunBudget.Cost(run.InputTokens, run.OutputTokens, priceIn, priceOut) ?? run.EstimatedCostUsd;
+            // A cost that was reported for the same tokens is right. Trials that arrived after the last report make it too small.
+            RunProgress? reported = Latest;
+            bool same = reported != null && reported.InputTokens == run.InputTokens && reported.OutputTokens == run.OutputTokens;
+            if (run.EstimatedCostUsd == null || !same) run.EstimatedCostUsd = RunBudget.Cost(run.InputTokens, run.OutputTokens, priceIn, priceOut) ?? run.EstimatedCostUsd;
             run.MeasurementCostUsd = run.MeasurementRequests < 1 ? null : RunBudget.Cost(run.MeasurementInputTokens, run.MeasurementOutputTokens, priceIn, priceOut);
             run.PackCostUsd = run.PackInputTokens + run.PackOutputTokens < 1 ? null : RunBudget.Cost(run.PackInputTokens, run.PackOutputTokens, priceIn, priceOut);
             // Several judges can have several prices. Then only the recorded costs are right.

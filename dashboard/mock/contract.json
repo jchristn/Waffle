@@ -367,8 +367,20 @@
     "runnerStartsOver",
     "runnerState",
     "runnerRunEnded",
+    "runnerRevoked",
     "recordsLost",
     "packTrialRepeats"
+   ]
+  },
+  "resumeMessage": {
+   "open": false,
+   "values": [
+    "resumeImported",
+    "resumeContentExpired",
+    "resumeRunnerRevoked",
+    "resumeRunnerDeleted",
+    "resumeRunnerAway",
+    "resumeTrialsLost"
    ]
   },
   "serverSettingUnit": {
@@ -1858,7 +1870,7 @@
      "name": "estimatedCostUsd",
      "type": "number",
      "nullable": true,
-     "text": "Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge, because nothing was sent to the model."
+     "text": "Estimated cost of what the model did for the cases in US dollars. Null when stored conversations were judged again, because nothing was sent to the model."
     },
     {
      "name": "measurementRequests",
@@ -1888,25 +1900,79 @@
      "name": "judgeInputTokens",
      "type": "integer",
      "nullable": true,
-     "text": "Input tokens of the judge when stored conversations were judged again, or null in other runs."
+     "text": "Input tokens of the judge, or null when none were measured. They are not among `inputTokens`."
     },
     {
      "name": "judgeOutputTokens",
      "type": "integer",
      "nullable": true,
-     "text": "Output tokens of the judge when stored conversations were judged again, or null in other runs."
+     "text": "Output tokens of the judge, or null when none were measured. They are not among `outputTokens`."
+    },
+    {
+     "name": "judgeCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of the judge in US dollars, or null when it used nothing or its prices are not known. It is not part of `estimatedCostUsd`."
+    },
+    {
+     "name": "packRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of task packs that the subject reported. They are not among `requests`."
+    },
+    {
+     "name": "packInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens of task packs. They are not among `inputTokens`."
+    },
+    {
+     "name": "packOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Output tokens of task packs. They are not among `outputTokens`."
+    },
+    {
+     "name": "packCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of task packs in US dollars, or null when it is not known."
+    },
+    {
+     "name": "earlierRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of parts of the run that were given up because it started over, those to the judge included."
+    },
+    {
+     "name": "earlierInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens of those parts."
+    },
+    {
+     "name": "earlierOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Output tokens of those parts."
+    },
+    {
+     "name": "earlierCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of those parts in US dollars, or null when it is not known."
     },
     {
      "name": "totalTokens",
      "type": "integer",
      "nullable": false,
-     "text": "All tokens of the run: input and output of the cases, of the performance step, and of the judge when stored conversations were judged again."
+     "text": "All tokens of the run: input and output of the cases, the performance step, the task packs, the judge and of parts that were given up. The same sum is shown everywhere: in lists, `/usage` and analytics."
     },
     {
      "name": "totalCostUsd",
      "type": "number",
      "nullable": true,
-     "text": "Estimated cost of everything the run did in US dollars, or null when a part of it is not known."
+     "text": "Estimated cost of all these parts in US dollars, or null when a part that used something has no known cost, for example a judge without prices."
     },
     {
      "name": "maxTokens",
@@ -1961,6 +2027,18 @@
      "type": "string",
      "nullable": true,
      "text": "Why it is incomplete."
+    },
+    {
+     "name": "progress",
+     "type": "RunProgress",
+     "nullable": true,
+     "text": "Last progress of a run that is under way, as its last `run.progress` event had it, so that a page that opens now need not wait for the next one. Null for other runs."
+    },
+    {
+     "name": "resume",
+     "type": "RunResume",
+     "nullable": true,
+     "text": "What continuing the run would do. Null for a run that is under way or complete."
     },
     {
      "name": "trialsToRepeat",
@@ -2114,6 +2192,196 @@
     }
    ]
   },
+  "RunProgress": {
+   "about": "How far a run is. It is also the data of `run.progress` events.",
+   "fields": [
+    {
+     "name": "phase",
+     "type": "string",
+     "nullable": false,
+     "text": "`planning`, `running`, `judging`, `scoring`, `performance`, `packs` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped."
+    },
+    {
+     "name": "totalTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials planned."
+    },
+    {
+     "name": "completedTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials finished. A resumed run counts those that finished before."
+    },
+    {
+     "name": "activeTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials in progress."
+    },
+    {
+     "name": "errors",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials that ended in an error."
+    },
+    {
+     "name": "inputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens of the cases so far, also from before a pause. It rises when a trial ends."
+    },
+    {
+     "name": "outputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Output tokens of the cases so far."
+    },
+    {
+     "name": "requests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of the cases so far."
+    },
+    {
+     "name": "retries",
+     "type": "integer",
+     "nullable": false,
+     "text": "Retries. It rises at once."
+    },
+    {
+     "name": "judgeRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests to judges."
+    },
+    {
+     "name": "checksTotal",
+     "type": "integer",
+     "nullable": false,
+     "text": "Checks of the trials that ended."
+    },
+    {
+     "name": "checksPassed",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those that passed."
+    },
+    {
+     "name": "estimatedCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of the cases so far in US dollars."
+    },
+    {
+     "name": "elapsedMs",
+     "type": "number",
+     "nullable": false,
+     "text": "Time since the run first started, including pauses."
+    },
+    {
+     "name": "measurements",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of the performance step that are done. 0 before that step."
+    },
+    {
+     "name": "totalMeasurements",
+     "type": "integer",
+     "nullable": false,
+     "text": "All requests that step plans."
+    },
+    {
+     "name": "packTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials of task packs planned. `totalTrials` leaves them out."
+    },
+    {
+     "name": "completedPackTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials of task packs finished."
+    },
+    {
+     "name": "passedPackTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials of task packs that passed."
+    },
+    {
+     "name": "judgeInputTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Input tokens of the judge so far, or null when none were measured."
+    },
+    {
+     "name": "judgeOutputTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Output tokens of the judge so far, or null when none were measured."
+    },
+    {
+     "name": "judgeCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of the judge so far in US dollars, or null when it is not known."
+    },
+    {
+     "name": "packRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of task packs in earlier parts of the run. Those of this part follow when the run stops."
+    },
+    {
+     "name": "packInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens of task packs in earlier parts."
+    },
+    {
+     "name": "packOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Output tokens of task packs in earlier parts."
+    },
+    {
+     "name": "packCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of task packs in earlier parts in US dollars."
+    },
+    {
+     "name": "message",
+     "type": "string",
+     "nullable": true,
+     "text": "What is happening."
+    }
+   ]
+  },
+  "RunResume": {
+   "about": "What continuing a run that stopped would do. A run stays where its first trials ran: on the server, or on the one runner that has them.",
+   "fields": [
+    {
+     "name": "possible",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the run can be continued. When it cannot, `resume` answers `invalidState` with the code of `reason` as `parameters.reason`."
+    },
+    {
+     "name": "startsOver",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the finished trials are gone, so that the run would begin again. What it used so far stays counted, in `earlierRequests` and the fields after it, and toward its limits."
+    },
+    {
+     "name": "reason",
+     "type": "RunMessage",
+     "nullable": true,
+     "text": "Why it is not possible, why it starts over or what it waits for, one of `resumeMessage` in the code lists. Null when it simply goes on."
+    }
+   ]
+  },
   "RunSetting": {
    "about": "A resolved setting and where its value came from.",
    "fields": [
@@ -2204,7 +2472,7 @@
    ]
   },
   "RunPhase": {
-   "about": "A phase of a run.",
+   "about": "A phase of a run. A run that was continued has one row for each part in which a phase ran, so that a timeline can show them. Their durations add up.",
    "fields": [
     {
      "name": "id",
@@ -6507,7 +6775,7 @@
      "name": "code",
      "type": "string",
      "nullable": false,
-     "text": "Stable code, one of `reportMessage` or `planMessage` in the code lists."
+     "text": "Stable code, one of `reportMessage`, `planMessage` or `resumeMessage` in the code lists."
     },
     {
      "name": "parameters",
@@ -7061,19 +7329,19 @@
      "name": "inputTokens",
      "type": "integer",
      "nullable": false,
-     "text": "Input tokens, without those of the performance step."
+     "text": "Input tokens of the model for the cases. The other parts have fields of their own."
     },
     {
      "name": "outputTokens",
      "type": "integer",
      "nullable": false,
-     "text": "Output tokens, without those of the performance step."
+     "text": "Output tokens of the model for the cases."
     },
     {
      "name": "requests",
      "type": "integer",
      "nullable": false,
-     "text": "Requests, without those of the performance step."
+     "text": "Requests to the model for the cases."
     },
     {
      "name": "retries",
@@ -7097,7 +7365,7 @@
      "name": "estimatedCostUsd",
      "type": "number",
      "nullable": true,
-     "text": "Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge."
+     "text": "Estimated cost of what the model did for the cases in US dollars."
     },
     {
      "name": "measurementRequests",
@@ -7127,13 +7395,79 @@
      "name": "judgeInputTokens",
      "type": "integer",
      "nullable": true,
-     "text": "Input tokens of the judge when stored conversations were judged again, or null in other runs."
+     "text": "Input tokens of the judge, or null when none were measured. They are not among `inputTokens`."
     },
     {
      "name": "judgeOutputTokens",
      "type": "integer",
      "nullable": true,
-     "text": "Output tokens of the judge when stored conversations were judged again, or null in other runs."
+     "text": "Output tokens of the judge, or null when none were measured. They are not among `outputTokens`."
+    },
+    {
+     "name": "judgeCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of the judge in US dollars, or null when it used nothing or its prices are not known. It is not part of `estimatedCostUsd`."
+    },
+    {
+     "name": "packRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of task packs that the subject reported. They are not among `requests`."
+    },
+    {
+     "name": "packInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens of task packs. They are not among `inputTokens`."
+    },
+    {
+     "name": "packOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Output tokens of task packs. They are not among `outputTokens`."
+    },
+    {
+     "name": "packCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of task packs in US dollars, or null when it is not known."
+    },
+    {
+     "name": "earlierRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of parts of the run that were given up because it started over, those to the judge included."
+    },
+    {
+     "name": "earlierInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens of those parts."
+    },
+    {
+     "name": "earlierOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Output tokens of those parts."
+    },
+    {
+     "name": "earlierCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of those parts in US dollars, or null when it is not known."
+    },
+    {
+     "name": "totalTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "All tokens of the run, as in `Run`."
+    },
+    {
+     "name": "totalCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of all of it in US dollars, as in `Run`."
     },
     {
      "name": "byDimension",
@@ -7151,7 +7485,7 @@
      "name": "byPurpose",
      "type": "UsageGroup[]",
      "nullable": false,
-     "text": "Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge. When stored conversations were judged again, only the judge, and `byDimension` and `byTemplate` are empty: `parentRunId` names the run with the usage of the model."
+     "text": "The parts of the total: `subject` for the cases, `performance`, `packs`, `judge`, and `earlier` for what was used before the run started over. Their tokens add up to `totalTokens`. When stored conversations were judged again, only the judge, and `byDimension` and `byTemplate` are empty: `parentRunId` names the run with the usage of the model."
     }
    ]
   },
@@ -7180,25 +7514,25 @@
      "name": "requests",
      "type": "integer",
      "nullable": false,
-     "text": "Requests, also those of performance steps."
+     "text": "Requests of all parts of the runs, also those of performance steps and to judges. By dimension and template only those of the trials."
     },
     {
      "name": "inputTokens",
      "type": "integer",
      "nullable": false,
-     "text": "Input tokens, also those of performance steps."
+     "text": "Input tokens of the same parts."
     },
     {
      "name": "outputTokens",
      "type": "integer",
      "nullable": false,
-     "text": "Output tokens, also those of performance steps."
+     "text": "Output tokens of the same parts."
     },
     {
      "name": "costUsd",
      "type": "number",
      "nullable": true,
-     "text": "Estimated cost in US dollars, also that of performance steps and of judging stored conversations again. Null when no cost is known."
+     "text": "Estimated cost of the same parts in US dollars. Null when no cost is known."
     },
     {
      "name": "measurementRequests",
@@ -7225,6 +7559,30 @@
      "text": "The part of the cost that belongs to a performance step, or null when it is not known."
     },
     {
+     "name": "judgeRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of the requests that went to a judge."
+    },
+    {
+     "name": "judgeInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of the input tokens that a judge used."
+    },
+    {
+     "name": "judgeOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of the output tokens that a judge used."
+    },
+    {
+     "name": "judgeCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "The known part of the cost that belongs to a judge, or null when none is known."
+    },
+    {
      "name": "pricedRuns",
      "type": "integer",
      "nullable": false,
@@ -7234,7 +7592,7 @@
      "name": "unpricedRuns",
      "type": "integer",
      "nullable": false,
-     "text": "Runs that used tokens without a known cost, because their subject has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template."
+     "text": "Runs that used tokens without a known cost, because their subject or judge has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template."
     }
    ]
   },

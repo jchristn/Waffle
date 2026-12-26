@@ -236,6 +236,13 @@ namespace Waffle.Server.Core.Runs
             return state;
         }
 
+        // An item that failed is through, and so is one that a step left out without a limit, for example a task nobody could grade.
+        private static long Done(PhaseTelemetry r)
+        {
+            bool all = r.Status == TelemetryStatusEnum.Ok && (r.LimitsReached == null || r.LimitsReached.Count < 1);
+            return RunTotals.Sum(r.ItemsCompleted ?? 0, r.ItemsFailed ?? 0, all ? r.ItemsSkipped ?? 0 : 0);
+        }
+
         private void Add(PhaseTelemetry r)
         {
             if (r.Phase == null) return;
@@ -245,7 +252,7 @@ namespace Waffle.Server.Core.Runs
                 Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, Position = (int)r.Phase.Value, Name = Name(r.Phase.Value),
                 Status = r.Status == TelemetryStatusEnum.Running ? "running" : r.Status == TelemetryStatusEnum.Ok ? "completed" : r.Status == TelemetryStatusEnum.Skipped ? "skipped" : Stopped(r) ? "cancelled" : "failed",
                 StartedUtc = r.StartUtc, StartOffsetMs = Offset(r), DurationMs = Finite(r.DurationMs), QueuedMs = Finite(r.QueuedMs), ActiveMs = Finite(r.ActiveMs),
-                ItemCount = Int(r.ItemsPlanned), CompletedCount = Int(r.ItemsCompleted), LimitReached = r.LimitsReached == null || r.LimitsReached.Count < 1 ? null : String.Join(", ", r.LimitsReached)
+                ItemCount = Int(r.ItemsPlanned), CompletedCount = Int(Done(r)), LimitReached = r.LimitsReached == null || r.LimitsReached.Count < 1 ? null : String.Join(", ", r.LimitsReached)
             };
             _Kinds.Add("phases");
         }

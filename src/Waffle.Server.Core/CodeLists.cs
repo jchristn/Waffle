@@ -104,6 +104,7 @@ namespace Waffle.Server.Core
             { "reportMessage", ReportMessageCodes.All },
             { "planMessage", RunMessageCodes.Plan },
             { "eventCode", RunMessageCodes.Events },
+            { "resumeMessage", RunMessageCodes.Resume },
             { "serverSettingUnit", SettingUnits.All },
             { "healthStatus", HealthStatuses },
             { "healthCheck", HealthChecks },

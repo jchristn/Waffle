@@ -253,7 +253,8 @@ limiter does not count. With `onTrialTimeout` `error` the trial is an error, wit
 that reaches its limit stops; the report is marked incomplete and says why. After a resume, step and run limits start
 again.
 
-**Limits.** `limits` counts the subject's requests and tokens, retries included, not the judge's. Tokens and cost are
+**Limits.** `limits` counts the subject's requests and tokens, retries included, not the judge's. The totals of a run
+on the server include the judge and name its part, so they can be higher than a limit. Tokens and cost are
 checked before each request, with the most it may use; see [Budgets](LIBRARY.md#budgets). Limits in `defaults`
 and in a step both apply. A limit given for the run replaces both.
 

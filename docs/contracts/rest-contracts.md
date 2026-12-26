@@ -158,25 +158,13 @@ Every other message is an event:
 | `settings.updated` | `names`: settings that changed. System administrators only. |
 | `server.stopping` | none |
 
-`RunProgress`:
-
-| Field | Type | Meaning |
-|---|---|---|
-| `phase` | string | `planning`, `running`, `judging`, `scoring`, `performance`, `packs` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped. |
-| `totalTrials`, `completedTrials`, `activeTrials`, `errors` | integer | Trials. A resumed run counts those that finished before. |
-| `inputTokens`, `outputTokens`, `requests`, `retries` | integer | Usage so far, also from before a pause. `retries` rises at once, the others when a trial ends. |
-| `judgeRequests`, `checksTotal`, `checksPassed` | integer | Requests to judges, and checks of the trials that ended. |
-| `estimatedCostUsd` | number or null | Cost so far. |
-| `measurements`, `totalMeasurements` | integer | Requests of the performance step that are done, and all it plans. 0 before that step. |
-| `packTrials`, `completedPackTrials`, `passedPackTrials` | integer | Trials of task packs: planned, finished and passed. `totalTrials` leaves them out. |
-| `elapsedMs` | number | Time since the run first started, including pauses. |
-| `message` | string or null | What is happening. |
+`RunProgress` is described under Requests and responses. It is also in the field `progress` of a run.
 
 Close codes: 4401 the session or credential is not valid or was revoked, 4403 the `Origin` is not allowed, 4408 no authentication in time, 1001 the server is stopping. The server checks the session again every 30 seconds.
 
 `GET /api/v1/runners/connect` is the runner link. [RUNNER_PROTOCOL.md](../RUNNER_PROTOCOL.md) defines its messages.
 
-The trace of a runner run, such as its phases, trials, requests and attempts, is stored while the run is running. Its report and the results of its tasks (`/tasks`) follow when the run ends. The trials of a pack's tasks are in `/trials` with a `caseKey` that starts with `pack:`, during the run and after it, so that their timeline, requests and commands can be opened. They are not among the cases of the report: scores, `trialCount`, usage and analytics do not count them. `/tasks` has their results, and `trialId` names the trial. When the runner starts an attempt over, the rows of the attempt that was given up go away. A run that a runner took continues on that runner: when the runner is away for 60 minutes, the run is `waitingForRunner` until it comes back. Continuing a run that had ended starts it again from the beginning on a runner.
+The trace of a runner run, such as its phases, trials, requests and attempts, is stored while the run is running. Its report and the results of its tasks (`/tasks`) follow when the run ends. The trials of a pack's tasks are in `/trials` with a `caseKey` that starts with `pack:`, during the run and after it, so that their timeline, requests and commands can be opened. They are not among the cases of the report: scores, `trialCount`, usage and analytics do not count them. `/tasks` has their results, and `trialId` names the trial. When the runner starts an attempt over, the rows of the attempt that was given up go away. A run that a runner took continues on that runner: when the runner is away for 60 minutes, the run is `waitingForRunner` until it comes back. Continuing a run that had ended goes on from its finished trials, which the runner keeps for up to 30 days. Another runner never takes it over. When the runner no longer has them, `resume` of the run says so before, the run starts over, and what it used until then stays counted. A run whose runner was revoked or deleted cannot be continued.
 
 The `errorCode` of a run that a runner refused or could not finish is a code of the runner protocol, such as `endpointNotAllowed`, and `errorMessage` has the command that would allow the work.
 
@@ -438,7 +426,8 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `settingOrigin` | closed | `default`, `run`, `step`, `dimension`, `subDimension`, `template`, `probe`, `pack`, `task`, `request`, `drawn`, `server`, `report` |
 | `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `replayLeftOut`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `emptyAnswers`, `budgetTight`, `measurementCanceled`, `measurementTimeLimit`, `measurementNotAlone`, `measurementShared`, `measurementNothingSucceeded`, `endpointNotReached`, `workloadAboveMaxContext`, `workloadAboveEndpointContext`, `workloadAboveConcurrency`, `workloadFailuresInARow`, `workloadIterationsMissing`, `workloadNoSuccess`, `workloadsAllSkipped`, `timeoutsNoSuccess`, `timeoutsMaybeShort`, `contextNotSupported`, `contextNotReported`, `contextNotReached`, `contextNoAnswer`, `contextReportedSmaller`, `firstOutputStreamingOff`, `firstOutputNotStreamed`, `firstOutputNotMeasured`, `outputTokensEstimated`, `inputSizeDiffers`, `samplingSeedUnsupported`, `compareUnmatched`, `compareSeeds`, `compareTooFewCases`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent` |
 | `planMessage` | closed | `noJudge`, `subjectJudgesItself`, `packTasksLeftOut`, `contentStorageFull` |
-| `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `recordsLost`, `packTrialRepeats` |
+| `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `runnerRevoked`, `recordsLost`, `packTrialRepeats` |
+| `resumeMessage` | closed | `resumeImported`, `resumeContentExpired`, `resumeRunnerRevoked`, `resumeRunnerDeleted`, `resumeRunnerAway`, `resumeTrialsLost` |
 | `serverSettingUnit` | closed | `bytes`, `percent`, `seconds`, `minutes`, `hours`, `days` |
 | `healthStatus` | closed | `healthy`, `ready`, `notReady`, `restarting` |
 | `healthCheck` | closed | `database`, `server` |
@@ -825,15 +814,24 @@ One evaluation, started here or imported.
 | `retries` | integer | no | Retries. |
 | `judgeRequests` | integer | no | Judge requests. When stored conversations were judged again, those of the new judge. |
 | `tokensEstimated` | boolean | no | Whether some token counts are estimates. |
-| `estimatedCostUsd` | number | yes | Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge, because nothing was sent to the model. |
+| `estimatedCostUsd` | number | yes | Estimated cost of what the model did for the cases in US dollars. Null when stored conversations were judged again, because nothing was sent to the model. |
 | `measurementRequests` | integer | no | Requests of the performance step. They are not among `requests`. |
 | `measurementInputTokens` | integer | no | Input tokens of the performance step. They are not among `inputTokens`. |
 | `measurementOutputTokens` | integer | no | Output tokens of the performance step. They are not among `outputTokens`. |
 | `measurementCostUsd` | number | yes | Estimated cost of the performance step in US dollars, or null when it is not known. It is not part of `estimatedCostUsd`. |
-| `judgeInputTokens` | integer | yes | Input tokens of the judge when stored conversations were judged again, or null in other runs. |
-| `judgeOutputTokens` | integer | yes | Output tokens of the judge when stored conversations were judged again, or null in other runs. |
-| `totalTokens` | integer | no | All tokens of the run: input and output of the cases, of the performance step, and of the judge when stored conversations were judged again. |
-| `totalCostUsd` | number | yes | Estimated cost of everything the run did in US dollars, or null when a part of it is not known. |
+| `judgeInputTokens` | integer | yes | Input tokens of the judge, or null when none were measured. They are not among `inputTokens`. |
+| `judgeOutputTokens` | integer | yes | Output tokens of the judge, or null when none were measured. They are not among `outputTokens`. |
+| `judgeCostUsd` | number | yes | Estimated cost of the judge in US dollars, or null when it used nothing or its prices are not known. It is not part of `estimatedCostUsd`. |
+| `packRequests` | integer | no | Requests of task packs that the subject reported. They are not among `requests`. |
+| `packInputTokens` | integer | no | Input tokens of task packs. They are not among `inputTokens`. |
+| `packOutputTokens` | integer | no | Output tokens of task packs. They are not among `outputTokens`. |
+| `packCostUsd` | number | yes | Estimated cost of task packs in US dollars, or null when it is not known. |
+| `earlierRequests` | integer | no | Requests of parts of the run that were given up because it started over, those to the judge included. |
+| `earlierInputTokens` | integer | no | Input tokens of those parts. |
+| `earlierOutputTokens` | integer | no | Output tokens of those parts. |
+| `earlierCostUsd` | number | yes | Estimated cost of those parts in US dollars, or null when it is not known. |
+| `totalTokens` | integer | no | All tokens of the run: input and output of the cases, the performance step, the task packs, the judge and of parts that were given up. The same sum is shown everywhere: in lists, `/usage` and analytics. |
+| `totalCostUsd` | number | yes | Estimated cost of all these parts in US dollars, or null when a part that used something has no known cost, for example a judge without prices. |
 | `maxTokens` | integer | yes | Token limit for the run. |
 | `maxCostUsd` | number | yes | Cost limit for the run in US dollars. |
 | `maxRequests` | integer | yes | Request limit for the run. |
@@ -843,6 +841,8 @@ One evaluation, started here or imported.
 | `droppedRecords` | integer | no | Telemetry records lost. |
 | `complete` | boolean | no | Whether every planned trial ran. |
 | `incompleteReason` | string | yes | Why it is incomplete. |
+| `progress` | `RunProgress` | yes | Last progress of a run that is under way, as its last `run.progress` event had it, so that a page that opens now need not wait for the next one. Null for other runs. |
+| `resume` | `RunResume` | yes | What continuing the run would do. Null for a run that is under way or complete. |
 | `trialsToRepeat` | integer | yes | Only in the answer to `resume`: errored trials that run again, because errors had ended the run. 0 when none do. 0 to 2147483647. |
 | `errorCode` | string | yes | Stable code when it failed. |
 | `errorMessage` | string | yes | Message when it failed. |
@@ -873,6 +873,50 @@ One evaluation, started here or imported.
 
 `tokens` sorts by `totalTokens` and `cost` by `totalCostUsd`. A run whose cost is not known comes before all others in ascending order.
 
+### RunProgress
+
+How far a run is. It is also the data of `run.progress` events.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `phase` | string | no | `planning`, `running`, `judging`, `scoring`, `performance`, `packs` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped. |
+| `totalTrials` | integer | no | Trials planned. |
+| `completedTrials` | integer | no | Trials finished. A resumed run counts those that finished before. |
+| `activeTrials` | integer | no | Trials in progress. |
+| `errors` | integer | no | Trials that ended in an error. |
+| `inputTokens` | integer | no | Input tokens of the cases so far, also from before a pause. It rises when a trial ends. |
+| `outputTokens` | integer | no | Output tokens of the cases so far. |
+| `requests` | integer | no | Requests of the cases so far. |
+| `retries` | integer | no | Retries. It rises at once. |
+| `judgeRequests` | integer | no | Requests to judges. |
+| `checksTotal` | integer | no | Checks of the trials that ended. |
+| `checksPassed` | integer | no | Those that passed. |
+| `estimatedCostUsd` | number | yes | Estimated cost of the cases so far in US dollars. |
+| `elapsedMs` | number | no | Time since the run first started, including pauses. |
+| `measurements` | integer | no | Requests of the performance step that are done. 0 before that step. |
+| `totalMeasurements` | integer | no | All requests that step plans. |
+| `packTrials` | integer | no | Trials of task packs planned. `totalTrials` leaves them out. |
+| `completedPackTrials` | integer | no | Trials of task packs finished. |
+| `passedPackTrials` | integer | no | Trials of task packs that passed. |
+| `judgeInputTokens` | integer | yes | Input tokens of the judge so far, or null when none were measured. |
+| `judgeOutputTokens` | integer | yes | Output tokens of the judge so far, or null when none were measured. |
+| `judgeCostUsd` | number | yes | Estimated cost of the judge so far in US dollars, or null when it is not known. |
+| `packRequests` | integer | no | Requests of task packs in earlier parts of the run. Those of this part follow when the run stops. |
+| `packInputTokens` | integer | no | Input tokens of task packs in earlier parts. |
+| `packOutputTokens` | integer | no | Output tokens of task packs in earlier parts. |
+| `packCostUsd` | number | yes | Estimated cost of task packs in earlier parts in US dollars. |
+| `message` | string | yes | What is happening. |
+
+### RunResume
+
+What continuing a run that stopped would do. A run stays where its first trials ran: on the server, or on the one runner that has them.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `possible` | boolean | no | Whether the run can be continued. When it cannot, `resume` answers `invalidState` with the code of `reason` as `parameters.reason`. |
+| `startsOver` | boolean | no | Whether the finished trials are gone, so that the run would begin again. What it used so far stays counted, in `earlierRequests` and the fields after it, and toward its limits. |
+| `reason` | `RunMessage` | yes | Why it is not possible, why it starts over or what it waits for, one of `resumeMessage` in the code lists. Null when it simply goes on. |
+
 ### RunSetting
 
 A resolved setting and where its value came from.
@@ -898,7 +942,7 @@ A resolved setting and where its value came from.
 
 ### RunPhase
 
-A phase of a run.
+A phase of a run. A run that was continued has one row for each part in which a phase ran, so that a timeline can show them. Their durations add up.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
@@ -2032,7 +2076,7 @@ A sentence with its code, so that it can be shown in another language.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `text` | string | no | The sentence in English, exactly as in the list that shows it. |
-| `code` | string | no | Stable code, one of `reportMessage` or `planMessage` in the code lists. |
+| `code` | string | no | Stable code, one of `reportMessage`, `planMessage` or `resumeMessage` in the code lists. |
 | `parameters` | map of string | no | Values in the sentence. |
 
 ### TaskMutant
@@ -2188,22 +2232,33 @@ Usage of a run.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
-| `inputTokens` | integer | no | Input tokens, without those of the performance step. |
-| `outputTokens` | integer | no | Output tokens, without those of the performance step. |
-| `requests` | integer | no | Requests, without those of the performance step. |
+| `inputTokens` | integer | no | Input tokens of the model for the cases. The other parts have fields of their own. |
+| `outputTokens` | integer | no | Output tokens of the model for the cases. |
+| `requests` | integer | no | Requests to the model for the cases. |
 | `retries` | integer | no | Retries. |
 | `judgeRequests` | integer | no | Judge requests. |
 | `tokensEstimated` | boolean | no | Whether some counts are estimates. |
-| `estimatedCostUsd` | number | yes | Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge. |
+| `estimatedCostUsd` | number | yes | Estimated cost of what the model did for the cases in US dollars. |
 | `measurementRequests` | integer | no | Requests of the performance step. |
 | `measurementInputTokens` | integer | no | Input tokens of the performance step. |
 | `measurementOutputTokens` | integer | no | Output tokens of the performance step. |
 | `measurementCostUsd` | number | yes | Estimated cost of the performance step in US dollars, or null when it is not known. |
-| `judgeInputTokens` | integer | yes | Input tokens of the judge when stored conversations were judged again, or null in other runs. |
-| `judgeOutputTokens` | integer | yes | Output tokens of the judge when stored conversations were judged again, or null in other runs. |
+| `judgeInputTokens` | integer | yes | Input tokens of the judge, or null when none were measured. They are not among `inputTokens`. |
+| `judgeOutputTokens` | integer | yes | Output tokens of the judge, or null when none were measured. They are not among `outputTokens`. |
+| `judgeCostUsd` | number | yes | Estimated cost of the judge in US dollars, or null when it used nothing or its prices are not known. It is not part of `estimatedCostUsd`. |
+| `packRequests` | integer | no | Requests of task packs that the subject reported. They are not among `requests`. |
+| `packInputTokens` | integer | no | Input tokens of task packs. They are not among `inputTokens`. |
+| `packOutputTokens` | integer | no | Output tokens of task packs. They are not among `outputTokens`. |
+| `packCostUsd` | number | yes | Estimated cost of task packs in US dollars, or null when it is not known. |
+| `earlierRequests` | integer | no | Requests of parts of the run that were given up because it started over, those to the judge included. |
+| `earlierInputTokens` | integer | no | Input tokens of those parts. |
+| `earlierOutputTokens` | integer | no | Output tokens of those parts. |
+| `earlierCostUsd` | number | yes | Estimated cost of those parts in US dollars, or null when it is not known. |
+| `totalTokens` | integer | no | All tokens of the run, as in `Run`. |
+| `totalCostUsd` | number | yes | Estimated cost of all of it in US dollars, as in `Run`. |
 | `byDimension` | `UsageGroup[]` | no | Usage of trials by dimension, at most 100. |
 | `byTemplate` | `UsageGroup[]` | no | Usage of trials by template, the 100 largest. |
-| `byPurpose` | `UsageGroup[]` | no | Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge. When stored conversations were judged again, only the judge, and `byDimension` and `byTemplate` are empty: `parentRunId` names the run with the usage of the model. |
+| `byPurpose` | `UsageGroup[]` | no | The parts of the total: `subject` for the cases, `performance`, `packs`, `judge`, and `earlier` for what was used before the run started over. Their tokens add up to `totalTokens`. When stored conversations were judged again, only the judge, and `byDimension` and `byTemplate` are empty: `parentRunId` names the run with the usage of the model. |
 
 ### UsageGroup
 
@@ -2214,16 +2269,20 @@ Usage of one group.
 | `key` | string | no | Dimension, template, purpose, model or day. |
 | `runs` | integer | no | Runs. |
 | `trials` | integer | no | Trials. Those of a run that was judged again count once. |
-| `requests` | integer | no | Requests, also those of performance steps. |
-| `inputTokens` | integer | no | Input tokens, also those of performance steps. |
-| `outputTokens` | integer | no | Output tokens, also those of performance steps. |
-| `costUsd` | number | yes | Estimated cost in US dollars, also that of performance steps and of judging stored conversations again. Null when no cost is known. |
+| `requests` | integer | no | Requests of all parts of the runs, also those of performance steps and to judges. By dimension and template only those of the trials. |
+| `inputTokens` | integer | no | Input tokens of the same parts. |
+| `outputTokens` | integer | no | Output tokens of the same parts. |
+| `costUsd` | number | yes | Estimated cost of the same parts in US dollars. Null when no cost is known. |
 | `measurementRequests` | integer | no | Those of the requests that belong to a performance step. |
 | `measurementInputTokens` | integer | no | Those of the input tokens that belong to a performance step. |
 | `measurementOutputTokens` | integer | no | Those of the output tokens that belong to a performance step. |
 | `measurementCostUsd` | number | yes | The part of the cost that belongs to a performance step, or null when it is not known. |
+| `judgeRequests` | integer | no | Those of the requests that went to a judge. |
+| `judgeInputTokens` | integer | no | Those of the input tokens that a judge used. |
+| `judgeOutputTokens` | integer | no | Those of the output tokens that a judge used. |
+| `judgeCostUsd` | number | yes | The known part of the cost that belongs to a judge, or null when none is known. |
 | `pricedRuns` | integer | no | Runs whose whole cost is known, which `costUsd` adds up. Always 0 by dimension and template. |
-| `unpricedRuns` | integer | no | Runs that used tokens without a known cost, because their subject has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template. |
+| `unpricedRuns` | integer | no | Runs that used tokens without a known cost, because their subject or judge has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template. |
 
 ### TimelineItem
 

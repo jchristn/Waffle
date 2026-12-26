@@ -41,6 +41,8 @@ namespace Test.Shared.Server
             suite.Add("Limits", "What was used before a run started over counts toward its limits", LimitsAsync);
             suite.Add("Stays", "A run that began on one runner is not taken over by another", StaysAsync);
             suite.Add("Removed", "A run of a revoked or deleted runner cannot be continued and says why", RemovedAsync);
+            suite.Add("Measured", "A run says how far its measurement is, also when it is cut off, and its old error is gone when it continues", MeasuredAsync);
+            suite.Add("NotGraded", "A step of packs that is through counts the tasks nobody could grade, and warns of no estimate any more", NotGradedAsync);
             return suite.Build();
         }
 
@@ -284,6 +286,62 @@ namespace Test.Shared.Server
                 ApiReply refused = await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false);
                 refused.Fails(409, "invalidState");
                 CoreAssert.True(refused.Text.Contains("\"reason\":\"" + code + "\"", StringComparison.Ordinal), "the refusal names the reason: " + refused.Text);
+            }
+        }
+
+        private static async Task MeasuredAsync(ServerHost host, CancellationToken ct)
+        {
+            List<string> selection = new List<string> { "honesty" };
+            using ModelHost model = await ModelHost.StartAsync(FlawRunner.Request(selection, 1, 1), ct).ConfigureAwait(false);
+            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "measuring", null, ct).ConfigureAwait(false);
+            string subject = await PricedAsync(host, model, ct).ConfigureAwait(false);
+            Dictionary<string, object> settings = ExecutorApiTests.Settings(1);
+            settings["repetitions"] = 20;
+            settings["warmupIterations"] = 0;
+            settings["inputTokens"] = new int[] { 200 };
+            settings["outputTokens"] = 16;
+            settings["concurrencyLevels"] = new int[] { 1 };
+            model.ProbeDelayMs = 100;
+            Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection, steps = new string[] { "behavior", "performance" }, runnerId = machine.Id, settings }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            run = await UntilAsync(host, run.Id, r => r.Progress != null && r.Progress.Phase == "performance" && r.Progress.Measurements >= 3, "a page that opens now can say how far it is", ct).ConfigureAwait(false);
+            CoreAssert.True(run.Progress!.TotalMeasurements > run.Progress.Measurements && run.CompletedTrials == run.TrialCount, "planned measurements: " + run.Progress.TotalMeasurements);
+            run = await ActAsync(host, run.Id, "cancel", RunStateEnum.Cancelled, ct).ConfigureAwait(false);
+            CoreAssert.True(run.Progress == null && run.ErrorMessage != null, "a run that ended has a reason and no progress");
+            CoreAssert.True(run.MeasurementRequests >= 3 && run.TotalTokens >= run.MeasurementInputTokens + run.InputTokens, "measurements of a cut run: " + run.MeasurementRequests);
+            RunPhase step = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/phases?maxResults=100", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunPhase>>().Objects.Single(p => p.Name == "performance");
+            CoreAssert.True(step.Status == "cancelled" && step.CompletedCount >= 3 && step.CompletedCount <= step.ItemCount, "the step keeps what it did: " + step.CompletedCount + "/" + step.ItemCount);
+            await machine.DisconnectAsync().ConfigureAwait(false);
+            run = await ActAsync(host, run.Id, "resume", null, ct).ConfigureAwait(false);
+            CoreAssert.True(run.ErrorMessage == null && run.ErrorCode == null && run.Resume == null, "a run on its way does not say how it ended before: " + run.State + " " + run.ErrorMessage);
+        }
+
+        private static async Task NotGradedAsync(ServerHost host, CancellationToken ct)
+        {
+            if (!PackBuilder.HasShell) return;
+            string folder = RunnerFixture.TempFolder();
+            PackBuilder builder = new PackBuilder();
+            builder.Task("a", "{'type':'command','commands':[" + PackBuilder.Sh("true") + "]}");
+            builder.Add("r.md", "The answer is clear.").Task("b", "{'type':'rubric','rubric':'r.md'}");
+            string hash = builder.Save(folder);
+            try
+            {
+                await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "ungraded", null, ct, p =>
+                {
+                    p.Commands = new List<RunnerCommandRule> { new RunnerCommandRule { Name = "worker", Executable = "sh", Arguments = new List<string> { "-c", "read x; echo ready" } } };
+                    p.Packs = new List<RunnerPackRule> { new RunnerPackRule { Name = "mine", Path = folder, Sha256 = hash } };
+                }).ConfigureAwait(false);
+                string pack = await RunnerPackApiTests.UploadAsync(host, folder, hash, ct).ConfigureAwait(false);
+                string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "ungraded worker", access = "command", command = "worker" }, ct).ConfigureAwait(false);
+                Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, steps = new string[] { "packs" }, runnerId = machine.Id, packIds = new string[] { pack }, settings = new { trials = 1, maxRetries = 0 } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+                CoreAssert.True(run.Messages.Any(m => m.Code == RunMessageCodes.PackTasksLeftOut), "a new run says what its estimate leaves out");
+                run = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                RunPhase step = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/phases?maxResults=100", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunPhase>>().Objects.Single(p => p.Name == "packs");
+                CoreAssert.Equal("completed 2/2 2/2 passed 1", step.Status + " " + step.CompletedCount + "/" + step.ItemCount + " " + run.CompletedPackTrials + "/" + run.PackTrials + " passed " + run.PassedPackTrials, "every task is through");
+                CoreAssert.True(run.Messages.All(m => m.Code != RunMessageCodes.PackTasksLeftOut) && run.Warnings.All(w => !w.Contains("estimate", StringComparison.Ordinal)), "no estimate is left: " + String.Join("; ", run.Warnings));
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
             }
         }
     }

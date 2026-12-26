@@ -127,7 +127,11 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(run, nameof(run));
             if (run.State != RunStateEnum.Running && run.State != RunStateEnum.Pausing && run.State != RunStateEnum.Cancelling) return run;
             RunExecution? execution = _Active.TryGetValue(run.Id, out ActiveRun? active) ? active.Execution : null;
-            if (execution != null && execution.Run.Epoch == run.Epoch) execution.Latest?.CopyTo(run);
+            if (execution != null && execution.Run.Epoch == run.Epoch)
+            {
+                run.Progress = execution.Latest;
+                run.Progress?.CopyTo(run);
+            }
             return run;
         }
 
@@ -487,6 +491,12 @@ namespace Waffle.Server.Core.Runs
             {
                 // A run of task packs alone has no report that says it.
                 stored.Complete = state == RunStateEnum.Completed;
+                // Nothing is estimated any more.
+                foreach (RunMessage over in stored.Messages.Where(m => stored.Complete && m.Code == RunMessageCodes.PackTasksLeftOut).ToList())
+                {
+                    stored.Messages.Remove(over);
+                    stored.Warnings.Remove(over.Text);
+                }
                 await _Database.Runs.UpdateResultAsync(stored).ConfigureAwait(false);
             }
             await MoveAsync(run.Id, RunStates.Active, state).ConfigureAwait(false);

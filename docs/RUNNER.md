@@ -178,7 +178,8 @@ tool calls and commands. The runner sends them about once a second. A few things
 | The runner stops or crashes | Unfinished runs continue at the next start. Finished trials are not repeated; the ones that were active are. Programs and folders that were left behind are removed. |
 | The journal of a run is damaged | The run starts over, which repeats its requests and their cost. The log and the server say so. |
 | The server refuses the credential | The runner waits 10 seconds, then longer each time, up to 5 minutes. Runs go on. |
-| An administrator revokes the runner | Its runs fail. The runner deletes its credential and ends with exit code 1. Enroll again to use it. |
+| A run is cancelled, fails or reaches a limit | The runner keeps its finished trials for 30 days, for at most 50 runs. Resume goes on from them, also after a restart of the runner. If they are gone, the server says before Resume that the run starts over, and what it used stays counted |
+| An administrator revokes the runner | Its runs fail and cannot be continued. The runner deletes its credential and ends with exit code 1. Enroll again to use it. |
 | The disk space for unsent results runs low | Prompts and replies are dropped first, then other details. The report comes last. The server shows that the details are incomplete. |
 | The clocks differ by more than 5 minutes | The log says so. Nothing depends on it, but times will not line up. |
 

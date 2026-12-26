@@ -7,6 +7,7 @@ namespace Waffle.Server.Core.Models
     using System.Linq;
     using Waffle.Reporting;
     using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Runs;
 
     /// <summary>
     /// One evaluation, started here or imported.
@@ -737,6 +738,11 @@ namespace Waffle.Server.Core.Models
         /// Why it is incomplete.
         /// </summary>
         public string? IncompleteReason { get; set; }
+
+        /// <summary>
+        /// Last progress of a run that is under way, as its last <c>run.progress</c> event had it, or null. Default null.
+        /// </summary>
+        public RunProgress? Progress { get; set; } = null;
 
         /// <summary>
         /// Whether the run can be continued and what that would do, or null for a run that is under way, is complete or was not looked at.

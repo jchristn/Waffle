@@ -153,6 +153,9 @@ A runner reports the results of the runs it was given. The server cannot verify 
 can report any score. A key that is stored on the server travels to the runner that does the run. To keep it from there,
 or from the server, use a key that the runner looks up itself.
 
+A runner keeps the finished trials of runs that did not complete for up to 30 days, so that they can continue. They hold
+prompts and replies, are readable only by the user of the runner, and go away when the run completes or is deleted.
+
 ## Commands of task packs
 
 The server stores packs but never runs their commands. They run on runners, or on your computer with `waffle pack run`,

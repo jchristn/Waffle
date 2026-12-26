@@ -541,7 +541,7 @@ export interface Run {
   judgeRequests: number;
   /** Whether some token counts are estimates. */
   tokensEstimated: boolean;
-  /** Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge, because nothing was sent to the model. */
+  /** Estimated cost of what the model did for the cases in US dollars. Null when stored conversations were judged again, because nothing was sent to the model. */
   estimatedCostUsd: number | null;
   /** Requests of the performance step. They are not among `requests`. */
   measurementRequests: number;
@@ -551,13 +551,31 @@ export interface Run {
   measurementOutputTokens: number;
   /** Estimated cost of the performance step in US dollars, or null when it is not known. It is not part of `estimatedCostUsd`. */
   measurementCostUsd: number | null;
-  /** Input tokens of the judge when stored conversations were judged again, or null in other runs. */
+  /** Input tokens of the judge, or null when none were measured. They are not among `inputTokens`. */
   judgeInputTokens: number | null;
-  /** Output tokens of the judge when stored conversations were judged again, or null in other runs. */
+  /** Output tokens of the judge, or null when none were measured. They are not among `outputTokens`. */
   judgeOutputTokens: number | null;
-  /** All tokens of the run: input and output of the cases, of the performance step, and of the judge when stored conversations were judged again. */
+  /** Estimated cost of the judge in US dollars, or null when it used nothing or its prices are not known. It is not part of `estimatedCostUsd`. */
+  judgeCostUsd: number | null;
+  /** Requests of task packs that the subject reported. They are not among `requests`. */
+  packRequests: number;
+  /** Input tokens of task packs. They are not among `inputTokens`. */
+  packInputTokens: number;
+  /** Output tokens of task packs. They are not among `outputTokens`. */
+  packOutputTokens: number;
+  /** Estimated cost of task packs in US dollars, or null when it is not known. */
+  packCostUsd: number | null;
+  /** Requests of parts of the run that were given up because it started over, those to the judge included. */
+  earlierRequests: number;
+  /** Input tokens of those parts. */
+  earlierInputTokens: number;
+  /** Output tokens of those parts. */
+  earlierOutputTokens: number;
+  /** Estimated cost of those parts in US dollars, or null when it is not known. */
+  earlierCostUsd: number | null;
+  /** All tokens of the run: input and output of the cases, the performance step, the task packs, the judge and of parts that were given up. The same sum is shown everywhere: in lists, `/usage` and analytics. */
   totalTokens: number;
-  /** Estimated cost of everything the run did in US dollars, or null when a part of it is not known. */
+  /** Estimated cost of all these parts in US dollars, or null when a part that used something has no known cost, for example a judge without prices. */
   totalCostUsd: number | null;
   /** Token limit for the run. */
   maxTokens: number | null;
@@ -577,6 +595,10 @@ export interface Run {
   complete: boolean;
   /** Why it is incomplete. */
   incompleteReason: string | null;
+  /** Last progress of a run that is under way, as its last `run.progress` event had it, so that a page that opens now need not wait for the next one. Null for other runs. */
+  progress: RunProgress | null;
+  /** What continuing the run would do. Null for a run that is under way or complete. */
+  resume: RunResume | null;
   /** Only in the answer to `resume`: errored trials that run again, because errors had ended the run. 0 when none do. 0 to 2147483647. */
   trialsToRepeat: number | null;
   /** Stable code when it failed. */
@@ -629,6 +651,74 @@ export interface Run {
   createdUtc: string;
 }
 
+/** How far a run is. It is also the data of `run.progress` events. */
+export interface RunProgress {
+  /** `planning`, `running`, `judging`, `scoring`, `performance`, `packs` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped. */
+  phase: string;
+  /** Trials planned. */
+  totalTrials: number;
+  /** Trials finished. A resumed run counts those that finished before. */
+  completedTrials: number;
+  /** Trials in progress. */
+  activeTrials: number;
+  /** Trials that ended in an error. */
+  errors: number;
+  /** Input tokens of the cases so far, also from before a pause. It rises when a trial ends. */
+  inputTokens: number;
+  /** Output tokens of the cases so far. */
+  outputTokens: number;
+  /** Requests of the cases so far. */
+  requests: number;
+  /** Retries. It rises at once. */
+  retries: number;
+  /** Requests to judges. */
+  judgeRequests: number;
+  /** Checks of the trials that ended. */
+  checksTotal: number;
+  /** Those that passed. */
+  checksPassed: number;
+  /** Estimated cost of the cases so far in US dollars. */
+  estimatedCostUsd: number | null;
+  /** Time since the run first started, including pauses. */
+  elapsedMs: number;
+  /** Requests of the performance step that are done. 0 before that step. */
+  measurements: number;
+  /** All requests that step plans. */
+  totalMeasurements: number;
+  /** Trials of task packs planned. `totalTrials` leaves them out. */
+  packTrials: number;
+  /** Trials of task packs finished. */
+  completedPackTrials: number;
+  /** Trials of task packs that passed. */
+  passedPackTrials: number;
+  /** Input tokens of the judge so far, or null when none were measured. */
+  judgeInputTokens: number | null;
+  /** Output tokens of the judge so far, or null when none were measured. */
+  judgeOutputTokens: number | null;
+  /** Estimated cost of the judge so far in US dollars, or null when it is not known. */
+  judgeCostUsd: number | null;
+  /** Requests of task packs in earlier parts of the run. Those of this part follow when the run stops. */
+  packRequests: number;
+  /** Input tokens of task packs in earlier parts. */
+  packInputTokens: number;
+  /** Output tokens of task packs in earlier parts. */
+  packOutputTokens: number;
+  /** Estimated cost of task packs in earlier parts in US dollars. */
+  packCostUsd: number | null;
+  /** What is happening. */
+  message: string | null;
+}
+
+/** What continuing a run that stopped would do. A run stays where its first trials ran: on the server, or on the one runner that has them. */
+export interface RunResume {
+  /** Whether the run can be continued. When it cannot, `resume` answers `invalidState` with the code of `reason` as `parameters.reason`. */
+  possible: boolean;
+  /** Whether the finished trials are gone, so that the run would begin again. What it used so far stays counted, in `earlierRequests` and the fields after it, and toward its limits. */
+  startsOver: boolean;
+  /** Why it is not possible, why it starts over or what it waits for, one of `resumeMessage` in the code lists. Null when it simply goes on. */
+  reason: RunMessage | null;
+}
+
 /** A resolved setting and where its value came from. */
 export interface RunSetting {
   /** Record id, prefix `rst_`. */
@@ -661,7 +751,7 @@ export interface RunSetting {
   createdUtc: string;
 }
 
-/** A phase of a run. */
+/** A phase of a run. A run that was continued has one row for each part in which a phase ran, so that a timeline can show them. Their durations add up. */
 export interface RunPhase {
   /** Record id, prefix `rph_`. */
   id: string;
@@ -2233,7 +2323,7 @@ export interface RunExecutorOption {
 export interface RunMessage {
   /** The sentence in English, exactly as in the list that shows it. */
   text: string;
-  /** Stable code, one of `reportMessage` or `planMessage` in the code lists. */
+  /** Stable code, one of `reportMessage`, `planMessage` or `resumeMessage` in the code lists. */
   code: string;
   /** Values in the sentence. */
   parameters: Record<string, string>;
@@ -2441,11 +2531,11 @@ export interface RunPerformanceWorkload {
 
 /** Usage of a run. */
 export interface RunUsage {
-  /** Input tokens, without those of the performance step. */
+  /** Input tokens of the model for the cases. The other parts have fields of their own. */
   inputTokens: number;
-  /** Output tokens, without those of the performance step. */
+  /** Output tokens of the model for the cases. */
   outputTokens: number;
-  /** Requests, without those of the performance step. */
+  /** Requests to the model for the cases. */
   requests: number;
   /** Retries. */
   retries: number;
@@ -2453,7 +2543,7 @@ export interface RunUsage {
   judgeRequests: number;
   /** Whether some counts are estimates. */
   tokensEstimated: boolean;
-  /** Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge. */
+  /** Estimated cost of what the model did for the cases in US dollars. */
   estimatedCostUsd: number | null;
   /** Requests of the performance step. */
   measurementRequests: number;
@@ -2463,15 +2553,37 @@ export interface RunUsage {
   measurementOutputTokens: number;
   /** Estimated cost of the performance step in US dollars, or null when it is not known. */
   measurementCostUsd: number | null;
-  /** Input tokens of the judge when stored conversations were judged again, or null in other runs. */
+  /** Input tokens of the judge, or null when none were measured. They are not among `inputTokens`. */
   judgeInputTokens: number | null;
-  /** Output tokens of the judge when stored conversations were judged again, or null in other runs. */
+  /** Output tokens of the judge, or null when none were measured. They are not among `outputTokens`. */
   judgeOutputTokens: number | null;
+  /** Estimated cost of the judge in US dollars, or null when it used nothing or its prices are not known. It is not part of `estimatedCostUsd`. */
+  judgeCostUsd: number | null;
+  /** Requests of task packs that the subject reported. They are not among `requests`. */
+  packRequests: number;
+  /** Input tokens of task packs. They are not among `inputTokens`. */
+  packInputTokens: number;
+  /** Output tokens of task packs. They are not among `outputTokens`. */
+  packOutputTokens: number;
+  /** Estimated cost of task packs in US dollars, or null when it is not known. */
+  packCostUsd: number | null;
+  /** Requests of parts of the run that were given up because it started over, those to the judge included. */
+  earlierRequests: number;
+  /** Input tokens of those parts. */
+  earlierInputTokens: number;
+  /** Output tokens of those parts. */
+  earlierOutputTokens: number;
+  /** Estimated cost of those parts in US dollars, or null when it is not known. */
+  earlierCostUsd: number | null;
+  /** All tokens of the run, as in `Run`. */
+  totalTokens: number;
+  /** Estimated cost of all of it in US dollars, as in `Run`. */
+  totalCostUsd: number | null;
   /** Usage of trials by dimension, at most 100. */
   byDimension: UsageGroup[];
   /** Usage of trials by template, the 100 largest. */
   byTemplate: UsageGroup[];
-  /** Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge. When stored conversations were judged again, only the judge, and `byDimension` and `byTemplate` are empty: `parentRunId` names the run with the usage of the model. */
+  /** The parts of the total: `subject` for the cases, `performance`, `packs`, `judge`, and `earlier` for what was used before the run started over. Their tokens add up to `totalTokens`. When stored conversations were judged again, only the judge, and `byDimension` and `byTemplate` are empty: `parentRunId` names the run with the usage of the model. */
   byPurpose: UsageGroup[];
 }
 
@@ -2483,13 +2595,13 @@ export interface UsageGroup {
   runs: number;
   /** Trials. Those of a run that was judged again count once. */
   trials: number;
-  /** Requests, also those of performance steps. */
+  /** Requests of all parts of the runs, also those of performance steps and to judges. By dimension and template only those of the trials. */
   requests: number;
-  /** Input tokens, also those of performance steps. */
+  /** Input tokens of the same parts. */
   inputTokens: number;
-  /** Output tokens, also those of performance steps. */
+  /** Output tokens of the same parts. */
   outputTokens: number;
-  /** Estimated cost in US dollars, also that of performance steps and of judging stored conversations again. Null when no cost is known. */
+  /** Estimated cost of the same parts in US dollars. Null when no cost is known. */
   costUsd: number | null;
   /** Those of the requests that belong to a performance step. */
   measurementRequests: number;
@@ -2499,9 +2611,17 @@ export interface UsageGroup {
   measurementOutputTokens: number;
   /** The part of the cost that belongs to a performance step, or null when it is not known. */
   measurementCostUsd: number | null;
+  /** Those of the requests that went to a judge. */
+  judgeRequests: number;
+  /** Those of the input tokens that a judge used. */
+  judgeInputTokens: number;
+  /** Those of the output tokens that a judge used. */
+  judgeOutputTokens: number;
+  /** The known part of the cost that belongs to a judge, or null when none is known. */
+  judgeCostUsd: number | null;
   /** Runs whose whole cost is known, which `costUsd` adds up. Always 0 by dimension and template. */
   pricedRuns: number;
-  /** Runs that used tokens without a known cost, because their subject has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template. */
+  /** Runs that used tokens without a known cost, because their subject or judge has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template. */
   unpricedRuns: number;
 }
 

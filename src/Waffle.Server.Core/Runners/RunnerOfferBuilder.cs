@@ -47,6 +47,7 @@ namespace Waffle.Server.Core.Runners
             Require.NotNull(execution, nameof(execution));
             Require.NotNull(subjects, nameof(subjects));
             Require.NotNull(packs, nameof(packs));
+            Require.NotNull(spent, nameof(spent));
             Subject subject = execution.Subject ?? throw new InvalidOperationException("The run has no subject.");
             Run run = execution.Run;
             RunnerRunOffer ret = new RunnerRunOffer

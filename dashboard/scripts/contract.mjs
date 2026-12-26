@@ -71,7 +71,7 @@ for (const [name, record] of Object.entries(contract.records)) {
   for (const f of record.fields) out.push(`  /** ${f.text} */`, `  ${f.name}${optional ? '?' : ''}: ${ts(f.type)}${f.nullable && ts(f.type) !== 'unknown' ? ' | null' : ''};`);
   out.push('}');
 }
-const UNSEEN = new Set(['UploadFile', 'FieldError', 'RunPlanDimension', 'RunExecutorOption', 'RunUsage', 'UsageGroup', 'RequestHistoryBucket', 'RequestHistorySummary', 'TemplatePreviewCase', 'GraderInfo', 'ModelInfo', 'DimensionInfo', 'ScorePoint', 'ResolvedSetting', 'PackFile', 'SuiteFile', 'SettingInfo', 'RunMessage', 'TaskMutant']);
+const UNSEEN = new Set(['UploadFile', 'FieldError', 'RunPlanDimension', 'RunExecutorOption', 'RunUsage', 'UsageGroup', 'RequestHistoryBucket', 'RequestHistorySummary', 'TemplatePreviewCase', 'GraderInfo', 'ModelInfo', 'DimensionInfo', 'ScorePoint', 'ResolvedSetting', 'PackFile', 'SuiteFile', 'SettingInfo', 'RunMessage', 'RunProgress', 'RunResume', 'TaskMutant']);
 const shown = Object.entries(contract.records).filter(([name]) => !UNSEEN.has(name)).filter(([name, r]) => !/(Filter|Query|Request|RequestBody|Response)$/.test(name) || name === 'ModelRequest' ? r.fields.length > 0 : false);
 const records = ['// Generated from docs/contracts/rest-contracts.md by scripts/contract.mjs. Do not edit.', '', '/** `name:type` of every field, in contract order. A question mark means the value may be missing. */', 'export const RECORDS = {'];
 for (const [name, r] of shown) records.push(`  ${name}: '${r.fields.map((f) => `${f.name}${f.nullable ? '?' : ''}:${f.type.replaceAll(' ', '_')}`).join(' ')}',`);
