@@ -26,6 +26,11 @@ namespace Waffle.Execution
         // The reservation of the request that this one was made inside, or null.
         internal BudgetReservation? Outer { get; }
 
+        // Whether the request goes to a judge, and the judge's prices if they are known.
+        internal bool Judge { get; init; } = false;
+
+        internal PricingSettings? JudgePricing { get; init; } = null;
+
         int IBudgetRoom.WaitingInside
         {
             get { return _WaitingInside; }

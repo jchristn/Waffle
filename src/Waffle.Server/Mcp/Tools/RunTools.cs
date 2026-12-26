@@ -24,7 +24,7 @@ namespace Waffle.Server.Mcp.Tools
         /// <summary>
         /// Fields that describe a run in a list or after an action.
         /// </summary>
-        public static IReadOnlyList<string> Fields { get; } = new List<string> { "id", "name", "state", "source", "subjectId", "subjectName", "model", "overallScore", "overallLow", "overallHigh", "trialCount", "completedTrials", "errorCount", "packTrials", "completedPackTrials", "passedPackTrials", "inputTokens", "outputTokens", "estimatedCostUsd", "judgeInputTokens", "judgeOutputTokens", "judgeCostUsd", "totalTokens", "totalCostUsd", "complete", "incompleteReason", "resume", "errorCode", "startedUtc", "completedUtc", "createdUtc" };
+        public static IReadOnlyList<string> Fields { get; } = new List<string> { "id", "name", "state", "source", "subjectId", "subjectName", "model", "overallScore", "overallLow", "overallHigh", "trialCount", "completedTrials", "errorCount", "packTrials", "completedPackTrials", "passedPackTrials", "inputTokens", "outputTokens", "estimatedCostUsd", "judgeRequests", "judgeInputTokens", "judgeOutputTokens", "judgeCostUsd", "totalRequests", "totalRequestsWithoutJudge", "totalTokens", "totalTokensWithoutJudge", "totalCostUsd", "totalCostWithoutJudgeUsd", "complete", "incompleteReason", "resume", "errorCode", "startedUtc", "completedUtc", "createdUtc" };
 
         private const string _Group = "Runs";
         private static readonly string[] _Standard = new string[] { "default" };
@@ -36,7 +36,7 @@ namespace Waffle.Server.Mcp.Tools
         public static IEnumerable<McpTool> All()
         {
             yield return new McpTool(_Group, "waffle_plan_run", "Plan a run", RoleEnum.TenantAdministrator,
-                "Works out what a run would do without starting it: cases and trials for each dimension, estimated requests, tokens and cost, those of the performance step and the trials of task packs apart, warnings, limits, and which executors can take it. Sends nothing to the model. Call it before waffle_start_run and show the estimate to the user.",
+                "Works out what a run would do without starting it: cases and trials for each dimension, estimated requests, tokens and cost, those of the judge, the performance step and the trials of task packs apart, warnings, limits, and which executors can take it. Sends nothing to the model. Call it before waffle_start_run and show the estimate to the user.",
                 Request(), async call =>
                 {
                     RunPlanResponse plan = await call.Services.Runs.PlanAsync(call.Caller, Read(call), call.Token).ConfigureAwait(false);
@@ -117,8 +117,8 @@ namespace Waffle.Server.Mcp.Tools
                 McpParameter.Id("profileId", "Run profile, from waffle_enumerate_profiles. Default: none.", false),
                 McpParameter.Texts("steps", "Steps to run: behavior for the cases, performance for speed measurements, packs for the task packs in packIds. Only behavior gives scores. packs alone runs just the packs. A harness cannot be measured. Default: behavior, performance when the profile turns it on, and packs when packIds names some.", 3, 16),
                 McpParameter.Texts("selection", "Dimension ids, group names or template ids to run. Default: the selection of the profile, otherwise quick, as in waffle run. all runs every dimension. An empty list is refused.", 500, 256),
-                McpParameter.Whole("maxTokens", "Stop when the run has used this many input and output tokens.", 1, 9000000000000000),
-                McpParameter.Number("maxCostUsd", "Stop when the run has cost this many US dollars. Needs a subject with prices.", 0.000001m, 1000000000m),
+                McpParameter.Whole("maxTokens", "Stop when the run has used this many input and output tokens, those of the judge included unless settings.limits.includeJudge is false.", 1, 9000000000000000),
+                McpParameter.Number("maxCostUsd", "Stop when the run has cost this many US dollars, the judge included unless settings.limits.includeJudge is false. Needs a subject with prices.", 0.000001m, 1000000000m),
                 McpParameter.Json("settings", "Run settings that replace those of the profile, such as {\"trials\": 1, \"minCases\": 5}. waffle_resolve_profile lists the names. A telemetryLevel above the server setting runs.telemetryLevel is refused with validationFailed."),
                 McpParameter.Texts("suiteIds", "Stored suites to use beside the built-in ones.", 32, 64),
                 McpParameter.Texts("packIds", "Task packs to run. They need a runner, the server does not run them.", 32, 64),
@@ -154,7 +154,7 @@ namespace Waffle.Server.Mcp.Tools
             RunPlanResponse plan = await call.Services.Runs.PlanAsync(call.Caller, Read(call), call.Token).ConfigureAwait(false);
             if (!Limited(plan))
             {
-                ServerException error = new ServerException(ErrorCodes.ValidationFailed, "This run has no limit that can stop it, so it was not started. It would use about " + Tokens(plan) + " tokens in " + (plan.EstimatedRequests + (plan.Performance?.EstimatedRequests ?? 0)) + " requests.");
+                ServerException error = new ServerException(ErrorCodes.ValidationFailed, "This run has no limit that can stop it, so it was not started. It would use about " + Tokens(plan) + " tokens in " + (plan.EstimatedRequests + plan.EstimatedJudgeRequests + (plan.Performance?.EstimatedRequests ?? 0)) + " requests.");
                 string rule = "Give `maxTokens`" + Suggested(plan) + (plan.EstimatedCostUsd == null ? ". `maxCostUsd` cannot be used here, because the subject has no prices." : ", or `maxCostUsd`.");
                 throw error.Field("maxTokens", "required", rule).With("estimatedTokens", Tokens(plan).ToString(System.Globalization.CultureInfo.InvariantCulture)).With("estimatedCostUsd", Cost(plan)?.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
@@ -177,7 +177,9 @@ namespace Waffle.Server.Mcp.Tools
             JsonObject ret = McpShape.Object(plan);
             // The full list is long and mostly standard values.
             ret.Remove("settings");
-            ret["limits"] = Settings(plan, s => s.Name.StartsWith("limits.", StringComparison.Ordinal));
+            // Whether the judge counts says nothing where there is no limit.
+            HashSet<string> limited = plan.Settings.Where(s => s.Value != null && s.Name.StartsWith("limits.max", StringComparison.Ordinal)).Select(s => s.Step).ToHashSet(StringComparer.Ordinal);
+            ret["limits"] = Settings(plan, s => s.Name.StartsWith("limits.", StringComparison.Ordinal) && limited.Contains(s.Step));
             ret["settings"] = Settings(plan, s => !s.Name.StartsWith("limits.", StringComparison.Ordinal) && !_Standard.Contains(s.Origin, StringComparer.OrdinalIgnoreCase));
             return ret;
         }
@@ -202,12 +204,12 @@ namespace Waffle.Server.Mcp.Tools
 
         private static long Tokens(RunPlanResponse plan)
         {
-            return plan.EstimatedInputTokens + plan.EstimatedOutputTokens + (plan.Performance?.EstimatedInputTokens ?? 0) + (plan.Performance?.EstimatedOutputTokens ?? 0);
+            return plan.EstimatedInputTokens + plan.EstimatedOutputTokens + plan.EstimatedJudgeInputTokens + plan.EstimatedJudgeOutputTokens + (plan.Performance?.EstimatedInputTokens ?? 0) + (plan.Performance?.EstimatedOutputTokens ?? 0);
         }
 
         private static decimal? Cost(RunPlanResponse plan)
         {
-            return plan.EstimatedCostUsd == null || plan.Performance == null ? plan.EstimatedCostUsd : plan.EstimatedCostUsd + (plan.Performance.EstimatedCostUsd ?? 0);
+            return plan.EstimatedCostUsd == null ? null : plan.EstimatedCostUsd + (plan.Performance?.EstimatedCostUsd ?? 0) + (plan.EstimatedJudgeCostUsd ?? 0);
         }
 
         private static string Suggested(RunPlanResponse plan)

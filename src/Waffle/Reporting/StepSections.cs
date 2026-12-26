@@ -77,6 +77,9 @@ namespace Waffle.Reporting
             }
             sb.Append("- Usage: ").Append(Whole(result.Requests)).Append(" requests, ").Append(Whole(result.InputTokens)).Append(" input and ").Append(Whole(result.OutputTokens)).Append(" output tokens")
                 .Append(Cost(result.CostUsd)).Append('\n');
+            if (result.JudgeRequests > 0)
+                sb.Append("- Usage with the judge: ").Append(Whole(result.RequestsWithJudge)).Append(" requests, ").Append(Whole(result.TokensWithJudge)).Append(" tokens")
+                    .Append(result.CostUsdWithJudge == null ? ", cost not known" : Cost(result.CostUsdWithJudge)).Append('\n');
             foreach (string w in result.Warnings) sb.Append("- Warning: ").Append(MarkdownReportWriter.Text(w)).Append('\n');
             sb.Append('\n');
         }

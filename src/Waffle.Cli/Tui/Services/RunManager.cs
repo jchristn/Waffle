@@ -293,7 +293,7 @@ namespace Waffle.Cli.Tui.Services
                     if (judgeSubject != null)
                     {
                         request.SecretValues.AddRange(judgeBuilt.SecretValues);
-                        request.Judge = new SubjectJudge(judgeSubject, new JudgeOptions { SubjectModel = run.Draft.Model });
+                        request.Judge = new SubjectJudge(judgeSubject, run.Draft.ToJudgeOptions());
                     }
                 }
 

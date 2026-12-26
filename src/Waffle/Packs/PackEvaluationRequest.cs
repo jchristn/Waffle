@@ -179,6 +179,12 @@ namespace Waffle.Packs
         public bool ReturnsPartialResult { get; set; } = false;
 
         /// <summary>
+        /// What the limits of the whole run leave for this step, besides the limits of Settings, or null (the default) for none.
+        /// They can differ in whether they count the judge.
+        /// </summary>
+        public RunLimits? RunLimits { get; set; } = null;
+
+        /// <summary>
         /// Recorder of the run that contains this step, or null when the step is a run of its own.
         /// </summary>
         internal TelemetryRecorder? Recorder { get; set; }

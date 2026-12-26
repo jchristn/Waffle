@@ -92,7 +92,7 @@ namespace Test.Shared.Runs
             EvaluationRequest r = new EvaluationRequest
             {
                 Trials = 3, Concurrency = 4, MaxRetries = 4, RetryBaseDelayMs = 1000, MaxContextTokens = 32768, MaxToolIterations = 12, MaxErrorRate = 0.05, StopAfterIdenticalErrors = 5,
-                ToolMode = ToolModeEnum.Auto, Variants = 2, Seed = 1, RequestsPerMinute = 60, MaxTokensTotal = 5, MaxCostUsd = 1, MaxRequests = 7, PauseBetweenTrialsMs = 0, TrialTimeoutSeconds = 9,
+                ToolMode = ToolModeEnum.Auto, Variants = 2, Seed = 1, RequestsPerMinute = 60, MaxTokensTotal = 5, MaxCostUsd = 1, MaxRequests = 7, LimitsIncludeJudge = true, PauseBetweenTrialsMs = 0, TrialTimeoutSeconds = 9,
                 StepTimeoutSeconds = 8, RunTimeoutSeconds = 7, OnTrialTimeout = "error", AttemptTimeoutSeconds = 6, FirstOutputTimeoutSeconds = 5, IdleTimeoutSeconds = 4, Streaming = StreamingModeEnum.Off,
                 Sampling = new SamplingSettings { Temperature = 0, TopP = 1, MaxTokens = 5, ReasoningEffort = "low", Seed = 0 }, Votes = 1, VotePolicy = "majority"
             };

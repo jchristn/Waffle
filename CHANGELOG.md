@@ -84,6 +84,8 @@ alpha and may contain breaking changes.
 - Runs on a runner go on from their finished trials after they were cancelled or the runner was started again. The server says before Resume when that is not possible.
 - Tokens and cost of the judge are part of every total and are named beside it. An unknown price stays unknown.
 - The record of a run shows the progress of measurements, and lists of runs in MCP have totals.
+- Changed: token, cost and request limits count the judge too, at its own prices. `limits.includeJudge` in a run profile, `--limits-without-judge` or `EvaluationRequest.LimitsIncludeJudge` counts only the tested model, as 0.1.0 did. A trial whose judging finds no room gets no score, and `waffle resume` runs it again. Reports, the tool, REST, MCP and the dashboard show tokens, requests and cost with the judge and without it.
+- Added prices for the judge on the command line (`--judge-price-input`, `--judge-price-output`). A cost limit with a judge that has no prices gives the warning `judgeUnpriced`.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 39 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

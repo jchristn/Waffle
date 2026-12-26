@@ -375,6 +375,8 @@ export function UsageTab({ run }: Props) {
   const tokens = (g: UsageGroup) => g.inputTokens + g.outputTokens;
   const chart = (title: string, group: string, rows: readonly UsageGroup[]) => <BarList title={title} nameHead={label('field', group)} valueHead={t('newRun.tokens')} format={(v) => formatCompact(v)} rows={[...rows].sort((a, b) => tokens(b) - tokens(a)).slice(0, 20).map((g) => ({ key: g.key, name: group === 'template' ? g.key : labelFor(group, g.key), value: tokens(g), detail: t('usage.detail', { requests: formatNumber(g.requests), cost: formatCurrency(g.costUsd) }) }))} />;
   const total = runTotals(data);
+  // The figure with the judge is the big one, and that without it stands below, also when the judge has no prices.
+  const own = (known: boolean, value: string) => (known && total.without ? t('usage.withoutJudge', { value }) : undefined);
   // Every part has tiles of its own, and their sum follows when there are several.
   const parts = total.parts.length > 0 ? total.parts : [{ part: 'cases', requests: 0, tokens: 0, costUsd: null } as const];
   const numbers = { cases: [data.inputTokens, data.outputTokens], measurements: [data.measurementInputTokens, data.measurementOutputTokens], packs: [data.packInputTokens, data.packOutputTokens], judge: [data.judgeInputTokens, data.judgeOutputTokens], earlier: [data.earlierInputTokens, data.earlierOutputTokens] } as const;
@@ -406,9 +408,9 @@ export function UsageTab({ run }: Props) {
         <section className="stack-sm">
           <h2>{t('usage.together')}</h2>
           <div className="tiles" data-testid="total-usage">
-            <Tile label={t('newRun.tokens')} value={formatCompact(data.totalTokens)} />
-            <Tile label={label('field', 'requests')} value={formatNumber(total.requests)} />
-            <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(data.totalCostUsd)} note={price(data.totalCostUsd, data.totalTokens, total.unknown.every((p) => p === 'judge'))} />
+            <Tile label={t('newRun.tokens')} value={formatCompact(data.totalTokens)} note={own(true, formatCompact(data.totalTokensWithoutJudge))} />
+            <Tile label={label('field', 'requests')} value={formatNumber(data.totalRequests)} note={own(true, formatNumber(data.totalRequestsWithoutJudge))} />
+            <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(data.totalCostUsd)} note={[price(data.totalCostUsd, data.totalTokens, total.unknown.every((p) => p === 'judge')), own(data.totalCostWithoutJudgeUsd !== null, formatCurrency(data.totalCostWithoutJudgeUsd))].filter(Boolean).join(', ') || undefined} />
           </div>
         </section>
       )}

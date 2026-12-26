@@ -25,17 +25,18 @@ export function useTokenColumns(all: readonly UsageGroup[]): { parts: ColumnPart
   return { parts: parts.filter(shown), values: (groups) => tokenParts(groups).filter(shown) };
 }
 
-/** Names the parts of a sum over runs that belong to measurements and to judges. Nothing when there are none. */
-export function useSumNote(): (measured: number | null, judged: number | null, format: (n: number) => string) => string {
+/** Names the parts of a sum over runs that belong to measurements and to judges, and the sum without the judges. Nothing when there are none. */
+export function useSumNote(): (measured: number | null, judged: number | null, format: (n: number) => string, without?: number | null) => string {
   const { t } = useText();
-  return (measured, judged, format) => [...(measured ? [t('usage.ofMeasurements', { value: format(measured) })] : []), ...(judged ? [t('usage.fromJudge', { value: format(judged) })] : [])].join(', ');
+  return (measured, judged, format, without) => [...(measured ? [t('usage.ofMeasurements', { value: format(measured) })] : []), ...(judged ? [t('usage.fromJudge', { value: format(judged) })] : []), ...(without ? [t('usage.withoutJudge', { value: format(without) })] : [])].join(', ');
 }
 
 /** The cost of several runs. Runs without prices are named instead of counted as free. */
 export default function CostTile({ label, groups, to }: { label: string; groups: readonly UsageGroup[] | null; to?: string }) {
   const note = useCostNote();
   const parts = useSumNote();
-  const known = groups && totalCost(groups).value !== null;
-  const named = known ? parts(partCost(groups, 'measurementCostUsd'), partCost(groups, 'judgeCostUsd'), formatCurrency) : '';
+  const known = groups !== null && totalCost(groups).value !== null;
+  const without = groups?.some((g) => g.judgeRequests > 0) ? partCost(groups, 'costWithoutJudgeUsd') : null;
+  const named = parts(known ? partCost(groups, 'measurementCostUsd') : null, known ? partCost(groups, 'judgeCostUsd') : null, formatCurrency, without);
   return <Tile label={label} value={formatCurrency(groups && totalCost(groups).value)} note={groups ? <>{note(groups)}{named !== '' && <><br />{named}</>}</> : undefined} to={to} />;
 }

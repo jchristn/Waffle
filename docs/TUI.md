@@ -104,7 +104,8 @@ model with the same seed and the same selection, which is what makes their repor
 for each. Start queues the runs and opens Runs.
 
 Depth and limits also takes a cost cap in USD. It needs the price of a million input tokens, of a million output tokens or
-both, and the step does not go on without one. The prices also give the cost in the report.
+both, and the step does not go on without one. The prices also give the cost in the report. The cap counts the judge too, at
+the prices in the Judge step. "Leave the judge out of the cost cap and other limits" there counts only the tested model.
 
 The last field of Depth and limits takes a run profile, by name or file (see [Run profiles](RUN_PROFILES.md)). With
 one, the profile decides the depth and the concurrency, and its selection applies unless you change the dimensions.

@@ -280,6 +280,12 @@ namespace Waffle.Configuration
                 new SettingScopeEnum[] { SettingScopeEnum.Run, SettingScopeEnum.Step },
                 new string[] { },
                 s => s.Limits?.MaxRequests, (s, v) => { if (v == null && s.Limits == null) return; s.Limits ??= new RunLimits(); s.Limits.MaxRequests = (long?)v; });
+            Add("limits.includeJudge", "Limits", SettingValueTypeEnum.Boolean, null, null, "true", "", false,
+                "Whether the limits count the judge too, its cost at its own prices.",
+                new RunStepEnum[] { RunStepEnum.Behavior, RunStepEnum.Packs },
+                new SettingScopeEnum[] { SettingScopeEnum.Run, SettingScopeEnum.Step },
+                new string[] { },
+                s => s.Limits?.IncludeJudge, (s, v) => { if (v == null && s.Limits == null) return; s.Limits ??= new RunLimits(); s.Limits.IncludeJudge = (bool?)v; });
         }
 
         /// <summary>

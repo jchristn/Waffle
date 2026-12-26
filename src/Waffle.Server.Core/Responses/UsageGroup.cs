@@ -20,6 +20,8 @@ namespace Waffle.Server.Core.Responses
         private long _JudgeInputTokens = 0;
         private long _JudgeOutputTokens = 0;
         private decimal? _JudgeCostUsd = null;
+        private decimal? _CostWithoutJudgeUsd = null;
+        private long _UnpricedRunsWithoutJudge = 0;
         private long _PricedRuns = 0;
         private long _UnpricedRuns = 0;
 
@@ -141,7 +143,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Requests to the judge, a part of <see cref="Requests"/>. Minimum 0. Default 0.
+        /// Requests to the judge, a part of <see cref="Requests"/>, also in parts of runs that were given up. Minimum 0. Default 0.
         /// </summary>
         public long JudgeRequests
         {
@@ -174,6 +176,24 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _JudgeCostUsd; }
             set { _JudgeCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Known cost of everything but the judge in US dollars, or null when none is known. <see cref="CostUsd"/> has the judge in it. Minimum 0. Default null.
+        /// </summary>
+        public decimal? CostWithoutJudgeUsd
+        {
+            get { return _CostWithoutJudgeUsd; }
+            set { _CostWithoutJudgeUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Runs that used tokens of the tested model without a known cost. <see cref="CostWithoutJudgeUsd"/> leaves that use out. A run whose judge alone has no prices is not among them. Minimum 0. Default 0.
+        /// </summary>
+        public long UnpricedRunsWithoutJudge
+        {
+            get { return _UnpricedRunsWithoutJudge; }
+            set { _UnpricedRunsWithoutJudge = Require.AtLeastZero(value); }
         }
     }
 }

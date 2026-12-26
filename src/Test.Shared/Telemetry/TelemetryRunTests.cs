@@ -573,8 +573,8 @@ namespace Test.Shared.Telemetry
                     if (part > 1) request.Telemetry = new TelemetryOptions { Part = part };
                     int before = finished.Count;
                     // One trial, then nothing new but a limit that is already reached, then the rest.
-                    if (part < 2) request.Settings.Limits = new RunLimits { MaxRequests = part + 1 };
-                    if (part == 2) request.Settings.Limits = new RunLimits { MaxRequests = 2 };
+                    if (part < 2) request.Settings.Limits = new RunLimits { MaxRequests = part + 1, IncludeJudge = false };
+                    if (part == 2) request.Settings.Limits = new RunLimits { MaxRequests = 2, IncludeJudge = false };
                     PackEvaluation result = await new TaskPackEvaluator { Judge = new VotingJudge("P") }.EvaluatePacksAsync(request, agent, token).ConfigureAwait(false);
                     TelemetryAssert.Tree(sink.Records());
                     List<TrialTelemetry> trials = TelemetryAssert.Final<TrialTelemetry>(sink.Records());

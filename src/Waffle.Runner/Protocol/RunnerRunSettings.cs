@@ -416,6 +416,12 @@ namespace Waffle.Runner.Protocol
         }
 
         /// <summary>
+        /// Whether MaxRequests, MaxTokensTotal and MaxCostUsd, and the limits of the profile, count the judge too, or null for what the
+        /// profile says, which is true when it says nothing.
+        /// </summary>
+        public bool? LimitsIncludeJudge { get; set; } = null;
+
+        /// <summary>
         /// Price of input tokens in US dollars.
         /// Limits: 0 to 1000000.
         /// </summary>

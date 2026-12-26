@@ -111,6 +111,7 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Num("--run-timeout", OptionKindEnum.Int, "<seconds>", "Limit for the whole run; it stops cleanly and is marked incomplete.", 1, 604800, "none"),
                 OptionDefinition.Num("--pause", OptionKindEnum.Int, "<ms>", "Pause between trials, per place.", 0, 600000, "0"),
                 OptionDefinition.Num("--max-cost-usd", OptionKindEnum.Decimal, "<x>", "Cost budget; needs prices.", 0, null, "none"),
+                OptionDefinition.Flag("--limits-without-judge", "Let the token, request and cost budgets, and the limits of a run profile, count only the tested model and not the judge."),
                 OptionDefinition.Num("--price-input", OptionKindEnum.Decimal, "<usd per MTok>", "Input price, enables cost estimates.", 0, null, "none"),
                 OptionDefinition.Num("--price-output", OptionKindEnum.Decimal, "<usd per MTok>", "Output price, enables cost estimates.", 0, null, "none"),
                 OptionDefinition.Str("--suite-dir", "<dir>", "Extra suites, repeatable (holdout cases).", "", null, true),
@@ -131,6 +132,8 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Str("--log-file", "<file>", "Debug log through SyslogLogging (secrets redacted).")
             });
             list.AddRange(Judge());
+            list.Add(OptionDefinition.Num("--judge-price-input", OptionKindEnum.Decimal, "<usd per MTok>", "Input price of the judge, for its part of the cost and of --max-cost-usd.", 0, null, "none"));
+            list.Add(OptionDefinition.Num("--judge-price-output", OptionKindEnum.Decimal, "<usd per MTok>", "Output price of the judge.", 0, null, "none"));
             list.Add(OptionDefinition.Num("--judge-votes", OptionKindEnum.Int, "<n>", "Votes per judged check, an odd number.", 1, 15, "1"));
             list.Add(OptionDefinition.Str("--judge-vote-policy", "<policy>", "How the votes decide.", "majority", new List<string> { "majority", "unanimous" }));
             list.AddRange(Tracing(""));
@@ -197,7 +200,7 @@ namespace Waffle.Cli.Arguments
             string[] settings =
             {
                 "--dimensions", "--depth", "--cases", "--sub-cases", "--variants", "--trials", "--seed", "--temperature", "--top-p", "--max-tokens", "--reasoning-effort", "--max-context", "--concurrency", "--rpm",
-                "--max-retries", "--max-tool-iterations", "--max-error-rate", "--stop-after-errors", "--max-tokens-total", "--max-requests", "--streaming", "--attempt-timeout", "--first-output-timeout", "--idle-timeout",
+                "--max-retries", "--max-tool-iterations", "--max-error-rate", "--stop-after-errors", "--max-tokens-total", "--max-requests", "--limits-without-judge", "--streaming", "--attempt-timeout", "--first-output-timeout", "--idle-timeout",
                 "--trial-timeout", "--on-trial-timeout", "--run-timeout", "--pause", "--tools", "--suite-dir", "--judge-votes", "--judge-vote-policy"
             };
             List<OptionDefinition> list = Run().Where(o => settings.Contains(o.Name, StringComparer.Ordinal)).ToList();

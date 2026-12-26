@@ -200,6 +200,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--stop-after-errors <n>` | 5 | Stop early when the first n trials all fail with the same error (for example a wrong model name or endpoint); 0 never stops. |
 | `--max-tokens-total <n>` | none | Token budget, checked before each request with the most it may use (its prompt and `--max-tokens`, or an estimate). A request without room waits for those in flight. When none is in flight and there is still no room, the run stops cleanly and is marked incomplete. `--dry-run` warns when the estimate is near or above the limit. |
 | `--max-cost-usd <x>` | none | Cost budget, checked the same way; needs `--price-input` or `--price-output`. |
+| `--limits-without-judge` | off | Let these two budgets, `--max-requests` and the limits of a run profile count only the tested model. By default they count the judge too, and a judge request that could pass a limit is not sent. |
 | `--price-input <usd per MTok>` | none | Enables cost estimates. |
 | `--price-output <usd per MTok>` | none | Enables cost estimates. |
 | `--keep-sandboxes` | off | Keep harness sandboxes for inspection. |
@@ -215,6 +216,8 @@ These options are shared by `run`, `check` and `profile save`.
 | `--judge-api-key-env <NAME>` | `WAFFLE_JUDGE_API_KEY` when set | Environment variable holding the judge key. |
 | `--judge-votes <n>` | 1 | Votes for each judged check, an odd number from 1 to 15. See [Votes](JUDGING.md#votes). |
 | `--judge-vote-policy majority\|unanimous` | `majority` | How the votes decide. |
+| `--judge-price-input <usd per MTok>` | none | Input price of the judge. Without prices its cost is unknown, and `--max-cost-usd` counts only the tested model, with a warning. |
+| `--judge-price-output <usd per MTok>` | none | Output price of the judge. |
 | `--judge-family <family>` | detected | Override the judge's model family (used for the same-family warning). |
 | `--judge-calibration <file>` | none | A calibration result written by `waffle judge calibrate --output`; its kappa is recorded in the report. |
 

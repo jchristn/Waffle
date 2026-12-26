@@ -29,8 +29,8 @@ namespace Waffle.Packs
         private readonly List<IDisposable> _Owned = new List<IDisposable>();
         private readonly object _Lock = new object();
         private RunBudget _Budget = new RunBudget(null, null, null);
-        private long _MaxRequests = Int64.MaxValue;
-        private long _Requests = 0;
+        private readonly List<TaskResult> _Unjudged = new List<TaskResult>();
+        private PackJudging? _Judging = null;
         private string? _Stopped = null;
         private readonly RunLeaseGate? _Gate;
         private StepRun? _Run = null;
@@ -54,10 +54,14 @@ namespace Waffle.Packs
                 ResolvedSettings resolved = RunProfileResolver.Resolve(_Request.Profile, _Request.Settings, RunStepEnum.Packs, null);
                 RunSettings step = resolved.Values;
                 List<PackRunUnit> units = Plan(step);
-                _Budget = new RunBudget(new List<BudgetCap> { new BudgetCap("", new RunLimits { MaxTokens = step.Limits?.MaxTokens, MaxCostUsd = step.Limits?.MaxCostUsd }) }, _Request.Pricing, _Request.TokenBudget, new TokenBudgetRequest { RunId = _Request.RunId, Labels = _Request.Labels });
-                if (step.Limits?.MaxCostUsd != null && _Request.Pricing == null) _Result.Warnings.Add("limits.maxCostUsd has no effect without prices");
+                List<BudgetCap> caps = new List<BudgetCap> { new BudgetCap("", step.Limits ?? new RunLimits()) };
+                if (_Request.RunLimits != null) caps.Add(new BudgetCap("limit of the run", _Request.RunLimits));
+                bool judges = _Evaluator.Judge != null && units.Any(u => u.Task.Grader.Type == PackGraderTypeEnum.Rubric);
+                _Budget = new RunBudget(caps, _Request.Pricing, _Request.TokenBudget, new TokenBudgetRequest { RunId = _Request.RunId, Labels = _Request.Labels }) { HasJudge = judges };
+                if (_Evaluator.Judge != null) _Judging = new PackJudging(JudgePolicy(_Evaluator.Judge), _Budget.CountsJudge ? () => new JudgeAllowance(_Budget, StopAtBudget) : null);
+                if (judges && _Request.Pricing != null && caps.Any(c => c.Limits.MaxCostUsd != null && c.CountsJudge) && !JudgeEstimate.Priced(_Evaluator.Judge!)) _Result.Warnings.Add(ReportMessages.JudgeUnpriced(_Evaluator.Judge!.Info.Model).Text);
+                if (caps.Any(c => c.Limits.MaxCostUsd != null) && _Request.Pricing == null) _Result.Warnings.Add("limits.maxCostUsd has no effect without prices");
                 if (_Request.Sampling.Seed != null && !_Subject.Capabilities.SamplingSeed) _Result.Warnings.Add(ReportMessages.SeedUnsupported(_Subject.Info.Model, false).Text);
-                _MaxRequests = step.Limits?.MaxRequests ?? Int64.MaxValue;
                 _Result.PlannedTrials = units.Sum(u => u.Results.Length);
                 Restore(units);
 
@@ -139,9 +143,11 @@ namespace Waffle.Packs
             {
                 PackRunUnit? unit = units.Find(u => u.Pack.Id == done.Pack && u.Task.Id == done.Task);
                 if (unit == null || done.Trial >= unit.Results.Length || unit.Results[done.Trial] != null) continue;
-                unit.Results[done.Trial] = done;
-                _Requests += done.Attempts;
-                _Budget.Add(done.InputTokens, done.OutputTokens);
+                // An answer without a verdict was paid for, and the trial runs again.
+                if (done.BudgetReached) _Unjudged.Add(done);
+                else unit.Results[done.Trial] = done;
+                _Budget.Restore(done.InputTokens, done.OutputTokens, done.Attempts);
+                _Budget.AddJudge(done.JudgeRequests, done.JudgeInputTokens ?? 0, done.JudgeOutputTokens ?? 0, done.JudgeCostUsd);
             }
         }
 
@@ -219,8 +225,15 @@ namespace Waffle.Packs
         private void StopAtBudget()
         {
             string? refusal = _Budget.Refusal;
-            foreach (KeyValuePair<string, string> reached in _Budget.Reached())
-                Stop("the token or cost limit was reached" + (refusal == null ? "" : ": " + refusal), reached.Key, _Budget.Details(reached.Value));
+            BudgetCap? cap = _Budget.TrippedCap;
+            string judge = cap == null || !_Budget.HasJudge ? "" : cap.CountsJudge ? ", the judge included" : ", the judge not included";
+            string first = "limits." + _Budget.TrippedLimit;
+            foreach (KeyValuePair<string, string> reached in _Budget.Reached().OrderBy(r => r.Key == first ? 0 : 1))
+            {
+                string reason = reached.Key == "limits.maxRequests" ? "the limit of " + cap!.Limits.MaxRequests + " requests was reached"
+                    : "the token or cost limit was reached" + (refusal == null ? "" : ": " + refusal);
+                Stop(reason + judge, reached.Key, _Budget.Details(reached.Value));
+            }
         }
 
         private void Stop(string reason, string limit, Dictionary<string, string>? details = null)
@@ -434,19 +447,17 @@ namespace Waffle.Packs
                 StopAtBudget();
                 return null;
             }
-            bool stopped;
-            lock (_Lock)
-            {
-                stopped = _Stopped != null;
-                if (!stopped && _Requests < _MaxRequests)
-                {
-                    _Requests++;
-                    return room;
-                }
-            }
-            room.Dispose();
-            if (!stopped) Stop("the limit of " + _MaxRequests + " requests was reached", "limits.maxRequests");
+            if (!IsStopped()) return room;
+            _Budget.Unsent(room);
             return null;
+        }
+
+        // Requests of the judge take a place like those of the tested model, and before room in the limits. The other way round, the
+        // two could wait for each other for ever.
+        private RequestPolicy JudgePolicy(IJudge judge)
+        {
+            ConcurrencyRequest place = new ConcurrencyRequest { Host = ConcurrencyRequest.HostOf(judge.Info.Endpoint, judge.Info.Provider ?? judge.Info.Model), Purpose = RequestPurposeEnum.Judge, RunId = _Request.RunId, Labels = _Request.Labels };
+            return new RequestPolicy { Pacer = new RequestPacer(new List<RateLimiter>(), _Gate ?? _Request.Limiter, place) };
         }
 
         private static TimeSpan RetryWait(PackRunUnit unit, SubjectException ex, int attempt)
@@ -573,7 +584,7 @@ namespace Waffle.Packs
             {
                 try
                 {
-                    ret = await _Evaluator.GradeAsync(unit.Pack, unit.Task.Id, workspace, episode.FinalMessage, false, context, run).ConfigureAwait(false);
+                    ret = await _Evaluator.GradeAsync(unit.Pack, unit.Task.Id, workspace, episode.FinalMessage, false, context, _Judging, run).ConfigureAwait(false);
                     PackRecorder.Graded(check, ret, episode.FinalMessage);
                 }
                 catch (Exception ex)
@@ -615,13 +626,13 @@ namespace Waffle.Packs
         private void Collect(List<PackRunUnit> units)
         {
             _Result.StopReason = _Stopped;
-            _Result.Complete = units.All(u => u.Results.All(r => r != null));
-            _Result.Requests = (int)Math.Min(_Requests, Int32.MaxValue);
+            _Result.Complete = units.All(u => u.Results.All(r => r != null && !r.BudgetReached));
+            _Result.Requests = (int)Math.Min(_Budget.Requests, Int32.MaxValue);
             _Result.InputTokens = _Budget.InputTokens;
             _Result.OutputTokens = _Budget.OutputTokens;
             _Result.CostUsd = _Budget.CostUsd;
             JudgeMeter judged = new JudgeMeter();
-            foreach (TaskResult done in units.SelectMany(u => u.Results).Where(r => r != null).Select(r => r!))
+            foreach (TaskResult done in units.SelectMany(u => u.Results).Where(r => r != null).Select(r => r!).Concat(_Unjudged))
             {
                 judged.Add(done);
                 _Result.TokensEstimated |= done.TokensEstimated;

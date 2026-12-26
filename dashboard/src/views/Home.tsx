@@ -64,7 +64,7 @@ export default function Home() {
       <div className="tiles">
         <Tile label={t('home.active')} value={active.data ? formatNumber(active.data.total) : '-'} to="/runs?state=running" />
         <Tile label={t('home.runs', { count: DAYS })} value={formatCompact(sum((g) => g.runs))} to="/runs" />
-        <Tile label={t('home.tokens', { count: DAYS })} value={formatCompact(sum((g) => g.inputTokens + g.outputTokens))} note={sumNote(measured, judged, formatCompact) || undefined} to="/analytics/usage" />
+        <Tile label={t('home.tokens', { count: DAYS })} value={formatCompact(sum((g) => g.inputTokens + g.outputTokens))} note={sumNote(measured, judged, formatCompact, judged > 0 ? (sum((g) => g.inputTokens + g.outputTokens) ?? 0) - judged : null) || undefined} to="/analytics/usage" />
         <CostTile label={t('home.cost', { count: DAYS })} groups={usage.data?.objects ?? null} to="/analytics/usage" />
         <Tile label={t('home.problems', { count: DAYS })} value={formatNumber(badTotal)} to="/runs?state=failed" />
       </div>

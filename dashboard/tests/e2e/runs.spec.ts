@@ -122,6 +122,27 @@ test('steps appear while a run goes on, and its progress and end are announced a
   expect(await page.evaluate(() => (window as unknown as { spoken: string[] }).spoken)).toEqual(['Evaluate: 25% done.', 'Evaluate: 75% done.', 'New step: Task packs.', 'Small local model, tonight ended: Completed. Overall score 75%.']);
 });
 
+test('limits count the judge unless told not to, and the plan shows both estimates', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await go(page, '/runs/new');
+  await chooseTenant(page);
+  await choose(page, 'subjectId', /small/i);
+  await choose(page, 'judgeId', /main judge/i);
+  await expect(page.getByText('Count the judge')).toBeVisible();
+  await field(page, 'limits.maxRequests').fill('100000');
+  await field(page, 'limits.includeJudge').selectOption({ index: 2 });
+  const asked = page.waitForRequest((r) => r.url().endsWith('/runs/plan'));
+  await review(page);
+  const { settings } = (await asked).postDataJSON() as { settings: { limits: object } };
+  expect(settings.limits).toEqual({ maxRequests: 100000, includeJudge: false });
+  await expect(page.locator('.tile', { hasText: 'Requests' }).first()).toContainText('with the judge');
+  await expect(page.locator('.tile', { hasText: 'Tokens' }).first()).toContainText('with the judge');
+  await expect(page.locator('table.data tr', { hasText: 'Count the judge' }).first()).toContainText('Set for this run');
+  expect(await accessibility(page)).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
 test('a copy of a run opens with everything it was started with', async ({ page }) => {
   await signIn(page);
   await go(page, '/runs/run_1008');

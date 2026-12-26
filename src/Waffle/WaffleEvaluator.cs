@@ -168,11 +168,12 @@ namespace Waffle
             Dictionary<string, string?> notApplicable = new Dictionary<string, string?>(StringComparer.Ordinal);
             foreach (CaseInstance c in cases) notApplicable[c.CaseId] = config.Applicability(c, subject.Capabilities);
 
-            RunBudget budget = new RunBudget(config.Caps(), request.Pricing, request.TokenBudget, new TokenBudgetRequest { RunId = runId, Labels = new Dictionary<string, string>(request.Labels, StringComparer.Ordinal) });
+            RunBudget budget = new RunBudget(config.Caps(), request.Pricing, request.TokenBudget, new TokenBudgetRequest { RunId = runId, Labels = new Dictionary<string, string>(request.Labels, StringComparer.Ordinal) }) { HasJudge = config.JudgeConfigured };
             RequestGateway gateway = new RequestGateway(subject, new RateLimiter(null), budget, config.Behavior.MaxRetries ?? 4, config.Behavior.RetryBaseDelayMs ?? 1000);
             MessageLog warnings = new MessageLog();
             warnings.Take(config.Warnings);
             warnings.Take(generation.Warnings);
+            foreach (ReportMessage unpriced in config.UnpricedJudges(cases.Where(c => notApplicable[c.CaseId] == null))) MessageLog.Add(warnings, unpriced);
             RunState state = new RunState(cases, notApplicable, c => config.For(c.TemplateId).Trials) { Judge = history?.Judge ?? new JudgeMeter() };
             JournalRecorder recorder = new JournalRecorder(journal, request.SecretValues, w => { lock (warnings) MessageLog.Add(warnings, w); });
             // Judge requests from before an interruption, on top of what the judge objects counted.
@@ -343,7 +344,11 @@ namespace Waffle
                 plan.EstimatedOutputTokens += output * trials;
             }
             plan.EstimatedCostUsd = RunBudget.Cost(plan.EstimatedInputTokens, plan.EstimatedOutputTokens, request.Pricing.InputPerMillionTokens, request.Pricing.OutputPerMillionTokens);
-            foreach (ReportMessage tight in BudgetOutlook.Warnings(config.Caps(), plan.EstimatedRequests, Guard.Add(plan.EstimatedInputTokens, plan.EstimatedOutputTokens), plan.EstimatedCostUsd)) MessageLog.Add(warnings, tight);
+            JudgeEstimate judged = new JudgeEstimate();
+            foreach (PlannedCase planned in plan.Cases.Where(p => p.Applicable)) judged.Add(planned.Case, config.For(planned.Case.TemplateId));
+            judged.WriteTo(plan);
+            foreach (ReportMessage unpriced in config.UnpricedJudges(plan.Cases.Where(p => p.Applicable).Select(p => p.Case))) MessageLog.Add(warnings, unpriced);
+            foreach (ReportMessage tight in BudgetOutlook.Warnings(config.Caps(), plan)) MessageLog.Add(warnings, tight);
             plan.Warnings.AddRange(warnings);
             plan.Messages = MessageLog.For(plan.Warnings, warnings.Messages);
             return plan;
@@ -1047,6 +1052,7 @@ namespace Waffle
                             };
                             panel.Origin = settings.Context;
                             panel.Meter = context.Telemetry.Votes;
+                            if (context.Gateway.Budget.CountsJudge) panel.Allowances = () => new JudgeAllowance(context.Gateway.Budget, () => context.Gateway.OnBudgetExceeded?.Invoke());
                             result.Checks = await TrialGrader.GradeWithPanelAsync(testCase, outcome.Transcript, Graders, Checkers, context.Phrases, panel, context.Warnings, token).ConfigureAwait(false);
                         }
                         finally
@@ -1063,6 +1069,7 @@ namespace Waffle
             }
             catch (OperationCanceledException)
             {
+                // Also a JudgeLimitException: an answer without a verdict is no result, and the trial runs again on resume.
                 result.Status = TrialStatusEnum.NotRun;
             }
             finally
@@ -1200,7 +1207,8 @@ namespace Waffle
             if (history.TokensEstimated) gateway.NoteEstimated();
             gateway.NoteAnswers(history.Answers, history.EmptyAnswers);
             gateway.Budget.AddRetries(history.Finished.Values.Sum(e => (long)e.Result!.Retries) + history.RepeatedRetries);
-            if (gateway.Budget.Restore(history.InputTokens, history.OutputTokens, history.Requests)) gateway.OnBudgetExceeded?.Invoke();
+            bool spent = gateway.Budget.AddJudge(Math.Max(history.JudgeRequests, state.Judge.Requests), state.Judge.InputTokens ?? 0, state.Judge.OutputTokens ?? 0, state.Judge.KnownCostUsd);
+            if (gateway.Budget.Restore(history.InputTokens, history.OutputTokens, history.Requests) || spent) gateway.OnBudgetExceeded?.Invoke();
         }
 
         // Only for a run that IncompleteReason found incomplete: none of the reasons it checks first applies.

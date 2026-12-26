@@ -79,6 +79,10 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<Run>("earlier_input_tokens", x => x.EarlierInputTokens, (x, r, i) => x.EarlierInputTokens = r.Long(i)),
             new Column<Run>("earlier_output_tokens", x => x.EarlierOutputTokens, (x, r, i) => x.EarlierOutputTokens = r.Long(i)),
             new Column<Run>("earlier_cost_usd", x => x.EarlierCostUsd, (x, r, i) => x.EarlierCostUsd = r.MoneyOrNull(i)),
+            new Column<Run>("earlier_judge_requests", x => x.EarlierJudgeRequests, (x, r, i) => x.EarlierJudgeRequests = r.Long(i)),
+            new Column<Run>("earlier_judge_input_tokens", x => x.EarlierJudgeInputTokens, (x, r, i) => x.EarlierJudgeInputTokens = r.Long(i)),
+            new Column<Run>("earlier_judge_output_tokens", x => x.EarlierJudgeOutputTokens, (x, r, i) => x.EarlierJudgeOutputTokens = r.Long(i)),
+            new Column<Run>("earlier_cost_without_judge_usd", x => x.EarlierCostWithoutJudgeUsd, (x, r, i) => x.EarlierCostWithoutJudgeUsd = r.MoneyOrNull(i)),
             // Written for sorting. The record computes them from its parts.
             new Column<Run>("total_tokens", x => x.TotalTokens, (x, r, i) => { }),
             new Column<Run>("total_cost_usd", x => x.TotalCostUsd, (x, r, i) => { }),

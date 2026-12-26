@@ -74,6 +74,13 @@ namespace Waffle.Judging
         public RequestContext? Origin { get; set; }
 
         /// <summary>
+        /// Gives room in the limits of the run, or null (the default) when they do not count the judge. A judge asks it before each
+        /// request. The requests of a judge that does not ask are counted afterwards, from AttemptEnded, so such a judge can pass a
+        /// limit with the requests in flight.
+        /// </summary>
+        public JudgeAllowance? Allowance { get; set; }
+
+        /// <summary>
         /// Called with the measurement of each attempt, or null.
         /// </summary>
         public Action<AttemptMeasurement>? AttemptEnded { get; set; }

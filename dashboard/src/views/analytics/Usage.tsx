@@ -29,7 +29,7 @@ export default function Usage() {
   const costNote = useCostNote();
   const tokens = useTokenColumns(data?.model ?? []);
   const sumNote = useSumNote();
-  const of = (measured: (g: UsageGroup) => number, judged: (g: UsageGroup) => number) => sumNote(sum(measured), sum(judged), formatCompact) || undefined;
+  const of = (all: (g: UsageGroup) => number, measured: (g: UsageGroup) => number, judged: (g: UsageGroup) => number) => sumNote(sum(measured), sum(judged), formatCompact, sum(judged) ? sum((g) => all(g) - judged(g)) : null) || undefined;
   // The cost of a day in its parts. Without prices there is none to divide.
   const costNames = ([['measurementCostUsd', t('newRun.measurements'), 'var(--series-3)'], ['judgeCostUsd', t('purpose.judge'), 'var(--series-4)']] as const).filter(([part]) => (partCost(data?.model ?? [], part) ?? 0) > 0);
   const costs = (groups: readonly UsageGroup[]) => { const all = totalCost(groups).value; const parts = costNames.map(([part]) => partCost(groups, part)); return [all === null ? null : Math.max(0, all - parts.reduce<number>((n, x) => n + (x ?? 0), 0)), ...parts]; };
@@ -46,9 +46,9 @@ export default function Usage() {
         <>
           <div className="tiles">
             <Tile label={t('nav.runs')} value={formatNumber(sum((g) => g.runs))} to="/runs" />
-            <Tile label={label('field', 'requests')} value={formatCompact(sum((g) => g.requests))} note={of((g) => g.measurementRequests, (g) => g.judgeRequests)} />
-            <Tile label={label('field', 'inputTokens')} value={formatCompact(sum((g) => g.inputTokens))} note={of((g) => g.measurementInputTokens, (g) => g.judgeInputTokens)} />
-            <Tile label={label('field', 'outputTokens')} value={formatCompact(sum((g) => g.outputTokens))} note={of((g) => g.measurementOutputTokens, (g) => g.judgeOutputTokens)} />
+            <Tile label={label('field', 'requests')} value={formatCompact(sum((g) => g.requests))} note={of((g) => g.requests, (g) => g.measurementRequests, (g) => g.judgeRequests)} />
+            <Tile label={label('field', 'inputTokens')} value={formatCompact(sum((g) => g.inputTokens))} note={of((g) => g.inputTokens, (g) => g.measurementInputTokens, (g) => g.judgeInputTokens)} />
+            <Tile label={label('field', 'outputTokens')} value={formatCompact(sum((g) => g.outputTokens))} note={of((g) => g.outputTokens, (g) => g.measurementOutputTokens, (g) => g.judgeOutputTokens)} />
             <CostTile label={label('field', 'estimatedCostUsd')} groups={data.model} />
           </div>
           <ColumnChart title={t('usage.tokens')} xName={t('chart.day')} format={(v) => formatCompact(v)} parts={tokens.parts} data={column(tokens.values)} />

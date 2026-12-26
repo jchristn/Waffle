@@ -339,6 +339,7 @@
     "outputTokensEstimated",
     "inputSizeDiffers",
     "samplingSeedUnsupported",
+    "judgeUnpriced",
     "compareUnmatched",
     "compareSeeds",
     "compareTooFewCases",
@@ -1977,6 +1978,42 @@
      "text": "Estimated cost of those parts in US dollars, or null when it is not known."
     },
     {
+     "name": "earlierJudgeRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of `earlierRequests` that went to the judge."
+    },
+    {
+     "name": "earlierJudgeInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of `earlierInputTokens` that the judge used."
+    },
+    {
+     "name": "earlierJudgeOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of `earlierOutputTokens` that the judge used."
+    },
+    {
+     "name": "earlierCostWithoutJudgeUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of those parts without the judge in US dollars, or null when it is not known."
+    },
+    {
+     "name": "totalRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "All requests of the run, those to the judge included."
+    },
+    {
+     "name": "totalRequestsWithoutJudge",
+     "type": "integer",
+     "nullable": false,
+     "text": "All requests of the run except those to the judge."
+    },
+    {
      "name": "totalTokens",
      "type": "integer",
      "nullable": false,
@@ -1987,6 +2024,18 @@
      "type": "number",
      "nullable": true,
      "text": "Estimated cost of all these parts in US dollars, or null when a part that used something has no known cost, for example a judge without prices."
+    },
+    {
+     "name": "totalTokensWithoutJudge",
+     "type": "integer",
+     "nullable": false,
+     "text": "`totalTokens` without the tokens of the judge."
+    },
+    {
+     "name": "totalCostWithoutJudgeUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "`totalCostUsd` without the cost of the judge. A judge without prices does not make it null."
     },
     {
      "name": "maxTokens",
@@ -6898,6 +6947,30 @@
      "text": "Estimated cost, when the subject has prices."
     },
     {
+     "name": "estimatedJudgeRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Estimated requests to the judge, without repeated ones. The counts above leave the judge out."
+    },
+    {
+     "name": "estimatedJudgeInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Estimated input tokens of the judge."
+    },
+    {
+     "name": "estimatedJudgeOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Estimated output tokens of the judge."
+    },
+    {
+     "name": "estimatedJudgeCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of the judge at its own prices, or null when it has none or nothing is judged."
+    },
+    {
      "name": "warnings",
      "type": "string[]",
      "nullable": false,
@@ -7478,6 +7551,42 @@
      "text": "Estimated cost of those parts in US dollars, or null when it is not known."
     },
     {
+     "name": "earlierJudgeRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of `earlierRequests` that went to the judge."
+    },
+    {
+     "name": "earlierJudgeInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of `earlierInputTokens` that the judge used."
+    },
+    {
+     "name": "earlierJudgeOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of `earlierOutputTokens` that the judge used."
+    },
+    {
+     "name": "earlierCostWithoutJudgeUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of those parts without the judge in US dollars, or null when it is not known."
+    },
+    {
+     "name": "totalRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "All requests of the run, those to the judge included."
+    },
+    {
+     "name": "totalRequestsWithoutJudge",
+     "type": "integer",
+     "nullable": false,
+     "text": "All requests of the run except those to the judge."
+    },
+    {
      "name": "totalTokens",
      "type": "integer",
      "nullable": false,
@@ -7488,6 +7597,18 @@
      "type": "number",
      "nullable": true,
      "text": "Estimated cost of all of it in US dollars, as in `Run`."
+    },
+    {
+     "name": "totalTokensWithoutJudge",
+     "type": "integer",
+     "nullable": false,
+     "text": "All tokens of the run without those of the judge, as in `Run`."
+    },
+    {
+     "name": "totalCostWithoutJudgeUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of the run without the judge in US dollars, as in `Run`."
     },
     {
      "name": "byDimension",
@@ -7603,6 +7724,12 @@
      "text": "The known part of the cost that belongs to a judge, or null when none is known."
     },
     {
+     "name": "costWithoutJudgeUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "The known cost of the same parts without the judge in US dollars. A judge without prices does not make it null."
+    },
+    {
      "name": "pricedRuns",
      "type": "integer",
      "nullable": false,
@@ -7613,6 +7740,12 @@
      "type": "integer",
      "nullable": false,
      "text": "Runs that used tokens without a known cost, because their subject or judge has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template."
+    },
+    {
+     "name": "unpricedRunsWithoutJudge",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of `unpricedRuns` in which something other than the judge has no known cost. `costWithoutJudgeUsd` leaves those tokens out."
     }
    ]
   },

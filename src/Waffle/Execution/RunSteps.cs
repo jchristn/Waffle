@@ -147,6 +147,8 @@ namespace Waffle.Execution
             }
             r.Settings = TelemetrySetup.ExplicitCopy(r.Settings, null, null);
             r.Settings.Limits = left.Limits;
+            // Nothing is judged in this step.
+            if (r.Settings.Limits != null) r.Settings.Limits.IncludeJudge = null;
             PerformanceResult result = await new PerformanceEvaluator().RunAsync(r, null, token).ConfigureAwait(false);
             report.Performance = result;
             await _Journal.PerformanceAsync(result).ConfigureAwait(false);
@@ -158,7 +160,9 @@ namespace Waffle.Execution
         {
             RunLimits given = _Request.ExplicitSettings(RunStepEnum.Behavior).Limits ?? new RunLimits();
             RunLimits? profile = _Request.Profile?.Defaults.Limits;
-            StepBudget ret = new StepBudget(new RunLimits { MaxTokens = given.MaxTokens ?? profile?.MaxTokens, MaxCostUsd = given.MaxCostUsd ?? profile?.MaxCostUsd, MaxRequests = given.MaxRequests ?? profile?.MaxRequests });
+            StepBudget ret = new StepBudget(new RunLimits { MaxTokens = given.MaxTokens ?? profile?.MaxTokens, MaxCostUsd = given.MaxCostUsd ?? profile?.MaxCostUsd, MaxRequests = given.MaxRequests ?? profile?.MaxRequests, IncludeJudge = given.IncludeJudge ?? profile?.IncludeJudge });
+            UsageSummary used = report.Usage;
+            if (ret.CountsJudge) ret.Without(Guard.Add(used.JudgeInputTokens ?? 0, used.JudgeOutputTokens ?? 0), used.JudgeCostUsd, used.JudgeRequests);
             return ret.Without(report.Usage.InputTokens + report.Usage.OutputTokens, report.Usage.EstimatedCostUsd, report.Usage.Requests).Without(measured.InputTokens + measured.OutputTokens, measured.CostUsd, measured.Requests);
         }
 
@@ -167,23 +171,24 @@ namespace Waffle.Execution
             PackStepRequest step = _Request.Packs!;
             IEpisodeSubject? subject = step.Subject ?? _Request.Subject as IEpisodeSubject;
             if (subject == null) throw new WaffleConfigurationException("the subject of the run cannot do pack tasks; give PackStepRequest.Subject.");
-            RunLimits? limits = step.Limits;
+            RunLimits? rest = null;
             if (_Request.LimitsCoverSteps)
             {
-                StepBudget left = new StepBudget(step.Limits ?? RunProfileResolver.Resolve(_Request.Profile, null, RunStepEnum.Packs, null).Values.Limits).AtMost(LeftOfRun(report, Measured(report)));
+                StepBudget left = LeftOfRun(report, Measured(report));
                 if (left.Spent)
                 {
                     Warn(report, ReportMessages.StepSkipped("packs", ReportMessageCodes.BudgetReached));
                     return;
                 }
-                limits = left.Limits;
+                rest = left.Limits;
             }
             PackEvaluationRequest r = new PackEvaluationRequest
             {
                 Packs = step.Packs,
                 Tasks = step.Tasks,
                 Profile = _Request.Profile,
-                Settings = limits == null ? null : new RunSettings { Limits = limits },
+                Settings = step.Limits == null ? null : new RunSettings { Limits = step.Limits },
+                RunLimits = rest,
                 Workspaces = step.Workspaces,
                 Sampling = _Request.Sampling,
                 Pricing = _Request.Pricing.InputPerMillionTokens == null && _Request.Pricing.OutputPerMillionTokens == null ? null : _Request.Pricing,

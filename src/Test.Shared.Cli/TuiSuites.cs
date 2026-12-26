@@ -62,6 +62,7 @@ namespace Test.Shared
                         EvalCase("QuitConfirmed", "Ctrl+C and Ctrl+Q ask, then wait for the partial reports", QuitTests.Confirmed),
                         EvalCase("QuitTwice", "A second Ctrl+C ends at once and the run can be resumed", QuitTests.Twice),
                         EvalCase("QuitSignal", "A signal or a closed terminal still writes partial reports", QuitTests.Signal),
+                        EvalCase("JudgeLimits", "The wizard takes the prices of the judge and whether limits count it, and the report has both totals", QuitTests.JudgeLimits),
                         EvalCase("Prices", "The wizard takes prices and refuses a cost cap without one", QuitTests.Prices),
                         EvalCase("Unreadable", "Files that are no report are counted", QuitTests.Unreadable),
                         EvalCase("JournalInUse", "A journal that another process has open is refused before a request", QuitTests.JournalInUse),

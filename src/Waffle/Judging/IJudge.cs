@@ -21,7 +21,16 @@ namespace Waffle.Judging
         long Requests { get; }
 
         /// <summary>
-        /// Grade one criterion.
+        /// Prices of the judge, or null when they are not known, which is the default. Limits that count the judge use them, and
+        /// without them a cost limit cannot count its part.
+        /// </summary>
+        PricingSettings? Pricing
+        {
+            get { return null; }
+        }
+
+        /// <summary>
+        /// Grade one criterion. An implementation that sends requests asks JudgeRequest.Allowance for room before each of them.
         /// </summary>
         /// <param name="request">Request. Not null.</param>
         /// <param name="token">Cancellation token.</param>

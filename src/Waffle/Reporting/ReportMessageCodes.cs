@@ -23,7 +23,7 @@ namespace Waffle.Reporting
         public const string StepTimeLimit = "stepTimeLimit";
 
         /// <summary>
-        /// Incomplete: a limit on tokens, cost or requests was reached. Parameters `tokens`, `maxTokens`, `costUsd`, `maxCostUsd`, `requests` and `maxRequests`, each only when it applies, and `scope` (`run` or `behavior`) for a limit of the profile.
+        /// Incomplete: a limit on tokens, cost or requests was reached. Parameters `tokens`, `maxTokens`, `costUsd`, `maxCostUsd`, `requests` and `maxRequests`, each only when it applies, `scope` (`run` or `behavior`) for a limit of the profile, and `judge` (`included` or `excluded`) when the run has a judge.
         /// </summary>
         public const string BudgetReached = "budgetReached";
 
@@ -315,6 +315,11 @@ namespace Waffle.Reporting
         public const string SamplingSeedUnsupported = "samplingSeedUnsupported";
 
         /// <summary>
+        /// Warning: a cost limit counts the judge, and the judge has no prices, so its cost is not counted. Parameter `model`.
+        /// </summary>
+        public const string JudgeUnpriced = "judgeUnpriced";
+
+        /// <summary>
         /// Warning: most answers of the subject were empty. Parameters `empty` and `answers`.
         /// </summary>
         public const string EmptyAnswers = "emptyAnswers";
@@ -368,7 +373,7 @@ namespace Waffle.Reporting
             MeasurementCanceled, MeasurementTimeLimit, MeasurementNotAlone, MeasurementShared, MeasurementNothingSucceeded, EndpointNotReached, WorkloadAboveMaxContext, WorkloadAboveEndpointContext, WorkloadAboveConcurrency,
             WorkloadFailuresInARow, WorkloadIterationsMissing, WorkloadNoSuccess, WorkloadsAllSkipped,
             TimeoutsNoSuccess, TimeoutsMaybeShort, ContextNotSupported, ContextNotReported, ContextNotReached, ContextNoAnswer, ContextReportedSmaller,
-            FirstOutputStreamingOff, FirstOutputNotStreamed, FirstOutputNotMeasured, OutputTokensEstimated, InputSizeDiffers, SamplingSeedUnsupported,
+            FirstOutputStreamingOff, FirstOutputNotStreamed, FirstOutputNotMeasured, OutputTokensEstimated, InputSizeDiffers, SamplingSeedUnsupported, JudgeUnpriced,
             CompareUnmatched, CompareSeeds, CompareTooFewCases, CompareSettings, CompareSuiteVersion, CompareSuiteContent
         };
     }

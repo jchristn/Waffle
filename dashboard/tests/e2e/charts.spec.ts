@@ -71,7 +71,7 @@ test.describe('cost totals', () => {
   const answer = async (page: Page, change: (g: Group, index: number) => Partial<Group>) => page.route('**/api/v1/analytics/usage?*', async (route) => {
     const real = await route.fetch();
     const body = (await real.json()) as { objects: Group[] };
-    await route.fulfill({ response: real, json: { ...body, objects: body.objects.map((g, i) => ({ ...g, measurementCostUsd: null, judgeCostUsd: null, ...change(g, i) })) } });
+    await route.fulfill({ response: real, json: { ...body, objects: body.objects.map((g, i) => ({ ...g, measurementCostUsd: null, judgeCostUsd: null, judgeRequests: 0, costWithoutJudgeUsd: null, ...change(g, i) })) } });
   });
   const tile = (page: Page) => page.locator('.tile', { hasText: /cost/i });
 

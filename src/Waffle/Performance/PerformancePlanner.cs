@@ -34,7 +34,7 @@ namespace Waffle.Performance
                 w.Skip(PerformanceMessages.AboveConcurrency(w.Concurrency, request.MaxConcurrency!.Value));
             if (plan.Probes.Count < 1) throw new WaffleConfigurationException("Every selected performance probe is disabled.");
             plan.EstimatedCostUsd = RunBudget.Cost(plan.EstimatedInputTokens, plan.EstimatedOutputTokens, request.Pricing.InputPerMillionTokens, request.Pricing.OutputPerMillionTokens);
-            plan.Warnings = BudgetOutlook.Warnings(new List<BudgetCap> { new BudgetCap("", plan.StepSettings.Values.Limits ?? new RunLimits()) }, plan.Requests, Guard.Add(plan.EstimatedInputTokens, plan.EstimatedOutputTokens), plan.EstimatedCostUsd);
+            plan.Warnings = BudgetOutlook.Warnings(new List<BudgetCap> { new BudgetCap("", plan.StepSettings.Values.Limits ?? new RunLimits()) }, new EvaluationPlan { EstimatedRequests = plan.Requests, EstimatedInputTokens = plan.EstimatedInputTokens, EstimatedOutputTokens = plan.EstimatedOutputTokens, EstimatedCostUsd = plan.EstimatedCostUsd });
             return plan;
         }
 

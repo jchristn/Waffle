@@ -34,6 +34,7 @@ namespace Test.Shared.Runner
             {
                 Case("Cases", "Cancelled twice with a restart in between, a run does each trial once and counts every request", CasesAsync),
                 new TestCaseDescriptor(_Suite, "Packs", "Task packs continue in the same way, and a cancelled part delivers what it has", PacksAsync, null, PackBuilder.NeedsShell),
+                Case("JudgeLimits", "The limits of an offer count the judge, also over several leases, unless they are told not to", JudgeLimitsAsync),
                 Case("Lost", "Without the journals the run starts over, and the server knows it before", LostAsync),
                 Case("Discard", "Journals of a run that the server does not want any more are deleted", DiscardAsync),
                 Case("Replaced", "A lease that was replaced while it ran leaves its trials to the next one", ReplacedAsync),
@@ -131,6 +132,45 @@ namespace Test.Shared.Runner
                 CoreAssert.Equal(records.Count, records.Distinct().Count(), "each record once in a lease");
                 await RunnerFixture.UntilAsync(() => f.Server.Messages.OfType<RunnerHeartbeat>().Last().KeptRuns.Count == 0, "a complete run is not kept").ConfigureAwait(false);
                 CoreAssert.Equal(0, Directory.GetDirectories(Path.Combine(f.Folder, "kept")).Length, "folders");
+                f.NoViolations();
+            }
+        }
+
+        private static async Task JudgeLimitsAsync(CancellationToken ct)
+        {
+            using (StubModelServer model = Model())
+            using (RunnerFixture f = new RunnerFixture { Executor = null })
+            {
+                await f.StartAsync().ConfigureAwait(false);
+
+                async Task<EvaluationReport> RunAsync(string id, long epoch, long? limit, bool? include)
+                {
+                    RunnerRunOffer o = Offer(id, epoch, model);
+                    o.Settings.Dimensions = new List<string> { "writing.clarity" };
+                    o.Settings.MaxRequests = limit;
+                    o.Settings.LimitsIncludeJudge = include;
+                    await f.SendAsync(o).ConfigureAwait(false);
+                    await f.EndAsync(id, epoch).ConfigureAwait(false);
+                    return Report(f, id, epoch);
+                }
+
+                UsageSummary whole = (await RunAsync("whole", 1, null, null).ConfigureAwait(false)).Usage;
+                CoreAssert.True(whole.JudgeRequests > 1, "judged");
+                foreach (bool? include in new bool?[] { null, true })
+                {
+                    EvaluationReport cut = await RunAsync("cut" + include, 1, whole.RequestsWithJudge - 1, include).ConfigureAwait(false);
+                    CoreAssert.True(!cut.Complete && cut.Usage.RequestsWithJudge < whole.RequestsWithJudge && cut.IncompleteReason!.Contains("the judge included", StringComparison.Ordinal), "one too few: " + cut.IncompleteReason);
+                }
+                EvaluationReport alone = await RunAsync("alone", 1, whole.Requests, false).ConfigureAwait(false);
+                CoreAssert.True(alone.Complete && alone.Usage.JudgeRequests == whole.JudgeRequests, "only the model counts: " + alone.IncompleteReason);
+
+                // A later lease of the same run goes on with a higher limit, and counts what the judge used in the first one.
+                EvaluationReport part = await RunAsync("again", 1, 3, null).ConfigureAwait(false);
+                CoreAssert.True(!part.Complete && part.Usage.RequestsWithJudge <= 3 && part.Usage.JudgeRequests > 0, "first lease: " + part.Usage.RequestsWithJudge);
+                EvaluationReport more = await RunAsync("again", 2, 4, null).ConfigureAwait(false);
+                CoreAssert.True(!more.Complete && more.Usage.RequestsWithJudge <= 4 && more.Usage.RequestsWithJudge > part.Usage.RequestsWithJudge, "second lease: " + more.Usage.RequestsWithJudge + " after " + part.Usage.RequestsWithJudge);
+                EvaluationReport end = await RunAsync("again", 3, null, null).ConfigureAwait(false);
+                CoreAssert.True(end.Complete && end.Overall.Score == (await RunAsync("same", 1, null, null).ConfigureAwait(false)).Overall.Score, "the end: " + end.IncompleteReason);
                 f.NoViolations();
             }
         }

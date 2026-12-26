@@ -28,8 +28,16 @@ namespace Waffle.Server.Core.Responses
         private long _EarlierInputTokens = 0;
         private long _EarlierOutputTokens = 0;
         private decimal? _EarlierCostUsd = null;
+        private long _EarlierJudgeRequests = 0;
+        private long _EarlierJudgeInputTokens = 0;
+        private long _EarlierJudgeOutputTokens = 0;
+        private decimal? _EarlierCostWithoutJudgeUsd = null;
         private long _TotalTokens = 0;
         private decimal? _TotalCostUsd = null;
+        private long _TotalRequests = 0;
+        private long _TotalRequestsWithoutJudge = 0;
+        private long _TotalTokensWithoutJudge = 0;
+        private decimal? _TotalCostWithoutJudgeUsd = null;
         private List<UsageGroup> _ByDimension = new List<UsageGroup>();
         private List<UsageGroup> _ByTemplate = new List<UsageGroup>();
         private List<UsageGroup> _ByPurpose = new List<UsageGroup>();
@@ -229,6 +237,42 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
+        /// Those of <see cref="EarlierRequests"/> that went to the judge. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierJudgeRequests
+        {
+            get { return _EarlierJudgeRequests; }
+            set { _EarlierJudgeRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Those of <see cref="EarlierInputTokens"/> that the judge used. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierJudgeInputTokens
+        {
+            get { return _EarlierJudgeInputTokens; }
+            set { _EarlierJudgeInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Those of <see cref="EarlierOutputTokens"/> that the judge used. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierJudgeOutputTokens
+        {
+            get { return _EarlierJudgeOutputTokens; }
+            set { _EarlierJudgeOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of parts of the run that were given up in US dollars, without the judge, or null when it is not known. Minimum 0. Default null.
+        /// </summary>
+        public decimal? EarlierCostWithoutJudgeUsd
+        {
+            get { return _EarlierCostWithoutJudgeUsd; }
+            set { _EarlierCostWithoutJudgeUsd = Require.Money(value); }
+        }
+
+        /// <summary>
         /// All tokens of the run, as its record has them. Minimum 0. Default 0.
         /// </summary>
         public long TotalTokens
@@ -244,6 +288,42 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _TotalCostUsd; }
             set { _TotalCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// All requests of the run: those of the cases, the performance step, the task packs, the judge and of parts that were given up. Minimum 0. Default 0.
+        /// </summary>
+        public long TotalRequests
+        {
+            get { return _TotalRequests; }
+            set { _TotalRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// <see cref="TotalRequests"/> without those to the judge. Minimum 0. Default 0.
+        /// </summary>
+        public long TotalRequestsWithoutJudge
+        {
+            get { return _TotalRequestsWithoutJudge; }
+            set { _TotalRequestsWithoutJudge = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// <see cref="TotalTokens"/> without those of the judge. Minimum 0. Default 0.
+        /// </summary>
+        public long TotalTokensWithoutJudge
+        {
+            get { return _TotalTokensWithoutJudge; }
+            set { _TotalTokensWithoutJudge = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of everything but the judge in US dollars, or null when a part of it is not known. Minimum 0. Default null.
+        /// </summary>
+        public decimal? TotalCostWithoutJudgeUsd
+        {
+            get { return _TotalCostWithoutJudgeUsd; }
+            set { _TotalCostWithoutJudgeUsd = Require.Money(value); }
         }
 
         /// <summary>

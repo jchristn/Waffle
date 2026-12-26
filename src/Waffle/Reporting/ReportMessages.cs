@@ -152,6 +152,12 @@ namespace Waffle.Reporting
                 "The sampling seed is not sent to " + (judge ? "judge " : "") + model + ", because its subject does not support one. Answers can differ between runs.").With("model", model);
         }
 
+        internal static ReportMessage JudgeUnpriced(string? model)
+        {
+            return new ReportMessage(ReportMessageCodes.JudgeUnpriced,
+                "The cost limit does not count judge " + model + ", because its prices are not known. Its requests and tokens still count.").With("model", model);
+        }
+
         internal static ReportMessage JournalFailed(string error)
         {
             return new ReportMessage(ReportMessageCodes.JournalFailed, "The journal could not be written, so this run cannot be resumed from here on: " + error).With("error", error);

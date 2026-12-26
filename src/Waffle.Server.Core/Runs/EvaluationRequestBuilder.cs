@@ -75,6 +75,7 @@ namespace Waffle.Server.Core.Runs
             if (settings.Limits?.MaxTokens != null) ret.MaxTokensTotal = settings.Limits.MaxTokens;
             if (settings.Limits?.MaxCostUsd != null) ret.MaxCostUsd = settings.Limits.MaxCostUsd;
             if (settings.Limits?.MaxRequests != null) ret.MaxRequests = settings.Limits.MaxRequests;
+            if (settings.Limits?.IncludeJudge != null) ret.LimitsIncludeJudge = settings.Limits.IncludeJudge;
             return ret;
         }
 

@@ -143,10 +143,7 @@ namespace Waffle.Server.Core.Runners
             }
             stored.GiveUp(stored);
             stored.ClearCounts();
-            run.EarlierRequests = stored.EarlierRequests;
-            run.EarlierInputTokens = stored.EarlierInputTokens;
-            run.EarlierOutputTokens = stored.EarlierOutputTokens;
-            run.EarlierCostUsd = stored.EarlierCostUsd;
+            run.CopyEarlier(stored);
             run.ClearCounts();
             WriteBatch batch = new WriteBatch().DeleteTelemetry(_Lease.RunId, DateTime.UnixEpoch).DeleteChildren<Waffle.Server.Core.Models.TaskResult>(_Lease.RunId).UpdateResult(stored);
             await _Execution.WriteAsync(batch, new List<string> { "phases", "trials", "sessions", "turns", "requests", "attempts", "tool-calls", "commands", "file-changes", "harness-events", "checks", "judge-votes", "performance", "tasks" }).ConfigureAwait(false);

@@ -237,6 +237,7 @@ limit given for a run describe the subject, so they never change how the judge i
 | `limits.maxTokens` | 1 to 9000000000000000 | none | behavior, performance, packs | run, step | no | Most input and output tokens in total. |
 | `limits.maxCostUsd` | 0 to 1000000000 | none | behavior, performance, packs | run, step | no | Most estimated cost in total. Needs prices. |
 | `limits.maxRequests` | 1 to 9000000000000000 | none | behavior, performance, packs | run, step | no | Most requests in total, retries included. |
+| `limits.includeJudge` | true or false | true | behavior, packs | run, step | no | Whether the limits count the judge too, its cost at its own prices. |
 
 ## How some settings work
 
@@ -253,8 +254,10 @@ limiter does not count. With `onTrialTimeout` `error` the trial is an error, wit
 that reaches its limit stops; the report is marked incomplete and says why. After a resume, step and run limits start
 again.
 
-**Limits.** `limits` counts the subject's requests and tokens, retries included, not the judge's. The totals of a run
-on the server include the judge and name its part, so they can be higher than a limit. Tokens and cost are
+**Limits.** `limits` counts the requests and tokens of the subject and the judge, retries included. With
+`"includeJudge": false` it counts only the subject. The judge's cost uses the judge's own prices; see
+[Judging](JUDGING.md#limits-and-the-judge). Each limit follows the `includeJudge` of its place: one in `defaults` can count the
+judge while one in a step does not. Results show the totals with and without the judge. Tokens and cost are
 checked before each request, with the most it may use; see [Budgets](LIBRARY.md#budgets). Limits in `defaults`
 and in a step both apply. A limit given for the run replaces both.
 

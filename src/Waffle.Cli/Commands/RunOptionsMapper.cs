@@ -250,6 +250,7 @@ namespace Waffle.Cli.Commands
             if (a.Has("--stop-after-errors")) r.StopAfterIdenticalErrors = a.GetInt("--stop-after-errors") ?? r.StopAfterIdenticalErrors;
             r.MaxTokensTotal = a.GetLong("--max-tokens-total");
             r.MaxCostUsd = a.GetDecimal("--max-cost-usd");
+            if (a.GetFlag("--limits-without-judge")) r.LimitsIncludeJudge = false;
             r.Pricing = new PricingSettings { InputPerMillionTokens = a.GetDecimal("--price-input"), OutputPerMillionTokens = a.GetDecimal("--price-output") };
             if (r.MaxCostUsd != null && r.Pricing.InputPerMillionTokens == null && r.Pricing.OutputPerMillionTokens == null)
                 throw new CliUsageException("--max-cost-usd needs --price-input and/or --price-output.");

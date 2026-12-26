@@ -29,7 +29,20 @@ dimensions are scored on their deterministic checks, and the not graded items ar
   ("The judge failed on N of M judged checks ...") so a judge problem is never silent.
 - Every judge request is counted in `usage.judgeRequests`, with its tokens in `usage.judgeInputTokens` and `usage.judgeOutputTokens`. They
   are estimated when the judge reports none. `usage.judgeCostUsd` needs `JudgeOptions.Pricing`; without it the cost of the judge is
-  unknown, not zero. The other fields of `usage` and the limits of a run are about the model only.
+  unknown, not zero. On the command line, `--judge-price-input` and `--judge-price-output` set the prices. The other fields of
+  `usage` are about the model only. Reports show the totals with the judge and without it.
+
+## Limits and the judge
+
+The token, request and cost limits of a run count the judge too, at the judge's own prices. A judge request that could pass a
+limit is not sent. The run then stops as it does for the model: it is incomplete with the code `budgetReached`, and the message says
+that the judge was included. A trial that has its answer but not its verdict gets no score. It counts as not run, so
+`waffle resume` with a higher limit runs it again, and its answer is paid for again.
+
+A cost limit needs prices. When the judge has none, the run warns (`judgeUnpriced`) and counts only its tokens and requests.
+
+`"limits": { "includeJudge": false }` in a run profile, or `--limits-without-judge`, makes the limits count only the model
+under test. The judge can then use any amount.
 
 ## Votes
 

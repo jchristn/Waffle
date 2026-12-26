@@ -25,7 +25,7 @@ import { EARLIER_PROFILE, RUN_STEPS, startFrom, type Missing, type RunStart } fr
 import { errorText, reasonText } from '../utils/errorText.ts';
 
 export const PRESETS: readonly string[] = ['full', 'quick', 'agent', 'integrity'];
-const COMMON = ['trials', 'minCases', 'concurrency', 'seed', 'maxErrorRate', 'attemptTimeoutSeconds', 'limits.maxCostUsd', 'limits.maxRequests'];
+const COMMON = ['trials', 'minCases', 'concurrency', 'seed', 'maxErrorRate', 'attemptTimeoutSeconds', 'limits.maxCostUsd', 'limits.maxRequests', 'limits.includeJudge'];
 const MEASURING = ['repetitions', 'warmupIterations', 'inputTokens', 'outputTokens', 'concurrencyLevels'];
 const NOTHING: readonly Missing[] = [];
 const pathsOf = (values: SettingValues): string[] => Object.entries(values).flatMap(([k, v]) => (v !== null && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).map((x) => `${k}.${x}`) : [k]));
@@ -204,6 +204,9 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
   useEffect(() => { document.getElementById('main')?.scrollTo?.(0, 0); }, []);
   const packsOnly = plan.packs !== null && plan.cases === 0 && plan.performance === null;
   const eligible = plan.executors.some((e) => e.eligible);
+  // The estimate of the model is the big number. That of the judge is not in it, so the sum with the judge stands below.
+  const judged = plan.estimatedJudgeRequests > 0;
+  const estimated = (value: string) => (judged ? `${label('tokensSource', 'estimated')}, ${t('usage.withJudge', { value })}` : label('tokensSource', 'estimated'));
   // A run for a runner that is not connected or has no room is accepted and waits. Without any candidate the server refuses it.
   const waits = !eligible && plan.executors.some((e) => e.reason === 'offline' || e.reason === 'atCapacity');
   return (
@@ -220,9 +223,9 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
         {plan.packs && <Tile label={label('field', 'packTrials')} value={formatNumber(plan.packs.trials)} />}
         {!packsOnly && <><Tile label={t('newRun.cases')} value={formatNumber(plan.applicableCases)} note={plan.cases > plan.applicableCases ? t('newRun.notApplicable', { count: plan.cases - plan.applicableCases }) : undefined} />
         <Tile label={label('field', 'trials')} value={formatNumber(plan.trials)} />
-        <Tile label={label('field', 'requests')} value={formatCompact(plan.estimatedRequests)} note={label('tokensSource', 'estimated')} />
-        <Tile label={t('newRun.tokens')} value={formatCompact(plan.estimatedInputTokens + plan.estimatedOutputTokens)} note={label('tokensSource', 'estimated')} />
-        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(plan.estimatedCostUsd)} note={plan.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} /></>}
+        <Tile label={label('field', 'requests')} value={formatCompact(plan.estimatedRequests)} note={estimated(formatCompact(plan.estimatedRequests + plan.estimatedJudgeRequests))} />
+        <Tile label={t('newRun.tokens')} value={formatCompact(plan.estimatedInputTokens + plan.estimatedOutputTokens)} note={estimated(formatCompact(plan.estimatedInputTokens + plan.estimatedOutputTokens + plan.estimatedJudgeInputTokens + plan.estimatedJudgeOutputTokens))} />
+        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(plan.estimatedCostUsd)} note={plan.estimatedCostUsd === null ? t('newRun.noPrices') : judged && plan.estimatedJudgeCostUsd === null ? `${label('tokensSource', 'estimated')}. ${t('usage.judgeNoPrices')}` : estimated(formatCurrency(plan.estimatedCostUsd + (plan.estimatedJudgeCostUsd ?? 0)))} /></>}
       </div>
       <div className="grid-2">
         {plan.dimensions.length > 0 && <section className="table-card">

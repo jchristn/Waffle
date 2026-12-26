@@ -70,7 +70,8 @@ namespace Waffle.Server.Core.Results
             List<Waffle.Packs.TaskResult> done = packs.Packs.SelectMany(p => p.Tasks).SelectMany(t => t.Trials).ToList();
             // A run that stopped early may not know what it planned.
             run.PackTrials = Math.Max(packs.PlannedTrials > 0 ? packs.PlannedTrials : run.PackTrials, done.Count);
-            run.CompletedPackTrials = done.Count;
+            // A trial that a limit left without a verdict runs again.
+            run.CompletedPackTrials = done.Count(t => !t.BudgetReached);
             run.PassedPackTrials = done.Count(t => t.Outcome == TaskOutcomeEnum.Passed);
         }
 

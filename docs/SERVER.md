@@ -315,7 +315,8 @@ The server's own executor sends requests to model endpoints. It does not start a
 For those, connect a [runner](RUNNER.md).
 
 It also [measures performance](PERFORMANCE.md#on-a-server-or-a-runner), after the cases or as the only step of a run. The
-limits of a run hold for the cases and the measurements together. A measurement that needs more requests at the same time
+limits of a run hold for the cases and the measurements together, and count the judge unless `limits.includeJudge` is false. A
+measurement that needs more requests at the same time
 than `runs.maxModelRequests` or `runs.maxModelRequestsPerHost` is skipped, and the plan and the result say so. Other runs
 share these places, so measure while the server has nothing else to do.
 

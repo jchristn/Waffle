@@ -61,4 +61,5 @@ export const RUN_SETTINGS: readonly RunSettingInfo[] = [
   { name: 'limits.maxTokens', group: 'limits', type: 'integer', min: 1, max: 9000000000000000, unit: 'tokens', steps: ['behavior', 'performance', 'packs'], scopes: ['run', 'step'] },
   { name: 'limits.maxCostUsd', group: 'limits', type: 'number', min: 0, max: 1000000000, unit: 'USD', steps: ['behavior', 'performance', 'packs'], scopes: ['run', 'step'] },
   { name: 'limits.maxRequests', group: 'limits', type: 'integer', min: 1, max: 9000000000000000, unit: 'requests', steps: ['behavior', 'performance', 'packs'], scopes: ['run', 'step'] },
+  { name: 'limits.includeJudge', group: 'limits', type: 'boolean', initial: 'true', steps: ['behavior', 'packs'], scopes: ['run', 'step'] },
 ];

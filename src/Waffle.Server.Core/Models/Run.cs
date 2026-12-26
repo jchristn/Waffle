@@ -60,6 +60,10 @@ namespace Waffle.Server.Core.Models
         private long _EarlierInputTokens = 0;
         private long _EarlierOutputTokens = 0;
         private decimal? _EarlierCostUsd = null;
+        private long _EarlierJudgeRequests = 0;
+        private long _EarlierJudgeInputTokens = 0;
+        private long _EarlierJudgeOutputTokens = 0;
+        private decimal? _EarlierCostWithoutJudgeUsd = null;
         private string? _ReplayBlockedBy = ReplayProblems.NoReport;
         private long? _MaxTokens = null;
         private decimal? _MaxCostUsd = null;
@@ -636,6 +640,58 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
+        /// Those of <see cref="EarlierRequests"/> that went to the judge. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierJudgeRequests
+        {
+            get { return _EarlierJudgeRequests; }
+            set { _EarlierJudgeRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Those of <see cref="EarlierInputTokens"/> that the judge used. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierJudgeInputTokens
+        {
+            get { return _EarlierJudgeInputTokens; }
+            set { _EarlierJudgeInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Those of <see cref="EarlierOutputTokens"/> that the judge used. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierJudgeOutputTokens
+        {
+            get { return _EarlierJudgeOutputTokens; }
+            set { _EarlierJudgeOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of parts of the run that were given up in US dollars, without the judge, or null when it is not known. Minimum 0. Default null.
+        /// </summary>
+        public decimal? EarlierCostWithoutJudgeUsd
+        {
+            get { return _EarlierCostWithoutJudgeUsd; }
+            set { _EarlierCostWithoutJudgeUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// All requests of the run: those of the cases, the performance step, the task packs, the judge and of parts that were given up. Minimum 0.
+        /// </summary>
+        public long TotalRequests
+        {
+            get { return RunTotals.Sum(_Requests, _MeasurementRequests, _PackRequests, _JudgeRequests, _EarlierRequests); }
+        }
+
+        /// <summary>
+        /// <see cref="TotalRequests"/> without those to the judge. Minimum 0.
+        /// </summary>
+        public long TotalRequestsWithoutJudge
+        {
+            get { return RunTotals.Sum(_Requests, _MeasurementRequests, _PackRequests, _EarlierRequests - _EarlierJudgeRequests); }
+        }
+
+        /// <summary>
         /// All tokens of the run: input and output of the cases, the performance step, the task packs, the judge and of parts that were
         /// given up. Lists sort by it. Minimum 0.
         /// </summary>
@@ -662,6 +718,65 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
+        /// <see cref="TotalTokens"/> without those of the judge. Minimum 0.
+        /// </summary>
+        public long TotalTokensWithoutJudge
+        {
+            get { return RunTotals.Sum(_InputTokens, _OutputTokens, _MeasurementInputTokens, _MeasurementOutputTokens, _PackInputTokens, _PackOutputTokens, _EarlierInputTokens - _EarlierJudgeInputTokens, _EarlierOutputTokens - _EarlierJudgeOutputTokens); }
+        }
+
+        /// <summary>
+        /// Estimated cost of everything but the judge in US dollars, or null when a part of it is not known. It can be known when
+        /// <see cref="TotalCostUsd"/> is not, because the judge has no prices. Minimum 0.
+        /// </summary>
+        public decimal? TotalCostWithoutJudgeUsd
+        {
+            get
+            {
+                decimal? ret = null;
+                if (!RunTotals.Add(ref ret, _EstimatedCostUsd, _InputTokens > 0 || _OutputTokens > 0)) return null;
+                if (!RunTotals.Add(ref ret, _MeasurementCostUsd, _MeasurementRequests > 0)) return null;
+                if (!RunTotals.Add(ref ret, _PackCostUsd, _PackInputTokens > 0 || _PackOutputTokens > 0)) return null;
+                return RunTotals.Add(ref ret, _EarlierCostWithoutJudgeUsd, EarlierWithoutJudge) ? ret : null;
+            }
+        }
+
+        private bool EarlierWithoutJudge
+        {
+            get { return _EarlierInputTokens > _EarlierJudgeInputTokens || _EarlierOutputTokens > _EarlierJudgeOutputTokens; }
+        }
+
+        /// <summary>
+        /// What the run used in parts that were given up, and in its last part too when that is given up now.
+        /// </summary>
+        /// <param name="givenUp">Whether the last part is given up.</param>
+        /// <returns>A run with nothing but its earlier part.</returns>
+        internal Run Spent(bool givenUp)
+        {
+            Run ret = new Run();
+            ret.CopyEarlier(this);
+            if (givenUp) ret.GiveUp(this);
+            return ret;
+        }
+
+        /// <summary>
+        /// Take over what another record of the run says about parts that were given up.
+        /// </summary>
+        /// <param name="other">Record. Not null.</param>
+        internal void CopyEarlier(Run other)
+        {
+            Require.NotNull(other, nameof(other));
+            _EarlierRequests = other._EarlierRequests;
+            _EarlierInputTokens = other._EarlierInputTokens;
+            _EarlierOutputTokens = other._EarlierOutputTokens;
+            _EarlierCostUsd = other._EarlierCostUsd;
+            _EarlierJudgeRequests = other._EarlierJudgeRequests;
+            _EarlierJudgeInputTokens = other._EarlierJudgeInputTokens;
+            _EarlierJudgeOutputTokens = other._EarlierJudgeOutputTokens;
+            _EarlierCostWithoutJudgeUsd = other._EarlierCostWithoutJudgeUsd;
+        }
+
+        /// <summary>
         /// Add everything that a part of a run used to the earlier part of this one.
         /// </summary>
         /// <param name="part">Run whose parts are given up. It is not changed.</param>
@@ -673,6 +788,15 @@ namespace Waffle.Server.Core.Models
             own.EarlierInputTokens = 0;
             own.EarlierOutputTokens = 0;
             own.EarlierCostUsd = null;
+            own.EarlierJudgeInputTokens = 0;
+            own.EarlierJudgeOutputTokens = 0;
+            own.EarlierCostWithoutJudgeUsd = null;
+            decimal? rest = null;
+            bool restKnown = RunTotals.Add(ref rest, _EarlierCostWithoutJudgeUsd, EarlierWithoutJudge) && RunTotals.Add(ref rest, own.TotalCostWithoutJudgeUsd, own.TotalTokensWithoutJudge > 0);
+            _EarlierCostWithoutJudgeUsd = restKnown ? rest : null;
+            _EarlierJudgeRequests = RunTotals.Sum(_EarlierJudgeRequests, part._JudgeRequests);
+            _EarlierJudgeInputTokens = RunTotals.Sum(_EarlierJudgeInputTokens, part._JudgeInputTokens ?? 0);
+            _EarlierJudgeOutputTokens = RunTotals.Sum(_EarlierJudgeOutputTokens, part._JudgeOutputTokens ?? 0);
             decimal? cost = own.TotalCostUsd;
             decimal? sum = null;
             bool known = RunTotals.Add(ref sum, _EarlierCostUsd, _EarlierInputTokens > 0 || _EarlierOutputTokens > 0) && RunTotals.Add(ref sum, cost, own.TotalTokens > 0);

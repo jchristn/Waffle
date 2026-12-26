@@ -12,11 +12,15 @@ namespace Test.Shared.Server
     using Test.Shared.Runner;
     using Test.Shared.Server.Support;
     using Touchstone.Core;
+    using Waffle.Configuration;
     using Waffle.Reporting;
     using Waffle.Runner.Policy;
+    using Waffle.Runner.Protocol;
+    using Waffle.Server;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runners;
     using Waffle.Server.Core.Runs;
 
     /// <summary>
@@ -39,6 +43,8 @@ namespace Test.Shared.Server
             suite.Add("Both", "A run of cases and packs cancelled twice does everything finished once", (host, ct) => PacksAsync(host, true, ct));
             suite.Add("Lost", "A runner that lost the finished trials says so before the run starts over, and what they used stays counted", LostAsync);
             suite.Add("Limits", "What was used before a run started over counts toward its limits", LimitsAsync);
+            suite.Add("JudgeLimits", "On a runner the limits count the judge too, also what it used before a run started over", JudgeLimitsAsync);
+            suite.Add("JudgeOffer", "The next offer has every limit less what was used, with the judge or without it", JudgeOfferAsync);
             suite.Add("Stays", "A run that began on one runner is not taken over by another", StaysAsync);
             suite.Add("Removed", "A run of a revoked or deleted runner cannot be continued and says why", RemovedAsync);
             suite.Add("Measured", "A run says how far its measurement is, also when it is cut off, and its old error is gone when it continues", MeasuredAsync);
@@ -53,10 +59,10 @@ namespace Test.Shared.Server
             return state == null ? await ExecutorApiTests.ReadAsync(host, run, ct).ConfigureAwait(false) : await ExecutorApiTests.WaitAsync(host, run, state.Value, ct).ConfigureAwait(false);
         }
 
-        private static async Task<string> PricedAsync(ServerHost host, ModelHost model, CancellationToken ct)
+        private static async Task<string> PricedAsync(ServerHost host, ModelHost model, CancellationToken ct, string name = "stub")
         {
             string secret = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "key " + Guid.NewGuid().ToString("N"), value = ModelHost.Key }, ct).ConfigureAwait(false);
-            return await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "resumed " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = model.Endpoint, model = "stub", secretId = secret, inputPricePerMillionTokens = 1000, outputPricePerMillionTokens = 1000 }, ct).ConfigureAwait(false);
+            return await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "resumed " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = model.Endpoint, model = name, secretId = secret, inputPricePerMillionTokens = 1000, outputPricePerMillionTokens = 1000 }, ct).ConfigureAwait(false);
         }
 
         private static async Task<Run> StartAsync(ServerHost host, string subject, string? runner, CancellationToken ct, long? maxRequests = null)
@@ -238,6 +244,88 @@ namespace Test.Shared.Server
             CoreAssert.Equal(RunStateEnum.Incomplete, run.State, "state: " + run.ErrorMessage);
             CoreAssert.True(run.EarlierRequests >= 4 && run.Requests > 0 && run.Requests + run.EarlierRequests <= 9, "both parts stay in the limit: " + run.EarlierRequests + " and " + run.Requests);
             CoreAssert.True(model.Count <= 10, "requests at the model: " + model.Count);
+        }
+
+        private static async Task JudgeLimitsAsync(ServerHost host, CancellationToken ct)
+        {
+            List<string> selection = new List<string> { "writing.clarity" };
+            using ModelHost model = await ModelHost.StartAsync(FlawRunner.Request(selection, 3, 1), ct).ConfigureAwait(false);
+            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "judging", null, ct).ConfigureAwait(false);
+            string subject = await PricedAsync(host, model, ct).ConfigureAwait(false);
+            string judge = await SampleWorld.IdAsync(host.Admin, "judges", new { name = "judge " + Guid.NewGuid().ToString("N"), subjectId = await PricedAsync(host, model, ct, "judge").ConfigureAwait(false) }, ct).ConfigureAwait(false);
+
+            async Task<Run> BeginAsync(object? limits)
+            {
+                Dictionary<string, object> settings = ExecutorApiTests.Settings(3, 1);
+                if (limits != null) settings["limits"] = limits;
+                return (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection, runnerId = machine.Id, settings, judgeId = judge }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            }
+
+            Task<Run> EndAsync(string id)
+            {
+                return UntilAsync(host, id, r => r.State == RunStateEnum.Incomplete || r.State == RunStateEnum.Completed || r.State == RunStateEnum.Failed, "the end", ct);
+            }
+
+            Run whole = await EndAsync((await BeginAsync(null).ConfigureAwait(false)).Id).ConfigureAwait(false);
+            CoreAssert.True(whole.State == RunStateEnum.Completed && whole.JudgeRequests > 2 && whole.TotalRequests == whole.Requests + whole.JudgeRequests, "a whole run: " + whole.State + " " + whole.JudgeRequests);
+            Run cut = await EndAsync((await BeginAsync(new { maxRequests = whole.TotalRequests - 1 }).ConfigureAwait(false)).Id).ConfigureAwait(false);
+            CoreAssert.True(cut.State == RunStateEnum.Incomplete && cut.TotalRequests < whole.TotalRequests && cut.IncompleteReason!.Contains("the judge included", StringComparison.Ordinal), "one too few: " + cut.State + " " + cut.TotalRequests + " " + cut.IncompleteReason);
+            Run alone = await EndAsync((await BeginAsync(new { maxRequests = whole.Requests, includeJudge = false }).ConfigureAwait(false)).Id).ConfigureAwait(false);
+            CoreAssert.True(alone.State == RunStateEnum.Completed && alone.JudgeRequests == whole.JudgeRequests, "only the model counts: " + alone.State + " " + alone.IncompleteReason);
+
+            // The run starts over, and what model and judge used before leaves less for the second part.
+            long limit = whole.TotalRequests + 2;
+            model.DelayMs = 60;
+            Run run = await BeginAsync(new { maxRequests = limit }).ConfigureAwait(false);
+            await UntilAsync(host, run.Id, r => r.State == RunStateEnum.Running && r.JudgeRequests >= 2, "some verdicts", ct).ConfigureAwait(false);
+            run = await ActAsync(host, run.Id, "cancel", RunStateEnum.Cancelled, ct).ConfigureAwait(false);
+            model.DelayMs = 0;
+            Run first = run;
+            await machine.ForgetAsync().ConfigureAwait(false);
+            await machine.ConnectAsync(ct).ConfigureAwait(false);
+            await ActAsync(host, run.Id, "resume", null, ct).ConfigureAwait(false);
+            run = await EndAsync(run.Id).ConfigureAwait(false);
+            CoreAssert.Equal(first.JudgeRequests + " " + first.JudgeInputTokens + " " + first.JudgeOutputTokens + " " + first.EstimatedCostUsd, run.EarlierJudgeRequests + " " + run.EarlierJudgeInputTokens + " " + run.EarlierJudgeOutputTokens + " " + run.EarlierCostWithoutJudgeUsd, "the part of the judge before");
+            CoreAssert.True(run.State == RunStateEnum.Incomplete && run.TotalRequests <= limit && run.JudgeRequests > 0, "both parts stay in the limit: " + run.State + " " + run.TotalRequests + " of " + limit);
+            CoreAssert.Equal(run.Requests + run.EarlierRequests - run.EarlierJudgeRequests, run.TotalRequestsWithoutJudge, "requests without the judge");
+            CoreAssert.Equal(run.InputTokens + run.OutputTokens + first.InputTokens + first.OutputTokens, run.TotalTokensWithoutJudge, "tokens without the judge");
+            CoreAssert.Equal(run.EstimatedCostUsd + first.EstimatedCostUsd, run.TotalCostWithoutJudgeUsd, "cost without the judge");
+            RunUsage usage = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/usage", ct).ConfigureAwait(false)).Expect(200).As<RunUsage>();
+            CoreAssert.True(usage.TotalRequestsWithoutJudge == run.TotalRequestsWithoutJudge && usage.TotalCostWithoutJudgeUsd == run.TotalCostWithoutJudgeUsd && usage.EarlierJudgeRequests == run.EarlierJudgeRequests, "usage of the run");
+            Adds(run, "after a new start");
+        }
+
+        private static async Task JudgeOfferAsync(ServerHost host, CancellationToken ct)
+        {
+            Waffle.Server.Core.Services.SubjectService subjects = host.Server.Services.Subjects;
+            foreach (decimal? price in new decimal?[] { 0.5m, null })
+                foreach (bool ended in new bool[] { false, true })
+                    foreach (string scope in new string[] { "none", "request", "profile", "both" })
+                    {
+                        // The model used 7 requests, 90 tokens and 2 dollars, the judge 3 requests and 40 tokens.
+                        Run run = new Run { TenantId = "ten_offer", Name = "offer", Requests = 7, InputTokens = 60, OutputTokens = 30, EstimatedCostUsd = 2, JudgeRequests = 3, JudgeInputTokens = 25, JudgeOutputTokens = 15, JudgeCostUsd = price };
+                        Run spent = run.Spent(true);
+                        if (ended)
+                        {
+                            // The record of the run already has the part that was given up.
+                            run.ClearCounts();
+                            run.CopyEarlier(spent);
+                        }
+
+                        RunLimits limits = new RunLimits { MaxRequests = 100, MaxTokens = 1000, MaxCostUsd = 10 };
+                        if (scope == "request") limits.IncludeJudge = false;
+                        // What is given for the run comes before the profile.
+                        if (scope == "both") limits.IncludeJudge = true;
+                        RunProfile? profile = scope == "profile" || scope == "both" ? new RunProfile { Name = "p", Defaults = new RunSettings { Limits = new RunLimits { IncludeJudge = false } } } : null;
+                        ServerServices services = host.Server.Services;
+                        RunExecution execution = new RunExecution(run, services.Database, services.Content, services.Events) { Subject = new Subject { Access = SubjectAccessEnum.Harness, Harness = "claude-code" }, Settings = new RunSettings { Limits = limits }, Profile = profile };
+                        RunnerRunSettings sent = (await RunnerOfferBuilder.BuildAsync(execution, subjects, new List<RunnerPackRef>(), 2, spent, ct).ConfigureAwait(false)).Settings;
+                        bool judge = scope == "none" || scope == "both";
+                        string name = scope + ", price " + price + ", ended " + ended;
+                        CoreAssert.Equal(judge ? 90 : 93, sent.MaxRequests, "requests: " + name);
+                        CoreAssert.Equal(judge ? 870 : 910, sent.MaxTokensTotal, "tokens: " + name);
+                        CoreAssert.Equal(judge && price != null ? 7.5m : 8m, sent.MaxCostUsd, "cost: " + name);
+                    }
         }
 
         private static async Task StaysAsync(ServerHost host, CancellationToken ct)

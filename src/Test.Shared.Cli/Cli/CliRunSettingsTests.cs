@@ -45,6 +45,7 @@ namespace Test.Shared.Cli
                 Case("RunWithProfile", "A run uses the profile and records it", RunWithProfileAsync),
                 Case("SeedNotSent", "--seed is also sent to a provider that takes one, and a run against an Anthropic subject warns once", SeedNotSentAsync),
                 Case("NamedJudge", "A profile's judge comes from the saved subject profile of that name", NamedJudgeAsync),
+                Case("JudgeLimits", "Limits count the judge unless --limits-without-judge is given, also after a resume, and its prices count", JudgeLimitsAsync),
                 Case("JournalDeleted", "The default journal is gone after a complete run, one given with --journal stays", JournalDeletedAsync),
                 Case("ResumeEqual", "An interrupted run resumed by the command has the scores of a whole run", ResumeEqualAsync),
                 Case("ResumeElsewhere", "A run resumes from another folder and writes where it was told to", ResumeElsewhereAsync),
@@ -289,6 +290,49 @@ namespace Test.Shared.Cli
             CliHarness.ExpectExit(r, 0);
             EvaluationReport report = JsonReportWriter.Deserialize(r.Stdout);
             CliHarness.Assert(judge.Calls >= 3 && report.Judges!.Any(j => j.Name == "strong" && j.Model == "judge-model"), "the saved profile judged: " + judge.Calls);
+        }
+
+        private static async Task JudgeLimitsAsync(CancellationToken token)
+        {
+            CliHarness.Assert(Map(null).LimitsIncludeJudge == null && Map(null, "--limits-without-judge").LimitsIncludeJudge == false, "the option reaches the request");
+            string dir = CliHarness.TempDir();
+            CliSubjectSource source = new CliSubjectSource
+            {
+                Build = spec => new SubjectBuildResult { Subject = new EchoSubject(spec.Model ?? "") { Reply = spec.Model == "j" ? "VERDICT: PASS\nEVIDENCE: ready" : "ready" } }
+            };
+            List<string> run = new List<string> { "run", "--model", "m", "--dimensions", "writing.clarity", "--variants", "2", "--trials", "1", "--seed", "3", "--concurrency", "1", "--judge-model", "j" };
+
+            Task<CliRunResult> RunAsync(params string[] more)
+            {
+                return InAsync(dir, source, token, run.Concat(more).ToArray());
+            }
+
+            CliRunResult r = await RunAsync("--price-input", "1", "--judge-price-input", "2", "--judge-price-output", "3").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, 0);
+            UsageSummary whole = JsonReportWriter.Deserialize(r.Stdout).Usage;
+            CliHarness.Assert(whole.JudgeRequests > 1 && Math.Abs(whole.JudgeCostUsd!.Value - (whole.JudgeInputTokens!.Value * 2m + whole.JudgeOutputTokens!.Value * 3m) / 1000000m) <= 0.000001m * whole.JudgeRequests, "the prices of the judge: " + whole.JudgeCostUsd + " for " + whole.JudgeInputTokens + " and " + whole.JudgeOutputTokens + " in " + whole.JudgeRequests);
+            r = await RunAsync("--price-input", "1", "--judge-price-input", "2", "--dry-run").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, 0);
+            Has(r.Stdout, "Judge (est.):", whole.JudgeRequests + " requests", "not in the numbers above");
+            Has((await RunAsync("--dry-run").ConfigureAwait(false)).Stdout, "cost not known (no prices given)");
+
+            string few = (whole.RequestsWithJudge - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            r = await RunAsync("--max-requests", few, "--markdown", "cut.md").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, 3);
+            EvaluationReport cut = JsonReportWriter.Deserialize(r.Stdout);
+            Has(cut.IncompleteReason!, "the judge included");
+            CliHarness.Assert(cut.Usage.RequestsWithJudge < whole.RequestsWithJudge, "nothing passed the limit");
+            Has(await File.ReadAllTextAsync(Path.Combine(dir, "cut.md"), token).ConfigureAwait(false), "| Total | With the judge | Without the judge |", "| Requests | " + cut.Usage.RequestsWithJudge + " | " + cut.Usage.Requests + " |", "| Estimated cost | not known | not known |");
+            string journal = Journals(dir).Single();
+            r = await InAsync(dir, source, token, "resume", journal, "--limits-without-judge").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, 0);
+            CliHarness.Assert(JsonReportWriter.Deserialize(r.Stdout).Complete, "the same limit without the judge is enough");
+            CliHarness.ExpectExit(await RunAsync("--limits-without-judge", "--max-requests", whole.Requests.ToString(System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false), 0);
+
+            r = await RunAsync("--price-input", "1", "--max-cost-usd", "5").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, 0);
+            CliHarness.Assert(JsonReportWriter.Deserialize(r.Stdout).Messages!.Any(m => m.Code == ReportMessageCodes.JudgeUnpriced), "a judge without prices");
+            foreach (string bad in new[] { "--judge-price-input=-1", "--judge-price-output=x", "--limits-without-judge=maybe" }) CliHarness.ExpectExit(await RunAsync(bad).ConfigureAwait(false), 2);
         }
 
         private static async Task JournalDeletedAsync(CancellationToken token)
