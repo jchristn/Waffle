@@ -123,6 +123,7 @@ namespace Waffle.Packs
                 r.PackVersions = used.ToDictionary(p => p.Id, p => p.Manifest.Version.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparer.Ordinal);
                 r.PackHashes = used.ToDictionary(p => p.Id, p => p.ContentHash, StringComparer.Ordinal);
             });
+            ret.Open();
             return ret;
         }
 

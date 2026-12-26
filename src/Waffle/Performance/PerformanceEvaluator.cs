@@ -50,6 +50,7 @@ namespace Waffle.Performance
             if (given.RunId == null && given.TelemetrySink != null) given.RunId = "wfp_" + Guid.NewGuid().ToString("N");
             StepRun run = Begin(given, plan);
             run.Run(r => { if (given.Recorder == null) r.Seed = seed; });
+            run.Open();
             try
             {
                 using (PerformanceRunner runner = new PerformanceRunner(given, plan, seed, run, progress ?? given.Progress, token))

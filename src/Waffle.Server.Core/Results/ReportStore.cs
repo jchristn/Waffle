@@ -103,6 +103,7 @@ namespace Waffle.Server.Core.Results
             PayloadBatch payloads = new PayloadBatch(_Store, run.TenantId, run.Id);
             Describe(run, report);
             run.ReportHash = FileSet.HashOf(json);
+            if (create && report.Packs != null) PackRows.Count(run, report.Packs);
             await payloads.AddAsync(json, "application/json", "content", "run", run.Id, _FullField, token).ConfigureAwait(false);
             byte[] stripped = Encoding.UTF8.GetBytes(Strip(json, false));
             run.ReportPayloadId = await payloads.AddAsync(stripped, "application/json", "report", "run", run.Id, ReportField, token).ConfigureAwait(false);

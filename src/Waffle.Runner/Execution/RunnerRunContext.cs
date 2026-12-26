@@ -160,5 +160,10 @@ namespace Waffle.Runner.Execution
         /// Receives the progress of the performance step, or null (the default).
         /// </summary>
         public Action<PerformanceProgress>? Measured { get; set; }
+
+        /// <summary>
+        /// Receives the counts of the packs step when it starts and after each trial, or null (the default).
+        /// </summary>
+        public Action<RunnerPackCount>? PackTrials { get; set; }
     }
 }

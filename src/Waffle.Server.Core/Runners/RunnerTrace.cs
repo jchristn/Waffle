@@ -138,8 +138,8 @@ namespace Waffle.Server.Core.Runners
         /// <returns>Task.</returns>
         internal async Task ClosePhasesAsync()
         {
-            WriteBatch batch = new WriteBatch().Step(sql => sql.ExecuteAsync("UPDATE run_phases SET status = 'cancelled' WHERE run_id = @p0 AND status = 'running'", _Lease.RunId));
-            await _Execution.WriteAsync(batch, new List<string>()).ConfigureAwait(false);
+            WriteBatch batch = new WriteBatch().ClosePhases(_Lease.RunId);
+            await _Execution.WriteAsync(batch, new List<string> { "phases" }).ConfigureAwait(false);
         }
 
         /// <summary>

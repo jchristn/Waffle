@@ -47,6 +47,7 @@ namespace Test.Shared.Server
             suite.Add("Restart", "Runs continue after a restart of the server", (h, ct) => RestartAsync(h, executor, ct));
             suite.Add("Stale", "An attempt that lost its run cannot write any more", (h, ct) => StaleAsync(h, executor, ct));
             suite.Add("Clone", "A run can be started again with the settings it had", (h, ct) => CloneAsync(h, executor, ct));
+            suite.Add("Request", "The request of a run starts the same run again, also when its profile was changed or deleted", RequestAsync);
             suite.Add("Replay", "Stored conversations can be judged again", (h, ct) => ReplayAsync(h, executor, ct));
             suite.Add("Records", "Names, labels, pins and deletion", RecordsAsync);
             suite.Add("Deleted", "A run whose subject is gone fails instead of waiting forever", DeletedAsync);
@@ -330,6 +331,62 @@ namespace Test.Shared.Server
             Run again = (await host.Admin.PostAsync("/api/v1/runs/" + old.Id + "/clone", new { name = "old again" }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
             CoreAssert.Equal("ambiguity,agency", String.Join(",", again.Selection), "the clone of an old run keeps its selection");
             await WaitAsync(host.Admin, again.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+        }
+
+        private static async Task RequestAsync(ServerHost host, CancellationToken ct)
+        {
+            string subject = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
+            string profile = await SampleWorld.IdAsync(host.Admin, "profiles", new { name = "mine " + Guid.NewGuid().ToString("N"), document = new { schemaVersion = "1.0", name = "mine", defaults = new { trials = 2 }, steps = new { performance = new { repetitions = 2 } } } }, ct).ConfigureAwait(false);
+            string[] selection = new string[] { "ambiguity" };
+            object settings = new { seed = 5, minCases = 7 };
+            async Task<Run> Start(object body)
+            {
+                Run run = (await host.Admin.PostAsync("/api/v1/runs", body, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+                return await WaitAsync(host.Admin, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            }
+            async Task<RunRequest> Read(Run run)
+            {
+                return (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/request", ct).ConfigureAwait(false)).Expect(200).As<RunRequest>();
+            }
+            async Task Same(Run run, string what)
+            {
+                Run again = await Start(await Read(run).ConfigureAwait(false)).ConfigureAwait(false);
+                CoreAssert.Equal(run.CaseCount + " " + run.TrialCount + " " + run.Trials + " " + run.Seed + " " + String.Join(",", run.Selection) + " " + run.Labels.Count, again.CaseCount + " " + again.TrialCount + " " + again.Trials + " " + again.Seed + " " + String.Join(",", again.Selection) + " " + again.Labels.Count, what);
+                CoreAssert.Equal(await StepsAsync(run).ConfigureAwait(false), await StepsAsync(again).ConfigureAwait(false), what + ", every resolved setting");
+            }
+            async Task<string> StepsAsync(Run run)
+            {
+                return String.Join("|", (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/settings?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunSetting>>().Objects.OrderBy(s => s.Position).Select(s => s.Step + s.Scope + s.Name + "=" + s.Value));
+            }
+
+            Run plain = await Start(new { name = "plain", subjectId = subject, selection, settings, labels = new { team = "a" }, executor = "server", idempotencyKey = Guid.NewGuid().ToString("N") }).ConfigureAwait(false);
+            RunRequest request = await Read(plain).ConfigureAwait(false);
+            CoreAssert.True(request.Name == "plain" && request.SubjectId == subject && request.Executor == "server" && request.Labels!["team"] == "a" && request.IdempotencyKey == null && request.Profile == null && request.ProfileId == null, "what was asked for: " + ServerJson.Serialize(request));
+            CoreAssert.Equal("behavior ambiguity", String.Join(",", request.Steps!) + " " + String.Join(",", request.Selection!), "steps and selection");
+            await Same(plain, "a run without a profile").ConfigureAwait(false);
+
+            Run only = await Start(new { subjectId = subject, selection, settings, steps = new string[] { "performance" } }).ConfigureAwait(false);
+            request = await Read(only).ConfigureAwait(false);
+            CoreAssert.True(request.Profile == null && request.ProfileId == null && String.Join(",", request.Steps!) == "performance", "a choice of steps is no profile: " + ServerJson.Serialize(request));
+            await Same(only, "a choice of steps").ConfigureAwait(false);
+
+            Run profiled = await Start(new { subjectId = subject, selection, settings, profileId = profile }).ConfigureAwait(false);
+            Run cases = await Start(new { subjectId = subject, selection, settings, profileId = profile, steps = new string[] { "behavior" } }).ConfigureAwait(false);
+            request = await Read(profiled).ConfigureAwait(false);
+            CoreAssert.True(request.ProfileId == profile && request.Profile == null && String.Join(",", request.Steps!) == "behavior,performance", "the profile is still the same");
+            request = await Read(cases).ConfigureAwait(false);
+            CoreAssert.True(request.ProfileId == profile && request.Profile == null && String.Join(",", request.Steps!) == "behavior", "also when the run left a step out");
+            await Same(cases, "a profile and a choice").ConfigureAwait(false);
+            (await host.Admin.SendAsync("PUT", "/api/v1/profiles/" + profile, new { document = new { schemaVersion = "1.0", name = "mine", defaults = new { trials = 5 } } }, ct).ConfigureAwait(false)).Expect(200);
+            request = await Read(profiled).ConfigureAwait(false);
+            CoreAssert.True(request.ProfileId == null && request.Profile!.Value.GetRawText().Contains("\"trials\":2", StringComparison.Ordinal), "a changed profile comes as it was");
+            await Same(profiled, "a changed profile").ConfigureAwait(false);
+            (await host.Admin.DeleteAsync("/api/v1/profiles/" + profile, ct).ConfigureAwait(false)).Expect(204);
+            await Same(profiled, "a deleted profile").ConfigureAwait(false);
+
+            (await host.OtherViewer.GetAsync("/api/v1/runs/" + plain.Id + "/request", ct).ConfigureAwait(false)).Fails(404, "notFound");
+            string imported = (await SampleWorld.ImportAsync(host.Admin, await TestReports.OtherAsync().ConfigureAwait(false), "no request", ct).ConfigureAwait(false)).RunId!;
+            (await host.Admin.GetAsync("/api/v1/runs/" + imported + "/request", ct).ConfigureAwait(false)).Fails(409, "invalidState");
         }
 
         private static async Task ReplayAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)

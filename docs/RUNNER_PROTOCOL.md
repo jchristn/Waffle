@@ -711,7 +711,10 @@ The first message on every link.
       "inputTokens": 48211,
       "outputTokens": 9120,
       "measurements": 0,
-      "totalMeasurements": 0
+      "totalMeasurements": 0,
+      "packTrials": 0,
+      "completedPackTrials": 0,
+      "passedPackTrials": 0
     }
   ],
   "reconnects": 1,
@@ -1000,7 +1003,10 @@ Shows that the runner is alive.
       "inputTokens": 48211,
       "outputTokens": 9120,
       "measurements": 0,
-      "totalMeasurements": 0
+      "totalMeasurements": 0,
+      "packTrials": 0,
+      "completedPackTrials": 0,
+      "passedPackTrials": 0
     }
   ],
   "roundTripMs": 18.4,
@@ -1058,6 +1064,9 @@ A run that the runner holds, finished or not, whose messages are not all acknowl
 | `outputTokens` | integer | no | 0 or more; a negative value becomes 0 | Output tokens used. Work from before a pause or a restart of the runner is included. |
 | `measurements` | integer | no | 0 or more; a negative value becomes 0 | Performance measurements finished, warm-up included. |
 | `totalMeasurements` | integer | no | 0 or more; a negative value becomes 0 | Performance measurements planned, or 0 while the performance step has not started. |
+| `packTrials` | integer | no | 0 or more; a negative value becomes 0 | Trials of task packs planned, or 0 while the packs step has not started. |
+| `completedPackTrials` | integer | no | 0 or more; a negative value becomes 0 | Trials of task packs finished. Work from before a pause or a restart of the runner is included. |
+| `passedPackTrials` | integer | no | 0 or more; a negative value becomes 0 | Trials of task packs that passed. |
 
 ### RunnerRunInstruction
 

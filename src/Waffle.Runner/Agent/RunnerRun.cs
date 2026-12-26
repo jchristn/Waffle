@@ -30,6 +30,7 @@ namespace Waffle.Runner.Agent
         private long _ProgressAt = Stopwatch.GetTimestamp();
         private EvaluationProgress _Progress = new EvaluationProgress();
         private PerformanceProgress _Measured = new PerformanceProgress();
+        private RunnerPackCount _Packs = new RunnerPackCount(0, 0, 0);
 
         internal string Folder { get; }
 
@@ -188,6 +189,12 @@ namespace Waffle.Runner.Agent
             lock (_Lock) _Measured = progress;
         }
 
+        internal void SetPacks(RunnerPackCount count)
+        {
+            RunnerGuard.NotNull(count, nameof(count));
+            lock (_Lock) _Packs = count;
+        }
+
         internal void SetProgress(EvaluationProgress progress)
         {
             lock (_Lock) _Progress = progress;
@@ -269,7 +276,10 @@ namespace Waffle.Runner.Agent
                     InputTokens = _Progress.InputTokens,
                     OutputTokens = _Progress.OutputTokens,
                     Measurements = _Measured.Completed,
-                    TotalMeasurements = _Measured.Planned
+                    TotalMeasurements = _Measured.Planned,
+                    PackTrials = _Packs.Planned,
+                    CompletedPackTrials = _Packs.Completed,
+                    PassedPackTrials = _Packs.Passed
                 };
             }
         }

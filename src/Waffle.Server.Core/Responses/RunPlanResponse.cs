@@ -118,6 +118,12 @@ namespace Waffle.Server.Core.Responses
         public RunPlanPerformance? Performance { get; set; }
 
         /// <summary>
+        /// What the packs step would do, or null when the run names no pack. The other counts leave it out, and there is no
+        /// estimate of its tokens and cost, because an agent decides itself how many requests it sends.
+        /// </summary>
+        public RunPlanPacks? Packs { get; set; }
+
+        /// <summary>
         /// Warnings.
         /// </summary>
         public List<string> Warnings

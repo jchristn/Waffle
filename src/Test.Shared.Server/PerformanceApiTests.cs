@@ -147,7 +147,7 @@ namespace Test.Shared.Server
             string harness = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "agent", access = "harness", harness = "claude" }, ct).ConfigureAwait(false);
             foreach (string path in new string[] { "/api/v1/runs", "/api/v1/runs/plan" })
             {
-                foreach (string[] steps in new string[][] { Array.Empty<string>(), new string[] { "packs" }, new string[] { "performance", "nonsense" }, new string[] { "Performance" } })
+                foreach (string[] steps in new string[][] { Array.Empty<string>(), new string[] { "performance", "nonsense" }, new string[] { "Performance" } })
                     (await host.Admin.PostAsync(path, new { subjectId = subject, steps }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "steps");
                 (await host.Admin.PostAsync(path, new { subjectId = harness, steps = new string[] { "performance" } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "steps");
                 (await host.Admin.PostAsync(path, new { subjectId = subject, steps = new string?[] { null } }, ct).ConfigureAwait(false)).Expect(400);

@@ -429,6 +429,13 @@ namespace Test.Shared.Telemetry
             CoreAssert.True(TelemetryAssert.Final<RunTelemetry>(sink.Records()).Single().Id == report.RunId && report.RunId == "run-everything", "one run");
             Dictionary<TelemetryPhaseEnum, PhaseTelemetry> phases = TelemetryAssert.Final<PhaseTelemetry>(sink.Records()).ToDictionary(p => p.Phase!.Value);
             CoreAssert.Equal(Enum.GetValues<TelemetryPhaseEnum>().Length, phases.Count, "phases");
+            List<TelemetryRecord> all = sink.Records().ToList();
+            foreach (TelemetryPhaseEnum step in new[] { TelemetryPhaseEnum.Evaluate, TelemetryPhaseEnum.Judge, TelemetryPhaseEnum.Performance, TelemetryPhaseEnum.Packs })
+            {
+                int opened = all.FindIndex(r => r.Id == phases[step].Id && r.Status == TelemetryStatusEnum.Running);
+                int closed = all.FindIndex(r => r.Id == phases[step].Id && r.Status != TelemetryStatusEnum.Running);
+                CoreAssert.True(opened >= 0 && opened < closed && all.FindIndex(r => r.ParentId == phases[step].Id) is int child && (child < 0 || opened < child), "a step is written when it starts: " + step + " " + opened + " " + closed);
+            }
             List<PerformanceSampleTelemetry> samples = TelemetryAssert.Final<PerformanceSampleTelemetry>(sink.Records());
             CoreAssert.Equal(report.Performance!.Samples.Count, samples.Count, "samples");
             CoreAssert.True(samples.All(s => s.ParentId == phases[TelemetryPhaseEnum.Performance].Id), "parents");

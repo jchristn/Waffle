@@ -447,6 +447,7 @@ namespace Waffle.Server.Core.Runs
             }
             // Without a report, these are the only counters of this attempt.
             if (outcome?.Report == null) execution?.Latest?.CopyTo(stored);
+            else execution?.Latest?.CopyPacksTo(stored);
             stored.TelemetryComplete = run.TelemetryComplete;
             stored.DroppedRecords = run.DroppedRecords;
             stored.ErrorCode = outcome?.ErrorCode;

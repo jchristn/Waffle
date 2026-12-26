@@ -85,6 +85,15 @@ namespace Waffle.Execution
         }
 
         /// <summary>
+        /// Write the phase with status Running, so that whoever follows the run sees it from its start. Fill in the record of
+        /// the run first.
+        /// </summary>
+        internal void Open()
+        {
+            _Phase.EnsureOpened();
+        }
+
+        /// <summary>
         /// A limit was reached. Only the first time counts for each limit.
         /// </summary>
         internal void Limit(string name, string message, Dictionary<string, string>? details = null)

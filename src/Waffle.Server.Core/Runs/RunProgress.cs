@@ -24,9 +24,12 @@ namespace Waffle.Server.Core.Runs
         private double _ElapsedMs = 0;
         private long _Measurements = 0;
         private long _TotalMeasurements = 0;
+        private int _PackTrials = 0;
+        private int _CompletedPackTrials = 0;
+        private int _PassedPackTrials = 0;
 
         /// <summary>
-        /// <c>planning</c>, <c>running</c>, <c>judging</c>, <c>scoring</c>, <c>performance</c> or <c>done</c>. Default <c>running</c>.
+        /// <c>planning</c>, <c>running</c>, <c>judging</c>, <c>scoring</c>, <c>performance</c>, <c>packs</c> or <c>done</c>. Default <c>running</c>.
         /// </summary>
         public string Phase
         {
@@ -161,6 +164,33 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
+        /// Planned trials of task packs. Minimum 0. Default 0.
+        /// </summary>
+        public int PackTrials
+        {
+            get { return _PackTrials; }
+            set { _PackTrials = Math.Max(value, 0); }
+        }
+
+        /// <summary>
+        /// Trials of task packs that finished. Minimum 0. Default 0.
+        /// </summary>
+        public int CompletedPackTrials
+        {
+            get { return _CompletedPackTrials; }
+            set { _CompletedPackTrials = Math.Max(value, 0); }
+        }
+
+        /// <summary>
+        /// Trials of task packs that passed. Minimum 0. Default 0.
+        /// </summary>
+        public int PassedPackTrials
+        {
+            get { return _PassedPackTrials; }
+            set { _PassedPackTrials = Math.Max(value, 0); }
+        }
+
+        /// <summary>
         /// Milliseconds since the start. Minimum 0. Default 0.
         /// </summary>
         public double ElapsedMs
@@ -185,7 +215,8 @@ namespace Waffle.Server.Core.Runs
             return new RunProgress
             {
                 TotalTrials = run.TrialCount, CompletedTrials = run.CompletedTrials, Errors = run.ErrorCount, InputTokens = run.InputTokens, OutputTokens = run.OutputTokens,
-                Requests = run.Requests, Retries = run.Retries, JudgeRequests = run.JudgeRequests, ChecksTotal = run.ChecksTotal, ChecksPassed = run.ChecksPassed, EstimatedCostUsd = run.EstimatedCostUsd
+                Requests = run.Requests, Retries = run.Retries, JudgeRequests = run.JudgeRequests, ChecksTotal = run.ChecksTotal, ChecksPassed = run.ChecksPassed, EstimatedCostUsd = run.EstimatedCostUsd,
+                PackTrials = run.PackTrials, CompletedPackTrials = run.CompletedPackTrials, PassedPackTrials = run.PassedPackTrials
             };
         }
 
@@ -206,6 +237,20 @@ namespace Waffle.Server.Core.Runs
             run.ChecksTotal = ChecksTotal;
             run.ChecksPassed = ChecksPassed;
             run.EstimatedCostUsd = EstimatedCostUsd;
+            CopyPacksTo(run);
+        }
+
+        /// <summary>
+        /// Replace only the counters of task packs, which no report has. The planned trials of a run stay when these have none.
+        /// </summary>
+        /// <param name="run">Run.</param>
+        internal void CopyPacksTo(Run run)
+        {
+            Require.NotNull(run, nameof(run));
+            if (PackTrials < 1) return;
+            run.PackTrials = PackTrials;
+            run.CompletedPackTrials = CompletedPackTrials;
+            run.PassedPackTrials = PassedPackTrials;
         }
     }
 }

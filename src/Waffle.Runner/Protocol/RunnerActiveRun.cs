@@ -28,6 +28,9 @@ namespace Waffle.Runner.Protocol
         private long _OutputTokens = 0;
         private long _Measurements = 0;
         private long _TotalMeasurements = 0;
+        private int _PackTrials = 0;
+        private int _CompletedPackTrials = 0;
+        private int _PassedPackTrials = 0;
 
         /// <summary>
         /// The run.
@@ -176,6 +179,39 @@ namespace Waffle.Runner.Protocol
         {
             get { return _TotalMeasurements; }
             set { _TotalMeasurements = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Trials of task packs planned, or 0 while the packs step has not started.
+        /// Limits: 0 or more; a negative value becomes 0.
+        /// Default 0.
+        /// </summary>
+        public int PackTrials
+        {
+            get { return _PackTrials; }
+            set { _PackTrials = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Trials of task packs finished.
+        /// Limits: 0 or more; a negative value becomes 0.
+        /// Default 0.
+        /// </summary>
+        public int CompletedPackTrials
+        {
+            get { return _CompletedPackTrials; }
+            set { _CompletedPackTrials = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Trials of task packs that passed.
+        /// Limits: 0 or more; a negative value becomes 0.
+        /// Default 0.
+        /// </summary>
+        public int PassedPackTrials
+        {
+            get { return _PassedPackTrials; }
+            set { _PassedPackTrials = RunnerGuard.Count(value); }
         }
 
         /// <summary>

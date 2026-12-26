@@ -175,6 +175,19 @@ namespace Waffle.Server.Core.Database
             return this;
         }
 
+        /// <summary>
+        /// Mark the phases of a run that are still running as cancelled, because what ran them ended without saying so.
+        /// </summary>
+        /// <param name="runId">Run.</param>
+        /// <param name="first">Whether to do it before everything else in this batch, which can hold new phases. Default false.</param>
+        /// <returns>This batch.</returns>
+        internal WriteBatch ClosePhases(string runId, bool first = false)
+        {
+            Require.NotBlank(runId, nameof(runId));
+            _Steps.Insert(first ? 0 : _Steps.Count, sql => sql.ExecuteAsync("UPDATE run_phases SET status = 'cancelled' WHERE run_id = @p0 AND status = 'running'", runId));
+            return this;
+        }
+
         internal WriteBatch Step(Func<SqlSession, Task> step)
         {
             _Steps.Add(Require.NotNull(step, nameof(step)));

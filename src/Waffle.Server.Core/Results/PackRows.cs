@@ -58,6 +58,22 @@ namespace Waffle.Server.Core.Results
             return ret;
         }
 
+        /// <summary>
+        /// Count the trials of the packs of a run.
+        /// </summary>
+        /// <param name="run">Run that gets the counts.</param>
+        /// <param name="packs">Results.</param>
+        internal static void Count(Run run, PackEvaluation packs)
+        {
+            Require.NotNull(run, nameof(run));
+            Require.NotNull(packs, nameof(packs));
+            List<Waffle.Packs.TaskResult> done = packs.Packs.SelectMany(p => p.Tasks).SelectMany(t => t.Trials).ToList();
+            // A run that stopped early may not know what it planned.
+            run.PackTrials = Math.Max(packs.PlannedTrials > 0 ? packs.PlannedTrials : run.PackTrials, done.Count);
+            run.CompletedPackTrials = done.Count;
+            run.PassedPackTrials = done.Count(t => t.Outcome == TaskOutcomeEnum.Passed);
+        }
+
         private static string Name(string text)
         {
             return String.IsNullOrWhiteSpace(text) ? "unknown" : Cut(text, 256);

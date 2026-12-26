@@ -14,6 +14,7 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Exceptions;
     using Waffle.Performance;
     using Waffle.Reporting;
+    using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
@@ -116,9 +117,11 @@ namespace Waffle.Server.Core.Runs
             List<RunMessage> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);
             List<RunMessage> measuring = new List<RunMessage>();
             RunPlanPerformance? performance = Performance(draft, warnings, measuring);
+            RunPlanPacks? packs = Packs(draft);
             RunPlanResponse ret = new RunPlanResponse
             {
                 Performance = performance,
+                Packs = packs,
                 Selection = plan.Dimensions,
                 Settings = ProfileService.Resolve(draft.Profile, draft.Settings),
                 Cases = plan.Cases.Count,
@@ -132,7 +135,7 @@ namespace Waffle.Server.Core.Runs
                 Messages = RunMessage.From(plan.Messages, plan.Warnings).Concat(warnings).Concat(measuring).ToList(),
                 Executors = await _Router.OptionsAsync(draft.Work, token).ConfigureAwait(false)
             };
-            int trials = Behavior(draft).Trials ?? 1;
+            int trials = Main(draft).Trials ?? 1;
             ret.Dimensions = plan.Dimensions.Select(d => new RunPlanDimension
             {
                 Dimension = d,
@@ -173,6 +176,36 @@ namespace Waffle.Server.Core.Runs
             if (copy.Selection == null || copy.Selection.Count < 1) copy.Selection = parent.Selection.Count > 0 ? parent.Selection : null;
             copy.IdempotencyKey = request.IdempotencyKey;
             return await CreateAsync(caller.InTenant(parent.TenantId), copy, parent, token).ConfigureAwait(false);
+        }
+
+        /// <summary>The request that starts the same run again.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Request. A profile that is still the same is named, one that was changed or deleted since comes as a document.</returns>
+        public async Task<RunRequest> ReadRequestAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(id, nameof(id));
+            Require.NotNull(caller, nameof(caller));
+            Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
+            if (run.RequestDocument == null || run.Source != RunSourceEnum.Server) throw ServerException.InvalidState(ServerJson.EnumText(run.State), "Only a run that was started here has a request.");
+            RunRequest ret = ReadRequest(run);
+            ret.Name = run.Name;
+            ret.Labels = run.Labels;
+            ret.IdempotencyKey = null;
+            if (ret.Selection == null || ret.Selection.Count < 1) ret.Selection = run.Selection.Count > 0 ? run.Selection : null;
+            RunProfile? used = ret.Profile == null ? null : RunProfileJson.Parse(ret.Profile.Value.GetRawText());
+            // A request that names a measurement of a harness is refused, although a profile may ask for it.
+            ret.Steps = PerformanceStep.Names(used, ret.PackIds?.Count > 0, run.SubjectAccess != ServerJson.EnumText(SubjectAccessEnum.Harness));
+            if (used == null) return ret;
+            Profile? named = run.ProfileId == null ? null : await _Database.Profiles.ReadAsync(TenantScope.For(run.TenantId), run.ProfileId, token).ConfigureAwait(false);
+            // What the steps of the request turned on or off is in the steps already.
+            string without = PerformanceStep.WithoutChoice(used);
+            bool same = named?.Document != null ? PerformanceStep.WithoutChoice(RunProfileJson.Parse(named.Document.Value.GetRawText())) == without : run.ProfileId == null && without == PerformanceStep.WithoutChoice(new RunProfile { Name = PerformanceStep.ChosenName });
+            if (!same) return ret;
+            ret.Profile = null;
+            ret.ProfileId = named?.Id;
+            return ret;
         }
 
         /// <summary>Repeat the judging of a run over its stored conversations.</summary>
@@ -344,7 +377,7 @@ namespace Waffle.Server.Core.Runs
         private string Level(RunDraft draft, bool full)
         {
             List<string> levels = new List<string> { "summary", "standard", "full" };
-            ResolvedSettings resolved = RunProfileResolver.Resolve(draft.Profile, draft.Settings, RunStepEnum.Behavior, null);
+            ResolvedSettings resolved = RunProfileResolver.Resolve(draft.Profile, draft.Settings, MainStep(draft), null);
             // The evaluator's own default says nothing about this server, so the level of the server counts instead.
             string wanted = resolved.Origins["telemetryLevel"].Rank() < 1 ? _Settings.Runs.TelemetryLevel : resolved.Values.TelemetryLevel ?? _Settings.Runs.TelemetryLevel;
             if (levels.IndexOf(wanted) > levels.IndexOf(_Settings.Runs.TelemetryLevel))
@@ -355,9 +388,35 @@ namespace Waffle.Server.Core.Runs
             return full && wanted == "full" ? "standard" : wanted;
         }
 
-        private static RunSettings Behavior(RunDraft draft)
+        // The step whose settings describe the run: that of the cases, unless the run has only task packs.
+        private static RunStepEnum MainStep(RunDraft draft)
         {
-            return RunProfileResolver.Resolve(draft.Profile, draft.Settings, RunStepEnum.Behavior, null).Values;
+            return !PerformanceStep.HasCases(draft.Profile) && draft.Packs.Count > 0 ? RunStepEnum.Packs : RunStepEnum.Behavior;
+        }
+
+        private static RunSettings Main(RunDraft draft)
+        {
+            return RunProfileResolver.Resolve(draft.Profile, draft.Settings, MainStep(draft), null).Values;
+        }
+
+        private static RunPlanPacks? Packs(RunDraft draft)
+        {
+            if (draft.Packs.Count < 1) return null;
+            RunPlanPacks ret = new RunPlanPacks();
+            for (int i = 0; i < draft.Packs.Count; i++)
+            {
+                PackOutline outline = draft.Outlines[i];
+                List<int> trials = outline.Tasks.Select(t => RunProfileResolver.TaskTrials(draft.Profile, draft.Settings, outline.Id, t)).Where(t => t > 0).ToList();
+                ret.Packs.Add(new RunPlanPack { PackId = draft.Packs[i].Id, Name = draft.Packs[i].Name, Tasks = trials.Count, Trials = trials.Sum(t => (long)t) });
+            }
+            ret.Tasks = ret.Packs.Sum(p => p.Tasks);
+            ret.Trials = ret.Packs.Sum(p => p.Trials);
+            return ret;
+        }
+
+        private static bool JudgesTasks(RunDraft draft)
+        {
+            return draft.Outlines.Any(o => o.Judged.Any(t => RunProfileResolver.TaskTrials(draft.Profile, draft.Settings, o.Id, t) > 0));
         }
 
         private async Task<Run> ChangedAsync(Caller caller, string id, string audit, string type, CancellationToken token, string? reason = null)
@@ -401,10 +460,11 @@ namespace Waffle.Server.Core.Runs
                 Pack pack = await _Catalog.ReadPackAsync(inTenant, id, token).ConfigureAwait(false);
                 packs.Add(pack.Valid ? pack : throw ServerException.Invalid("packIds", "invalid", "The pack " + pack.Name + " did not pass validation."));
             }
-            List<string> hashes = new List<string>();
-            foreach (Pack pack in packs) hashes.Add(await _Catalog.RunnerHashAsync(pack, token).ConfigureAwait(false));
+            List<PackOutline> outlines = new List<PackOutline>();
+            foreach (Pack pack in packs) outlines.Add(await _Catalog.OutlineAsync(pack, token).ConfigureAwait(false));
+            List<string> hashes = outlines.ConvertAll(o => o.Hash);
             RunProfile? profile = await _Profiles.FindAsync(inTenant, Input.Text(request.ProfileId, "profileId", false), request.Profile, "profile", token).ConfigureAwait(false);
-            profile = PerformanceStep.Choose(profile, request.Steps, subject);
+            profile = PerformanceStep.Choose(profile, request.Steps, subject, packs.Count > 0);
             RunSettings? settings = ProfileService.ParseSettings(request.Settings);
             if (settings?.Judge != null) throw ServerException.Invalid("settings", "invalid", "Send the judge of a run as `judgeId`.");
             Dictionary<string, RunJudge> named = await RunJudge.FindAsync(_Database, caller.WriteTenantId, profile, token).ConfigureAwait(false);
@@ -417,16 +477,18 @@ namespace Waffle.Server.Core.Runs
             if (selection.Count < 1) selection.Add(DimensionCatalog.DefaultSelection);
             RunWork work = new RunWork(caller.WriteTenantId) { Subject = subject, JudgeSubject = named.Values.Select(n => n.Subject).FirstOrDefault(n => n.RunnerOnly) ?? judgeSubject, HasPacks = packs.Count > 0, PackHashes = hashes, HasProfile = profile != null, HasPerformance = PerformanceStep.IsOn(profile) && PerformanceStep.CanMeasure(subject), HasSuites = request.SuiteIds?.Count > 0, RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count), Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
             Input.Map(request.Labels, new Dictionary<string, string>(), "labels", 256);
-            return new RunDraft(request, subject, work)
+            RunDraft ret = new RunDraft(request, subject, work)
             {
-                Judge = judge, JudgeSubject = judgeSubject, Profile = profile, Settings = settings, NamedJudges = named, Selection = selection, Packs = packs,
+                Judge = judge, JudgeSubject = judgeSubject, Profile = profile, Settings = settings, NamedJudges = named, Selection = selection, Packs = packs, Outlines = outlines,
                 Suites = await _Catalog.SourcesAsync(inTenant, Input.Texts(request.SuiteIds, new List<string>(), "suiteIds"), token).ConfigureAwait(false)
             };
+            if (MainStep(ret) == RunStepEnum.Packs && !work.HasPerformance && Packs(ret)!.Trials < 1) throw ServerException.Invalid("packIds", "invalid", "The profile turns off every task of these packs, so the run would do nothing.");
+            return ret;
         }
 
         private async Task<EvaluationPlan> PlanAsync(RunDraft draft, CancellationToken token)
         {
-            if (Behavior(draft).Limits?.MaxCostUsd != null && draft.Subject.InputPricePerMillionTokens == null && draft.Subject.OutputPricePerMillionTokens == null)
+            if (Main(draft).Limits?.MaxCostUsd != null && draft.Subject.InputPricePerMillionTokens == null && draft.Subject.OutputPricePerMillionTokens == null)
             {
                 throw ServerException.Invalid("maxCostUsd", "invalid", "A cost limit needs prices. Set inputPricePerMillionTokens and outputPricePerMillionTokens of the subject, or limit the tokens with `maxTokens`.");
             }
@@ -458,12 +520,12 @@ namespace Waffle.Server.Core.Runs
             {
                 ret.Add(new RunMessage(ReportMessageCodes.StepLeftOut, "The performance step will not run: " + PerformanceStep.HarnessReason + ".") { Parameters = new Dictionary<string, string> { { "step", PerformanceStep.Name }, { "error", PerformanceStep.HarnessReason } } });
             }
-            if (!RunsCases(draft)) return await StorageAsync(ret, token).ConfigureAwait(false);
-            if (draft.Judge == null) ret.Add(new RunMessage(RunMessageCodes.NoJudge, "Without a judge, rubric checks are not graded."));
-            if (draft.Judge != null && draft.JudgeSubject?.Id == draft.Subject.Id) ret.Add(new RunMessage(RunMessageCodes.SubjectJudgesItself, "The subject judges its own answers."));
+            bool judged = PerformanceStep.HasCases(draft.Profile) || JudgesTasks(draft);
+            if (judged && draft.Judge == null) ret.Add(new RunMessage(RunMessageCodes.NoJudge, "Without a judge, rubric checks are not graded."));
+            if (judged && draft.Judge != null && draft.JudgeSubject?.Id == draft.Subject.Id) ret.Add(new RunMessage(RunMessageCodes.SubjectJudgesItself, "The subject judges its own answers."));
             if (draft.Packs.Count > 0)
             {
-                string tasks = draft.Packs.Sum(p => p.TaskCount).ToString(CultureInfo.InvariantCulture);
+                string tasks = Packs(draft)!.Tasks.ToString(CultureInfo.InvariantCulture);
                 ret.Add(new RunMessage(RunMessageCodes.PackTasksLeftOut, "The estimate leaves out " + tasks + " pack tasks.") { Parameters = new Dictionary<string, string> { { "tasks", tasks } } });
             }
             return await StorageAsync(ret, token).ConfigureAwait(false);
@@ -475,10 +537,10 @@ namespace Waffle.Server.Core.Runs
             return warnings;
         }
 
-        private static bool RunsCases(RunDraft draft)
+        private static string DefaultName(RunDraft draft)
         {
-            // Packs have a warning of their own.
-            return draft.Packs.Count > 0 || Behavior(draft).Enabled != false;
+            string what = PerformanceStep.HasCases(draft.Profile) ? String.Join(", ", draft.Selection) : draft.Packs.Count > 0 ? String.Join(", ", draft.Packs.Select(p => p.Name)) : PerformanceStep.Name;
+            return Cut(draft.Subject.Name + " " + what);
         }
 
         // Why a workload is skipped goes to the messages only, because the workload has the sentence.
@@ -533,7 +595,7 @@ namespace Waffle.Server.Core.Runs
             // Also here, so that a step which cannot work is refused now and not after the cases.
             Performance(draft, new List<RunMessage>(), new List<RunMessage>());
             RunExecutorOption option = await _Router.ChooseAsync(draft.Work, token).ConfigureAwait(false);
-            RunSettings behavior = Behavior(draft);
+            RunSettings main = Main(draft);
             List<RunMessage> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);
             string? profileId = request.ProfileId ?? parent?.ProfileId;
             // The run keeps the profile as it is now. A later change must not alter a resumed or cloned run.
@@ -550,7 +612,7 @@ namespace Waffle.Server.Core.Runs
             Run run = new Run
             {
                 TenantId = caller.WriteTenantId,
-                Name = Input.Text(request.Name, "name", false) ?? Cut(draft.Subject.Name + " " + (RunsCases(draft) ? String.Join(", ", draft.Selection) : PerformanceStep.Name)),
+                Name = Input.Text(request.Name, "name", false) ?? DefaultName(draft),
                 Source = RunSourceEnum.Server,
                 State = Start(option),
                 Executor = draft.Work.Executor,
@@ -571,17 +633,18 @@ namespace Waffle.Server.Core.Runs
                 EndpointHost = Uri.TryCreate(draft.Subject.Endpoint, UriKind.Absolute, out Uri? uri) ? uri.Host : null,
                 Harness = draft.Subject.Harness,
                 JudgeModel = draft.JudgeSubject?.Model,
-                Seed = behavior.Seed ?? RandomNumberGenerator.GetInt32(1, Int32.MaxValue),
-                Trials = behavior.Trials ?? 1,
+                Seed = main.Seed ?? draft.Settings?.Seed ?? RandomNumberGenerator.GetInt32(1, Int32.MaxValue),
+                Trials = main.Trials ?? 1,
                 DimensionCount = plan.Dimensions.Count,
                 CaseCount = plan.Cases.Count,
                 TrialCount = plan.Trials,
+                PackTrials = (int)Math.Min(Packs(draft)?.Trials ?? 0, Int32.MaxValue),
                 NotApplicableCount = plan.Cases.Count - plan.ApplicableCases,
-                MaxTokens = behavior.Limits?.MaxTokens,
-                MaxCostUsd = behavior.Limits?.MaxCostUsd,
-                MaxRequests = behavior.Limits?.MaxRequests,
+                MaxTokens = main.Limits?.MaxTokens,
+                MaxCostUsd = main.Limits?.MaxCostUsd,
+                MaxRequests = main.Limits?.MaxRequests,
                 TelemetryLevel = level,
-                CaptureContent = behavior.CaptureContent ?? true,
+                CaptureContent = main.CaptureContent ?? true,
                 Warnings = warnings.ConvertAll(w => w.Text),
                 Messages = warnings,
                 SuiteHashes = plan.Suites.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First().Sha256),

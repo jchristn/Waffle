@@ -84,7 +84,7 @@ model until the profile is valid. `schemas/waffle-run-profile-1.0.schema.json` g
 | TUI | The cases, then `performance`. It leaves packs out, with a warning. |
 | `waffle perf` | `performance` only. |
 | `waffle pack run` | `packs` only. |
-| Server and runners | The cases, then `performance`. Packs run when the run names some. `steps` of the request chooses between the cases and `performance`. |
+| Server and runners | The cases, then `performance`. Then the packs that the run names. `steps` of the request chooses: `["packs"]` runs the packs without any case, `["performance"]` only measures. |
 
 A step runs when the profile has it and does not set `enabled` to `false`. The two extra steps start after the cases are
 scored. They never change a score, the configuration hash or an exit code: a failed task, a failed measurement or a step

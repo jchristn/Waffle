@@ -277,6 +277,7 @@ namespace Test.Shared.Server.Docs
             yield return Step(f, "Wait until it is measured", "GET", "/api/v1/runs/{{measuredRunId}}").Until(_Ended).Need("measuredRunId").Say("A run is `incomplete` when a limit kept it from measuring everything. What it measured can be read.");
 
             f = "Runs/Copy, replay and delete";
+            yield return Step(f, "Read what started it", "GET", "/api/v1/runs/{{runId}}/request").Say("The answer is a body for `/api/v1/runs` or `/api/v1/runs/plan`. Change what should differ. An imported run answers 409 `invalidState`.");
             yield return Step(f, "Run it again", "POST", "/api/v1/runs/{{runId}}/clone").Expect(201, 409).Send("{ \"name\": \"Copy of the first run\" }").Save("copyRunId", "id").Say("Sends requests to the model again. An imported run answers 409 `invalidState`.");
             yield return Step(f, "Wait for the copy", "GET", "/api/v1/runs/{{copyRunId}}").Until(_Ended).Need("copyRunId");
             yield return Step(f, "Judge the stored conversations again", "POST", "/api/v1/runs/{{runId}}/replay").Expect(201, 409).Send("{ \"judgeId\": \"{{judgeId}}\", \"name\": \"Judged again\" }").Save("replayRunId", "id").Say("Sends requests to the judge, not to the model that was evaluated.");

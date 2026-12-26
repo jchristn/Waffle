@@ -361,6 +361,12 @@ namespace Waffle.Server.Core.Runners
             }
             while (filter.ContinuationToken != null);
             await execution.WriteAsync(new WriteBatch().DeleteChildren<TaskResult>(run.Id).Add(PackRows.From(run, packs, ids, trials)), new List<string> { "tasks" }).ConfigureAwait(false);
+            Run known = new Run { TrialCount = run.TrialCount, PackTrials = run.PackTrials };
+            (execution.Latest ?? RunProgress.From(run)).CopyTo(known);
+            PackRows.Count(known, packs);
+            RunProgress last = RunProgress.From(known);
+            last.Phase = PerformanceStep.PacksName;
+            execution.Progress(last);
         }
     }
 }
