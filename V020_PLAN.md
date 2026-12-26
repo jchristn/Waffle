@@ -535,7 +535,7 @@ Batches carry a run id, executor epoch and sequence number. Repeating a batch ha
 | Model requests, overall and per endpoint host | 16 and 4 |
 | Maximum telemetry level | `full` |
 | Full content retention | 30 days |
-| Telemetry rows retention | 90 days |
+| Telemetry rows retention | 365 days (`retention.telemetryDays`) |
 | Scores and reports retention | kept until deleted |
 | Request history retention | 30 days |
 | Content storage limit | 20 GB, with a warning at 80% |
@@ -762,11 +762,10 @@ docker/
   .env.example
   start.sh  start.bat       create keys on first use, then start
   update.sh update.bat      pull, down, up -d, ps -a
-  reset.sh  reset.bat
   PORTS.md
-  waffle/waffle.json
   observability/            prometheus, tempo, loki, collector, grafana provisioning
-  factory/                  clean settings and reset scripts
+  factory/                  waffle/waffle.json (first settings), reset.sh, reset.bat
+build-server, build-dashboard, build-all   .sh and .bat in the repository root
 ```
 
 | Service | Host port on `127.0.0.1` |
@@ -938,7 +937,7 @@ Exit: measured delays match the stub within tolerance, and streaming and non-str
 - [x] Catalog, records, sinks, spool, redaction and trace file.
 - [x] Records in every subject, tool loop, harness, grader, judge and scoring step.
 - [x] OpenTelemetry spans and metrics; `waffle trace`.
-- [x] Retention defaults: content 30 days, telemetry rows 90 days. Measured in the database with short stub replies: 3 to 8 KB per trial at `summary`, 13 to 22 KB at `standard` and `full`. One thorough run a day (8,196 trials) keeps about 10 to 14 GB for 90 days.
+- [x] Retention defaults: content 30 days, telemetry rows 365 days, chosen by Joel because use is infrequent. Measured in the database with short stub replies: 3 to 8 KB per trial at `summary`, 13 to 22 KB at `standard` and `full`. One thorough run a day (8,196 trials) adds about 40 to 57 GB a year.
 - [ ] Repeat the measurement of the time overhead of telemetry on a quiet machine.
 
 Exit: one run emits every applicable catalog field, canary keys appear nowhere and scores match a run with telemetry off.
