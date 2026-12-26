@@ -69,6 +69,7 @@ alpha and may contain breaking changes.
 - Extra headers of subjects and judges can come from stored secrets. Readable values that look like keys give a warning and are hidden from viewers. White space around pasted keys is removed.
 - Audit events keep the name of the record. The dialog for a new runner shows every step.
 - Fixed: duplicating a profile lost its settings.
+- A measurement that waited for another run of the same tenant names that run. Runs of other tenants are never mentioned. Runs have `totalTokens` and `totalCostUsd`, and lists sort by the column that carries the mark.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

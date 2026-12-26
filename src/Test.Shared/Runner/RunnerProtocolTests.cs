@@ -279,6 +279,9 @@ namespace Test.Shared.Runner
             CoreAssert.Throws<ArgumentNullException>(() => new RunnerRunOffer { Subject = null! }, "null subject");
             CoreAssert.Throws<ArgumentNullException>(() => new RunnerRunOffer { Packs = null! }, "null list");
             CoreAssert.Throws<ArgumentException>(() => new RunnerRunOffer { RunId = "../x" }, "a path as run id");
+            CoreAssert.Throws<ArgumentException>(() => new RunnerRunOffer { Group = "../x" }, "a path as group");
+            CoreAssert.Throws<ArgumentException>(() => new RunnerRunOffer { Group = "" }, "an empty group");
+            CoreAssert.True(new RunnerRunOffer().Group == null, "no group unless the server says one");
             CoreAssert.Throws<ArgumentOutOfRangeException>(() => new RunnerRunOffer { LeaseEpoch = 0 }, "epoch 0");
             CoreAssert.Throws<ArgumentOutOfRangeException>(() => new RunnerRunSettings { Trials = 0 }, "no trials");
             CoreAssert.Throws<ArgumentOutOfRangeException>(() => new RunnerRunSettings { Temperature = Double.NaN }, "NaN");

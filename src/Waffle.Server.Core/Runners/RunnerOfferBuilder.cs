@@ -52,6 +52,7 @@ namespace Waffle.Server.Core.Runners
             {
                 CorrelationId = Guid.NewGuid().ToString("N"),
                 RunId = run.Id,
+                Group = run.TenantId,
                 LeaseEpoch = Require.Range(epoch, 1, Int32.MaxValue, nameof(epoch)),
                 Subject = await SubjectAsync(subject, subjects, token).ConfigureAwait(false),
                 Settings = Settings(execution, subject),

@@ -72,7 +72,7 @@ function page(rows: Record<string, unknown>[], c: Call): Record<string, unknown>
 
 const SORT: Record<string, (r: Row) => unknown> = {
   created: (r) => r.createdUtc, name: (r) => r.name ?? r.caseKey ?? r.path ?? r.dimension, position: (r) => r.position ?? r.sequence, score: (r) => r.score ?? r.overallScore, duration: (r) => r.durationMs ?? r.totalMs,
-  tokens: (r) => (r.inputTokens === null ? null : Number(r.inputTokens) + Number(r.outputTokens)), cost: (r) => r.costUsd ?? r.estimatedCostUsd, started: (r) => r.startedUtc,
+  tokens: (r) => r.totalTokens ?? r.outputTokens, cost: (r) => ('totalCostUsd' in r ? r.totalCostUsd : r.costUsd), started: (r) => r.startedUtc,
 };
 
 /** Checks the query of a list against the contract, then filters and sorts. */
@@ -107,7 +107,7 @@ function select(rows: Row[], c: Call): Row[] {
   if (ordering && (!parts || !list.sorts.includes(parts[1]!))) throw new Failure(400, 'validationFailed', 'This list cannot be sorted that way.', ['ordering']);
   if (parts) {
     const value = SORT[parts[1]!]!, sign = parts[2] === 'Ascending' ? 1 : -1;
-    result = [...result].sort((a, b) => { const x = value(a) as string | number | null, y = value(b) as string | number | null; return x === y ? 0 : x === null || x === undefined ? 1 : y === null || y === undefined ? -1 : (x < y ? -1 : 1) * sign; });
+    result = [...result].sort((a, b) => { const x = value(a) as string | number | null, y = value(b) as string | number | null; return x === y ? 0 : x === null || x === undefined ? -sign : y === null || y === undefined ? sign : (x < y ? -1 : 1) * sign; });
   }
   return result;
 }
@@ -497,7 +497,7 @@ setInterval(() => { for (const ws of sockets.keys()) ws.send(JSON.stringify({ ty
 setInterval(() => {
   for (const run of store.all('Run').filter((r) => r.state === 'running')) {
     const done = Math.min(Number(run.trialCount) - 2, Number(run.completedTrials) + 1);
-    Object.assign(run, { completedTrials: done, inputTokens: Number(run.inputTokens) + 420, outputTokens: Number(run.outputTokens) + 130, requests: Number(run.requests) + 1 });
+    Object.assign(run, { completedTrials: done, inputTokens: Number(run.inputTokens) + 420, outputTokens: Number(run.outputTokens) + 130, totalTokens: Number(run.totalTokens) + 550, requests: Number(run.requests) + 1 });
     emit('run.progress', String(run.tenantId), run.id, { phase: 'running', totalTrials: run.trialCount, completedTrials: done, activeTrials: 2, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: Date.now() - Date.parse(String(run.startedUtc)), message: null });
   }
 }, 1000).unref();

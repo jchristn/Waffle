@@ -483,6 +483,8 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
                 measurement_cost_usd REAL,
                 judge_input_tokens INTEGER,
                 judge_output_tokens INTEGER,
+                total_tokens INTEGER NOT NULL,
+                total_cost_usd REAL,
                 max_tokens INTEGER,
                 max_cost_usd REAL,
                 max_requests INTEGER,

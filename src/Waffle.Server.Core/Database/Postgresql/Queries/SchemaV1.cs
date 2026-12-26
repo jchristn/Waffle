@@ -483,6 +483,8 @@ namespace Waffle.Server.Core.Database.Postgresql.Queries
                 measurement_cost_usd NUMERIC(20,8),
                 judge_input_tokens BIGINT,
                 judge_output_tokens BIGINT,
+                total_tokens BIGINT NOT NULL,
+                total_cost_usd NUMERIC(20,8),
                 max_tokens BIGINT,
                 max_cost_usd NUMERIC(20,8),
                 max_requests BIGINT,

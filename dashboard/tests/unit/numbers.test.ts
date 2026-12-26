@@ -40,6 +40,10 @@ describe('the totals of a run', () => {
   it('have no cost when a part of it is not known', () => {
     expect(runTotals({ ...run, estimatedCostUsd: null }).costUsd).toBeNull();
     expect(runTotals({ ...run, measurementRequests: 1 }).costUsd).toBeNull();
+    expect(runTotals({ ...run, inputTokens: 0, outputTokens: 0, estimatedCostUsd: null }).costUsd).toBeNull();
+  });
+  it('of a run that only measured have the cost of the measurement, as on the server', () => {
+    expect(runTotals({ ...run, inputTokens: 0, outputTokens: 0, estimatedCostUsd: null, measurementRequests: 1, measurementInputTokens: 6, measurementCostUsd: 2 })).toMatchObject({ tokens: 6, costUsd: 2 });
   });
   it('of a replay are those of the judge', () => {
     expect(runTotals({ ...run, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0.2, judgeInputTokens: 7, judgeOutputTokens: 3 })).toMatchObject({ tokens: 10, costUsd: 0.2 });

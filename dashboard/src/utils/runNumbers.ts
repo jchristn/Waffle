@@ -12,9 +12,11 @@ export const isReplay = (run: Pick<Run, 'source'>): boolean => run.source === 'r
 export function runTotals(run: Counted): { tokens: number; measuredTokens: number; costUsd: number | null; measuredCostUsd: number | null } {
   const measuredTokens = run.measurementInputTokens + run.measurementOutputTokens;
   const measured = run.measurementRequests > 0;
-  const unknown = run.estimatedCostUsd === null || (measured && run.measurementCostUsd === null);
+  const caseTokens = run.inputTokens + run.outputTokens + (run.judgeInputTokens ?? 0) + (run.judgeOutputTokens ?? 0);
+  // The server counts the same way for the order of a list. See TotalCostUsd of a run.
+  const unknown = (run.estimatedCostUsd === null && (caseTokens > 0 || run.measurementCostUsd === null)) || (measured && run.measurementCostUsd === null);
   return {
-    tokens: run.inputTokens + run.outputTokens + (run.judgeInputTokens ?? 0) + (run.judgeOutputTokens ?? 0) + measuredTokens,
+    tokens: caseTokens + measuredTokens,
     measuredTokens,
     costUsd: unknown ? null : (run.estimatedCostUsd ?? 0) + (run.measurementCostUsd ?? 0),
     measuredCostUsd: measured ? run.measurementCostUsd : null,

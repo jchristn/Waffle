@@ -416,6 +416,7 @@ Offers a run. The runner answers `runAccepted` or `runRefused`.
 |---|---|---|---|---|
 | `runId` | id | yes | 1 to 64 letters, digits, `_`, `-` | The run. |
 | `leaseEpoch` | integer | yes | 1 to 9223372036854775807 | Lease the message belongs to. |
+| `group` | id | no | 1 to 64 letters, digits, `_`, `-` | Whose run it is. A measurement that waited for another run on the same host names that run only when both offers have the same group. Without it, no run is named. |
 | `subject` | [RunnerSubject](#runnersubject) | yes |  | The model under test. |
 | `judge` | [RunnerJudge](#runnerjudge) | no |  | Judge, or null. |
 | `settings` | [RunnerRunSettings](#runnerrunsettings) | yes |  | What to run. |

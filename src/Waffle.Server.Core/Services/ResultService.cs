@@ -119,7 +119,15 @@ namespace Waffle.Server.Core.Services
             Run run = await RunAsync(caller, runId, token).ConfigureAwait(false);
             if (run.ReportPayloadId == null) return new RunPerformance();
             PerformanceResult? result = ReportStore.Parse(await _Reports.ReadAsync(run, false, caller.CanReadContent, token).ConfigureAwait(false)).Performance;
-            return result == null ? new RunPerformance() : PerformanceRows.Overview(result, caller.CanReadContent);
+            if (result == null) return new RunPerformance();
+            RunPerformance ret = PerformanceRows.Overview(result, caller.CanReadContent);
+            // The report can come from anywhere, so an id in it only becomes a name when the run is one of this tenant.
+            foreach (string id in PerformanceRows.SharedRuns(result))
+            {
+                Run? other = await _Database.Runs.ReadAsync(TenantScope.For(run.TenantId), id, token).ConfigureAwait(false);
+                if (other != null && other.Id != run.Id) ret.SharedRuns.Add(new RunReference { Id = other.Id, Name = other.Name });
+            }
+            return ret;
         }
 
         /// <summary>Read the usage of a run.</summary>

@@ -142,5 +142,42 @@ test.describe('the numbers of a run', () => {
     await go(page, `${MEASURED}/performance`);
     await expect(page.getByText('requests waited 2.4 sec for it')).toBeVisible();
     await expect(page.getByText('Measurements without a rate for this reason: 2.')).toBeVisible();
+    await expect(page.getByText('Runs that used the host at that time')).toHaveCount(0);
+  });
+
+  test('a measurement links to the runs of the same tenant that it waited for', async ({ page }) => {
+    const problems = watch(page);
+    await signIn(page);
+    const text = 'Other work used the same host during the measurement. The other work included run_1007, run_1012.';
+    await page.route('**/performance/overview', async (route) => { const r = await route.fetch(); return route.fulfill({ response: r, json: { ...((await r.json()) as object), warnings: [text, 'Another warning.'], messages: [{ code: 'measurementShared', text, parameters: { waitMs: '2400', workloads: '0', runs: 'run_1007, run_1012' } }], sharedRuns: [{ id: 'run_1007', name: 'Nightly <b>beside</b>' }, { id: 'run_1012', name: 'A very-long-name-'.repeat(12) }] } }); });
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await go(page, `${MEASURED}/performance`);
+      const notice = page.locator('.notice', { hasText: 'Runs that used the host at that time' });
+      await expect(notice).toHaveCount(1);
+      await expect(notice.getByRole('link')).toHaveCount(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await accessibility(page)).toEqual([]);
+    }
+    await page.getByRole('link', { name: 'Nightly <b>beside</b>' }).click();
+    await expect(page).toHaveURL(/\/runs\/run_1007/);
+    expect(problems).toEqual([]);
+  });
+
+  test('runs are sorted by the tokens and the cost that the list shows', async ({ page }) => {
+    await signIn(page);
+    await go(page, '/runs');
+    const scale: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 };
+    for (const [heading, order] of [['Tokens', 'tokens'], ['Total cost', 'cost']] as const) {
+      const place = await page.getByRole('columnheader').allTextContents().then((all) => all.findIndex((x) => x.includes(heading)));
+      const shown = async () => (await page.locator(`table.data tbody tr > :nth-child(${place + 1})`).allInnerTexts()).map((x) => { const m = /^\$?([\d.,]+)([KMB]?)/.exec(x.trim()); return m ? Number(m[1]!.replace(/,/g, '')) * (scale[m[2]!] ?? 1) : -1; });
+      for (const direction of ['Descending', 'Ascending']) {
+        const answer = page.waitForResponse((r) => r.url().includes(`ordering=${order}`));
+        await page.getByRole('columnheader', { name: heading }).getByRole('button').click();
+        const url = (await answer).url();
+        await expect.poll(async () => { const list = await shown(); const sorted = [...list].sort((a, b) => (url.includes('Descending') ? b - a : a - b)); return list.length > 5 && list.some((x) => x !== list[0]) && JSON.stringify(list) === JSON.stringify(sorted); }, { message: `${heading} ${direction} ${url}` }).toBe(true);
+      }
+    }
+    await expect(page.getByText('from measurements').first()).toBeVisible();
   });
 });

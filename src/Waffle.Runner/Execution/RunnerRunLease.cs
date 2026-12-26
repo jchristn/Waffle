@@ -1,6 +1,7 @@
 namespace Waffle.Runner.Execution
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Hosting;
@@ -9,7 +10,7 @@ namespace Waffle.Runner.Execution
     /// <summary>
     /// A lease for a whole run that can be paused: each trial waits for the pause gate before its first request. Thread safe.
     /// </summary>
-    internal sealed class RunnerRunLease : IRunLease
+    internal sealed class RunnerRunLease : IRunLease, ISharedLease
     {
         private readonly RunnerPauseGate _Gate;
         private readonly IDisposable _Inner;
@@ -19,6 +20,12 @@ namespace Waffle.Runner.Execution
         public bool? Exclusive
         {
             get { return (_Inner as IConcurrencyLease)?.Exclusive; }
+        }
+
+        /// <inheritdoc />
+        public IReadOnlyList<string> WaitedFor
+        {
+            get { return (_Inner as ISharedLease)?.WaitedFor ?? Array.Empty<string>(); }
         }
 
         internal RunnerRunLease(RunnerPauseGate gate, IDisposable inner, Action released)
