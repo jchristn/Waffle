@@ -11,7 +11,7 @@ import { RecordFields } from '../components/RecordInspector.tsx';
 import { ErrorState, Loading, Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
 import ScorePlot from '../charts/ScorePlot.tsx';
-import type { Comparison } from '../api/types.ts';
+import type { Comparison, RunMessage } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
@@ -19,16 +19,22 @@ import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote } from '../hooks/useRemote.ts';
 import { formatNumber, formatPercent, NO_VALUE } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
+import { sentenceText } from '../utils/messages.ts';
 
 /** One row of the library's comparison report. */
 export interface Difference { id: string; baseline: number | null; candidate: number | null; delta: number | null; low: number | null; high: number | null; matchedCases: number; discordant: number; signTestP: number | null; significant: boolean; regression: boolean; improvement: boolean }
-interface Report { baselineModel?: string; candidateModel?: string; dimensions?: Difference[]; subDimensions?: Difference[]; unmatchedCases?: string[] }
+interface Report { baselineModel?: string; candidateModel?: string; dimensions?: Difference[]; subDimensions?: Difference[]; unmatchedCases?: string[]; messages?: RunMessage[] }
 
 /** Points, not percent of a percent: 0.8 to 0.9 is +10 points. */
 export function pointsText(delta: number | null): string {
   if (delta === null) return NO_VALUE;
   const text = formatNumber(Math.abs(delta) * 100, 1);
   return `${delta > 0 ? '+' : delta < 0 ? '-' : ''}${text}`;
+}
+
+/** A probability. Zero would claim a certainty that no test has. */
+export function chanceText(p: number | null): string {
+  return p !== null && p < 0.001 ? `< ${formatNumber(0.001, 3)}` : formatNumber(p, 3);
 }
 
 export default function Compare() {
@@ -107,7 +113,7 @@ function ComparisonPage({ id }: { id: string }) {
   return (
     <>
       <PageHeader title={data.name} crumbs={[{ label: t('nav.compare'), to: '/compare' }]} summary={<div className="row"><Badge status={data.regression ? 'regressed' : 'ok'} /><span>{t('compare.verdict', { tolerance: formatNumber(data.tolerance * 100, 1) })}</span></div>} />
-      {data.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{w}</span></Notice>)}
+      {data.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{sentenceText(w, report.messages)}</span></Notice>)}
       <div className="tiles">
         <Tile label={label('field', 'baselineRunId')} value={nameOf(data.baselineRunId)} note={report.baselineModel} to={`/runs/${data.baselineRunId}`} />
         <Tile label={label('field', 'candidateRunId')} value={nameOf(data.candidateRunId)} note={report.candidateModel} to={`/runs/${data.candidateRunId}`} />
@@ -140,7 +146,7 @@ function Differences({ title, rows, group }: { title: string; rows: readonly Dif
               <td>{group ? label(group, d.id) : <span className="ltr">{d.id}</span>}</td>
               <td className="end num">{formatPercent(d.baseline)}</td><td className="end num">{formatPercent(d.candidate)}</td><td className="end num"><span className="ltr">{pointsText(d.delta)}</span></td>
               <td className="end num nowrap"><span className="ltr">{d.low === null || d.high === null ? NO_VALUE : `${pointsText(d.low)} ... ${pointsText(d.high)}`}</span></td>
-              <td className="end num">{formatNumber(d.matchedCases)}</td><td className="end num">{formatNumber(d.discordant)}</td><td className="end num">{formatNumber(d.signTestP, 3)}</td>
+              <td className="end num">{formatNumber(d.matchedCases)}</td><td className="end num">{formatNumber(d.discordant)}</td><td className="end num"><span className="ltr">{chanceText(d.signTestP)}</span></td>
               <td><Badge status={d.regression ? 'regressed' : d.improvement ? 'improved' : 'noChange'} />{d.significant && <span className="muted small"> {t('compare.significant')}</span>}</td>
             </tr>
           ))}</tbody>

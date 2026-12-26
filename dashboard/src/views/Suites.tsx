@@ -68,7 +68,7 @@ function Templates({ title, suiteId }: { title: string; suiteId?: string }) {
     <>
       <DataTable
         id="templates" prefix="t." title={title} load={useCallback((q, s) => api.list('templates', { ...q, suiteId }, s), [api, suiteId])} rowId={(x) => x.id} rowName={(x) => x.id} onOpen={setPreview}
-        columns={withCell(columnsFor<TemplateInfo>('!id', 'dimension', 'subDimension', 'kind', 'suite', '-suiteVersion', '-source', 'graders', '-requires', '-generator', 'description'), 'id', (x) => x.id, { label: t('suite.template') })}
+        columns={withCell(columnsFor<TemplateInfo>('!id', 'dimension', 'subDimension', 'kind', 'suite', '-suiteVersion', '-source', '-graders', '-requires', '-generator', 'description'), 'id', (x) => x.id, { label: t('suite.template') })}
         filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), choiceFilter('kind', 'kind', ['trap', 'control', 'standard'])]}
         actions={(x) => [{ label: t('suite.preview'), icon: 'play', onSelect: () => setPreview(x) }, { label: t('common.view'), icon: 'eye', onSelect: () => setView(x) }]}
         empty={{ title: t('table.none') }}

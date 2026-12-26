@@ -384,6 +384,17 @@ namespace Waffle.Server.Core.Results
                     if (transcript != null) await rows.AddAsync(id, transcript.Transcript, token).ConfigureAwait(false);
                 }
             }
+            // Tasks of packs are not in the report's cases. Without their trials, commands and requests would belong to nothing.
+            foreach (Trial task in timed.Values.Where(PackRows.IsTask).OrderBy(t => t.Position).ThenBy(t => t.Id, StringComparer.Ordinal))
+            {
+                task.Position = trials.Count;
+                trials.Add(task);
+                foreach (Check check in stored.ChecksOf(task.Id))
+                {
+                    check.Position = checks.Count;
+                    checks.Add(check);
+                }
+            }
             // First, because it removes the checks of trials that ran again.
             rows.AddTo(batch);
             batch.Add(cases).Add(trials).Add(checks).Add(votes);

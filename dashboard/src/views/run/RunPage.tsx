@@ -58,7 +58,7 @@ export default function RunPage() {
       </PageHeader>
       {(run.errorCode || run.errorMessage) && <Notice tone="danger"><strong>{errorOf(run)}</strong>{run.errorMessage && run.errorCode && <div dir="auto" className="small">{run.errorMessage}</div>}</Notice>}
       {run.incompleteReason && <Notice tone="warning"><strong>{t('run.incomplete')}</strong> <span dir="auto">{sentenceText(run.incompleteReason, run.messages)}</span></Notice>}
-      {!run.telemetryComplete && <Notice tone="warning">{t('run.telemetryGap', { count: run.droppedRecords })}</Notice>}
+      {!run.telemetryComplete && <Notice tone="warning">{run.droppedRecords > 0 ? t('run.telemetryGap', { count: run.droppedRecords }) : t('run.telemetryIncomplete')}</Notice>}
       {run.contentExpiredUtc && <Notice>{t('payload.expired', { date: formatDateTime(run.contentExpiredUtc) })}</Notice>}
       <TabLinks name={t('run.sections')} active={current ?? ''} tabs={RUN_TABS.map((x) => ({ key: x, to: `/runs/${run.id}${x === 'overview' ? '' : `/${x}`}`, label: t(`run.tab.${x}`) }))} />
       <div className="stack" key={current}>

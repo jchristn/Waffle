@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/api/errors.ts';
 import type { Query } from '../../src/api/query.ts';
 import type { Page } from '../../src/api/types.ts';
+import LineChart from '../../src/charts/LineChart.tsx';
 import CodeViewer from '../../src/components/CodeViewer.tsx';
 import DataTable, { type DataTableProps } from '../../src/components/DataTable.tsx';
 import { Field, FormSummary, useForm, type FieldSpec } from '../../src/components/Form.tsx';
@@ -218,5 +219,17 @@ describe('performance overview', () => {
     expect(screen.queryByText('Repeated prompts, median time')).toBeNull();
     expect(screen.queryByText('What was measured')).toBeNull();
     expect(tile('Estimated cost').textContent).toContain('The subject has no prices');
+  });
+});
+
+describe('LineChart', () => {
+  const chart = (points: { x: number; y: number | null }[]) => <LineChart title="Rate" xName="Requests" formatX={String} formatY={(v) => `${v}/s`} series={[{ name: 'Rate', points }]} />;
+  it('says that nothing was measured instead of drawing empty axes', () => {
+    const { container, rerender } = render(chart([{ x: 1, y: null }, { x: 2, y: null }]));
+    expect(container.querySelector('.plot')).toBeNull();
+    expect(screen.getByText('No data for this selection')).toBeTruthy();
+    // One value is enough for a chart, and zero is a value.
+    rerender(chart([{ x: 1, y: null }, { x: 2, y: 0 }]));
+    expect(container.querySelector('.plot')).not.toBeNull();
   });
 });

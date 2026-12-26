@@ -1586,7 +1586,7 @@ export interface Comparison {
   result: string;
   /** Warnings, such as settings that differ. */
   warnings: string[];
-  /** Comparison report. Empty in lists. */
+  /** Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`. */
   report: unknown;
   /** Last change. */
   updatedUtc: string;

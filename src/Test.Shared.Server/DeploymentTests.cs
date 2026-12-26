@@ -292,7 +292,12 @@ namespace Test.Shared.Server
         {
             string tests = Path.Combine(Root(), "dashboard", "tests");
             List<string> listed = All(Read("dashboard/playwright.config.ts"), "'([a-z0-9-]+\\.spec\\.ts)'");
-            Same(Directory.GetFiles(tests, "*.spec.ts", SearchOption.AllDirectories).Select(f => Path.GetFileName(f)), listed, "browser tests");
+            string real = Path.Combine(tests, "real") + Path.DirectorySeparatorChar;
+            List<string> specs = Directory.GetFiles(tests, "*.spec.ts", SearchOption.AllDirectories).ToList();
+            Same(specs.Where(f => !f.StartsWith(real, StringComparison.Ordinal)).Select(f => Path.GetFileName(f)), listed, "browser tests");
+            CoreAssert.True(specs.Any(f => f.StartsWith(real, StringComparison.Ordinal)) && Read("dashboard/playwright.real.config.ts").Contains("testDir: 'tests/real'", StringComparison.Ordinal), "browser tests with the real server");
+            string workflow = Read(".github/workflows/tests.yaml");
+            foreach (string script in new string[] { "npm run check", "npm run test:e2e", "npm run test:real" }) CoreAssert.True(workflow.Contains("run: " + script + "\n", StringComparison.Ordinal), "CI runs " + script);
             CoreAssert.True(Read("dashboard/vitest.config.ts").Contains("include: ['tests/unit/**/*.test.{ts,tsx}']", StringComparison.Ordinal), "pattern of the unit tests");
             string units = Path.Combine(tests, "unit") + Path.DirectorySeparatorChar;
             Same(new List<string>(), Directory.GetFiles(tests, "*.test.*", SearchOption.AllDirectories).Where(f => !f.StartsWith(units, StringComparison.Ordinal)), "unit tests outside tests/unit");

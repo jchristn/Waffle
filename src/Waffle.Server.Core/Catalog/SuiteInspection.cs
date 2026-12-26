@@ -72,5 +72,10 @@ namespace Waffle.Server.Core.Catalog
         /// Language or toolchain in the files, or null.
         /// </summary>
         public string? Language { get; set; }
+
+        /// <summary>
+        /// Content hash by which runners know a pack, or null when it cannot be loaded. Any value is valid.
+        /// </summary>
+        public string? Hash { get; set; }
     }
 }

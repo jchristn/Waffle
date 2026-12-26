@@ -101,12 +101,17 @@ npm run check                     # types, lint, texts and unit tests
 npm run build                     # needed before the browser tests
 npx playwright install chromium   # once
 npm run test:e2e                  # browser tests against the mock API, on ports 18841 and 18842
+npm run test:real                 # browser tests against the real server, after `dotnet build src/Waffle.sln`
 ```
 
 The browser tests open every page at 1280, 768 and 390 pixels in both themes. A page fails when it is wider than the screen,
 breaks a WCAG 2.2 A or AA rule that axe can check, logs an error, or calls another host. Key pages are also opened in English, Spanish,
 Japanese, Arabic and both pseudo-locales. The flows sign in, finish the wizard without changing the password, and plan, start,
 pause, resume and cancel a run.
+
+`test:real` takes about half a minute. It starts a new server, an example model and a runner on free ports, keeps all their
+data in a temporary folder, and stops them at the end. Its tests sign in, add a model, follow a run on the server and one on the
+runner, compare the pages with the answers of the server, and delete the runs. Change them when the mock API and the real server could differ.
 
 Pictures to look at:
 

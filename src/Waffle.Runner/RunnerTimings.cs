@@ -14,6 +14,7 @@ namespace Waffle.Runner
         private TimeSpan _HandshakeTimeout = TimeSpan.FromSeconds(15);
         private TimeSpan _ConnectTimeout = TimeSpan.FromSeconds(15);
         private TimeSpan _HeartbeatInterval = TimeSpan.FromSeconds(15);
+        private TimeSpan _BusyHeartbeatInterval = TimeSpan.FromSeconds(2);
         private TimeSpan _DeadLinkTimeout = TimeSpan.FromSeconds(45);
         private TimeSpan _DropDelay = TimeSpan.FromSeconds(3);
         private TimeSpan _FirstRefusalDelay = TimeSpan.FromSeconds(10);
@@ -54,6 +55,16 @@ namespace Waffle.Runner
         {
             get { return _HeartbeatInterval; }
             set { _HeartbeatInterval = RunnerGuard.Range(value, _Min, _Max); }
+        }
+
+        /// <summary>
+        /// Time between heartbeats while a run is active, because they carry its progress. Has no effect when it is longer than <see cref="HeartbeatInterval"/>.
+        /// Default 2 seconds, minimum 1 millisecond, maximum 1 day.
+        /// </summary>
+        public TimeSpan BusyHeartbeatInterval
+        {
+            get { return _BusyHeartbeatInterval; }
+            set { _BusyHeartbeatInterval = RunnerGuard.Range(value, _Min, _Max); }
         }
 
         /// <summary>

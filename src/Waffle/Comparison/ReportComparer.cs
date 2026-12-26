@@ -2,6 +2,7 @@ namespace Waffle.Comparison
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using Waffle.Catalog;
     using Waffle.Exceptions;
@@ -53,16 +54,20 @@ namespace Waffle.Comparison
                     + "). Run both with the same selection, variants and seed, or allow a partial comparison.");
             List<string> matched = b.Keys.Where(k => c2.ContainsKey(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
             if (matched.Count == 0) throw new WaffleConfigurationException("The reports have no graded case in common.");
-            if (ret.UnmatchedCases.Count > 0) ret.Warnings.Add(ret.UnmatchedCases.Count + " unmatched case(s) left out of the comparison.");
-            if (baseline.Settings.Seed != candidate.Settings.Seed) ret.Warnings.Add("The reports use different seeds (" + baseline.Settings.Seed + " and " + candidate.Settings.Seed + ").");
+            if (ret.UnmatchedCases.Count > 0) Warn(ret, ReportMessageCodes.CompareUnmatched, ret.UnmatchedCases.Count + " unmatched case(s) left out of the comparison.", "cases", Text(ret.UnmatchedCases.Count));
+            if (baseline.Settings.Seed != candidate.Settings.Seed) Warn(ret, ReportMessageCodes.CompareSeeds, "The reports use different seeds (" + baseline.Settings.Seed + " and " + candidate.Settings.Seed + ").", "baseline", Text(baseline.Settings.Seed), "candidate", Text(candidate.Settings.Seed));
             ret.SettingDifferences = SettingComparer.Compare(baseline, candidate);
-            ret.Warnings.AddRange(SettingComparer.Warnings(ret.SettingDifferences));
+            foreach (ReportMessage message in SettingComparer.Warnings(ret.SettingDifferences))
+            {
+                ret.Warnings.Add(message.Text);
+                ret.Messages.Add(message);
+            }
             foreach (SuiteInfo s in baseline.Suites)
             {
                 SuiteInfo? other = candidate.Suites.FirstOrDefault(x => x.Id == s.Id);
                 if (other == null) continue;
-                if (other.Version != s.Version) ret.Warnings.Add("Suite " + s.Id + " has version " + s.Version + " in the baseline and " + other.Version + " in the candidate; results should not be pooled.");
-                else if (!String.Equals(other.Sha256, s.Sha256, StringComparison.Ordinal)) ret.Warnings.Add("Suite " + s.Id + " content differs between the reports at the same version.");
+                if (other.Version != s.Version) Warn(ret, ReportMessageCodes.CompareSuiteVersion, "Suite " + s.Id + " has version " + s.Version + " in the baseline and " + other.Version + " in the candidate; results should not be pooled.", "suite", s.Id, "baseline", Text(s.Version), "candidate", Text(other.Version));
+                else if (!String.Equals(other.Sha256, s.Sha256, StringComparison.Ordinal)) Warn(ret, ReportMessageCodes.CompareSuiteContent, "Suite " + s.Id + " content differs between the reports at the same version.", "suite", s.Id);
             }
 
             List<string> dims = matched.Select(k => b[k].Dimension).Distinct(StringComparer.Ordinal).OrderBy(d => DimensionCatalog.IndexOf(d)).ThenBy(d => d, StringComparer.Ordinal).ToList();
@@ -76,6 +81,19 @@ namespace Waffle.Comparison
             ret.Regression = ret.Dimensions.Any(d => d.Regression);
             ret.Result = ret.Regression ? "REGRESSION" : "PASS";
             return ret;
+        }
+
+        private static string Text(int value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static void Warn(ComparisonReport report, string code, string text, params string[] parameters)
+        {
+            ReportMessage message = new ReportMessage(code, text);
+            for (int i = 0; i + 1 < parameters.Length; i += 2) message.Parameters[parameters[i]] = parameters[i + 1];
+            report.Warnings.Add(text);
+            report.Messages.Add(message);
         }
 
         /// <summary>

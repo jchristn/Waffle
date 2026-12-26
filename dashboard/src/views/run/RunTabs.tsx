@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Badge from '../../components/Badge.tsx';
-import FieldValue from '../../components/FieldValue.tsx';
+import FieldValue, { selectionText } from '../../components/FieldValue.tsx';
 import { choiceFilter, columnsFor, numberFilter, searchFilter, textFilter, withCell, yesNoFilter } from '../../components/columns.tsx';
 import { JsonViewer, DiffViewer } from '../../components/CodeViewer.tsx';
 import { CopyableId } from '../../components/CopyButton.tsx';
@@ -253,10 +253,12 @@ export function Performance({ run }: Props) {
       </div>
       {found && <PerformanceOverview found={found} />}
       {summary.data && summary.data.totalRecords > 0 && <RunTable runId={run.id} kind="performance" record="PerformanceSummary" title={t('performance.summary')} name={(x) => x.metric} filters={[choiceFilter('probe', 'probe', probes)]} columns={performanceColumns()} />}
-      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} specs={['!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-exclusive', '-error']} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled'])]} />
+      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} columns={sampleColumns()} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled'])]} />
     </>
   );
 }
+
+const sampleColumns = () => withCell(columnsFor<PerformanceSample>('!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-exclusive', '-error'), 'probe', (x) => labelFor('probe', x.probe));
 
 /** Summaries mix units, so each cell is formatted by the metric's own unit. */
 function performanceColumns() {
@@ -274,7 +276,7 @@ export function Tasks({ run }: Props) {
   const [open, setOpen] = useState<TaskResult | null>(null);
   return (
     <>
-      <RunTable runId={run.id} kind="tasks" record="TaskResult" title={t('run.tab.tasks')} sort="-createdUtc" empty={{ title: t('tasksTab.none'), body: t('tasksTab.noneHelp'), icon: 'box' }} name={(x: TaskResult) => x.task} onOpen={setOpen} columns={withCell(columnsFor<TaskResult>('!task=name', 'packName', 'trialNumber', 'outcome', 'score=score', 'mutants', 'reason', 'durationMs', '-packHash', '-createdUtc=created'), 'mutants', (x) => (x.mutants.length === 0 ? <span className="muted">-</span> : <span className="num">{formatOf(x.mutants.filter((m) => m.killed).length, x.mutants.length)}</span>))} filters={[searchFilter(), textFilter('packName'), choiceFilter('outcome', 'status', ['passed', 'failed', 'couldNotRun', 'notGraded'])]} />
+      <RunTable runId={run.id} kind="tasks" record="TaskResult" title={t('run.tab.tasks')} sort="task" empty={{ title: t('tasksTab.none'), body: t('tasksTab.noneHelp'), icon: 'box' }} name={(x: TaskResult) => x.task} onOpen={setOpen} columns={withCell(columnsFor<TaskResult>('!task=name', 'packName', 'trialNumber', 'outcome', 'score=score', 'mutants', 'reason', 'durationMs', '-packHash', '-createdUtc=created'), 'mutants', (x) => (x.mutants.length === 0 ? <span className="muted">-</span> : <span className="num">{formatOf(x.mutants.filter((m) => m.killed).length, x.mutants.length)}</span>))} filters={[searchFilter(), textFilter('packName'), choiceFilter('outcome', 'status', ['passed', 'failed', 'couldNotRun', 'notGraded'])]} />
       {open && <Modal title={open.task} subtitle={open.packName} size="large" onClose={() => setOpen(null)}>{open.mutants.length > 0 && <Mutants list={open.mutants} />}<h3>{t('inspector.allFields')}</h3><RecordFields kind="TaskResult" record={open} />{open.trialId && <div className="row"><Link className="btn" to={`/runs/${run.id}/trials/${open.trialId}`}>{t('request.openTrial')}</Link></div>}</Modal>}
     </>
   );
@@ -371,8 +373,8 @@ export function Configuration({ run }: Props) {
   return (
     <>
       <section className="panel"><dl className="facts">
-        <div><dt>{label('field', 'configurationHash')}</dt><dd>{run.configurationHash ? <span className="row-tight"><CopyableId value={run.configurationHash} short /><Link to={`/runs?configurationHash=${encodeURIComponent(run.configurationHash)}`}>{t('run.sameConfiguration')}</Link></span> : '-'}</dd></div>
-        <div><dt>{label('field', 'selection')}</dt><dd>{run.selection.join(', ') || '-'}</dd></div>
+        <div><dt>{label('field', 'configurationHash')}</dt><dd>{run.configurationHash ? <span className="row"><CopyableId value={run.configurationHash} short /><Link to={`/runs?configurationHash=${encodeURIComponent(run.configurationHash)}`}>{t('run.sameConfiguration')}</Link></span> : '-'}</dd></div>
+        <div><dt>{label('field', 'selection')}</dt><dd>{run.selection.map(selectionText).join(', ') || '-'}</dd></div>
         <div><dt>{label('field', 'profileId')}</dt><dd>{run.profileId ? <Link to={`/profiles/${run.profileId}`}>{run.profileId}</Link> : t('run.noProfile')}</dd></div>
         <div><dt>{label('field', 'seed')}</dt><dd className="num ltr">{run.seed ?? '-'}</dd></div>
         <div><dt>{label('field', 'telemetryLevel')}</dt><dd>{label('choice', run.telemetryLevel) || '-'}</dd></div>
