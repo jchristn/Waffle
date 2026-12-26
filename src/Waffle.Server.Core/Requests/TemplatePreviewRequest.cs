@@ -16,7 +16,7 @@ namespace Waffle.Server.Core.Requests
         public int? Seed { get; set; }
 
         /// <summary>
-        /// Variants to generate. Minimum 1, maximum 20.
+        /// Variants to generate. Default 1. Minimum 1, maximum 20.
         /// </summary>
         public int? Variants
         {

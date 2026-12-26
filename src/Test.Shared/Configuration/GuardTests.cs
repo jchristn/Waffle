@@ -243,7 +243,7 @@ namespace Test.Shared.Configuration
             Bad("prices", () => r.Pricing.InputPerMillionTokens = -1, () => r.Pricing.OutputPerMillionTokens = -0.01m);
             Bad("scoring", () => r.Scoring.BootstrapResamples = 99, () => r.Scoring.StrongThreshold = 1.5, () => r.Scoring.HighMinCases = -1, () => r.Scoring.MinJudgeKappa = -1.1);
             JudgeOptions j = new JudgeOptions();
-            Bad("judge", () => j.Kappa = 1.01, () => j.MaxRetries = 11, () => j.MaxTokens = 0);
+            Bad("judge", () => j.Kappa = 1.01, () => j.MaxRetries = 21, () => j.MaxTokens = 0);
             SubjectSpec spec = new SubjectSpec();
             Bad("timeouts", () => spec.TimeoutSeconds = 0, () => spec.TimeoutSeconds = 3601, () => spec.EpisodeTimeoutSeconds = 9, () => spec.EpisodeTimeoutSeconds = 86401);
         }

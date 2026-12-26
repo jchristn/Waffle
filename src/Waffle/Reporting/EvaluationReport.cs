@@ -12,7 +12,12 @@ namespace Waffle.Reporting
     /// </summary>
     public class EvaluationReport
     {
-        private string _SchemaVersion = "1.1";
+        /// <summary>
+        /// Schema version of the reports this version of Waffle writes.
+        /// </summary>
+        public const string CurrentSchemaVersion = "1.1";
+
+        private string _SchemaVersion = CurrentSchemaVersion;
         private int? _RepeatedTrials = null;
         private List<ReportMessage>? _Messages = null;
         private ToolInfo _Tool = new ToolInfo();
@@ -39,7 +44,7 @@ namespace Waffle.Reporting
         public string SchemaVersion
         {
             get { return _SchemaVersion; }
-            set { _SchemaVersion = value ?? "1.1"; }
+            set { _SchemaVersion = value ?? CurrentSchemaVersion; }
         }
 
         /// <summary>

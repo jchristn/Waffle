@@ -65,7 +65,7 @@ that is not a default, and where it comes from; `--all` adds the defaults and `-
 | `schemaVersion` | `1.0`. Optional. |
 | `name` | Required. |
 | `description` | Optional. |
-| `selection` | Dimensions, sub-dimensions, templates and presets, as in `--dimensions`. Used when the run gives none. |
+| `selection` | Dimensions, sub-dimensions, templates and presets, as in `--dimensions`. Used when the run gives none. When neither gives one, `quick` runs, in the tool, the REST interface and MCP. |
 | `defaults` | Settings for every step that uses them, judging included. |
 | `steps` | `behavior` (the cases), `judging` (the judge's requests), `performance` and `packs`. |
 | `dimensions`, `subDimensions`, `templates` | Inside `behavior` and `judging`: settings by id. |

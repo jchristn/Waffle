@@ -6,12 +6,14 @@ namespace Waffle.Server.Mcp.Tools
     using System.Text.Json;
     using System.Text.Json.Nodes;
     using System.Threading.Tasks;
+    using Waffle.Comparison;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
+    using Comparison = Waffle.Server.Core.Models.Comparison;
 
     /// <summary>
     /// Tools that compare runs and explain scores.
@@ -39,7 +41,7 @@ namespace Waffle.Server.Mcp.Tools
                     McpParameter.Id("baselineRunId", "Run to compare with. Give this or baselineId.", false),
                     McpParameter.Id("baselineId", "Stored baseline to compare with, instead of baselineRunId.", false),
                     McpParameter.Id("candidateRunId", "Run under test."),
-                    McpParameter.Number("tolerance", "Largest fall of a score that is not a regression.", 0, 1, 0.05m),
+                    McpParameter.Number("tolerance", "Largest fall of a score that is not a regression.", 0, 1, (decimal)ComparisonOptions.DefaultTolerance),
                     McpParameter.Text("name", "Name of the comparison. Default: made from both runs.", 256)
                 }, async call =>
                 {

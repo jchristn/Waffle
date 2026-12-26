@@ -101,7 +101,7 @@ namespace Waffle.Server.Mcp.Tools
                 McpParameter.Id("judgeId", "Judge for checks that code cannot decide, from waffle_enumerate_judges. Default: none.", false),
                 McpParameter.Id("profileId", "Run profile, from waffle_enumerate_profiles. Default: none.", false),
                 McpParameter.Texts("steps", "Steps to run: behavior for the cases, performance for speed measurements, or both. performance alone gives no scores. A harness cannot be measured. Default: behavior, and performance when the profile turns it on.", 2, 16),
-                McpParameter.Texts("selection", "Dimension ids, group names or template ids to run. Default: the selection of the profile, otherwise all.", 500, 256),
+                McpParameter.Texts("selection", "Dimension ids, group names or template ids to run. Default: the selection of the profile, otherwise quick, as in waffle run. all runs every dimension. An empty list is refused.", 500, 256),
                 McpParameter.Whole("maxTokens", "Stop when the run has used this many input and output tokens.", 1, 9000000000000000),
                 McpParameter.Number("maxCostUsd", "Stop when the run has cost this many US dollars. Needs a subject with prices.", 0.000001m, 1000000000m),
                 McpParameter.Json("settings", "Run settings that replace those of the profile, such as {\"trials\": 1, \"minCases\": 5}. waffle_resolve_profile lists the names. A telemetryLevel above the server setting runs.telemetryLevel is refused with validationFailed."),

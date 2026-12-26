@@ -1721,8 +1721,8 @@ Judge to create or change.
 | `subjectId` | string | yes | Subject of the same tenant with `api` access. Required to create. At most 64 characters. |
 | `family` | string | yes | Model family. At most 64 characters. |
 | `kappa` | number | yes | Agreement with human labels. |
-| `maxTokens` | integer | yes | Token limit of one reply. 16 to 100000. |
-| `maxRetries` | integer | yes | Retries for a reply that cannot be read. 0 to 20. |
+| `maxTokens` | integer | yes | Token limit of one reply. 16 to 100000. Default 4096. |
+| `maxRetries` | integer | yes | Retries for a reply that cannot be read. 0 to 20. Default 3. |
 | `active` | boolean | yes | Whether it can be used in new runs. |
 
 ### DimensionInfo
@@ -1911,7 +1911,7 @@ Run to plan or start.
 | `profileId` | string | yes | Profile. Default: built-in limits and defaults only. At most 64 characters. |
 | `profile` | JSON | yes | Run profile document, instead of `profileId`. |
 | `settings` | JSON | yes | Explicit run settings, for example `{ "trials": 5, "limits": { "maxCostUsd": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |
-| `selection` | string[] | yes | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |
+| `selection` | string[] | yes | Dimensions, groups or templates. Default: the profile's selection, otherwise `quick`, as in `waffle run`. `all` runs every dimension. An empty list is refused. |
 | `steps` | string[] | yes | Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. |
 | `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
 | `packIds` | string[] | yes | Packs to run, at most 32. They need a runner. |
@@ -2164,7 +2164,7 @@ Comparison to create or rename.
 | `baselineRunId` | string | yes | Run compared with. Required to create unless `baselineId` is given. At most 64 characters. |
 | `baselineId` | string | yes | Baseline, instead of `baselineRunId`. At most 64 characters. |
 | `candidateRunId` | string | yes | Run under test. Required to create. At most 64 characters. |
-| `tolerance` | number | yes | Largest drop that is not a regression. Default 0.05. |
+| `tolerance` | number | yes | Largest drop that is not a regression. Default 0.02. |
 
 ### ScorePoint
 

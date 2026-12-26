@@ -59,7 +59,7 @@ function ComparisonList() {
     { name: 'against', label: t('compare.against'), type: 'select', required: true, choices: [{ value: 'run', label: t('compare.aRun') }, { value: 'baseline', label: t('compare.aBaseline') }], initial: against },
     { name: 'baselineRunId', label: label('field', 'baselineRunId'), type: 'select', required: true, choices: scored, visible: (v) => v.against === 'run' },
     { name: 'baselineId', label: label('field', 'baselineId'), type: 'select', required: true, choices: baselines.map((b) => ({ value: b.id, label: b.name })), visible: (v) => v.against === 'baseline' },
-    { name: 'tolerance', label: label('field', 'tolerance'), type: 'number', required: true, min: 0, max: 1, initial: '0.05', help: t('compare.toleranceHelp') },
+    { name: 'tolerance', label: label('field', 'tolerance'), type: 'number', required: true, min: 0, max: 1, initial: '0.02', help: t('compare.toleranceHelp') },
     { name: 'name', label: label('field', 'name'), type: 'text', maxLength: 256 },
   ];
   const remove = async (c: Comparison) => {

@@ -9,6 +9,7 @@ namespace Waffle.Server.Core.Runs
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Cases;
+    using Waffle.Catalog;
     using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Performance;
@@ -164,6 +165,8 @@ namespace Waffle.Server.Core.Runs
             RunRequest copy = ReadRequest(parent);
             copy.Name = request.Name;
             copy.SubjectId = request.SubjectId ?? copy.SubjectId;
+            // A clone runs what its parent ran, also when the parent was stored under another default.
+            if (copy.Selection == null || copy.Selection.Count < 1) copy.Selection = parent.Selection.Count > 0 ? parent.Selection : null;
             copy.IdempotencyKey = request.IdempotencyKey;
             return await CreateAsync(caller.InTenant(parent.TenantId), copy, parent, token).ConfigureAwait(false);
         }
@@ -404,8 +407,10 @@ namespace Waffle.Server.Core.Runs
             string? missing = RunJudge.Names(profile).FirstOrDefault(n => !named.ContainsKey(n));
             if (missing != null) throw ServerException.Invalid(request.ProfileId != null ? "profileId" : "profile", "invalid", "The profile names the judge " + missing + ", which does not exist or is turned off.");
             List<string> selection = Input.Texts(request.Selection, new List<string>(), "selection", 500);
+            // An empty list says nothing about what to run, so it is not taken for a default.
+            if (request.Selection != null && selection.Count < 1) throw ServerException.Invalid("selection", "required", "`selection` is empty. Name at least one dimension, group or template, or leave the field out to run the profile's selection or `" + DimensionCatalog.DefaultSelection + "`.");
             if (selection.Count < 1) selection = profile?.Selection?.ToList() ?? new List<string>();
-            if (selection.Count < 1) selection.Add("all");
+            if (selection.Count < 1) selection.Add(DimensionCatalog.DefaultSelection);
             RunWork work = new RunWork(caller.WriteTenantId) { Subject = subject, JudgeSubject = named.Values.Select(n => n.Subject).FirstOrDefault(n => n.RunnerOnly) ?? judgeSubject, HasPacks = packs.Count > 0, PackHashes = hashes, HasProfile = profile != null, HasPerformance = PerformanceStep.IsOn(profile) && PerformanceStep.CanMeasure(subject), HasSuites = request.SuiteIds?.Count > 0, RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count), Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
             Input.Map(request.Labels, new Dictionary<string, string>(), "labels", 256);
             return new RunDraft(request, subject, work)
@@ -532,6 +537,8 @@ namespace Waffle.Server.Core.Runs
             }
             // The profile says it now.
             request.Steps = null;
+            // Written out, so that a later change of the default does not alter a clone.
+            request.Selection = draft.Selection;
             string level = Level(draft, warnings.Any(w => w.Code == RunMessageCodes.ContentStorageFull));
             Run run = new Run
             {

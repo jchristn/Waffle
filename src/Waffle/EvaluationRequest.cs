@@ -4,6 +4,7 @@ namespace Waffle
     using System.Collections.Generic;
     using System.Globalization;
     using Waffle.Cases;
+    using Waffle.Catalog;
     using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Hosting;
@@ -28,7 +29,7 @@ namespace Waffle
     /// </remarks>
     public class EvaluationRequest
     {
-        private List<string> _Dimensions = new List<string> { "quick" };
+        private List<string> _Dimensions = new List<string> { DimensionCatalog.DefaultSelection };
         private bool _DimensionsGiven = false;
         private int? _Variants = null;
         private CaseTargets _Targets = new CaseTargets();
@@ -593,7 +594,7 @@ namespace Waffle
         /// </summary>
         public bool DimensionsGiven
         {
-            get { return _DimensionsGiven || _Dimensions.Count != 1 || _Dimensions[0] != "quick"; }
+            get { return _DimensionsGiven || _Dimensions.Count != 1 || _Dimensions[0] != DimensionCatalog.DefaultSelection; }
         }
 
         /// <summary>

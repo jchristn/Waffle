@@ -92,7 +92,8 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Dimensions, groups or templates. Default: the profile's selection, otherwise <c>all</c>.
+        /// Dimensions, groups or templates. Default: the profile's selection, otherwise <c>quick</c>, as in <c>waffle run</c>. <c>all</c>
+        /// runs every dimension. An empty list is refused.
         /// </summary>
         public List<string>? Selection
         {
