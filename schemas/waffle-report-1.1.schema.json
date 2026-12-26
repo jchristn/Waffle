@@ -147,6 +147,51 @@
         "packs"
       ]
     },
+    "replay": {
+      "description": "What grading stored conversations again took, or null when this is not a replay. Usage is then that of the run whose conversations these are.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "runId": {
+          "description": "Run whose conversations were graded again.",
+          "type": "string"
+        },
+        "judgeRequests": {
+          "description": "Requests to the judge.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "judgeInputTokens": {
+          "description": "Input tokens of the judge, 0 when it does not measure its requests.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "judgeOutputTokens": {
+          "description": "Output tokens of the judge, 0 when it does not measure its requests.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokensEstimated": {
+          "description": "Whether some of those token counts were estimated.",
+          "type": "boolean"
+        },
+        "estimatedCostUsd": {
+          "description": "Cost of the judge in US dollars, or null when it is not known.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "casesWithoutReply": {
+          "description": "Judged cases that stay without a grade, because the run had no judge and so never sent them.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "repeatedTrials": {
       "description": "Errored trials that ran again after a resume with retry, over every resume, or null when there were none.",
       "type": [

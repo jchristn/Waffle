@@ -137,7 +137,7 @@ namespace Waffle.Server.Core.Database
             conditions.In("state", RunStates.Ended);
             return Database.WriteAsync(async sql =>
             {
-                if (await sql.ExecuteAsync("UPDATE runs SET content_expired_utc = " + time + ", updated_utc = " + time + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) < 1) return false;
+                if (await sql.ExecuteAsync("UPDATE runs SET replay_blocked_by = CASE WHEN report_payload_id IS NULL THEN 'noReport' ELSE 'noConversations' END, content_expired_utc = " + time + ", updated_utc = " + time + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) < 1) return false;
                 await sql.ExecuteAsync("DELETE FROM payload_references WHERE run_id = @p0 AND field <> 'report'", id).ConfigureAwait(false);
                 // The journal of a run that did not complete repeats its conversations.
                 await sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0", id).ConfigureAwait(false);

@@ -55,7 +55,7 @@ namespace Waffle.Telemetry
         }
 
         /// <summary>
-        /// Time spent in requests.
+        /// Time the subject took to respond, waits inside Waffle left out.
         /// Minimum 0.
         /// </summary>
         public double? ModelMs

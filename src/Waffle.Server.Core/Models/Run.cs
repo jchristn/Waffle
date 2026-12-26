@@ -4,6 +4,8 @@ namespace Waffle.Server.Core.Models
     using System.Collections.Generic;
     using System.Text.Json;
     using System.Text.Json.Serialization;
+    using System.Linq;
+    using Waffle.Reporting;
     using Waffle.Server.Core.Enums;
 
     /// <summary>
@@ -37,6 +39,13 @@ namespace Waffle.Server.Core.Models
         private long _Retries = 0;
         private long _JudgeRequests = 0;
         private decimal? _EstimatedCostUsd = null;
+        private long _MeasurementRequests = 0;
+        private long _MeasurementInputTokens = 0;
+        private long _MeasurementOutputTokens = 0;
+        private decimal? _MeasurementCostUsd = null;
+        private long? _JudgeInputTokens = null;
+        private long? _JudgeOutputTokens = null;
+        private string? _ReplayBlockedBy = ReplayProblems.NoReport;
         private long? _MaxTokens = null;
         private decimal? _MaxCostUsd = null;
         private long? _MaxRequests = null;
@@ -395,7 +404,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Judge requests.
+        /// Judge requests. When stored conversations were judged again, those of the new judge.
         /// </summary>
         public long JudgeRequests
         {
@@ -409,12 +418,67 @@ namespace Waffle.Server.Core.Models
         public bool TokensEstimated { get; set; } = false;
 
         /// <summary>
-        /// Estimated cost in US dollars.
+        /// Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of
+        /// the judge, because nothing was sent to the model.
         /// </summary>
         public decimal? EstimatedCostUsd
         {
             get { return _EstimatedCostUsd; }
             set { _EstimatedCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Requests of the performance step. They are not among <see cref="Requests"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long MeasurementRequests
+        {
+            get { return _MeasurementRequests; }
+            set { _MeasurementRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of the performance step. They are not among <see cref="InputTokens"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long MeasurementInputTokens
+        {
+            get { return _MeasurementInputTokens; }
+            set { _MeasurementInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of the performance step. They are not among <see cref="OutputTokens"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long MeasurementOutputTokens
+        {
+            get { return _MeasurementOutputTokens; }
+            set { _MeasurementOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of the performance step in US dollars, or null when it is not known. It is not part of <see cref="EstimatedCostUsd"/>. Minimum 0. Default null.
+        /// </summary>
+        public decimal? MeasurementCostUsd
+        {
+            get { return _MeasurementCostUsd; }
+            set { _MeasurementCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of the judge when stored conversations were judged again, or null in other runs. Minimum 0. Default null.
+        /// </summary>
+        public long? JudgeInputTokens
+        {
+            get { return _JudgeInputTokens; }
+            set { _JudgeInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of the judge when stored conversations were judged again, or null in other runs. Minimum 0. Default null.
+        /// </summary>
+        public long? JudgeOutputTokens
+        {
+            get { return _JudgeOutputTokens; }
+            set { _JudgeOutputTokens = Require.AtLeastZero(value); }
         }
 
         /// <summary>
@@ -607,6 +671,16 @@ namespace Waffle.Server.Core.Models
         {
             get { return _ContentExpiredUtc; }
             set { _ContentExpiredUtc = Require.Utc(value); }
+        }
+
+        /// <summary>
+        /// Why another judge cannot grade its stored conversations, one of <see cref="ReplayProblems"/>, or null when one can.
+        /// An unknown value becomes <c>noReport</c>. Default <c>noReport</c>.
+        /// </summary>
+        public string? ReplayBlockedBy
+        {
+            get { return _ReplayBlockedBy; }
+            set { _ReplayBlockedBy = value == null || ReplayProblems.All.Contains(value) ? value : ReplayProblems.NoReport; }
         }
 
         /// <summary>

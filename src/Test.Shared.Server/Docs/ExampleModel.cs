@@ -22,7 +22,7 @@ namespace Test.Shared.Server.Docs
         /// <returns>Running model.</returns>
         public static Task<ModelHost> StartAsync(CancellationToken token)
         {
-            return ModelHost.StartAsync(FlawRunner.Request(new List<string> { "ambiguity" }, 2, 1), token);
+            return ModelHost.StartAsync(FlawRunner.Request(new List<string> { "ambiguity", "writing.clarity" }, 2, 1), token);
         }
 
         /// <summary>

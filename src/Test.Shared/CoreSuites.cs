@@ -52,6 +52,7 @@ namespace Test.Shared
                 BudgetWaitTests.Suite(),
                 JudgeVoteTests.Suite(),
                 ReportMessageTests.Suite(),
+                ReplayTests.Suite(),
                 JournalTests.Suite(),
                 ReportSettingsTests.Suite(),
                 LimiterTests.Suite(),
@@ -80,6 +81,7 @@ namespace Test.Shared
                 TelemetryMappingTests.Suite(),
                 TelemetryDiagnosticsTests.Suite(),
                 TelemetryRunTests.Suite(),
+                TrialTimesTests.Suite(),
                 HostTelemetryTests.Suite(),
                 RunStepTests.Suite(),
                 TelemetryVolumeTests.Suite()

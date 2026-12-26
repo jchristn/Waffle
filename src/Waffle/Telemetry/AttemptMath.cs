@@ -55,7 +55,7 @@ namespace Waffle.Telemetry
         }
 
         // A figure made from others is missing for the reason they are.
-        private static TelemetryMissingEnum ReasonOf(TelemetryRecord record, string field)
+        internal static TelemetryMissingEnum ReasonOf(TelemetryRecord record, string field)
         {
             TelemetryMissingEnum reason;
             return record.Missing != null && record.Missing.TryGetValue(field, out reason) ? reason : TelemetryMissingEnum.NotRecorded;

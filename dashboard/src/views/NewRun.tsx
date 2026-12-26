@@ -131,6 +131,12 @@ export default function NewRun() {
   );
 }
 
+/** The steps the run will take. The plan holds the settings of all steps, also of those that do nothing. */
+export function runningSteps(plan: Pick<RunPlanResponse, 'trials' | 'performance' | 'settings'>, request: Pick<RunRequest, 'judgeId' | 'packIds'>): string[] {
+  const judged = plan.trials > 0 && (Boolean(request.judgeId) || plan.settings.some((s) => s.name === 'judge' && Boolean(s.value)));
+  return ['run', ...(plan.trials > 0 ? ['behavior'] : []), ...(judged ? ['judging'] : []), ...(plan.performance ? ['performance'] : []), ...((request.packIds ?? []).length > 0 ? ['packs'] : [])];
+}
+
 function Review({ plan, request, subject, busy, failure, onBack, onStart }: { plan: RunPlanResponse; request: RunRequest; subject: string; busy: boolean; failure: ApiError | null; onBack: () => void; onStart: () => void }) {
   const { t, label } = useText();
   // The plan replaces a long form, so it starts at its top.
@@ -163,7 +169,7 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
         <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : reasonText(e.reason ?? '')}</span>{!e.eligible && e.remedy && <span className="small">{t('newRun.runnerRemedy')} <code className="ltr wrap-anywhere">{e.remedy}</code></span>}</li>)}</ul></section>
       </div>
       {plan.performance && <Measurements plan={plan.performance} messages={plan.messages} />}
-      <ResolvedTable settings={plan.settings} title={t('newRun.resolved')} />
+      <ResolvedTable settings={plan.settings} title={t('newRun.resolved')} running={runningSteps(plan, request)} />
     </>
   );
 }

@@ -20,6 +20,7 @@ import { dimensionText, labelFor, recordText, useText } from '../i18n/useText.ts
 import ExplainScore, { type ScorePath } from './run/ExplainScore.tsx';
 import { AttemptTiming } from './run/RequestInspector.tsx';
 import { FileDiff } from './run/RunTabs.tsx';
+import TrialTimeParts from './TrialTimeParts.tsx';
 
 export interface TrialRecords { timeline: TimelineItem[]; sessions: TrialSession[]; turns: Turn[]; requests: ModelRequest[]; attempts: RequestAttempt[]; tools: ToolCallRecord[]; commands: WorkspaceCommand[]; files: FileChange[]; checks: Check[]; votes: JudgeVote[] }
 const LIMIT = 5000;
@@ -106,11 +107,12 @@ export default function TrialPage() {
       <div className="tiles">
         <Tile label={label('field', 'score')} value={x.status === 'graded' ? formatPercent(x.score) : '-'} note={x.status === 'graded' ? undefined : label('status', x.status)} />
         <Tile label={t('run.checksPassed')} value={formatOf(x.checksPassed, x.checksTotal)} />
-        <Tile label={label('field', 'durationMs')} value={formatDuration(x.durationMs)} />
-        <Tile label={label('field', 'modelMs')} value={x.modelMs === null ? '-' : formatDuration(x.modelMs)} note={x.modelMs === null ? t('missing.notRecorded') : undefined} />
+        <Tile label={label('field', x.totalMs === null ? 'durationMs' : 'totalMs')} value={formatDuration(x.totalMs ?? x.durationMs)} />
+        <Tile label={label('field', 'modelMs')} value={x.modelMs === null ? '-' : formatDuration(x.modelMs)} note={x.modelMs === null ? t('missing.notRecorded') : t('trial.modelTimeNote')} />
         <Tile label={label('field', 'toolMs')} value={x.toolMs === null ? '-' : formatDuration(x.toolMs)} note={x.toolMs === null ? t('missing.notRecorded') : undefined} />
         <Tile label={t('newRun.tokens')} value={formatCompact(x.inputTokens + x.outputTokens)} />
       </div>
+      <TrialTimeParts trial={x} />
       <div className="trial-split">
         <Conversation records={r} selected={selected} turn={turn} onSelect={select} />
         <div className="stack">

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { choiceFilter, columnsFor, numberFilter, searchFilter, textFilter, timeFilters, withCell, withTenant, yesNoFilter } from '../components/columns.tsx';
 import DataTable from '../components/DataTable.tsx';
@@ -9,9 +9,10 @@ import type { Run, RunState } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
-import { formatOf, formatPercent } from '../i18n/formatters.ts';
+import { formatCompact, formatCurrency, formatOf, formatPercent } from '../i18n/formatters.ts';
 import { useTenantNames } from '../hooks/useTenantField.ts';
 import { useText } from '../i18n/useText.ts';
+import { onlyMeasured } from '../utils/runNumbers.ts';
 import { useRunActions } from './run/runActions.tsx';
 
 export const RUN_STATES: readonly RunState[] = ['queued', 'waitingForRunner', 'running', 'pausing', 'paused', 'cancelling', 'completed', 'incomplete', 'failed', 'cancelled'];
@@ -29,8 +30,12 @@ export default function Runs() {
   const admin = can('tenantAdministrator');
   const start = admin && <Link className="btn btn-primary" to="/runs/new"><Icon name="plus" />{t('nav.newRun')}</Link>;
   let columns = columnsFor<Run>('!name=name', 'state', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'inputTokens=tokens', '-outputTokens', 'estimatedCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
+  // Measurements are counted apart from the cases, so a run that only measured would seem to cost nothing.
+  const more = (value: ReactNode, extra: string | null) => (extra === null ? value : <>{value} <span className="muted small" title={t('newRun.measurements')}>+ {extra}</span></>);
+  columns = withCell(columns, 'inputTokens', (r) => more(formatCompact(r.inputTokens), r.measurementInputTokens > 0 ? formatCompact(r.measurementInputTokens) : null));
+  columns = withCell(columns, 'estimatedCostUsd', (r) => more(formatCurrency(r.estimatedCostUsd), r.measurementCostUsd ? formatCurrency(r.measurementCostUsd) : null));
   columns = withCell(columns, 'overallScore', (r) => <ScoreCell run={r} />);
-  columns = withCell(columns, 'completedTrials', (r) => formatOf(r.completedTrials, r.trialCount), { label: t('run.trials'), numeric: true });
+  columns = withCell(columns, 'completedTrials', (r) => (onlyMeasured(r) ? '-' : formatOf(r.completedTrials, r.trialCount)), { label: t('run.trials'), numeric: true });
   columns = withTenant(columns, useTenantNames());
   return (
     <>

@@ -94,7 +94,7 @@ namespace Test.Shared.Server
             CoreAssert.Equal(expected, counts, "rows");
         }
 
-        private static async Task<long> SendAsync(RawRunner link, RunnerRunOffer offer, long sequence, IEnumerable<RunnerRecord> records, CancellationToken ct)
+        internal static async Task<long> SendAsync(RawRunner link, RunnerRunOffer offer, long sequence, IEnumerable<RunnerRecord> records, CancellationToken ct)
         {
             foreach (RunnerRecord[] part in records.Chunk(20)) CoreAssert.True((await RunnerLinkApiTests.DeliverAsync(link, RunnerLinkApiTests.Batch(offer, sequence++, part), ct).ConfigureAwait(false)).Accepted, "accepted");
             return sequence;
@@ -111,7 +111,7 @@ namespace Test.Shared.Server
             return new RunnerActiveRun { RunId = offer.RunId, LeaseEpoch = offer.LeaseEpoch, State = RunnerRunStateEnum.Running, LastSequence = last };
         }
 
-        private static async Task<RawRunner> ConnectAsync(ServerHost host, RunnerCredential made, CancellationToken ct, params RunnerActiveRun[] held)
+        internal static async Task<RawRunner> ConnectAsync(ServerHost host, RunnerCredential made, CancellationToken ct, params RunnerActiveRun[] held)
         {
             RawRunner ret = await RawRunner.ConnectAsync(host, made, ct, held).ConfigureAwait(false);
             await ret.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);

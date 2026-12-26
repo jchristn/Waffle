@@ -84,7 +84,27 @@ a clock that never jumps; `startUtc` is the start of the run plus the offset.
 `performance` or `packs` step on, they are phases of that run. Trials of pack tasks belong to a case named
 `pack:<pack>/<task>`.
 
-The duration of a trial includes the time it waited for its turn, which `queueMs` gives.
+The duration of a trial includes the time it waited for its turn. These fields of a trial divide it, and they add up to
+`durationMs`:
+
+| Field | Time |
+|---|---|
+| `queueMs` | Waiting for a place among the trials of the run |
+| `setupMs` | Preparing files, a sandbox or a workspace |
+| `requestWaitMs` | Requests held back inside Waffle: for the request rate, for a place among all requests, or for room in a budget |
+| `retryWaitMs` | Pauses between a failed attempt and the next one |
+| `firstOutputWaitMs` | From sending to the first output, for the responses that show it |
+| `generatingMs` | From the first output to the end of the same responses |
+| `responseMs` | Responses that cannot be divided: not streamed, failed before any output, or from a harness |
+| `toolMs` | Tool calls |
+| `gradingMs` | Grading, with the requests of the judge and their waits |
+| `cleanupMs` | Cleaning up |
+| `otherMs` | The rest |
+
+`modelMs` is the time the model took: `firstOutputWaitMs`, `generatingMs` and `responseMs` together. Waiting inside Waffle is
+never part of it. When no response shows its first output, `firstOutputWaitMs` and `generatingMs` are missing with a reason, and
+`responseMs` has the whole time. Workspace commands run during setup, grading or the work of an agent, so `workspaceMs` is not
+added to the others. When the end of a trial cuts a pause short, only the time that really passed counts.
 
 A failed trial or check has status `Failed`: the model gave a wrong answer. `Error` and `TimedOut` mean that the work could
 not be done.
@@ -407,11 +427,17 @@ One attempt at a case. Recorded from level `summary`.
 |---|---|---|---|---|---|---|
 | `queueMs` | number | ms | summary | measured | normal | Time spent waiting for a place. |
 | `setupMs` | number | ms | summary | measured | normal | Time spent preparing. |
-| `modelMs` | number | ms | summary | derived | normal | Time spent in requests to the subject, retries and waits between them included. |
+| `modelMs` | number | ms | summary | derived | normal | Time the subject took to respond, failed attempts included. Waits inside Waffle are left out; requestWaitMs and retryWaitMs have them. |
 | `toolMs` | number | ms | summary | derived | normal | Time spent in tool calls. |
-| `workspaceMs` | number | ms | summary | derived | normal | Time spent in workspace commands. |
+| `workspaceMs` | number | ms | summary | derived | normal | Time spent in workspace commands. They run during other parts, so this is not added to them. |
 | `gradingMs` | number | ms | summary | measured | normal | Time spent grading, the judge included. |
 | `cleanupMs` | number | ms | summary | measured | normal | Time spent cleaning up. |
+| `requestWaitMs` | number | ms | summary | derived | normal | Time requests were held back inside Waffle before they were sent: for the request rate, for a place among all requests, or for room in a budget. |
+| `retryWaitMs` | number | ms | summary | derived | normal | Pauses between a failed attempt and the next one. |
+| `firstOutputWaitMs` | number | ms | summary | derived | normal | Time from sending to the first output, added up over the responses that show it. Part of modelMs. |
+| `generatingMs` | number | ms | summary | derived | normal | Time from the first output to the end, added up over the same responses. Part of modelMs. |
+| `responseMs` | number | ms | summary | derived | normal | Time of the responses that cannot be divided, because they were not streamed, failed before any output, or came from a harness. Part of modelMs. |
+| `otherMs` | number | ms | summary | derived | normal | The rest of durationMs: building requests, writing records and everything else that has no field of its own. |
 | `turns` | integer | turns | summary | derived | normal | Turns played. |
 | `requests` | integer | requests | summary | derived | normal | Requests to the subject. |
 | `attempts` | integer | attempts | summary | derived | normal | Attempts of those requests, retries included. |
@@ -462,7 +488,7 @@ One user message and everything the model did to answer it. Recorded from level 
 | `index` | integer |  | standard | configured | normal | Zero-based position in the session. |
 | `inputBytes` | integer | bytes | standard | measured | normal | Size of the user message. |
 | `outputBytes` | integer | bytes | standard | measured | normal | Size of the final answer. |
-| `modelMs` | number | ms | standard | derived | normal | Time spent in requests. |
+| `modelMs` | number | ms | standard | derived | normal | Time the subject took to respond, waits inside Waffle left out. |
 | `toolMs` | number | ms | standard | derived | normal | Time spent in tool calls. |
 | `toolSteps` | integer | steps | standard | derived | normal | Rounds of tool calls. |
 | `toolCalls` | integer | calls | standard | derived | normal | Tool calls. |
