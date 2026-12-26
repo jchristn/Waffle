@@ -1,4 +1,5 @@
 # Waffle with its dashboard and monitoring. ./start.sh (start.bat on Windows) creates the keys and starts everything.
+# The images of Waffle come from Docker Hub, or from ../build-all.sh --local <tag> on this computer.
 # docs/DOCKER.md explains the stack, docs/OBSERVABILITY.md the monitoring part.
 #
 # Dashboard  http://127.0.0.1:8841  sign in as admin@waffle with the password "password"
@@ -18,9 +19,6 @@ services:
   server:
     <<: *hardening
     image: jchristn77/waffle-server:${WAFFLE_IMAGE_TAG:-v0.2.0}
-    build:
-      context: ..
-      dockerfile: src/Waffle.Server/Dockerfile
     ports: ["${WAFFLE_BIND_ADDRESS:-127.0.0.1}:${WAFFLE_SERVER_PORT:-8840}:8840"]
     environment:
       WAFFLE_SECURITY_MASTER_KEY: ${WAFFLE_SECURITY_MASTER_KEY:?Run start.sh or start.bat, which create this key in docker/.env}
@@ -52,7 +50,6 @@ services:
   dashboard:
     <<: *hardening
     image: jchristn77/waffle-dashboard:${WAFFLE_IMAGE_TAG:-v0.2.0}
-    build: ../dashboard
     ports: ["${WAFFLE_BIND_ADDRESS:-127.0.0.1}:${WAFFLE_DASHBOARD_PORT:-8841}:8080"]
     environment:
       WAFFLE_API_UPSTREAM: http://server:8840

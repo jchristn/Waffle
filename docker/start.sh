@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Waffle images from this checkout and start the stack. Creates docker/.env with new keys on first use.
+# Start the stack from its images. Those that are not on this computer are pulled from Docker Hub. Creates docker/.env with new keys on first use.
 # Usage: docker/start.sh [--postgres]
 #   --postgres   keep the data in PostgreSQL instead of SQLite. Data does not move from one to the other.
 set -euo pipefail
@@ -15,7 +15,11 @@ if [ $# -eq 1 ]; then
   store WAFFLE_DATABASE_TYPE postgresql
   store COMPOSE_PROFILES postgres
 fi
-docker compose up -d --build --wait
+docker compose up -d --wait || {
+  code=$?
+  echo "The stack did not start. If an image of Waffle was not found, build it for this computer: ./build-all.sh --local $(value WAFFLE_IMAGE_TAG)" >&2
+  exit "$code"
+}
 docker compose ps -a
 port="$(value WAFFLE_DASHBOARD_PORT)"
 echo

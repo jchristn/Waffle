@@ -41,7 +41,12 @@ function Start-Stack {
     Set-Value 'WAFFLE_DATABASE_TYPE' 'postgresql'
     Set-Value 'COMPOSE_PROFILES' 'postgres'
   }
-  Invoke-Docker compose up -d --build --wait
+  & docker compose up -d --wait
+  if ($LASTEXITCODE -ne 0) {
+    $code = $LASTEXITCODE
+    Write-Host "The stack did not start. If an image of Waffle was not found, build it for this computer: build-all.bat --local $(Get-Value 'WAFFLE_IMAGE_TAG')"
+    exit $code
+  }
   Invoke-Docker compose ps -a
   $port = Get-Value 'WAFFLE_DASHBOARD_PORT'
   if ($port -eq '') { $port = '8841' }
@@ -53,8 +58,7 @@ function Start-Stack {
 
 if ($Action -eq 'start') { Start-Stack }
 elseif ($Action -eq 'update') {
-  Invoke-Docker compose pull --ignore-buildable
-  Invoke-Docker compose build --pull
+  Invoke-Docker compose pull
   Invoke-Docker compose down
   Invoke-Docker compose up -d --wait
   Invoke-Docker compose ps -a

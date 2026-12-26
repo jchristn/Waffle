@@ -4,8 +4,11 @@ Waffle tests how language models and agents behave and gives them scores. You ca
 server and work in a browser. This page is about the server. The files in `docker/` start it together with its
 dashboard and with tools that show how it is doing.
 
-You need Docker with Compose 2.24 or later, about 4 GB of free disk space, and a checkout of this repository. The images
-are built on your computer, because they are not published yet.
+You need Docker with Compose 2.24 or later, about 4 GB of free disk space, and a checkout of this repository.
+
+The stack runs the images `jchristn77/waffle-server` and `jchristn77/waffle-dashboard` with the tag from
+`WAFFLE_IMAGE_TAG` in `docker/.env`. Compose never builds them. Version 0.2.0 is not on Docker Hub yet, so build it for
+your computer first: `./build-all.sh --local v0.2.0`, or `build-all.bat --local v0.2.0` on Windows.
 
 ## Start
 
@@ -13,7 +16,7 @@ are built on your computer, because they are not published yet.
 docker/start.sh
 ```
 
-On Windows, run `docker\start.bat`. The first start takes a few minutes. When it ends, open <http://127.0.0.1:8841> and
+On Windows, run `docker\start.bat`. The first start pulls the images that are missing. When it ends, open <http://127.0.0.1:8841> and
 sign in as `admin@waffle` with the password `password`.
 
 The script creates `docker/.env` with two random values: a master key and a database password. The master key encrypts
@@ -125,7 +128,16 @@ git pull
 docker/update.sh
 ```
 
-This builds new images and replaces the containers. Your data stays. Make a backup first.
+This pulls the published images and replaces the containers. Your data stays. Make a backup first. For another version,
+change `WAFFLE_IMAGE_TAG` in `docker/.env` before.
+
+To run your own changes instead, build the images with the tag from `docker/.env` and start again. Compose replaces the
+containers whose image changed:
+
+```sh
+./build-all.sh --local v0.2.0
+docker/start.sh
+```
 
 ## Back up and restore
 
@@ -175,6 +187,7 @@ docker compose --profile postgres down -v
 | What you see | What to do |
 |---|---|
 | `required variable WAFFLE_SECURITY_MASTER_KEY is missing` | Start with `docker/start.sh`, which creates the key. |
+| An image of Waffle is not found | The tag is not on Docker Hub. Build it with `./build-all.sh --local <tag>`, or change `WAFFLE_IMAGE_TAG`. |
 | `port is already allocated` | Another program uses the port. Change it in `docker/.env`. |
 | The server restarts again and again | `docker compose logs server` shows the reason, for example a master key that is too short. |
 | `The database cannot be reached` with PostgreSQL | `docker compose logs postgres`. If the password in `.env` changed after the first start, put the old one back. |

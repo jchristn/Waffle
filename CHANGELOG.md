@@ -86,6 +86,8 @@ alpha and may contain breaking changes.
 - The record of a run shows the progress of measurements, and lists of runs in MCP have totals.
 - A run for which the server chose a runner goes to another suitable runner when the first one disconnects before the
   server has sent it the offer. After that it still stays with its runner, so that no paid work is repeated.
+- The Docker stack runs `jchristn77/waffle-server` and `jchristn77/waffle-dashboard` by name and tag. Compose no longer builds
+  images; `build-all` does, and `build-all --local` builds them for one computer without publishing.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 39 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

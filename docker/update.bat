@@ -1,5 +1,5 @@
 @echo off
-rem Bring the stack to the version of this checkout: new images, new containers, same data.
+rem Pull the published images and replace the containers. The data stays.
 rem Run "git pull" first. Usage: update.bat
 if not "%~1"=="" (
   echo Usage: update.bat

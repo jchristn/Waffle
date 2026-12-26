@@ -40,6 +40,7 @@ namespace Test.Shared.Server
                 ServerSuites.Case(_Suite, "Ports", "Ports agree between the code, Compose, the images, Prometheus and the documents", Ports, skip),
                 ServerSuites.Case(_Suite, "Proxy", "nginx and Vite pass on every route but /metrics, with room for uploads and sockets", Proxy, skip),
                 ServerSuites.Case(_Suite, "ImageFiles", "Everything the server is built from is in the build context", ImageFiles, skip),
+                ServerSuites.Case(_Suite, "Images", "Compose runs named images with a tag and builds none, and the build scripts make them", Images, skip),
                 ServerSuites.Case(_Suite, "Version", "Every file names the version in Directory.Build.props", Version, skip),
                 ServerSuites.Case(_Suite, "Scripts", "Shell scripts have LF, Windows scripts CRLF and ASCII, and each has its partner", Scripts, skip),
                 ServerSuites.Case(_Suite, "Workflow", "CI runs every check and requires PostgreSQL", Workflow, skip),
@@ -213,6 +214,25 @@ namespace Test.Shared.Server
             Same(new List<string>(), needed.Where(n => !allowed.Any(a => n == a || n.StartsWith(a + "/", StringComparison.Ordinal))), "files that .dockerignore leaves out");
             Same(new List<string>(), allowed.Where(a => !Path.Exists(Path.Combine(Root(), a))), "names in .dockerignore that do not exist");
             foreach (string mount in All(Read(_Compose), "- (\\.\\.?/[^:]+):")) CoreAssert.True(Path.Exists(Path.Combine(Root(), "docker", mount)), "Compose mounts " + mount + ", which does not exist");
+            return Task.CompletedTask;
+        }
+
+        private static Task Images(CancellationToken ct)
+        {
+            string compose = Read(_Compose);
+            CoreAssert.True(!Regex.IsMatch(compose, "^\\s*build:", RegexOptions.Multiline), "Compose must not build images");
+            List<string> services = All(One(compose, "^services:\\n((?:(?: .*|#.*)?\\n)+)", "services"), "^  ([a-z-]+):$");
+            CoreAssert.True(services.Count >= 8, "services: " + String.Join(", ", services));
+            foreach (string service in services) CoreAssert.True(Regex.IsMatch(One(Service(service), "^    image: (.+)$", "image of " + service), "^[a-z0-9./-]+:(\\$\\{[A-Z_]+:-)?v?[0-9][^:]*$"), service + " needs an image with a tag that names a version");
+            string stack = Read("docker/start.sh") + Read("docker/update.sh") + Read("docker/common/stack.ps1");
+            CoreAssert.True(!Regex.IsMatch(stack, "compose (?:up .*--build|build)"), "the scripts of the stack must not build images");
+            foreach (string part in new string[] { "server", "dashboard" })
+            {
+                string image = "jchristn77/waffle-" + part;
+                CoreAssert.True(Service(part).Contains("    image: " + image + ":${WAFFLE_IMAGE_TAG:-", StringComparison.Ordinal), "image of " + part);
+                CoreAssert.Equal(image, One(Read("build-" + part + ".sh"), "^image=\"(.+)\"$", "build-" + part + ".sh"), "build-" + part + ".sh");
+                CoreAssert.Equal(image, One(Read("build-" + part + ".bat"), "^set IMAGE=(.+)$", "build-" + part + ".bat"), "build-" + part + ".bat");
+            }
             return Task.CompletedTask;
         }
 

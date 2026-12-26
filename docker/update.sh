@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bring the stack to the version of this checkout: new images, new containers, same data.
+# Pull the published images and replace the containers. The data stays.
 # Run "git pull" first. Usage: docker/update.sh
 set -euo pipefail
 if [ $# -gt 0 ]; then
@@ -7,8 +7,7 @@ if [ $# -gt 0 ]; then
   exit 2
 fi
 cd "$(dirname "$0")"
-docker compose pull --ignore-buildable
-docker compose build --pull
+docker compose pull
 docker compose down
 docker compose up -d --wait
 docker compose ps -a

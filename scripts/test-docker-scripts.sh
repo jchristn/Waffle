@@ -73,6 +73,8 @@ for kind in "${kinds[@]}"; do
 
   run "$kind" update 0 "" update
   has_not "$work/$kind-update.log" "-v"
+  printf 'compose pull\ncompose down\ncompose up -d --wait\ncompose ps -a\n' | cmp - "$work/$kind-update.log" || fail "$kind: an update makes other calls."
+  has_not "$work/$kind-start.log" "build"
 
   # Every answer but RESET leaves the data alone.
   for answer in "" reset yes "RESET now"; do
@@ -86,10 +88,11 @@ for kind in "${kinds[@]}"; do
   has "$work/$kind-reset.log" "compose --profile postgres down -v"
 
   # A failure of Docker ends the script with its exit code, and nothing follows.
-  export FAKE_FAIL="compose up -d --build --wait"
+  export FAKE_FAIL="compose up -d --wait"
   run "$kind" startfails 9 "" start
   has_not "$work/$kind-startfails.out" "Waffle is ready"
-  FAKE_FAIL="compose build --pull"
+  has "$work/$kind-startfails.out" "--local v0.2.0"
+  FAKE_FAIL="compose pull"
   run "$kind" updatefails 9 "" update
   has_not "$work/$kind-updatefails.log" "compose down"
   FAKE_FAIL="compose --profile postgres down -v"
