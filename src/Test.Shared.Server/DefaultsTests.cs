@@ -59,8 +59,9 @@ namespace Test.Shared.Server
         private static async Task<string> InitialAsync(string root, string file, string field, CancellationToken token)
         {
             string text = await File.ReadAllTextAsync(Path.Combine(root, "dashboard", "src", "views", file), token).ConfigureAwait(false);
-            Match match = Regex.Match(text, "name: '" + field + "'[^\\n]*initial: '([^']*)'");
-            return match.Success ? match.Groups[1].Value : throw new InvalidOperationException(file + " has no initial value for " + field + ".");
+            // A percent field writes its ratio as percentInput(0.02), every other field a text.
+            Match match = Regex.Match(text, "name: '" + field + "'[^\\n]*initial: (?:'([^']*)'|percentInput\\(([0-9.]+)\\))");
+            return match.Success ? match.Groups[1].Value + match.Groups[2].Value : throw new InvalidOperationException(file + " has no initial value for " + field + ".");
         }
 
         private static async Task<string> RowAsync(string root, string file, string start, CancellationToken token)
