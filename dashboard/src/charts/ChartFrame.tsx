@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import Icon from '../components/Icon.tsx';
 import LocalTable from '../components/LocalTable.tsx';
 import { useText } from '../i18n/useText.ts';
+import { TipBody, type TipContent } from './Tip.tsx';
 
 export interface LegendItem { name: string; color: string; shape?: 'line' | 'box' }
 export interface ChartTable { head: readonly string[]; rows: readonly (readonly string[])[] }
@@ -30,17 +31,8 @@ export default function ChartFrame({ title, note, legend = [], table, children, 
   );
 }
 
-export interface TipRow { name?: string; value: string; color?: string }
-
-/** Readout next to the pointer. Values come first; names explain them. */
-export function ChartTip({ x, width, title, rows }: { x: number; width: number; title: string; rows: readonly TipRow[] }) {
+/** Readout next to the pointer in a drawn chart. */
+export function ChartTip({ x, width, ...content }: { x: number; width: number } & TipContent) {
   const right = x > width / 2;
-  return (
-    <div className="tip" role="status" style={right ? { right: width - x + 12 } : { left: x + 12 }}>
-      <div className="tip-title">{title}</div>
-      {rows.map((r, i) => (
-        <div key={i} className="tip-row">{r.color && <span className="key-line" style={{ background: r.color }} aria-hidden="true" />}<strong>{r.value}</strong>{r.name && <span>{r.name}</span>}</div>
-      ))}
-    </div>
-  );
+  return <div className="tip" role="status" data-testid="tip" dir={document.documentElement.dir || undefined} style={right ? { right: width - x + 12 } : { left: x + 12 }}><TipBody {...content} /></div>;
 }

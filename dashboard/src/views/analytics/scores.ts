@@ -1,3 +1,4 @@
+import type { TipRow } from '../../charts/Tip.tsx';
 import type { LineSeries } from '../../charts/LineChart.tsx';
 import type { ScorePoint } from '../../api/types.ts';
 
@@ -45,7 +46,7 @@ export function groupDetails(groups: readonly ScoreGroup[], names: readonly stri
  * `all` are the points of the page: a model keeps its color there when the dimension or the group changes, as long as
  * there are enough colors.
  */
-export function modelSeries(group: readonly ScorePoint[], all: readonly ScorePoint[]): LineSeries[] {
+export function modelSeries(group: readonly ScorePoint[], all: readonly ScorePoint[], detailsOf?: (point: ScorePoint) => readonly TipRow[]): LineSeries[] {
   const counts = new Map<string, number>();
   for (const p of group) if (p.score !== null) counts.set(modelOf(p), (counts.get(modelOf(p)) ?? 0) + 1);
   const drawn = [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b)).slice(0, MOST).map(([m]) => m).sort();
@@ -54,7 +55,7 @@ export function modelSeries(group: readonly ScorePoint[], all: readonly ScorePoi
   for (const m of drawn) { const slot = known.indexOf(m); if (slot >= 0 && slot < MOST) slots.set(m, slot); }
   const free = Array.from({ length: MOST }, (_, i) => i).filter((i) => ![...slots.values()].includes(i));
   for (const m of drawn) if (!slots.has(m)) slots.set(m, free.shift()!);
-  return drawn.map((m) => ({ name: m, slot: slots.get(m), points: group.filter((p) => p.score !== null && modelOf(p) === m).map((p) => ({ x: Date.parse(p.atUtc), y: p.score, low: p.low, high: p.high })).sort((a, b) => a.x - b.x) }));
+  return drawn.map((m) => ({ name: m, slot: slots.get(m), points: group.filter((p) => p.score !== null && modelOf(p) === m).map((p) => ({ x: Date.parse(p.atUtc), y: p.score, low: p.low, high: p.high, details: detailsOf?.(p) })).sort((a, b) => a.x - b.x) }));
 }
 
 /**

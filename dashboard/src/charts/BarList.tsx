@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import ChartFrame from './ChartFrame.tsx';
+import { tipText, useTip, type TipRow } from './Tip.tsx';
 
-export interface BarRow { key: string; name: string; value: number; detail?: string; onPick?: () => void }
+export interface BarRow { key: string; name: string; value: number; /** More values for the readout, below the one of the bar. */ details?: readonly TipRow[]; /** A sentence for the readout. */ hint?: string; onPick?: () => void }
 
-/** Ranked horizontal bars in one color. Each bar carries its value. */
-export default function BarList({ title, note, rows, format, nameHead, valueHead, max, tools }: { title: string; note?: string; rows: readonly BarRow[]; format: (v: number) => string; nameHead: string; valueHead: string; max?: number; tools?: ReactNode }) {
+/** Ranked horizontal bars in one color. Each bar carries its value, and its readout the details. */
+export default function BarList({ title, note, rows, format, formatFull = format, nameHead, valueHead, max, tools }: { title: string; note?: string; rows: readonly BarRow[]; format: (v: number) => string; /** Longer form of the value for the readout. */ formatFull?: (v: number) => string; nameHead: string; valueHead: string; max?: number; tools?: ReactNode }) {
   const top = max ?? Math.max(...rows.map((r) => r.value), 0);
+  const { on, tip } = useTip();
   return (
     <ChartFrame title={title} note={note} tools={tools} table={{ head: [nameHead, valueHead], rows: rows.map((r) => [r.name, format(r.value)]) }}>
       <ul className="bars">
@@ -17,9 +19,11 @@ export default function BarList({ title, note, rows, format, nameHead, valueHead
               <span className="bar-value num">{format(r.value)}</span>
             </>
           );
-          return <li key={r.key} title={r.detail}>{r.onPick ? <button type="button" className="bar-row" onClick={r.onPick}>{body}</button> : <div className="bar-row">{body}</div>}</li>;
+          const content = { title: r.name, rows: [{ name: valueHead, value: formatFull(r.value), color: 'var(--series-1)' }, ...(r.details ?? [])], note: r.hint };
+          return <li key={r.key}>{r.onPick ? <button type="button" className="bar-row" aria-description={tipText(content)} {...on(content)} onClick={r.onPick}>{body}</button> : <div className="bar-row" role="group" tabIndex={0} aria-label={tipText(content)} {...on(content)}>{body}</div>}</li>;
         })}
       </ul>
+      {tip}
     </ChartFrame>
   );
 }

@@ -1,10 +1,12 @@
 import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import ChartFrame, { ChartTip } from './ChartFrame.tsx';
+import type { TipRow } from './Tip.tsx';
 import { linear, niceTicks, spacedTicks, seriesColor } from './scale.ts';
 import { useWidth } from '../hooks/useWidth.ts';
 import { NO_VALUE } from '../i18n/formatters.ts';
+import { useText } from '../i18n/useText.ts';
 
-export interface LinePoint { x: number; y: number | null; low?: number | null; high?: number | null }
+export interface LinePoint { x: number; y: number | null; low?: number | null; high?: number | null; /** More values for the readout. Shown when no other line has a point there. */ details?: readonly TipRow[] }
 export interface LineSeries { name: string; points: readonly LinePoint[]; /** Color slot. A series keeps its slot when others are filtered out. */ slot?: number }
 
 interface Props {
@@ -14,6 +16,8 @@ interface Props {
   xName: string;
   formatX: (x: number) => string;
   formatY: (y: number) => string;
+  /** Longer form of a value for the readout. */
+  formatFull?: (y: number) => string;
   formatXAxis?: (x: number) => string;
   /** Fixed vertical range, such as 0 to 1 for scores. */
   range?: readonly [number, number];
@@ -25,7 +29,8 @@ interface Props {
 const EDGE = { top: 14, right: 18, bottom: 28 };
 
 /** Lines over time or size, with a crosshair that reads every series at once. Arrow keys move it. */
-export default function LineChart({ title, note, series, xName, formatX, formatY, formatXAxis = formatX, range, reference, onPick, height = 240 }: Props) {
+export default function LineChart({ title, note, series, xName, formatX, formatY, formatFull = formatY, formatXAxis = formatX, range, reference, onPick, height = 240 }: Props) {
+  const { t } = useText();
   const [ref, width] = useWidth();
   const clip = useId();
   const [at, setAt] = useState<number | null>(null);
@@ -55,6 +60,21 @@ export default function LineChart({ title, note, series, xName, formatX, formatY
     else if (e.key === 'Escape') setAt(null);
   };
   const current = at === null ? undefined : xs[at];
+  const readout = (v: number): TipRow[] => {
+    const here = lookup.map((m) => m.get(v));
+    const drawn = here.filter((p) => typeof p?.y === 'number');
+    const only = drawn.length === 1 ? drawn[0] : undefined;
+    const interval = (p: LinePoint) => (typeof p.low === 'number' && typeof p.high === 'number' ? `${formatFull(p.low)} - ${formatFull(p.high)}` : null);
+    // Lines without a point here would fill the readout with dashes when each has its own times.
+    const rows = series.flatMap((s, i) => {
+      const p = here[i];
+      if (!p || (typeof p.y !== 'number' && drawn.length > 0)) return [];
+      const range = only ? null : interval(p);
+      return [{ name: s.name, value: typeof p.y === 'number' ? `${formatFull(p.y)}${range ? ` (${range})` : ''}` : NO_VALUE, color: color(s, i) }];
+    });
+    const range = only ? interval(only) : null;
+    return [...rows, ...(range ? [{ name: t('chart.interval'), value: range }] : []), ...(only?.details ?? [])];
+  };
 
   return (
     <ChartFrame
@@ -87,7 +107,7 @@ export default function LineChart({ title, note, series, xName, formatX, formatY
           {current !== undefined && <line className="cross" x1={x(current)} x2={x(current)} y1={PAD.top} y2={height - PAD.bottom} />}
           {current !== undefined && series.map((s, i) => { const v = lookup[i]!.get(current)?.y; return typeof v === 'number' ? <circle key={s.name} className="dot" style={{ fill: color(s, i) }} cx={x(current)} cy={y(v)} r={5} /> : null; })}
         </svg>
-        {current !== undefined && <ChartTip x={x(current)} width={width} title={formatX(current)} rows={series.map((s, i) => { const v = lookup[i]!.get(current)?.y; return { name: s.name, value: typeof v === 'number' ? formatY(v) : NO_VALUE, color: color(s, i) }; })} />}
+        {current !== undefined && <ChartTip x={x(current)} width={width} title={formatX(current)} rows={readout(current)} />}
       </div>
     </ChartFrame>
   );

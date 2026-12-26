@@ -1,0 +1,134 @@
+import { expect, test, type Page } from '@playwright/test';
+import { accessibility, COMPARISON, go, signIn, TRIAL } from './support.ts';
+
+const tip = (page: Page) => page.getByTestId('tip');
+const PLACE = '/analytics/leaderboard';
+
+test('ranks the models and shows each score by dimension', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/home');
+  await page.locator('aside nav').getByRole('link', { name: 'Analytics', exact: true }).click();
+  await expect(page).toHaveURL(/\/analytics\/leaderboard/);
+  await expect(page.locator('#main h1')).toHaveText('Leaderboard');
+  const rows = page.locator('.score-row');
+  await expect(rows.first()).toContainText('1. ');
+  const scores = (await rows.locator('.score-value').allTextContents()).map(Number.parseFloat);
+  expect(scores.length).toBeGreaterThan(1);
+  expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  const table = page.getByRole('region', { name: 'Scores by dimension' });
+  await expect(table.locator('tbody tr').first()).toContainText('1. ');
+  // A model without some of the dimensions stands last, has no rank and says why.
+  await expect(table.locator('tbody tr').last()).not.toHaveText(/^\d+\. /);
+  await expect(page.locator('section', { has: page.getByRole('heading', { name: 'Without a rank' }) })).toContainText('no comparable score in');
+  const cell = table.locator('a.heat-cell').first();
+  await cell.hover();
+  await expect(tip(page)).toContainText(/Score.*Confidence.*Cases.*Run.*Started/);
+  await cell.click();
+  await expect(page).toHaveURL(/\/runs\/run_\w+\/cases\?dimension=/);
+  await expect(tip(page)).toHaveCount(0);
+});
+
+test('ranks by one dimension, and one model keeps its rank', async ({ page }) => {
+  await signIn(page);
+  await go(page, `${PLACE}?dimension=safety`);
+  await expect(page.getByRole('heading', { name: 'Ranking: Safety' })).toBeVisible();
+  const second = (await page.locator('.score-name').nth(1).textContent())!;
+  expect(second).toMatch(/^\d+\. /);
+  await page.locator('.filter-row .filter', { hasText: /^Model/ }).locator('select').selectOption(second.replace(/^\d+\. /, '').replace(/ \(.*/, ''));
+  await expect(page.locator('.score-name').filter({ hasText: second })).toHaveCount(1);
+  await expect(page).toHaveURL(/dimension=safety/);
+});
+
+test('says when there is nothing to rank, or only one model', async ({ page }) => {
+  await signIn(page);
+  let objects: unknown[] = [];
+  await page.route('**/api/v1/analytics/leaderboard?*', async (route) => {
+    const body = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...body, objects: objects.length > 0 ? body.objects.slice(0, 1) : [], totalRecords: objects.length, recordsRemaining: 0, endOfResults: true, continuationToken: null } });
+  });
+  await go(page, PLACE);
+  await expect(page.getByText('No finished runs in this range')).toBeVisible();
+  objects = [1];
+  await go(page, `${PLACE}?days=90`);
+  await expect(page.getByText('Only one model was evaluated in this period.')).toBeVisible();
+});
+
+for (const [width, locale, theme] of [[1280, 'en', 'light'], [1280, 'ar', 'dark'], [390, 'de', 'light']] as const) {
+  test(`can be read at ${width} in ${locale}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page, { locale, theme });
+    await go(page, PLACE);
+    await page.locator('.score-row').first().hover();
+    const box = (await tip(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(await accessibility(page)).toEqual([]);
+    // No column is squeezed until its values wrap.
+    if (width > 600) expect((await page.locator('.data.heat tbody tr').first().boundingBox())!.height).toBeLessThan(50);
+    // Names stay in one line and in view while the dimensions scroll.
+    if (width > 600) {
+      const name = page.locator('.data.heat tbody td').first();
+      const before = (await name.boundingBox())!.x;
+      await page.locator('.data.heat').evaluate((x) => { x.closest('.table-scroll')!.scrollLeft = document.documentElement.dir === 'rtl' ? -300 : 300; });
+      expect(Math.abs((await name.boundingBox())!.x - before)).toBeLessThan(2);
+      expect(await page.locator('.data.heat tbody td strong').first().evaluate((x) => x.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(x).lineHeight))).toBeLessThan(1.5);
+    }
+  });
+}
+
+/** Every mark that can be pointed at. */
+const MARKS = '.bar-row, .score-row, .column[tabindex="0"], .wf-item, .heat-cell';
+for (const route of ['/home', PLACE, '/analytics/quality', '/analytics/performance', '/analytics/usage', '/analytics/errors', '/runs/run_1008/overview', '/runs/run_1008/timeline', '/runs/run_1008/performance', '/runs/run_1008/usage', TRIAL, COMPARISON, '/request-history']) {
+  test(`every mark answers to the pointer at ${route}`, async ({ page }) => {
+    await signIn(page);
+    await go(page, route);
+    const charts = page.locator('#main .chart').filter({ has: page.locator(`${MARKS}, .plot`) });
+    await expect(charts.first()).toBeVisible();
+    for (const chart of await charts.all()) {
+      const marks = chart.locator(MARKS);
+      const count = await marks.count();
+      // The first, one in the middle and the last.
+      for (const i of new Set(count > 0 ? [0, Math.floor(count / 2), Math.min(count - 1, 12)] : [])) {
+        await marks.nth(i).scrollIntoViewIfNeeded();
+        // A scroll closes a readout, and its event comes with the next frame.
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await marks.nth(i).hover({ force: true });
+        await expect(tip(page), `${route} ${i}`).toHaveCount(1);
+        await expect(tip(page).locator('.tip-title')).not.toBeEmpty();
+        expect(await tip(page).locator('.tip-row strong').count()).toBeGreaterThan(0);
+        // The readout of the browser itself would cover it.
+        expect(await marks.nth(i).getAttribute('title')).toBeNull();
+      }
+      if (count === 0) {
+        await chart.locator('.plot svg').hover();
+        await expect(tip(page).locator('.tip-row strong').first()).not.toBeEmpty();
+      }
+      await page.mouse.move(2, 2);
+      await expect(tip(page)).toHaveCount(0);
+    }
+  });
+}
+
+test('a mark shows its details to the keyboard too', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/analytics/errors');
+  await page.locator('#main .chart').getByRole('button', { name: 'Show table' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.bar-row').first()).toBeFocused();
+  await expect(tip(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tip(page)).toHaveCount(0);
+});
+
+for (const width of [1100, 1440, 1900]) {
+  test(`the panels in a row of the home page have one height at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await signIn(page);
+    await go(page, '/home');
+    const of = async (name: string) => (await page.locator('#main .panel, #main .chart').filter({ has: page.getByRole('heading', { name, exact: true }) }).boundingBox())!;
+    for (const [a, b] of [['In progress', 'Recent results'], ['Tokens by day', 'Needs attention']] as const) {
+      const [left, right] = [await of(a), await of(b)];
+      expect([Math.round(right.y - left.y), Math.round(right.height - left.height)], a).toEqual([0, 0]);
+    }
+  });
+}

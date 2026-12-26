@@ -25,7 +25,7 @@ never required: it is the first step of the setup wizard and can be skipped like
 |---|---|
 | Evaluate | `/home`, `/runs/new`, `/runs`, `/compare`, `/baselines` |
 | Configure | `/subjects`, `/judges`, `/secrets`, `/profiles`, `/suites`, `/packs`, `/runners` |
-| Analyze | `/analytics/quality`, `/analytics/performance`, `/analytics/usage`, `/analytics/errors`, `/telemetry` |
+| Analyze | `/analytics/leaderboard`, `/analytics/quality`, `/analytics/performance`, `/analytics/usage`, `/analytics/errors`, `/telemetry` |
 | System | `/request-history`, `/api-explorer`, `/mcp-explorer`, `/jobs`, `/settings`, `/server`, `/tenants`, `/users`, `/credentials`, `/audit` |
 
 A run has 13 tabs, each with its own address: `/runs/<id>` for the overview, and `/live`, `/cases`, `/timeline`, `/requests`,
@@ -94,6 +94,17 @@ A comparison at `/compare/<id>` marks a difference that is larger than the toler
 `/compare/<id>/case?key=<case>` with the replies of both runs side by side. "Export comparison" saves it as Markdown or JSON,
 for viewers too, because it holds scores and no conversations.
 
+`/analytics/leaderboard` ranks the models by the mean of their dimensions, with the 95% interval, and shows each score by
+dimension in a table. A score opens the cases behind it. The rules:
+
+- Finished runs count, except replays. Each dimension takes the newest score, not the best one, so trying often gives no advantage.
+- A score counts when it covers the same sub-dimensions as most models have. Others are marked with `*`.
+- The dimensions count that more than half of the models share. A model without one of them is listed without a rank, with
+  what it lacks. With "Dimension", one dimension alone decides.
+- When the intervals of the first two overlap, the page says that their order is not certain.
+
+The same list is at `GET /api/v1/analytics/leaderboard`, and in MCP as `waffle_get_leaderboard`.
+
 `/analytics/quality` draws only runs that measured the same behaviors in one chart. When there are others, "Selection" switches
 to them. With more than eight models, those with the most scores are drawn. Groups with the same selection say how they differ,
 for example "without a judge".
@@ -116,6 +127,8 @@ Things that hold on every page:
   A new table uses `DataTable` when the server pages it, and `LocalTable` when the page already has its rows. Both have the
   same bar (`TableBar`) with pages, page size and a **Columns** button, which opens a menu to show or hide columns. The
   choice is kept in the browser for each table. A column that names the row cannot be hidden.
+- Every point, line, bar and shaded cell of a chart has a readout with its values: on hover, on keyboard focus and on touch.
+  Escape closes it. A new chart takes it from `src/charts/Tip.tsx`, never from the `title` attribute.
 - A page whose code is still loading shows that at once. The code of the other pages is read in the background after sign-in.
 - Chosen columns, page size, colors and language are kept in the browser. So is the tenant that a system administrator
   chose, for each person, until that tenant is gone. On a phone the tenant is in a line below the top bar.

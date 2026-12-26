@@ -1,19 +1,21 @@
 import { Fragment } from 'react';
 import ChartFrame from './ChartFrame.tsx';
 import { seriesColor } from './scale.ts';
+import { tipText, useTip, type TipRow } from './Tip.tsx';
 import Badge from '../components/Badge.tsx';
 import { formatPercent, NO_VALUE } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 
 export interface ScoreEntry { score: number | null; low: number | null; high: number | null }
-export interface ScoreRow { key: string; name: string; entries: readonly (ScoreEntry | null)[]; confidence?: string | null; note?: string; onPick?: () => void }
+export interface ScoreRow { key: string; name: string; entries: readonly (ScoreEntry | null)[]; confidence?: string | null; note?: string; /** More values for the readout, below the scores. */ details?: readonly TipRow[]; /** A sentence for the readout. */ hint?: string; onPick?: () => void }
 
 const pct = (v: number) => `${Math.min(100, Math.max(0, v * 100))}%`;
 
 /** Scores from 0 to 100% with their 95% intervals. One entry per run, so the same plot compares runs. */
 export default function ScorePlot({ title, note, rows, series, slots }: { title: string; note?: string; rows: readonly ScoreRow[]; series?: readonly string[]; /** Color slots of the series, when another chart of the page shows the same ones. */ slots?: readonly number[] }) {
   const { t, label } = useText();
-  const text = (e: ScoreEntry | null | undefined) => (e && e.score !== null ? `${formatPercent(e.score)} (${formatPercent(e.low)} - ${formatPercent(e.high)})` : NO_VALUE);
+  const text = (e: ScoreEntry | null | undefined) => (e && e.score !== null ? `${formatPercent(e.score)}${e.low !== null && e.high !== null ? ` (${formatPercent(e.low)} - ${formatPercent(e.high)})` : ''}` : NO_VALUE);
+  const { on, tip } = useTip();
   const names = series ?? [t('chart.score')];
   const color = (i: number) => seriesColor(slots?.[i] ?? i);
   return (
@@ -37,12 +39,22 @@ export default function ScorePlot({ title, note, rows, series, slots }: { title:
               {r.confidence !== undefined && <span className="score-badge">{r.confidence ? <Badge status={r.confidence} group="confidence" /> : <span className="muted small">{r.note ?? label('confidence', 'none')}</span>}</span>}
             </>
           );
-          const hint = r.entries.map((e, i) => `${names[i] ?? ''}: ${text(e)}`).join('\n');
+          const one = r.entries.length === 1 ? r.entries[0] : undefined;
+          const content = {
+            title: r.name, note: r.hint,
+            rows: [
+              ...r.entries.map((e, i) => ({ name: names[i], value: one ? formatPercent(e?.score) : text(e), color: color(i) })),
+              ...(one && one.low !== null && one.high !== null ? [{ name: t('chart.interval'), value: `${formatPercent(one.low)} - ${formatPercent(one.high)}` }] : []),
+              ...(r.confidence ? [{ name: label('field', 'confidence'), value: label('confidence', r.confidence) }] : []),
+              ...(r.details ?? []),
+            ],
+          };
           return r.onPick
-            ? <button key={r.key} type="button" className="score-row" title={hint} onClick={r.onPick}>{inner}</button>
-            : <div key={r.key} className="score-row" title={hint}>{inner}</div>;
+            ? <button key={r.key} type="button" className="score-row" aria-description={tipText(content)} {...on(content)} onClick={r.onPick}>{inner}</button>
+            : <div key={r.key} className="score-row" role="group" tabIndex={0} aria-label={tipText(content)} {...on(content)}>{inner}</div>;
         })}
       </div>
+      {tip}
     </ChartFrame>
   );
 }

@@ -40,6 +40,15 @@ namespace Waffle.Server.Core.Database
         Task<List<UsageGroup>> UsageAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default);
 
         /// <summary>
+        /// Models ranked by their scores. Looks at the 50 newest finished runs of each model.
+        /// </summary>
+        /// <param name="scope">Tenants to look in.</param>
+        /// <param name="filter">Filter. The dimension is the one that counts, and the model leaves out other entries without changing a rank.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Entries, the best first and those without a rank last.</returns>
+        Task<List<LeaderboardEntry>> LeaderboardAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default);
+
+        /// <summary>
         /// Errors of trials by kind and model.
         /// </summary>
         /// <param name="scope">Tenants to look in.</param>

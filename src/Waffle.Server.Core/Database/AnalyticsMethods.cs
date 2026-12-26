@@ -9,13 +9,20 @@ namespace Waffle.Server.Core.Database
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Results;
 
     internal sealed class AnalyticsMethods : IAnalyticsMethods
     {
+        /// <summary>
+        /// Newest runs of a model that the leaderboard looks at.
+        /// </summary>
+        internal const int LeaderboardRuns = 50;
+
         // Tasks of packs are scored on their own. Their trials are kept for their trace and are not counted with those of the cases.
         private const string _NoTasks = "t.dimension NOT LIKE 'pack:%'";
         private const string _NoReplays = "runs.source <> 'replay'";
@@ -129,6 +136,53 @@ namespace Waffle.Server.Core.Database
                 MeasurementRequests = r.Long(9), MeasurementInputTokens = r.Long(10), MeasurementOutputTokens = r.Long(11), MeasurementCostUsd = r.MoneyOrNull(12),
                 JudgeRequests = r.Long(13), JudgeInputTokens = r.Long(14), JudgeOutputTokens = r.Long(15), JudgeCostUsd = r.MoneyOrNull(16), CostWithoutJudgeUsd = r.MoneyOrNull(17), UnpricedRunsWithoutJudge = r.Long(18)
             }), token);
+        }
+
+        /// <inheritdoc />
+        public async Task<List<LeaderboardEntry>> LeaderboardAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
+        {
+            Require.NotNull(scope, nameof(scope));
+            Require.NotNull(filter, nameof(filter));
+            SqlConditions conditions = Runs(scope, filter, true);
+            conditions.Equal("runs.state", RunStateEnum.Completed);
+            conditions.Raw("runs.complete AND runs.overall_score IS NOT NULL");
+            // A replay grades the conversations of another run again.
+            conditions.Raw(_NoReplays);
+            string window = " OVER (PARTITION BY COALESCE(runs.model, runs.subject_name, 'unknown'), COALESCE(runs.harness, '')";
+            string found = "WITH found AS (SELECT * FROM (SELECT runs.id, runs.name, runs.subject_id, runs.subject_name, runs.model, runs.harness, runs.provider, runs.judge_model, runs.source, runs.output_tokens, runs.pack_output_tokens, runs.measurement_requests, runs.duration_ms, COALESCE(runs.started_utc, runs.created_utc) AS at_utc, "
+                + "ROW_NUMBER()" + window + " ORDER BY COALESCE(runs.started_utc, runs.created_utc) DESC, runs.id DESC) AS place, COUNT(*)" + window + ") AS total FROM runs" + conditions.Where + ") numbered WHERE place <= " + LeaderboardRuns.ToString(CultureInfo.InvariantCulture) + ") ";
+            List<LeaderboardCandidate> runs = await _Database.ReadAsync(async sql =>
+            {
+                List<LeaderboardCandidate> ret = await sql.QueryAsync(found + "SELECT id, name, subject_id, subject_name, model, harness, provider, judge_model, source, output_tokens, pack_output_tokens, measurement_requests, duration_ms, at_utc, total FROM found", conditions.Values, r => new LeaderboardCandidate(new Run
+                {
+                    Id = r.Text(0), Name = r.Text(1), SubjectId = r.TextOrNull(2), SubjectName = r.TextOrNull(3), Model = r.TextOrNull(4), Harness = r.TextOrNull(5), Provider = r.TextOrNull(6), JudgeModel = r.TextOrNull(7), Source = r.Enum<RunSourceEnum>(8),
+                    OutputTokens = r.Long(9), PackOutputTokens = r.Long(10), MeasurementRequests = r.Long(11), DurationMs = r.LongOrNull(12), StartedUtc = r.Time(13), State = RunStateEnum.Completed
+                }, r.Long(14))).ConfigureAwait(false);
+                Dictionary<string, LeaderboardCandidate> byId = ret.ToDictionary(c => c.Run.Id, StringComparer.Ordinal);
+                await sql.QueryAsync(found + "SELECT s.run_id, s.dimension, s.sub_dimension FROM found JOIN run_subdimensions s ON s.run_id = found.id WHERE s.score IS NOT NULL", conditions.Values, r =>
+                {
+                    // A run that finished since the first query is left for the next request.
+                    if (!byId.TryGetValue(r.Text(0), out LeaderboardCandidate? run)) return false;
+                    Dictionary<string, SortedSet<string>> parts = run.SubDimensions;
+                    if (!parts.TryGetValue(r.Text(1), out SortedSet<string>? names)) parts[r.Text(1)] = names = new SortedSet<string>(StringComparer.Ordinal);
+                    return names.Add(r.Text(2));
+                }).ConfigureAwait(false);
+                await sql.QueryAsync(found + "SELECT d.run_id, d.dimension, d.score, d.low, d.high, d.cases, d.confidence FROM found JOIN run_dimensions d ON d.run_id = found.id WHERE d.score IS NOT NULL", conditions.Values, r =>
+                {
+                    if (!byId.TryGetValue(r.Text(0), out LeaderboardCandidate? run)) return false;
+                    string dimension = r.Text(1);
+                    run.Scores[dimension] = new LeaderboardScore
+                    {
+                        Dimension = dimension, Score = r.Number(2), Low = r.NumberOrNull(3), High = r.NumberOrNull(4), Cases = r.Int(5), Confidence = r.TextOrNull(6) ?? "", JudgeModel = run.Run.JudgeModel,
+                        SubDimensions = run.SubDimensions.TryGetValue(dimension, out SortedSet<string>? names) ? names.Count : 0, RunId = run.Run.Id, RunName = run.Run.Name, AtUtc = run.Run.StartedUtc!.Value
+                    };
+                    return true;
+                }).ConfigureAwait(false);
+                return ret;
+            }, token).ConfigureAwait(false);
+            await _Database.Runs.AddRatesAsync(runs.Select(r => r.Run).ToList(), token).ConfigureAwait(false);
+            // One model keeps the rank it has among all of them.
+            return Leaderboard.Rank(runs, filter.Dimension).Where(e => filter.Model == null || e.Model == filter.Model).ToList();
         }
 
         public Task<List<ErrorGroup>> ErrorsAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
@@ -261,7 +315,7 @@ namespace Waffle.Server.Core.Database
             };
         }
 
-        private static SqlConditions Runs(TenantScope scope, AnalyticsFilter filter)
+        private static SqlConditions Runs(TenantScope scope, AnalyticsFilter filter, bool everyModel = false)
         {
             Require.NotNull(scope, nameof(scope));
             Require.NotNull(filter, nameof(filter));
@@ -269,7 +323,7 @@ namespace Waffle.Server.Core.Database
             SqlConditions ret = new SqlConditions();
             ret.Equal("runs.tenant_id", scope.TenantId);
             ret.Equal("runs.subject_id", filter.SubjectId);
-            ret.Equal("runs.model", filter.Model);
+            if (!everyModel) ret.Equal("runs.model", filter.Model);
             ret.AtLeast("runs.created_utc", filter.CreatedAfterUtc);
             ret.Below("runs.created_utc", filter.CreatedBeforeUtc);
             if (filter.Search != null) ret.Search(new List<string> { "runs.name", "runs.model" }, filter.Search);

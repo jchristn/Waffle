@@ -79,6 +79,18 @@ namespace Waffle.Server.Mcp.Tools
             {
                 IsList = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidContinuationToken }
             };
+            yield return new McpTool(_Group, "waffle_get_leaderboard", "Rank the evaluated models", RoleEnum.Viewer,
+                "Ranks the models that were evaluated, the best first, with the score of each model in every dimension. The score is the mean over the dimensions that more than half of the models share, or that of one dimension when it is given. A model without one of them has no rank and names it in missingDimensions. Models whose intervals overlap may be equally good.",
+                new List<McpParameter>
+                {
+                    McpParameter.Text("dimension", "Rank by this dimension id alone, such as instructions.", 128),
+                    McpParameter.Text("model", "Only this model name. It keeps the rank it has among all.", 256),
+                    McpParameter.Id("subjectId", "Only runs of this subject.", false)
+                }.Concat(McpLists.Paging()).ToList(), async call =>
+                    McpShape.Page(await call.Services.Analysis.LeaderboardAsync(call.Caller, call.To<AnalyticsFilter>(), call.Token).ConfigureAwait(false), McpShape.FieldsOf(typeof(LeaderboardEntry)), "waffle_explain_score with the runId of a score shows how it was made."))
+            {
+                IsList = true, Errors = new List<string> { ErrorCodes.InvalidContinuationToken }
+            };
             yield return new McpTool(_Group, "waffle_explain_score", "Explain a score", RoleEnum.Viewer,
                 "Explains how a run got its score. Without a dimension it shows how the overall score is made up, lowest dimension first. With a dimension it shows the sub-dimensions, why the confidence label is not higher, the cases that lost most and the failed checks with their evidence.",
                 new List<McpParameter>

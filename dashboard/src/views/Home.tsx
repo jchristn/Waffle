@@ -13,7 +13,7 @@ import type { Page, Run } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote, type Remote } from '../hooks/useRemote.ts';
-import { formatAxisDay, formatBytes, formatCompact, formatDate, formatNumber, formatOf, formatRelativeTime } from '../i18n/formatters.ts';
+import { formatAxisDay, formatBytes, formatCompact, formatDate, formatDateTime, formatNumber, formatOf, formatRelativeTime } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { tokenParts } from '../utils/runNumbers.ts';
 import { ScoreCell } from './Runs.tsx';
@@ -74,15 +74,13 @@ export default function Home() {
       </div>
       <div className="grid-2">
         <ColumnChart
-          title={t('home.usage')} note={t('home.usageNote')} xName={t('chart.day')} format={(v) => formatCompact(v)}
+          title={t('home.usage')} note={t('home.usageNote')} xName={t('chart.day')} format={(v) => formatCompact(v)} formatFull={(v) => formatNumber(v)}
           parts={tokens.parts}
           data={days.map((d) => { const g = byDay.get(d); return { key: d, label: formatDate(`${d}T12:00:00Z`), axis: formatAxisDay(`${d}T12:00:00Z`), values: tokens.values(g ? [g] : []) }; })}
         />
-        <div className="stack">
-          <RunCard title={t('home.failures')} state={problems} rows={problems.data ? bad.slice(0, 6) : undefined} empty={t('home.noFailures')} />
-          {errors.data && errors.data.objects.length > 0 && <BarList title={t('home.errors')} nameHead={label('field', 'errorClass')} valueHead={label('field', 'trials')} format={(v) => formatNumber(v)} rows={errors.data.objects.map((e) => ({ key: `${e.errorClass} ${e.model ?? ''}`, name: `${label('errorClass', e.errorClass)}${e.model ? ` (${e.model})` : ''}`, value: e.count, detail: e.example ?? undefined }))} />}
-        </div>
+        <RunCard title={t('home.failures')} state={problems} rows={problems.data ? bad.slice(0, 6) : undefined} empty={t('home.noFailures')} />
       </div>
+      {errors.data && errors.data.objects.length > 0 && <BarList title={t('home.errors')} nameHead={label('field', 'errorClass')} valueHead={label('field', 'trials')} format={(v) => formatNumber(v)} rows={errors.data.objects.map((e) => ({ key: `${e.errorClass} ${e.model ?? ''}`, name: `${label('errorClass', e.errorClass)}${e.model ? ` (${e.model})` : ''}`, value: e.count, details: [{ name: label('field', 'runs'), value: formatNumber(e.runs) }, { name: label('field', 'lastUtc'), value: formatDateTime(e.lastUtc) }], hint: e.example ?? undefined }))} />}
       <Health />
       <Services />
     </>

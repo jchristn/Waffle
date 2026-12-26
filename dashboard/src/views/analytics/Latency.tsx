@@ -8,7 +8,7 @@ import type { LatencyGroup } from '../../api/types.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useChoices } from '../../hooks/useChoices.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
-import { formatDuration } from '../../i18n/formatters.ts';
+import { formatDuration, formatNumber } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
 import { AnalyticsFilters, useAnalyticsFilter } from './common.tsx';
 
@@ -20,7 +20,7 @@ export default function Latency() {
   const { createdAfterUtc, subjectId } = filter.query;
   const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => api.list('analytics/latency', { createdAfterUtc, subjectId, maxResults: 100 }, s), [api, createdAfterUtc, subjectId]));
   const rows = [...(data?.objects ?? [])].sort((a, b) => (b.medianMs ?? 0) - (a.medianMs ?? 0));
-  const chart = (key: 'medianMs' | 'p95Ms') => <BarList title={t(`analytics.${key}`)} note={key === 'p95Ms' ? t('analytics.p95Note') : undefined} nameHead={label('field', 'model')} valueHead={label('field', key)} format={(v) => formatDuration(v)} rows={rows.filter((g) => g[key] !== null).slice(0, 20).map((g) => ({ key: `${g.key} ${g.source}`, name: `${g.key} (${label('latencySource', g.source)})`, value: g[key]!, detail: t('analytics.measurements', { count: g.count }) }))} />;
+  const chart = (key: 'medianMs' | 'p95Ms') => <BarList title={t(`analytics.${key}`)} note={key === 'p95Ms' ? t('analytics.p95Note') : undefined} nameHead={label('field', 'model')} valueHead={label('field', key)} format={(v) => formatDuration(v)} rows={rows.filter((g) => g[key] !== null).slice(0, 20).map((g) => ({ key: `${g.key} ${g.source}`, name: `${g.key} (${label('latencySource', g.source)})`, value: g[key]!, details: [...(['minimumMs', 'medianMs', 'meanMs', 'p95Ms', 'maximumMs'] as const).filter((k) => k !== key && g[k] !== null).map((k) => ({ name: label('field', k), value: formatDuration(g[k]) })), { name: label('field', 'count'), value: formatNumber(g.count) }] }))} />;
   return (
     <>
       <PageHeader page="performance" />

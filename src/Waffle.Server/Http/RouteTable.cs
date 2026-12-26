@@ -740,6 +740,14 @@ namespace Waffle.Server.Http
             {
                 // No body.
             },
+            new ApiRoute("Analysis", "GET", "/api/v1/analytics/leaderboard", RoleEnum.Viewer, 200, "Models ranked by their scores, with the score in every dimension.", new List<string> {  })
+            {
+                QueryType = typeof(AnalyticsFilter), ResponseType = typeof(EnumerationResult<LeaderboardEntry>)
+            },
+            new ApiRoute("Analysis", "POST", "/api/v1/analytics/leaderboard/enumerate", RoleEnum.Viewer, 200, "Models ranked by their scores, with the score in every dimension. Filter in the body.", new List<string> {  })
+            {
+                BodyType = typeof(AnalyticsFilter), ResponseType = typeof(EnumerationResult<LeaderboardEntry>)
+            },
             new ApiRoute("Analysis", "GET", "/api/v1/analytics/scores", RoleEnum.Viewer, 200, "Scores of runs over time, newest first.", new List<string> {  })
             {
                 QueryType = typeof(AnalyticsFilter), ResponseType = typeof(EnumerationResult<ScorePoint>)

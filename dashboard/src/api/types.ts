@@ -2757,6 +2757,70 @@ export interface ComparisonRequest {
   tolerance?: number | null;
 }
 
+/** A model on the leaderboard, with its score in every dimension it was evaluated in. The same model in another agent program is another entry. */
+export interface LeaderboardEntry {
+  /** Place, starting at 1. Models with the same score share one. Null for a model that lacks a dimension that counts; such models come last. */
+  rank: number | null;
+  /** Model, or the name of the subject when its model is not known. */
+  model: string;
+  /** Agent program that used the model, or null when it was called directly. */
+  harness: string | null;
+  /** API style of the newest run. */
+  provider: string | null;
+  /** Subject of the newest run. */
+  subjectId: string | null;
+  /** Name of the subject of the newest run. */
+  subjectName: string | null;
+  /** Mean of the scores in the dimensions that count. Null without a rank. */
+  score: number | null;
+  /** Lower bound of the 95% interval. */
+  low: number | null;
+  /** Upper bound of the 95% interval. */
+  high: number | null;
+  /** Graded cases behind all scores of the entry. */
+  cases: number;
+  /** Finished runs of the model with a score. */
+  runs: number;
+  /** `tokensPerSecond` of the newest run for which it is known. */
+  tokensPerSecond: number | null;
+  /** Start of the newest run. */
+  lastUtc: string;
+  /** Scores by dimension, in the order of their ids. */
+  dimensions: LeaderboardScore[];
+  /** Dimensions that count and in which the model has no score that can be compared. */
+  missingDimensions: string[];
+}
+
+/** Score of a model in one dimension of the leaderboard, from one run. */
+export interface LeaderboardScore {
+  /** Dimension id. */
+  dimension: string;
+  /** Score. */
+  score: number;
+  /** Lower bound of the 95% interval. */
+  low: number | null;
+  /** Upper bound of the 95% interval. */
+  high: number | null;
+  /** Graded cases. */
+  cases: number;
+  /** How sure the score is: `high`, `medium`, `low` or `insufficient`. */
+  confidence: string;
+  /** Sub-dimensions behind the score. */
+  subDimensions: number;
+  /** Whether it covers the same sub-dimensions as the scores of most models. Only then can it count. */
+  comparable: boolean;
+  /** Whether the dimension counts in the score of the entry. */
+  ranked: boolean;
+  /** Model of the judge of the run. Null when it had none. */
+  judgeModel: string | null;
+  /** Run the score comes from. */
+  runId: string;
+  /** Name of the run. */
+  runName: string;
+  /** Start of the run. */
+  atUtc: string;
+}
+
 /** Score of a dimension in one run. */
 export interface ScorePoint {
   /** Run. */

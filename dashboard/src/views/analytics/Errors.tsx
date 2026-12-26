@@ -23,7 +23,7 @@ export default function Errors() {
   const { createdAfterUtc, subjectId, dimension } = filter.query;
   const load = useCallback((q: object, s: AbortSignal) => api.list('analytics/errors', { ...q, createdAfterUtc, subjectId, dimension }, s), [api, createdAfterUtc, subjectId, dimension]);
   const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => load({ maxResults: 1000 }, s), [load]));
-  const classes = [...new Set((data?.objects ?? []).map((g) => g.errorClass))].map((c) => ({ key: c, count: data!.objects.filter((g) => g.errorClass === c).reduce((n, g) => n + g.count, 0) })).sort((a, b) => b.count - a.count);
+  const classes = [...new Set((data?.objects ?? []).map((g) => g.errorClass))].map((c) => ({ key: c, count: data!.objects.filter((g) => g.errorClass === c).reduce((n, g) => n + g.count, 0), models: data!.objects.filter((g) => g.errorClass === c) })).sort((a, b) => b.count - a.count);
   return (
     <>
       <PageHeader page="errors" />
@@ -31,7 +31,7 @@ export default function Errors() {
         { name: 'subjectId', label: label('field', 'subjectId'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) },
         { name: 'dimension', label: label('field', 'dimension'), choices: dimensions.map((d) => ({ value: d.id, label: label('dimension', d.id) })) },
       ]} />
-      {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : <BarList title={t('home.errors')} nameHead={label('field', 'errorClass')} valueHead={label('field', 'trials')} format={(v) => formatNumber(v)} rows={classes.slice(0, 20).map((c) => ({ key: c.key, name: label('errorClass', c.key), value: c.count }))} />}
+      {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : <BarList title={t('home.errors')} nameHead={label('field', 'errorClass')} valueHead={label('field', 'trials')} format={(v) => formatNumber(v)} rows={classes.slice(0, 20).map((c) => ({ key: c.key, name: label('errorClass', c.key), value: c.count, details: c.models.slice(0, 5).map((g) => ({ name: g.model ?? label('field', 'model'), value: formatNumber(g.count) })), hint: c.models[0]?.example ?? undefined }))} />}
       <DataTable
         id="errors" title={t('analytics.errorGroups')} load={load} rowId={(g) => `${g.errorClass} ${g.model ?? ''}`} rowName={(g) => g.errorClass} onOpen={setView}
         columns={withCell(columnsFor<ErrorGroup>('!errorClass', 'model', 'count', 'runs', 'lastUtc', 'example'), 'errorClass', (g) => label('errorClass', g.errorClass))}

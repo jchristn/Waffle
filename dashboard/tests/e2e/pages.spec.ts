@@ -22,7 +22,7 @@ for (const width of WIDTHS) {
   }
 }
 
-const KEY_PAGES = ['/home', '/runs', '/runs/new', '/runs/run_1008/overview', '/runs/run_1008/cases', '/runs/run_1008/usage', TRIAL, COMPARISON, '/subjects', '/analytics/quality', '/request-history', '/settings'];
+const KEY_PAGES = ['/home', '/runs', '/runs/new', '/runs/run_1008/overview', '/runs/run_1008/cases', '/runs/run_1008/usage', TRIAL, COMPARISON, '/subjects', '/analytics/leaderboard', '/analytics/quality', '/request-history', '/settings'];
 for (const locale of ['en', 'es', 'ja', 'ar', 'en-XA', 'ar-XB']) {
   for (const width of [1280, 390]) {
     test.describe(`${locale} ${width}`, () => {
@@ -211,7 +211,7 @@ test.describe('menu', () => {
     await expect(menu(page)).toHaveText(['Home', 'Runs', 'Models', 'Tests', 'Analytics', 'Telemetry', 'API', 'Access', 'System']);
     await expect(tabs(page)).toHaveCount(0);
     const wanted: Record<string, string[]> = {
-      Runs: ['Runs', 'Compare', 'Baselines'], Models: ['Models', 'Judges', 'Secrets'], Tests: ['Suites', 'Task packs', 'Profiles'], Analytics: ['Quality', 'Performance', 'Usage', 'Errors'],
+      Runs: ['Runs', 'Compare', 'Baselines'], Models: ['Models', 'Judges', 'Secrets'], Tests: ['Suites', 'Task packs', 'Profiles'], Analytics: ['Leaderboard', 'Quality', 'Performance', 'Usage', 'Errors'],
       API: ['API explorer', 'MCP explorer', 'Request history'], Access: ['Tenants', 'Users', 'Access keys', 'Audit log'], System: ['Runners', 'Jobs', 'Settings', 'Server'],
     };
     for (const [entry, names] of Object.entries(wanted)) {
@@ -305,7 +305,7 @@ test('the path and the title of a page stand on one line', async ({ page }) => {
 
 test('the time range of the analytics stands level with its filters', async ({ page }) => {
   await signIn(page);
-  for (const route of ['/analytics/quality', '/analytics/performance', '/analytics/usage', '/analytics/errors']) {
+  for (const route of ['/analytics/leaderboard', '/analytics/quality', '/analytics/performance', '/analytics/usage', '/analytics/errors']) {
     await go(page, route);
     const range = (await page.locator('.filter-row .segmented').boundingBox())!, first = (await page.locator('.filter-row select').first().boundingBox())!;
     expect([Math.round(range.y - first.y), Math.round(range.height - first.height)], route).toEqual([0, 0]);

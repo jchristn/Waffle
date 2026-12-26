@@ -252,22 +252,25 @@ a.tile:hover { border-color: var(--accent); color: var(--text); }
 .band { opacity: 0.12; }
 .dot { stroke: var(--surface); stroke-width: 2; }
 .column:hover path, .column:focus path { filter: brightness(1.12); }
-.tip { position: absolute; top: 6px; z-index: 5; pointer-events: none; max-width: 260px; padding: 7px 10px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow); font-size: var(--fs-xs); }
-.tip-title { color: var(--text-muted); margin-bottom: 2px; }
-.tip-row { display: flex; align-items: center; gap: 6px; }
-.tip-row span:last-child:not(.key-line) { color: var(--text-muted); }
+.tip { position: absolute; top: 6px; z-index: 5; pointer-events: none; display: grid; grid-template-columns: auto minmax(0, auto) auto; gap: 3px 8px; width: max-content; max-width: min(360px, 100%); padding: 9px 12px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow); font-size: var(--fs-xs); line-height: 1.35; }
+.tip-floating { position: fixed; top: auto; z-index: 95; max-width: 360px; }
+.tip-title { grid-column: 1 / -1; font-weight: 650; font-size: var(--fs-sm); padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid var(--border); }
+.tip-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.tip-row > span:nth-child(2) { color: var(--text-muted); }
+.tip-row strong { text-align: end; overflow-wrap: anywhere; }
+.tip-note { grid-column: 1 / -1; padding-top: 4px; color: var(--text-muted); max-width: 320px; }
 /* The columns belong to the list, so every bar has the same scale however long its value is. */
 .bars { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(90px, 34%) minmax(0, 1fr) minmax(56px, auto); gap: 2px 10px; }
 .bars > li, .bar-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .bar-row { row-gap: 2px; align-items: center; width: 100%; padding: 4px 6px; border-radius: 4px; font-size: var(--fs-sm); text-align: start; }
-button.bar-row:hover { background: var(--surface-hover); }
+.bar-row:hover { background: var(--surface-hover); }
 .bar-track { height: 12px; }
 .bar-fill { display: block; height: 100%; min-width: 2px; background: var(--series-1); border-start-end-radius: 4px; border-end-end-radius: 4px; }
 .bar-value { text-align: end; }
 /* The columns belong to the plot, so the axis and every row have the same track. */
 .scores { display: grid; grid-template-columns: minmax(100px, 24%) minmax(0, 1fr) 62px auto; column-gap: 12px; }
 .score-row, .score-axis { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; width: 100%; padding: 2px 6px; font-size: var(--fs-sm); text-align: start; border-radius: 4px; }
-button.score-row:hover { background: var(--surface-hover); }
+.score-row:hover { background: var(--surface-hover); }
 .score-badge { min-width: 98px; }
 .score-scale { position: relative; height: 16px; font-size: 11px; color: var(--text-muted); }
 .score-scale span { position: absolute; transform: translateX(-50%); }
@@ -277,6 +280,20 @@ button.score-row:hover { background: var(--surface-hover); }
 .score-track b { position: absolute; height: 3px; border-radius: 2px; opacity: 0.45; }
 .score-track em { position: absolute; width: 11px; height: 11px; border-radius: 50%; margin-left: -5.5px; box-shadow: 0 0 0 2px var(--surface); }
 .score-value { display: grid; text-align: end; font-weight: 600; }
+
+/* Many dimensions scroll past the names, and no value wraps to save width. */
+.data.heat:not(.cards) td { white-space: nowrap; }
+.data.heat.cards td[style] { padding: 4px 8px; border-radius: 4px; }
+.data.heat:not(.cards) :is(th, td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; white-space: nowrap; border-inline-end: 1px solid var(--border); }
+.data.heat:not(.cards) td:first-child { background: var(--surface); }
+/* Tables whose cells are shaded by their value. The link fills the cell, so all of it answers to the pointer. */
+.heat-cell { display: block; margin: -4px -6px; padding: 4px 6px; color: var(--text); text-decoration: none; border-radius: 3px; }
+/* These cards are far taller than the height that is assumed for one out of view. */
+.data.heat.cards tr { content-visibility: visible; }
+.cards .heat-cell { margin: 0; padding: 4px 0; min-height: 28px; }
+a.heat-cell:hover { text-decoration: underline; box-shadow: inset 0 0 0 2px var(--accent); }
+.heat-apart { font-style: italic; }
+.heat-apart::after { content: "*"; }
 
 @media (max-width: 600px) {
   .filters { display: none; }

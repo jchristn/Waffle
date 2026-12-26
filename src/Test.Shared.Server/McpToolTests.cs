@@ -64,6 +64,7 @@ namespace Test.Shared.Server
             { "waffle_get_payload", Row(RoleEnum.Viewer, "{\"payloadId\":\"@payloads\"}") },
             { "waffle_compare_runs", Row(RoleEnum.TenantAdministrator, "{\"baselineRunId\":\"@runs\",\"candidateRunId\":\"@worse\"}") },
             { "waffle_get_comparison", Row(RoleEnum.Viewer, "{\"comparisonId\":\"@comparisons\"}") },
+            { "waffle_get_leaderboard", Row(RoleEnum.Viewer, "{}") },
             { "waffle_explain_score", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") }
         };
 
@@ -135,7 +136,7 @@ namespace Test.Shared.Server
             SortedSet<string> table = new SortedSet<string>(McpToolTable.All.Select(t => t.Name + " " + t.Role), StringComparer.Ordinal);
             SortedSet<string> matrix = new SortedSet<string>(_Matrix.Select(m => m.Key + " " + m.Value.Key), StringComparer.Ordinal);
             CoreAssert.Equal(String.Join("\n", table), String.Join("\n", matrix), "tools and roles");
-            CoreAssert.Equal(39, table.Count, "tools of the plan");
+            CoreAssert.Equal(40, table.Count, "tools of the plan");
             foreach (McpTool tool in McpToolTable.All)
             {
                 foreach (string word in new string[] { "secret", "tenant", "user", "credential", "setting", "policy" }) CoreAssert.True(!tool.Name.Contains(word, StringComparison.Ordinal), tool.Name + " must not exist as a tool");

@@ -40,6 +40,7 @@ const PAGES: readonly (readonly [string, View, Role])[] = [
   ['/suites/:id?', page(() => import('./views/Suites.tsx')), 'viewer'],
   ['/packs/:id?', page(() => import('./views/Packs.tsx')), 'viewer'],
   ['/runners', page(() => import('./views/Runners.tsx')), 'viewer'],
+  ['/analytics/leaderboard', page(() => import('./views/analytics/Leaderboard.tsx')), 'viewer'],
   ['/analytics/quality', page(() => import('./views/analytics/Quality.tsx')), 'viewer'],
   ['/analytics/performance', page(() => import('./views/analytics/Latency.tsx')), 'viewer'],
   ['/analytics/usage', page(() => import('./views/analytics/Usage.tsx')), 'viewer'],

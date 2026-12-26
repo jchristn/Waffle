@@ -653,7 +653,7 @@ The server exposes `/mcp` on the same port through Voltaic, using Streamable HTT
 | Runs | `waffle_plan_run`, `waffle_start_run`, `waffle_get_run`, `waffle_get_run_request`, `waffle_enumerate_runs`, `waffle_pause_run`, `waffle_resume_run`, `waffle_cancel_run` |
 | Results | `waffle_get_run_summary`, `waffle_enumerate_dimension_results`, `waffle_enumerate_cases`, `waffle_get_case`, `waffle_enumerate_trials`, `waffle_get_trial`, `waffle_get_performance`, `waffle_enumerate_task_results` |
 | Trace | `waffle_enumerate_requests`, `waffle_get_request`, `waffle_enumerate_tool_calls`, `waffle_enumerate_commands`, `waffle_enumerate_errors`, `waffle_get_payload` |
-| Analysis | `waffle_compare_runs`, `waffle_get_comparison`, `waffle_explain_score` |
+| Analysis | `waffle_compare_runs`, `waffle_get_comparison`, `waffle_get_leaderboard`, `waffle_explain_score` |
 
 - List tools return small records and page counts. The matching get tool returns one full record.
 - `waffle_start_run` returns immediately with a run id. It accepts the idempotency key and requires a token or cost limit unless the profile has one.
@@ -1028,6 +1028,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Show which stored keys still use the old master key after a rotation.
 - [x] Container images `v0.2.0` and `latest` for amd64 and arm64, with their pages on Docker Hub. Published from 993a0a2 on 2026-12-26 at Joel's request, before the judge counts toward limits. The instructions of the page were followed with the published images. Published again from 899337a on the same day, with the judge in the limits, the menu with tabs, Ollama and the list of models. Published a third time from 93814b2 on 2026-12-26, with the column menus, the new explorers and tokens per second.
 - [x] Tokens per second of a run (`tokensPerSecond`), from the time its cases and packs ran, without a change of the tables. At most four numbers in a row on the pages of a run, and "Few cases" for sub-dimensions whose confidence is low only because a dimension's cases are divided.
+- [x] Leaderboard of the models (`GET /api/v1/analytics/leaderboard`, `waffle_get_leaderboard`, `/analytics/leaderboard`), computed from stored runs without a change of the tables. Ranks compare only scores with the same coverage, and take the newest one instead of the best. Readouts with formatted details on every mark of every chart, and panels of one height on the home page.
 - [ ] Publish the images again for the release, from the released commit.
 - [ ] With Joel's approval: NuGet packages, tag and release.
 

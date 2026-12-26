@@ -90,6 +90,7 @@ namespace Waffle.Server.Routes
             });
             map.Bind("PUT /api/v1/comparisons/{id}", c => analysis.UpdateComparisonAsync(c.Caller, c.Id, c.Read<ComparisonRequest>(), c.Token));
             map.BindEmpty("DELETE /api/v1/comparisons/{id}", c => analysis.DeleteComparisonAsync(c.Caller, c.Id, c.Token));
+            map.BindList<AnalyticsFilter, LeaderboardEntry>("/api/v1/analytics/leaderboard", (c, f) => analysis.LeaderboardAsync(c.Caller, f, c.Token));
             map.BindList<AnalyticsFilter, ScorePoint>("/api/v1/analytics/scores", (c, f) => analysis.ScoresAsync(c.Caller, f, c.Token));
             map.BindList<AnalyticsFilter, LatencyGroup>("/api/v1/analytics/latency", (c, f) => analysis.LatencyAsync(c.Caller, f, c.Token));
             map.BindList<AnalyticsFilter, UsageGroup>("/api/v1/analytics/usage", (c, f) => analysis.UsageAsync(c.Caller, f, c.Token));

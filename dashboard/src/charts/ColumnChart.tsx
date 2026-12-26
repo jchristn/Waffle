@@ -3,6 +3,7 @@ import ChartFrame, { ChartTip, type LegendItem } from './ChartFrame.tsx';
 import { linear, niceTicks, sampleEvenly } from './scale.ts';
 import { useWidth } from '../hooks/useWidth.ts';
 import { NO_VALUE } from '../i18n/formatters.ts';
+import { useText } from '../i18n/useText.ts';
 
 export interface ColumnPart { name: string; color: string }
 /** A value of null is not known. It is shown as such and not as zero. */
@@ -15,6 +16,8 @@ interface Props {
   data: readonly ColumnDatum[];
   xName: string;
   format: (value: number) => string;
+  /** Longer form of a value for the readout. */
+  formatFull?: (value: number) => string;
   onPick?: (datum: ColumnDatum) => void;
   height?: number;
   tools?: React.ReactNode;
@@ -29,7 +32,8 @@ function column(x: number, y: number, w: number, h: number, round: boolean): str
 }
 
 /** Stacked columns: activity over time and distributions. */
-export default function ColumnChart({ title, note, parts, data, xName, format, onPick, height = 220, tools }: Props) {
+export default function ColumnChart({ title, note, parts, data, xName, format, formatFull = format, onPick, height = 220, tools }: Props) {
+  const { t } = useText();
   const [ref, width] = useWidth();
   const [at, setAt] = useState<number | null>(null);
   const totals = data.map((d) => d.values.reduce<number>((a, b) => a + (b ?? 0), 0));
@@ -42,6 +46,13 @@ export default function ColumnChart({ title, note, parts, data, xName, format, o
   const bar = Math.max(1.5, Math.min(24, slot - 2));
   const y = linear([0, ticks.at(-1)!], [height - PAD.bottom, PAD.top]);
   const labelled = new Set(sampleEvenly(data.map((d) => d.key), Math.max(2, Math.floor((width - PAD.left) / 92))));
+  const full = (v: number | null) => (v === null ? NO_VALUE : formatFull(v));
+  const readout = (d: ColumnDatum) => [
+    ...d.values.map((v, k) => ({ name: parts[k]!.name, value: full(v), color: parts[k]!.color })),
+    // A total with a part that is not known would be too small.
+    ...(d.values.length > 1 && d.values.every((v) => v !== null) ? [{ name: t('chart.total'), value: full(d.values.reduce<number>((a, b) => a + (b ?? 0), 0)) }] : []),
+    ...(d.extra ?? []),
+  ];
   const legend: LegendItem[] = parts.map((p) => ({ ...p, shape: 'box' }));
   const current = at === null ? undefined : data[at];
   return (
@@ -70,7 +81,7 @@ export default function ColumnChart({ title, note, parts, data, xName, format, o
           })}
           {data.map((d, i) => labelled.has(d.key) && <text key={d.key} className="axis" x={i === 0 ? PAD.left : i === data.length - 1 ? width - PAD.right : PAD.left + (i + 0.5) * slot} y={height - 9} textAnchor={data.length < 3 ? 'middle' : i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}>{d.axis}</text>)}
         </svg>
-        {current && at !== null && <ChartTip x={PAD.left + (at + 0.5) * slot} width={width} title={current.label} rows={[...current.values.map((v, k) => ({ name: parts[k]!.name, value: show(v), color: parts[k]!.color })), ...(current.extra ?? [])]} />}
+        {current && at !== null && <ChartTip x={PAD.left + (at + 0.5) * slot} width={width} title={current.label} rows={readout(current)} />}
       </div>
     </ChartFrame>
   );

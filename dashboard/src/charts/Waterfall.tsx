@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Icon from '../components/Icon.tsx';
 import { formatDuration, formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
+import { useTip } from './Tip.tsx';
 import { useWidth } from '../hooks/useWidth.ts';
 import { niceTicks, spacedTicks } from './scale.ts';
 
@@ -32,6 +33,7 @@ export function panRange(range: Range, whole: Range, share: number): Range {
 /** Bars on a shared clock with zoom. Only visible rows are drawn. */
 export default function Waterfall({ title, bars, selected, onSelect, maxHeight = 460 }: { title: string; bars: readonly Bar[]; selected?: string | null; onSelect: (id: string) => void; maxHeight?: number }) {
   const { t, label } = useText();
+  const { on, tip } = useTip();
   const placed = useMemo(() => bars.filter((b) => b.start !== null), [bars]);
   const whole = useMemo<Range>(() => {
     let from = Infinity;
@@ -77,6 +79,15 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
   const tool = (icon: 'plus' | 'minus' | 'prev' | 'next', name: string, next: Range | null) => <button type="button" className="icon-btn icon-btn-sm" aria-label={name} title={name} onClick={() => setZoom(next)}><Icon name={icon} size={14} /></button>;
   // Some work is timed without a place on the clock, such as a check.
   const unplaced = (b: Bar) => (b.duration === null ? t('missing.notRecorded') : formatDuration(b.duration));
+  const readout = (b: Bar) => ({
+    title: b.name,
+    rows: [
+      { name: label('field', 'kind'), value: label('kind', b.kind), color: KIND_COLOR[b.kind] ?? 'var(--series-8)' },
+      ...(b.start === null ? [] : [{ name: label('field', 'startOffsetMs'), value: formatDuration(b.start - whole.from) }]),
+      { name: label('field', 'durationMs'), value: unplaced(b) },
+      ...(b.status ? [{ name: label('field', 'status'), value: label('status', b.status) }] : []),
+    ],
+  });
   const chosen = bars.find((b) => b.id === selected);
   return (
     <figure className="chart waterfall">
@@ -103,7 +114,7 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
                 const left = visible ? Math.max(0, at(b.start!)) : 0;
                 const bad = b.status === 'failed' || b.status === 'error';
                 return (
-                  <div key={b.id} id={`wf-${b.id}`} role="option" aria-selected={b.id === selected} aria-label={text} title={text} className="wf-row wf-item" style={{ top: (first + i) * ROW, height: ROW }} onClick={() => onSelect(b.id)}>
+                  <div key={b.id} id={`wf-${b.id}`} role="option" aria-selected={b.id === selected} aria-label={text} {...on(readout(b))} className="wf-row wf-item" style={{ top: (first + i) * ROW, height: ROW }} onClick={() => onSelect(b.id)}>
                     <span className="wf-name" style={{ paddingInlineStart: (b.depth ?? 0) * 12 }}>{bad && <Icon name="alert" size={12} />}<span dir="auto">{b.name}</span></span>
                     {/* The name of the row says the same in words. */}
                     {/* The space keeps the name and a duration apart for programs that read the row as one text. */}
@@ -119,6 +130,7 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
           {placed.length > 0 && <p className="muted small">{t('waterfall.range', { from: formatDuration(range.from - whole.from), to: formatDuration(range.to - whole.from), count: bars.length, value: formatNumber(bars.length) })}</p>}
         </>
       )}
+      {tip}
     </figure>
   );
 }

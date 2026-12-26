@@ -237,7 +237,7 @@ test.describe('the columns of every table', () => {
     await expect(menu).toHaveCount(0);
   });
 
-  for (const route of new Set([...TABLES, '/runs/run_1008/performance', '/runs/run_1008/settings', '/analytics/quality', '/analytics/performance', '/analytics/errors', '/telemetry', '/users', '/credentials', '/audit', '/secrets', '/tenants', '/request-history'])) {
+  for (const route of new Set([...TABLES, '/runs/run_1008/performance', '/runs/run_1008/settings', '/analytics/leaderboard', '/analytics/quality', '/analytics/performance', '/analytics/errors', '/telemetry', '/users', '/credentials', '/audit', '/secrets', '/tenants', '/request-history'])) {
     test(`can be chosen at ${route}`, async ({ page }) => {
       await signIn(page);
       await go(page, route);

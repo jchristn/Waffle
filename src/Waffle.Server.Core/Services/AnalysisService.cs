@@ -237,6 +237,18 @@ namespace Waffle.Server.Core.Services
             return _Database.Analytics.ScoresAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, token);
         }
 
+        /// <summary>Models ranked by their scores.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="filter">Filter.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page.</returns>
+        public async Task<EnumerationResult<LeaderboardEntry>> LeaderboardAsync(Caller caller, AnalyticsFilter filter, CancellationToken token = default)
+        {
+            Require.NotNull(filter, nameof(filter));
+            Require.NotNull(caller, nameof(caller));
+            return EnumerationResult<LeaderboardEntry>.FromList(await _Database.Analytics.LeaderboardAsync(caller.Scope, filter, token).ConfigureAwait(false), filter);
+        }
+
         /// <summary>Latency by model.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="filter">Filter.</param>

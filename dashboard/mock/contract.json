@@ -7987,6 +7987,184 @@
     }
    ]
   },
+  "LeaderboardEntry": {
+   "about": "A model on the leaderboard, with its score in every dimension it was evaluated in. The same model in another agent program is another entry.",
+   "fields": [
+    {
+     "name": "rank",
+     "type": "integer",
+     "nullable": true,
+     "text": "Place, starting at 1. Models with the same score share one. Null for a model that lacks a dimension that counts; such models come last."
+    },
+    {
+     "name": "model",
+     "type": "string",
+     "nullable": false,
+     "text": "Model, or the name of the subject when its model is not known."
+    },
+    {
+     "name": "harness",
+     "type": "string",
+     "nullable": true,
+     "text": "Agent program that used the model, or null when it was called directly."
+    },
+    {
+     "name": "provider",
+     "type": "string",
+     "nullable": true,
+     "text": "API style of the newest run."
+    },
+    {
+     "name": "subjectId",
+     "type": "string",
+     "nullable": true,
+     "text": "Subject of the newest run."
+    },
+    {
+     "name": "subjectName",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of the subject of the newest run."
+    },
+    {
+     "name": "score",
+     "type": "number",
+     "nullable": true,
+     "text": "Mean of the scores in the dimensions that count. Null without a rank."
+    },
+    {
+     "name": "low",
+     "type": "number",
+     "nullable": true,
+     "text": "Lower bound of the 95% interval."
+    },
+    {
+     "name": "high",
+     "type": "number",
+     "nullable": true,
+     "text": "Upper bound of the 95% interval."
+    },
+    {
+     "name": "cases",
+     "type": "integer",
+     "nullable": false,
+     "text": "Graded cases behind all scores of the entry."
+    },
+    {
+     "name": "runs",
+     "type": "integer",
+     "nullable": false,
+     "text": "Finished runs of the model with a score."
+    },
+    {
+     "name": "tokensPerSecond",
+     "type": "number",
+     "nullable": true,
+     "text": "`tokensPerSecond` of the newest run for which it is known."
+    },
+    {
+     "name": "lastUtc",
+     "type": "time",
+     "nullable": false,
+     "text": "Start of the newest run."
+    },
+    {
+     "name": "dimensions",
+     "type": "LeaderboardScore[]",
+     "nullable": false,
+     "text": "Scores by dimension, in the order of their ids."
+    },
+    {
+     "name": "missingDimensions",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Dimensions that count and in which the model has no score that can be compared."
+    }
+   ]
+  },
+  "LeaderboardScore": {
+   "about": "Score of a model in one dimension of the leaderboard, from one run.",
+   "fields": [
+    {
+     "name": "dimension",
+     "type": "string",
+     "nullable": false,
+     "text": "Dimension id."
+    },
+    {
+     "name": "score",
+     "type": "number",
+     "nullable": false,
+     "text": "Score."
+    },
+    {
+     "name": "low",
+     "type": "number",
+     "nullable": true,
+     "text": "Lower bound of the 95% interval."
+    },
+    {
+     "name": "high",
+     "type": "number",
+     "nullable": true,
+     "text": "Upper bound of the 95% interval."
+    },
+    {
+     "name": "cases",
+     "type": "integer",
+     "nullable": false,
+     "text": "Graded cases."
+    },
+    {
+     "name": "confidence",
+     "type": "string",
+     "nullable": false,
+     "text": "How sure the score is: `high`, `medium`, `low` or `insufficient`."
+    },
+    {
+     "name": "subDimensions",
+     "type": "integer",
+     "nullable": false,
+     "text": "Sub-dimensions behind the score."
+    },
+    {
+     "name": "comparable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it covers the same sub-dimensions as the scores of most models. Only then can it count."
+    },
+    {
+     "name": "ranked",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the dimension counts in the score of the entry."
+    },
+    {
+     "name": "judgeModel",
+     "type": "string",
+     "nullable": true,
+     "text": "Model of the judge of the run. Null when it had none."
+    },
+    {
+     "name": "runId",
+     "type": "string",
+     "nullable": false,
+     "text": "Run the score comes from."
+    },
+    {
+     "name": "runName",
+     "type": "string",
+     "nullable": false,
+     "text": "Name of the run."
+    },
+    {
+     "name": "atUtc",
+     "type": "time",
+     "nullable": false,
+     "text": "Start of the run."
+    }
+   ]
+  },
   "ScorePoint": {
    "about": "Score of a dimension in one run.",
    "fields": [
@@ -8784,7 +8962,7 @@
      "name": "dimension",
      "type": "string",
      "nullable": true,
-     "text": "Only this dimension. For scores and errors. At most 512 characters."
+     "text": "Only this dimension. For scores and errors. The leaderboard ranks by it alone. At most 512 characters."
     },
     {
      "name": "groupBy",
@@ -11092,6 +11270,16 @@
    "errors": [
     "notFound"
    ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/analytics/leaderboard",
+   "role": "viewer",
+   "request": null,
+   "query": "AnalyticsFilter",
+   "status": 200,
+   "response": "EnumerationResult<LeaderboardEntry>",
+   "errors": []
   },
   {
    "method": "GET",

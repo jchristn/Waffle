@@ -364,6 +364,7 @@ namespace Test.Shared.Server.Docs
             yield return Step(f, "Delete the created comparison", "DELETE", "/api/v1/comparisons/{{spareComparisonId}}").Need("spareComparisonId");
 
             f = "Analysis/Trends";
+            foreach (ApiStep s in Pages(f, "Leaderboard", "/api/v1/analytics/leaderboard", "by one dimension", "dimension=ambiguity", "\"dimension\": \"ambiguity\"")) yield return s;
             foreach (ApiStep s in Pages(f, "Scores over time", "/api/v1/analytics/scores", "of one dimension", "dimension=ambiguity", "\"dimension\": \"ambiguity\"")) yield return s;
             foreach (ApiStep s in Pages(f, "Latency by model", "/api/v1/analytics/latency", "of one model", "model={{modelName}}", "\"model\": \"{{modelName}}\"")) yield return s;
             foreach (ApiStep s in Pages(f, "Tokens and cost", "/api/v1/analytics/usage", "by model", "groupBy=model", "\"groupBy\": \"day\"")) yield return s;

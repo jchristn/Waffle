@@ -32,6 +32,7 @@ export const NAVIGATION: readonly NavGroup[] = [
   ] },
   { key: 'analyze', hubs: [
     { key: 'analytics', icon: 'gauge', keep: ['days'], pages: [
+      { key: 'leaderboard', path: '/analytics/leaderboard', role: 'viewer' },
       { key: 'quality', path: '/analytics/quality', role: 'viewer' },
       { key: 'performance', path: '/analytics/performance', role: 'viewer' },
       { key: 'usage', path: '/analytics/usage', role: 'viewer' },

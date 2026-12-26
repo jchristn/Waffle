@@ -244,7 +244,7 @@ function newRun(c: Call, subject: Row, source: Partial<Row>): Row {
   return run;
 }
 
-function analytics(kind: 'scores' | 'latency' | 'usage' | 'errors', c: Call): Record<string, unknown> {
+function analytics(kind: 'leaderboard' | 'scores' | 'latency' | 'usage' | 'errors', c: Call): Record<string, unknown> {
   const probe = select([], c);
   void probe;
   const since = Date.parse(c.query.get('createdAfterUtc') ?? '1970-01-01T00:00:00Z');
@@ -252,6 +252,30 @@ function analytics(kind: 'scores' | 'latency' | 'usage' | 'errors', c: Call): Re
   const runs = store.all('Run').filter((r) => (c.user.role === 'systemAdministrator' || r.tenantId === c.user.tenantId) && (!c.query.get('tenantId') || r.tenantId === c.query.get('tenantId')) && Date.parse(String(r.createdUtc)) >= since && filter('subjectId', r) && filter('model', r));
   const byId = new Map(runs.map((r) => [r.id, r]));
   const dimension = c.query.get('dimension');
+  if (kind === 'leaderboard') {
+    const newest = new Map<string, Row[]>();
+    for (const r of [...runs].filter((x) => x.overallScore !== null && x.state === 'completed' && x.source !== 'replay').sort((a, b) => String(b.startedUtc ?? b.createdUtc).localeCompare(String(a.startedUtc ?? a.createdUtc)))) { const k = `${String(r.model ?? r.subjectName)}|${String(r.harness ?? '')}`; newest.set(k, [...(newest.get(k) ?? []), r]); }
+    const entries = [...newest.values()].map((list) => {
+      const own = new Map<string, Row>();
+      for (const r of list) for (const d of store.all('RunDimension').filter((x) => x.runId === r.id && x.score !== null)) if (!own.has(String(d.dimension))) own.set(String(d.dimension), { ...d, runId: r.id, runName: r.name, atUtc: r.startedUtc ?? r.createdUtc, judgeModel: r.judgeModel ?? null });
+      return { list, own };
+    }).filter((e) => e.own.size > 0);
+    const have = new Map<string, number>();
+    for (const e of entries) for (const d of e.own.keys()) have.set(d, (have.get(d) ?? 0) + 1);
+    const counted = dimension ? [dimension] : [...have].filter(([, n]) => n * 2 > entries.length).map(([d]) => d);
+    const rows = entries.map(({ list, own }) => {
+      const missing = counted.filter((d) => !own.has(d));
+      const mean = (f: string) => { const v = counted.map((d) => own.get(d)?.[f]); return counted.length === 0 || v.some((x) => typeof x !== 'number') ? null : v.reduce<number>((a, x) => a + Number(x), 0) / v.length; };
+      const first = list[0]!;
+      return {
+        rank: null as number | null, model: first.model ?? first.subjectName, harness: first.harness ?? null, provider: first.provider ?? null, subjectId: first.subjectId ?? null, subjectName: first.subjectName ?? null, score: missing.length > 0 ? null : mean('score'), low: missing.length > 0 ? null : mean('low'), high: missing.length > 0 ? null : mean('high'),
+        cases: [...own.values()].reduce((n, d) => n + Number(d.cases), 0), runs: list.length, tokensPerSecond: (list.find((r) => typeof r.tokensPerSecond === 'number')?.tokensPerSecond as number | undefined) ?? null, lastUtc: first.startedUtc ?? first.createdUtc,
+        dimensions: [...own.values()].map((d) => ({ dimension: d.dimension, score: d.score, low: d.low, high: d.high, cases: d.cases, confidence: d.confidence, subDimensions: 2, comparable: true, ranked: counted.includes(String(d.dimension)), judgeModel: d.judgeModel, runId: d.runId, runName: d.runName, atUtc: d.atUtc })).sort((a, b) => String(a.dimension).localeCompare(String(b.dimension))), missingDimensions: missing,
+      };
+    }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    rows.forEach((r, i) => { if (r.score !== null) r.rank = i > 0 && rows[i - 1]!.score === r.score ? rows[i - 1]!.rank : i + 1; });
+    return page(rows, c);
+  }
   if (kind === 'scores') {
     const points = runs.filter((r) => r.overallScore !== null).flatMap((r) => [{ dimension: 'overall', score: r.overallScore, low: r.overallLow, high: r.overallHigh, cases: r.caseCount }, ...store.all('RunDimension').filter((d) => d.runId === r.id)].filter((d) => !dimension || d.dimension === dimension).map((d) => ({ runId: r.id, runName: r.name, subjectId: r.subjectId, model: r.model, dimension: d.dimension, score: d.score, low: d.low, high: d.high, cases: d.cases, selection: r.selection, selectionHash: d.dimension === 'overall' ? String((r.selection as string[]).join()).replace(/[^a-z]/g, '').slice(0, 16) : `${String(d.dimension)}0`, atUtc: r.completedUtc, subDimensions: Number(r.dimensionCount) * 2, judged: r.judgeId !== null, complete: r.complete })));
     return page(points, c);
@@ -384,7 +408,7 @@ const HANDLERS: Record<string, Handler> = {
   'GET /api/v1/runs/{id}/usage': (c) => usageOf(own('Run', c.ids[0], c)),
   'GET /api/v1/trials/{id}/timeline': timeline,
   'GET /api/v1/payloads/{id}/content': (c) => { const p = own('Payload', c.ids[0], c); if (!canReadContent(c.user)) throw new Failure(403, 'contentForbidden'); const x = store.content.get(p.id)!; return { type: x.type, bytes: x.bytes } satisfies Raw; },
-  'GET /api/v1/analytics/scores': (c) => analytics('scores', c), 'GET /api/v1/analytics/latency': (c) => analytics('latency', c), 'GET /api/v1/analytics/usage': (c) => analytics('usage', c), 'GET /api/v1/analytics/errors': (c) => analytics('errors', c),
+  'GET /api/v1/analytics/leaderboard': (c) => analytics('leaderboard', c), 'GET /api/v1/analytics/scores': (c) => analytics('scores', c), 'GET /api/v1/analytics/latency': (c) => analytics('latency', c), 'GET /api/v1/analytics/usage': (c) => analytics('usage', c), 'GET /api/v1/analytics/errors': (c) => analytics('errors', c),
   'POST /api/v1/imports': (c) => { if (!('runId' in c.body) && !('schemaVersion' in c.body)) throw new Failure(400, 'reportInvalid'); return job(c, { tenantId: writeTenant(c), kind: 'import', fileName: c.query.get('name') }); },
   // Takes a moment, as on the real server.
   'POST /api/v1/exports': (c) => {

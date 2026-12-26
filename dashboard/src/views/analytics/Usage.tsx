@@ -51,10 +51,10 @@ export default function Usage() {
             <Tile label={label('field', 'outputTokens')} value={formatCompact(sum((g) => g.outputTokens))} note={of((g) => g.outputTokens, (g) => g.measurementOutputTokens, (g) => g.judgeOutputTokens)} />
             <CostTile label={label('field', 'estimatedCostUsd')} groups={data.model} />
           </div>
-          <ColumnChart title={t('usage.tokens')} xName={t('chart.day')} format={(v) => formatCompact(v)} parts={tokens.parts} data={column(tokens.values)} />
+          <ColumnChart title={t('usage.tokens')} xName={t('chart.day')} format={(v) => formatCompact(v)} formatFull={(v) => formatNumber(v)} parts={tokens.parts} data={column(tokens.values)} />
           <div className="grid-2">
             <ColumnChart title={label('field', 'estimatedCostUsd')} note={costNote(data.day)} xName={t('chart.day')} format={(v) => formatCurrency(v)} parts={[{ name: costNames.length > 0 ? t('purpose.subject') : label('field', 'estimatedCostUsd'), color: 'var(--series-1)' }, ...costNames.map(([, name, color]) => ({ name, color }))]} data={column(costs)} />
-            <BarList title={t('usage.byModel')} nameHead={label('field', 'model')} valueHead={t('newRun.tokens')} format={(v) => formatCompact(v)} rows={[...data.model].sort((a, b) => b.inputTokens + b.outputTokens - a.inputTokens - a.outputTokens).slice(0, 20).map((g) => ({ key: g.key, name: g.key, value: g.inputTokens + g.outputTokens, detail: t('usage.detail', { requests: formatNumber(g.requests), cost: `${formatCurrency(g.costUsd)} (${costNote([g])})` }) }))} />
+            <BarList title={t('usage.byModel')} nameHead={label('field', 'model')} valueHead={t('newRun.tokens')} format={(v) => formatCompact(v)} formatFull={(v) => formatNumber(v)} rows={[...data.model].sort((a, b) => b.inputTokens + b.outputTokens - a.inputTokens - a.outputTokens).slice(0, 20).map((g) => ({ key: g.key, name: g.key, value: g.inputTokens + g.outputTokens, details: [{ name: label('field', 'inputTokens'), value: formatNumber(g.inputTokens) }, { name: label('field', 'outputTokens'), value: formatNumber(g.outputTokens) }, { name: label('field', 'requests'), value: formatNumber(g.requests) }, { name: label('field', 'costUsd'), value: formatCurrency(g.costUsd) }], hint: costNote([g]) }))} />
           </div>
         </>
       )}

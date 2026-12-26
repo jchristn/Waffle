@@ -356,6 +356,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/comparisons/{id}/content` | viewer |  | 200 `application/octet-stream` | `notFound`, `invalidState`, `validationFailed` | Download a comparison as a file. Query: `format`, `json` (default) or `markdown`. |
 | PUT | `/api/v1/comparisons/{id}` | tenantAdministrator | `ComparisonRequest` | 200 `Comparison` | `validationFailed`, `notFound`, `conflict` | Change a comparison. Absent and null fields keep their value; an empty string clears optional text. |
 | DELETE | `/api/v1/comparisons/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a comparison. |
+| GET | `/api/v1/analytics/leaderboard` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<LeaderboardEntry>` |  | Models ranked by their scores, with the score in every dimension. |
 | GET | `/api/v1/analytics/scores` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<ScorePoint>` |  | Scores of runs over time, newest first. |
 | GET | `/api/v1/analytics/latency` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<LatencyGroup>` |  | Latency by model. |
 | GET | `/api/v1/analytics/usage` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<UsageGroup>` |  | Tokens and cost by day or model. |
@@ -2376,6 +2377,53 @@ Comparison to create or rename.
 | `candidateRunId` | string | yes | Run under test. Required to create. At most 64 characters. |
 | `tolerance` | number | yes | Largest drop that is not a regression. Default 0.02. |
 
+### LeaderboardEntry
+
+A model on the leaderboard, with its score in every dimension it was evaluated in. The same model in another agent program is another entry.
+
+Only finished, complete runs count, the 50 newest of each model, without replays. Each dimension takes the newest score that covers the sub-dimensions most models
+share. Without a `dimension` in the filter, the dimensions count that more than half of the models have. When none has that many, the one that most have counts.
+The interval combines those of the dimensions as independent errors. Models whose intervals overlap may be equally good. The filter `model` leaves
+out other entries and changes no rank, while the range and `subjectId` limit the runs that are compared.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `rank` | integer | yes | Place, starting at 1. Models with the same score share one. Null for a model that lacks a dimension that counts; such models come last. |
+| `model` | string | no | Model, or the name of the subject when its model is not known. |
+| `harness` | string | yes | Agent program that used the model, or null when it was called directly. |
+| `provider` | string | yes | API style of the newest run. |
+| `subjectId` | string | yes | Subject of the newest run. |
+| `subjectName` | string | yes | Name of the subject of the newest run. |
+| `score` | number | yes | Mean of the scores in the dimensions that count. Null without a rank. |
+| `low` | number | yes | Lower bound of the 95% interval. |
+| `high` | number | yes | Upper bound of the 95% interval. |
+| `cases` | integer | no | Graded cases behind all scores of the entry. |
+| `runs` | integer | no | Finished runs of the model with a score. |
+| `tokensPerSecond` | number | yes | `tokensPerSecond` of the newest run for which it is known. |
+| `lastUtc` | time | no | Start of the newest run. |
+| `dimensions` | `LeaderboardScore[]` | no | Scores by dimension, in the order of their ids. |
+| `missingDimensions` | string[] | no | Dimensions that count and in which the model has no score that can be compared. |
+
+### LeaderboardScore
+
+Score of a model in one dimension of the leaderboard, from one run.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `dimension` | string | no | Dimension id. |
+| `score` | number | no | Score. |
+| `low` | number | yes | Lower bound of the 95% interval. |
+| `high` | number | yes | Upper bound of the 95% interval. |
+| `cases` | integer | no | Graded cases. |
+| `confidence` | string | no | How sure the score is: `high`, `medium`, `low` or `insufficient`. |
+| `subDimensions` | integer | no | Sub-dimensions behind the score. |
+| `comparable` | boolean | no | Whether it covers the same sub-dimensions as the scores of most models. Only then can it count. |
+| `ranked` | boolean | no | Whether the dimension counts in the score of the entry. |
+| `judgeModel` | string | yes | Model of the judge of the run. Null when it had none. |
+| `runId` | string | no | Run the score comes from. |
+| `runName` | string | no | Name of the run. |
+| `atUtc` | time | no | Start of the run. |
+
 ### ScorePoint
 
 Score of a dimension in one run.
@@ -2637,7 +2685,7 @@ Filter and paging for analytics. `createdAfterUtc` and `createdBeforeUtc` limit 
 |---|---|---|---|
 | `subjectId` | string | yes | Only runs of this subject. At most 512 characters. |
 | `model` | string | yes | Only runs of this model. At most 512 characters. |
-| `dimension` | string | yes | Only this dimension. For scores and errors. At most 512 characters. |
+| `dimension` | string | yes | Only this dimension. For scores and errors. The leaderboard ranks by it alone. At most 512 characters. |
 | `groupBy` | string | yes | `model` (default) or `day`. For usage. At most 512 characters. |
 
 ### RequestHistorySummaryQuery

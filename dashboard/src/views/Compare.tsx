@@ -170,7 +170,7 @@ function ComparisonPage({ id }: { id: string }) {
       </div>
       <ScorePlot
         title={t('compare.scores')} note={t('compare.scoresNote')} series={[t('compare.baseline'), t('compare.candidate')]}
-        rows={dims.map((d) => ({ key: d.id, name: label('dimension', d.id), entries: [{ score: d.baseline, low: null, high: null }, { score: d.candidate, low: null, high: null }], onPick: () => void navigate(`/runs/${data.candidateRunId}/cases?dimension=${encodeURIComponent(d.id)}`) }))}
+        rows={dims.map((d) => ({ key: d.id, name: label('dimension', d.id), entries: [{ score: d.baseline, low: null, high: null }, { score: d.candidate, low: null, high: null }], details: [...(d.delta === null || d.delta === undefined ? [] : [{ name: t('compare.difference'), value: `${d.delta > 0 ? '+' : ''}${formatPercent(d.delta)}` }]), { name: t('compare.matched'), value: formatNumber(d.matchedCases) }], onPick: () => void navigate(`/runs/${data.candidateRunId}/cases?dimension=${encodeURIComponent(d.id)}`) }))}
       />
       <Differences title={t('compare.byDimension')} rows={dims} tolerance={data.tolerance} group="dimension" onChanged={onChanged} />
       {subs.length > 0 && <Differences title={t('compare.bySubDimension')} rows={subs} tolerance={data.tolerance} onChanged={onChanged} />}

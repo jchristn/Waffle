@@ -52,6 +52,7 @@ namespace Test.Shared.Server
             suite.Add("Trends", "Scores, latency and usage are summed up and filtered", TrendsAsync);
             suite.Add("Exports", "Exports give the report back, as JSON, Markdown or zip", ExportsAsync);
             suite.Add("Changed", "A comparison lists the cases that changed, and anybody who may read it can download it", ChangedAsync);
+            suite.Add("Leaderboard", "The leaderboard comes in pages, with GET and POST, and only with models of the tenant", LeaderboardAsync);
             suite.Add("Selections", "Scores say what they cover, so runs with different selections can be told apart", SelectionsAsync);
             suite.Add("DeleteRun", "The run of a baseline is not deleted, and comparisons go with their run", DeleteRunAsync);
             suite.Add("Jobs", "Jobs that ended cannot be cancelled or repeated unless they failed", JobsAsync);
@@ -371,6 +372,34 @@ namespace Test.Shared.Server
             foreach (TrialResult trial in TestReports.Parse(await TestReports.WorseAsync().ConfigureAwait(false)).Cases.SelectMany(c => c.Trials))
                 foreach (Waffle.Graders.CheckResult check in trial.Checks.Where(c => c.Evidence?.Length > 20))
                     CoreAssert.True(!json.Text.Contains(check.Evidence!, StringComparison.Ordinal) && !markdown.Text.Contains(check.Evidence!, StringComparison.Ordinal), "evidence in the file: " + check.Evidence);
+        }
+
+        private static async Task LeaderboardAsync(ServerHost host, CancellationToken ct)
+        {
+            string good = await RunAsync(host, "good", ct).ConfigureAwait(false);
+            string worse = await RunAsync(host, "worse", ct).ConfigureAwait(false);
+            foreach (string id in new string[] { good, worse })
+            {
+                Run run = (await host.Server.Services.Database.Runs.ReadAsync(TenantScope.All, id, ct).ConfigureAwait(false))!;
+                await host.Server.Services.Database.Runs.DeleteAsync(TenantScope.All, id, ct).ConfigureAwait(false);
+                run.Model = id == good ? "the good one" : "the worse one";
+                // A time of its own keeps the runs of other tests out of the ranking.
+                run.CreatedUtc = new DateTime(2098, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                await host.Server.Services.Database.Runs.CreateAsync(run, ct).ConfigureAwait(false);
+                foreach (string dimension in new string[] { "agency", "ambiguity" })
+                {
+                    await host.Server.Services.Database.RunDimensions.CreateAsync(new RunDimension { TenantId = run.TenantId, RunId = run.Id, Dimension = dimension, Score = id == good ? 0.9 : 0.4, Cases = 5 }, ct).ConfigureAwait(false);
+                    await host.Server.Services.Database.RunSubDimensions.CreateAsync(new RunSubDimension { TenantId = run.TenantId, RunId = run.Id, Dimension = dimension, SubDimension = dimension + ".x", Score = 0.5 }, ct).ConfigureAwait(false);
+                }
+            }
+            EnumerationResult<LeaderboardEntry> all = await ListAsync<LeaderboardEntry>(host.Viewer, "analytics/leaderboard?createdAfterUtc=2097-01-01T00:00:00Z", ct).ConfigureAwait(false);
+            CoreAssert.Equal("1 the good one,2 the worse one", String.Join(",", all.Objects.Select(e => e.Rank + " " + e.Model)), "ranking");
+            CoreAssert.True(all.Objects[0].Dimensions.Select(d => d.Dimension).SequenceEqual(new string[] { "agency", "ambiguity" }) && all.Objects[0].Dimensions.All(d => d.RunId == good && d.Ranked), "scores by dimension");
+            EnumerationResult<LeaderboardEntry> first = (await host.Viewer.PostAsync("/api/v1/analytics/leaderboard/enumerate", new { maxResults = 1, dimension = "agency", createdAfterUtc = "2097-01-01T00:00:00Z" }, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<LeaderboardEntry>>();
+            CoreAssert.True(first.TotalRecords == 2 && first.Objects.Single().Rank == 1 && !first.EndOfResults, "first page");
+            EnumerationResult<LeaderboardEntry> second = (await host.Viewer.GetAsync("/api/v1/analytics/leaderboard?createdAfterUtc=2097-01-01T00:00:00Z&maxResults=1&continuationToken=" + first.ContinuationToken, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<LeaderboardEntry>>();
+            CoreAssert.True(second.Objects.Single().Rank == 2 && second.EndOfResults, "second page");
+            (await host.Viewer.GetAsync("/api/v1/analytics/leaderboard?continuationToken=nonsense", ct).ConfigureAwait(false)).Fails(400, "invalidContinuationToken");
         }
 
         private static async Task SelectionsAsync(ServerHost host, CancellationToken ct)

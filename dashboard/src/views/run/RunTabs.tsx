@@ -16,6 +16,7 @@ import BarList from '../../charts/BarList.tsx';
 import ColumnChart from '../../charts/ColumnChart.tsx';
 import LineChart from '../../charts/LineChart.tsx';
 import ScorePlot from '../../charts/ScorePlot.tsx';
+import { tipText, useTip } from '../../charts/Tip.tsx';
 import { histogram } from '../../charts/scale.ts';
 import type { FileChange, JudgeVote, ModelRequest, PerformanceSample, PerformanceSummary, Run, RunCase, RunSubDimension, TaskResult, ToolCallRecord, Trial, UsageGroup, WorkspaceCommand } from '../../api/types.ts';
 import { readAll } from '../../api/waffle.ts';
@@ -72,7 +73,7 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
       {measured ? null : dims.error && !dims.data ? <ErrorState error={dims.error} onRetry={dims.reload} /> : !dims.data ? <Loading /> : (
         <ScorePlot
           title={t('run.dimensions')} note={t('run.dimensionsNote')}
-          rows={dims.data.objects.map((d) => ({ key: d.id, name: label('dimension', d.dimension), entries: [{ score: d.score, low: d.low, high: d.high }], confidence: d.confidence, onPick: () => void navigate(`${base}/cases?dimension=${encodeURIComponent(d.dimension)}`) }))}
+          rows={dims.data.objects.map((d) => ({ key: d.id, name: label('dimension', d.dimension), entries: [{ score: d.score, low: d.low, high: d.high }], confidence: d.confidence, details: [{ name: label('field', 'cases'), value: formatNumber(d.cases) }, { name: label('field', 'trials'), value: formatNumber(d.trials) }, { name: t('run.checksPassed'), value: formatOf(d.checksPassed, d.checksTotal) }], onPick: () => void navigate(`${base}/cases?dimension=${encodeURIComponent(d.dimension)}`) }))}
         />
       )}
       {run.packTrials > 0 && <PackResults run={run} />}
@@ -126,15 +127,16 @@ interface Grid { rowParameter?: string; columnParameter?: string; cells?: { row:
 /** A sub-dimension with its curve or grid, when the templates vary a size or position. */
 function SubDimension({ run, sub, onClose }: { run: Run; sub: RunSubDimension; onClose: () => void }) {
   const { t, label } = useText();
+  const { on, tip } = useTip();
   const curve = (sub.curve ?? null) as Curve | null;
   const grid = (sub.grid ?? null) as Grid | null;
-  const points = (curve?.points ?? []).map((p) => ({ x: Number(p.x), y: p.compliance, trials: p.trials })).filter((p) => Number.isFinite(p.x));
+  const points = (curve?.points ?? []).map((p) => ({ x: Number(p.x), y: p.compliance, details: [{ name: label('field', 'trials'), value: formatNumber(p.trials) }, { name: t('run.fullyCompliant'), value: formatNumber(p.fullyCompliant) }] })).filter((p) => Number.isFinite(p.x));
   const rows = [...new Set((grid?.cells ?? []).map((c) => String(c.row)))];
   const columns = [...new Set((grid?.cells ?? []).map((c) => String(c.column)))];
   return (
     <Modal title={sub.subDimension} subtitle={label('dimension', sub.dimension)} size="large" onClose={onClose}>
       <div className="row"><Link className="btn" to={`/runs/${run.id}/cases?subDimension=${encodeURIComponent(sub.subDimension)}`} onClick={onClose}>{t('run.openCases')}</Link></div>
-      {points.length > 0 && <LineChart title={t('run.curve')} note={curve?.knee != null ? t('run.knee', { value: String(curve.knee) }) : undefined} xName={curve?.parameter ?? ''} range={[0, 1]} reference={curve?.threshold ? { name: t('run.threshold'), value: curve.threshold } : undefined} formatX={(v) => `${curve?.parameter ?? ''} ${formatNumber(v)}`} formatXAxis={(v) => formatCompact(v)} formatY={(v) => formatPercent(v, 0)} series={[{ name: label('field', 'score'), points }]} />}
+      {points.length > 0 && <LineChart title={t('run.curve')} note={curve?.knee != null ? t('run.knee', { value: String(curve.knee) }) : undefined} xName={curve?.parameter ?? ''} range={[0, 1]} reference={curve?.threshold ? { name: t('run.threshold'), value: curve.threshold } : undefined} formatX={(v) => `${curve?.parameter ?? ''} ${formatNumber(v)}`} formatXAxis={(v) => formatCompact(v)} formatY={(v) => formatPercent(v, 0)} formatFull={(v) => formatPercent(v)} series={[{ name: label('field', 'score'), points }]} />}
       {rows.length > 0 && (
         <figure className="chart"><figcaption className="chart-head"><h3>{t('run.grid', { row: grid?.rowParameter ?? '', column: grid?.columnParameter ?? '' })}</h3></figcaption>
           <LocalTable
@@ -146,11 +148,12 @@ function SubDimension({ run, sub, onClose }: { run: Run; sub: RunSubDimension; o
                 return {
                   key: `column ${c}`, label: c, numeric: true,
                   style: (r: string) => { const cell = cellOf(r); return cell ? { background: `color-mix(in srgb, var(--series-1) ${Math.round(cell.compliance * 45)}%, var(--surface))` } : undefined; },
-                  render: (r: string) => { const cell = cellOf(r); return cell ? formatPercent(cell.compliance, 0) : '-'; },
+                  render: (r: string) => { const cell = cellOf(r); if (!cell) return '-'; const content = { title: `${grid?.rowParameter ?? ''} ${r}, ${grid?.columnParameter ?? ''} ${c}`, rows: [{ name: label('field', 'score'), value: formatPercent(cell.compliance) }, { name: label('field', 'trials'), value: formatNumber(cell.trials) }] }; return <span className="heat-cell" role="group" tabIndex={0} aria-label={tipText(content)} {...on(content)}>{formatPercent(cell.compliance, 0)}</span>; },
                 };
               }),
             ]}
           />
+          {tip}
         </figure>
       )}
       <RecordFields kind="RunSubDimension" record={sub} />
@@ -288,7 +291,7 @@ export function Performance({ run }: Props) {
   const shown = probe === '' ? (probes.find((p) => p === 'latency') ?? probes[0]!) : probe;
   const of = samples.filter((x) => x.probe === shown);
   const median = (values: number[]) => { const v = [...values].sort((a, b) => a - b); const m = v.length >> 1; return v.length === 0 ? null : v.length % 2 ? v[m]! : (v[m - 1]! + v[m]!) / 2; };
-  const by = (list: readonly PerformanceSample[], x: (s: PerformanceSample) => number | null, y: (s: PerformanceSample) => number | null) => [...new Set(list.map(x).filter((v): v is number => v !== null))].sort((a, b) => a - b).map((v) => ({ x: v, y: median(list.filter((s) => x(s) === v).map(y).filter((n): n is number => n !== null)) }));
+  const by = (list: readonly PerformanceSample[], x: (s: PerformanceSample) => number | null, y: (s: PerformanceSample) => number | null) => [...new Set(list.map(x).filter((v): v is number => v !== null))].sort((a, b) => a - b).map((v) => { const values = list.filter((s) => x(s) === v).map(y).filter((n): n is number => n !== null); return { x: v, y: median(values), details: [{ name: label('field', 'sampleCount'), value: formatNumber(values.length) }] }; });
   const scaling = samples.filter((x) => x.probe === 'inputScaling' || x.probe === 'contextWindow');
   const parallel = samples.filter((x) => x.probe === 'concurrency');
   const first = of.map((x) => x.firstOutputMs).filter((v): v is number => v !== null);
@@ -395,7 +398,7 @@ export function UsageTab({ run }: Props) {
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Loading />;
   const tokens = (g: UsageGroup) => g.inputTokens + g.outputTokens;
-  const chart = (title: string, group: string, rows: readonly UsageGroup[]) => <BarList title={title} nameHead={label('field', group)} valueHead={t('newRun.tokens')} format={(v) => formatCompact(v)} rows={[...rows].sort((a, b) => tokens(b) - tokens(a)).slice(0, 20).map((g) => ({ key: g.key, name: group === 'template' ? g.key : labelFor(group, g.key), value: tokens(g), detail: t('usage.detail', { requests: formatNumber(g.requests), cost: formatCurrency(g.costUsd) }) }))} />;
+  const chart = (title: string, group: string, rows: readonly UsageGroup[]) => <BarList title={title} nameHead={label('field', group)} valueHead={t('newRun.tokens')} format={(v) => formatCompact(v)} formatFull={(v) => formatNumber(v)} rows={[...rows].sort((a, b) => tokens(b) - tokens(a)).slice(0, 20).map((g) => ({ key: g.key, name: group === 'template' ? g.key : labelFor(group, g.key), value: tokens(g), details: [{ name: label('field', 'inputTokens'), value: formatNumber(g.inputTokens) }, { name: label('field', 'outputTokens'), value: formatNumber(g.outputTokens) }, { name: label('field', 'requests'), value: formatNumber(g.requests) }, { name: label('field', 'costUsd'), value: formatCurrency(g.costUsd) }] }))} />;
   const total = runTotals(data);
   // The figure with the judge is the big one, and that without it stands below, also when the judge has no prices.
   const own = (known: boolean, value: string) => (known && total.without ? t('usage.withoutJudge', { value }) : undefined);
