@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Action } from './ActionMenu.tsx';
 import DataTable, { type Column, type Filter } from './DataTable.tsx';
-import { Field, FormSummary, readPath, useForm, type FieldSpec, type FormState } from './Form.tsx';
+import { Field, FormSummary, readPath, useForm, type FieldSpec } from './Form.tsx';
 import Icon, { type IconName } from './Icon.tsx';
 import Modal from './Modal.tsx';
 import PageHeader from './PageHeader.tsx';
@@ -45,7 +45,7 @@ export interface ResourceProps<K extends Kind> {
   events?: readonly string[];
   children?: ReactNode;
   /** Extra content below the fields of the form. */
-  formNote?: (row: Lists[K] | null, form: FormState) => ReactNode;
+  formNote?: (row: Lists[K] | null) => ReactNode;
 }
 
 /** The page of a kind of record: list, form, inspector, copy and deletion. */
@@ -109,7 +109,7 @@ export default function ResourcePage<K extends Kind>(props: ResourceProps<K>) {
       {form && (
         <ResourceForm
           title={form.row ? t('resource.edit', { name: name(form.row) }) : t(`newRecord.${record}`)}
-          specs={specsOf(form.row)} source={form.source as Record<string, unknown> | null} note={formNote && ((state) => formNote(form.row, state))}
+          specs={specsOf(form.row)} source={form.source as Record<string, unknown> | null} note={formNote?.(form.row)}
           onClose={() => setForm(null)}
           onSave={async (values) => {
             const { tenantId, rest } = splitTenant(values);
@@ -129,7 +129,7 @@ export default function ResourcePage<K extends Kind>(props: ResourceProps<K>) {
 }
 
 /** Dialog around a list of fields. Stays open, with the server's problems on the fields, when saving fails. */
-export function ResourceForm({ title, specs, source, note, onSave, onClose, action }: { title: string; specs: readonly FieldSpec[]; source: Record<string, unknown> | null; note?: ReactNode | ((form: FormState) => ReactNode); onSave: (values: Record<string, unknown>) => Promise<void>; onClose: () => void; action?: string }) {
+export function ResourceForm({ title, specs, source, note, onSave, onClose, action }: { title: string; specs: readonly FieldSpec[]; source: Record<string, unknown> | null; note?: ReactNode; onSave: (values: Record<string, unknown>) => Promise<void>; onClose: () => void; action?: string }) {
   const { t } = useText();
   const { confirm } = useFeedback();
   // The specs are fixed while the dialog is open.
@@ -156,7 +156,7 @@ export function ResourceForm({ title, specs, source, note, onSave, onClose, acti
         <FormSummary form={form} attempted={attempted} />
         <div className="form-grid">{short.map((s) => <Field key={s.name} spec={s} form={form} />)}</div>
         {long.map((s) => <Field key={s.name} spec={s} form={form} />)}
-        {typeof note === 'function' ? note(form) : note}
+        {note}
       </form>
     </Modal>
   );

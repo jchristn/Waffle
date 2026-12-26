@@ -171,6 +171,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // The list of tenants could not be read when the page started, so it is read once the server answers.
   const listMissing = identity?.role === 'systemAdministrator' && scope.tenants === null;
   useEffect(() => (listMissing ? onReconnect(reloadTenants) : undefined), [listMissing, reloadTenants]);
+  // The browser notices a network that returns before the next try of the live link.
+  useEffect(() => { window.addEventListener('online', connectionBack); return () => window.removeEventListener('online', connectionBack); }, []);
   const onEvents = useCallback((handler: EventHandler) => { handlers.current.add(handler); return () => { handlers.current.delete(handler); }; }, []);
   const can = useCallback((role: Role) => identity !== null && RANK[identity.role] >= RANK[role], [identity]);
 

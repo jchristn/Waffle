@@ -3,6 +3,7 @@ import { parsePairs } from '../utils/validate.ts';
 import { suspiciousHeaders } from '../utils/headers.ts';
 import type { Secret, Subject, SubjectRequest } from '../api/types.ts';
 import { options } from '../components/columns.tsx';
+import { formatList } from '../i18n/formatters.ts';
 import i18next from '../i18n/index.ts';
 import { labelFor } from '../i18n/useText.ts';
 
@@ -13,9 +14,10 @@ const is = (name: string, value: string) => (v: FormValues) => v[name] === value
 
 const secretChoices = (secrets: readonly Secret[]) => secrets.map((s) => ({ value: s.id, label: s.name, tenantId: s.tenantId }));
 
-/** Names of the readable headers in the form that seem to hold a key. */
-export function headersWithKeys(values: FormValues): string[] {
-  return isApi(values) && typeof values.headers === 'string' ? suspiciousHeaders(parsePairs(values.headers) ?? {}) : [];
+/** Names the readable headers in the form that seem to hold a key. */
+function headerWarning(values: FormValues): string | null {
+  const names = typeof values.headers === 'string' ? suspiciousHeaders(parsePairs(values.headers) ?? {}) : [];
+  return names.length > 0 ? i18next.t('subject.headerWarning', { count: names.length, names: formatList(names) }) : null;
 }
 
 /** Name, address, model and key: enough to reach an endpoint. */
@@ -39,7 +41,7 @@ export function endpointFields(secrets: readonly Secret[], brief = false): Field
     { name: 'runnerOnly', label: field('runnerOnly'), type: 'select', required: true, choices: [{ value: 'false', label: t('common.no') }, { value: 'true', label: t('common.yes') }], initial: 'false', visible: isApi, help: t('subject.runnerOnlyHelp') },
     { name: 'enableTools', label: field('enableTools'), type: 'checkbox', initial: true, help: t('subject.toolsHelp') },
     { name: 'description', label: field('description'), type: 'textarea', maxLength: 1024 },
-    { name: 'headers', label: field('headers'), type: 'pairs', maxLength: 8000, visible: isApi, help: `${t('form.pairsHelp')} ${t('subject.headersHelp')}` },
+    { name: 'headers', label: field('headers'), type: 'pairs', maxLength: 8000, visible: isApi, help: `${t('form.pairsHelp')} ${t('subject.headersHelp')}`, warning: headerWarning },
     { name: 'headerSecrets', label: field('headerSecrets'), type: 'headerSecrets', maxLength: 16000, choices: secretChoices(secrets), visible: isApi, help: t('subject.headerSecretsHelp') },
     { name: 'labels', label: field('labels'), type: 'pairs', maxLength: 8000, help: t('form.pairsHelp') },
     { name: 'active', label: field('active'), type: 'checkbox', initial: true },

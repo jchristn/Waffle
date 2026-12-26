@@ -32,6 +32,8 @@ export interface FieldSpec extends Omit<FieldRules, 'options'> {
   readOnly?: boolean;
   /** Required only with these other values. */
   requiredWhen?: (values: FormValues) => boolean;
+  /** A problem that does not stop anybody from saving, such as a key where everybody can read it. */
+  warning?: (values: FormValues) => string | null;
   /** The server leaves out white space around the value, as for a pasted key. The field says so. Never for a password. */
   trimmed?: boolean;
 }
@@ -166,6 +168,7 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
     readOnly: spec.readOnly, placeholder: spec.placeholder, onBlur: () => form.touch(spec.name),
   };
   const text = typeof value === 'string' ? value : '';
+  const warning = spec.warning?.(form.values) ?? null;
 
   if (spec.type === 'checkbox') {
     return (
@@ -214,6 +217,7 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
       <label htmlFor={id}>{spec.label}{required ? <span className="required" title={t('form.required')} aria-hidden="true"> *</span> : null}</label>
       {control}
       {spec.help && <p id={`${id}-help`} className="field-help">{spec.help}</p>}
+      {spec.warning && <div role="status">{warning && <Notice tone="warning">{warning}</Notice>}</div>}
       {spec.trimmed && <p className="field-help" role="status">{text.trim() !== '' && (padded || looksPadded(text)) ? t('form.trimmed') : ''}</p>}
       {problem && <p id={`${id}-error`} className="field-error"><Icon name="alert" size={12} />{problem}</p>}
       {extra}
