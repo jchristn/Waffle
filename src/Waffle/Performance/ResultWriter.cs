@@ -60,19 +60,35 @@ namespace Waffle.Performance
         /// <summary>
         /// Fill completeness, cache benefit, timeout suggestions and warnings.
         /// </summary>
-        internal static void Conclude(PerformanceResult result, string? stopReason, TimeoutSuggestionSettings timeouts)
+        internal static void Conclude(PerformanceResult result, ReportMessage? stop, TimeoutSuggestionSettings timeouts, List<ReportMessage> messages)
         {
             ArgumentNullException.ThrowIfNull(result);
             ArgumentNullException.ThrowIfNull(timeouts);
-            if (stopReason != null) result.IncompleteReasons.Add(stopReason);
-            foreach (PerformanceWorkload w in result.Workloads.Where(w => w.IncompleteReason != null && w.IncompleteReason != stopReason))
-                result.IncompleteReasons.Add(w.Name + ": " + w.IncompleteReason);
-            if (result.Workloads.Count > 0 && result.Workloads.All(w => w.SkipReason != null)) result.IncompleteReasons.Add("every workload was skipped");
+            ArgumentNullException.ThrowIfNull(messages);
+            if (stop != null) Add(result.IncompleteReasons, stop, messages);
+            foreach (PerformanceWorkload w in result.Workloads.Where(w => w.IncompleteReason != null && w.IncompleteReason != stop?.Text))
+                Add(result.IncompleteReasons, w.Name, w.IncompleteReason!, ": ", "", messages);
+            if (result.Workloads.Count > 0 && result.Workloads.All(w => w.SkipReason != null)) Add(result.IncompleteReasons, PerformanceMessages.AllSkipped(), messages);
             result.Complete = result.IncompleteReasons.Count < 1;
             result.Cache = Cache(result);
             List<PerformanceSample> good = result.Samples.Where(s => s.Succeeded && !s.Warmup).ToList();
             result.Timeouts = Timeouts(good, timeouts);
-            Warn(result, good);
+            if (good.Count < 1) messages.Add(PerformanceMessages.NoMeasuredSuccess());
+            Warn(result, good, messages);
+        }
+
+        private static void Add(List<string> to, ReportMessage message, List<ReportMessage> messages)
+        {
+            to.Add(message.Text);
+            messages.Add(message);
+        }
+
+        // A sentence that names the workload, with the code of the reason when it has one.
+        private static void Add(List<string> to, string workload, string reason, string before, string after, List<ReportMessage> messages)
+        {
+            ReportMessage? known = messages.FirstOrDefault(m => m.Text == reason);
+            if (known == null) to.Add(workload + before + reason + after);
+            else Add(to, PerformanceMessages.For(workload, known, before, after), messages);
         }
 
         private static CacheBenefit? Cache(PerformanceResult result)
@@ -102,7 +118,7 @@ namespace Waffle.Performance
 
         private static TimeoutSuggestion Timeouts(List<PerformanceSample> good, TimeoutSuggestionSettings settings)
         {
-            if (good.Count < 1) return new TimeoutSuggestion { Settings = settings.Clone(), Reason = "no measured request succeeded" };
+            if (good.Count < 1) return new TimeoutSuggestion { Settings = settings.Clone(), Reason = PerformanceMessages.NoMeasuredSuccess().Text };
             double first = good.Max(s => s.FirstOutputMs ?? s.TotalMs ?? 0);
             // Without a rate after first output, the rate over the whole request is the cautious substitute.
             PerformanceSample? slowest = good.Where(s => Rate(s) != null).OrderBy(s => Rate(s)).FirstOrDefault();
@@ -118,9 +134,9 @@ namespace Waffle.Performance
             return s.OutputTokensPerSecond ?? s.EndToEndTokensPerSecond;
         }
 
-        private static void Warn(PerformanceResult result, List<PerformanceSample> good)
+        private static void Warn(PerformanceResult result, List<PerformanceSample> good, List<ReportMessage> messages)
         {
-            foreach (PerformanceWorkload w in result.Workloads.Where(w => w.SkipReason != null)) result.Warnings.Add(w.Name + " was skipped: it " + w.SkipReason + ".");
+            foreach (PerformanceWorkload w in result.Workloads.Where(w => w.SkipReason != null)) Add(result.Warnings, w.Name, w.SkipReason!, " was skipped: it ", ".", messages);
             if (result.ContextWindow != null && result.ContextWindow.Comparison == ContextComparisonEnum.ReportedSmaller)
                 result.Warnings.Add("The endpoint reports a context of " + PerformancePlanner.Text(result.ContextWindow.ReportedTokens ?? 0) + " tokens, less than the configured "
                     + PerformancePlanner.Text(result.ContextWindow.ConfiguredTokens) + ". Longer prompts may fail or be cut.");

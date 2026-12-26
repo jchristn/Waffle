@@ -36,6 +36,12 @@ namespace Waffle.Exceptions
         }
 
         /// <summary>
+        /// Whether no connection could be opened at all: the connection was refused, or the host or network is not known or not
+        /// reachable. A connection that broke, a slow endpoint and an error answer are something else. Default false.
+        /// </summary>
+        public bool Unreachable { get; set; } = false;
+
+        /// <summary>
         /// Measurements of the failed attempt, or null when the subject does not measure.
         /// </summary>
         public SubjectExchange? Exchange { get; set; }

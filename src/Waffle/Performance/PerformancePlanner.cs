@@ -31,9 +31,10 @@ namespace Waffle.Performance
                 if (probe != PerformanceProbes.ContextWindow) AddWorkloads(plan.Workloads, probe, settings);
             }
             foreach (PlannedWorkload w in plan.Workloads.Where(w => w.SkipReason == null && w.Concurrency > request.MaxConcurrency))
-                w.SkipReason = "needs " + Text(w.Concurrency) + " simultaneous requests, and " + Text(request.MaxConcurrency!.Value) + " are allowed";
+                w.Skip(PerformanceMessages.AboveConcurrency(w.Concurrency, request.MaxConcurrency!.Value));
             if (plan.Probes.Count < 1) throw new WaffleConfigurationException("Every selected performance probe is disabled.");
             plan.EstimatedCostUsd = RunBudget.Cost(plan.EstimatedInputTokens, plan.EstimatedOutputTokens, request.Pricing.InputPerMillionTokens, request.Pricing.OutputPerMillionTokens);
+            plan.Warnings = BudgetOutlook.Warnings(new List<BudgetCap> { new BudgetCap("", plan.StepSettings.Values.Limits ?? new RunLimits()) }, plan.Requests, Guard.Add(plan.EstimatedInputTokens, plan.EstimatedOutputTokens), plan.EstimatedCostUsd);
             return plan;
         }
 
@@ -112,7 +113,7 @@ namespace Waffle.Performance
             };
             long needed = (long)ret.InputTokens + ret.OutputTokens;
             if (Origin(settings, "maxContextTokens") != SettingScopeEnum.Default && needed > v.MaxContextTokens)
-                ret.SkipReason = "needs about " + Text(needed) + " tokens of context, above maxContextTokens of " + Text(v.MaxContextTokens!.Value);
+                ret.Skip(PerformanceMessages.AboveSetting(needed, v.MaxContextTokens!.Value));
             return ret;
         }
 

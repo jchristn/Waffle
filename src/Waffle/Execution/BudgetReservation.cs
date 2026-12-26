@@ -8,7 +8,7 @@ namespace Waffle.Execution
     /// Room in a run's budget for one request in flight. Settle replaces it with the real use; Dispose without Settle
     /// gives it back. Only the first of them counts.
     /// </summary>
-    public sealed class BudgetReservation : IDisposable
+    public sealed class BudgetReservation : IDisposable, IBudgetRoom
     {
         private readonly RunBudget _Budget;
         private int _Done = 0;
@@ -22,11 +22,17 @@ namespace Waffle.Execution
 
         internal ITokenReservation? Shared { get; set; }
 
-        internal BudgetReservation(RunBudget budget, long tokens, decimal cost)
+        // The reservation of the request that this one was made inside, or null.
+        internal BudgetReservation? Outer { get; }
+
+        int IBudgetRoom.WaitingInside { get; set; } = 0;
+
+        internal BudgetReservation(RunBudget budget, long tokens, decimal cost, BudgetReservation? outer = null)
         {
             _Budget = Guard.NotNull(budget, nameof(budget));
             Tokens = Guard.AtLeastZero(tokens);
             Cost = Guard.AtLeastZero((decimal?)cost)!.Value;
+            Outer = outer;
         }
 
         /// <summary>

@@ -11,6 +11,7 @@ namespace Waffle.Performance
     using Waffle.Execution;
     using Waffle.Hashing;
     using Waffle.Hosting;
+    using Waffle.Reporting;
     using Waffle.Subjects;
     using Waffle.Telemetry;
 
@@ -31,7 +32,7 @@ namespace Waffle.Performance
         private readonly CancellationToken _Caller;
         private readonly CancellationTokenSource? _Deadline;
         private readonly CancellationTokenSource _Linked;
-        private readonly string _DeadlineReason = "";
+        private readonly ReportMessage _DeadlineReason;
         private readonly TimeProvider _Clock;
         private readonly long _Start;
         private readonly PerformanceBudget _Budget;
@@ -43,10 +44,14 @@ namespace Waffle.Performance
         private readonly List<PerformanceSample> _Samples = new List<PerformanceSample>();
         private readonly long _Planned;
         private long _Completed = 0;
-        private string? _StopReason = null;
+        private ReportMessage? _Stop = null;
+        private readonly List<ReportMessage> _Messages = new List<ReportMessage>();
         private string? _ServedModel = null;
         private bool _AnySuccess = false;
         private int _NotAlone = 0;
+        private bool _Answered = false;
+        private int _UnreachableInARow = 0;
+        private double _UnreachableEndMs = -1;
         private readonly RunLeaseGate? _Gate;
 
         internal PerformanceRunner(PerformanceRequest request, PerformancePlan plan, int seed, StepRun run, IProgress<PerformanceProgress>? progress, CancellationToken token)
@@ -72,15 +77,15 @@ namespace Waffle.Performance
             _Planned = plan.Requests;
 
             int? seconds = step.StepTimeoutSeconds;
-            _DeadlineReason = "stepTimeoutSeconds";
+            string limit = "stepTimeoutSeconds";
             if (step.RunTimeoutSeconds != null && (seconds == null || step.RunTimeoutSeconds.Value < seconds.Value))
             {
                 seconds = step.RunTimeoutSeconds;
-                _DeadlineReason = "runTimeoutSeconds";
+                limit = "runTimeoutSeconds";
             }
+            _DeadlineReason = PerformanceMessages.TimeLimit(limit, seconds ?? 0);
             if (seconds != null)
             {
-                _DeadlineReason += " of " + PerformancePlanner.Text(seconds.Value) + " reached";
                 _Deadline = new CancellationTokenSource(TimeSpan.FromSeconds(seconds.Value), _Clock);
                 _Linked = CancellationTokenSource.CreateLinkedTokenSource(token, _Deadline.Token);
             }
@@ -142,9 +147,10 @@ namespace Waffle.Performance
             if (contextProbe) result.ContextWindow = ResultWriter.Context(_Plan.Probes[PerformanceProbes.ContextWindow], context!);
             result.Usage = _Budget.Usage();
             result.DurationMs = Now();
-            ResultWriter.Conclude(result, _StopReason, _Request.TimeoutSuggestions);
+            ResultWriter.Conclude(result, _Stop, _Request.TimeoutSuggestions, _Messages);
             if (!_Subject.Capabilities.SamplingSeed && _Plan.Workloads.Any(w => w.Settings.Values.SamplingSeed != null)) result.Warnings.Add(RunConfiguration.SeedWarning(_Subject.Info.Model));
             if (Volatile.Read(ref _NotAlone) == 1) result.Warnings.Add("The limiter could not keep other work off the host, so the times may include waiting for it.");
+            result.Messages = PerformanceMessages.Of(result, _Messages);
             return result;
         }
 
@@ -170,24 +176,18 @@ namespace Waffle.Performance
         {
             lock (_Lock)
             {
-                if (_StopReason != null) return true;
+                if (_Stop != null) return true;
                 if (!_Linked.IsCancellationRequested) return false;
-                _StopReason = _Caller.IsCancellationRequested ? "canceled" : _DeadlineReason;
-                NoteLimit(_StopReason);
+                _Stop = _Caller.IsCancellationRequested ? PerformanceMessages.Canceled() : _DeadlineReason;
+                NoteLimit(_Stop.Text);
                 return true;
             }
-        }
-
-        private void Stop(string reason)
-        {
-            lock (_Lock) _StopReason ??= reason;
-            NoteLimit(reason);
         }
 
         private void StopAtBudget()
         {
             string reason = _Budget.Limit();
-            lock (_Lock) _StopReason ??= reason;
+            lock (_Lock) _Stop ??= PerformanceMessages.Budget(reason, _Budget.Values());
             foreach (KeyValuePair<string, string> reached in _Budget.Reached()) _Run.Limit(reached.Key, reason, _Budget.Details(reached.Value));
         }
 
@@ -202,7 +202,7 @@ namespace Waffle.Performance
             IContextWindowSource? source = _Subject as IContextWindowSource;
             if (source == null)
                 return new ContextWindowReport { Reason = "reading the context size is not supported for " + (_Subject.Info.Provider ?? _Subject.Info.Access.ToString().ToLowerInvariant()) + " subjects" };
-            if (Stopped()) return new ContextWindowReport { Reason = _StopReason };
+            if (Stopped()) return new ContextWindowReport { Reason = _Stop?.Text };
             try
             {
                 using (IDisposable? lease = await LeaseAsync(false).ConfigureAwait(false))
@@ -214,7 +214,7 @@ namespace Waffle.Performance
             }
             catch (OperationCanceledException) when (Stopped())
             {
-                return new ContextWindowReport { Reason = _StopReason };
+                return new ContextWindowReport { Reason = _Stop?.Text };
             }
         }
 
@@ -224,8 +224,7 @@ namespace Waffle.Performance
             foreach (PlannedWorkload w in _Plan.Workloads)
             {
                 long needed = (long)w.InputTokens + w.OutputTokens;
-                if (w.SkipReason == null && needed > limit.Tokens)
-                    w.SkipReason = "needs about " + PerformancePlanner.Text(needed) + " tokens of context, and the endpoint reports " + PerformancePlanner.Text(limit.Tokens) + " (" + limit.Source + ")";
+                if (w.SkipReason == null && needed > limit.Tokens) w.Skip(PerformanceMessages.AboveEndpoint(needed, limit.Tokens, limit.Source));
             }
         }
 
@@ -274,17 +273,26 @@ namespace Waffle.Performance
             WorkloadState state = new WorkloadState(w, Rate(w));
             if (w.SkipReason == null)
             {
+                // A slow first answer must not look like a program that hangs.
+                if (!Stopped()) _Progress?.Report(new PerformanceProgress { Workload = w.Name, Completed = Interlocked.Read(ref _Completed), Planned = _Planned });
                 if (!Stopped()) await PhasesAsync(state).ConfigureAwait(false);
-                if (state.StopReason != null) ret.IncompleteReason = state.StopReason;
-                else if (state.Finished < ret.PlannedIterations) ret.IncompleteReason = _StopReason ?? "not every iteration ran";
+                if (state.Stopped != null) ret.IncompleteReason = Note(state.Stopped);
+                else if (state.Finished < ret.PlannedIterations) ret.IncompleteReason = Note(_Stop ?? PerformanceMessages.IterationsMissing());
             }
+            else if (w.SkipMessage != null) Note(w.SkipMessage);
             List<PerformanceSample> samples;
             lock (_Lock) samples = _Samples.Where(s => s.Workload == w.Name).ToList();
             ret.Interrupted = state.Interrupted;
             WorkloadSummarizer.Fill(ret, samples, w.Settings.Values.RequestsPerMinute != null || w.Settings.Values.PauseBetweenTrialsMs > 0);
-            if (w.SkipReason == null && ret.IncompleteReason == null && ret.Succeeded < 1) ret.IncompleteReason = "no request succeeded";
+            if (w.SkipReason == null && ret.IncompleteReason == null && ret.Succeeded < 1) ret.IncompleteReason = Note(PerformanceMessages.NoSuccess());
             ret.Complete = w.SkipReason == null && ret.IncompleteReason == null;
             return ret;
+        }
+
+        private string Note(ReportMessage message)
+        {
+            _Messages.Add(message);
+            return message.Text;
         }
 
         private async Task PhasesAsync(WorkloadState state)
@@ -323,7 +331,7 @@ namespace Waffle.Performance
             {
                 for (int i = 0; i < iterations; i++)
                 {
-                    if (Stopped() || state.StopReason != null) return;
+                    if (Stopped() || state.Stopped != null) return;
                     if (!await IterationAsync(state, warmup, client, i).ConfigureAwait(false)) return;
                     if (pause > 0) _Run.Scope.Event(TelemetryEventEnum.Pause, "Paused between requests.", null, pause);
                     if (pause > 0) await Task.Delay(TimeSpan.FromMilliseconds(pause), _Clock, _Linked.Token).ConfigureAwait(false);
@@ -353,7 +361,7 @@ namespace Waffle.Performance
                 };
                 SubjectException? failure = await AttemptAsync(state, sample).ConfigureAwait(false);
                 if (failure == null && !sample.Succeeded) return false;
-                bool again = failure != null && failure.IsTransient && attempt <= retries;
+                bool again = failure != null && failure.IsTransient && attempt <= retries && !NotReached();
                 sample.Retried = again;
                 if (!again) Finish(state, sample);
                 _Progress?.Report(new PerformanceProgress { Workload = state.Plan.Name, Completed = Interlocked.Read(ref _Completed), Planned = _Planned, Sample = sample });
@@ -376,9 +384,34 @@ namespace Waffle.Performance
                     return;
                 }
                 state.FailuresInARow++;
-                if (_Request.StopAfterFailures < 1 || state.FailuresInARow < _Request.StopAfterFailures || state.StopReason != null) return;
-                state.StopReason = (_AnySuccess ? "" : "nothing succeeded; ") + "stopped after " + PerformancePlanner.Text(state.FailuresInARow) + " failed iterations in a row: " + sample.Error;
-                if (!_AnySuccess) _StopReason ??= state.StopReason;
+                if (_Request.StopAfterFailures < 1 || state.FailuresInARow < _Request.StopAfterFailures || state.Stopped != null || _Stop != null) return;
+                state.Stopped = PerformanceMessages.FailuresInARow(state.FailuresInARow, !_AnySuccess, sample.Error);
+                if (!_AnySuccess) _Stop ??= state.Stopped;
+            }
+        }
+
+        private bool NotReached()
+        {
+            lock (_Lock) return _Stop?.Code == ReportMessageCodes.EndpointNotReached;
+        }
+
+        // Attempts that ran at the same time count once: a server that restarts refuses all of them in the same moment.
+        private void NoteReached(SubjectException? failure, PerformanceSample sample, int retries)
+        {
+            lock (_Lock)
+            {
+                if (failure == null || !failure.Unreachable)
+                {
+                    _Answered = true;
+                    _UnreachableInARow = 0;
+                    return;
+                }
+                if (sample.StartOffsetMs < _UnreachableEndMs) return;
+                _UnreachableEndMs = sample.EndOffsetMs;
+                _UnreachableInARow++;
+                int most = _Answered ? Math.Max(_Request.StopAfterUnreachable, 2 * (retries + 1)) : _Request.StopAfterUnreachable;
+                if (_Request.StopAfterUnreachable < 1 || _UnreachableInARow < most) return;
+                _Stop ??= PerformanceMessages.NotReached(_UnreachableInARow, sample.Error);
             }
         }
 
@@ -409,13 +442,15 @@ namespace Waffle.Performance
                 long sent = _Clock.GetTimestamp();
                 try
                 {
-                    SubjectResponse response = await _Subject.SendAsync(request, _Linked.Token).ConfigureAwait(false);
+                    SubjectResponse response;
+                    using (new BudgetFlow(room)) response = await _Subject.SendAsync(request, _Linked.Token).ConfigureAwait(false);
                     double elapsed = _Clock.GetElapsedTime(sent).TotalMilliseconds;
                     sample.EndOffsetMs = sample.StartOffsetMs + elapsed;
                     SampleBuilder.Succeed(sample, request, response, _Subject.Capabilities, elapsed, _Request.MinimumRateWindowMs);
                     _Budget.Settle(room, sample);
                     recorded.Succeeded(sample, response);
                     _Run.Meter.Done(TelemetryStatusEnum.Ok);
+                    NoteReached(null, sample, 0);
                     lock (_Lock)
                     {
                         _AnySuccess = true;
@@ -447,7 +482,8 @@ namespace Waffle.Performance
                     double elapsed = _Clock.GetElapsedTime(sent).TotalMilliseconds;
                     sample.EndOffsetMs = sample.StartOffsetMs + elapsed;
                     SampleBuilder.Fail(sample, failure, SecretScrubber.Scrub(failure.Message, _Secrets), elapsed);
-                    bool again = failure.IsTransient && sample.Attempt <= (state.Plan.Settings.Values.MaxRetries ?? 0);
+                    NoteReached(failure, sample, state.Plan.Settings.Values.MaxRetries ?? 0);
+                    bool again = failure.IsTransient && sample.Attempt <= (state.Plan.Settings.Values.MaxRetries ?? 0) && !NotReached();
                     recorded.Failed(sample, failure, again ? RetryDelay(state, sample, failure) : null);
                     if (!again) _Run.Meter.Done(TelemetryStatusEnum.Error);
                 }

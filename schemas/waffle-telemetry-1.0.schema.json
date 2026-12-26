@@ -1810,7 +1810,7 @@
           "format": "date-time"
         },
         "limiterWaitMs": {
-          "description": "Wait for the shared concurrency limit before sending. Unit: ms.",
+          "description": "Wait for the shared concurrency limit and for room in a budget before sending. Unit: ms.",
           "type": "number"
         },
         "rateLimitWaitMs": {
@@ -3482,7 +3482,7 @@
           "format": "date-time"
         },
         "limiterWaitMs": {
-          "description": "Wait for the shared concurrency limit before sending. Unit: ms.",
+          "description": "Wait for the shared concurrency limit and for room in a budget before sending. Unit: ms.",
           "type": "number"
         },
         "rateLimitWaitMs": {

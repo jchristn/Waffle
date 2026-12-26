@@ -2,6 +2,7 @@ namespace Waffle.Performance
 {
     using System;
     using System.Collections.Generic;
+    using Waffle.Reporting;
 
     /// <summary>
     /// Result of a performance measurement. It never affects a behavior score.
@@ -18,6 +19,7 @@ namespace Waffle.Performance
         private TimeoutSuggestion _Timeouts = new TimeoutSuggestion();
         private PerformanceUsage _Usage = new PerformanceUsage();
         private List<string> _Warnings = new List<string>();
+        private List<ReportMessage>? _Messages = null;
         private List<PerformanceSample> _Samples = new List<PerformanceSample>();
 
         /// <summary>
@@ -156,6 +158,18 @@ namespace Waffle.Performance
         {
             get { return _Warnings; }
             set { _Warnings = Guard.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Codes and values of the sentences that say why something was not measured: in IncompleteReasons, in the warnings about
+        /// skipped workloads, in SkipReason and IncompleteReason of a workload and in the reason of the timeouts. Each has the
+        /// sentence as its text. Null when there are none.
+        /// Contains no null.
+        /// </summary>
+        public List<ReportMessage>? Messages
+        {
+            get { return _Messages; }
+            set { _Messages = value == null ? null : Guard.NoNulls(value); }
         }
 
         /// <summary>

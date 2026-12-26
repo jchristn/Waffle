@@ -30,12 +30,15 @@ namespace Waffle.Cli.Console
             ArgumentNullException.ThrowIfNull(value);
             lock (_Lock)
             {
-                if (value.Workload != _Workload)
+                string at = "[" + value.Completed.ToString(CultureInfo.InvariantCulture) + "/" + value.Planned.ToString(CultureInfo.InvariantCulture) + "] " + value.Workload;
+                if (value.Sample == null || value.Workload != _Workload)
                 {
                     _Workload = value.Workload;
-                    _Writer.WriteLine("[" + value.Completed.ToString(CultureInfo.InvariantCulture) + "/" + value.Planned.ToString(CultureInfo.InvariantCulture) + "] " + value.Workload);
+                    _Writer.WriteLine(at);
                 }
-                if (value.Sample != null && !value.Sample.Succeeded) _Writer.WriteLine("  " + (value.Sample.Retried ? "Retrying after: " : "Failed: ") + value.Sample.Error);
+                if (value.Sample == null) return;
+                if (!value.Sample.Succeeded) _Writer.WriteLine("  " + (value.Sample.Retried ? "Retrying after: " : "Failed: ") + value.Sample.Error);
+                else _Writer.WriteLine(at + (value.Sample.Warmup ? " warm-up" : "") + (value.Sample.TotalMs == null ? "" : ": " + (value.Sample.TotalMs.Value / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " s"));
             }
         }
     }

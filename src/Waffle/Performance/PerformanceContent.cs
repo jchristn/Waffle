@@ -46,6 +46,11 @@ namespace Waffle.Performance
             foreach (PerformanceWorkload workload in result.Workloads) workload.IncompleteReason = Without(workload.IncompleteReason, errors);
             result.IncompleteReasons = result.IncompleteReasons.ConvertAll(r => Without(r, errors)!);
             result.Warnings = result.Warnings.ConvertAll(w => Without(w, errors)!);
+            foreach (ReportMessage message in result.Messages ?? new List<ReportMessage>())
+            {
+                message.Text = Without(message.Text, errors)!;
+                foreach (string name in message.Parameters.Keys.ToList()) message.Parameters[name] = Without(message.Parameters[name], errors)!;
+            }
         }
 
         /// <summary>

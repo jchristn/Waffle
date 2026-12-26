@@ -51,6 +51,14 @@ namespace Waffle.Performance
         }
 
         /// <summary>
+        /// The numbers of Limit by name.
+        /// </summary>
+        internal Dictionary<string, string> Values()
+        {
+            return _Budget.DescribeValues();
+        }
+
+        /// <summary>
         /// The limits that stopped the measurement, each with what was used of it.
         /// </summary>
         internal SortedDictionary<string, string> Reached()

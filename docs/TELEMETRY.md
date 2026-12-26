@@ -526,7 +526,7 @@ One attempt to send a request. Offsets count from the moment it was sent. Record
 |---|---|---|---|---|---|---|
 | `number` | integer |  | standard | measured | normal | Attempt number, from 1. |
 | `sentUtc` | time |  | standard | measured | normal | When the request was sent. |
-| `limiterWaitMs` | number | ms | standard | measured | normal | Wait for the shared concurrency limit before sending. |
+| `limiterWaitMs` | number | ms | standard | measured | normal | Wait for the shared concurrency limit and for room in a budget before sending. |
 | `rateLimitWaitMs` | number | ms | standard | measured | normal | Wait for the request rate limit before sending. |
 | `endpointHost` | text |  | standard | configured | endpoint | Host and port. |
 | `connectionReused` | boolean |  | standard | measured | normal | Whether an open connection was used. |
@@ -743,7 +743,7 @@ One measured request of a performance probe. It has every field of an attempt. R
 |---|---|---|---|---|---|---|
 | `number` | integer |  | standard | measured | normal | Attempt number, from 1. |
 | `sentUtc` | time |  | standard | measured | normal | When the request was sent. |
-| `limiterWaitMs` | number | ms | standard | measured | normal | Wait for the shared concurrency limit before sending. |
+| `limiterWaitMs` | number | ms | standard | measured | normal | Wait for the shared concurrency limit and for room in a budget before sending. |
 | `rateLimitWaitMs` | number | ms | standard | measured | normal | Wait for the request rate limit before sending. |
 | `endpointHost` | text |  | standard | configured | endpoint | Host and port. |
 | `connectionReused` | boolean |  | standard | measured | normal | Whether an open connection was used. |

@@ -111,9 +111,11 @@ namespace Waffle.Server.Core.Runs
             EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
             Level(draft, false);
             List<RunMessage> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);
+            List<RunMessage> measuring = new List<RunMessage>();
+            RunPlanPerformance? performance = Performance(draft, warnings, measuring);
             RunPlanResponse ret = new RunPlanResponse
             {
-                Performance = Performance(draft),
+                Performance = performance,
                 Selection = plan.Dimensions,
                 Settings = ProfileService.Resolve(draft.Profile, draft.Settings),
                 Cases = plan.Cases.Count,
@@ -124,7 +126,7 @@ namespace Waffle.Server.Core.Runs
                 EstimatedOutputTokens = plan.EstimatedOutputTokens,
                 EstimatedCostUsd = plan.EstimatedCostUsd,
                 Warnings = plan.Warnings.Concat(warnings.Select(w => w.Text)).ToList(),
-                Messages = RunMessage.From(plan.Messages, plan.Warnings).Concat(warnings).ToList(),
+                Messages = RunMessage.From(plan.Messages, plan.Warnings).Concat(warnings).Concat(measuring).ToList(),
                 Executors = await _Router.OptionsAsync(draft.Work, token).ConfigureAwait(false)
             };
             int trials = Behavior(draft).Trials ?? 1;
@@ -472,7 +474,8 @@ namespace Waffle.Server.Core.Runs
             return draft.Packs.Count > 0 || Behavior(draft).Enabled != false;
         }
 
-        private RunPlanPerformance? Performance(RunDraft draft)
+        // Why a workload is skipped goes to the messages only, because the workload has the sentence.
+        private RunPlanPerformance? Performance(RunDraft draft, List<RunMessage> warnings, List<RunMessage> measuring)
         {
             if (!draft.Work.HasPerformance) return null;
             PerformancePlan plan;
@@ -492,6 +495,8 @@ namespace Waffle.Server.Core.Runs
             {
                 throw new ServerException(ErrorCodes.ProfileInvalid, e.Message, null, null, e).Field(draft.Request.ProfileId != null ? "profileId" : "profile", "invalid", e.Message);
             }
+            warnings.AddRange(RunMessage.From(plan.Warnings, plan.Warnings.Select(w => w.Text)));
+            measuring.AddRange(RunMessage.From(plan.Workloads.Where(w => w.SkipMessage != null).Select(w => w.SkipMessage!), plan.Workloads.Select(w => w.SkipReason)));
             return new RunPlanPerformance
             {
                 EstimatedRequests = plan.Requests, EstimatedInputTokens = plan.EstimatedInputTokens, EstimatedOutputTokens = plan.EstimatedOutputTokens, EstimatedCostUsd = plan.EstimatedCostUsd,
@@ -519,7 +524,7 @@ namespace Waffle.Server.Core.Runs
             RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
             EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
             // Also here, so that a step which cannot work is refused now and not after the cases.
-            Performance(draft);
+            Performance(draft, new List<RunMessage>(), new List<RunMessage>());
             RunExecutorOption option = await _Router.ChooseAsync(draft.Work, token).ConfigureAwait(false);
             RunSettings behavior = Behavior(draft);
             List<RunMessage> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);

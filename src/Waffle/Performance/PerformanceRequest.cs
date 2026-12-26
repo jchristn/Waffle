@@ -21,6 +21,7 @@ namespace Waffle.Performance
         private TimeoutSuggestionSettings _TimeoutSuggestions = new TimeoutSuggestionSettings();
         private int? _MaxConcurrency = null;
         private int _StopAfterFailures = 3;
+        private int _StopAfterUnreachable = 3;
         private double _MinimumRateWindowMs = 10;
         private LimiterScopeEnum _LimiterScope = LimiterScopeEnum.Request;
         private TimeProvider _TimeProvider = TimeProvider.System;
@@ -154,6 +155,18 @@ namespace Waffle.Performance
         {
             get { return _StopAfterFailures; }
             set { _StopAfterFailures = Guard.Setting(value, 0, 10000); }
+        }
+
+        /// <summary>
+        /// Stop the whole measurement after this many attempts in series that could not connect at all, because the connection
+        /// was refused or the host is not known. 0 never stops for this reason. Once the endpoint has answered, it takes at
+        /// least two iterations with all their retries.
+        /// Default 3, minimum 0, maximum 10000.
+        /// </summary>
+        public int StopAfterUnreachable
+        {
+            get { return _StopAfterUnreachable; }
+            set { _StopAfterUnreachable = Guard.Setting(value, 0, 10000); }
         }
 
         /// <summary>

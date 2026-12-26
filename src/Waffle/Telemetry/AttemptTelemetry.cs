@@ -63,7 +63,7 @@ namespace Waffle.Telemetry
         public DateTime? SentUtc { get; set; }
 
         /// <summary>
-        /// Wait for the shared concurrency limit before sending.
+        /// Wait for the shared concurrency limit and for room in a budget before sending.
         /// Minimum 0.
         /// </summary>
         public double? LimiterWaitMs

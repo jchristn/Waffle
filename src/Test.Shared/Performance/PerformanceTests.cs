@@ -850,8 +850,8 @@ namespace Test.Shared.Performance
             List<PerformanceProgress> seen = new List<PerformanceProgress>();
             PerformanceResult r = await new PerformanceEvaluator().RunAsync(ask, new SyncPerformanceProgress(p => seen.Add(p)), token).ConfigureAwait(false);
             CoreAssert.True(r.Usage.Requests == 9 && r.Usage.InputTokens == 32000 && r.Usage.OutputTokens == 808 && r.Usage.CostUsd == 0.04008m, "usage " + r.Usage.Requests + " " + r.Usage.InputTokens + " " + r.Usage.OutputTokens + " " + r.Usage.CostUsd);
-            CoreAssert.Equal("1 2 2 3 4 5 6 7 8", String.Join(" ", seen.Select(p => p.Completed)), "completed");
-            CoreAssert.True(seen.All(p => p.Planned == 8 && p.Sample != null) && seen[2].Sample!.Retried, "progress details");
+            CoreAssert.Equal("0 1 2 2 3 4 4 5 6 7 8", String.Join(" ", seen.Select(p => p.Completed)), "completed");
+            CoreAssert.True(seen.All(p => p.Planned == 8) && seen.Count(p => p.Sample == null) == 2 && seen[0].Sample == null && seen[0].Workload.StartsWith("latency", StringComparison.Ordinal) && seen[6].Sample == null && seen.Any(p => p.Sample != null && p.Sample.Retried), "progress details");
             CoreAssert.True(r.ServedModel == "measured-1" && r.Model == "measured" && r.StartedUtc.Kind == DateTimeKind.Utc && r.DurationMs > 0, "identity");
         }
 

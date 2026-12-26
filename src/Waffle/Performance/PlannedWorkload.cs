@@ -1,6 +1,7 @@
 namespace Waffle.Performance
 {
     using Waffle.Configuration;
+    using Waffle.Reporting;
 
     /// <summary>
     /// One workload of a performance plan: requests of the same size, sent the same way.
@@ -95,6 +96,17 @@ namespace Waffle.Performance
         /// Why the workload will not run, or null.
         /// </summary>
         public string? SkipReason { get; set; }
+
+        /// <summary>
+        /// Code and values of SkipReason, or null when it has none.
+        /// </summary>
+        public ReportMessage? SkipMessage { get; set; }
+
+        internal void Skip(ReportMessage reason)
+        {
+            SkipMessage = Guard.NotNull(reason, nameof(reason));
+            SkipReason = reason.Text;
+        }
 
         /// <summary>
         /// Settings in effect for the probe.

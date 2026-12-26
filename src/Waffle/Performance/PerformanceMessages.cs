@@ -1,0 +1,111 @@
+namespace Waffle.Performance
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Linq;
+    using Waffle.Reporting;
+
+    /// <summary>
+    /// The sentences of a performance result that say why something was not measured, with their codes. Thread safe (stateless).
+    /// </summary>
+    internal static class PerformanceMessages
+    {
+        // Put before the sentence in a list that covers several workloads.
+        private const string _Workload = "workload";
+
+        internal static ReportMessage AboveSetting(long needed, long limit)
+        {
+            return new ReportMessage(ReportMessageCodes.WorkloadAboveMaxContext, "needs about " + N(needed) + " tokens of context, above maxContextTokens of " + N(limit)).With("needed", needed).With("limit", limit);
+        }
+
+        internal static ReportMessage AboveEndpoint(long needed, long limit, string source)
+        {
+            return new ReportMessage(ReportMessageCodes.WorkloadAboveEndpointContext, "needs about " + N(needed) + " tokens of context, and the endpoint reports " + N(limit) + " (" + source + ")")
+                .With("needed", needed).With("limit", limit).With("source", source);
+        }
+
+        internal static ReportMessage AboveConcurrency(long needed, long limit)
+        {
+            return new ReportMessage(ReportMessageCodes.WorkloadAboveConcurrency, "needs " + N(needed) + " simultaneous requests, and " + N(limit) + " are allowed").With("needed", needed).With("limit", limit);
+        }
+
+        internal static ReportMessage Canceled()
+        {
+            return new ReportMessage(ReportMessageCodes.MeasurementCanceled, "canceled");
+        }
+
+        internal static ReportMessage TimeLimit(string setting, int seconds)
+        {
+            return new ReportMessage(ReportMessageCodes.MeasurementTimeLimit, setting + " of " + N(seconds) + " reached").With("setting", setting).With("seconds", seconds);
+        }
+
+        internal static ReportMessage Budget(string text, Dictionary<string, string> values)
+        {
+            ArgumentNullException.ThrowIfNull(values);
+            ReportMessage ret = new ReportMessage(ReportMessageCodes.BudgetReached, text);
+            foreach (KeyValuePair<string, string> v in values) ret.With(v.Key, v.Value);
+            return ret;
+        }
+
+        internal static ReportMessage FailuresInARow(int failures, bool nothingSucceeded, string? error)
+        {
+            string text = (nothingSucceeded ? "nothing succeeded; " : "") + "stopped after " + N(failures) + " failed iterations in a row: " + error;
+            return new ReportMessage(nothingSucceeded ? ReportMessageCodes.MeasurementNothingSucceeded : ReportMessageCodes.WorkloadFailuresInARow, text).With("failures", failures).With("error", error);
+        }
+
+        internal static ReportMessage NotReached(int attempts, string? error)
+        {
+            return new ReportMessage(ReportMessageCodes.EndpointNotReached, "the endpoint cannot be reached, so measuring stopped after " + N(attempts) + " attempts: " + error).With("attempts", attempts).With("error", error);
+        }
+
+        internal static ReportMessage IterationsMissing()
+        {
+            return new ReportMessage(ReportMessageCodes.WorkloadIterationsMissing, "not every iteration ran");
+        }
+
+        internal static ReportMessage NoSuccess()
+        {
+            return new ReportMessage(ReportMessageCodes.WorkloadNoSuccess, "no request succeeded");
+        }
+
+        internal static ReportMessage NoMeasuredSuccess()
+        {
+            return new ReportMessage(ReportMessageCodes.WorkloadNoSuccess, "no measured request succeeded");
+        }
+
+        internal static ReportMessage AllSkipped()
+        {
+            return new ReportMessage(ReportMessageCodes.WorkloadsAllSkipped, "every workload was skipped");
+        }
+
+        /// <summary>
+        /// The same reason in a sentence that names its workload.
+        /// </summary>
+        internal static ReportMessage For(string workload, ReportMessage reason, string before, string after)
+        {
+            ArgumentNullException.ThrowIfNull(reason);
+            ReportMessage ret = new ReportMessage(reason.Code, workload + before + reason.Text + after);
+            foreach (KeyValuePair<string, string> v in reason.Parameters) ret.With(v.Key, v.Value);
+            return ret.With(_Workload, workload);
+        }
+
+        /// <summary>
+        /// Codes for all sentences that a result holds, each once, or null when none has one.
+        /// </summary>
+        internal static List<ReportMessage>? Of(PerformanceResult result, IEnumerable<ReportMessage> known)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            List<string?> texts = new List<string?>(result.IncompleteReasons);
+            texts.AddRange(result.Warnings);
+            texts.AddRange(result.Workloads.SelectMany(w => new string?[] { w.SkipReason, w.IncompleteReason }));
+            texts.Add(result.Timeouts.Reason);
+            return MessageLog.For(texts, known);
+        }
+
+        private static string N(long value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+}

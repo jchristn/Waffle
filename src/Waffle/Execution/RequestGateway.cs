@@ -254,7 +254,7 @@ namespace Waffle.Execution
                 bool retry = false;
                 TimeSpan delay = TimeSpan.Zero;
                 using (IDisposable? place = await AdmitAsync(m, request, counters, policy, token).ConfigureAwait(false))
-                using (BudgetReservation? room = await reserve(token).ConfigureAwait(false))
+                using (BudgetReservation? room = await RoomAsync(reserve, m, counters, token).ConfigureAwait(false))
                 {
                     if (room == null)
                     {
@@ -269,7 +269,7 @@ namespace Waffle.Execution
                         long start = Stopwatch.GetTimestamp();
                         try
                         {
-                            result = await AttemptLimit.RunAsync(send, _Subject.Capabilities, policy?.AttemptTimeoutSeconds, token).ConfigureAwait(false);
+                            using (new BudgetFlow(room)) result = await AttemptLimit.RunAsync(send, _Subject.Capabilities, policy?.AttemptTimeoutSeconds, token).ConfigureAwait(false);
                             read(result, m);
                             room.Settle(m.InputTokens, m.OutputTokens);
                         }
@@ -355,6 +355,23 @@ namespace Waffle.Execution
             finally
             {
                 counters.Clock?.Resume();
+            }
+        }
+
+        // Waiting for room in a budget is not the time of the subject, and it ends when nothing new may be sent. The request
+        // keeps its place meanwhile: the requests it waits for have theirs, so they never wait for it.
+        private async Task<BudgetReservation?> RoomAsync(Func<CancellationToken, Task<BudgetReservation?>> reserve, AttemptMeasurement m, TrialCounters counters, CancellationToken token)
+        {
+            long asked = Stopwatch.GetTimestamp();
+            counters.Clock?.Pause();
+            try
+            {
+                using (CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(token, Stopping)) return await reserve(wait.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                counters.Clock?.Resume();
+                m.LimiterWaitMs += Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
             }
         }
 

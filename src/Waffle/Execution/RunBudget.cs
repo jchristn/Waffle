@@ -12,9 +12,10 @@ namespace Waffle.Execution
 
     /// <summary>
     /// Tracks token use, requests and estimated cost across a run. A request reserves the most it may use before it is sent
-    /// and settles with its real use, so a cap is passed only when a request uses more than was reserved for it. The budget
-    /// trips when a cap is reached or a request finds no room; it then refuses every further request. Judge requests are
-    /// not counted. Thread safe.
+    /// and settles with its real use, so a cap is passed only when a request uses more than was reserved for it. A request that
+    /// finds no room waits for the requests in flight, which usually give a part of theirs back. The budget trips when a cap
+    /// is reached, or when nothing is in flight and there is still no room; it then refuses every further request. Judge
+    /// requests are not counted. Thread safe.
     /// </summary>
     public class RunBudget
     {
@@ -48,6 +49,7 @@ namespace Waffle.Execution
         private decimal _HeldCost = 0;
         private long _LargestInput = 0;
         private long _LargestOutput = 0;
+        private readonly BudgetQueue<BudgetAsk, BudgetReservation> _Queue;
 
         /// <summary>
         /// Input tokens so far.
@@ -145,6 +147,7 @@ namespace Waffle.Execution
         internal RunBudget(IEnumerable<BudgetCap> caps, PricingSettings? pricing, ITokenBudget? shared, TokenBudgetRequest? ask)
         {
             ArgumentNullException.ThrowIfNull(caps);
+            _Queue = new BudgetQueue<BudgetAsk, BudgetReservation>(_Lock, Take, () => _Exceeded == 1, Refuse);
             _Shared = shared;
             if (ask != null) _Ask = ask;
             _Caps.AddRange(caps);
@@ -165,11 +168,18 @@ namespace Waffle.Execution
             long tokens = Guard.Add(i, o);
             decimal? cost = Cost(i, o, _PriceIn, _PriceOut);
             BudgetCap? reached = _Caps.FirstOrDefault(c => c.Reached(tokens, cost));
-            return reached != null && Trip(reached, reached.ReachedLimit(tokens));
+            if (reached == null) return false;
+            lock (_Lock)
+            {
+                Trip(reached, reached.ReachedLimit(tokens));
+                _Queue.Advance();
+            }
+            return true;
         }
 
         /// <summary>
         /// Make room for a request that is about to be sent, and count it. Without a token or cost cap there is always room.
+        /// Without room, this waits until requests in flight have given enough back. Requests get room in the order of asking.
         /// </summary>
         /// <param name="input">Estimated input tokens. Clamped to 0 or more.</param>
         /// <param name="maxOutput">Most output tokens the request may use, or null when it sets no maximum: then
@@ -177,36 +187,22 @@ namespace Waffle.Execution
         /// <param name="episode">True for an agent episode, which sends many requests of its own. Neither its prompt nor a
         /// maximum for one response bounds it, so at least the largest use of an earlier request of the run is reserved.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>The reservation, or null when a cap leaves no room and the request must not be sent.</returns>
-        /// <exception cref="OperationCanceledException">Canceled while a shared budget was asked.</exception>
+        /// <returns>The reservation, or null when nothing in flight can make room and the request must not be sent.</returns>
+        /// <exception cref="OperationCanceledException">Canceled while waiting.</exception>
         public async Task<BudgetReservation?> ReserveAsync(long input, long? maxOutput, bool episode, CancellationToken token)
         {
-            BudgetReservation ret;
-            TokenBudgetRequest ask;
-            lock (_Lock)
-            {
-                long most = Guard.AtLeastZero(maxOutput) ?? Math.Max(DefaultOutputTokens, _LargestOutput);
-                input = Guard.AtLeastZero(input);
-                if (episode)
-                {
-                    input = Math.Max(input, _LargestInput);
-                    most = Math.Max(most, _LargestOutput);
-                }
-                decimal? price = Cost(input, most, _PriceIn, _PriceOut);
-                if (_Exceeded == 1 || !HasRoom((decimal)input + most, price)) return null;
-                ret = new BudgetReservation(this, (long)Math.Min((decimal)input + most, Int64.MaxValue), price ?? 0);
-                _Requests++;
-                _InFlight++;
-                _HeldTokens += ret.Tokens;
-                _HeldCost = Guard.Add(_HeldCost, ret.Cost);
-                if (_Shared == null) return ret;
-                ask = new TokenBudgetRequest { InputTokens = input, OutputTokens = most, CostUsd = price, Purpose = _Ask.Purpose, RunId = _Ask.RunId, Labels = _Ask.Labels };
-            }
+            HashSet<BudgetReservation> held = BudgetFlow.Held();
+            BudgetAsk ask = new BudgetAsk(input, maxOutput, episode, BudgetFlow.Current);
+            BudgetReservation? ret = await _Queue.EnterAsync(ask, held.Contains, token).ConfigureAwait(false);
+            if (ret == null || _Shared == null) return ret;
             bool granted = false;
             try
             {
-                ret.Shared = await _Shared.ReserveAsync(ask, token).ConfigureAwait(false);
+                // The shared budget sees which requests this one is part of.
+                using (new BudgetFlow(ret)) ret.Shared = await _Shared.ReserveAsync(ask.Shared!, token).ConfigureAwait(false);
                 granted = ret.Shared != null;
+                // Before the room goes back: nobody else may get it when everything stops.
+                if (!granted) RefuseShared(ret);
             }
             finally
             {
@@ -216,14 +212,7 @@ namespace Waffle.Execution
                     ret.Dispose();
                 }
             }
-            if (granted) return ret;
-            lock (_Lock)
-            {
-                _Refusal ??= "the shared token budget has no room for " + ret.Tokens.ToString(CultureInfo.InvariantCulture) + " more tokens";
-                _Next ??= new KeyValuePair<string, string>("nextTokens", ret.Tokens.ToString(CultureInfo.InvariantCulture));
-            }
-            Trip(null, "shared");
-            return null;
+            return granted ? ret : null;
         }
 
         /// <summary>
@@ -368,10 +357,11 @@ namespace Waffle.Execution
             lock (_Lock)
             {
                 // In one step, so that no other request sees these tokens twice or not at all.
-                Release(held);
+                GiveBack(held);
                 Add(input, output);
                 _LargestInput = Math.Max(_LargestInput, input);
                 _LargestOutput = Math.Max(_LargestOutput, output);
+                _Queue.Leave(held);
             }
             held.Shared?.Settle(input, output, Cost(input, output, _PriceIn, _PriceOut));
         }
@@ -381,33 +371,97 @@ namespace Waffle.Execution
             ArgumentNullException.ThrowIfNull(held);
             lock (_Lock)
             {
-                _InFlight--;
-                _HeldTokens -= held.Tokens;
-                _HeldCost = Math.Max(0, _HeldCost - held.Cost);
+                GiveBack(held);
+                _Queue.Leave(held);
             }
         }
 
-        // Called with the lock held.
-        private bool HasRoom(decimal tokens, decimal? price)
+        // Called with the lock held, as everything below that the queue calls.
+        private void GiveBack(BudgetReservation held)
+        {
+            _InFlight--;
+            _HeldTokens -= held.Tokens;
+            _HeldCost = Math.Max(0, _HeldCost - held.Cost);
+        }
+
+        private BudgetReservation? Take(BudgetAsk ask)
+        {
+            TokenBudgetRequest most = Most(ask);
+            decimal tokens = (decimal)most.InputTokens + most.OutputTokens;
+            if (SpentCap() || LimitWithout(tokens, most.CostUsd, out _) != null) return null;
+            BudgetReservation ret = new BudgetReservation(this, (long)Math.Min(tokens, Int64.MaxValue), most.CostUsd ?? 0, ask.Outer);
+            _Requests++;
+            _InFlight++;
+            _HeldTokens += ret.Tokens;
+            _HeldCost = Guard.Add(_HeldCost, ret.Cost);
+            ask.Shared = most;
+            return ret;
+        }
+
+        private TokenBudgetRequest Most(BudgetAsk ask)
+        {
+            long input = ask.Input;
+            long most = ask.MaxOutput ?? Math.Max(DefaultOutputTokens, _LargestOutput);
+            if (ask.Episode)
+            {
+                input = Math.Max(input, _LargestInput);
+                most = Math.Max(most, _LargestOutput);
+            }
+            return new TokenBudgetRequest { InputTokens = input, OutputTokens = most, CostUsd = Cost(input, most, _PriceIn, _PriceOut), Purpose = _Ask.Purpose, RunId = _Ask.RunId, Labels = _Ask.Labels };
+        }
+
+        // What no request in flight can give back: the requests themselves, and tokens and money that are spent.
+        private bool SpentCap()
         {
             long used = Guard.Add(_Input, _Output);
             decimal? cost = CostUsd;
             foreach (BudgetCap cap in _Caps)
             {
-                if (cap.RequestsSpent(_Requests)) return !Trip(cap, "maxRequests");
-                if (cap.Reached(used, cost)) return !Trip(cap, cap.ReachedLimit(used));
-                string? limit = cap.Exceeded(used + _HeldTokens + tokens, cost == null || price == null ? null : Guard.Add(Guard.Add(cost.Value, _HeldCost), price.Value));
-                if (limit == null) continue;
-                CultureInfo c = CultureInfo.InvariantCulture;
-                _Next = limit == "maxTokens"
-                    ? new KeyValuePair<string, string>("nextTokens", tokens.ToString("0", c))
-                    : new KeyValuePair<string, string>("nextCostUsd", price!.Value.ToString("0.######", c));
-                _Refusal = limit == "maxTokens"
-                    ? "the next request could use " + tokens.ToString(c) + (_HeldTokens > 0 ? " besides " + _HeldTokens.ToString(c) + " in flight" : "")
-                    : "the next request could cost $" + price!.Value.ToString("0.######", c) + (_HeldCost > 0 ? " besides $" + _HeldCost.ToString("0.######", c) + " in flight" : "");
-                return !Trip(cap, limit);
+                if (cap.RequestsSpent(_Requests)) return Trip(cap, "maxRequests");
+                if (cap.Reached(used, cost)) return Trip(cap, cap.ReachedLimit(used));
             }
-            return true;
+            return false;
+        }
+
+        private BudgetCap? LimitWithout(decimal tokens, decimal? price, out string? limit)
+        {
+            long used = Guard.Add(_Input, _Output);
+            decimal? cost = CostUsd;
+            limit = null;
+            foreach (BudgetCap cap in _Caps)
+            {
+                limit = cap.Exceeded(used + _HeldTokens + tokens, cost == null || price == null ? null : Guard.Add(Guard.Add(cost.Value, _HeldCost), price.Value));
+                if (limit != null) return cap;
+            }
+            return null;
+        }
+
+        private void Refuse(BudgetAsk ask)
+        {
+            TokenBudgetRequest most = Most(ask);
+            decimal tokens = (decimal)most.InputTokens + most.OutputTokens;
+            string? limit;
+            BudgetCap? cap = LimitWithout(tokens, most.CostUsd, out limit);
+            if (cap == null || limit == null) return;
+            CultureInfo c = CultureInfo.InvariantCulture;
+            _Next = limit == "maxTokens"
+                ? new KeyValuePair<string, string>("nextTokens", tokens.ToString("0", c))
+                : new KeyValuePair<string, string>("nextCostUsd", most.CostUsd!.Value.ToString("0.######", c));
+            _Refusal = limit == "maxTokens"
+                ? "the next request could use " + tokens.ToString(c) + (_HeldTokens > 0 ? " besides " + _HeldTokens.ToString(c) + " in flight" : "")
+                : "the next request could cost $" + most.CostUsd!.Value.ToString("0.######", c) + (_HeldCost > 0 ? " besides $" + _HeldCost.ToString("0.######", c) + " in flight" : "");
+            Trip(cap, limit);
+        }
+
+        private void RefuseShared(BudgetReservation held)
+        {
+            lock (_Lock)
+            {
+                string tokens = held.Tokens.ToString(CultureInfo.InvariantCulture);
+                _Refusal ??= "the shared token budget has no room for " + tokens + " more tokens";
+                _Next ??= new KeyValuePair<string, string>("nextTokens", tokens);
+                Trip(null, "shared");
+            }
         }
 
         // Counts and prices below zero count as zero, and a cost stops at the largest amount.
