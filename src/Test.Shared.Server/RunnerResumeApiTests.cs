@@ -121,7 +121,10 @@ namespace Test.Shared.Server
             CoreAssert.True(sent >= before && sent <= before + 2, "requests at the model: " + sent + " instead of " + before + " and at most two that were cut off");
             CoreAssert.True(run.Requests >= whole.Requests && run.Requests <= sent, "requests of the run: " + run.Requests + " of " + sent);
             CoreAssert.True(run.EarlierRequests == 0 && run.EarlierInputTokens == 0, "nothing was given up");
-            CoreAssert.Equal(whole.InputTokens + whole.OutputTokens, run.InputTokens + run.OutputTokens, "tokens");
+            // A request that was answered just before the cancellation is counted, and so is the one that repeats it.
+            long each = (whole.InputTokens + whole.OutputTokens) / whole.Requests;
+            long more = run.InputTokens + run.OutputTokens - whole.InputTokens - whole.OutputTokens;
+            CoreAssert.True(more >= 0 && more % each == 0 && more <= (run.Requests - whole.Requests) * each, "tokens: " + more + " more for " + (run.Requests - whole.Requests) + " more requests");
             Adds(run, "at the end");
             CoreAssert.Equal(ExecutorApiTests.Scores(await ExecutorApiTests.ReportAsync(host, whole.Id, ct).ConfigureAwait(false)), ExecutorApiTests.Scores(await ExecutorApiTests.ReportAsync(host, run.Id, ct).ConfigureAwait(false)), "scores");
             CoreAssert.Equal(null, run.ErrorMessage, "no error is left from the cancellation");
@@ -287,7 +290,9 @@ namespace Test.Shared.Server
                 ApiReply refused = await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false);
                 refused.Fails(409, "invalidState");
                 CoreAssert.True(refused.Text.Contains("\"reason\":\"" + code + "\"", StringComparison.Ordinal), "the refusal names the reason: " + refused.Text);
-                string told = (await assistant.CallAsync("waffle_get_run", new { runId = run.Id }, ct).ConfigureAwait(false)).Good().Json.GetRawText();
+                System.Text.Json.JsonElement answer = (await assistant.CallAsync("waffle_get_run", new { runId = run.Id }, ct).ConfigureAwait(false)).Good().Json;
+                CoreAssert.True(answer.GetProperty("nextStep").GetString()!.Contains("Start a new run instead.", StringComparison.Ordinal), "the next step: " + answer.GetProperty("nextStep"));
+                string told = answer.GetRawText();
                 CoreAssert.True(told.Contains("\"code\":\"" + code + "\"", StringComparison.Ordinal) && told.Contains("Start a new run instead.", StringComparison.Ordinal), "MCP says it too: " + told);
                 (await assistant.CallAsync("waffle_resume_run", new { runId = run.Id }, ct).ConfigureAwait(false)).Fails("invalidState");
             }

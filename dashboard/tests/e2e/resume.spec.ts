@@ -61,6 +61,7 @@ test.describe('the usage of a run', () => {
     for (const tab of ['live', 'overview']) {
       await go(page, `${WAITING}/${tab}`);
       await expect(tile(page, 'Estimated cost')).toHaveText(/Estimated cost\s*-$/);
+      await expect(tile(page, 'Tokens')).toHaveText(/Tokens\s*-$/);
       await expect(page.getByText('has no prices')).toHaveCount(0);
     }
   });

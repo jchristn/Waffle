@@ -118,6 +118,13 @@ namespace Test.Shared.Server
             Run free = (await host.Admin.PostAsync("/api/v1/runs/" + parent.Id + "/replay", new { judgeId = await JudgeAsync(host, model, null, ct).ConfigureAwait(false) }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
             free = await ExecutorApiTests.WaitAsync(host, free.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             CoreAssert.True(free.TotalCostUsd == null && free.JudgeCostUsd == null && free.JudgeInputTokens > 0 && (await UsageAsync(host, name, "model", ct).ConfigureAwait(false)).UnpricedRuns == 1, "a judge without prices");
+
+            // Nor is the known cost of the model the cost of the run.
+            string half = "half " + Guid.NewGuid().ToString("N");
+            Run mixed = await FinishedAsync(host, await PricedAsync(host, model, "half priced", 1000, 1000, half, ct).ConfigureAwait(false), ct, _Judged, await JudgeAsync(host, model, null, ct).ConfigureAwait(false)).ConfigureAwait(false);
+            CoreAssert.True(mixed.EstimatedCostUsd > 0 && mixed.JudgeInputTokens > 0 && mixed.JudgeCostUsd == null && mixed.TotalCostUsd == null, "a priced model with a judge without prices");
+            UsageGroup partly = await UsageAsync(host, half, "model", ct).ConfigureAwait(false);
+            CoreAssert.True(partly.UnpricedRuns == 1 && partly.PricedRuns == 0 && partly.CostUsd == mixed.EstimatedCostUsd && partly.JudgeCostUsd == null, "the sum says that a part is not known");
         }
 
         private static async Task BlockedAsync(ServerHost host, CancellationToken ct)
