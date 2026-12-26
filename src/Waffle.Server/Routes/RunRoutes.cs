@@ -58,6 +58,7 @@ namespace Waffle.Server.Routes
             map.Bind("POST /api/v1/runner-enrollments/redeem", c => services.Runners.RedeemAsync(c.Read<RunnerRedeemRequest>(), c.Info, c.Token));
             map.Bind("POST /api/v1/runner-enrollments", c => services.Runners.EnrollAsync(c.Caller, c.Read<RunnerEnrollmentRequest>(), c.Token));
             map.Bind("POST /api/v1/runners/{id}/revoke", c => services.Runners.RevokeAsync(c.Caller, c.Id, c.Token));
+            map.BindEmpty("DELETE /api/v1/runners/{id}", c => services.Runners.DeleteAsync(c.Caller, c.Id, c.Token));
         }
 
         private static string? Key(ApiCall call)

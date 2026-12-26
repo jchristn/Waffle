@@ -67,6 +67,7 @@ namespace Test.Shared.Server.Docs
             new string[] { "controlRunId", "", "Slow run of the folder Control." },
             new string[] { "measuredRunId", "", "Run that measured the model's speed." },
             new string[] { "copyRunId", "", "Copy of a run." },
+            new string[] { "judgedRunId", "", "Run whose cases a judge graded." },
             new string[] { "replayRunId", "", "Run that judged stored conversations again." },
             new string[] { "caseId", "", "A case of the run." },
             new string[] { "trialId", "", "A trial of the run." },

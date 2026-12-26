@@ -10,6 +10,7 @@ namespace Waffle.Reporting
         private long _JudgeRequests = 0;
         private long _JudgeInputTokens = 0;
         private long _JudgeOutputTokens = 0;
+        private decimal? _EstimatedCostUsd = null;
         private int _CasesWithoutReply = 0;
 
         /// <summary>
@@ -52,6 +53,16 @@ namespace Waffle.Reporting
         /// Whether some of those token counts were estimated, because the judge does not report usage. Default false.
         /// </summary>
         public bool TokensEstimated { get; set; } = false;
+
+        /// <summary>
+        /// Cost of the judge in US dollars, or null when it is not known. The evaluator does not know the prices of a judge, so
+        /// only a host can set it. Default null. Negative values become 0. Minimum 0.
+        /// </summary>
+        public decimal? EstimatedCostUsd
+        {
+            get { return _EstimatedCostUsd; }
+            set { _EstimatedCostUsd = value < 0 ? 0 : value; }
+        }
 
         /// <summary>
         /// Judged cases that stay without a grade, because the run had no judge and so never sent them. Default 0. Negative

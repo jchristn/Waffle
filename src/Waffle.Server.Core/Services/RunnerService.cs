@@ -183,6 +183,23 @@ namespace Waffle.Server.Core.Services
             return ret;
         }
 
+        /// <summary>Delete a revoked runner with its events. Its runs stay.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Runner.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="ServerException"><c>notFound</c>, or <c>invalidState</c>: the runner was not revoked.</exception>
+        public async Task DeleteAsync(Caller caller, string id, CancellationToken token = default)
+        {
+            Require.NotNull(id, nameof(id));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Runner runner = await ReadAsync(caller, id, token).ConfigureAwait(false);
+            // Revoking says what happens to its runs. Deleting must not be a way around that.
+            if (runner.State != RunnerStateEnum.Revoked) throw ServerException.InvalidState(ServerJson.EnumText(runner.State), "Only a revoked runner can be deleted. Revoke it first.");
+            if (!await _Database.Runners.DeleteAsync(TenantScope.For(runner.TenantId), id, token).ConfigureAwait(false)) throw ServerException.NotFound("runner", id);
+            await _Changes.RecordAsync(caller, "runner", "deleted", id, runner.TenantId, token).ConfigureAwait(false);
+        }
+
         private async Task LimitAsync(RequestInfo info, CancellationToken token)
         {
             // There is no account to count for, only the address, which is the one behind a trusted proxy.

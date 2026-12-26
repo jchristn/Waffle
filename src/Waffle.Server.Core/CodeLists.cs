@@ -25,7 +25,7 @@ namespace Waffle.Server.Core
             "profileCreated", "profileUpdated", "profileDeleted", "suiteCreated", "suiteUpdated", "suiteDeleted", "packCreated", "packUpdated", "packDeleted",
             "baselineCreated", "baselineUpdated", "baselineDeleted", "comparisonCreated", "comparisonUpdated", "comparisonDeleted",
             "runCreated", "runUpdated", "runDeleted", "runPinned", "runUnpinned", "runPaused", "runResumed", "runCancelled",
-            "importStarted", "exportStarted", "exportDownloaded", "runnerEnrollmentCreated", "runnerEnrolled", "runnerEnrollFailed", "runnerEnrollLimited", "runnerRevoked"
+            "importStarted", "exportStarted", "exportDownloaded", "runnerEnrollmentCreated", "runnerEnrolled", "runnerEnrollFailed", "runnerEnrollLimited", "runnerRevoked", "runnerDeleted"
         };
 
         /// <summary>
@@ -45,6 +45,11 @@ namespace Waffle.Server.Core
         /// Reasons in <c>missing</c>.
         /// </summary>
         public static IReadOnlyList<string> MissingReasons { get; } = Names<TelemetryMissingEnum>();
+
+        /// <summary>
+        /// Values of <c>replayBlockedBy</c> of a run, and <c>reason</c> when judging again is refused for one of them.
+        /// </summary>
+        public static IReadOnlyList<string> ReplayBlocks { get; } = ReplayProblems.All;
 
         /// <summary>
         /// Values of <c>stopReason</c> of a trial.
@@ -90,6 +95,7 @@ namespace Waffle.Server.Core
             { "auditResourceType", AuditResourceTypes },
             { "errorClass", ErrorClasses },
             { "missingReason", MissingReasons },
+            { "replayProblem", ReplayBlocks },
             { "stopReason", StopReasons },
             { "refusedBy", Refusals },
             { "finishReason", FinishReasons },

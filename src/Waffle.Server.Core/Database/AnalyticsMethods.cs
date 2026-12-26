@@ -8,6 +8,7 @@ namespace Waffle.Server.Core.Database
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Server.Core.Errors;
+    using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
 
@@ -84,10 +85,16 @@ namespace Waffle.Server.Core.Database
             string group = filter.GroupBy ?? "model";
             if (group != "model" && group != "day") throw ServerException.Invalid("groupBy", "invalid", "Group by `model` or `day`.");
             string key = group == "day" ? _Database.Dialect.Day("runs.created_utc") : "COALESCE(runs.model, 'unknown')";
-            string text = "SELECT " + key + ", COUNT(*), SUM(completed_trials), SUM(requests), SUM(input_tokens), SUM(output_tokens), SUM(estimated_cost_usd), COUNT(estimated_cost_usd), SUM(CASE WHEN estimated_cost_usd IS NULL AND input_tokens + output_tokens > 0 THEN 1 ELSE 0 END) FROM runs" + conditions.Where + " GROUP BY " + key + " ORDER BY " + key + (group == "day" ? " DESC" : "");
+            // A run has a cost when all it used has prices. What one part cost still counts when the other part has none.
+            string unpriced = "((estimated_cost_usd IS NULL AND input_tokens + output_tokens + COALESCE(judge_input_tokens, 0) + COALESCE(judge_output_tokens, 0) > 0) OR (measurement_cost_usd IS NULL AND measurement_input_tokens + measurement_output_tokens > 0))";
+            string known = "(estimated_cost_usd IS NOT NULL OR measurement_cost_usd IS NOT NULL)";
+            string text = "SELECT " + key + ", COUNT(*), SUM(CASE WHEN " + _NoReplays + " THEN completed_trials ELSE 0 END), SUM(requests + measurement_requests), SUM(input_tokens + measurement_input_tokens), SUM(output_tokens + measurement_output_tokens), "
+                + "SUM(CASE WHEN " + known + " THEN COALESCE(estimated_cost_usd, 0) + COALESCE(measurement_cost_usd, 0) END), SUM(CASE WHEN " + known + " AND NOT " + unpriced + " THEN 1 ELSE 0 END), SUM(CASE WHEN " + unpriced + " THEN 1 ELSE 0 END), "
+                + "SUM(measurement_requests), SUM(measurement_input_tokens), SUM(measurement_output_tokens), SUM(measurement_cost_usd) FROM runs" + conditions.Where + " GROUP BY " + key + " ORDER BY " + key + (group == "day" ? " DESC" : "");
             return _Database.ReadAsync(sql => sql.QueryAsync(text, conditions.Values, r => new UsageGroup
             {
-                Key = r.Text(0), Runs = r.Long(1), Trials = r.Long(2), Requests = r.Long(3), InputTokens = r.Long(4), OutputTokens = r.Long(5), CostUsd = r.MoneyOrNull(6), PricedRuns = r.Long(7), UnpricedRuns = r.Long(8)
+                Key = r.Text(0), Runs = r.Long(1), Trials = r.Long(2), Requests = r.Long(3), InputTokens = r.Long(4), OutputTokens = r.Long(5), CostUsd = r.MoneyOrNull(6), PricedRuns = r.Long(7), UnpricedRuns = r.Long(8),
+                MeasurementRequests = r.Long(9), MeasurementInputTokens = r.Long(10), MeasurementOutputTokens = r.Long(11), MeasurementCostUsd = r.MoneyOrNull(12)
             }), token);
         }
 
@@ -98,12 +105,43 @@ namespace Waffle.Server.Core.Database
             conditions.Equal("t.status", "error");
             conditions.Equal("t.dimension", filter.Dimension);
             conditions.Raw(_NoTasks);
+            // A replay repeats the errors of its parent.
+            conditions.Raw(_NoReplays);
             string text = "SELECT COALESCE(t.error_class, 'unknown'), runs.model, COUNT(*), COUNT(DISTINCT t.run_id), MAX(runs.created_utc), MIN(t.error) FROM trials t JOIN runs ON runs.id = t.run_id" + conditions.Where
                 + " GROUP BY COALESCE(t.error_class, 'unknown'), runs.model ORDER BY COUNT(*) DESC, 1, 2";
             return _Database.ReadAsync(sql => sql.QueryAsync(text, conditions.Values, r => new ErrorGroup
             {
                 ErrorClass = r.Text(0), Model = r.TextOrNull(1), Count = r.Long(2), Runs = r.Long(3), LastUtc = r.TimeOrNull(4), Example = r.TextOrNull(5)
             }), token);
+        }
+
+        public Task CountStoredAsync(Run run, CancellationToken token = default)
+        {
+            Require.NotNull(run, nameof(run));
+            object?[] values = new object?[] { run.Id };
+            return _Database.ReadAsync(async sql =>
+            {
+                await sql.QueryAsync("SELECT COUNT(*), COALESCE(SUM(CASE WHEN t.status = 'error' THEN 1 ELSE 0 END), 0), COALESCE(SUM(t.checks_total), 0), COALESCE(SUM(t.checks_passed), 0), COALESCE(SUM(t.input_tokens), 0), COALESCE(SUM(t.output_tokens), 0), COALESCE(SUM(t.requests), 0), COALESCE(SUM(t.retries), 0) FROM trials t WHERE t.run_id = @p0 AND t.status IN ('graded', 'error') AND " + _NoTasks, values, r =>
+                {
+                    run.CompletedTrials = Math.Max(run.CompletedTrials, r.Int(0));
+                    run.ErrorCount = Math.Max(run.ErrorCount, r.Int(1));
+                    run.ChecksTotal = Math.Max(run.ChecksTotal, r.Long(2));
+                    run.ChecksPassed = Math.Max(run.ChecksPassed, r.Long(3));
+                    run.InputTokens = Math.Max(run.InputTokens, r.Long(4));
+                    run.OutputTokens = Math.Max(run.OutputTokens, r.Long(5));
+                    run.Requests = Math.Max(run.Requests, r.Long(6));
+                    run.Retries = Math.Max(run.Retries, r.Long(7));
+                    return true;
+                }).ConfigureAwait(false);
+                await sql.QueryAsync("SELECT COUNT(*), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0) FROM performance_samples WHERE run_id = @p0", values, r =>
+                {
+                    run.MeasurementRequests = Math.Max(run.MeasurementRequests, r.Long(0));
+                    run.MeasurementInputTokens = Math.Max(run.MeasurementInputTokens, r.Long(1));
+                    run.MeasurementOutputTokens = Math.Max(run.MeasurementOutputTokens, r.Long(2));
+                    return true;
+                }).ConfigureAwait(false);
+                return true;
+            }, token);
         }
 
         public Task<RunUsage> RunUsageAsync(string runId, CancellationToken token = default)

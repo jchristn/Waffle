@@ -3,6 +3,7 @@ namespace Waffle.Server.Core.Database
     using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
 
@@ -46,6 +47,15 @@ namespace Waffle.Server.Core.Database
         /// <param name="token">Cancellation token.</param>
         /// <returns>Groups.</returns>
         Task<List<ErrorGroup>> ErrorsAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default);
+
+        /// <summary>
+        /// Count what is stored of a run: its trials without those of task packs, and the requests of its performance step. Raises
+        /// the counters of the run that are lower and leaves the others.
+        /// </summary>
+        /// <param name="run">Run. Its counters change, the stored record does not.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        Task CountStoredAsync(Run run, CancellationToken token = default);
 
         /// <summary>
         /// Usage of a run by dimension, template and purpose. The totals are not filled in.

@@ -824,9 +824,13 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(RunnerRedeemRequest), ResponseType = typeof(RunnerRedeemResponse)
             },
-            new ApiRoute("Runners", "POST", "/api/v1/runners/{id}/revoke", RoleEnum.TenantAdministrator, 200, "Revoke the credential of a runner.", new List<string> { "notFound", "invalidState" })
+            new ApiRoute("Runners", "POST", "/api/v1/runners/{id}/revoke", RoleEnum.TenantAdministrator, 200, "Revoke the credential of a runner. Its active runs fail and keep the trials that arrived.", new List<string> { "notFound", "invalidState" })
             {
                 ResponseType = typeof(Runner)
+            },
+            new ApiRoute("Runners", "DELETE", "/api/v1/runners/{id}", RoleEnum.TenantAdministrator, 204, "Delete a revoked runner with its events. Its runs stay.", new List<string> { "notFound", "invalidState" })
+            {
+                // No body.
             },
             new ApiRoute("History", "GET", "/api/v1/request-history", RoleEnum.TenantAdministrator, 200, "List requests to this server, without headers and bodies.", new List<string> {  })
             {

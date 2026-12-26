@@ -57,7 +57,7 @@ namespace Test.Shared.Server.Docs
             { "Analysis/Comparisons", "Differences between two runs." },
             { "Analysis/Trends", "Numbers over all runs." },
             { "Imports and exports", "Move reports in and out. The work is done by jobs in the background." },
-            { "Runners", "Runners are computers that run agents and packs for the server. The folder enrolls an example runner that never connects, reads it and revokes it." },
+            { "Runners", "Runners are computers that run agents and packs for the server. The folder enrolls an example runner that never connects, reads it, revokes it and deletes it." },
             { "Request history", "Requests that this server received. The setting `requestHistory.enabled` turns it on." },
             { "MCP", "The same server through the Model Context Protocol, as an AI client uses it. Run `Open a session` first. Every other request is one JSON-RPC message to `POST /mcp`. See `MCP_API.md`." },
             { "MCP/Session", "Open a session and see what it offers." },
@@ -279,7 +279,9 @@ namespace Test.Shared.Server.Docs
             f = "Runs/Copy, replay and delete";
             yield return Step(f, "Run it again", "POST", "/api/v1/runs/{{runId}}/clone").Expect(201, 409).Send("{ \"name\": \"Copy of the first run\" }").Save("copyRunId", "id").Say("Sends requests to the model again. An imported run answers 409 `invalidState`.");
             yield return Step(f, "Wait for the copy", "GET", "/api/v1/runs/{{copyRunId}}").Until(_Ended).Need("copyRunId");
-            yield return Step(f, "Judge the stored conversations again", "POST", "/api/v1/runs/{{runId}}/replay").Expect(201, 409).Send("{ \"judgeId\": \"{{judgeId}}\", \"name\": \"Judged again\" }").Save("replayRunId", "id").Say("Sends requests to the judge, not to the model that was evaluated.");
+            yield return Step(f, "Start a run with a judge", "POST", "/api/v1/runs").Expect(201, 409).Send("{ \"subjectId\": \"{{subjectId}}\", \"judgeId\": \"{{judgeId}}\", \"name\": \"Judged run\", \"selection\": [\"writing.clarity\"], \"settings\": { \"seed\": 1234, \"trials\": 1, \"variants\": 1, \"limits\": { \"maxTokens\": {{maxTokens}} } } }").Save("judgedRunId", "id").Say("Its cases can only be graded by a judge. Without `judgeId` they would not be sent.");
+            yield return Step(f, "Wait for the judged run", "GET", "/api/v1/runs/{{judgedRunId}}").Until(_Ended).Need("judgedRunId").Say("`replayBlockedBy` is null when another judge can grade the stored conversations.");
+            yield return Step(f, "Judge the stored conversations again", "POST", "/api/v1/runs/{{judgedRunId}}/replay").Need("judgedRunId").Expect(201, 409).Send("{ \"judgeId\": \"{{judgeId}}\", \"name\": \"Judged again\" }").Save("replayRunId", "id").Say("Sends requests to the judge, not to the model that was evaluated. The answer is 409 `invalidState` when there is nothing to judge, and `reason` says why.");
             yield return Step(f, "Wait for the replay", "GET", "/api/v1/runs/{{replayRunId}}").Until(_Ended).Need("replayRunId");
             yield return Step(f, "Delete the copy", "DELETE", "/api/v1/runs/{{copyRunId}}").Need("copyRunId").Say("Deletes the results and captured content. Active runs answer 409 `invalidState`.");
         }
@@ -388,7 +390,8 @@ namespace Test.Shared.Server.Docs
             foreach (ApiStep s in Pages(f, "List runners", "/api/v1/runners", "only connected ones", "state=online", "\"state\": \"online\"")) yield return s;
             yield return Step(f, "Read a runner", "GET", "/api/v1/runners/{{runnerId}}").Need("runnerId");
             foreach (ApiStep s in Pages(f, "List the events of a runner", "/api/v1/runners/{{runnerId}}/events", "of one kind", "eventType=connected", "\"eventType\": \"connected\"")) yield return s.Need("runnerId");
-            yield return Step(f, "Revoke a runner", "POST", "/api/v1/runners/{{runnerId}}/revoke").Need("runnerId").Expect(200, 409).Say("The runner has to be enrolled again afterwards.");
+            yield return Step(f, "Revoke a runner", "POST", "/api/v1/runners/{{runnerId}}/revoke").Need("runnerId").Expect(200, 409).Say("The runner has to be enrolled again afterwards. Its active runs fail and keep the trials that arrived.");
+            yield return Step(f, "Delete a revoked runner", "DELETE", "/api/v1/runners/{{runnerId}}").Need("runnerId").Expect(204, 409).Say("Its runs stay. A runner that was not revoked answers 409 `invalidState`.");
 
             f = "Request history";
             foreach (ApiStep s in Pages(f, "List requests to the server", "/api/v1/request-history", "only errors", "minStatusCode=400", "\"method\": \"POST\"", "historyId")) yield return s;

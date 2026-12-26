@@ -390,7 +390,8 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/runner-enrollments` | tenantAdministrator | query `RunnerEnrollmentFilter` | 200 `EnumerationResult<RunnerEnrollment>` |  | List enrollments, without their tokens. |
 | POST | `/api/v1/runner-enrollments` | tenantAdministrator | `RunnerEnrollmentRequest` | 201 `RunnerEnrollmentResponse` | `validationFailed`, `conflict` | Create a one-time enrollment token. |
 | POST | `/api/v1/runner-enrollments/redeem` | anonymous | `RunnerRedeemRequest` | 201 `RunnerRedeemResponse` | `validationFailed`, `tokenInvalid`, `versionMismatch`, `conflict`, `tooManyAttempts` | Exchange a one-time token for the credential of a new runner. `waffle runner enroll` does this. |
-| POST | `/api/v1/runners/{id}/revoke` | tenantAdministrator |  | 200 `Runner` | `notFound`, `invalidState` | Revoke the credential of a runner. |
+| POST | `/api/v1/runners/{id}/revoke` | tenantAdministrator |  | 200 `Runner` | `notFound`, `invalidState` | Revoke the credential of a runner. Its active runs fail and keep the trials that arrived. |
+| DELETE | `/api/v1/runners/{id}` | tenantAdministrator |  | 204 | `notFound`, `invalidState` | Delete a revoked runner with its events. Its runs stay. |
 
 ### History
 
@@ -422,10 +423,11 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 
 | Name | List | Values |
 |---|---|---|
-| `auditEventType` | closed | `loginSucceeded`, `loginFailed`, `loginLimited`, `loggedOut`, `passwordChanged`, `accessDenied`, `contentRead`, `settingsChanged`, `restartRequested`, `tenantCreated`, `tenantUpdated`, `tenantDeleted`, `userCreated`, `userUpdated`, `userDeleted`, `credentialCreated`, `credentialUpdated`, `credentialDeleted`, `secretCreated`, `secretUpdated`, `secretDeleted`, `subjectCreated`, `subjectUpdated`, `subjectDeleted`, `subjectTested`, `judgeCreated`, `judgeUpdated`, `judgeDeleted`, `profileCreated`, `profileUpdated`, `profileDeleted`, `suiteCreated`, `suiteUpdated`, `suiteDeleted`, `packCreated`, `packUpdated`, `packDeleted`, `baselineCreated`, `baselineUpdated`, `baselineDeleted`, `comparisonCreated`, `comparisonUpdated`, `comparisonDeleted`, `runCreated`, `runUpdated`, `runDeleted`, `runPinned`, `runUnpinned`, `runPaused`, `runResumed`, `runCancelled`, `importStarted`, `exportStarted`, `exportDownloaded`, `runnerEnrollmentCreated`, `runnerEnrolled`, `runnerEnrollFailed`, `runnerEnrollLimited`, `runnerRevoked` |
+| `auditEventType` | closed | `loginSucceeded`, `loginFailed`, `loginLimited`, `loggedOut`, `passwordChanged`, `accessDenied`, `contentRead`, `settingsChanged`, `restartRequested`, `tenantCreated`, `tenantUpdated`, `tenantDeleted`, `userCreated`, `userUpdated`, `userDeleted`, `credentialCreated`, `credentialUpdated`, `credentialDeleted`, `secretCreated`, `secretUpdated`, `secretDeleted`, `subjectCreated`, `subjectUpdated`, `subjectDeleted`, `subjectTested`, `judgeCreated`, `judgeUpdated`, `judgeDeleted`, `profileCreated`, `profileUpdated`, `profileDeleted`, `suiteCreated`, `suiteUpdated`, `suiteDeleted`, `packCreated`, `packUpdated`, `packDeleted`, `baselineCreated`, `baselineUpdated`, `baselineDeleted`, `comparisonCreated`, `comparisonUpdated`, `comparisonDeleted`, `runCreated`, `runUpdated`, `runDeleted`, `runPinned`, `runUnpinned`, `runPaused`, `runResumed`, `runCancelled`, `importStarted`, `exportStarted`, `exportDownloaded`, `runnerEnrollmentCreated`, `runnerEnrolled`, `runnerEnrollFailed`, `runnerEnrollLimited`, `runnerRevoked`, `runnerDeleted` |
 | `auditResourceType` | closed | `session`, `settings`, `tenant`, `user`, `credential`, `secret`, `subject`, `judge`, `profile`, `suite`, `pack`, `baseline`, `comparison`, `run`, `report`, `payload`, `job`, `runner`, `runnerEnrollment` |
 | `errorClass` | closed | `unknown`, `timeout`, `firstOutputTimeout`, `idleTimeout`, `connection`, `httpStatus`, `malformedResponse`, `streamError`, `streamIncomplete`, `toolsUnsupported` |
 | `missingReason` | closed | `notRecorded`, `notApplicable`, `noResponse`, `notInResponse`, `endpointDidNotStream`, `notReportedByProvider`, `notReportedByHarness`, `notReportedByTransport`, `notMeasuredBySubject`, `connectionReused`, `noPrice`, `notAvailableOnPlatform`, `captureDisabled`, `captureLevel`, `notRetained`, `onRequest`, `dropped`, `redacted` |
+| `replayProblem` | closed | `noReport`, `noConversations`, `conversationsIncomplete`, `nothingJudged` |
 | `stopReason` | closed | `trialTimeoutSeconds`, `maxToolIterations`, `runStopped`, `toolsUnsupported` |
 | `refusedBy` | closed | `maxTokens`, `maxCostUsd`, `maxRequests`, `tokenBudget`, `limiter` |
 | `finishReason` | open | `stop`, `length`, `tool_calls`, `content_filter`, `function_call`, `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`, `OTHER` |
@@ -438,7 +440,8 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `healthResult` | closed | `ok`, `databaseUnavailable`, `shuttingDown` |
 
 - `errorClass` is a field of `Trial`, `ModelRequest`, `RequestAttempt` and `ErrorGroup`, and a parameter of the events `requestRetried` and `trialFailed`.
-- `missingReason` lists the values in the map `missing` of `PerformanceSample`, `ModelRequest` and `RequestAttempt`. The names in that map are fields of the record.
+- `missingReason` lists the values in the map `missing` of `Trial`, `PerformanceSample`, `ModelRequest` and `RequestAttempt`. The names in that map are fields of the record.
+- `replayProblem` lists the values of `replayBlockedBy` of a run. When `POST /api/v1/runs/{id}/replay` is refused for one of them, the `invalidState` error has it as `reason`. `nothingJudged`: no stored reply has a check for a judge, because a run without a judge does not send the cases that only a judge can grade.
 - `settingOrigin`: `default` is Waffle's own value, `request` a setting sent with the run, `drawn` a seed the server drew, `server` a value the server's settings changed, and `report` a value of an imported report. The rest are scopes of a run profile. `originName` has the name that belongs to `dimension`, `subDimension`, `template`, `probe`, `pack` and `task`.
 - `reportMessage` codes come from the report. `docs/REPORT_FORMAT.md` lists their parameters. They appear in `Run.messages`, `RunPlanResponse.messages` and in run events of the kinds `limit` and `warning`.
 - `planMessage` codes are warnings of the server about a plan or a new run. `packTasksLeftOut` has the parameter `tasks`. The others have none.
@@ -797,7 +800,7 @@ One evaluation, started here or imported.
 | `overallHigh` | number | yes | Upper bound of the interval. |
 | `dimensionCount` | integer | no | Dimensions. |
 | `caseCount` | integer | no | Cases. |
-| `trialCount` | integer | no | Trials planned or stored. |
+| `trialCount` | integer | no | Trials of the run. Before it ends, those that are planned. Cases that do not apply have none. |
 | `completedTrials` | integer | no | Trials finished. This and the other counters are live while the run is in progress, also after it was continued. For a run on a runner they are as old as its last heartbeat. |
 | `errorCount` | integer | no | Trials that ended in an error. |
 | `notApplicableCount` | integer | no | Cases that did not apply. |
@@ -807,9 +810,15 @@ One evaluation, started here or imported.
 | `outputTokens` | integer | no | Output tokens. |
 | `requests` | integer | no | Requests. |
 | `retries` | integer | no | Retries. |
-| `judgeRequests` | integer | no | Judge requests. |
+| `judgeRequests` | integer | no | Judge requests. When stored conversations were judged again, those of the new judge. |
 | `tokensEstimated` | boolean | no | Whether some token counts are estimates. |
-| `estimatedCostUsd` | number | yes | Estimated cost in US dollars. |
+| `estimatedCostUsd` | number | yes | Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge, because nothing was sent to the model. |
+| `measurementRequests` | integer | no | Requests of the performance step. They are not among `requests`. |
+| `measurementInputTokens` | integer | no | Input tokens of the performance step. They are not among `inputTokens`. |
+| `measurementOutputTokens` | integer | no | Output tokens of the performance step. They are not among `outputTokens`. |
+| `measurementCostUsd` | number | yes | Estimated cost of the performance step in US dollars, or null when it is not known. It is not part of `estimatedCostUsd`. |
+| `judgeInputTokens` | integer | yes | Input tokens of the judge when stored conversations were judged again, or null in other runs. |
+| `judgeOutputTokens` | integer | yes | Output tokens of the judge when stored conversations were judged again, or null in other runs. |
 | `maxTokens` | integer | yes | Token limit for the run. |
 | `maxCostUsd` | number | yes | Cost limit for the run in US dollars. |
 | `maxRequests` | integer | yes | Request limit for the run. |
@@ -837,6 +846,7 @@ One evaluation, started here or imported.
 | `lastSequence` | integer | no | Last telemetry batch stored in this epoch. |
 | `pinned` | boolean | no | Whether its content is kept past retention. |
 | `contentExpiredUtc` | time | yes | When its captured content was deleted by retention. |
+| `replayBlockedBy` | string | yes | Why another judge cannot grade its stored conversations, a value of `replayProblem`, or null when one can. |
 | `queuedUtc` | time | yes | When it was queued. |
 | `startedUtc` | time | yes | When it started. |
 | `completedUtc` | time | yes | When it ended. |
@@ -995,7 +1005,7 @@ One generated case and its result.
 | `variant` | integer | no | Variant number. |
 | `paraphraseIndex` | integer | no | Paraphrase used. |
 | `parameters` | map of string | no | Generated parameters. |
-| `status` | string | no | Status from the report. |
+| `status` | string | no | `graded`, `error` when every trial ended in an error, `notApplicable` or `notRun`. |
 | `reason` | string | yes | Why it was not graded. |
 | `score` | number | yes | Score, 0 to 1. |
 | `passAll` | boolean | no | Whether every trial passed. |
@@ -2117,16 +2127,22 @@ Usage of a run.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
-| `inputTokens` | integer | no | Input tokens. |
-| `outputTokens` | integer | no | Output tokens. |
-| `requests` | integer | no | Requests. |
+| `inputTokens` | integer | no | Input tokens, without those of the performance step. |
+| `outputTokens` | integer | no | Output tokens, without those of the performance step. |
+| `requests` | integer | no | Requests, without those of the performance step. |
 | `retries` | integer | no | Retries. |
 | `judgeRequests` | integer | no | Judge requests. |
 | `tokensEstimated` | boolean | no | Whether some counts are estimates. |
-| `estimatedCostUsd` | number | yes | Estimated cost in US dollars. |
+| `estimatedCostUsd` | number | yes | Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge. |
+| `measurementRequests` | integer | no | Requests of the performance step. |
+| `measurementInputTokens` | integer | no | Input tokens of the performance step. |
+| `measurementOutputTokens` | integer | no | Output tokens of the performance step. |
+| `measurementCostUsd` | number | yes | Estimated cost of the performance step in US dollars, or null when it is not known. |
+| `judgeInputTokens` | integer | yes | Input tokens of the judge when stored conversations were judged again, or null in other runs. |
+| `judgeOutputTokens` | integer | yes | Output tokens of the judge when stored conversations were judged again, or null in other runs. |
 | `byDimension` | `UsageGroup[]` | no | Usage of trials by dimension, at most 100. |
 | `byTemplate` | `UsageGroup[]` | no | Usage of trials by template, the 100 largest. |
-| `byPurpose` | `UsageGroup[]` | no | Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge. |
+| `byPurpose` | `UsageGroup[]` | no | Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge. When stored conversations were judged again, only the judge, and `byDimension` and `byTemplate` are empty: `parentRunId` names the run with the usage of the model. |
 
 ### UsageGroup
 
@@ -2136,13 +2152,17 @@ Usage of one group.
 |---|---|---|---|
 | `key` | string | no | Dimension, template, purpose, model or day. |
 | `runs` | integer | no | Runs. |
-| `trials` | integer | no | Trials. |
-| `requests` | integer | no | Requests. |
-| `inputTokens` | integer | no | Input tokens. |
-| `outputTokens` | integer | no | Output tokens. |
-| `costUsd` | number | yes | Estimated cost in US dollars of the runs with prices. Null when none has a known cost. |
-| `pricedRuns` | integer | no | Runs with a known cost, which `costUsd` adds up. Always 0 by dimension and template. |
-| `unpricedRuns` | integer | no | Runs that used tokens but have no cost, because their subject has no prices. `costUsd` leaves them out. Always 0 by dimension and template. |
+| `trials` | integer | no | Trials. Those of a run that was judged again count once. |
+| `requests` | integer | no | Requests, also those of performance steps. |
+| `inputTokens` | integer | no | Input tokens, also those of performance steps. |
+| `outputTokens` | integer | no | Output tokens, also those of performance steps. |
+| `costUsd` | number | yes | Estimated cost in US dollars, also that of performance steps and of judging stored conversations again. Null when no cost is known. |
+| `measurementRequests` | integer | no | Those of the requests that belong to a performance step. |
+| `measurementInputTokens` | integer | no | Those of the input tokens that belong to a performance step. |
+| `measurementOutputTokens` | integer | no | Those of the output tokens that belong to a performance step. |
+| `measurementCostUsd` | number | yes | The part of the cost that belongs to a performance step, or null when it is not known. |
+| `pricedRuns` | integer | no | Runs whose whole cost is known, which `costUsd` adds up. Always 0 by dimension and template. |
+| `unpricedRuns` | integer | no | Runs that used tokens without a known cost, because their subject has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template. |
 
 ### TimelineItem
 

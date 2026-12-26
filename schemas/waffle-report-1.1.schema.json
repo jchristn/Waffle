@@ -177,6 +177,14 @@
           "description": "Whether some of those token counts were estimated.",
           "type": "boolean"
         },
+        "estimatedCostUsd": {
+          "description": "Cost of the judge in US dollars, or null when it is not known.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
         "casesWithoutReply": {
           "description": "Judged cases that stay without a grade, because the run had no judge and so never sent them.",
           "type": "integer",
