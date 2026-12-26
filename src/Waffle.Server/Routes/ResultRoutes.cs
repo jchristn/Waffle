@@ -5,6 +5,7 @@ namespace Waffle.Server.Routes
     using System.Globalization;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
@@ -81,6 +82,12 @@ namespace Waffle.Server.Routes
             map.BindList<ComparisonFilter, Comparison>("/api/v1/comparisons", (c, f) => analysis.ListComparisonsAsync(c.Caller, f, c.Token));
             map.Bind("POST /api/v1/comparisons", c => analysis.CreateComparisonAsync(c.Caller, c.Read<ComparisonRequest>(), c.Token));
             map.Bind("GET /api/v1/comparisons/{id}", c => analysis.ReadComparisonAsync(c.Caller, c.Id, c.Token));
+            map.Bind("GET /api/v1/comparisons/{id}/content", async c =>
+            {
+                ExportFormatEnum format = Format(c);
+                ComparisonFile file = new ComparisonFile(await analysis.ReadComparisonAsync(c.Caller, c.Id, c.Token).ConfigureAwait(false), format);
+                return ApiContent.From(file.Content, file.ContentType).AsAttachment(file.FileName);
+            });
             map.Bind("PUT /api/v1/comparisons/{id}", c => analysis.UpdateComparisonAsync(c.Caller, c.Id, c.Read<ComparisonRequest>(), c.Token));
             map.BindEmpty("DELETE /api/v1/comparisons/{id}", c => analysis.DeleteComparisonAsync(c.Caller, c.Id, c.Token));
             map.BindList<AnalyticsFilter, ScorePoint>("/api/v1/analytics/scores", (c, f) => analysis.ScoresAsync(c.Caller, f, c.Token));
@@ -104,6 +111,13 @@ namespace Waffle.Server.Routes
         private static void Child<TFilter, TItem>(HandlerMap map, ResultService results, string name, IEntityMethods<TItem> table) where TFilter : EnumerationQuery, new() where TItem : class, IEntity, new()
         {
             map.BindList<TFilter, TItem>("/api/v1/runs/{id}/" + name, (c, f) => results.ListAsync(c.Caller, table, c.Id, f, c.Token));
+        }
+
+        private static ExportFormatEnum Format(ApiCall call)
+        {
+            if (!call.Query.TryGetValue("format", out string? text) || text.Length < 1) return ExportFormatEnum.Json;
+            foreach (ExportFormatEnum format in Enum.GetValues<ExportFormatEnum>()) if (ServerJson.EnumText(format) == text) return format;
+            throw ServerException.Invalid("format", "invalid", "`format` must be json or markdown.");
         }
 
         private static long Number(ApiCall call, string name, long standard, long min, long max)

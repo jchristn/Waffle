@@ -21,7 +21,7 @@ export type RunState = 'queued' | 'waitingForRunner' | 'running' | 'pausing' | '
 export type RunSource = 'server' | 'import' | 'replay';
 export type JobState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type ExportFormat = 'json' | 'markdown';
-export type EnumerationOrder = 'createdAscending' | 'createdDescending' | 'nameAscending' | 'nameDescending' | 'positionAscending' | 'positionDescending' | 'scoreAscending' | 'scoreDescending' | 'durationAscending' | 'durationDescending' | 'tokensAscending' | 'tokensDescending' | 'costAscending' | 'costDescending' | 'startedAscending' | 'startedDescending';
+export type EnumerationOrder = 'createdAscending' | 'createdDescending' | 'nameAscending' | 'nameDescending' | 'positionAscending' | 'positionDescending' | 'scoreAscending' | 'scoreDescending' | 'durationAscending' | 'durationDescending' | 'tokensAscending' | 'tokensDescending' | 'costAscending' | 'costDescending' | 'startedAscending' | 'startedDescending' | 'activeAscending' | 'activeDescending';
 
 /** An isolated customer or team. Every other record belongs to one. */
 export interface Tenant {
@@ -1635,7 +1635,7 @@ export interface Comparison {
   result: string;
   /** Warnings, such as settings that differ. */
   warnings: string[];
-  /** Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`. */
+  /** Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`. Its `changedCases` list the cases whose score differs, with `caseId`, `dimension`, `subDimension`, `kind`, `baseline` and `candidate`. A row of `dimensions` or `subDimensions` with `uncertain` or `tooFewCases` shows neither a change nor that nothing changed; `neededChanges` is the fewest cases that must change in one direction, or 0. */
   report: unknown;
   /** Last change. */
   updatedUtc: string;
@@ -2537,6 +2537,10 @@ export interface ScorePoint {
   high: number | null;
   /** Graded cases. */
   cases: number;
+  /** What the run was asked to measure, such as `quick`. Empty when it is unknown. */
+  selection: string[];
+  /** Hash of the sub-dimensions behind the score. Only scores with the same value cover the same behaviors. */
+  selectionHash: string;
   /** Start of the run. */
   atUtc: string;
 }

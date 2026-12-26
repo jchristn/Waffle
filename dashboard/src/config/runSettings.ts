@@ -8,6 +8,8 @@ export interface RunSettingInfo {
   max?: number;
   initial?: string;
   unit?: string;
+  /** A ratio that people read and write in percent. The server and stored profiles keep the ratio. */
+  percent?: boolean;
   affectsResults?: boolean;
   steps: readonly StepName[];
   scopes: readonly ScopeName[];
@@ -42,7 +44,7 @@ export const RUN_SETTINGS: readonly RunSettingInfo[] = [
   { name: 'maxContextTokens', group: 'context', type: 'integer', min: 1024, max: 2000000, initial: '32768', unit: 'tokens', affectsResults: true, steps: ['behavior', 'performance'], scopes: ['run', 'step', 'dimension', 'subDimension', 'template', 'probe'] },
   { name: 'maxRetries', group: 'reliability', type: 'integer', min: 0, max: 20, initial: '4', unit: 'retries', steps: ['behavior', 'judging', 'performance', 'packs'], scopes: ['run', 'step', 'dimension', 'subDimension', 'template', 'probe', 'pack', 'task'] },
   { name: 'retryBaseDelayMs', group: 'reliability', type: 'integer', min: 0, max: 60000, initial: '1000', unit: 'ms', steps: ['behavior', 'judging', 'performance', 'packs'], scopes: ['run', 'step', 'dimension', 'subDimension', 'template', 'probe', 'pack', 'task'] },
-  { name: 'maxErrorRate', group: 'reliability', type: 'number', min: 0, max: 1, initial: '0.05', steps: ['behavior'], scopes: ['run', 'step'] },
+  { name: 'maxErrorRate', group: 'reliability', type: 'number', min: 0, max: 1, initial: '0.05', percent: true, steps: ['behavior'], scopes: ['run', 'step'] },
   { name: 'stopAfterIdenticalErrors', group: 'reliability', type: 'integer', min: 0, max: 1000, initial: '5', unit: 'errors', steps: ['behavior'], scopes: ['run', 'step'] },
   { name: 'concurrency', group: 'throughput', type: 'integer', min: 1, max: 64, initial: '4', unit: 'trials', steps: ['behavior', 'performance', 'packs'], scopes: ['run', 'step', 'dimension', 'subDimension', 'template', 'probe', 'pack', 'task'] },
   { name: 'requestsPerMinute', group: 'throughput', type: 'integer', min: 1, max: 100000, unit: 'requests', steps: ['behavior', 'judging', 'performance', 'packs'], scopes: ['run', 'step', 'dimension', 'subDimension', 'template', 'probe', 'pack', 'task'] },

@@ -50,6 +50,21 @@ A runner that was revoked can be deleted. The question before revoking names the
 A run on a [runner](RUNNER.md) fills these tabs while it is running, like a run on the server. Its scores and the results of
 its tasks come when it ends.
 
+The list of runs starts with those that have not ended, so a run that waits for a runner stands on the first page. Several runs
+can be chosen and compared, exported or deleted. The question before a deletion names the runs and how many there are. Pinned
+runs, runs that have not ended and runs that a baseline uses stay, and a message says which and why.
+
+An export asks for the format. Markdown is a report that anybody can read, JSON holds every value and can be imported. The
+dashboard waits for the file and offers it in a message on the page where you are. It stays available under Jobs.
+
+A comparison at `/compare/<id>` marks a difference that is larger than the tolerance but could be chance as "Not certain".
+[Scoring](SCORING.md) explains the rule. The number of changed cases leads to a list of them, and each case to
+`/compare/<id>/case?key=<case>` with the replies of both runs side by side. "Export comparison" saves it as Markdown or JSON,
+for viewers too, because it holds scores and no conversations.
+
+`/analytics/quality` draws only runs that measured the same behaviors in one chart. When there are others, "Selection" switches
+to them. With more than eight models, those with the most scores are drawn.
+
 Three roles exist. A viewer reads. A tenant administrator also starts runs and changes records of the tenant. A system
 administrator also manages tenants, server settings and restarts. Pages and buttons that a role cannot use are left out, and
 the server checks the same rules again.
@@ -57,6 +72,12 @@ the server checks the same rules again.
 Things that hold on every page:
 
 - Filters, order and page number are in the address, so a link shows the same rows. Values in a link are checked like typed ones.
+- Scores, rates and tolerances are typed in percent, with the decimal mark of the language or a dot. Links, REST, MCP and stored
+  profiles keep the ratio, so 72.5% is `minOverallScore=0.725` in a link.
+- Green marks what passed or works. A trial is "Passed" when every required check passed and "Failed" otherwise. How sure a score
+  is, such as "High confidence", is never green.
+- Up to a width of 600 pixels, rows are cards with the name of each value, so no number stands behind the edge. In wider
+  tables, a number that would stand partly under the fixed menu column is hidden until the table is scrolled.
 - Chosen columns, page size, colors and language are kept in the browser. So is the tenant that a system administrator
   chose, for each person, until that tenant is gone. On a phone the tenant is in a line below the top bar.
 - With "All tenants", lists have a column for the tenant, and every form that creates something asks for one.
@@ -115,7 +136,7 @@ Production code never imports it. `npm run build` ends with `scripts/check-dist.
 npm run check                     # types, lint, texts and unit tests
 npm run build                     # needed before the browser tests
 npx playwright install chromium   # once
-npm run test:e2e                  # browser tests against the mock API, on ports 18841 and 18842
+npm run test:e2e                  # browser tests against the mock API, on ports 18841 and 18842. WAFFLE_E2E_PORT=<port> takes another pair
 npm run test:real                 # browser tests against the real server, after `dotnet build src/Waffle.sln`
 ```
 

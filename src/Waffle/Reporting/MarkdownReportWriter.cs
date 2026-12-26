@@ -57,7 +57,7 @@ namespace Waffle.Reporting
             Row(sb, "Suites", String.Join(", ", report.Suites.Select(s => s.Id + " v" + s.Version + " (" + Short(s.Sha256, 8) + ")")));
             Row(sb, "Configuration hash", report.ConfigurationHash);
             Row(sb, "Machine", (report.Provenance.Machine.Length > 0 ? report.Provenance.Machine + ", " : "") + report.Provenance.Os + ", " + report.Provenance.Cpu + ", " + report.Provenance.Runtime);
-            if (report.Provenance.CommandLine != null) Row(sb, "Command line", "`" + report.Provenance.CommandLine.Replace("`", "'") + "`");
+            if (report.Provenance.CommandLine != null) sb.Append("| Command line | `").Append(Plain(report.Provenance.CommandLine).Replace("`", "'").Replace("|", "\\|")).Append("` |\n");
             sb.Append('\n');
             foreach (string note in report.Subject.Notes) sb.Append("> ").Append(Text(note)).Append('\n');
             if (report.Subject.Notes.Count > 0) sb.Append('\n');
@@ -231,7 +231,16 @@ namespace Waffle.Reporting
             return Text(value).Replace("|", "\\|");
         }
 
+        /// <summary>
+        /// Text of a model, an endpoint or a person on one line. HTML, links and images in it stay text, so a report that somebody
+        /// opens in a viewer loads nothing and leads nowhere.
+        /// </summary>
         internal static string Text(string value)
+        {
+            return Plain(value).Replace("<", "&lt;", StringComparison.Ordinal).Replace("](", "]&#40;", StringComparison.Ordinal).Replace("]:", "]&#58;", StringComparison.Ordinal).Replace("][", "]&#91;", StringComparison.Ordinal);
+        }
+
+        private static string Plain(string value)
         {
             return (value ?? "").Replace("\u2014", "-").Replace("\r", " ").Replace("\n", " ");
         }

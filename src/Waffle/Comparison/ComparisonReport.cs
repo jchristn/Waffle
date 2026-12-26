@@ -17,6 +17,8 @@ namespace Waffle.Comparison
         private List<DimensionComparison> _Dimensions = new List<DimensionComparison>();
         private List<DimensionComparison> _SubDimensions = new List<DimensionComparison>();
         private List<string> _UnmatchedCases = new List<string>();
+        private List<ChangedCase> _ChangedCases = new List<ChangedCase>();
+        private int _NeededChanges = 0;
         private List<string> _Warnings = new List<string>();
         private List<ReportMessage> _Messages = new List<ReportMessage>();
         private List<SettingDifference> _SettingDifferences = new List<SettingDifference>();
@@ -101,6 +103,27 @@ namespace Waffle.Comparison
         {
             get { return _UnmatchedCases; }
             set { _UnmatchedCases = value ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// Matched cases whose scores differ, by dimension and case id.
+        /// Null becomes empty.
+        /// </summary>
+        public List<ChangedCase> ChangedCases
+        {
+            get { return _ChangedCases; }
+            set { _ChangedCases = value ?? new List<ChangedCase>(); }
+        }
+
+        /// <summary>
+        /// Fewest cases that have to change, all in one direction, before the sign test can call a change significant: 6 with the
+        /// default Alpha. More are needed when some change in the other direction. Default 0, which means unknown or that no
+        /// number is enough. Minimum 0: a smaller value becomes 0.
+        /// </summary>
+        public int NeededChanges
+        {
+            get { return _NeededChanges; }
+            set { _NeededChanges = Guard.AtLeastZero(value); }
         }
 
         /// <summary>

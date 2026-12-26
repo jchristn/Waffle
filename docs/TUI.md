@@ -194,7 +194,7 @@ the dimension's detail.
 Compare asks for a baseline, then a candidate. After you pick the baseline, the candidate list moves to a report with
 the same settings and dims the ones that differ. Keys: `/` filters, `x` swaps the two, `c` compares, and Esc undoes the
 last pick. The comparison shows, per dimension and sub-dimension, the two scores, the delta, its interval,
-significance and regression markers, plus warnings and unmatched cases.
+significance (`yes`, `no`, `not certain` or `too few cases`) and regression markers, plus warnings and unmatched cases.
 
 Trends picks one model and charts its overall score across its reports, plus one dimension that `d` and `D` cycle
 through, with a table of those reports and the change from each to the next. Enter opens a report.

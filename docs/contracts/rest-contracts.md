@@ -298,7 +298,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | POST | `/api/v1/runs` | tenantAdministrator | `RunRequest` | 201 `Run` | `validationFailed`, `notFound`, `profileInvalid`, `selectionInvalid`, `idempotencyMismatch`, `noExecutor` | Create a run and queue it. Answers 200 with the first run when an idempotency key repeats. |
 | GET | `/api/v1/runs/{id}` | viewer |  | 200 `Run` | `notFound` | Read a run. |
 | PATCH | `/api/v1/runs/{id}` | tenantAdministrator | `RunUpdateRequest` | 200 `Run` | `notFound`, `validationFailed` | Change the name or labels. |
-| DELETE | `/api/v1/runs/{id}` | tenantAdministrator |  | 204 | `notFound`, `invalidState`, `pinned` | Delete a run with its results and content. The run must have ended. |
+| DELETE | `/api/v1/runs/{id}` | tenantAdministrator |  | 204 | `notFound`, `invalidState`, `pinned`, `inUse` | Delete a run with its results, content and comparisons. The run must have ended, must not be pinned and must not be the run of a baseline. |
 | POST | `/api/v1/runs/{id}/pause` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState` | Finish active trials and start no new ones. |
 | POST | `/api/v1/runs/{id}/resume` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState`, `noExecutor` | Continue a paused, failed, incomplete or cancelled run from its journal. |
 | POST | `/api/v1/runs/{id}/cancel` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState` | Stop a run. |
@@ -362,6 +362,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/comparisons` | viewer | query `ComparisonFilter` | 200 `EnumerationResult<Comparison>` |  | List comparisons. |
 | POST | `/api/v1/comparisons` | tenantAdministrator | `ComparisonRequest` | 201 `Comparison` | `validationFailed`, `conflict`, `comparisonInvalid` | Create a comparison. |
 | GET | `/api/v1/comparisons/{id}` | viewer |  | 200 `Comparison` | `notFound` | Read a comparison. |
+| GET | `/api/v1/comparisons/{id}/content` | viewer |  | 200 `application/octet-stream` | `notFound`, `invalidState`, `validationFailed` | Download a comparison as a file. Query: `format`, `json` (default) or `markdown`. |
 | PUT | `/api/v1/comparisons/{id}` | tenantAdministrator | `ComparisonRequest` | 200 `Comparison` | `validationFailed`, `notFound`, `conflict` | Change a comparison. Absent and null fields keep their value; an empty string clears optional text. |
 | DELETE | `/api/v1/comparisons/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a comparison. |
 | GET | `/api/v1/analytics/scores` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<ScorePoint>` |  | Scores of runs over time, newest first. |
@@ -416,7 +417,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | `RunSource` | `server`, `import`, `replay` |
 | `JobState` | `queued`, `running`, `completed`, `failed`, `cancelled` |
 | `ExportFormat` | `json`, `markdown` |
-| `EnumerationOrder` | `createdAscending`, `createdDescending`, `nameAscending`, `nameDescending`, `positionAscending`, `positionDescending`, `scoreAscending`, `scoreDescending`, `durationAscending`, `durationDescending`, `tokensAscending`, `tokensDescending`, `costAscending`, `costDescending`, `startedAscending`, `startedDescending` |
+| `EnumerationOrder` | `createdAscending`, `createdDescending`, `nameAscending`, `nameDescending`, `positionAscending`, `positionDescending`, `scoreAscending`, `scoreDescending`, `durationAscending`, `durationDescending`, `tokensAscending`, `tokensDescending`, `costAscending`, `costDescending`, `startedAscending`, `startedDescending`, `activeAscending`, `activeDescending` |
 
 ## Code lists
 
@@ -863,7 +864,7 @@ One evaluation, started here or imported.
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
-`RunFilter`: `state`, `source`, `runnerId`, `subjectId`, `parentRunId`, `provider`, `model`, `configurationHash`, `reportRunId`, `minOverallScore`, `maxOverallScore`, `complete`, `pinned`, `labelName`, `labelValue`. Sorts by `created`, `name`, `score`, `duration`, `tokens`, `cost`, `started`; default `createdDescending`. `search` covers `name`, `model`, `subjectName`.
+`RunFilter`: `state`, `source`, `runnerId`, `subjectId`, `parentRunId`, `provider`, `model`, `configurationHash`, `reportRunId`, `minOverallScore`, `maxOverallScore`, `complete`, `pinned`, `labelName`, `labelValue`. Sorts by `created`, `name`, `score`, `duration`, `tokens`, `cost`, `started`, `active`; default `createdDescending`. `search` covers `name`, `model`, `subjectName`. `activeDescending` puts the runs that have not ended first, with the newest first in both groups.
 
 `tokens` sorts by `totalTokens` and `cost` by `totalCostUsd`. A run whose cost is not known comes before all others in ascending order.
 
@@ -1530,7 +1531,7 @@ A stored comparison of two runs.
 | `regression` | boolean | no | Whether a dimension regressed. |
 | `result` | string | no | Result from the report. |
 | `warnings` | string[] | no | Warnings, such as settings that differ. |
-| `report` | JSON | yes | Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`. |
+| `report` | JSON | yes | Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`. Its `changedCases` list the cases whose score differs, with `caseId`, `dimension`, `subDimension`, `kind`, `baseline` and `candidate`. A row of `dimensions` or `subDimensions` with `uncertain` or `tooFewCases` shows neither a change nor that nothing changed; `neededChanges` is the fewest cases that must change in one direction, or 0. |
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
@@ -2246,6 +2247,8 @@ Score of a dimension in one run.
 | `low` | number | yes | Lower bound. |
 | `high` | number | yes | Upper bound. |
 | `cases` | integer | no | Graded cases. |
+| `selection` | string[] | no | What the run was asked to measure, such as `quick`. Empty when it is unknown. |
+| `selectionHash` | string | no | Hash of the sub-dimensions behind the score. Only scores with the same value cover the same behaviors. |
 | `atUtc` | time | no | Start of the run. |
 
 ### LatencyGroup

@@ -159,6 +159,13 @@ stratified bootstrap interval of the delta (candidate minus baseline), seeded wi
   `no significant change`, and a warning (`compareTooFewCases`) says how many dimensions are concerned and how many cases
   are needed. The result and the exit code do not change: such a row is never a regression, so a gate that must notice
   small changes needs more cases, for example more `--variants`.
+- Not certain: the delta is beyond the tolerance and not significant. The row has `uncertain`, and its verdict is `not certain`.
+  The comparison shows neither a change nor that nothing changed. It is no regression, and the exit code stays the same.
+- `neededChanges` is the fewest cases that have to change, all in one direction, before any change can be significant: the
+  smallest n with 2 x 0.5^n below `Alpha`, which is 6 for 0.05. It follows from the sign test alone and needs no guess about the
+  size of the change. It is a lower limit, not a promise: when some cases change in the other direction, more are needed. How many
+  cases a run needs in total cannot be said, because that depends on how often a case changes, so no such number is shown.
+- `changedCases` lists every case whose score differs, with both scores.
 - Regression: the delta is below minus the tolerance (default 0.02) and significant.
 - Improvement: the delta is above the tolerance and significant.
 

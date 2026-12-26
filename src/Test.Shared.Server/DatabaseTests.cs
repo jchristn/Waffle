@@ -46,6 +46,7 @@ namespace Test.Shared.Server
             Add("TenantScope", "No call reaches a record of another tenant", TenantScopeAsync);
             Add("Paging", "Pages of every size return each record once, in order, in every sort order", PagingAsync);
             Add("PagingWhileChanging", "A deleted or added record does not shift the next page", PagingChangesAsync);
+            Add("ActiveFirst", "Runs that have not ended come first however old they are, and pages stay whole when a run ends", ActiveFirstAsync);
             Add("PagingInput", "Limits are clamped, and bad tokens and orders are errors", PagingInputAsync);
             Add("Filters", "Filters combine, search ignores case and treats % and _ as text", FiltersAsync);
             Add("Conflicts", "Unique values and missing parents are conflicts and store nothing", ConflictsAsync);
@@ -219,6 +220,7 @@ namespace Test.Shared.Server
                 run.DurationMs = i % 5 == 0 ? null : i % 2;
                 run.StartedUtc = i % 3 == 0 ? null : start.AddHours(i % 4);
                 run.OutputTokens = i % 2;
+                run.State = Enum.GetValues<RunStateEnum>()[i % Enum.GetValues<RunStateEnum>().Length];
                 runs.Add(run);
             }
             await db.Runs.CreateManyAsync(runs, ct).ConfigureAwait(false);
@@ -267,6 +269,40 @@ namespace Test.Shared.Server
             EnumerationResult<Run> second = await db.Runs.EnumerateAsync(scope, new RunFilter { MaxResults = 3, ContinuationToken = first.ContinuationToken }, false, ct).ConfigureAwait(false);
             CoreAssert.Equal("r5,r4,r3", String.Join(",", second.Objects.Select(r => r.Name)), "second page");
             CoreAssert.Equal(3L, second.RecordsRemaining, "remaining");
+        }
+
+        private static async Task ActiveFirstAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
+        {
+            Tenant tenant = await TenantAsync(db, ct).ConfigureAwait(false);
+            TenantScope scope = TenantScope.For(tenant.Id);
+            DateTime start = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+            // The oldest records are the ones that nobody started yet.
+            List<Run> runs = Enum.GetValues<RunStateEnum>().Where(s => !RunStates.Ended.Contains(s)).Select((s, i) => new Run { TenantId = tenant.Id, Name = s.ToString(), State = s, CreatedUtc = start.AddSeconds(i) }).ToList();
+            CoreAssert.Equal(6, runs.Count, "states that have not ended");
+            for (int i = 0; i < 40; i++) runs.Add(new Run { TenantId = tenant.Id, Name = "ended " + i, State = RunStates.Ended[i % 4], CreatedUtc = start.AddDays(1).AddSeconds(i), StartedUtc = start.AddDays(1) });
+            await db.Runs.CreateManyAsync(runs, ct).ConfigureAwait(false);
+            RunFilter filter = new RunFilter { Ordering = EnumerationOrderEnum.ActiveDescending, MaxResults = 10 };
+            EnumerationResult<Run> first = await db.Runs.EnumerateAsync(scope, filter, false, ct).ConfigureAwait(false);
+            CoreAssert.Equal("Cancelling,Paused,Pausing,Running,WaitingForRunner,Queued,ended 39,ended 38,ended 37,ended 36", String.Join(",", first.Objects.Select(r => r.Name)), "first page");
+            List<Run> up = (await db.Runs.EnumerateAsync(scope, new RunFilter { Ordering = EnumerationOrderEnum.ActiveAscending }, false, ct).ConfigureAwait(false)).Objects;
+            CoreAssert.True(up[0].Name == "ended 0" && up[45].Name == "Cancelling", "the other direction is the exact reverse");
+
+            // A run that ends between two pages moves to its place by time. No other record is lost or repeated.
+            await db.Runs.TransitionAsync(runs[2].Id, new List<RunStateEnum> { RunStateEnum.Running }, RunStateEnum.Failed, false, ct).ConfigureAwait(false);
+            await db.Runs.CreateAsync(new Run { TenantId = tenant.Id, Name = "new", CreatedUtc = start.AddDays(2) }, ct).ConfigureAwait(false);
+            List<string> names = first.Objects.Select(r => r.Name).ToList();
+            string? token = first.ContinuationToken;
+            while (token != null)
+            {
+                EnumerationResult<Run> page = await db.Runs.EnumerateAsync(scope, new RunFilter { Ordering = EnumerationOrderEnum.ActiveDescending, MaxResults = 10, ContinuationToken = token }, false, ct).ConfigureAwait(false);
+                names.AddRange(page.Objects.Select(r => r.Name));
+                token = page.ContinuationToken;
+            }
+            CoreAssert.Equal(1, names.Count(n => n == "ended 36"), "the last record of a page is not repeated");
+            CoreAssert.True(Enumerable.Range(0, 40).All(i => names.Count(n => n == "ended " + i) == 1), "every ended run once");
+            string created = (await db.Runs.EnumerateAsync(scope, new RunFilter { MaxResults = 1 }, false, ct).ConfigureAwait(false)).ContinuationToken!;
+            await ServerAssert.CodeAsync(ErrorCodes.InvalidContinuationToken, () => db.Runs.EnumerateAsync(scope, new RunFilter { ContinuationToken = created, Ordering = EnumerationOrderEnum.ActiveDescending }, false, ct), "token of another order").ConfigureAwait(false);
+            await ServerAssert.CodeAsync(ErrorCodes.ValidationFailed, () => db.Tenants.EnumerateAsync(scope, new TenantFilter { Ordering = EnumerationOrderEnum.ActiveDescending }, false, ct), "a list without states").ConfigureAwait(false);
         }
 
         private static async Task PagingInputAsync(IDatabase db, DatabaseHost host, CancellationToken ct)

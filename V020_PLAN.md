@@ -1017,7 +1017,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [ ] Simulated user session, part 2 (dashboard): 37 findings, all to be fixed (decided 2026-12-25).
   - Model time leaves out the time a request waits inside Waffle, and is shown in its parts.
   - Names and descriptions of settings are translated into all 12 languages.
-  - Done: 01 to 06, 15, 16, 17, 21, 25, 26, 27, 29 to 34, 36, 37.
+  - Done: all but 07, 12, 14, 18, 19, 20 and 28.
   - At release: the text `runner.installAbout` says that 0.2.0 must be installed from source. Change it in 12 languages once it is published.
 - [x] Show which stored keys still use the old master key after a rotation.
 - [ ] With Joel's approval: NuGet packages, container images, tag and release.

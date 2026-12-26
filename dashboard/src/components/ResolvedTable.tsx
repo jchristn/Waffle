@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { ResolvedSetting } from '../api/types.ts';
 import { RUN_SETTINGS } from '../config/runSettings.ts';
-import { formatNumber, formatSetting } from '../i18n/formatters.ts';
+import { formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
-import { originText } from './SettingsEditor.tsx';
+import { originText, settingText } from './SettingsEditor.tsx';
 
 /** Settings with their final value and where each came from. */
 export default function ResolvedTable({ settings, title, running }: { title: string; /** Steps that run. The settings of the others are folded. Without it, all are shown. */ running?: readonly string[]; settings: readonly (Omit<ResolvedSetting, 'affectsResults'> & { affectsResults: boolean | null })[] }) {
@@ -17,7 +17,6 @@ export default function ResolvedTable({ settings, title, running }: { title: str
   const steps = [...new Set(visible.map((s) => s.step))];
   // Whether a value is one of a fixed set, which only the dashboard's own list of settings says.
   const known = (name: string) => RUN_SETTINGS.find((x) => x.name === name);
-  const valueText = (s: { value: string | null; unit: string | null }) => (s.unit ? formatSetting(s.value ?? '', s.unit) : <span className="ltr">{s.value}</span>);
   const rows = visible.filter((s) => (step === '' || s.step === step) && (!changed || s.origin !== 'default'));
   return (
     <section className="table-card" aria-label={title}>
@@ -37,7 +36,7 @@ export default function ResolvedTable({ settings, title, running }: { title: str
               <tr key={i}>
                 <td>{label('step', s.step)}{s.scope && <div className="muted small ltr">{s.scope}</div>}</td>
                 <td title={label('settingHelp', s.name)}>{label('settingName', s.name)}</td>
-                <td className="num"><span dir="auto">{s.value === null ? <span className="muted">{t('setting.unset')}</span> : known(s.name)?.type === 'boolean' || known(s.name)?.choices ? label('choice', s.value) : valueText(s)}</span></td>
+                <td className="num"><span dir="auto">{s.value === null ? <span className="muted">{t('setting.unset')}</span> : known(s.name)?.type === 'boolean' || known(s.name)?.choices ? label('choice', s.value) : settingText(known(s.name), s.value, s.unit)}</span></td>
                 <td>{originText(s)}</td>
                 <td>{s.affectsResults === null ? <span className="muted">-</span> : t(s.affectsResults ? 'common.yes' : 'common.no')}</td>
               </tr>

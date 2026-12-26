@@ -1,6 +1,8 @@
 namespace Waffle.Server.Core
 {
+    using System;
     using System.Collections.Generic;
+    using System.Linq;
     using Waffle.Server.Core.Enums;
 
     /// <summary>
@@ -22,6 +24,11 @@ namespace Waffle.Server.Core
         /// Waiting to start.
         /// </summary>
         public static IReadOnlyList<RunStateEnum> Waiting { get; } = new List<RunStateEnum> { RunStateEnum.Queued, RunStateEnum.WaitingForRunner };
+
+        /// <summary>
+        /// Has not ended: every state that is not in <see cref="Ended" />.
+        /// </summary>
+        public static IReadOnlyList<RunStateEnum> Open { get; } = Enum.GetValues<RunStateEnum>().Where(s => !Ended.Contains(s)).ToList();
 
         /// <summary>
         /// Can be resumed.

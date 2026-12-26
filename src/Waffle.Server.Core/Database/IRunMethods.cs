@@ -106,7 +106,7 @@ namespace Waffle.Server.Core.Database
         /// </summary>
         /// <param name="id">Run.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>False when it is pinned, has not ended or does not exist.</returns>
+        /// <returns>False when it is pinned, has not ended, is the run of a baseline or does not exist.</returns>
         Task<bool> DeleteEndedAsync(string id, CancellationToken token = default);
 
         /// <summary>
