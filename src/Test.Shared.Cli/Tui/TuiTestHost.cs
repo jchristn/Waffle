@@ -56,7 +56,7 @@ namespace Test.Shared.Tui
             _Directory = Path.Combine(Path.GetTempPath(), "waffle-tui-test-" + Guid.NewGuid().ToString("N"));
             System.IO.Directory.CreateDirectory(_Directory);
             TuiLaunchOptions options = new TuiLaunchOptions();
-            options.Env = new CliEnvironment { CurrentDirectory = _Directory, GetEnvironmentVariable = n => null };
+            options.Env = new CliEnvironment { CurrentDirectory = _Directory, ConfigDirectory = System.IO.Path.Combine(_Directory, "config"), GetEnvironmentVariable = n => null };
             options.ResultsDirectory = Path.Combine(_Directory, "results");
             options.Settings = new CliSettings();
             Context = new TuiContext(options, new ProfileStore(Path.Combine(_Directory, "profiles")), new CliSettingsStore(Path.Combine(_Directory, "profiles")), null);

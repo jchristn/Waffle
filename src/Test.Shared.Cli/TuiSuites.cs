@@ -22,6 +22,7 @@ namespace Test.Shared
                     "Terminal UI",
                     new[]
                     {
+                        Case("OwnConfigFolder", "Tests keep out of the settings folder of the user", TuiTests.OwnConfigFolder),
                         Case("FallbackWhenNotInteractive", "Non-interactive or small terminal falls back to the CLI", TuiTests.FallbackWhenNotInteractive),
                         Case("WizardSteps", "New evaluation wizard renders every step", TuiTests.WizardSteps),
                         Case("WizardHarnessSandboxStep", "Harness subjects add a confirmed sandbox step", TuiTests.WizardHarnessSandboxStep),
