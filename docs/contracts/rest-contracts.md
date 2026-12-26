@@ -7,7 +7,7 @@ The interface of `Waffle.Server`. The dashboard, the Postman collection and the 
 | Topic | Rule |
 |---|---|
 | Base | `http://127.0.0.1:8840`. Routes start with `/api/v1`, except `/health`, `/ready`, `/metrics` and `/openapi.json`. |
-| Format | JSON in UTF-8 with camel case names. Null fields are present in responses. Unknown fields in a request are ignored, except in `RunRequest` and `RunCloneRequest`: there they answer 400 `invalidJson` with the path, because a misspelled name would start a larger run than intended. |
+| Format | JSON in UTF-8 with camel case names. Null fields are present in responses. A field that does not exist, a value of the wrong type and an unknown value of an enumeration answer 400 `validationFailed`, with the name of every such field as you wrote it, because a misspelled name would otherwise change nothing without a word. Two kinds of extra fields are left out instead: `tenantId`, and in a `PUT` the fields of the record that the route returns, so you can read a record, change it and send all of it back. |
 | Time | UTC in ISO 8601, for example `2026-12-25T09:30:00.123456Z`. |
 | Enumerations | Camel case text, such as `waitingForRunner`. |
 | Scores and shares | Numbers from 0 to 1. |
@@ -71,7 +71,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | Status | Code | Meaning |
 |---|---|---|
 | 400 | `validationFailed` | A field is missing or invalid. See `fields`. |
-| 400 | `invalidJson` | The body is not valid JSON for the request. |
+| 400 | `invalidJson` | The body is not JSON, or not a JSON object. |
 | 400 | `invalidContinuationToken` | The token does not belong to this list. |
 | 401 | `notAuthenticated` | No credentials, or they are not valid, expired or revoked. |
 | 403 | `accessDenied` | The role is too low. `parameters.requiredRole` names the role needed. |
@@ -92,7 +92,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 400 | `subjectInvalid` | The subject cannot be used as it is stored. |
 | 502 | `endpointFailed` | The endpoint did not answer or refused. |
 | 400 | `uploadInvalid` | A file path, size, encoding or the archive is not allowed. |
-| 400 | `profileInvalid` | The profile document is not valid. See `fields`. |
+| 400 | `profileInvalid` | The profile document or the run settings are not valid. `fields` names each place as you sent it, such as `settings.trials`. |
 | 400 | `selectionInvalid` | A selected dimension, group or template does not exist. |
 | 400 | `comparisonInvalid` | The two runs cannot be compared. |
 | 400 | `reportInvalid` | The file is not a Waffle report. |

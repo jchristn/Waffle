@@ -113,7 +113,7 @@ namespace Test.Shared.Server
             foreach (string path in new string[] { "/api/v1/runs/plan", "/api/v1/runs" })
             {
                 ApiReply refused = await host.Admin.PostAsync(path, new { subjectId = subject, dimensions = new string[] { "ambiguity" } }, ct).ConfigureAwait(false);
-                refused.Fails(400, "invalidJson");
+                refused.Fails(400, "validationFailed", "dimensions");
                 CoreAssert.True(refused.Text.Contains("dimensions", StringComparison.Ordinal), "the unknown field is named: " + refused.Text);
             }
             RunPlanResponse all = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
@@ -148,8 +148,13 @@ namespace Test.Shared.Server
             }
             (await host.Admin.PostAsync("/api/v1/runs", new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "subjectId");
             (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "nonsense" } }, ct).ConfigureAwait(false)).Fails(400, "selectionInvalid", "selection");
-            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { trials = 0 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid");
-            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { nonsense = 1 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { trials = 0 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid", "settings.trials");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { sed = 1 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid", "settings.sed");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { limits = new { maxToken = 1 } } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid", "settings.limits.maxToken");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, profile = new { schemaVersion = "1.0", name = "p", defaults = new { sed = 1 } } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid", "profile.defaults.sed");
+            (await host.Admin.PostAsync("/api/v1/profiles/resolve", new { settings = new { sed = 1 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid", "settings.sed");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, labels = new { team = 5 } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "labels.team");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new object[] { "ambiguity", 5 } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "selection[1]");
             (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, profileId = "prf_nothing" }, ct).ConfigureAwait(false)).Fails(404, "notFound");
             (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, idempotencyKey = new string('k', 200) }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "idempotencyKey");
             await host.Admin.PutAsync("/api/v1/subjects/" + subject, new { active = false }, ct).ConfigureAwait(false);

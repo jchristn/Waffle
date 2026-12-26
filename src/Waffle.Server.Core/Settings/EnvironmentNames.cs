@@ -45,42 +45,15 @@ namespace Waffle.Server.Core.Settings
             return names.Where(n => n != null && n.StartsWith(_Prefix, StringComparison.OrdinalIgnoreCase) && !known.Contains(n)).Distinct(comparer).OrderBy(n => n, StringComparer.Ordinal).Select(name =>
             {
                 string shown = Printable(name);
-                string? near = Nearest(name);
+                string? near = NearestName.Find(name.ToUpperInvariant(), All, _Prefix.Length);
                 return "Nothing reads the environment variable " + shown + "." + (near == null ? "" : " Did you mean " + near + "?");
             }).ToList();
-        }
-
-        private static string? Nearest(string name)
-        {
-            string upper = name.ToUpperInvariant();
-            // A long name would take time and is no typing mistake.
-            if (upper.Length > 128) return null;
-            string best = All.OrderBy(n => Distance(n, upper)).First();
-            return Distance(best, upper) <= Math.Max(2, (best.Length - _Prefix.Length) / 3) ? best : null;
         }
 
         private static string Printable(string name)
         {
             string ret = new string(name.Select(c => c < 0x20 || c > 0x7e ? '?' : c).ToArray());
             return ret.Length > 128 ? ret.Substring(0, 128) + "..." : ret;
-        }
-
-        private static int Distance(string a, string b)
-        {
-            int[,] steps = new int[a.Length + 1, b.Length + 1];
-            for (int i = 0; i <= a.Length; i++) steps[i, 0] = i;
-            for (int j = 0; j <= b.Length; j++) steps[0, j] = j;
-            for (int i = 1; i <= a.Length; i++)
-            {
-                for (int j = 1; j <= b.Length; j++)
-                {
-                    int cost = a[i - 1] == b[j - 1] ? 0 : 1;
-                    steps[i, j] = Math.Min(Math.Min(steps[i - 1, j] + 1, steps[i, j - 1] + 1), steps[i - 1, j - 1] + cost);
-                    // Two letters in the wrong order are one mistake.
-                    if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) steps[i, j] = Math.Min(steps[i, j], steps[i - 2, j - 2] + 1);
-                }
-            }
-            return steps[a.Length, b.Length];
         }
     }
 }

@@ -86,10 +86,14 @@ export function useForm(specs: readonly FieldSpec[], source?: Record<string, unk
 
   const shown = useMemo(() => {
     const result: Record<string, string> = {};
-    for (const f of serverError?.fields ?? []) result[f.field] = fieldErrorText(f);
+    for (const f of serverError?.fields ?? []) {
+      // The server names the exact place, such as `settings.trials`. Without an input of its own, the one around it shows the problem.
+      const place = specs.some((s) => s.name === f.field) ? f.field : (specs.find((s) => f.field.startsWith(`${s.name}.`) || f.field.startsWith(`${s.name}[`))?.name ?? f.field);
+      result[place] ??= fieldErrorText(f);
+    }
     for (const [name, problem] of Object.entries(errors)) if (all || touched.has(name)) result[name] = problem;
     return result;
-  }, [errors, all, touched, serverError]);
+  }, [errors, all, touched, serverError, specs]);
 
   const set = useCallback((name: string, value: FieldValue) => {
     setValues((old) => ({ ...old, [name]: value }));

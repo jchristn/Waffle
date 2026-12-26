@@ -399,7 +399,7 @@ namespace Waffle.Server.Core.Runs
             }
             List<string> hashes = new List<string>();
             foreach (Pack pack in packs) hashes.Add(await _Catalog.RunnerHashAsync(pack, token).ConfigureAwait(false));
-            RunProfile? profile = await _Profiles.FindAsync(inTenant, Input.Text(request.ProfileId, "profileId", false), request.Profile, token).ConfigureAwait(false);
+            RunProfile? profile = await _Profiles.FindAsync(inTenant, Input.Text(request.ProfileId, "profileId", false), request.Profile, "profile", token).ConfigureAwait(false);
             profile = PerformanceStep.Choose(profile, request.Steps, subject);
             RunSettings? settings = ProfileService.ParseSettings(request.Settings);
             if (settings?.Judge != null) throw ServerException.Invalid("settings", "invalid", "Send the judge of a run as `judgeId`.");
