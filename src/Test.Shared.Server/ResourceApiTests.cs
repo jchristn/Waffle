@@ -16,8 +16,10 @@ namespace Test.Shared.Server
     using Touchstone.Core;
     using Waffle.Server;
     using Waffle.Server.Core;
+    using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runners;
 
     /// <summary>
     /// Secrets, subjects, judges, catalog, suites, packs, profiles and runner records over HTTP.
@@ -37,6 +39,9 @@ namespace Test.Shared.Server
             suite.Settings["WAFFLE_REST_MAX_UPLOAD_BYTES"] = "20000000";
             suite.Add("Secrets", "Secrets are stored encrypted, never shown and protected while in use", SecretsAsync);
             suite.Add("Subjects", "Subjects are created, changed and deleted with every rule checked", SubjectsAsync);
+            suite.Add("PastedKeys", "White space around a pasted key is left out and the answer says so", PastedKeysAsync);
+            suite.Add("HeaderSecrets", "Extra headers take their value from a stored secret that no answer shows, for the server and for runners", HeaderSecretsAsync);
+            suite.Add("HeaderKeys", "Readable headers that look like keys give a warning and are hidden from viewers", HeaderKeysAsync);
             suite.Add("SubjectTest", "A subject test sends one request with the stored key and reports each kind of failure", SubjectTestAsync);
             suite.Add("Models", "Models of an endpoint are listed, searched and paged", ModelsAsync);
             suite.Add("Endpoints", "Metadata and link-local addresses are refused, also behind names and redirects", EndpointsAsync);
@@ -85,7 +90,7 @@ namespace Test.Shared.Server
             Secret stored = (await host.Server.Services.Database.Secrets.ReadAsync(Waffle.Server.Core.Database.TenantScope.All, secret.Id, ct).ConfigureAwait(false))!;
             CoreAssert.True(stored.ValueEncrypted.Length > 20 && !stored.ValueEncrypted.Contains(_Key, StringComparison.Ordinal), "stored value is encrypted");
             CoreAssert.Equal<string?>(null, (await host.Admin.PostAsync("/api/v1/secrets", new { name = "short", value = "abc" }, ct).ConfigureAwait(false)).Expect(201).As<Secret>().Last4, "a short key shows none of its characters");
-            (await host.Admin.PostAsync("/api/v1/secrets", new { name = "key", value = "x" }, ct).ConfigureAwait(false)).Fails(409, "conflict");
+            (await host.Admin.PostAsync("/api/v1/secrets", new { name = "key", value = "x" }, ct).ConfigureAwait(false)).Fails(409, "conflict", "name");
             (await host.OtherAdmin.PostAsync("/api/v1/secrets", new { name = "key", value = "x" }, ct).ConfigureAwait(false)).Expect(201);
             (await host.Admin.PostAsync("/api/v1/secrets", new { name = "none" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "value");
             (await host.Admin.PostAsync("/api/v1/secrets", new { value = "x" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "name");
@@ -117,7 +122,7 @@ namespace Test.Shared.Server
             body["inputPricePerMillionTokens"] = 1.25;
             Subject subject = (await host.Admin.PostAsync("/api/v1/subjects", body, ct).ConfigureAwait(false)).Expect(201).As<Subject>();
             CoreAssert.True(subject.Auth == "default" && subject.Active && !subject.RunnerOnly && subject.Labels["team"] == "x" && subject.InputPricePerMillionTokens == 1.25m, "created subject");
-            (await host.Admin.PostAsync("/api/v1/subjects", body, ct).ConfigureAwait(false)).Fails(409, "conflict");
+            (await host.Admin.PostAsync("/api/v1/subjects", body, ct).ConfigureAwait(false)).Fails(409, "conflict", "name");
             Subject changed = (await host.Admin.PutAsync("/api/v1/subjects/" + subject.Id, new { name = "renamed", labels = new Dictionary<string, string>(), active = false }, ct).ConfigureAwait(false)).Expect(200).As<Subject>();
             CoreAssert.True(changed.Name == "renamed" && changed.Labels.Count == 0 && !changed.Active && changed.Model == "stub-model-a" && changed.Headers["X-Org"] == "y", "changed subject");
 
@@ -147,6 +152,86 @@ namespace Test.Shared.Server
             (await host.Admin.DeleteAsync("/api/v1/judges/" + judge, ct).ConfigureAwait(false)).Expect(204);
             (await host.Admin.DeleteAsync("/api/v1/subjects/" + subject.Id, ct).ConfigureAwait(false)).Expect(204);
             (await host.Admin.DeleteAsync("/api/v1/subjects/" + subject.Id, ct).ConfigureAwait(false)).Fails(404, "notFound");
+        }
+
+        private static async Task PastedKeysAsync(ServerHost host, CancellationToken ct)
+        {
+            using StubModelServer stub = new StubModelServer(r => StubReply.Text("ready"));
+            Secret pasted = (await host.Admin.PostAsync("/api/v1/secrets", new { name = "pasted", value = "\uFEFF  " + _Key + "\u200B \r\n" }, ct).ConfigureAwait(false)).Expect(201).As<Secret>();
+            CoreAssert.True(pasted.ValueTrimmed && pasted.Last4 == "abcd", "the answer says that the value was trimmed");
+            Dictionary<string, object> body = SubjectBody("pasted key", stub.OpenAiEndpoint.ToString());
+            body["secretId"] = pasted.Id;
+            string id = await SampleWorld.IdAsync(host.Admin, "subjects", body, ct).ConfigureAwait(false);
+            CoreAssert.True((await host.Admin.PostAsync("/api/v1/subjects/" + id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>().Succeeded, "a pasted key works");
+            CoreAssert.Equal("Bearer " + _Key, stub.Requests.Last().Headers["authorization"], "the key without the space around it");
+            CoreAssert.True(!(await host.Admin.GetAsync("/api/v1/secrets/" + pasted.Id, ct).ConfigureAwait(false)).Expect(200).As<Secret>().ValueTrimmed, "only the answer to the request says it");
+            CoreAssert.True(!(await host.Admin.PutAsync("/api/v1/secrets/" + pasted.Id, new { value = "two words" }, ct).ConfigureAwait(false)).Expect(200).As<Secret>().ValueTrimmed, "white space inside a value stays");
+            foreach (string blank in new string[] { " ", "\r\n", "\u200B" })
+            {
+                (await host.Admin.PostAsync("/api/v1/secrets", new { name = "blank", value = blank }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "value");
+                (await host.Admin.PutAsync("/api/v1/secrets/" + pasted.Id, new { value = blank }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "value");
+            }
+            string password = " correct horse battery ";
+            (await host.Admin.PostAsync("/api/v1/users", new { email = "spaces@a", password }, ct).ConfigureAwait(false)).Expect(201);
+            (await host.Anonymous.PostAsync("/api/v1/auth/login", new { email = "spaces@a", password }, ct).ConfigureAwait(false)).Expect(200);
+            (await host.Anonymous.PostAsync("/api/v1/auth/login", new { email = "spaces@a", password = password.Trim() }, ct).ConfigureAwait(false)).Fails(401, "invalidCredentials");
+        }
+
+        private static async Task HeaderSecretsAsync(ServerHost host, CancellationToken ct)
+        {
+            const string team = "team value that nobody sees";
+            using StubModelServer stub = new StubModelServer(r => r.Model == "wrong" ? new StubReply { StatusCode = 401, RawBody = "{\"error\":{\"message\":\"bad " + team + "\"}}" } : StubReply.Text("ready"));
+            string key = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "header endpoint key", value = _Key }, ct).ConfigureAwait(false);
+            string secret = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "header team key", value = team }, ct).ConfigureAwait(false);
+            string foreign = await SampleWorld.IdAsync(host.OtherAdmin, "secrets", new { name = "header foreign", value = team }, ct).ConfigureAwait(false);
+            Dictionary<string, object> body = SubjectBody("header secrets", stub.OpenAiEndpoint.ToString());
+            body["secretId"] = key;
+            body["headers"] = new Dictionary<string, string> { { "X-Org", "y" } };
+            body["headerSecrets"] = new Dictionary<string, string> { { "X-Team-Key", secret } };
+            ApiReply made = (await host.Admin.PostAsync("/api/v1/subjects", body, ct).ConfigureAwait(false)).Expect(201);
+            Subject subject = made.As<Subject>();
+            CoreAssert.True(subject.HeaderSecrets["X-Team-Key"] == secret && subject.HeaderWarnings.Count == 0 && !made.Text.Contains(team, StringComparison.Ordinal), "the answer names the secret only: " + made.Text);
+            CoreAssert.True((await host.Admin.PostAsync("/api/v1/subjects/" + subject.Id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>().Succeeded, "test");
+            CoreAssert.True(stub.Requests.Last().Headers["X-Team-Key"] == team && stub.Requests.Last().Headers["X-Org"] == "y" && stub.Requests.Last().Headers["authorization"] == "Bearer " + _Key, "all three headers arrive");
+
+            Waffle.Runner.Protocol.RunnerSubject sent = await RunnerOfferBuilder.SubjectAsync((await host.Server.Services.Database.Subjects.ReadAsync(TenantScope.All, subject.Id, ct).ConfigureAwait(false))!, host.Server.Services.Subjects, ct).ConfigureAwait(false);
+            CoreAssert.Equal("X-Org=y,X-Team-Key=" + team, String.Join(",", sent.Headers.Select(h => h.Name + "=" + h.Value)), "a runner gets the value");
+
+            await host.Admin.PutAsync("/api/v1/subjects/" + subject.Id, new { model = "wrong" }, ct).ConfigureAwait(false);
+            ApiReply wrong = (await host.Admin.PostAsync("/api/v1/subjects/" + subject.Id + "/test", null, ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.True(wrong.As<SubjectTestResponse>().ErrorCode == "endpointRejected" && !wrong.Text.Contains(team, StringComparison.Ordinal), "a refused value is not repeated: " + wrong.Text);
+
+            CoreAssert.Equal(subject.Id, (await host.Admin.GetAsync("/api/v1/subjects?secretId=" + secret, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Subject>>().Objects.Single().Id, "who uses the secret in a header");
+            CoreAssert.Equal(0L, (await host.Admin.GetAsync("/api/v1/subjects?secretId=%25", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Subject>>().TotalRecords, "a wildcard is text");
+            CoreAssert.Equal(subject.Id, (await host.Admin.DeleteAsync("/api/v1/secrets/" + secret, ct).ConfigureAwait(false)).Fails(409, "inUse").Parameters["usedBy"], "a secret of a header stays");
+            CoreAssert.True((await host.Admin.PutAsync("/api/v1/subjects/" + subject.Id, new { description = "d" }, ct).ConfigureAwait(false)).Expect(200).As<Subject>().HeaderSecrets.Count == 1, "an absent field keeps its value");
+
+            foreach (KeyValuePair<string, string> bad in new Dictionary<string, string> { { "X-Other", foreign }, { "X-None", "sec_nothing" }, { "bad name", secret }, { "x-org", secret }, { "authorization", secret } })
+                (await host.Admin.PutAsync("/api/v1/subjects/" + subject.Id, new { headerSecrets = new Dictionary<string, string> { { bad.Key, bad.Value } } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "headerSecrets");
+            Dictionary<string, string> many = Enumerable.Range(0, 32).ToDictionary(i => "X-H" + i, i => secret);
+            (await host.Admin.PutAsync("/api/v1/subjects/" + subject.Id, new { headerSecrets = many }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "headerSecrets");
+
+            // Without a key of its own the subject may send any credential header.
+            string bearer = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "header bearer", value = "Custom 123" }, ct).ConfigureAwait(false);
+            (await host.Admin.PutAsync("/api/v1/subjects/" + subject.Id, new { model = "m", secretId = "", headerSecrets = new Dictionary<string, string> { { "Authorization", bearer } } }, ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.True((await host.Admin.PostAsync("/api/v1/subjects/" + subject.Id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>().Succeeded && stub.Requests.Last().Headers["authorization"] == "Custom 123", "Authorization from a secret");
+            await host.Admin.PutAsync("/api/v1/secrets/" + bearer, new { value = "two\nlines" }, ct).ConfigureAwait(false);
+            CoreAssert.Equal("subjectInvalid", (await host.Admin.PostAsync("/api/v1/subjects/" + subject.Id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>().ErrorCode, "a value with lines is no header");
+            (await host.Admin.PutAsync("/api/v1/subjects/" + subject.Id, new { headerSecrets = new Dictionary<string, string>() }, ct).ConfigureAwait(false)).Expect(200);
+            (await host.Admin.DeleteAsync("/api/v1/secrets/" + bearer, ct).ConfigureAwait(false)).Expect(204);
+        }
+
+        private static async Task HeaderKeysAsync(ServerHost host, CancellationToken ct)
+        {
+            Dictionary<string, object> body = SubjectBody("readable keys");
+            body["headers"] = new Dictionary<string, string> { { "X-Team-Key", "sk-team-0123456789" }, { "X-Route", " hf_abcdefgh12345678 " }, { "X-Org", "research" } };
+            Subject admin = (await host.Admin.PostAsync("/api/v1/subjects", body, ct).ConfigureAwait(false)).Expect(201).As<Subject>();
+            CoreAssert.True(String.Join(",", admin.HeaderWarnings) == "X-Team-Key,X-Route" && admin.Headers["X-Route"] == "hf_abcdefgh12345678", "warnings: " + String.Join(",", admin.HeaderWarnings));
+            Subject viewer = (await host.Viewer.GetAsync("/api/v1/subjects/" + admin.Id, ct).ConfigureAwait(false)).Expect(200).As<Subject>();
+            Subject listed = (await host.Viewer.GetAsync("/api/v1/subjects?search=readable", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Subject>>().Objects.Single();
+            foreach (Subject seen in new Subject[] { viewer, listed })
+                CoreAssert.True(seen.Headers["X-Team-Key"] == "[redacted]" && seen.Headers["X-Route"] == "[redacted]" && seen.Headers["X-Org"] == "research", "a viewer: " + String.Join(",", seen.Headers.Values));
+            CoreAssert.Equal("sk-team-0123456789", (await host.Admin.GetAsync("/api/v1/subjects/" + admin.Id, ct).ConfigureAwait(false)).Expect(200).As<Subject>().Headers["X-Team-Key"], "an administrator can still correct it");
         }
 
         private static async Task SubjectTestAsync(ServerHost host, CancellationToken ct)
@@ -219,7 +304,7 @@ namespace Test.Shared.Server
             CoreAssert.True(judge.Kappa == 0.8 && judge.Active && judge.SubjectId == subject, "created judge");
             Judge changed = (await host.Admin.PutAsync("/api/v1/judges/" + judge.Id, new { maxTokens = 2000, family = "" }, ct).ConfigureAwait(false)).Expect(200).As<Judge>();
             CoreAssert.True(changed.MaxTokens == 2000 && changed.Family == null && changed.Kappa == 0.8, "changed judge");
-            (await host.Admin.PostAsync("/api/v1/judges", new { name = "judge", subjectId = subject }, ct).ConfigureAwait(false)).Fails(409, "conflict");
+            (await host.Admin.PostAsync("/api/v1/judges", new { name = "judge", subjectId = subject }, ct).ConfigureAwait(false)).Fails(409, "conflict", "name");
             (await host.Admin.PostAsync("/api/v1/judges", new { name = "x" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "subjectId");
             (await host.Admin.PostAsync("/api/v1/judges", new { name = "x", subjectId = "sub_nothing" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "subjectId");
             foreach (double bad in new double[] { -2, 1.5 }) (await host.Admin.PostAsync("/api/v1/judges", new { name = "x", subjectId = subject, kappa = bad }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "kappa");
@@ -248,7 +333,7 @@ namespace Test.Shared.Server
             CoreAssert.True(suite.Valid && suite.TemplateCount == 1 && suite.Name == "zipped" && !suite.BuiltIn && suite.Dimensions.Single() == "ambiguity", "uploaded suite: " + String.Join(" ", suite.Errors));
             Suite broken = (await host.Admin.PostAsync("/api/v1/suites", new { name = "broken", files = new object[] { new { path = "a.json", content = "{\"schemaVersion\":1}" } } }, ct).ConfigureAwait(false)).Expect(201).As<Suite>();
             CoreAssert.True(!broken.Valid && broken.Errors.Count > 0, "a broken suite is stored with its errors");
-            (await host.Admin.PostAsync("/api/v1/suites", new { name = "zipped", files = new object[] { new { path = "a.json", content = SampleWorld.SuiteDocument } } }, ct).ConfigureAwait(false)).Fails(409, "conflict");
+            (await host.Admin.PostAsync("/api/v1/suites", new { name = "zipped", files = new object[] { new { path = "a.json", content = SampleWorld.SuiteDocument } } }, ct).ConfigureAwait(false)).Fails(409, "conflict", "name");
             (await host.Admin.PostAsync("/api/v1/suites", new { name = "none" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "files");
             ValidationResponse valid = (await host.Viewer.PostAsync("/api/v1/suites/" + suite.Id + "/validate", null, ct).ConfigureAwait(false)).Expect(200).As<ValidationResponse>();
             CoreAssert.True(valid.Valid && valid.ItemCount == 1, "stored suite validates");
@@ -330,7 +415,7 @@ namespace Test.Shared.Server
             object document = new { schemaVersion = "1.0", name = "mine", defaults = new { trials = 3, seed = 5 } };
             Profile profile = (await host.Admin.PostAsync("/api/v1/profiles", new { document }, ct).ConfigureAwait(false)).Expect(201).As<Profile>();
             CoreAssert.True(profile.Name == "mine" && !profile.BuiltIn, "name from the document");
-            (await host.Admin.PostAsync("/api/v1/profiles", new { document }, ct).ConfigureAwait(false)).Fails(409, "conflict");
+            (await host.Admin.PostAsync("/api/v1/profiles", new { document }, ct).ConfigureAwait(false)).Fails(409, "conflict", "name");
             (await host.Admin.PostAsync("/api/v1/profiles", new { name = "x" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "document");
             (await host.Admin.PostAsync("/api/v1/profiles", new { name = "x", document = new { schemaVersion = "1.0", name = "x", defaults = new { trials = 0 } } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid");
             ValidationResponse bad = (await host.Viewer.PostAsync("/api/v1/profiles/validate", new { document = new { schemaVersion = "1.0", name = "x", nonsense = 1 } }, ct).ConfigureAwait(false)).Expect(200).As<ValidationResponse>();

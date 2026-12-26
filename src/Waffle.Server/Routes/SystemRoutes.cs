@@ -59,6 +59,7 @@ namespace Waffle.Server.Routes
                 return new HealthResponse { Status = "restarting" };
             });
 
+            map.Bind("GET /api/v1/auth/options", call => services.Auth.OptionsAsync(call.Token));
             map.Bind("POST /api/v1/auth/login", call => services.Auth.LoginAsync(call.Read<LoginRequest>(), call.Info, call.Token));
             map.BindEmpty("POST /api/v1/auth/logout", call => services.Auth.LogoutAsync(call.Caller, call.Token));
             map.Bind("GET /api/v1/auth/me", call => Task.FromResult(AuthService.Describe(call.Caller)));

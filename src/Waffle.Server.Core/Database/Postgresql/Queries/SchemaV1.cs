@@ -173,6 +173,7 @@ namespace Waffle.Server.Core.Database.Postgresql.Queries
                 secret_id TEXT COLLATE "C",
                 key_reference TEXT COLLATE "C",
                 headers TEXT COLLATE "C" NOT NULL,
+                header_secrets TEXT COLLATE "C" NOT NULL,
                 timeout_seconds INTEGER NOT NULL,
                 enable_tools BOOLEAN NOT NULL,
                 harness TEXT COLLATE "C",

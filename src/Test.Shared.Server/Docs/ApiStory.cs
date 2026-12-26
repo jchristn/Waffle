@@ -143,6 +143,7 @@ namespace Test.Shared.Server.Docs
         {
             string f = "Access/Sign in";
             yield return Step(f, "Sign in", "POST", "/api/v1/auth/login").As("none").Send("{ \"email\": \"{{email}}\", \"password\": \"{{password}}\" }").Save("sessionToken", "token").Save("tenantId", "tenant.id").Save("userId", "user.id");
+            yield return Step(f, "What may the sign-in page show?", "GET", "/api/v1/auth/options").As("none").Say("`defaultSignIn` turns false when the first password of `admin@waffle` is changed.");
             yield return Step(f, "Who am I?", "GET", "/api/v1/auth/me");
 
             f = "Access/Tenants";

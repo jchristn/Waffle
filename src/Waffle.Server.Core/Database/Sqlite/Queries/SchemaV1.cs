@@ -173,6 +173,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
                 secret_id TEXT,
                 key_reference TEXT,
                 headers TEXT NOT NULL,
+                header_secrets TEXT NOT NULL,
                 timeout_seconds INTEGER NOT NULL,
                 enable_tools INTEGER NOT NULL,
                 harness TEXT,

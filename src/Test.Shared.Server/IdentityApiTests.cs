@@ -174,17 +174,27 @@ namespace Test.Shared.Server
         {
             ApiClient first = await ApiClient.LoginAsync(host.Server.BaseUrl, "admin@waffle", "password", ct).ConfigureAwait(false);
             ApiClient second = await ApiClient.LoginAsync(host.Server.BaseUrl, "admin@waffle", "password", ct).ConfigureAwait(false);
-            (await first.PostAsync("/api/v1/auth/password", new { currentPassword = "nope", newPassword = "new password" }, ct).ConfigureAwait(false)).Fails(400, "invalidCredentials");
+            (await first.PostAsync("/api/v1/auth/password", new { currentPassword = "nope", newPassword = "new password" }, ct).ConfigureAwait(false)).Fails(400, "invalidCredentials", "currentPassword");
+            CoreAssert.True(await DefaultSignInAsync(host, ct).ConfigureAwait(false), "the first password still works");
             (await first.PostAsync("/api/v1/auth/password", new { currentPassword = "password", newPassword = "short" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "newPassword");
             (await first.PostAsync("/api/v1/auth/password", new { newPassword = "new password" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "currentPassword");
             (await first.PostAsync("/api/v1/auth/password", new { currentPassword = "password", newPassword = "new password" }, ct).ConfigureAwait(false)).Expect(204);
+            CoreAssert.True(!await DefaultSignInAsync(host, ct).ConfigureAwait(false), "the first password was changed");
             (await first.GetAsync("/api/v1/auth/me", ct).ConfigureAwait(false)).Expect(200);
             (await second.GetAsync("/api/v1/auth/me", ct).ConfigureAwait(false)).Fails(401, "notAuthenticated");
             await host.RestartAsync(ct).ConfigureAwait(false);
             (await host.Anonymous.PostAsync("/api/v1/auth/login", new { email = "admin@waffle", password = "password" }, ct).ConfigureAwait(false)).Fails(401, "invalidCredentials");
             ApiClient again = await ApiClient.LoginAsync(host.Server.BaseUrl, "admin@waffle", "new password", ct).ConfigureAwait(false);
             (await again.PostAsync("/api/v1/auth/password", new { currentPassword = "new password", newPassword = "password" }, ct).ConfigureAwait(false)).Expect(204);
+            CoreAssert.True(await DefaultSignInAsync(host, ct).ConfigureAwait(false), "the first password works again");
             await host.SignInSystemAsync(ct).ConfigureAwait(false);
+        }
+
+        private static async Task<bool> DefaultSignInAsync(ServerHost host, CancellationToken ct)
+        {
+            ApiReply reply = (await host.Anonymous.GetAsync("/api/v1/auth/options", ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.Equal(1, reply.Json.EnumerateObject().Count(), "nothing else is told to somebody who is not signed in: " + reply.Text);
+            return reply.As<SignInOptions>().DefaultSignIn;
         }
 
         private static async Task SameAddressAsync(ServerHost host, CancellationToken ct)
@@ -201,7 +211,7 @@ namespace Test.Shared.Server
         {
             Tenant tenant = (await host.System.PostAsync("/api/v1/tenants", new { name = " acme " }, ct).ConfigureAwait(false)).Expect(201).As<Tenant>();
             CoreAssert.True(tenant.Name == "acme" && tenant.Active && !tenant.AllowViewerContent, "defaults");
-            (await host.System.PostAsync("/api/v1/tenants", new { name = "acme" }, ct).ConfigureAwait(false)).Fails(409, "conflict");
+            (await host.System.PostAsync("/api/v1/tenants", new { name = "acme" }, ct).ConfigureAwait(false)).Fails(409, "conflict", "name");
             (await host.System.PostAsync("/api/v1/tenants", new { name = " " }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "name");
             (await host.System.PutAsync("/api/v1/tenants/" + tenant.Id, new { allowViewerContent = true }, ct).ConfigureAwait(false)).Expect(200);
             tenant = (await host.System.GetAsync("/api/v1/tenants/" + tenant.Id, ct).ConfigureAwait(false)).Expect(200).As<Tenant>();
@@ -229,7 +239,7 @@ namespace Test.Shared.Server
             CoreAssert.True(!(await host.Admin.PutAsync("/api/v1/users/" + user.Id, new { @protected = true, tenantId = host.OtherAdmin.TenantId }, ct).ConfigureAwait(false)).Expect(200).As<User>().Protected, "in a record that comes back it is left out");
             foreach (string bad in new string[] { "x", "a@", "@b", "a@b@c", "a b@c", "a@b,c@d" }) (await host.Admin.PostAsync("/api/v1/users", new { email = bad, password = ServerHost.Password }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "email");
             (await host.Admin.PostAsync("/api/v1/users", new { email = "p@a", password = "1234567" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "password");
-            (await host.Admin.PostAsync("/api/v1/users", new { email = "new@example.com", password = ServerHost.Password }, ct).ConfigureAwait(false)).Fails(409, "conflict");
+            (await host.Admin.PostAsync("/api/v1/users", new { email = "new@example.com", password = ServerHost.Password }, ct).ConfigureAwait(false)).Fails(409, "conflict", "email");
             (await host.Admin.PostAsync("/api/v1/users", new { email = "s@a", password = ServerHost.Password, role = "systemAdministrator" }, ct).ConfigureAwait(false)).Fails(403, "roleTooHigh");
             (await host.Admin.PutAsync("/api/v1/users/" + user.Id, new { role = "systemAdministrator" }, ct).ConfigureAwait(false)).Fails(403, "roleTooHigh");
 

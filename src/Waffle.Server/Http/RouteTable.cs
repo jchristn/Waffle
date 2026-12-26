@@ -48,6 +48,10 @@ namespace Waffle.Server.Http
             {
                 ResponseType = typeof(HealthResponse)
             },
+            new ApiRoute("Sessions", "GET", "/api/v1/auth/options", null, 200, "What a sign-in page may show: whether the address and password of a new server still work.", new List<string> {  })
+            {
+                ResponseType = typeof(SignInOptions)
+            },
             new ApiRoute("Sessions", "POST", "/api/v1/auth/login", null, 200, "Sign in. A wrong password and an unknown address give the same answer.", new List<string> { "validationFailed", "invalidCredentials", "tenantRequired", "tooManyAttempts" })
             {
                 BodyType = typeof(LoginRequest), ResponseType = typeof(LoginResponse)
