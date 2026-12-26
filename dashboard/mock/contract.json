@@ -1770,6 +1770,24 @@
      "text": "Trials that ended in an error."
     },
     {
+     "name": "packTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials of task packs planned. `trialCount` leaves them out."
+    },
+    {
+     "name": "completedPackTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials of task packs finished, live while the run is in progress."
+    },
+    {
+     "name": "passedPackTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials of task packs that passed."
+    },
+    {
      "name": "notApplicableCount",
      "type": "integer",
      "nullable": false,
@@ -6284,7 +6302,7 @@
      "name": "steps",
      "type": "string[]",
      "nullable": true,
-     "text": "Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access."
+     "text": "Steps to run: `behavior` (the cases), `performance` and `packs`, one or more of them. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run whenever `packIds` names some, so `[\"packs\"]` runs nothing else. `performance` needs a subject with `api` or `command` access. `packs` needs `packIds` and a subject with `harness` or `command` access."
     },
     {
      "name": "suiteIds",
@@ -6597,10 +6615,68 @@
      "text": "What the performance step would send, or null when it will not run. The estimates above leave it out."
     },
     {
+     "name": "packs",
+     "type": "RunPlanPacks",
+     "nullable": true,
+     "text": "What the packs step would do, or null when the run names no pack. The counts above leave it out. Its tokens and cost are not estimated, because an agent decides itself how many requests it sends."
+    },
+    {
      "name": "executors",
      "type": "RunExecutorOption[]",
      "nullable": false,
      "text": "Executors, at most 100."
+    }
+   ]
+  },
+  "RunPlanPacks": {
+   "about": "What the packs step of a run would do.",
+   "fields": [
+    {
+     "name": "tasks",
+     "type": "integer",
+     "nullable": false,
+     "text": "Tasks that are turned on."
+    },
+    {
+     "name": "trials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials of these tasks."
+    },
+    {
+     "name": "packs",
+     "type": "RunPlanPack[]",
+     "nullable": false,
+     "text": "Size by pack."
+    }
+   ]
+  },
+  "RunPlanPack": {
+   "about": "Planned size of one task pack.",
+   "fields": [
+    {
+     "name": "packId",
+     "type": "string",
+     "nullable": false,
+     "text": "Pack."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Name."
+    },
+    {
+     "name": "tasks",
+     "type": "integer",
+     "nullable": false,
+     "text": "Tasks that are turned on."
+    },
+    {
+     "name": "trials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials of these tasks."
     }
    ]
   },
@@ -9649,6 +9725,19 @@
    "response": "Run",
    "errors": [
     "notFound"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/runs/{id}/request",
+   "role": "viewer",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "RunRequest",
+   "errors": [
+    "notFound",
+    "invalidState"
    ]
   },
   {

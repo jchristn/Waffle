@@ -31,6 +31,7 @@ namespace Waffle.Server.Routes
                 return Created(runs.CreateAsync(c.Caller, request, c.Token));
             });
             map.Bind("GET /api/v1/runs/{id}", c => runs.ReadAsync(c.Caller, c.Id, c.Token));
+            map.Bind("GET /api/v1/runs/{id}/request", c => runs.ReadRequestAsync(c.Caller, c.Id, c.Token));
             map.Bind("PATCH /api/v1/runs/{id}", c => runs.UpdateAsync(c.Caller, c.Id, c.Read<RunUpdateRequest>(), c.Token));
             map.BindEmpty("DELETE /api/v1/runs/{id}", c => runs.DeleteAsync(c.Caller, c.Id, c.Token));
             map.Bind("POST /api/v1/runs/{id}/pause", c => runs.PauseAsync(c.Caller, c.Id, c.Token));

@@ -14,6 +14,7 @@ import { useRemote } from '../../hooks/useRemote.ts';
 import { formatDateTime } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { sentenceText } from '../../utils/messages.ts';
+import RunAnnouncer from './RunAnnouncer.tsx';
 import { onlyMeasured } from '../../utils/runNumbers.ts';
 import ExplainScore from './ExplainScore.tsx';
 import { useRunActions } from './runActions.tsx';
@@ -51,6 +52,7 @@ export default function RunPage() {
   const direct = actions(run).filter((a) => ['pause', 'play', 'stop'].includes(a.icon ?? ''));
   return (
     <>
+      <RunAnnouncer key={run.id} run={run} />
       <PageHeader
         title={run.name} crumbs={[{ label: t('nav.runs'), to: '/runs' }]}
         summary={<div className="row"><Badge status={run.state} />{run.model && <Tag mono>{run.model}</Tag>}{run.pinned && <Tag>{label('field', 'pinned')}</Tag>}{run.source !== 'server' && <Tag>{label('source', run.source)}</Tag>}<span>{formatDateTime(run.startedUtc ?? run.createdUtc)}</span><CopyableId value={run.id} short /></div>}

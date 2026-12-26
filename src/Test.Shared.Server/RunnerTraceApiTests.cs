@@ -44,7 +44,8 @@ namespace Test.Shared.Server
             suite.Add("GivenUp", "Rows of an attempt that is given up go away, with their content", GivenUpAsync);
             suite.Add("Lost", "Rows of a run that its runner lost go away before it starts over", LostAsync);
             suite.Add("Refused", "A record that cannot be stored is counted, and the others are stored", RefusedAsync);
-            suite.Add("Cancelled", "A run cancelled while its runner is away keeps what came, and nothing is left of the delivery later", CancelledAsync);
+            suite.Add("Cancelled", "A run cancelled while its runner is away keeps what came, and nothing is left of the delivery later", (host, ct) => CancelledAsync(host, false, ct));
+            suite.Add("CancelledWaiting", "A run cancelled while it waits for its runner is said to have gaps too, and no step of it runs on", (host, ct) => CancelledAsync(host, true, ct));
             suite.Add("Revoked", "A run whose runner is revoked keeps the trace that came", RevokedAsync);
             suite.Add("Outage", "A run outlives a time without database", OutageAsync);
             suite.Add("Content", "A run without content keeps no text of a report or a reason", ContentAsync);
@@ -346,7 +347,7 @@ namespace Test.Shared.Server
             CoreAssert.True(!done.TelemetryComplete && done.DroppedRecords == 2, "both are counted: " + done.DroppedRecords);
         }
 
-        private static async Task CancelledAsync(ServerHost host, CancellationToken ct)
+        private static async Task CancelledAsync(ServerHost host, bool waiting, CancellationToken ct)
         {
             RunnerCredential made = await RunnerLinkApiTests.EnrollAsync(host, ct).ConfigureAwait(false);
             Run run;
@@ -360,6 +361,7 @@ namespace Test.Shared.Server
                 offer = await RunnerLinkApiTests.TakeAsync(link, ct).ConfigureAwait(false);
                 next = await SendAsync(link, offer, 1, records.Take(60), ct).ConfigureAwait(false);
             }
+            if (waiting) await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.WaitingForRunner, ct).ConfigureAwait(false);
             (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/cancel", null, ct).ConfigureAwait(false)).Expect(202);
             Run cancelled = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Cancelled, ct).ConfigureAwait(false);
             string rows = await RowsAsync(host, run.Id, ct).ConfigureAwait(false);

@@ -40,6 +40,7 @@ namespace Test.Shared.Server
             suite.Add("Waits", "A shorter time between clean-ups and counts ends the wait that has begun", (h, ct) => WaitsAsync(kind, ct));
             suite.Add("Limiter", "A higher limit lets waiting model requests go at once", LimiterAsync);
             suite.Add("Delay", "A wait follows its setting and counts the time that passed", DelayAsync);
+            suite.Add("Phases", "Steps are listed from their start, and one that a broken attempt left open is closed by the next", PhasesAsync);
             return suite.Build();
         }
 
@@ -103,6 +104,47 @@ namespace Test.Shared.Server
             Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             Follows(after, done, "at the end");
             CoreAssert.Equal(whole.CompletedTrials + " " + whole.ChecksTotal + " " + whole.ChecksPassed, done.CompletedTrials + " " + done.ChecksTotal + " " + done.ChecksPassed, "the same as without a break");
+        }
+
+        private static async Task PhasesAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
+            string subject = await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false);
+            model.DelayMs = 60;
+            Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty", "output" }, settings = ExecutorApiTests.Settings(2, 2) }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            async Task<List<RunPhase>> Phases()
+            {
+                return (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/phases?maxResults=100", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunPhase>>().Objects.Where(p => p.Name == "evaluate").ToList();
+            }
+            await UntilAsync(host, run.Id, 2, ct).ConfigureAwait(false);
+            List<RunPhase> phases = new List<RunPhase>();
+            for (int i = 0; i < 200 && phases.Count < 1; i++)
+            {
+                phases = await Phases().ConfigureAwait(false);
+                await Task.Delay(10, ct).ConfigureAwait(false);
+            }
+            Run live = await ExecutorApiTests.ReadAsync(host, run.Id, ct).ConfigureAwait(false);
+            CoreAssert.True(live.State == RunStateEnum.Running && phases.Count == 1 && phases[0].Status == "running" && phases[0].ItemCount == run.TrialCount && phases[0].StartedUtc != null, "while it runs: " + live.State + " " + String.Join(",", phases.Select(p => p.Status + " " + p.ItemCount)));
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/pause", null, ct).ConfigureAwait(false)).Expect(202);
+            await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Paused, ct).ConfigureAwait(false);
+            CoreAssert.True((await Phases().ConfigureAwait(false)).Single().Status != "running", "a pause ends the step");
+            // What a server that was killed leaves behind.
+            RunPhase left = (await Phases().ConfigureAwait(false)).Single();
+            RunPhase stored = (await host.Server.Services.Database.RunPhases.ReadAsync(TenantScope.All, left.Id, ct).ConfigureAwait(false))!;
+            stored.Status = "running";
+            await host.Server.Services.Database.RunPhases.UpdateAsync(stored, ct).ConfigureAwait(false);
+            model.DelayMs = 400;
+            (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
+            for (int i = 0; i < 400 && phases.Count < 2; i++)
+            {
+                phases = await Phases().ConfigureAwait(false);
+                await Task.Delay(10, ct).ConfigureAwait(false);
+            }
+            CoreAssert.Equal("cancelled", phases.Single(p => p.Id == left.Id).Status, "the step of the attempt before");
+            CoreAssert.Equal("running", phases.Single(p => p.Id != left.Id).Status, "the step of this attempt");
+            model.DelayMs = 0;
+            await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            CoreAssert.True((await Phases().ConfigureAwait(false)).All(p => p.Status != "running"), "nothing is left open");
         }
 
         private static async Task RunnerAsync(ServerHost host, CancellationToken ct)

@@ -47,6 +47,11 @@ async function followRun(page: Page, id: string): Promise<Stored> {
   await expect.poll(() => progress(page), { timeout: 20000 }).toBeGreaterThan(0);
   const first = await progress(page);
   expect((await api<Stored>(page, `/runs/${id}`)).state).toBe('running');
+  // The step is listed while it runs, and after a reload.
+  const steps = page.locator('section', { has: page.getByRole('heading', { name: 'Steps' }) });
+  await expect(steps.locator('li', { hasText: 'Evaluate' })).toContainText('Running');
+  await page.reload();
+  await expect(steps.locator('li', { hasText: 'Evaluate' })).toContainText('Running');
   await expect.poll(() => progress(page), { timeout: 20000 }).toBeGreaterThan(first);
   await expect(page.locator('.page-head')).toContainText('Completed', { timeout: 60000 });
   const stored = await api<Stored>(page, `/runs/${id}`);
@@ -56,6 +61,7 @@ async function followRun(page: Page, id: string): Promise<Stored> {
   expect(stored.overallScore).toBeGreaterThan(0.5);
   expect(stored.overallScore).toBeLessThan(1);
   expect(await progress(page)).toBe(stored.trialCount);
+  await expect(page.getByTestId('run-result')).toContainText('Overall score');
   return stored;
 }
 
@@ -123,6 +129,25 @@ test('a run on the server shows its progress and its results', async ({ page }) 
   const stored = await followRun(page, run.server);
   await readResults(page, run.server, stored);
   expect(problems).toEqual([]);
+});
+
+test('a run is copied with its settings, and a session that ended does not lose them', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/runs/new?from=${run.server}`);
+  await settled(page);
+  await expect(field(page, 'name')).toHaveValue('Real server run copy');
+  for (const [setting, value] of Object.entries({ seed: '1234', trials: '1', concurrency: '1', minCases: '8', pauseBetweenTrialsMs: '700' })) await expect(field(page, setting)).toHaveValue(value);
+  await expect(page.getByRole('checkbox', { name: 'Ambiguity' })).toBeChecked();
+  await field(page, 'name').fill('Changed copy');
+  const token = await page.evaluate(() => localStorage.getItem('waffle.token'));
+  await page.request.post('/api/v1/auth/logout', { headers: { Authorization: `Bearer ${token}` } });
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  await expect(page.getByRole('dialog', { name: 'Your session ended' })).toBeVisible();
+  await field(page, 'password').fill('password');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Review the plan' })).toBeVisible();
+  await page.getByRole('button', { name: 'Change' }).click();
+  await expect(field(page, 'name')).toHaveValue('Changed copy');
 });
 
 test('a runner is enrolled in the dashboard, and a run on it shows its progress and its results', async ({ page }) => {

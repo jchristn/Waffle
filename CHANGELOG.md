@@ -73,6 +73,9 @@ alpha and may contain breaking changes.
 - Comparisons say "Not certain" instead of "No change" when a large difference could be chance. They list the changed cases with both replies side by side, and export as Markdown or JSON.
 - The dashboard lists runs that have not ended first, shows tables as cards on phones, takes scores, rates and tolerances in percent, exports runs as Markdown or JSON, and deletes several runs at once. Charts of quality join only runs that measured the same behaviors.
 - Changed: a run that a baseline uses cannot be deleted.
+- Runs of task packs only (`"steps": ["packs"]`), with their own plan, progress and overview.
+- Live lists steps from their start and shows the result with how to read it, and screen readers hear the progress. "Duplicate and change" opens New run with everything a run was started with (`GET /api/v1/runs/{id}/request`). Input that is not saved is not lost without a question or when a session ends. Setup continues with a saved endpoint.
+- Fixed: a run cancelled while it waited for its runner kept steps that never ended.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

@@ -27,6 +27,8 @@ import { labelFor, useText } from '../../i18n/useText.ts';
 import { saveBlob } from '../../utils/save.ts';
 import { trialStatus } from '../../utils/verdict.ts';
 import { sentenceText } from '../../utils/messages.ts';
+import { onlyPacks } from '../../utils/runResult.ts';
+import PackResults, { PackTile } from './PackResults.tsx';
 import { ReplayNote, TotalTiles } from '../../components/RunNotes.tsx';
 import { isReplay, onlyMeasured, runTotals } from '../../utils/runNumbers.ts';
 import PerformanceOverview, { PerformanceNotices } from './PerformanceOverview.tsx';
@@ -46,12 +48,14 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
   const rate = run.checksTotal > 0 ? run.checksPassed / run.checksTotal : null;
   const measured = onlyMeasured(run);
   const lists = [['strengths', run.strengths, 'check'], ['weaknesses', run.weaknesses, 'alert'], ['warnings', run.warnings, 'info']] as const;
+  if (onlyPacks(run)) return <PackOverview run={run} lists={lists} />;
   return (
     <>
       <ReplayNote run={run} />
       {measured && <Notice>{t('run.onlyMeasured')} <Link to={`${base}/performance`}>{t('run.tab.performance')}</Link></Notice>}
       <div className="tiles">
         {!measured && <><button type="button" className="tile" onClick={onExplain} disabled={run.overallScore === null}><span className="tile-label">{t('run.overall')}</span><span className="tile-value num">{formatPercent(run.overallScore)}</span><span className="tile-note ltr">{run.overallScore === null ? t('run.noScore') : `${formatPercent(run.overallLow)} - ${formatPercent(run.overallHigh)}`}</span></button>
+        {run.packTrials > 0 && <PackTile run={run} />}
         <Tile label={label('field', 'caseCount')} value={formatNumber(run.caseCount)} note={run.notApplicableCount > 0 ? t('newRun.notApplicable', { count: run.notApplicableCount }) : undefined} to={`${base}/cases`} />
         <Tile label={label('field', 'trialCount')} value={formatNumber(run.trialCount)} note={t('run.trialsDone', { count: run.completedTrials, value: formatNumber(run.completedTrials) })} to={`${base}/cases`} />
         <Tile label={t('run.checksPassed')} value={formatPercent(rate)} note={formatOf(run.checksPassed, run.checksTotal)} />
@@ -66,7 +70,8 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
           rows={dims.data.objects.map((d) => ({ key: d.id, name: label('dimension', d.dimension), entries: [{ score: d.score, low: d.low, high: d.high }], confidence: d.confidence, onPick: () => void navigate(`${base}/cases?dimension=${encodeURIComponent(d.dimension)}`) }))}
         />
       )}
-      <div className="grid-3">{lists.filter(([, items]) => !measured || items.length > 0).map(([key, items, icon]) => <section key={key} className="panel"><h2>{t(`run.${key}`)}</h2>{items.length === 0 ? <p className="muted">{t('run.noItems')}</p> : <ul className="icon-list">{items.map((x, i) => <li key={i}><Icon name={icon} size={14} /><span className="wrap-anywhere" dir="auto">{sentenceText(x, run.messages)}</span></li>)}</ul>}</section>)}</div>
+      {run.packTrials > 0 && <PackResults run={run} />}
+      <div className="grid-3">{lists.filter(([, items]) => !measured || items.length > 0).map((x) => <Sentences key={x[0]} run={run} list={x} />)}</div>
       {dims.data && dims.data.objects.some((d) => d.confidenceReasons.length > 0) && (
         <details className="panel"><summary>{t('run.confidenceReasons')}</summary><ul className="run-list">{dims.data.objects.filter((d) => d.confidenceReasons.length > 0).map((d) => <li key={d.id}><strong>{label('dimension', d.dimension)}</strong><span className="muted small" dir="auto">{d.confidenceReasons.join('; ')}</span><Badge status={d.confidence} group="confidence" /></li>)}</ul></details>
       )}
@@ -75,6 +80,30 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
         columns={withCell(columnsFor<RunSubDimension>('!subDimension', 'dimension', 'score=score', 'low', 'high', 'confidence', 'cases', 'trials', '-trapScore', '-controlScore', '-indicative'), 'trials', (d) => formatNumber(d.trials))}
       />}
       {sub && <SubDimension run={run} sub={sub} onClose={() => setSub(null)} />}
+    </>
+  );
+}
+
+type SentenceList = readonly [string, readonly string[], 'check' | 'alert' | 'info'];
+
+function Sentences({ run, list: [key, items, icon] }: Props & { list: SentenceList }) {
+  const { t } = useText();
+  return <section className="panel"><h2>{t(`run.${key}`)}</h2>{items.length === 0 ? <p className="muted">{t('run.noItems')}</p> : <ul className="icon-list">{items.map((x, i) => <li key={i}><Icon name={icon} size={14} /><span className="wrap-anywhere" dir="auto">{sentenceText(x, run.messages)}</span></li>)}</ul>}</section>;
+}
+
+/** The overview of a run without cases: it has no score and no dimensions, so the results of its packs come first. */
+function PackOverview({ run, lists }: Props & { lists: readonly SentenceList[] }) {
+  const { t, label } = useText();
+  const base = `/runs/${run.id}`;
+  return (
+    <>
+      <div className="tiles">
+        <PackTile run={run} />
+        <Tile label={label('field', 'packTrials')} value={formatNumber(run.packTrials)} note={t('run.trialsDone', { count: run.completedPackTrials, value: formatNumber(run.completedPackTrials) })} to={`${base}/tasks`} />
+        <Tile label={label('field', 'durationMs')} value={formatDuration(run.durationMs)} to={`${base}/timeline`} />
+      </div>
+      <PackResults run={run} />
+      {lists.filter(([, items]) => items.length > 0).map((x) => <Sentences key={x[0]} run={run} list={x} />)}
     </>
   );
 }

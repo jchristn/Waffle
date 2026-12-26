@@ -2,6 +2,7 @@ namespace Waffle.Server.Core.Runs
 {
     using System.Collections.Generic;
     using Waffle.Configuration;
+    using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Suites;
@@ -15,6 +16,7 @@ namespace Waffle.Server.Core.Runs
         private List<string> _Selection = new List<string>();
         private List<ISuiteSource> _Suites = new List<ISuiteSource>();
         private List<Pack> _Packs = new List<Pack>();
+        private List<PackOutline> _Outlines = new List<PackOutline>();
 
         internal RunRequest Request { get; }
 
@@ -54,6 +56,15 @@ namespace Waffle.Server.Core.Runs
         {
             get { return _Packs; }
             init { _Packs = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// The tasks of the packs, in the same order.
+        /// </summary>
+        internal List<PackOutline> Outlines
+        {
+            get { return _Outlines; }
+            init { _Outlines = Require.NoNulls(value); }
         }
 
         internal RunWork Work { get; }

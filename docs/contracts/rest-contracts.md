@@ -162,12 +162,13 @@ Every other message is an event:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `phase` | string | `planning`, `running`, `judging`, `scoring`, `performance` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped. |
+| `phase` | string | `planning`, `running`, `judging`, `scoring`, `performance`, `packs` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped. |
 | `totalTrials`, `completedTrials`, `activeTrials`, `errors` | integer | Trials. A resumed run counts those that finished before. |
 | `inputTokens`, `outputTokens`, `requests`, `retries` | integer | Usage so far, also from before a pause. `retries` rises at once, the others when a trial ends. |
 | `judgeRequests`, `checksTotal`, `checksPassed` | integer | Requests to judges, and checks of the trials that ended. |
 | `estimatedCostUsd` | number or null | Cost so far. |
-| `measurements`, `totalMeasurements` | integer | Requests of the performance step that are done, and all it plans. 0 before that step. A runner does not report them while it works. |
+| `measurements`, `totalMeasurements` | integer | Requests of the performance step that are done, and all it plans. 0 before that step. |
+| `packTrials`, `completedPackTrials`, `passedPackTrials` | integer | Trials of task packs: planned, finished and passed. `totalTrials` leaves them out. |
 | `elapsedMs` | number | Time since the run first started, including pauses. |
 | `message` | string or null | What is happening. |
 
@@ -297,6 +298,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/runs` | viewer | query `RunFilter` | 200 `EnumerationResult<Run>` |  | List runs. |
 | POST | `/api/v1/runs` | tenantAdministrator | `RunRequest` | 201 `Run` | `validationFailed`, `notFound`, `profileInvalid`, `selectionInvalid`, `idempotencyMismatch`, `noExecutor` | Create a run and queue it. Answers 200 with the first run when an idempotency key repeats. |
 | GET | `/api/v1/runs/{id}` | viewer |  | 200 `Run` | `notFound` | Read a run. |
+| GET | `/api/v1/runs/{id}/request` | viewer |  | 200 `RunRequest` | `notFound`, `invalidState` | The request that starts the same run again, to change it first. Records it names can be gone by now. |
 | PATCH | `/api/v1/runs/{id}` | tenantAdministrator | `RunUpdateRequest` | 200 `Run` | `notFound`, `validationFailed` | Change the name or labels. |
 | DELETE | `/api/v1/runs/{id}` | tenantAdministrator |  | 204 | `notFound`, `invalidState`, `pinned`, `inUse` | Delete a run with its results, content and comparisons. The run must have ended, must not be pinned and must not be the run of a baseline. |
 | POST | `/api/v1/runs/{id}/pause` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState` | Finish active trials and start no new ones. |
@@ -811,6 +813,9 @@ One evaluation, started here or imported.
 | `trialCount` | integer | no | Trials of the run. Before it ends, those that are planned. Cases that do not apply have none. |
 | `completedTrials` | integer | no | Trials finished. This and the other counters are live while the run is in progress, also after it was continued. For a run on a runner they are as old as its last heartbeat. |
 | `errorCount` | integer | no | Trials that ended in an error. |
+| `packTrials` | integer | no | Trials of task packs planned. `trialCount` leaves them out. |
+| `completedPackTrials` | integer | no | Trials of task packs finished, live while the run is in progress. |
+| `passedPackTrials` | integer | no | Trials of task packs that passed. |
 | `notApplicableCount` | integer | no | Cases that did not apply. |
 | `checksTotal` | integer | no | Checks. |
 | `checksPassed` | integer | no | Checks passed. |
@@ -1956,7 +1961,7 @@ Run to plan or start.
 | `profile` | JSON | yes | Run profile document, instead of `profileId`. |
 | `settings` | JSON | yes | Explicit run settings, for example `{ "trials": 5, "limits": { "maxCostUsd": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |
 | `selection` | string[] | yes | Dimensions, groups or templates. Default: the profile's selection, otherwise `quick`, as in `waffle run`. `all` runs every dimension. An empty list is refused. |
-| `steps` | string[] | yes | Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. |
+| `steps` | string[] | yes | Steps to run: `behavior` (the cases), `performance` and `packs`, one or more of them. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run whenever `packIds` names some, so `["packs"]` runs nothing else. `performance` needs a subject with `api` or `command` access. `packs` needs `packIds` and a subject with `harness` or `command` access. |
 | `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
 | `packIds` | string[] | yes | Packs to run, at most 32. They need a runner. |
 | `executor` | string | yes | `automatic` (default), `server` or `runner`. At most 16 characters. |
@@ -1964,6 +1969,8 @@ Run to plan or start.
 | `runnerLabels` | string[] | yes | Labels a runner must have, at most 32. |
 | `labels` | map of string | yes | Free labels, at most 32. |
 | `idempotencyKey` | string | yes | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |
+
+`GET /api/v1/runs/{id}/request` gives this record for a run that was started here. It has no `idempotencyKey`, and `steps` says what the run did. `profileId` is set when the profile is still what it was. When it was changed or deleted since, `profile` has the document as it was, so the same request gives the same run. An import or a repeated judging has no request and answers `invalidState`.
 
 ### RunUpdateRequest
 
@@ -2058,7 +2065,29 @@ What a run would do.
 | `warnings` | string[] | no | Warnings. |
 | `messages` | `RunMessage[]` | no | Codes and values of the sentences in `warnings`, matched by equal text. A sentence without a code has no entry. |
 | `performance` | `RunPlanPerformance` | yes | What the performance step would send, or null when it will not run. The estimates above leave it out. |
+| `packs` | `RunPlanPacks` | yes | What the packs step would do, or null when the run names no pack. The counts above leave it out. Its tokens and cost are not estimated, because an agent decides itself how many requests it sends. |
 | `executors` | `RunExecutorOption[]` | no | Executors, at most 100. |
+
+### RunPlanPacks
+
+What the packs step of a run would do.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `tasks` | integer | no | Tasks that are turned on. |
+| `trials` | integer | no | Trials of these tasks. |
+| `packs` | `RunPlanPack[]` | no | Size by pack. |
+
+### RunPlanPack
+
+Planned size of one task pack.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `packId` | string | no | Pack. |
+| `name` | string | no | Name. |
+| `tasks` | integer | no | Tasks that are turned on. |
+| `trials` | integer | no | Trials of these tasks. |
 
 ### RunPlanPerformance
 

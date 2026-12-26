@@ -30,6 +30,9 @@ namespace Waffle.Server.Core.Models
         private int _TrialCount = 0;
         private int _CompletedTrials = 0;
         private int _ErrorCount = 0;
+        private int _PackTrials = 0;
+        private int _CompletedPackTrials = 0;
+        private int _PassedPackTrials = 0;
         private int _NotApplicableCount = 0;
         private long _ChecksTotal = 0;
         private long _ChecksPassed = 0;
@@ -338,6 +341,33 @@ namespace Waffle.Server.Core.Models
         {
             get { return _ErrorCount; }
             set { _ErrorCount = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Planned trials of task packs. Minimum 0. Default 0.
+        /// </summary>
+        public int PackTrials
+        {
+            get { return _PackTrials; }
+            set { _PackTrials = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Trials of task packs that finished. Minimum 0. Default 0.
+        /// </summary>
+        public int CompletedPackTrials
+        {
+            get { return _CompletedPackTrials; }
+            set { _CompletedPackTrials = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Trials of task packs that passed. Minimum 0. Default 0.
+        /// </summary>
+        public int PassedPackTrials
+        {
+            get { return _PassedPackTrials; }
+            set { _PassedPackTrials = Require.AtLeastZero(value); }
         }
 
         /// <summary>

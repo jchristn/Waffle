@@ -456,6 +456,11 @@ namespace Waffle.Server.Core.Runs
                 stored.EstimatedCostUsd ??= RunBudget.Cost(stored.InputTokens, stored.OutputTokens, priced?.InputPricePerMillionTokens, priced?.OutputPricePerMillionTokens);
                 stored.MeasurementCostUsd = stored.MeasurementRequests < 1 ? null : RunBudget.Cost(stored.MeasurementInputTokens, stored.MeasurementOutputTokens, priced?.InputPricePerMillionTokens, priced?.OutputPricePerMillionTokens);
             }
+            else
+            {
+                execution?.Latest?.CopyPacksTo(stored);
+            }
+
             stored.TelemetryComplete = run.TelemetryComplete;
             stored.DroppedRecords = run.DroppedRecords;
             stored.ErrorCode = outcome?.ErrorCode;

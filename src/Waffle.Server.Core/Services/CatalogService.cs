@@ -34,7 +34,7 @@ namespace Waffle.Server.Core.Services
         private const int _ValidationSeconds = 60;
         private readonly IDatabase _Database;
         private readonly ContentStore _Content;
-        private readonly ConcurrentDictionary<string, string> _RunnerHashes = new ConcurrentDictionary<string, string>();
+        private readonly ConcurrentDictionary<string, PackOutline> _Outlines = new ConcurrentDictionary<string, PackOutline>();
         private readonly RestSettings _Settings;
         private readonly ChangeLog _Changes;
         private readonly WaffleEvaluator _Evaluator = new WaffleEvaluator();
@@ -425,9 +425,20 @@ namespace Waffle.Server.Core.Services
         /// <returns>SHA-256 as 64 hexadecimal digits.</returns>
         internal async Task<string> RunnerHashAsync(Pack pack, CancellationToken token = default)
         {
+            return (await OutlineAsync(pack, token).ConfigureAwait(false)).Hash;
+        }
+
+        /// <summary>
+        /// The tasks and the hash of a pack, from the stored files.
+        /// </summary>
+        /// <param name="pack">Pack.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Outline.</returns>
+        internal async Task<PackOutline> OutlineAsync(Pack pack, CancellationToken token = default)
+        {
             Require.NotNull(pack, nameof(pack));
             string key = pack.Id + ":" + pack.Hash;
-            if (_RunnerHashes.TryGetValue(key, out string? known)) return known;
+            if (_Outlines.TryGetValue(key, out PackOutline? known)) return known;
             Dictionary<string, byte[]> files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
             PackFileFilter filter = new PackFileFilter { ParentId = pack.Id, MaxResults = EnumerationQuery.MaxPageSize };
             do
@@ -443,8 +454,9 @@ namespace Waffle.Server.Core.Services
                 filter.ContinuationToken = page.ContinuationToken;
             }
             while (filter.ContinuationToken != null);
-            string ret = RunnerPackFiles.Sha256(TaskPackLoader.FromFiles(files));
-            _RunnerHashes[key] = ret;
+            TaskPack loaded = TaskPackLoader.FromFiles(files);
+            PackOutline ret = new PackOutline(loaded, RunnerPackFiles.Sha256(loaded));
+            _Outlines[key] = ret;
             return ret;
         }
 

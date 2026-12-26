@@ -11,7 +11,7 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Server.Core.Settings;
 
     /// <summary>
-    /// What the server decides about the performance step of a run. Thread safe (stateless).
+    /// What the server decides about the steps of a run, above all the performance step. Thread safe (stateless).
     /// </summary>
     internal static class PerformanceStep
     {
@@ -26,6 +26,16 @@ namespace Waffle.Server.Core.Runs
         internal const string BehaviorName = "behavior";
 
         /// <summary>
+        /// Name of the step that runs the tasks of packs.
+        /// </summary>
+        internal const string PacksName = "packs";
+
+        /// <summary>
+        /// Name of the profile of a run that has only a choice of steps.
+        /// </summary>
+        internal const string ChosenName = "steps";
+
+        /// <summary>
         /// Why a harness is not measured. Reads on after "The performance step did not run:".
         /// </summary>
         internal const string HarnessReason = "it measures single requests, which a harness does not send";
@@ -38,6 +48,16 @@ namespace Waffle.Server.Core.Runs
         internal static bool IsOn(RunProfile? profile)
         {
             return profile != null && profile.Steps.TryGetValue(RunStepEnum.Performance, out StepProfile? step) && step.Settings.Enabled != false;
+        }
+
+        /// <summary>
+        /// Whether a run has cases.
+        /// </summary>
+        /// <param name="profile">Profile, or null.</param>
+        /// <returns>False when the profile turns them off.</returns>
+        internal static bool HasCases(RunProfile? profile)
+        {
+            return profile == null || !profile.Steps.TryGetValue(RunStepEnum.Behavior, out StepProfile? step) || step.Settings.Enabled != false;
         }
 
         /// <summary>
@@ -56,22 +76,32 @@ namespace Waffle.Server.Core.Runs
         /// <param name="profile">Profile of the run, or null. It is not changed.</param>
         /// <param name="steps">Steps to run, or null to do what the profile says.</param>
         /// <param name="subject">Subject. Not null.</param>
+        /// <param name="hasPacks">Whether the request names task packs. They run then, whatever the steps and the profile say.</param>
         /// <returns>Profile to run with, or null for none.</returns>
-        /// <exception cref="ServerException">The list is empty, names an unknown step, or the subject cannot be measured.</exception>
-        internal static RunProfile? Choose(RunProfile? profile, IReadOnlyList<string>? steps, Subject subject)
+        /// <exception cref="ServerException">The list is empty, names an unknown step, or the subject cannot do a step.</exception>
+        internal static RunProfile? Choose(RunProfile? profile, IReadOnlyList<string>? steps, Subject subject, bool hasPacks)
         {
             Require.NotNull(subject, nameof(subject));
-            if (steps == null) return profile;
+            if (steps == null)
+            {
+                if (profile == null || !hasPacks) return profile;
+                RunProfile named = RunProfileJson.Parse(RunProfileJson.Serialize(profile, false));
+                Turn(named, RunStepEnum.Packs, true);
+                return named;
+            }
             if (steps.Count < 1) throw ServerException.Invalid("steps", "invalid", "`steps` needs at least one step. Leave it out to run what the profile says.");
-            string? unknown = steps.FirstOrDefault(s => s != Name && s != BehaviorName);
-            if (unknown != null) throw ServerException.Invalid("steps", "invalid", "`steps` can hold behavior and performance.");
+            string? unknown = steps.FirstOrDefault(s => s != Name && s != BehaviorName && s != PacksName);
+            if (unknown != null) throw ServerException.Invalid("steps", "invalid", "`steps` can hold behavior, performance and packs.");
             bool measure = steps.Contains(Name);
             bool cases = steps.Contains(BehaviorName);
             if (measure && !CanMeasure(subject)) throw ServerException.Invalid("steps", "invalid", "The performance step cannot run for " + subject.Name + ": " + HarnessReason + ".");
-            if (profile == null && !measure) return null;
-            RunProfile ret = profile == null ? new RunProfile { Name = "steps" } : RunProfileJson.Parse(RunProfileJson.Serialize(profile, false));
+            if (steps.Contains(PacksName) && !hasPacks) throw ServerException.Invalid("packIds", "required", "The packs step needs at least one pack in `packIds`.");
+            if (steps.Contains(PacksName) && subject.Access == SubjectAccessEnum.Api) throw ServerException.Invalid("steps", "invalid", "The packs step cannot run for " + subject.Name + ": a task needs an agent that works in a folder, so a subject with harness or command access.");
+            if (profile == null && !measure && cases) return null;
+            RunProfile ret = profile == null ? new RunProfile { Name = ChosenName } : RunProfileJson.Parse(RunProfileJson.Serialize(profile, false));
             Turn(ret, RunStepEnum.Performance, measure);
             Turn(ret, RunStepEnum.Behavior, cases);
+            if (hasPacks) Turn(ret, RunStepEnum.Packs, true);
             return ret;
         }
 
@@ -122,10 +152,39 @@ namespace Waffle.Server.Core.Runs
             return new PerformanceRequest { Settings = mine, MaxConcurrency = Math.Clamp(most, 1, 1024) };
         }
 
+        /// <summary>
+        /// The steps that a run does, as a request names them.
+        /// </summary>
+        /// <param name="profile">Profile that the run keeps, or null.</param>
+        /// <param name="hasPacks">Whether it names packs.</param>
+        /// <param name="canMeasure">Whether its subject can be measured.</param>
+        /// <returns>Names, or null when the run does nothing.</returns>
+        internal static List<string>? Names(RunProfile? profile, bool hasPacks, bool canMeasure)
+        {
+            List<string> ret = new List<string>();
+            if (HasCases(profile)) ret.Add(BehaviorName);
+            if (canMeasure && IsOn(profile)) ret.Add(Name);
+            if (hasPacks) ret.Add(PacksName);
+            return ret.Count < 1 ? null : ret;
+        }
+
+        /// <summary>
+        /// A profile as text, without what the steps of a request can turn on and off, so that two can be compared.
+        /// </summary>
+        /// <param name="profile">Profile. Not null. It is not changed.</param>
+        /// <returns>JSON.</returns>
+        internal static string WithoutChoice(RunProfile profile)
+        {
+            Require.NotNull(profile, nameof(profile));
+            RunProfile copy = RunProfileJson.Parse(RunProfileJson.Serialize(profile, false));
+            foreach (RunStepEnum step in new RunStepEnum[] { RunStepEnum.Behavior, RunStepEnum.Performance, RunStepEnum.Packs }) copy.Step(step).Settings.Enabled = null;
+            return RunProfileJson.Serialize(copy, false);
+        }
+
         private static void Turn(RunProfile profile, RunStepEnum step, bool on)
         {
             bool given = profile.Steps.TryGetValue(step, out StepProfile? now);
-            // The cases run unless a profile turns them off, a measurement only when it is turned on.
+            // The cases run unless a profile turns them off, the other steps only when they are turned on.
             bool already = step == RunStepEnum.Behavior ? now?.Settings.Enabled != false : given && now!.Settings.Enabled != false;
             if (already != on) profile.Step(step).Settings.Enabled = on;
         }

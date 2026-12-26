@@ -416,6 +416,10 @@ namespace Waffle.Server.Http
             {
                 ResponseType = typeof(Run)
             },
+            new ApiRoute("Runs", "GET", "/api/v1/runs/{id}/request", RoleEnum.Viewer, 200, "The request that starts the same run again, to change it first. Records it names can be gone by now.", new List<string> { "notFound", "invalidState" })
+            {
+                ResponseType = typeof(RunRequest)
+            },
             new ApiRoute("Runs", "PATCH", "/api/v1/runs/{id}", RoleEnum.TenantAdministrator, 200, "Change the name or labels.", new List<string> { "notFound", "validationFailed" })
             {
                 BodyType = typeof(RunUpdateRequest), ResponseType = typeof(Run)

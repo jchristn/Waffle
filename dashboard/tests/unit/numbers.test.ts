@@ -52,6 +52,7 @@ describe('the totals of a run', () => {
   it('tell a run that only measured from one that failed early', () => {
     expect(onlyMeasured({ caseCount: 0, trialCount: 0, measurementRequests: 5 })).toBe(true);
     expect(onlyMeasured({ caseCount: 0, trialCount: 0, measurementRequests: 0 })).toBe(false);
+    expect(onlyMeasured({ caseCount: 0, trialCount: 0, measurementRequests: 5, packTrials: 6 })).toBe(false);
     expect(onlyMeasured({ caseCount: 1, trialCount: 3, measurementRequests: 5 })).toBe(false);
   });
 });

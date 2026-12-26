@@ -517,6 +517,12 @@ export interface Run {
   completedTrials: number;
   /** Trials that ended in an error. */
   errorCount: number;
+  /** Trials of task packs planned. `trialCount` leaves them out. */
+  packTrials: number;
+  /** Trials of task packs finished, live while the run is in progress. */
+  completedPackTrials: number;
+  /** Trials of task packs that passed. */
+  passedPackTrials: number;
   /** Cases that did not apply. */
   notApplicableCount: number;
   /** Checks. */
@@ -2149,7 +2155,7 @@ export interface RunRequest {
   settings?: unknown;
   /** Dimensions, groups or templates. Default: the profile's selection, otherwise `quick`, as in `waffle run`. `all` runs every dimension. An empty list is refused. */
   selection?: string[] | null;
-  /** Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. */
+  /** Steps to run: `behavior` (the cases), `performance` and `packs`, one or more of them. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run whenever `packIds` names some, so `["packs"]` runs nothing else. `performance` needs a subject with `api` or `command` access. `packs` needs `packIds` and a subject with `harness` or `command` access. */
   steps?: string[] | null;
   /** Stored suites to load beside the built-in ones, at most 32. */
   suiteIds?: string[] | null;
@@ -2273,8 +2279,32 @@ export interface RunPlanResponse {
   messages: RunMessage[];
   /** What the performance step would send, or null when it will not run. The estimates above leave it out. */
   performance: RunPlanPerformance | null;
+  /** What the packs step would do, or null when the run names no pack. The counts above leave it out. Its tokens and cost are not estimated, because an agent decides itself how many requests it sends. */
+  packs: RunPlanPacks | null;
   /** Executors, at most 100. */
   executors: RunExecutorOption[];
+}
+
+/** What the packs step of a run would do. */
+export interface RunPlanPacks {
+  /** Tasks that are turned on. */
+  tasks: number;
+  /** Trials of these tasks. */
+  trials: number;
+  /** Size by pack. */
+  packs: RunPlanPack[];
+}
+
+/** Planned size of one task pack. */
+export interface RunPlanPack {
+  /** Pack. */
+  packId: string;
+  /** Name. */
+  name: string;
+  /** Tasks that are turned on. */
+  tasks: number;
+  /** Trials of these tasks. */
+  trials: number;
 }
 
 /** What the performance step of a run would send. */

@@ -18,6 +18,8 @@ interface FeedbackValue {
   notifyError: (error: unknown) => void;
   /** Ask before a destructive action. Resolves false when dismissed. */
   confirm: (request: ConfirmRequest) => Promise<boolean>;
+  /** Drop every message and answer an open question with no. For another person at the same screen. */
+  clear: () => void;
 }
 
 const FeedbackContext = createContext<FeedbackValue | null>(null);
@@ -50,7 +52,9 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     setQuestion(null);
   }, []);
 
-  const value = useMemo(() => ({ notify, dismiss, notifyError, confirm }), [notify, dismiss, notifyError, confirm]);
+  const clear = useCallback(() => { finish(false); setToasts([]); }, [finish]);
+
+  const value = useMemo(() => ({ notify, dismiss, notifyError, confirm, clear }), [notify, dismiss, notifyError, confirm, clear]);
   return (
     <FeedbackContext.Provider value={value}>
       {children}

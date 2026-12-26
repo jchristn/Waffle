@@ -18,10 +18,12 @@ namespace Test.Shared.Server
     using Touchstone.Core;
     using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
+    using Waffle.Server.Core;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Runs;
 
     /// <summary>
     /// Pack runs on the real runner agent while links break and either side restarts.
@@ -42,6 +44,8 @@ namespace Test.Shared.Server
             suite.Add("RunnerRestart", "A pack run whose runner restarts repeats only what was cut off", (host, ct) => TroubleAsync(host, "runner", ct));
             suite.Add("ServerRestart", "A pack run whose server restarts does every task once", (host, ct) => ServerRestartAsync(kind, ct));
             suite.Add("Harness", "A harness of the runner works on a pack, with and without content", HarnessAsync);
+            suite.Add("Only", "A run of task packs alone plans and sends no case, counts its tasks live, and lists its step while it runs", OnlyAsync);
+            suite.Add("Steps", "Steps, settings and the profile decide what a run with packs does, and impossible requests are refused", StepsAsync);
             return suite.Build();
         }
 
@@ -180,6 +184,124 @@ namespace Test.Shared.Server
             {
                 Directory.Delete(root, true);
             }
+        }
+
+        private static string Counts(Run run)
+        {
+            return run.CompletedPackTrials + "/" + run.PackTrials + " passed " + run.PassedPackTrials;
+        }
+
+        private static async Task OnlyAsync(ServerHost host, CancellationToken ct)
+        {
+            if (!PackBuilder.HasShell) return;
+            string root = RunnerFixture.TempFolder();
+            string folder = Path.Combine(root, "pack");
+            Directory.CreateDirectory(root);
+            string log = Path.Combine(root, "asked.log");
+            string go = Path.Combine(root, "go");
+            PackBuilder builder = new PackBuilder();
+            foreach (string id in new string[] { "a", "b" }) builder.Task(id, "{'type':'command','commands':[" + PackBuilder.Sh("grep -q done value.txt") + "]}");
+            string hash = builder.Save(folder);
+            // Task a is solved, task b is not. Every prompt is counted, and the second one waits until the test has looked.
+            string script = "read x; echo asked >> '" + log + "'; [ $(grep -c asked '" + log + "') -lt 2 ] || while [ ! -e '" + go + "' ]; do sleep 0.05; done; case \"$x\" in *\"Do a.\"*) echo done > value.txt;; esac; echo ready";
+            try
+            {
+                await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "only packs", null, ct, p =>
+                {
+                    p.Commands = new List<RunnerCommandRule> { new RunnerCommandRule { Name = "worker", Executable = "sh", Arguments = new List<string> { "-c", script } } };
+                    p.Packs = new List<RunnerPackRule> { new RunnerPackRule { Name = "mine", Path = folder, Sha256 = hash } };
+                }).ConfigureAwait(false);
+                string pack = await UploadAsync(host, folder, hash, ct).ConfigureAwait(false);
+                string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "worker only", access = "command", command = "worker" }, ct).ConfigureAwait(false);
+                object body = new { subjectId = subject, steps = new string[] { "packs" }, runnerId = machine.Id, packIds = new string[] { pack }, settings = new { trials = 2, concurrency = 1, maxRetries = 0, limits = new { maxRequests = 100 } } };
+                RunPlanResponse plan = (await host.Admin.PostAsync("/api/v1/runs/plan", body, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+                CoreAssert.Equal("0 0 0 0", plan.Cases + " " + plan.Trials + " " + plan.EstimatedRequests + " " + plan.Dimensions.Count, "no case is planned");
+                CoreAssert.Equal("2 4 1 2 4", plan.Packs!.Tasks + " " + plan.Packs.Trials + " " + plan.Packs.Packs.Count + " " + plan.Packs.Packs[0].Tasks + " " + plan.Packs.Packs[0].Trials, "tasks and trials");
+                CoreAssert.Equal(RunMessageCodes.PackTasksLeftOut, String.Join(" ", plan.Messages.Select(m => m.Code)), "warnings: nothing about cases or a judge");
+                CoreAssert.True(plan.Executors.Single(o => o.RunnerId == machine.Id).Eligible, "the runner can take it");
+                CoreAssert.True(plan.Settings.Any(s => s.Step == "packs" && s.Name == "trials" && s.Value == "2"), "settings of the step");
+
+                Run run = (await host.Admin.PostAsync("/api/v1/runs", body, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+                CoreAssert.True(run.CaseCount == 0 && run.TrialCount == 0 && run.PackTrials == 4 && run.Trials == 2 && run.MaxRequests == 100 && run.Name.StartsWith("worker only pack ", StringComparison.Ordinal), "the run: " + run.CaseCount + " " + run.TrialCount + " " + run.PackTrials + " " + run.Trials + " " + run.Name);
+                Run live = run;
+                for (int i = 0; i < 1200 && live.CompletedPackTrials < 1; i++)
+                {
+                    await Task.Delay(25, ct).ConfigureAwait(false);
+                    live = await ExecutorApiTests.ReadAsync(host, run.Id, ct).ConfigureAwait(false);
+                }
+                CoreAssert.Equal("1/4 passed 1", Counts(live), "counted while it runs");
+                // The trace comes in messages of its own, a moment after the heartbeat.
+                List<RunPhase> phases = new List<RunPhase>();
+                for (int i = 0; i < 400 && phases.Count < 1; i++)
+                {
+                    await Task.Delay(25, ct).ConfigureAwait(false);
+                    phases = await ListAsync<RunPhase>(host, run, "phases", ct).ConfigureAwait(false);
+                }
+                CoreAssert.Equal("packs running 4", String.Join(",", phases.Select(p => p.Name + " " + p.Status + " " + p.ItemCount)), "the step is listed while it runs");
+                await File.WriteAllTextAsync(go, "", ct).ConfigureAwait(false);
+
+                Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                CoreAssert.Equal("a1passed a2passed b1failed b2failed", Outcomes(await ListAsync<TaskResult>(host, run, "tasks", ct).ConfigureAwait(false)), "tasks");
+                CoreAssert.Equal("4/4 passed 2", Counts(done), "counted at the end");
+                CoreAssert.True(done.Complete && done.OverallScore == null && done.CompletedTrials == 0 && done.ReportHash == null, "no score");
+                CoreAssert.Equal(4, File.ReadAllLines(log).Length, "prompts: only those of the tasks");
+                CoreAssert.Equal("packs completed", String.Join(",", (await ListAsync<RunPhase>(host, run, "phases", ct).ConfigureAwait(false)).Select(p => p.Name + " " + p.Status)), "steps at the end");
+
+                // A clone keeps the choice.
+                Run clone = (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/clone", new { name = "again" }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+                CoreAssert.Equal("4/4 passed 2", Counts(await ExecutorApiTests.WaitAsync(host, clone.Id, RunStateEnum.Completed, ct).ConfigureAwait(false)), "the clone runs only the packs too");
+                CoreAssert.Equal(8, File.ReadAllLines(log).Length, "and sends no case");
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        private static async Task StepsAsync(ServerHost host, CancellationToken ct)
+        {
+            string root = RunnerFixture.TempFolder();
+            string folder = Path.Combine(root, "pack");
+            PackBuilder builder = new PackBuilder();
+            foreach (string id in new string[] { "a", "b" }) builder.Task(id, "{'type':'command','commands':[" + PackBuilder.Sh("true") + "]}");
+            string hash = builder.Save(folder);
+            try
+            {
+                string pack = await UploadAsync(host, folder, hash, ct).ConfigureAwait(false);
+                string agent = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "agent", access = "harness", harness = "claude" }, ct).ConfigureAwait(false);
+                string model = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "endpoint", access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m" }, ct).ConfigureAwait(false);
+                string[] packs = new string[] { pack };
+                string[] only = new string[] { "packs" };
+                foreach (string path in new string[] { "/api/v1/runs", "/api/v1/runs/plan" })
+                {
+                    (await host.Admin.PostAsync(path, new { subjectId = agent, steps = only }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "packIds");
+                    (await host.Admin.PostAsync(path, new { subjectId = model, steps = only, packIds = packs }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "steps");
+                    (await host.Admin.PostAsync(path, new { subjectId = agent, steps = only, packIds = packs, profile = Profile(new { a = new { enabled = false }, b = new { enabled = false } }, true) }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "packIds");
+                }
+                async Task<string> Plan(object body)
+                {
+                    RunPlanResponse plan = (await host.Admin.PostAsync("/api/v1/runs/plan", body, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+                    return (plan.Cases > 0 ? "cases" : "none") + " " + (plan.Packs == null ? "-" : plan.Packs.Tasks + "x" + plan.Packs.Trials) + (plan.Messages.Any(m => m.Code == "noJudge") ? " noJudge" : "") + (plan.Messages.Any(m => m.Code == "nothingEnabled") ? " nothing" : "");
+                }
+                string[] selection = new string[] { "output" };
+                CoreAssert.Equal("cases - noJudge", await Plan(new { subjectId = agent, selection }).ConfigureAwait(false), "without packs");
+                CoreAssert.Equal("cases 2x6 noJudge", await Plan(new { subjectId = agent, selection, packIds = packs }).ConfigureAwait(false), "packs beside the cases");
+                CoreAssert.Equal("cases 2x6 noJudge", await Plan(new { subjectId = agent, selection, packIds = packs, steps = new string[] { "behavior", "packs" } }).ConfigureAwait(false), "both named");
+                CoreAssert.Equal("cases 2x6 noJudge", await Plan(new { subjectId = agent, selection, packIds = packs, profile = Profile(new { }, false) }).ConfigureAwait(false), "a pack that the request names runs although the profile turns the step off");
+                CoreAssert.Equal("none 1x5", await Plan(new { subjectId = agent, packIds = packs, steps = only, profile = Profile(new { a = new { trials = 5 }, b = new { enabled = false } }, true) }).ConfigureAwait(false), "settings of single tasks");
+                object off = new { schemaVersion = "1.0", name = "no cases", defaults = new { }, steps = new { behavior = new { enabled = false } } };
+                CoreAssert.Equal("none 2x6", await Plan(new { subjectId = agent, packIds = packs, profile = off, settings = new { trials = 3 } }).ConfigureAwait(false), "a profile without cases");
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        private static object Profile(object tasks, bool enabled)
+        {
+            string text = ServerJson.Serialize(tasks).Replace("\"a\":", "\"PACK/a\":", StringComparison.Ordinal).Replace("\"b\":", "\"PACK/b\":", StringComparison.Ordinal).Replace("PACK", "small", StringComparison.Ordinal);
+            return new { schemaVersion = "1.0", name = "tasks", defaults = new { }, steps = new { packs = new { enabled, tasks = JsonDocument.Parse(text).RootElement.Clone() } } };
         }
 
         private static async Task HarnessAsync(ServerHost host, CancellationToken ct)

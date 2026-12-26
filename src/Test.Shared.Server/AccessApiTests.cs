@@ -100,6 +100,7 @@ namespace Test.Shared.Server
                 ApiClient client = route.Role == RoleEnum.Viewer ? host.Viewer : route.Role == RoleEnum.TenantAdministrator ? host.Admin : host.System;
                 ApiReply reply = await client.GetAsync(Fill(route.Path, world), ct).ConfigureAwait(false);
                 if (route.Path == "/api/v1/payloads/{id}/content") reply.Fails(403, "contentForbidden");
+                else if (route.Path == "/api/v1/runs/{id}/request") reply.Fails(409, "invalidState"); // The run of the sample world is an import. RunApiTests reads the request of runs that started here.
                 else reply.Expect(200);
                 foreach (string word in new string[] { "sk-world", "cipher", "tokenHash", "credentialHash", "passwordHash", "secretHash", "private words" }) CoreAssert.True(!reply.Text.Contains(word, StringComparison.OrdinalIgnoreCase), route.Key + " shows " + word);
             }

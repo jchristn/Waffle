@@ -281,10 +281,12 @@ namespace Waffle.Server.Core.Runners
         private static async Task<RunOutcome> StopAsync(RunExecution execution, RunnerLease lease, RunnerTrace trace, RunStateEnum state)
         {
             await trace.DrainAsync().ConfigureAwait(false);
-            if (RunStates.Ended.Contains(state) && lease.LastSequence > 0)
+            bool ended = RunStates.Ended.Contains(state);
+            if (lease.LastSequence > 0 && (ended || state == RunStateEnum.WaitingForRunner))
             {
-                await trace.ClosePhasesAsync().ConfigureAwait(false);
-                // The runner has not said how the run ended, so there can be more that nobody will store.
+                if (ended) await trace.ClosePhasesAsync().ConfigureAwait(false);
+                // The runner has not said how the run ended, so there can be more that nobody will store. When it comes back, the trace is
+                // counted again from its start.
                 execution.Run.TelemetryComplete = false;
             }
             return new RunOutcome(state, null);
@@ -361,6 +363,12 @@ namespace Waffle.Server.Core.Runners
             }
             while (filter.ContinuationToken != null);
             await execution.WriteAsync(new WriteBatch().DeleteChildren<TaskResult>(run.Id).Add(PackRows.From(run, packs, ids, trials)), new List<string> { "tasks" }).ConfigureAwait(false);
+            Run known = new Run { TrialCount = run.TrialCount, PackTrials = run.PackTrials };
+            (execution.Latest ?? RunProgress.From(run)).CopyTo(known);
+            PackRows.Count(known, packs);
+            RunProgress last = RunProgress.From(known);
+            last.Phase = PerformanceStep.PacksName;
+            execution.Progress(last);
         }
     }
 }

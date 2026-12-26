@@ -392,16 +392,20 @@ namespace Waffle.Server.Core.Runners
         {
             // Before the evaluator has planned, and in a run of task packs alone, the runner has no counters. The known ones stay.
             bool counted = active.TotalTrials > 0;
-            Run known = new Run { TrialCount = execution.Run.TrialCount };
+            Run known = new Run { TrialCount = execution.Run.TrialCount, PackTrials = execution.Run.PackTrials };
             (execution.Latest ?? RunProgress.From(execution.Run)).CopyTo(known);
             RunProgress ret = counted ? new RunProgress
             {
                 TotalTrials = active.TotalTrials, CompletedTrials = active.CompletedTrials, ActiveTrials = active.ActiveTrials, Errors = active.Errors, InputTokens = active.InputTokens, OutputTokens = active.OutputTokens,
                 Requests = active.Requests, Retries = active.Retries, JudgeRequests = active.JudgeRequests, ChecksTotal = active.ChecksTotal, ChecksPassed = active.ChecksPassed, EstimatedCostUsd = active.EstimatedCostUsd
             } : RunProgress.From(known);
-            ret.Phase = active.TotalMeasurements > 0 ? PerformanceStep.Name : counted || execution.Run.TrialCount < 1 ? "running" : "planning";
+            ret.Phase = active.PackTrials > 0 ? PerformanceStep.PacksName : active.TotalMeasurements > 0 ? PerformanceStep.Name : counted || execution.Run.TrialCount < 1 ? "running" : "planning";
             ret.Measurements = active.Measurements;
             ret.TotalMeasurements = active.TotalMeasurements;
+            // Before the packs step the runner has not counted them, and the known ones stay.
+            ret.PackTrials = active.PackTrials > 0 ? active.PackTrials : known.PackTrials;
+            ret.CompletedPackTrials = active.PackTrials > 0 ? active.CompletedPackTrials : known.CompletedPackTrials;
+            ret.PassedPackTrials = active.PackTrials > 0 ? active.PassedPackTrials : known.PassedPackTrials;
             ret.ElapsedMs = Math.Max(0, (DateTime.UtcNow - (execution.Run.StartedUtc ?? DateTime.UtcNow)).TotalMilliseconds);
             return ret;
         }

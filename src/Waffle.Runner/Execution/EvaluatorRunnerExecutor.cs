@@ -504,6 +504,7 @@ namespace Waffle.Runner.Execution
                 }
                 string start = journals.PacksStart;
                 foreach (TaskResult done in finished) WritePackTrial(context, start, done);
+                RunnerPackCounter counter = new RunnerPackCounter(RunnerPackCounter.Plan(packs, behavior.Profile, settings), finished, context.PackTrials);
                 PackEvaluation ret = await new TaskPackEvaluator { AllowCommands = true, Judge = judge }.EvaluatePacksAsync(new PackEvaluationRequest
                 {
                     Packs = packs,
@@ -532,6 +533,7 @@ namespace Waffle.Runner.Execution
                             WriteEvent(context, "notice", RunnerEventCodes.PackTrialRepeats, new Dictionary<string, string> { { "pack", r.Pack }, { "task", r.Task }, { "error", ex.Message } }, "A trial of " + r.Pack + "/" + r.Task + " is not in the journal and runs again after a restart: " + ex.Message);
                         }
                         WritePackTrial(context, start, r);
+                        counter.Add(r);
                     })
                 }, agent, token).ConfigureAwait(false);
                 if (!context.Offer.CaptureContent) RunnerPackContent.Remove(ret);

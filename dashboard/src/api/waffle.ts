@@ -49,11 +49,11 @@ export class WaffleApi {
     return tenant && !UNSCOPED.has(kind) ? { ...query, tenantId: tenant } : query;
   }
 
-  login(body: T.LoginRequest): Promise<T.LoginResponse> { return this.http.post(`${V1}/auth/login`, body); }
+  login(body: T.LoginRequest): Promise<T.LoginResponse> { return this.http.post(`${V1}/auth/login`, body, { direct: true }); }
   /** What the sign-in page may show. Needs no session. */
-  signInOptions(signal?: AbortSignal): Promise<T.SignInOptions> { return this.http.get(`${V1}/auth/options`, undefined, signal); }
-  logout(): Promise<void> { return this.http.post(`${V1}/auth/logout`); }
-  me(signal?: AbortSignal): Promise<T.IdentityResponse> { return this.http.get(`${V1}/auth/me`, undefined, signal); }
+  signInOptions(signal?: AbortSignal): Promise<T.SignInOptions> { return this.http.json('GET', `${V1}/auth/options`, { signal, direct: true }); }
+  logout(): Promise<void> { return this.http.post(`${V1}/auth/logout`, undefined, { direct: true }); }
+  me(signal?: AbortSignal): Promise<T.IdentityResponse> { return this.http.json('GET', `${V1}/auth/me`, { signal, direct: true }); }
   changePassword(body: T.PasswordChangeRequest): Promise<void> { return this.http.post(`${V1}/auth/password`, body); }
 
   list<K extends keyof Lists>(kind: K, query?: Query, signal?: AbortSignal): Promise<T.Page<Lists[K]>> { return this.http.get(`${V1}/${kind}`, this.scoped(kind, query), signal); }
@@ -86,6 +86,8 @@ export class WaffleApi {
   planRun(body: T.RunRequest, signal?: AbortSignal): Promise<T.RunPlanResponse> { return this.http.post(`${V1}/runs/plan`, body, { signal }); }
   startRun(body: T.RunRequest, tenantId?: string | null): Promise<T.Run> { return this.http.post(`${V1}/runs`, body, { query: this.scoped('runs', undefined, tenantId) }); }
   updateRun(key: string, body: T.RunUpdateRequest): Promise<T.Run> { return this.http.json('PATCH', `${V1}/runs/${id(key)}`, { body }); }
+  /** What started a run, to change it before another one. */
+  runRequest(key: string, signal?: AbortSignal): Promise<T.RunRequest> { return this.http.get(`${V1}/runs/${id(key)}/request`, undefined, signal); }
   runAction(key: string, action: RunAction): Promise<T.Run> { return this.http.post(`${V1}/runs/${id(key)}/${action}`); }
   cloneRun(key: string, body: T.RunCloneRequest): Promise<T.Run> { return this.http.post(`${V1}/runs/${id(key)}/clone`, body); }
   replayRun(key: string, body: T.RunReplayRequest): Promise<T.Run> { return this.http.post(`${V1}/runs/${id(key)}/replay`, body); }

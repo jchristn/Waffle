@@ -3,7 +3,7 @@ import type { Run, UsageGroup } from '../api/types.ts';
 type Counted = Pick<Run, 'inputTokens' | 'outputTokens' | 'estimatedCostUsd' | 'measurementRequests' | 'measurementInputTokens' | 'measurementOutputTokens' | 'measurementCostUsd' | 'judgeInputTokens' | 'judgeOutputTokens'>;
 
 /** Whether a run only measured performance, so it has no cases, trials or score to speak of. */
-export const onlyMeasured = (run: Pick<Run, 'caseCount' | 'trialCount' | 'measurementRequests'>): boolean => run.caseCount === 0 && run.trialCount === 0 && run.measurementRequests > 0;
+export const onlyMeasured = (run: Pick<Run, 'caseCount' | 'trialCount' | 'measurementRequests'> & Partial<Pick<Run, 'packTrials'>>): boolean => run.caseCount === 0 && run.trialCount === 0 && !run.packTrials && run.measurementRequests > 0;
 
 /** Whether stored conversations were judged again, so nothing was sent to the model. */
 export const isReplay = (run: Pick<Run, 'source'>): boolean => run.source === 'replay';

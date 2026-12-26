@@ -82,8 +82,9 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Steps to run: <c>behavior</c>, <c>performance</c> or both. Default: the cases, and the performance step when the profile
-        /// turns it on. Task packs run when <c>packIds</c> names some.
+        /// Steps to run: <c>behavior</c>, <c>performance</c> and <c>packs</c>, one or more of them. Default: the cases, and the
+        /// performance step when the profile turns it on. Task packs run whenever <c>packIds</c> names some, so
+        /// <c>["packs"]</c> runs nothing else.
         /// </summary>
         public List<string>? Steps
         {

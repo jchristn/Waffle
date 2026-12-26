@@ -33,7 +33,7 @@ A run has 13 tabs, each with its own address: `/runs/<id>` for the overview, and
 `/runs/<id>/trials/<trial>`, with the conversation next to its timeline.
 
 A new run can measure the performance of a model: "Steps" chooses between what the profile says, the cases, the performance
-step, or both. The review shows what would be measured and what the server's limits skip. The Performance tab shows the times,
+step, both, or only task packs. The review shows what would be measured and what the server's limits skip. The Performance tab shows the times,
 the suggested timeouts, the context size, the effect of the prompt cache, and why something was not measured.
 A run that only measured opens on this tab. What measurements used is part of every sum, on Home, in Analytics and on the run,
 and is named beside it, so it can be told apart from the cases.
@@ -46,6 +46,16 @@ waiting inside Waffle. [The telemetry](TELEMETRY.md) has the same fields.
 original run. When a run cannot be judged again, the menu says why.
 
 A runner that was revoked can be deleted. The question before revoking names the runs that will fail.
+
+A run of task packs only sends no case. Its overview leads with the results of the packs, and a run with both shows them beside
+the score. Task packs need a runner, and a subject that is an agent or a command.
+
+"Duplicate and change" in the menu of a run opens `/runs/new?from=<id>` with everything that run was started with. A profile that
+was changed or deleted since is kept as it was. A subject, judge, suite, pack or runner that cannot be used any more is named and
+left out.
+
+The Live tab lists each step from its start, also after a reload. When the run has ended, it shows the result with a sentence
+on how to read it. A screen reader hears the start, each quarter, each new step and the end.
 
 A run on a [runner](RUNNER.md) fills these tabs while it is running, like a run on the server. Its scores and the results of
 its tasks come when it ends.
@@ -85,6 +95,9 @@ Things that hold on every page:
 - A value that does not exist is shown as `-` with its reason: not recorded, not applicable, or hidden from the role.
 - Text from models is only ever shown as text. Characters that hide or reorder text are shown as codes such as `<U+202E>`.
 - Scores are the values stored by the server. "Explain this score" shows each level of the calculation down to one check.
+- Input that is not saved is not lost without a question: in dialogs, on New run, Settings and a profile. The hook `useUnsaved` does it.
+- When a session ends, signing in again happens over the page, which is hidden until then. The same person goes on where they
+  were, and requests that were refused are sent again. Another person starts at the home page and sees nothing of the first.
 - Changes arrive over the event socket. After a lost connection the page asks for what it missed.
 
 `public/config.json` lists links to other services for the home page. It is empty, and the Compose stack puts in those of its

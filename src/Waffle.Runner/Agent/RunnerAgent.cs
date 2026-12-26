@@ -829,7 +829,8 @@ namespace Waffle.Runner.Agent
                     _Link?.Wake();
                 },
                 Progress = run.SetProgress,
-                Measured = run.SetMeasured
+                Measured = run.SetMeasured,
+                PackTrials = run.SetPacks
             };
         }
 

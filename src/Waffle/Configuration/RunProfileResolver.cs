@@ -88,6 +88,23 @@ namespace Waffle.Configuration
         }
 
         /// <summary>
+        /// How many trials a pack task runs.
+        /// </summary>
+        /// <param name="profile">Profile, or null for the defaults.</param>
+        /// <param name="explicitRun">Values given on the request or command line, or null.</param>
+        /// <param name="pack">Pack id. Not blank.</param>
+        /// <param name="task">Task id within the pack. Not blank.</param>
+        /// <returns>Trials, or 0 when the task is turned off.</returns>
+        /// <exception cref="ArgumentException">Pack or task is null or blank.</exception>
+        public static int TaskTrials(RunProfile? profile, RunSettings? explicitRun, string pack, string task)
+        {
+            Guard.NotBlank(pack, nameof(pack));
+            Guard.NotBlank(task, nameof(task));
+            RunSettings values = Resolve(profile, explicitRun, RunStepEnum.Packs, TaskScopes(pack, task)).Values;
+            return values.Enabled == false ? 0 : values.Trials ?? 1;
+        }
+
+        /// <summary>
         /// JSON name of a step.
         /// </summary>
         /// <param name="step">Step.</param>

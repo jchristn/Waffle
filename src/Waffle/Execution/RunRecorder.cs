@@ -134,6 +134,9 @@ namespace Waffle.Execution
         {
             _Evaluate = Phase(TelemetryPhaseEnum.Evaluate, trials);
             if (judged) _Judge = Phase(TelemetryPhaseEnum.Judge, votes);
+            // These take long, so whoever follows the run sees them from their start.
+            _Evaluate.EnsureOpened();
+            _Judge?.EnsureOpened();
         }
 
         /// <summary>

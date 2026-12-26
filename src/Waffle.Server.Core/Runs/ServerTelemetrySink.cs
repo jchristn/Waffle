@@ -28,6 +28,7 @@ namespace Waffle.Server.Core.Runs
         private readonly List<string> _Ended = new List<string>();
         private long _LastSequence = -1;
         private string? _LastId = null;
+        private bool _Closed = false;
 
         /// <summary>
         /// Whether another attempt took over the run. Records are ignored from then on.
@@ -77,8 +78,12 @@ namespace Waffle.Server.Core.Runs
             if (batch.Count > 0 && !IsReplay)
             {
                 payloads.AddTo(batch);
+                // The attempt before this one can have ended without a word.
+                if (_IsContinued && !_Closed) batch.ClosePhases(_Execution.Run.Id, true);
                 Lost = !await _Execution.WriteAsync(batch, rows.Kinds, token).ConfigureAwait(false);
             }
+            // Rows that are stored already were stored after the phases before them had been closed.
+            if (batch.Count > 0) _Closed = true;
             // Only now, because a batch that failed comes again and needs what is remembered.
             foreach (TelemetryTrial trial in rows.Cleared) trial.Cleared = true;
             _Ended.AddRange(rows.Ended);
