@@ -8,7 +8,7 @@ Notes for agents working in this repository.
 dotnet build src/Waffle.sln                                   # must build with 0 warnings (TreatWarningsAsErrors)
 dotnet run --project src/Test.Automated -f net10.0            # every suite, JIT (also run -f net8.0)
 scripts/test.sh [processes per framework]                     # both frameworks, split over processes
-src/Test.Automated/bin/Debug/net10.0/Test.Automated --suite <id>   # one suite, after a build; check that the total is not 0
+src/Test.Automated/bin/Debug/net10.0/Test.Automated --suite <id>   # one suite, after a build
 dotnet publish src/Test.Aot -c Release -r osx-arm64 -o out/aot && ./out/aot/Test.Aot   # library suites, native AOT
 dotnet run --project src/Waffle.Cli -f net10.0 -- validate    # load and self-test the built-in suites
 WAFFLE_UPDATE_BASELINE=1 dotnet run --project src/Test.Automated -f net10.0   # rewrite baselines/stub-models.json
@@ -19,16 +19,19 @@ python3 assets/screenshots/ansi2svg.py <outDir>/*.ansi                         #
 
 `scripts/{macos,linux,wsl,wsl2}/{install,reinstall,uninstall}.sh` are thin wrappers over `scripts/common/waffle-tool.sh`;
 `scripts/windows/*.bat` call `waffle-tool.ps1`. `.gitattributes` keeps `.sh` files LF and `.bat`/`.ps1` CRLF. Check
-the shell scripts with `shellcheck -x -P SCRIPTDIR scripts/*/*.sh`.
+the shell scripts with `git ls-files -z '*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR`, and the workflows with `actionlint`.
 
 Suites that need PostgreSQL are skipped unless `WAFFLE_TEST_POSTGRES` holds a connection string or Docker runs. Give a server that the
 tests may create databases on, for example `Host=127.0.0.1;Port=5432;Username=postgres;Password=...;Database=postgres`.
+With `WAFFLE_TEST_REQUIRE_POSTGRES=1`, a run fails instead of skipping them; CI sets it. A run in which no test ran fails too.
 
 These checks are not part of the suites. CI runs them too:
 
 | Command | Checks |
 |---|---|
 | `scripts/test-consumer.sh` | The packed library from a program outside the solution, its API against 0.1.0, and every C# sample in the documents |
+| `scripts/test-packages.sh [folder]` | The contents of both NuGet packages, and the packed tool from outside the repository. Leaves the global tool alone |
+| `scripts/test-docker-scripts.sh` | The build scripts and those in `docker/` against a stand-in for Docker, and the PowerShell one when `pwsh` is installed |
 | `scripts/test-postman.sh [--no-model]` | The Postman collection with Newman against a new server |
 | `scripts/validate-packs.sh --docker` | The shipped task packs, in containers |
 | `npm run check`, `npm run contract:check`, `npm run build`, `npm run test:e2e` in `dashboard/` | Types, lint, translations, unit tests, contract, bundle and browser tests |

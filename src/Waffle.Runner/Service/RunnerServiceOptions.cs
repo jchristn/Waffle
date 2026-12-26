@@ -95,6 +95,9 @@ namespace Waffle.Runner.Service
         public void Validate(RunnerServiceKindEnum kind)
         {
             RunnerGuard.Defined(kind, nameof(kind));
+            // Both collections can change after they were set, and a line break in one would add settings to the service.
+            Arguments = _Arguments;
+            Environment = _Environment;
             if (Executable.Length < 1) throw new ArgumentException("Executable is required.");
             if (RunnerFolder.Length < 1) throw new ArgumentException("RunnerFolder is required.");
             if (HomeFolder.Length < 1) throw new ArgumentException("HomeFolder is required.");

@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Touchstone.Cli" Version="1.0.0" />
     <PackageReference Include="Touchstone.Core" Version="1.0.0" />
   </ItemGroup>
 

@@ -1005,7 +1005,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 
 - [x] Metrics, traces and logs of the server, and Grafana dashboards whose queries are tested against the server's metrics.
 - [ ] Images, compose, scripts and CI jobs. Written and merged. The images were built for arm64 and the stack started, signed in to and reset on the merged code on 2026-12-25, with SQLite and PostgreSQL. Still to do: see the traces of a run in Tempo on the merged code; run the `.bat` files on Windows; run the GitHub workflows, which needs a push.
-- [ ] CI fails when a PostgreSQL suite is skipped.
+- [x] CI fails when a PostgreSQL suite is skipped, and when a test run is empty.
 - [x] Trial Armada branch against the packed package. Local branch `trial/waffle-0.2.0`, never pushed. The relevant Armada suites pass before (397) and after (440), and no Waffle code had to be copied or changed.
 - [x] Library changes the trial asked for: check the token budget before sending; limiter leases for a whole run; a "workspace unavailable" outcome; verdict readers and output schemas registered by the host for packs; a small core `IWorkspace` with optional parts; explicit meaning of cached and reasoning tokens; grading text and building prompts without a workspace; request context for subjects; public context discovery.
 - [ ] Decide after 0.2.0: a checker that sees every trial of a case, and dimensions defined by the host. Both change scoring.

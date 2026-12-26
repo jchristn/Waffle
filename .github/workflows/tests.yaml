@@ -38,12 +38,7 @@ jobs:
       - name: Build
         run: dotnet build src/Waffle.sln --no-restore
 
-      - name: Pack NuGet packages
-        run: |
-          dotnet pack src/Waffle/Waffle.csproj -c Release -o out/nuget
-          dotnet pack src/Waffle.Cli/Waffle.Cli.csproj -c Release -o out/nuget
-
-      # The server suites for PostgreSQL are skipped here and run in the job "postgres".
+      # A run without tests fails by itself. The server suites for PostgreSQL are skipped here and run in the job "postgres".
       - name: Run console tests (net8.0)
         run: dotnet run --project src/Test.Automated -f net8.0 -- --results results-net8.0.json
 
@@ -68,6 +63,8 @@ jobs:
     timeout-minutes: 60
     env:
       WAFFLE_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Username=postgres;Password=waffle-tests;Database=postgres
+      # Without a database these suites would be skipped, which looks like a success. With this, the run fails.
+      WAFFLE_TEST_REQUIRE_POSTGRES: "1"
     services:
       postgres:
         image: postgres:17.12-alpine
@@ -82,10 +79,6 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-      # Without a database these suites are skipped, which would look like a success.
-      - name: Check that the database is used
-        shell: bash
-        run: dotnet run --project src/Test.Automated -f net10.0 -- --no-color --suite ServerDatabasePostgresql | tee /dev/stderr | grep -E 'Passed. [1-9][0-9]* +Failed. 0 +Skipped. 0'
       - name: Run every suite, with the ones for PostgreSQL
         run: dotnet run --project src/Test.Automated -f net10.0 -- --results results-postgres.json
       - uses: actions/upload-artifact@v7
@@ -150,6 +143,8 @@ jobs:
         with:
           go-version: stable
           cache: false
+      - name: Inspect the packages, then install and use the tool
+        run: scripts/test-packages.sh out/nuget
       - name: Build a host against the package
         run: scripts/test-consumer.sh
       # Go, JavaScript, Python and Ruby come from the runner. Java, PHP and Rust run in containers.
@@ -157,6 +152,68 @@ jobs:
         run: |
           command -v ruby || { sudo apt-get update && sudo apt-get install -y ruby; }
           scripts/validate-packs.sh --docker
+
+  scripts:
+    name: Install scripts (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Install, replace and remove the tool
+        if: runner.os != 'Windows'
+        run: |
+          folder="scripts/$([ "$RUNNER_OS" = macOS ] && echo macos || echo linux)"
+          "$folder/install.sh"
+          ~/.dotnet/tools/waffle pack list
+          if "$folder/install.sh"; then echo "A second install must fail."; exit 1; fi
+          "$folder/reinstall.sh" net8.0
+          "$folder/uninstall.sh"
+          "$folder/uninstall.sh"
+          [ ! -e ~/.dotnet/tools/waffle ]
+      - name: Install, replace and remove the tool with the .bat files
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call scripts\windows\install.bat --help || exit /b 1
+          call scripts\windows\install.bat || exit /b 1
+          "%USERPROFILE%\.dotnet\tools\waffle.exe" pack list || exit /b 1
+          call scripts\windows\install.bat && exit /b 1
+          call scripts\windows\reinstall.bat net8.0 || exit /b 1
+          call scripts\windows\uninstall.bat || exit /b 1
+          call scripts\windows\uninstall.bat || exit /b 1
+          if exist "%USERPROFILE%\.dotnet\tools\waffle.exe" exit /b 1
+          exit /b 0
+      - name: Refuse wrong arguments in the Docker .bat files
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call docker\start.bat --wrong
+          if not %errorlevel%==2 exit /b 1
+          call docker\start.bat --postgres more
+          if not %errorlevel%==2 exit /b 1
+          call docker\update.bat more
+          if not %errorlevel%==2 exit /b 1
+          call docker\factory\reset.bat more
+          if not %errorlevel%==2 exit /b 1
+          rem Only calls that are refused: a valid tag without --local publishes the images.
+          call build-server.bat
+          if not %errorlevel%==2 exit /b 1
+          call build-server.bat --local
+          if not %errorlevel%==2 exit /b 1
+          call build-dashboard.bat --local a/b
+          if not %errorlevel%==2 exit /b 1
+          call build-dashboard.bat --local v1 v2
+          if not %errorlevel%==2 exit /b 1
+          exit /b 0
 
   dashboard:
     name: Dashboard
@@ -212,9 +269,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: Check the scripts and the Compose file
+      - name: Check the scripts, the workflows and the Compose file
         run: |
-          shellcheck -x -P SCRIPTDIR scripts/*/*.sh scripts/*.sh docker/*.sh docker/common/*.sh src/Waffle.Server/docker-entrypoint.sh
+          git ls-files -z '*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR
+          docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color
+          scripts/test-docker-scripts.sh
           WAFFLE_SECURITY_MASTER_KEY=check docker compose -f docker/compose.yaml --profile postgres config --quiet
       - name: Start the stack, sign in and look for metrics, then delete it
         run: |

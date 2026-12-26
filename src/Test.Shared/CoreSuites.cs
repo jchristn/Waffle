@@ -40,6 +40,7 @@ namespace Test.Shared
                 CiGateTests.Suite(),
                 UserTestingLibTests.Suite(),
                 SourceGuardTests.Suite(),
+                TestHostTests.Suite(),
                 HostileInputTests.Suite(),
                 CompatTests.Suite(),
                 GuardTests.Suite(),

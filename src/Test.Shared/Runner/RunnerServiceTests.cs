@@ -104,8 +104,11 @@ namespace Test.Shared.Runner
             string folder = RunnerFixture.TempFolder();
             string file = Path.Combine(folder, name);
             RunnerServiceOptions o = Options(folder);
-            // The checker wants a program that exists.
-            o.Executable = "/bin/sh";
+            // The checker wants a program that exists. Its folder has characters that mean something in a service file.
+            string programs = Path.Combine(folder, "a b $HOME 50%h 'c'");
+            Directory.CreateDirectory(programs);
+            o.Executable = Path.Combine(programs, "sh");
+            File.Copy("/bin/sh", o.Executable);
             await File.WriteAllTextAsync(file, RunnerServiceFile.Render(kind, o), RunnerServiceFile.EncodingFor(kind), ct).ConfigureAwait(false);
             arguments.Add(file);
             ProcessRunResult r = await new RunnerServiceCommand().RunAsync(program, arguments, ct).ConfigureAwait(false);
@@ -128,6 +131,10 @@ namespace Test.Shared.Runner
             List<string> lines = RunnerServiceFile.Render(RunnerServiceKindEnum.Systemd, Options("/home/sam")).Split('\n').ToList();
             CoreAssert.True(lines.Contains("ExecStart=\"/opt/my tools/waffle\" \"runner\" \"run\" \"--runner-dir\" \"/a b/50%% \\\"x\\\" $$HOME <&>'\\\\\""), "command: " + lines.Single(l => l.StartsWith("ExecStart", StringComparison.Ordinal)));
             CoreAssert.True(lines.Contains("Environment=\"PATH=/usr/bin:/x y/%%h/$bin\""), "environment: " + lines.Single(l => l.StartsWith("Environment", StringComparison.Ordinal)));
+            RunnerServiceOptions odd = Options("/home/sam");
+            odd.Executable = "/opt/$x 5%/waffle";
+            string command = RunnerServiceFile.Render(RunnerServiceKindEnum.Systemd, odd).Split('\n').Single(l => l.StartsWith("ExecStart", StringComparison.Ordinal));
+            CoreAssert.True(command.StartsWith("ExecStart=\"/opt/$x 5%%/waffle\" ", StringComparison.Ordinal), "systemd replaces no variables in the path of the program: " + command);
             foreach (string l in new string[] { "Restart=always", "RestartSec=10", "KillMode=mixed", "TimeoutStopSec=45", "UMask=0077", "WantedBy=default.target" }) CoreAssert.True(lines.Contains(l), l);
             CoreAssert.Equal("/home/sam/.config/systemd/user/waffle-runner.service", RunnerServiceFile.PathFor(RunnerServiceKindEnum.Systemd, Options("/home/sam")), "file");
             return Task.CompletedTask;
@@ -168,6 +175,15 @@ namespace Test.Shared.Runner
             CoreAssert.Throws<ArgumentException>(() => o.Environment = new Dictionary<string, string> { { "A", "1\n2" } }, "a line break in a variable");
             CoreAssert.Throws<ArgumentException>(() => o.Environment = new Dictionary<string, string> { { "A=B", "1" } }, "a variable name");
             CoreAssert.Throws<ArgumentNullException>(() => o.Environment = null!, "null");
+            foreach (RunnerServiceKindEnum kind in Enum.GetValues<RunnerServiceKindEnum>())
+            {
+                RunnerServiceOptions late = Options("/home/sam");
+                late.Environment["PATH"] = "/bin\nExecStartPre=/bin/evil";
+                CoreAssert.Throws<ArgumentException>(() => RunnerServiceFile.Render(kind, late), kind + ": a line break put into the variables later");
+                late = Options("/home/sam");
+                late.Arguments.Add("a\nb");
+                CoreAssert.Throws<ArgumentException>(() => RunnerServiceFile.Render(kind, late), kind + ": a line break put into the arguments later");
+            }
             CoreAssert.Throws<ArgumentException>(() => RunnerServiceFile.Render(RunnerServiceKindEnum.Systemd, new RunnerServiceOptions()), "empty options");
             o.Executable = "waffle";
             CoreAssert.Throws<ArgumentException>(() => RunnerServiceFile.Render(RunnerServiceKindEnum.Launchd, o), "a relative program");

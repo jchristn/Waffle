@@ -109,7 +109,7 @@ namespace Waffle.Runner.Service
         {
             StringBuilder sb = new StringBuilder();
             sb.Append("[Unit]\nDescription=Waffle runner\nStartLimitIntervalSec=0\n\n[Service]\nType=exec\n");
-            sb.Append("ExecStart=" + String.Join(" ", new List<string> { o.Executable }.Concat(o.Arguments).Select(a => Unit(a, true))) + "\n");
+            sb.Append("ExecStart=" + String.Join(" ", new List<string> { Unit(o.Executable, false) }.Concat(o.Arguments.Select(a => Unit(a, true)))) + "\n");
             foreach (KeyValuePair<string, string> p in o.Environment.OrderBy(p => p.Key, StringComparer.Ordinal)) sb.Append("Environment=" + Unit(p.Key + "=" + p.Value, false) + "\n");
             sb.Append("Restart=always\nRestartSec=10\n");
             // The runner stops its own children, so only it gets the first signal.
@@ -140,7 +140,8 @@ namespace Waffle.Runner.Service
 
         private static string Unit(string text, bool command)
         {
-            // Percent signs start specifiers everywhere; dollar signs start variables in ExecStart only.
+            // Percent signs start specifiers everywhere. Dollar signs start variables only in the arguments of ExecStart, not in
+            // the path of its program, where a doubled one would be part of the name.
             string ret = text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal).Replace("%", "%%", StringComparison.Ordinal);
             if (command) ret = ret.Replace("$", "$$", StringComparison.Ordinal);
             return "\"" + ret + "\"";

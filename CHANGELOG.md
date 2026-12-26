@@ -43,6 +43,7 @@ alpha and may contain breaking changes.
 - Runs on the server and on runners can measure performance, after the cases or alone (`steps`), with a plan, overview, statistics and samples in REST, MCP and the dashboard. The limits of a server run cover cases and measurements together.
 - Runs on a runner show their trace while they run. Attempts to enroll a runner are limited by address and are in the audit log.
 - Added `build-server`, `build-dashboard` and `build-all` for the container images, and `docker/factory` with the first settings and the reset scripts. Detailed telemetry is kept for 365 days (`retention.telemetryDays`).
+- Release files no longer contain the build folder. The runner service accepts `$` in the path of the program and refuses line breaks in variables. Releases have a checksum file.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.
