@@ -3,6 +3,7 @@ namespace Waffle.Server.Core.Models
     using System;
     using System.Collections.Generic;
     using System.Text.Json;
+    using Waffle.Comparison;
 
     /// <summary>
     /// A stored comparison of two runs.
@@ -14,7 +15,7 @@ namespace Waffle.Server.Core.Models
         private string _Name = "";
         private string _BaselineRunId = "";
         private string _CandidateRunId = "";
-        private double _Tolerance = 0.05;
+        private double _Tolerance = ComparisonOptions.DefaultTolerance;
         private string _Result = "";
         private List<string> _Warnings = new List<string>();
         private JsonElement? _Report = null;
@@ -72,7 +73,7 @@ namespace Waffle.Server.Core.Models
         public string? BaselineId { get; set; }
 
         /// <summary>
-        /// Largest drop that is not a regression. Default 0.05.
+        /// Largest drop that is not a regression. Default 0.02.
         /// </summary>
         public double Tolerance
         {

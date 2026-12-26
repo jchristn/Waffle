@@ -60,6 +60,8 @@ export default async function setup(): Promise<() => Promise<void>> {
   };
   try {
     const model = await start(started, programs.tests, ['--example-model', work], work, {}, /(http:\/\/\S+) (\S+)\r?\n/);
+    // The server does not start with a settings file that was named and is missing.
+    fs.writeFileSync(path.join(work, 'waffle.json'), '{}');
     const server = await start(started, 'dotnet', [programs.server], work, {
       WAFFLE_REST_PORT: '0', WAFFLE_LOGGING_CONSOLE: 'false', WAFFLE_DATABASE_TYPE: 'sqlite', WAFFLE_DATABASE_FILENAME: path.join(work, 'waffle.db'),
       WAFFLE_CONTENT_DIRECTORY: path.join(work, 'content'), WAFFLE_SETTINGS: path.join(work, 'waffle.json'),

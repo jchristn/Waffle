@@ -1013,7 +1013,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Documentation of everything merged so far, compared with the code by tests.
 - [ ] Sentences for performance on the server, live traces of runners, the enrollment limit and the PostgreSQL switch in CI.
 - [ ] Simulated user session and agreed fixes.
-- [ ] Show which stored keys still use the old master key after a rotation.
+- [x] Show which stored keys still use the old master key after a rotation.
 - [ ] With Joel's approval: NuGet packages, container images, tag and release.
 
 Exit: all four end results at the top of this plan have their proof.

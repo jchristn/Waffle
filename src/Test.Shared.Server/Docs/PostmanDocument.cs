@@ -18,7 +18,7 @@ namespace Test.Shared.Server.Docs
         /// <summary>Address of the format.</summary>
         public const string Schema = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 
-        private static readonly JsonSerializerOptions _Indented = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        private static readonly JsonSerializerOptions _Indented = new JsonSerializerOptions { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
         /// <summary>Variables with their first value and description. Those without a value are filled by scripts, or are secret.</summary>
         public static IReadOnlyList<string[]> Variables { get; } = new List<string[]>

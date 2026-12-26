@@ -14,6 +14,9 @@ namespace Waffle
         private int _Errors = 0;
         private long _Requests = 0;
         private long _Retries = 0;
+        private long _ChecksTotal = 0;
+        private long _ChecksPassed = 0;
+        private long _JudgeRequests = 0;
         private long _InputTokens = 0;
         private long _OutputTokens = 0;
         private decimal? _EstimatedCostUsd = null;
@@ -82,6 +85,33 @@ namespace Waffle
         {
             get { return _Errors; }
             set { _Errors = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Checks of the finished trials. Default 0, clamped to 0 or more.
+        /// </summary>
+        public long ChecksTotal
+        {
+            get { return _ChecksTotal; }
+            set { _ChecksTotal = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Checks of the finished trials that passed. Default 0, clamped to 0 or more.
+        /// </summary>
+        public long ChecksPassed
+        {
+            get { return _ChecksPassed; }
+            set { _ChecksPassed = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Requests to judges so far, those before a resume included. Default 0, clamped to 0 or more.
+        /// </summary>
+        public long JudgeRequests
+        {
+            get { return _JudgeRequests; }
+            set { _JudgeRequests = Guard.AtLeastZero(value); }
         }
 
         /// <summary>

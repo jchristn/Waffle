@@ -45,8 +45,7 @@ namespace Waffle.Server.Core.Runs
         public async Task<IDisposable> AcquireAsync(ConcurrencyRequest request, CancellationToken token)
         {
             Require.NotNull(request, nameof(request));
-            if (_Limiter.MaxOverall != _Settings.MaxModelRequests) _Limiter.MaxOverall = _Settings.MaxModelRequests;
-            if (_Limiter.MaxPerHost != _Settings.MaxModelRequestsPerHost) _Limiter.MaxPerHost = _Settings.MaxModelRequestsPerHost;
+            ApplySettings();
             Interlocked.Increment(ref _Waiting);
             try
             {
@@ -56,6 +55,15 @@ namespace Waffle.Server.Core.Runs
             {
                 Interlocked.Decrement(ref _Waiting);
             }
+        }
+
+        /// <summary>
+        /// Use the limits that the settings have now. Requests that already wait get a place at once when there are more.
+        /// </summary>
+        public void ApplySettings()
+        {
+            if (_Limiter.MaxOverall != _Settings.MaxModelRequests) _Limiter.MaxOverall = _Settings.MaxModelRequests;
+            if (_Limiter.MaxPerHost != _Settings.MaxModelRequestsPerHost) _Limiter.MaxPerHost = _Settings.MaxModelRequestsPerHost;
         }
     }
 }

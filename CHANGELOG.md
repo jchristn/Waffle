@@ -50,6 +50,9 @@ alpha and may contain breaking changes.
 - `waffle pack run` accepts `--access command`. The terminal UI asks for prices with a cost cap, counts reports it cannot read, and writes partial reports when it is closed. SIGTERM and SIGHUP end a run like Ctrl+C.
 - Changed: `--fail-under` with an unknown name exits with 2 before the run. `waffle check` exits with 0 for a model without tools.
 - Fixed: two processes could continue one journal at the same time, a damaged journal could not be continued, and an output path that cannot be written was noticed only after the run.
+- Counters of a run are live in REST and MCP. Secrets show whether they still use an old master key. The server has `--help` and `--version`, and warns about unknown `WAFFLE_*` names.
+- Changed: the tolerance of comparisons is 0.02 everywhere. A server run without a selection uses `quick`, and an empty selection is refused. Unknown fields in requests are refused with `validationFailed`. Names that differ only in case count as the same name. A settings file that was named and does not exist stops the server.
+- Fixed: settings are checked before they are saved, so that they cannot keep the server from starting. Start errors name the setting. `/ready` notices a deleted SQLite file.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

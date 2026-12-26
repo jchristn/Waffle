@@ -14,6 +14,7 @@ namespace Test.Shared.Server
     using Test.Shared.Core;
     using Test.Shared.Server.Support;
     using Touchstone.Core;
+    using Waffle.Comparison;
     using Waffle.Reporting;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
@@ -22,6 +23,7 @@ namespace Test.Shared.Server
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Settings;
+    using Comparison = Waffle.Server.Core.Models.Comparison;
 
     /// <summary>
     /// Imports, results, content, comparisons, trends, exports, jobs and retention over HTTP.
@@ -248,7 +250,7 @@ namespace Test.Shared.Server
             string worse = await RunAsync(host, "worse", ct).ConfigureAwait(false);
             string other = await RunAsync(host, "other", ct).ConfigureAwait(false);
             Comparison down = (await host.Admin.PostAsync("/api/v1/comparisons", new { baselineRunId = good, candidateRunId = worse }, ct).ConfigureAwait(false)).Expect(201).As<Comparison>();
-            CoreAssert.True(down.Regression && down.Name == "good vs worse" && down.Report != null && down.Tolerance == 0.05, "a worse run is a regression: " + down.Result);
+            CoreAssert.True(down.Regression && down.Name == "good vs worse" && down.Report != null && down.Tolerance == ComparisonOptions.DefaultTolerance, "a worse run is a regression: " + down.Result);
             Comparison up = (await host.Admin.PostAsync("/api/v1/comparisons", new { name = "up", baselineRunId = worse, candidateRunId = good, tolerance = 0.2 }, ct).ConfigureAwait(false)).Expect(201).As<Comparison>();
             CoreAssert.True(!up.Regression && up.Tolerance == 0.2, "a better run is none");
             CoreAssert.True((await ListAsync<Comparison>(host.Viewer, "comparisons", ct).ConfigureAwait(false)).Objects.All(c => c.Report == null), "a list leaves the reports out");

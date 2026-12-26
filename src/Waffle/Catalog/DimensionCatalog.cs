@@ -9,6 +9,11 @@ namespace Waffle.Catalog
     /// </summary>
     public static class DimensionCatalog
     {
+        /// <summary>
+        /// Preset that runs when nothing was selected: in the library, on the command line and on the server.
+        /// </summary>
+        public const string DefaultSelection = "quick";
+
         private static readonly List<Dimension> _Dimensions = new List<Dimension>
         {
             new Dimension { Id = "reasoning", Name = "Reasoning", Description = "Multi-step reasoning with answers code can check." },

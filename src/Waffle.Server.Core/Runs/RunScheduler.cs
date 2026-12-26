@@ -116,6 +116,21 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
+        /// Give a run that is in progress the counters of this moment. The database gets them only when the run stops. Other runs
+        /// are not changed.
+        /// </summary>
+        /// <param name="run">Run as it is stored.</param>
+        /// <returns>The same run.</returns>
+        public Run CountLive(Run run)
+        {
+            Require.NotNull(run, nameof(run));
+            if (run.State != RunStateEnum.Running && run.State != RunStateEnum.Pausing && run.State != RunStateEnum.Cancelling) return run;
+            RunExecution? execution = _Active.TryGetValue(run.Id, out ActiveRun? active) ? active.Execution : null;
+            if (execution != null && execution.Run.Epoch == run.Epoch) execution.Latest?.CopyTo(run);
+            return run;
+        }
+
+        /// <summary>
         /// Pass a pause or cancellation on to a run in progress, after its stored state changed.
         /// </summary>
         /// <param name="runId">Run.</param>
@@ -226,6 +241,7 @@ namespace Waffle.Server.Core.Runs
         {
             Run? ret = await _Database.Runs.TransitionAsync(runId, from, to, newEpoch).ConfigureAwait(false);
             if (ret == null) return null;
+            CountLive(ret);
             _Events.Publish("run.stateChanged", ret.TenantId, ret.Id, ret);
             if (RunStates.Ended.Contains(to)) _Metrics.RunEnded(ServerJson.EnumText(to), ret.StartedUtc == null ? null : (Require.Now() - ret.StartedUtc.Value).TotalSeconds, ret.TelemetryComplete);
             return ret;
@@ -429,6 +445,8 @@ namespace Waffle.Server.Core.Runs
                 stored.CompletedUtc = Require.Now();
                 stored.DurationMs = (long)Math.Max((stored.CompletedUtc.Value - (stored.StartedUtc ?? stored.CompletedUtc.Value)).TotalMilliseconds, 0);
             }
+            // Without a report, these are the only counters of this attempt.
+            if (outcome?.Report == null) execution?.Latest?.CopyTo(stored);
             stored.TelemetryComplete = run.TelemetryComplete;
             stored.DroppedRecords = run.DroppedRecords;
             stored.ErrorCode = outcome?.ErrorCode;

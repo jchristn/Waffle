@@ -51,6 +51,7 @@ namespace Waffle.Server.Mcp
         private readonly ConcurrentDictionary<string, McpCaller> _Callers = new ConcurrentDictionary<string, McpCaller>(StringComparer.Ordinal);
         private readonly HttpClient _Http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false, AutomaticDecompression = DecompressionMethods.None }) { Timeout = Timeout.InfiniteTimeSpan };
         private readonly Func<Exception, RequestInfo, ServerException> _Translate;
+        private readonly Action<RequestInfo, ServerException, string?> _LogRefusal;
         private McpHttpServer? _Server = null;
         private string _Address = "";
 
@@ -75,10 +76,12 @@ namespace Waffle.Server.Mcp
         /// </summary>
         /// <param name="owner">Server.</param>
         /// <param name="translate">Turns any exception into an error with a code.</param>
-        public McpEndpoint(WaffleServer owner, Func<Exception, RequestInfo, ServerException> translate)
+        /// <param name="logRefusal">Writes an error to the log, with the user when it is known.</param>
+        public McpEndpoint(WaffleServer owner, Func<Exception, RequestInfo, ServerException> translate, Action<RequestInfo, ServerException, string?> logRefusal)
         {
             _Owner = Require.NotNull(owner, nameof(owner));
             _Translate = Require.NotNull(translate, nameof(translate));
+            _LogRefusal = Require.NotNull(logRefusal, nameof(logRefusal));
         }
 
         /// <summary>
@@ -245,6 +248,7 @@ namespace Waffle.Server.Mcp
             catch (Exception e)
             {
                 ServerException error = _Translate(e, info);
+                _LogRefusal(info, error, user.User.Id);
                 if (error.Status == 403) await _Owner.Services.Audit.RecordAsync(user, "accessDenied", null, null, error.Code == ErrorCodes.AccessDenied ? "needs " + ServerJson.EnumText(tool.Role) : error.Code, "denied").ConfigureAwait(false);
                 result = McpErrors.Describe(error, info);
                 failed = true;

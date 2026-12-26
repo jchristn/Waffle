@@ -16,6 +16,7 @@ export interface Page<T> {
 export type Role = 'systemAdministrator' | 'tenantAdministrator' | 'viewer';
 export type SubjectAccess = 'api' | 'harness' | 'command';
 export type RunnerState = 'offline' | 'online' | 'revoked';
+export type SecretKeyState = 'current' | 'previous' | 'development' | 'missing';
 export type RunState = 'queued' | 'waitingForRunner' | 'running' | 'pausing' | 'paused' | 'cancelling' | 'completed' | 'incomplete' | 'failed' | 'cancelled';
 export type RunSource = 'server' | 'import' | 'replay';
 export type JobState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
@@ -26,7 +27,7 @@ export type EnumerationOrder = 'createdAscending' | 'createdDescending' | 'nameA
 export interface Tenant {
   /** Record id, prefix `ten_`. */
   id: string;
-  /** Display name, unique on the server. */
+  /** Display name, unique on the server. Capital and small letters count as the same. */
   name: string;
   /** Whether its users and credentials can sign in. */
   active: boolean;
@@ -138,12 +139,14 @@ export interface Secret {
   id: string;
   /** Tenant. */
   tenantId: string;
-  /** Display name, unique within the tenant. */
+  /** Display name, unique within the tenant. Capital and small letters count as the same. */
   name: string;
   /** Description. */
   description: string | null;
   /** Last four characters of the value, when it is at least 12 characters long. */
   last4: string | null;
+  /** Which master key encrypted the value: the `current` one, the `previous` one, the built-in `development` key, or one that is `missing`, so that the value cannot be read. Only `current` needs nothing. For the others, store the secret again. */
+  keyState: SecretKeyState;
   /** Last change. */
   updatedUtc: string;
   /** When the record was created. */
@@ -156,7 +159,7 @@ export interface Subject {
   id: string;
   /** Tenant. */
   tenantId: string;
-  /** Display name, unique within the tenant. */
+  /** Display name, unique within the tenant. Capital and small letters count as the same. */
   name: string;
   /** Description. */
   description: string | null;
@@ -214,7 +217,7 @@ export interface Judge {
   id: string;
   /** Tenant. */
   tenantId: string;
-  /** Display name, unique within the tenant. */
+  /** Display name, unique within the tenant. Capital and small letters count as the same. */
   name: string;
   /** Description. */
   description: string | null;
@@ -244,7 +247,7 @@ export interface Profile {
   tenantId: string | null;
   /** Whether it ships with Waffle. */
   builtIn: boolean;
-  /** Display name, unique within the tenant. */
+  /** Display name, unique within the tenant. Capital and small letters count as the same. */
   name: string;
   /** Description. */
   description: string | null;
@@ -266,7 +269,7 @@ export interface Suite {
   tenantId: string | null;
   /** Whether it ships with Waffle. */
   builtIn: boolean;
-  /** Display name, unique within the tenant. */
+  /** Display name, unique within the tenant. Capital and small letters count as the same. */
   name: string;
   /** Description. */
   description: string | null;
@@ -318,7 +321,7 @@ export interface Pack {
   id: string;
   /** Tenant. */
   tenantId: string;
-  /** Display name, unique within the tenant. */
+  /** Display name, unique within the tenant. Capital and small letters count as the same. */
   name: string;
   /** Description. */
   description: string | null;
@@ -370,7 +373,7 @@ export interface Runner {
   id: string;
   /** Tenant. */
   tenantId: string;
-  /** Display name, unique within the tenant. */
+  /** Display name, unique within the tenant. Capital and small letters count as the same. */
   name: string;
   /** Labels used to choose a runner. */
   labels: string[];
@@ -502,7 +505,7 @@ export interface Run {
   caseCount: number;
   /** Trials planned or stored. */
   trialCount: number;
-  /** Trials finished. */
+  /** Trials finished. This and the other counters are live while the run is in progress, also after it was continued. For a run on a runner they are as old as its last heartbeat. */
   completedTrials: number;
   /** Trials that ended in an error. */
   errorCount: number;
@@ -1550,7 +1553,7 @@ export interface Baseline {
   id: string;
   /** Tenant. */
   tenantId: string;
-  /** Display name, unique within the tenant. */
+  /** Display name, unique within the tenant. Capital and small letters count as the same. */
   name: string;
   /** Description. */
   description: string | null;
@@ -1870,9 +1873,9 @@ export interface JudgeRequestBody {
   family?: string | null;
   /** Agreement with human labels. */
   kappa?: number | null;
-  /** Token limit of one reply. 16 to 100000. */
+  /** Token limit of one reply. 16 to 100000. Default 4096. */
   maxTokens?: number | null;
-  /** Retries for a reply that cannot be read. 0 to 20. */
+  /** Retries for a reply that cannot be read. 0 to 20. Default 3. */
   maxRetries?: number | null;
   /** Whether it can be used in new runs. */
   active?: boolean | null;
@@ -2090,7 +2093,7 @@ export interface RunRequest {
   profile?: unknown;
   /** Explicit run settings, for example `{ "trials": 5, "limits": { "maxCostUsd": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. */
   settings?: unknown;
-  /** Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. */
+  /** Dimensions, groups or templates. Default: the profile's selection, otherwise `quick`, as in `waffle run`. `all` runs every dimension. An empty list is refused. */
   selection?: string[] | null;
   /** Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. */
   steps?: string[] | null;
@@ -2426,7 +2429,7 @@ export interface ComparisonRequest {
   baselineId?: string | null;
   /** Run under test. Required to create. At most 64 characters. */
   candidateRunId?: string | null;
-  /** Largest drop that is not a regression. Default 0.05. */
+  /** Largest drop that is not a regression. Default 0.02. */
   tolerance?: number | null;
 }
 

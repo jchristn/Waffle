@@ -9,6 +9,7 @@ namespace Waffle.Server.Core.Services
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Security;
 
     /// <summary>
     /// The audit log.
@@ -53,7 +54,7 @@ namespace Waffle.Server.Core.Services
             item.Principal = caller.Principal;
             item.ResourceType = resourceType;
             item.ResourceId = resourceId;
-            return SaveAsync(item, token);
+            return SaveAsync(item, caller.User.Email, token);
         }
 
         /// <summary>
@@ -77,7 +78,8 @@ namespace Waffle.Server.Core.Services
             item.TenantId = tenantId;
             item.UserId = userId;
             item.Principal = principal;
-            return SaveAsync(item, token);
+            // What somebody typed as an address may be a password. Only the address of a known user goes to the log.
+            return SaveAsync(item, userId == null ? null : principal, token);
         }
 
         /// <summary>
@@ -123,9 +125,10 @@ namespace Waffle.Server.Core.Services
             };
         }
 
-        private async Task SaveAsync(AuditEvent item, CancellationToken token)
+        private async Task SaveAsync(AuditEvent item, string? email, CancellationToken token)
         {
-            _Logging.Info("[Audit] " + item.EventType + " " + item.Outcome + " " + item.ResourceType + " " + item.ResourceId + " request " + item.RequestId);
+            _Logging.Info("[Audit] " + LogText.Word(item.EventType) + " " + LogText.Word(item.Outcome) + " user=" + LogText.Word(item.UserId) + " email=" + LogText.Quote(email) + " tenant=" + LogText.Word(item.TenantId) + " address=" + LogText.Word(item.SourceIp)
+                + (item.CredentialId == null ? "" : " credential=" + LogText.Word(item.CredentialId)) + (item.ResourceType == null ? "" : " " + LogText.Word(item.ResourceType) + "=" + LogText.Word(item.ResourceId)) + " request=" + LogText.Word(item.RequestId));
             try
             {
                 // The event describes something that already happened, so a client that hangs up does not stop it.

@@ -18,16 +18,6 @@ namespace Test.Shared.Server.Docs
         private static readonly Regex _Variable = new Regex("WAFFLE_[A-Z0-9_]*[A-Z0-9]", RegexOptions.CultureInvariant);
         private static readonly Regex _Setting = new Regex("`([a-z][A-Za-z]*)\\.([a-z][A-Za-z]*)`", RegexOptions.CultureInvariant);
 
-        // Variables of the tool, the runner, the dashboard, the Docker stack and the tests.
-        private static readonly string[] _Others = new string[]
-        {
-            "WAFFLE_SETTINGS", "WAFFLE_API_KEY", "WAFFLE_JUDGE_API_KEY", "WAFFLE_CONFIG_DIR", "WAFFLE_RUNNER_TOKEN", "WAFFLE_KEY",
-            "WAFFLE_API_URL", "WAFFLE_API_UPSTREAM",
-            "WAFFLE_BIND_ADDRESS", "WAFFLE_SERVER_PORT", "WAFFLE_DASHBOARD_PORT", "WAFFLE_GRAFANA_PORT", "WAFFLE_PROMETHEUS_PORT", "WAFFLE_TEMPO_PORT", "WAFFLE_LOKI_PORT",
-            "WAFFLE_GRAFANA_USER", "WAFFLE_GRAFANA_PASSWORD", "WAFFLE_GRAFANA_SIGN_IN", "WAFFLE_IMAGE_TAG",
-            "WAFFLE_SCREENSHOTS", "WAFFLE_UPDATE_API_DOCS", "WAFFLE_UPDATE_BASELINE", "WAFFLE_UPDATE_TELEMETRY", "WAFFLE_UPDATE_SETTINGS_DOC", "WAFFLE_TEST_POSTGRES", "WAFFLE_TEST_REQUIRE_POSTGRES"
-        };
-
         /// <summary>
         /// Table of every setting, one part for each group.
         /// </summary>
@@ -83,7 +73,7 @@ namespace Test.Shared.Server.Docs
         internal static List<string> Unknown(string text)
         {
             ArgumentNullException.ThrowIfNull(text);
-            HashSet<string> variables = SettingsCatalog.All.Select(s => s.EnvironmentVariable).Concat(_Others).ToHashSet(StringComparer.Ordinal);
+            HashSet<string> variables = EnvironmentNames.All.ToHashSet(StringComparer.Ordinal);
             HashSet<string> groups = SettingsCatalog.All.Select(s => s.Group).ToHashSet(StringComparer.Ordinal);
             IEnumerable<string> settings = _Setting.Matches(text).Where(m => groups.Contains(m.Groups[1].Value)).Select(m => m.Groups[1].Value + "." + m.Groups[2].Value).Where(n => SettingsCatalog.Find(n) == null);
             return _Variable.Matches(text).Select(m => m.Value).Where(v => !variables.Contains(v)).Concat(settings).Distinct().ToList();

@@ -101,18 +101,12 @@ namespace Waffle.Server.Http
         /// </summary>
         /// <typeparam name="T">Type.</typeparam>
         /// <returns>Request.</returns>
-        /// <exception cref="ServerException"><c>invalidJson</c>.</exception>
+        /// <exception cref="ServerException"><c>invalidJson</c>, or <c>validationFailed</c> with each field that does not exist or has the wrong type.</exception>
         public T Read<T>() where T : class, new()
         {
             if (Body.Length < 1) return new T();
-            try
-            {
-                return JsonSerializer.Deserialize<T>(Body, ServerJson.Options) ?? throw new ServerException(ErrorCodes.InvalidJson, "The body must be a JSON object.");
-            }
-            catch (JsonException e)
-            {
-                throw new ServerException(ErrorCodes.InvalidJson, "The body is not valid JSON for this request" + (String.IsNullOrEmpty(e.Path) ? "." : " at " + e.Path + "."), null, null, e).With("path", e.Path);
-            }
+            // Clients read a record, change it and send all of it back.
+            return RequestReader.Read<T>(Body, Route.Method == "PUT" ? Route.ResponseType : null);
         }
 
         /// <summary>

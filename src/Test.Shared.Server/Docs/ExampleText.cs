@@ -15,7 +15,7 @@ namespace Test.Shared.Server.Docs
         private const int _MaxText = 160;
         private const int _MaxLines = 6;
         private const int _Width = 130;
-        private static readonly JsonSerializerOptions _Indented = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        private static readonly JsonSerializerOptions _Indented = new JsonSerializerOptions { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
         /// <summary>
         /// Indent JSON without changing it.

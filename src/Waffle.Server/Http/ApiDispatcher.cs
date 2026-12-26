@@ -9,6 +9,7 @@ namespace Waffle.Server.Http
     using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
+    using SyslogLogging;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
@@ -181,7 +182,7 @@ namespace Waffle.Server.Http
             catch (Exception e)
             {
                 ServerException error = Translate(e, info);
-                sent = await SendErrorAsync(http, info, error).ConfigureAwait(false);
+                sent = await SendErrorAsync(http, info, error, caller?.User.Id).ConfigureAwait(false);
                 sentBytes = sent.Length;
                 if (caller != null && error.Status == 403) await _Services.Audit.RecordAsync(caller, "accessDenied", null, null, error.Code, "denied").ConfigureAwait(false);
             }
@@ -291,12 +292,32 @@ namespace Waffle.Server.Http
             if (exception is ServerException known) return known;
             if (exception is FieldException field) return ServerException.Invalid(JsonNamingPolicy.CamelCase.ConvertName(field.Field), field.Code, field.Message);
             if (exception is OperationCanceledException && _Stopping.IsCancellationRequested) return new ServerException(ErrorCodes.ShuttingDown, "The server is stopping.", null, 5);
-            _Services.Logging.Error("[Http] " + info.Method + " " + info.Path + " failed, request " + info.RequestId + ": " + exception);
+            _Services.Logging.Error("[Http] " + LogText.Word(info.Method) + " " + LogText.Line(info.Path) + " failed, request " + LogText.Word(info.RequestId) + ": " + exception);
             return new ServerException(ErrorCodes.InternalError, "Something went wrong. The log has details under this request id.", null, null, exception);
         }
 
-        private async Task<string> SendErrorAsync(HttpContextBase http, RequestInfo info, ServerException error)
+        /// <summary>
+        /// Write an answer with an error to the log, so that its request id can be found there.
+        /// </summary>
+        /// <param name="info">Request.</param>
+        /// <param name="error">Error.</param>
+        /// <param name="userId">Caller, when it is known.</param>
+        internal void LogRefusal(RequestInfo info, ServerException error, string? userId)
         {
+            Require.NotNull(info, nameof(info));
+            Require.NotNull(error, nameof(error));
+            // It is in the log already, with its cause.
+            if (error.Code == ErrorCodes.InternalError) return;
+            Severity severity = error.Code == ErrorCodes.DatabaseUnavailable ? Severity.Error : error.Status == 502 ? Severity.Warn : Severity.Debug;
+            if (severity < _Services.Logging.Settings.MinimumSeverity) return;
+            string cause = error.InnerException == null || severity == Severity.Debug ? "" : ": " + LogText.Line(error.InnerException.Message);
+            _Services.Logging.Log(severity, "[Http] " + LogText.Word(info.Method) + " " + LogText.Line(info.Path) + " answered " + error.Status.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + LogText.Word(error.Code)
+                + (error.Fields.Count < 1 ? "" : " fields=" + LogText.Quote(String.Join(",", error.Fields.Take(10).Select(f => f.Field)))) + " user=" + LogText.Word(userId) + " address=" + LogText.Word(info.SourceIp) + " request=" + LogText.Word(info.RequestId) + cause);
+        }
+
+        private async Task<string> SendErrorAsync(HttpContextBase http, RequestInfo info, ServerException error, string? userId = null)
+        {
+            LogRefusal(info, error, userId);
             ErrorResponse body = new ErrorResponse { Code = error.Code, Message = error.Message, Parameters = error.Parameters, Fields = error.Fields.Take(100).ToList(), RequestId = info.RequestId, TraceId = info.TraceId };
             string json = ServerJson.Serialize(body);
             if (http.Response.ResponseStarted || http.Response.ResponseSent) return json;

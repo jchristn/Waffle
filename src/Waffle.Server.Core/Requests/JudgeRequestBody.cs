@@ -50,16 +50,16 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Agreement with human labels.
+        /// Agreement with human labels. Minimum -1, maximum 1.
         /// </summary>
         public double? Kappa
         {
             get { return _Kappa; }
-            set { _Kappa = Require.Range(value, 0d, 1d); }
+            set { _Kappa = Require.Range(value, -1d, 1d); }
         }
 
         /// <summary>
-        /// Token limit of one reply. Minimum 16, maximum 100000.
+        /// Token limit of one reply. Minimum 16, maximum 100000. Default 4096.
         /// </summary>
         public int? MaxTokens
         {
@@ -68,7 +68,7 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Retries for a reply that cannot be read. Minimum 0, maximum 20.
+        /// Retries for a reply that cannot be read. Minimum 0, maximum 20. Default 3.
         /// </summary>
         public int? MaxRetries
         {

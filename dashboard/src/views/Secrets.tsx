@@ -9,7 +9,7 @@ export default function Secrets() {
   return (
     <ResourcePage
       kind="secrets" record="Secret" page="secrets" icon="key" name={(s) => s.name} duplicate={false}
-      columns={withCell(columnsFor<Secret>('!name=name', 'last4', 'description', 'updatedUtc', 'createdUtc=created'), 'last4', (s) => <code className="ltr">{s.last4 ? `****${s.last4}` : '****'}</code>)}
+      columns={withCell(columnsFor<Secret>('!name=name', 'last4', 'keyState', 'description', 'updatedUtc', 'createdUtc=created'), 'last4', (s) => <code className="ltr">{s.last4 ? `****${s.last4}` : '****'}</code>)}
       filters={[searchFilter()]}
       fields={(row) => [
         { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128 },

@@ -16,6 +16,7 @@ namespace Test.Shared.Server
     using Touchstone.Core;
     using Voltaic.Core;
     using Voltaic.Mcp;
+    using Waffle.Reporting;
     using Waffle.Server;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Enums;
@@ -106,14 +107,17 @@ namespace Test.Shared.Server
             using McpTestClient client = await McpTestClient.ConnectAsync(host.Viewer, ct).ConfigureAwait(false);
             await client.Inner.PingAsync(10000, ct).ConfigureAwait(false);
             JsonElement resources = (await client.RequestAsync("resources/list", new { }, ct).ConfigureAwait(false)).GetProperty("resources");
-            CoreAssert.Equal(3, resources.GetArrayLength(), "resources");
+            CoreAssert.Equal(4, resources.GetArrayLength(), "resources");
+            Dictionary<string, string> schemas = new Dictionary<string, string> { { "waffle://schemas/report", EvaluationReport.CurrentSchemaVersion }, { "waffle://schemas/report/1.0", "1.0" } };
             foreach (JsonElement resource in resources.EnumerateArray())
             {
                 string uri = resource.GetProperty("uri").GetString()!;
                 JsonElement content = (await client.RequestAsync("resources/read", new { uri }, ct).ConfigureAwait(false)).GetProperty("contents")[0];
                 JsonElement document = JsonDocument.Parse(content.GetProperty("text").GetString()!).RootElement;
-                CoreAssert.True(uri == "waffle://schemas/report" ? document.GetProperty("$id").GetString()!.Contains("waffle-report", StringComparison.Ordinal) : document.GetArrayLength() > 15, uri);
+                if (schemas.TryGetValue(uri, out string? version)) CoreAssert.True(document.GetProperty("$id").GetString()!.EndsWith("waffle-report-" + version + ".schema.json", StringComparison.Ordinal), uri + ": " + document.GetProperty("$id").GetString());
+                else CoreAssert.True(document.GetArrayLength() > 15, uri);
             }
+            CoreAssert.Equal(new EvaluationReport().SchemaVersion, schemas["waffle://schemas/report"], "the schema at the plain address is the one that new reports carry");
             JsonRpcResponse missing = await client.Inner.CallAsync("resources/read", new { uri = "waffle://nothing" }, 10000, ct).ConfigureAwait(false);
             CoreAssert.True(missing.Error != null, "an unknown resource is an error");
             JsonRpcResponse unknown = await client.Inner.CallAsync("tools/call", new { name = "waffle_delete_everything", arguments = new { } }, 10000, ct).ConfigureAwait(false);

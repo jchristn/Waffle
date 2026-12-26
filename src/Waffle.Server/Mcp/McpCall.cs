@@ -128,14 +128,7 @@ namespace Waffle.Server.Mcp
                 if (!properties.ContainsKey(parameter.Name)) throw new InvalidOperationException("Nothing reads the parameter " + parameter.Name + " of " + Tool.Name + ".");
                 if (Arguments[parameter.Name] != null) body[parameter.Name] = Arguments[parameter.Name]!.DeepClone();
             }
-            try
-            {
-                return body.Deserialize<T>(ServerJson.Options) ?? new T();
-            }
-            catch (JsonException e)
-            {
-                throw new ServerException(ErrorCodes.InvalidJson, "The arguments cannot be read" + (String.IsNullOrEmpty(e.Path) ? "." : " at " + e.Path + "."), null, null, e).With("path", e.Path);
-            }
+            return RequestReader.Read<T>(ServerJson.ToElement(body));
         }
 
         private string Known(string name)

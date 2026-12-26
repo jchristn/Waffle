@@ -4,6 +4,7 @@ namespace Waffle.Packs
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Text;
     using System.Text.Encodings.Web;
     using System.Text.Json;
     using System.Threading;
@@ -92,7 +93,8 @@ namespace Waffle.Packs
                         Root(doc.RootElement, w, options, unmapped);
                     }
                     memory.WriteByte((byte)'\n');
-                    return memory.ToArray();
+                    // The writer uses the line endings of the computer, but the hash of a pack must be the same everywhere.
+                    return Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(memory.ToArray()).Replace("\r\n", "\n", StringComparison.Ordinal));
                 }
             }
             catch (JsonException ex)

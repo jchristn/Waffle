@@ -141,7 +141,8 @@ namespace Test.Shared.Runner
                 await RunnerFixture.UntilAsync(() => s.Server.Attempts.Count >= 6, "six tries").ConfigureAwait(false);
                 List<long> at = s.Server.Attempts;
                 List<long> waits = at.Skip(1).Zip(at, (b, a) => b - a).ToList();
-                long[] least = new long[] { 95, 195, 395, 395, 395 };
+                // Timers on Windows can end up to 16 ms early.
+                long[] least = new long[] { 80, 180, 380, 380, 380 };
                 for (int i = 0; i < 5; i++) CoreAssert.True(waits[i] >= least[i], "waits: " + String.Join(",", waits));
                 CoreAssert.True(s.Log.Lines.Exists(l => l.Contains("unknown runner", StringComparison.Ordinal)), "the reason is logged");
                 accept = true;

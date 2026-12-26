@@ -242,6 +242,7 @@ namespace Test.Shared.Packs
                 await PackAssert.WriteAsync(w, "in/r.md", "rubric").ConfigureAwait(false);
                 WorkspaceSnapshot before = await w.SnapshotAsync(token).ConfigureAwait(false);
                 PackConversionResult r = await TaskPackConverter.ConvertAsync(Path.Combine(w.LocalPath!, "in"), Path.Combine(w.LocalPath!, "out"), token).ConfigureAwait(false);
+                CoreAssert.True(!File.ReadAllBytes(Path.Combine(w.LocalPath!, "out", TaskPack.ManifestFileName)).Contains((byte)'\r'), "The manifest has the same bytes on every system.");
                 CoreAssert.Equal("$.owner,$.fixture.defaultBranch,$.toolchain[0].url,$.stageChecks.testCommand,$.tasks[0].weight,$.tasks[0].grader.commands[0].cwd,$.tasks[0].grader.retries,$.tasks[1].timeoutMinutes",
                     String.Join(",", r.Unmapped.Select(u => u.Path)), "every unmapped field");
                 CoreAssert.Equal("$.tasks[0].reference,$.tasks[1].reference,$.tasks[2].reference", String.Join(",", r.Problems.Select(p => p.Path)), "still to do");

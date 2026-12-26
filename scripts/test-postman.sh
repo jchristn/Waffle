@@ -56,6 +56,8 @@ read -r endpoint key <<< "$(await "$work/model.log" 'http://[^ ]+ .+' "$model_pi
 if [ "$model" -eq 0 ]; then endpoint="http://127.0.0.1:9/v1"; fi
 
 mkdir "$work/data"
+# A settings file that is named has to exist.
+echo "{}" > "$work/data/waffle.json"
 (
   cd "$work/data"
   exec env WAFFLE_REST_PORT=0 WAFFLE_LOGGING_CONSOLE=false WAFFLE_CONTENT_DIRECTORY="$work/data/content" \

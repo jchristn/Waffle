@@ -155,7 +155,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             if (request.BaselineId != null && request.BaselineRunId != null) throw ServerException.Invalid("baselineId", "invalid", "Send either `baselineId` or `baselineRunId`.");
-            double tolerance = request.Tolerance ?? 0.05;
+            double tolerance = request.Tolerance ?? ComparisonOptions.DefaultTolerance;
             Baseline? baseline = request.BaselineId == null ? null : await _Database.Baselines.ReadAsync(caller.Scope, request.BaselineId, token).ConfigureAwait(false) ?? throw ServerException.Invalid("baselineId", "notFound", "There is no such baseline.");
             Run left = await RunAsync(caller.Scope, baseline?.RunId ?? Input.Text(request.BaselineRunId, "baselineRunId", true)!, "baselineRunId", token).ConfigureAwait(false);
             Run right = await RunAsync(TenantScope.For(left.TenantId), Input.Text(request.CandidateRunId, "candidateRunId", true)!, "candidateRunId", token).ConfigureAwait(false);

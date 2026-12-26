@@ -69,6 +69,16 @@ namespace Waffle.Server.Core.Database.Postgresql
             return sql.ExecuteAsync("SELECT pg_advisory_xact_lock(" + _SchemaLock + ")");
         }
 
+        protected override async Task<bool> HasMigrationsAsync(SqlSession sql)
+        {
+            return await sql.ScalarAsync("SELECT COUNT(*) FROM pg_catalog.pg_class WHERE oid = to_regclass('schema_migrations')", Array.Empty<object?>()).ConfigureAwait(false) > 0;
+        }
+
+        protected override async Task<bool> CanCreateAsync(SqlSession sql)
+        {
+            return await sql.ScalarAsync("SELECT CASE WHEN has_schema_privilege(current_schema(), 'CREATE') THEN 1 ELSE 0 END", Array.Empty<object?>()).ConfigureAwait(false) > 0;
+        }
+
         protected override Task EnterWriteAsync(CancellationToken token)
         {
             return Task.CompletedTask;

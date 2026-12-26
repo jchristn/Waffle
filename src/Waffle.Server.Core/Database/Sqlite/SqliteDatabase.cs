@@ -47,6 +47,8 @@ namespace Waffle.Server.Core.Database.Sqlite
             _ConnectionString = new SqliteConnectionStringBuilder
             {
                 DataSource = _Path,
+                // The start creates the file. Later, a file that is gone must not be replaced by an empty database.
+                Mode = SqliteOpenMode.ReadWrite,
                 ForeignKeys = true,
                 Pooling = true,
                 DefaultTimeout = 30
@@ -96,6 +98,12 @@ namespace Waffle.Server.Core.Database.Sqlite
             }, token).ConfigureAwait(false);
         }
 
+        protected override bool IsPresent()
+        {
+            // An open connection keeps working on a file that was deleted, and everything it writes is lost.
+            return File.Exists(_Path);
+        }
+
         protected override async Task<long> SizeAsync(SqlSession sql)
         {
             long pages = await sql.ScalarAsync("PRAGMA page_count", Array.Empty<object?>()).ConfigureAwait(false);
@@ -109,6 +117,17 @@ namespace Waffle.Server.Core.Database.Sqlite
         {
             // Transactions begin immediate, so this one already holds the write lock.
             return Task.CompletedTask;
+        }
+
+        protected override async Task<bool> HasMigrationsAsync(SqlSession sql)
+        {
+            return await sql.ScalarAsync("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'", Array.Empty<object?>()).ConfigureAwait(false) > 0;
+        }
+
+        protected override Task<bool> CanCreateAsync(SqlSession sql)
+        {
+            // Whoever can write the file can create tables.
+            return Task.FromResult(true);
         }
 
         protected override Task EnterWriteAsync(CancellationToken token)

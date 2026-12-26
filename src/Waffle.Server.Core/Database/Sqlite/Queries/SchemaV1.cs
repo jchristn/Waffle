@@ -19,7 +19,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             """,
 
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS ux_tenants_name ON tenants (name)
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_tenants_name ON tenants (LOWER(name))
             """,
 
             """
@@ -150,7 +150,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             """,
 
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS ux_secrets_tenant_id_name ON secrets (tenant_id, name)
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_secrets_tenant_id_name ON secrets (tenant_id, LOWER(name))
             """,
 
             """
@@ -190,7 +190,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             """,
 
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS ux_subjects_tenant_id_name ON subjects (tenant_id, name)
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_subjects_tenant_id_name ON subjects (tenant_id, LOWER(name))
             """,
 
             """
@@ -215,7 +215,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             """,
 
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS ux_judges_tenant_id_name ON judges (tenant_id, name)
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_judges_tenant_id_name ON judges (tenant_id, LOWER(name))
             """,
 
             """
@@ -241,7 +241,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             """,
 
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS ux_profiles_tenant_id_name ON profiles (tenant_id, name)
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_profiles_tenant_id_name ON profiles (tenant_id, LOWER(name))
             """,
 
             """
@@ -269,7 +269,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             """,
 
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS ux_suites_tenant_id_name ON suites (tenant_id, name)
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_suites_tenant_id_name ON suites (tenant_id, LOWER(name))
             """,
 
             """
@@ -321,7 +321,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             """,
 
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS ux_packs_tenant_id_name ON packs (tenant_id, name)
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_packs_tenant_id_name ON packs (tenant_id, LOWER(name))
             """,
 
             """
@@ -375,7 +375,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             """,
 
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS ux_runners_tenant_id_name ON runners (tenant_id, name)
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_runners_tenant_id_name ON runners (tenant_id, LOWER(name))
             """,
 
             """
@@ -1388,7 +1388,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             """,
 
             """
-            CREATE UNIQUE INDEX IF NOT EXISTS ux_baselines_tenant_id_name ON baselines (tenant_id, name)
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_baselines_tenant_id_name ON baselines (tenant_id, LOWER(name))
             """,
 
             """
