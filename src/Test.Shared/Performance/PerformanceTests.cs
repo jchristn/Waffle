@@ -2,6 +2,7 @@ namespace Test.Shared.Performance
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
@@ -12,6 +13,7 @@ namespace Test.Shared.Performance
     using Waffle.Exceptions;
     using Waffle.Hosting;
     using Waffle.Performance;
+    using Waffle.Reporting;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
 
@@ -55,6 +57,7 @@ namespace Test.Shared.Performance
                 new TestCaseDescriptor(_Suite, "ConcurrencySetting", "A run-wide concurrency does not apply; one for the step does", ConcurrencySettingAsync),
                 new TestCaseDescriptor(_Suite, "ExclusiveLeases", "Each attempt holds one exclusive lease; a simultaneous workload shares one", ExclusiveLeasesAsync),
                 new TestCaseDescriptor(_Suite, "SharedHost", "Other work on the host never overlaps a timed request", SharedHostAsync),
+                new TestCaseDescriptor(_Suite, "HeldBack", "Waits for other work on the host take the rates away and are named with a code", HeldBackAsync),
                 new TestCaseDescriptor(_Suite, "RateLimit", "Requests keep to the rate, and the wait is not part of a latency", RateLimitAsync),
                 new TestCaseDescriptor(_Suite, "ContextComparison", "The reported context is compared with the configured one", ContextComparisonAsync),
                 new TestCaseDescriptor(_Suite, "ContextSkips", "Workloads that do not fit the reported context are skipped with a reason", ContextSkipsAsync),
@@ -752,6 +755,66 @@ namespace Test.Shared.Performance
                 await Task.WhenAll(traffic).ConfigureAwait(false);
                 CoreAssert.True(r.Complete && overlaps == 0, "overlaps " + overlaps);
                 CoreAssert.True(served > 0 && subject.Requests.Count == 6 * 8, "the other work never ran");
+            }
+        }
+
+        private static async Task<PerformanceResult> BesideAsync(int levels, bool busy, LimiterScopeEnum scope, CancellationToken token)
+        {
+            HostConcurrencyLimiter limiter = new HostConcurrencyLimiter(8, 8);
+            MeasuredSubject subject = new MeasuredSubject(async (n, r, t) =>
+            {
+                await Task.Delay(2, t).ConfigureAwait(false);
+                return MeasuredSubject.Reply(100, 1100);
+            });
+            subject.Info.Endpoint = "http://model.test/v1";
+            PerformanceRequest ask = Ask(subject, 0, 4, PerformanceProbes.Concurrency);
+            ask.Settings!.ConcurrencyLevels = new List<int> { levels };
+            ask.Limiter = limiter;
+            ask.LimiterScope = scope;
+            using (CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                IDisposable? first = busy ? await limiter.AcquireAsync(new ConcurrencyRequest { Host = "model.test:80" }, token).ConfigureAwait(false) : null;
+                Task other = !busy ? Task.CompletedTask : Task.Run(async () =>
+                {
+                    // Another run with one request after the other, each of 40 ms.
+                    while (!stop.IsCancellationRequested)
+                    {
+                        Task<IDisposable> next = limiter.AcquireAsync(new ConcurrencyRequest { Host = "model.test:80" }, token);
+                        await Task.Delay(40, token).ConfigureAwait(false);
+                        first?.Dispose();
+                        first = await next.ConfigureAwait(false);
+                    }
+                    first?.Dispose();
+                }, token);
+                PerformanceResult ret = await RunAsync(ask, token).ConfigureAwait(false);
+                stop.Cancel();
+                await other.ConfigureAwait(false);
+                return ret;
+            }
+        }
+
+        private static async Task HeldBackAsync(CancellationToken token)
+        {
+            PerformanceResult r = await BesideAsync(1, true, LimiterScopeEnum.Request, token).ConfigureAwait(false);
+            PerformanceWorkload w = r.Workloads[0];
+            CoreAssert.True(r.Complete && w.RequestsPerSecond == null && w.TotalOutputTokensPerSecond == null, "a rate that counts the waits");
+            CoreAssert.Equal("requests waited for other work on the host", w.Missing["requestsPerSecond"], "reason");
+            // The subject tells its own times, and nothing may be added to them.
+            CoreAssert.Equal(1110.0, w.Total.Median, "the waits are part of the latency");
+            ReportMessage warning = r.Messages!.Single(m => m.Code == ReportMessageCodes.MeasurementShared);
+            CoreAssert.True(r.Warnings.Contains(warning.Text) && warning.Parameters["workloads"] == "1" && Int32.Parse(warning.Parameters["waitMs"], CultureInfo.InvariantCulture) >= 60, "warning: " + warning.Text + " " + warning.Parameters["waitMs"]);
+
+            // Simultaneous clients wait once, before the first of them, so their rate holds.
+            r = await BesideAsync(3, true, LimiterScopeEnum.Request, token).ConfigureAwait(false);
+            CoreAssert.True(r.Workloads[0].RequestsPerSecond > 0, "a rate after the wait");
+            CoreAssert.Equal("0", r.Messages!.Single(m => m.Code == ReportMessageCodes.MeasurementShared).Parameters["workloads"], "the wait is told all the same");
+            r = await BesideAsync(1, true, LimiterScopeEnum.Run, token).ConfigureAwait(false);
+            CoreAssert.True(r.Workloads[0].RequestsPerSecond > 0 && r.Messages!.Any(m => m.Code == ReportMessageCodes.MeasurementShared), "one place for the whole measurement");
+
+            foreach (int clients in new int[] { 1, 3 })
+            {
+                r = await BesideAsync(clients, false, LimiterScopeEnum.Request, token).ConfigureAwait(false);
+                CoreAssert.True(r.Workloads[0].RequestsPerSecond > 0 && r.Warnings.Count == 0, "alone on the host, " + clients + " clients: " + String.Join(" ", r.Warnings));
             }
         }
 

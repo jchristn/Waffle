@@ -69,10 +69,11 @@ the workload stops. When nothing has succeeded at all by then, the whole measure
 
 **Alone on the host.** With an `IConcurrencyLimiter`, each request holds an exclusive lease, so no other work of the
 same process runs on that host while it is timed. A workload with several clients holds one exclusive lease for all of
-them. Time spent waiting for a lease or a rate limit is stored as `waitMs` and is in no latency. Work that other
-programs send to the host is not seen. With `LimiterScope` `Run` one exclusive lease covers the whole measurement, so other
-work cannot run between two requests either. When the limiter says that it could not honor an exclusive lease, the result
-has a warning.
+them. Time spent waiting for a lease or a rate limit is stored as `waitMs` and is in no latency. When other work of
+the process held the host, for example another run of the same server, a warning with the code `measurementShared`
+says how long the requests waited. Work that other programs send to the host is not seen. With `LimiterScope` `Run`
+one exclusive lease covers the whole measurement, so other work cannot run between two requests either. When the
+limiter says that it could not honor an exclusive lease, the result has a warning.
 
 ## What the times mean
 
@@ -93,7 +94,7 @@ goes on without when the endpoint refuses. Then those values are null and the re
 |---|---|
 | `outputRate` | (output tokens - 1) / (last output - first output). The first token is left out, because its time belongs to the prompt. |
 | `endToEndRate` | output tokens / total time |
-| `requestsPerSecond`, `totalOutputTokensPerSecond` | Of all clients together. Only in the concurrency probe, and only when no rate limit or pause held requests back. |
+| `requestsPerSecond`, `totalOutputTokensPerSecond` | Of all clients together. Only in the concurrency probe, and only when no rate limit, pause or other work on the host held requests back. |
 
 Reasoning tokens that the endpoint counts but does not stream are left out of `outputRate`, since they were made before
 the first output. When all the output arrives within `MinimumRateWindowMs` (default 10), there is no `outputRate`:
