@@ -11,8 +11,9 @@ export interface ComparisonReport { baselineModel?: string; candidateModel?: str
 /** Points, not percent of a percent: 0.8 to 0.9 is +10 points. */
 export function pointsText(delta: number | null): string {
   if (delta === null) return NO_VALUE;
-  const text = formatNumber(Math.abs(delta) * 100, 1);
-  return `${delta > 0 ? '+' : delta < 0 ? '-' : ''}${text}`;
+  // Rounded first, so that a difference too small to show has no sign.
+  const points = Math.round(delta * 1000) / 10;
+  return `${points > 0 ? '+' : points < 0 ? '-' : ''}${formatNumber(Math.abs(points), 1)}`;
 }
 
 /** A probability. Zero would claim a certainty that no test has. */

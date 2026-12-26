@@ -119,7 +119,7 @@ describe('values', () => {
     expect(readPath(undefined, 'a')).toBeUndefined();
   });
   it('averages only what was measured', () => { expect(meanOf([1, null, 0])).toBe(0.5); expect(meanOf([null])).toBeNull(); expect(meanOf([])).toBeNull(); });
-  it('writes differences in points', () => expect([0.1, -0.052, 0, null].map(pointsText)).toEqual(['+10', '-5.2', '0', '-']));
+  it('writes differences in points', () => expect([0.1, -0.052, 0, null, -1e-17, 0.0004].map(pointsText)).toEqual(['+10', '-5.2', '0', '-', '0', '0']));
   it('offers only the actions a run can take', () => {
     const states = ['queued', 'waitingForRunner', 'running', 'pausing', 'paused', 'cancelling', 'completed', 'incomplete', 'failed', 'cancelled'] as const;
     const allowed = (action: 'pause' | 'resume' | 'cancel', source: 'server' | 'import' = 'server') => states.filter((state) => canDo({ state, source }, action));

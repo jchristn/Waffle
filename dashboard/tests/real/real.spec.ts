@@ -144,6 +144,39 @@ test('a runner is enrolled in the dashboard, and a run on it shows its progress 
   expect(problems).toEqual([]);
 });
 
+test('two runs are compared, a case shows both replies, and files are offered', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await page.goto('/runs');
+  await settled(page);
+  for (const name of ['Real server run', 'Real runner run']) await page.getByLabel(`Select ${name}`, { exact: true }).check();
+  await page.locator('.bulk').getByRole('button', { name: 'Export' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Export', exact: true }).click();
+  const zip = page.waitForEvent('download');
+  await page.locator('.toast', { hasText: 'waffle-reports.zip' }).getByRole('button', { name: 'Download' }).click();
+  expect((await zip).suggestedFilename()).toBe('waffle-reports.zip');
+
+  await page.goto(`/compare?new=1&baselineRunId=${run.server}&candidateRunId=${run.runner}`);
+  await expect(page.getByLabel('Tolerance (%)')).toHaveValue('2');
+  await save(page);
+  await page.waitForURL(/\/compare\/cmp_/);
+  await settled(page);
+  const id = new URL(page.url()).pathname.split('/')[2]!;
+  const stored = await api<{ tolerance: number; report: { changedCases: unknown[]; neededChanges: number } }>(page, `/comparisons/${id}`);
+  expect(stored.tolerance).toBe(0.02);
+  expect([Array.isArray(stored.report.changedCases), stored.report.neededChanges]).toEqual([true, 6]);
+  await page.getByRole('button', { name: 'Export comparison' }).click();
+  const report = page.waitForEvent('download');
+  await page.getByRole('dialog').getByRole('button', { name: 'Export', exact: true }).click();
+  expect((await report).suggestedFilename()).toMatch(/\.md$/);
+
+  const cases = await api<{ objects: { caseKey: string }[] }>(page, `/runs/${run.server}/cases?maxResults=1`);
+  await page.goto(`/compare/${id}/case?key=${encodeURIComponent(cases.objects[0]!.caseKey)}`);
+  await settled(page);
+  await expect(page.getByTestId('compared').locator('.message-assistant pre')).toHaveCount(2);
+  expect(problems).toEqual([]);
+});
+
 test('runs are deleted with their results', async ({ page }) => {
   const problems = watch(page);
   await signIn(page);

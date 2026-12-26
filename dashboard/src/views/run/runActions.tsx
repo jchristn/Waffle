@@ -36,7 +36,7 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
     const going = runs.filter((r) => keptReason(r) === null);
     if (going.length === 0) { notify('error', `${t('run.deleteNone')} ${failureText(kept)}`); return; }
     const question = { title: t('run.deleteManyTitle', { count: going.length, value: formatNumber(going.length) }), action: t('run.deleteMany', { count: going.length, value: formatNumber(going.length) }), danger: true };
-    const message = [`${namesOf(going.map((r) => r.name))}.`, t('run.deleteManyBody'), ...(kept.length > 0 ? [`${t('run.deleteKept', { count: kept.length, value: formatNumber(kept.length) })} ${failureText(kept)}`] : [])].join('\n\n');
+    const message = [`${namesOf(going.map((r) => r.name))}.`, t(going.length === 1 ? 'run.deleteBody' : 'run.deleteManyBody'), ...(kept.length > 0 ? [`${t('run.deleteKept', { count: kept.length, value: formatNumber(kept.length) })} ${failureText(kept)}`] : [])].join('\n\n');
     if (!(await confirm({ ...question, message }))) return;
     const { deleted, failed } = await deleteRuns(going, (id) => api.remove('runs', id));
     if (deleted > 0) notify('success', t('run.deletedMany', { count: deleted, value: formatNumber(deleted) }));

@@ -6,7 +6,11 @@ import { accessibility, go, settled, signIn, watch } from './support.ts';
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
 const submit = (page: Page) => page.locator('.modal button[type=submit].btn-primary, .modal .modal-foot .btn-primary').last();
 async function rowAction(page: Page, row: string, action: string): Promise<void> {
-  await page.locator('table.data tbody tr', { hasText: row }).first().locator('.cell-actions button').first().click();
+  const button = page.locator('table.data tbody tr', { hasText: row }).first().locator('.cell-actions button').first();
+  // A menu closes when the page scrolls, and the event of a scroll arrives a frame later.
+  await button.scrollIntoViewIfNeeded();
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  await button.click();
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
@@ -252,13 +256,70 @@ test('a report that is not a Waffle report is refused with a reason', async ({ p
   await expect(page.locator('.modal .notice, .modal .field-error, .modal [role=alert], .toast').first()).toBeVisible();
 });
 
-test('an export can be downloaded', async ({ page }) => {
+test('an export is offered in a message and stays under Jobs', async ({ page }) => {
   await signIn(page);
-  await go(page, '/jobs');
+  await go(page, '/runs');
+  await rowAction(page, 'Large cloud model, new prompt', 'Export');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Markdown')).toBeChecked();
+  expect(await accessibility(page)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(page.locator('.toasts')).toContainText('The export is being prepared');
+  // The file is offered where the person is, also after moving to another page.
+  await page.locator('aside nav').getByRole('link', { name: 'Judges' }).click();
+  const toast = page.locator('.toast', { hasText: 'Ready: Large cloud model, new prompt.md' });
   const waiting = page.waitForEvent('download');
-  await rowAction(page, 'run_1008.json', 'Download');
-  const file = await (await waiting).path();
-  expect(fs.statSync(file).size).toBeGreaterThan(0);
+  await toast.getByRole('button', { name: 'Download' }).click();
+  expect((await waiting).suggestedFilename()).toBe('Large cloud model- new prompt.md');
+  await expect(toast).toHaveCount(0);
+  await go(page, '/jobs');
+  const again = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download: Large cloud model, new prompt.md' }).click();
+  expect(fs.statSync(await (await again).path()).size).toBeGreaterThan(0);
+});
+
+test('several runs are deleted after a question with their number, and what stays is explained', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs');
+  // `Large cloud model, full` is pinned, and the waiting run has not ended.
+  for (const name of ['Medium cloud model, quick', 'Small local model, quick again', 'Large cloud model, full', 'Coding agent, waiting']) await page.getByLabel(`Select ${name}`, { exact: true }).check();
+  const remove = page.locator('.bulk').getByRole('button', { name: 'Delete' });
+  await remove.click();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toContainText('Delete 2 runs?');
+  await expect(question).toContainText('2 runs stay.');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('table.data tbody tr', { hasText: 'Medium cloud model, quick' })).toHaveCount(1);
+  // The server refuses one of them, and the other is deleted all the same.
+  await page.route('**/api/v1/runs/run_1002', (r) => (r.request().method() === 'DELETE' ? r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'inUse', message: 'In use.' }) }) : r.continue()));
+  await remove.click();
+  await question.getByRole('button', { name: 'Delete 2 runs' }).click();
+  await expect(page.locator('.toasts')).toContainText('1 run was deleted.');
+  await expect(page.locator('.toasts')).toContainText('1 run was not deleted.');
+  await expect(page.locator('.toasts')).toContainText('A baseline uses this run.');
+  await expect(page.locator('table.data tbody tr', { hasText: 'Small local model, quick again' })).toHaveCount(0);
+  await expect(page.locator('table.data tbody tr', { hasText: 'Medium cloud model, quick' })).toHaveCount(1);
+});
+
+test('a comparison takes its tolerance in percent', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/compare?new=1&baselineRunId=run_1000&candidateRunId=run_1006');
+  const tolerance = page.getByLabel('Tolerance (%)');
+  await expect(tolerance).toHaveValue('2');
+  await tolerance.fill('150');
+  await submit(page).click();
+  await expect(page.getByText('Enter a value from 0% to 100%.')).toBeVisible();
+  await tolerance.fill('2.5');
+  const asked = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/comparisons'));
+  await submit(page).click();
+  expect((await asked).postDataJSON()).toMatchObject({ tolerance: 0.025 });
+});
+
+test('a viewer cannot delete or export runs', async ({ page }) => {
+  await signIn(page, { as: 'viewer' });
+  await go(page, '/runs');
+  await page.getByLabel('Select all rows on this page').check();
+  await expect(page.locator('.bulk').getByRole('button', { name: /Delete|Export/ })).toHaveCount(0);
 });
 
 test('the MCP explorer lists tools, checks arguments and calls one', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import ChartFrame from './ChartFrame.tsx';
+import { seriesColor } from './scale.ts';
 import Badge from '../components/Badge.tsx';
 import { formatPercent, NO_VALUE } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
@@ -10,12 +11,13 @@ export interface ScoreRow { key: string; name: string; entries: readonly (ScoreE
 const pct = (v: number) => `${Math.min(100, Math.max(0, v * 100))}%`;
 
 /** Scores from 0 to 100% with their 95% intervals. One entry per run, so the same plot compares runs. */
-export default function ScorePlot({ title, note, rows, series }: { title: string; note?: string; rows: readonly ScoreRow[]; series?: readonly string[] }) {
+export default function ScorePlot({ title, note, rows, series, slots }: { title: string; note?: string; rows: readonly ScoreRow[]; series?: readonly string[]; /** Color slots of the series, when another chart of the page shows the same ones. */ slots?: readonly number[] }) {
   const { t, label } = useText();
   const text = (e: ScoreEntry | null | undefined) => (e && e.score !== null ? `${formatPercent(e.score)} (${formatPercent(e.low, 0)} - ${formatPercent(e.high, 0)})` : NO_VALUE);
   const names = series ?? [t('chart.score')];
+  const color = (i: number) => seriesColor(slots?.[i] ?? i);
   return (
-    <ChartFrame title={title} note={note} legend={names.map((n, i) => ({ name: n, color: `var(--series-${i + 1})` }))} table={{ head: [t('chart.name'), ...names], rows: rows.map((r) => [r.name, ...r.entries.map(text)]) }}>
+    <ChartFrame title={title} note={note} legend={names.map((n, i) => ({ name: n, color: color(i) }))} table={{ head: [t('chart.name'), ...names], rows: rows.map((r) => [r.name, ...r.entries.map(text)]) }}>
       <div className="scores">
         <div className="score-axis" aria-hidden="true"><span /><span className="score-scale" dir="ltr">{[0, 0.25, 0.5, 0.75, 1].map((v) => <span key={v} style={{ left: pct(v) }}>{formatPercent(v, 0)}</span>)}</span><span /></div>
         {rows.map((r) => {
@@ -26,8 +28,8 @@ export default function ScorePlot({ title, note, rows, series }: { title: string
                 {[0, 0.25, 0.5, 0.75, 1].map((v) => <i key={v} style={{ left: pct(v) }} />)}
                 {r.entries.map((e, i) => (e && e.score !== null ? (
                   <Fragment key={i}>
-                    {e.low !== null && e.high !== null && <b style={{ left: pct(e.low), width: pct(e.high - e.low), top: 11 + i * 14, background: `var(--series-${i + 1})` }} />}
-                    <em style={{ left: pct(e.score), top: 7 + i * 14, background: `var(--series-${i + 1})` }} />
+                    {e.low !== null && e.high !== null && <b style={{ left: pct(e.low), width: pct(e.high - e.low), top: 11 + i * 14, background: color(i) }} />}
+                    <em style={{ left: pct(e.score), top: 7 + i * 14, background: color(i) }} />
                   </Fragment>
                 ) : null))}
               </span>

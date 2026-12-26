@@ -64,7 +64,7 @@ export default function Quality() {
           {others > 0 && <Notice>{t('analytics.otherRuns', { count: others, value: formatNumber(others) })}</Notice>}
           {inGroup.size > MOST && <Notice>{t('analytics.modelsCut', { count: MOST })}</Notice>}
           <LineChart title={t('analytics.scoreOverTime', { name: label('dimension', dimension) })} note={t('analytics.scoreNote')} xName={label('field', 'startedUtc')} range={[0, 1]} series={series} formatX={(x) => formatDateTime(x)} formatXAxis={(x) => formatAxisTime(x, span)} formatY={(y) => formatPercent(y, 0)} height={300} onPick={(x) => { const p = at(x)[0]; if (p) void navigate(`/runs/${p.runId}`); }} />
-          <ScorePlot title={t('analytics.latest')} note={t('analytics.latestNote')} series={newest.map((p) => p.model ?? '-')} rows={[...new Set(points.map((p) => p.dimension))].filter((d) => d !== 'overall').map((d) => ({ key: d, name: label('dimension', d), entries: newest.map((n) => points.find((p) => p.runId === n.runId && p.dimension === d) ?? null), onPick: () => filter.set('dimension', d) }))} />
+          <ScorePlot title={t('analytics.latest')} note={t('analytics.latestNote')} series={newest.map(modelOf)} slots={newest.map((p) => series.find((l) => l.name === modelOf(p))?.slot ?? 0)} rows={[...new Set(points.map((p) => p.dimension))].filter((d) => d !== 'overall').map((d) => ({ key: d, name: label('dimension', d), entries: newest.map((n) => points.find((p) => p.runId === n.runId && p.dimension === d) ?? null), onPick: () => filter.set('dimension', d) })).filter((r) => r.entries.some((e) => e !== null))} />
         </>
       )}
     </>
