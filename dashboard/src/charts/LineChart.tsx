@@ -31,6 +31,8 @@ export default function LineChart({ title, note, series, xName, formatX, formatY
   const [at, setAt] = useState<number | null>(null);
   const xs = useMemo(() => [...new Set(series.flatMap((s) => s.points.map((p) => p.x)))].sort((a, b) => a - b), [series]);
   const ys = series.flatMap((s) => s.points.flatMap((p) => [p.y, p.low, p.high])).filter((v): v is number => typeof v === 'number');
+  // Axes without a line would look like a value of zero.
+  const measured = ys.length > 0;
   if (reference) ys.push(reference.value);
   const ticks = range ? niceTicks(range[0], range[1]) : niceTicks(0, Math.max(...ys, 0) || 1);
   // Room for the longest label, whatever its unit is called in the active language.
@@ -59,7 +61,7 @@ export default function LineChart({ title, note, series, xName, formatX, formatY
       title={title}
       note={note}
       legend={series.map((s, i) => ({ name: s.name, color: color(s, i), shape: 'line' }))}
-      table={{ head: [xName, ...series.map((s) => s.name)], rows: xs.map((v) => [formatX(v), ...lookup.map((m) => { const p = m.get(v)?.y; return typeof p === 'number' ? formatY(p) : NO_VALUE; })]) }}
+      table={{ head: [xName, ...series.map((s) => s.name)], rows: (measured ? xs : []).map((v) => [formatX(v), ...lookup.map((m) => { const p = m.get(v)?.y; return typeof p === 'number' ? formatY(p) : NO_VALUE; })]) }}
     >
       <div className="plot" ref={ref} dir="ltr">
         <svg width={width} height={height} role="img" aria-label={title} tabIndex={0} onPointerMove={move} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)} onKeyDown={key} onClick={() => { if (current !== undefined) onPick?.(current); }} style={{ cursor: onPick ? 'pointer' : undefined }}>

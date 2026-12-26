@@ -253,10 +253,12 @@ export function Performance({ run }: Props) {
       </div>
       {found && <PerformanceOverview found={found} />}
       {summary.data && summary.data.totalRecords > 0 && <RunTable runId={run.id} kind="performance" record="PerformanceSummary" title={t('performance.summary')} name={(x) => x.metric} filters={[choiceFilter('probe', 'probe', probes)]} columns={performanceColumns()} />}
-      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} specs={['!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-exclusive', '-error']} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled'])]} />
+      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} columns={sampleColumns()} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled'])]} />
     </>
   );
 }
+
+const sampleColumns = () => withCell(columnsFor<PerformanceSample>('!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-exclusive', '-error'), 'probe', (x) => labelFor('probe', x.probe));
 
 /** Summaries mix units, so each cell is formatted by the metric's own unit. */
 function performanceColumns() {
