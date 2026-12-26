@@ -132,7 +132,7 @@ The command shows every command the pack can run. A pack is allowed by the hash 
 `waffle pack` shows, and after any change it must be allowed again. The runner reads the pack once, checks it and works
 with that copy, so a change during a run has no effect.
 
-Harnesses and commands can work on packs, API endpoints cannot. A command runs in the folder of the task and gets the
+A run of a server can have cases and packs, or only packs with `"steps": ["packs"]`. Harnesses and commands can work on packs, API endpoints cannot. A command runs in the folder of the task and gets the
 task as its prompt. Each trial has a new folder in the runner folder. The commands of the pack run with your account
 but without your environment variables. They can still read your files, so allow only packs you trust.
 

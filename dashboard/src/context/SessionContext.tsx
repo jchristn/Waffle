@@ -4,7 +4,7 @@ import { EventStream, eventsUrl, type LinkState, type ServerEvent } from '../api
 import { ApiError, toApiError } from '../api/errors.ts';
 import type { IdentityResponse, LoginRequest, Role } from '../api/types.ts';
 import { WaffleApi } from '../api/waffle.ts';
-import { hasUnsaved } from '../hooks/useUnsaved.ts';
+import { dropUnsaved, hasUnsaved } from '../hooks/useUnsaved.ts';
 import { activeLocale } from '../i18n/index.ts';
 import { useText } from '../i18n/useText.ts';
 import { useFeedback } from './FeedbackContext.tsx';
@@ -105,6 +105,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else {
         api.http.abandon();
         clear();
+        dropUnsaved();
         if (before) { api.tenantId = ''; setTenant(''); setPerson((n) => n + 1); }
       }
       know(me);
@@ -114,7 +115,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [api, clear, know]);
 
-  const mayDiscard = useCallback(async () => !hasUnsaved() || confirm({ title: t('resource.discardTitle'), message: t('resource.discardBody'), action: t('resource.discard'), danger: true }), [confirm, t]);
+  const mayDiscard = useCallback(async () => {
+    if (!hasUnsaved()) return true;
+    const ok = await confirm({ title: t('resource.discardTitle'), message: t('resource.discardBody'), action: t('resource.discard'), danger: true });
+    if (ok) dropUnsaved();
+    return ok;
+  }, [confirm, t]);
   const signOut = useCallback(async () => {
     // Without a session, the button that leads here already says that the input is lost.
     if (api.http.getToken()) {
@@ -123,6 +129,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     api.http.setToken(null);
     api.http.abandon();
+    dropUnsaved();
     try { localStorage.removeItem(TOKEN_KEY); } catch { /* Nothing was stored. */ }
     clear();
     setTenant('');

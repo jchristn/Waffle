@@ -131,12 +131,14 @@ test.describe('failures', () => {
     await expect(page.getByRole('button', { name: /try again/i })).toBeVisible();
     expect(problems).toEqual([]);
   });
-  test('an expired session goes back to the sign-in page and says so', async ({ page }) => {
+  test('an expired session asks for a new sign-in over the page, and on the sign-in page after opening a page anew', async ({ page }) => {
     await signIn(page);
     await go(page, '/subjects');
     await page.route('**/api/v1/**', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{"code":"notAuthenticated","message":"x"}' }));
     await page.locator('nav a[href="/judges"]').first().click();
-    await expect(page.locator('input[name=password]')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Your session ended' }).locator('input[name=password]')).toBeVisible();
+    await page.evaluate(() => localStorage.setItem('waffle.token', 'too-old'));
+    await page.reload();
     await expect(page.locator('.login')).toContainText(/session/i);
   });
   test('an unknown run is not found', async ({ page }) => {

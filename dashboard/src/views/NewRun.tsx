@@ -147,7 +147,6 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
             {suites.length > 0 && !onlyPacks && <fieldset><legend>{t('nav.suites')}</legend><div className="choice-grid">{suites.map((s) => <label key={s.id} className="check"><input type="checkbox" disabled={!s.valid || (suiteIds.length >= 32 && !suiteIds.includes(s.id))} checked={suiteIds.includes(s.id)} onChange={() => toggle(suiteIds, setSuiteIds, s.id)} /><span>{s.name}</span></label>)}</div></fieldset>}
             {packs.length > 0 && <fieldset><legend className={onlyPacks ? 'sr-only' : undefined}>{t('nav.packs')}</legend><div className="choice-grid">{packs.map((p) => <label key={p.id} className="check"><input type="checkbox" disabled={!p.valid || (packIds.length >= 32 && !packIds.includes(p.id))} checked={packIds.includes(p.id)} onChange={() => toggle(packIds, setPackIds, p.id)} /><span>{p.name}</span></label>)}</div><p className="field-help">{t('pack.runnerNote')}</p></fieldset>}
             {onlyPacks && packs.length === 0 && <Notice>{t('newRun.noPacks')} <Link to="/packs">{t('nav.packs')}</Link></Notice>}
-            {noPack && packs.length > 0 && attempted && <p className="field-error" role="alert"><Icon name="alert" size={12} />{t('newRun.choosePack')}</p>}
             {(onlyPacks || packIds.length > 0) && subject?.access === 'api' && <Notice tone="warning">{t('newRun.packsNeedAgent')}</Notice>}
           </section>
         )}
@@ -157,7 +156,7 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
           <SettingsEditor settings={available} values={settings} onChange={setSettings} onProblem={(name, problem) => setProblems((old) => { const next = { ...old }; if (problem) next[name] = problem; else delete next[name]; return next; })} />
         </section>
         <section className="panel"><h2>{t('newRun.where')}</h2><div className="form-grid">{specs.slice(5).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
-        <div className="row"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="eye" />{busy ? t('newRun.planning') : t('newRun.review')}</button>{attempted && blocked > 0 && <span className="field-error" role="alert">{t('form.problems', { count: blocked })}</span>}</div>
+        <div className="row"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="eye" />{busy ? t('newRun.planning') : t('newRun.review')}</button>{attempted && blocked > 0 && <span className="field-error" role="alert">{t('form.problems', { count: blocked })}</span>}{attempted && noPack && <span className="field-error" role="alert">{t('newRun.choosePack')}</span>}</div>
       </form>
     </>
   );

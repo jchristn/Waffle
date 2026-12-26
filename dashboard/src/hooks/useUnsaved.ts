@@ -8,6 +8,11 @@ export function hasUnsaved(): boolean {
   return open.size > 0;
 }
 
+/** The person gave the input up. Its page may stay on screen for another moment, and must not ask again. */
+export function dropUnsaved(): void {
+  open.clear();
+}
+
 /**
  * Says that this component has input that is not saved. While it has, leaving the page, closing the tab, another tenant and
  * signing out ask first. The returned function lets the form go: call it with true just before the input is sent and its page

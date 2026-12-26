@@ -73,11 +73,36 @@ test('every step of the wizard can be skipped, and it can be opened again', asyn
   await signIn(page, { as: 'research', wizard: true });
   await page.goto('/home');
   const wizard = page.getByRole('dialog', { name: 'Setup' });
-  // The tenant has a subject by now, so the wizard opens from the menu.
+  // The tenant has a subject by now, so the wizard opens from the menu, and that subject could start a run.
   await page.getByRole('button', { name: 'Setup', exact: true }).click();
   for (let i = 0; i < 3; i += 1) await page.getByTestId('wizard-skip').click();
-  await wizard.getByRole('button', { name: 'Finish' }).click();
+  await expect(wizard.getByRole('button', { name: 'Start the run' })).toBeVisible();
+  await page.getByTestId('wizard-skip').click();
   await expect(wizard).toHaveCount(0);
+});
+
+test('setup goes on with an endpoint that was saved before, also after a reload', async ({ page }) => {
+  await signIn(page, { as: 'research', wizard: true });
+  await page.goto('/home');
+  const wizard = page.getByRole('dialog', { name: 'Setup' });
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await page.getByTestId('wizard-skip').click();
+  const saved = page.locator('#wizard-existing');
+  await expect(saved.locator('option:checked')).toHaveText('First model (model-1)');
+  expect(await accessibility(page)).toEqual([]);
+  // Another endpoint can be entered, and going back to the saved one loses nothing.
+  await saved.selectOption({ label: 'Enter another endpoint' });
+  await expect(field(page, 'endpoint')).toBeVisible();
+  await saved.selectOption({ index: 0 });
+  await expect(field(page, 'endpoint')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await page.getByTestId('wizard-skip').click();
+  await wizard.getByRole('button', { name: 'Use this endpoint' }).click();
+  await wizard.getByRole('button', { name: 'Test connection' }).click();
+  await wizard.getByRole('button', { name: 'Continue' }).click();
+  await wizard.getByRole('button', { name: 'Start the run' }).click();
+  await expect(page).toHaveURL(/\/runs\/[^/]+\/live$/);
 });
 
 test('a run is planned, reviewed, started, paused, resumed and cancelled', async ({ page }) => {
