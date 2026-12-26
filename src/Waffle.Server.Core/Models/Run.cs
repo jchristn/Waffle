@@ -83,6 +83,7 @@ namespace Waffle.Server.Core.Models
         private DateTime? _StartedUtc = null;
         private DateTime? _CompletedUtc = null;
         private long? _DurationMs = null;
+        private double? _TokensPerSecond = null;
         private DateTime _UpdatedUtc = Require.Now();
         private DateTime _CreatedUtc = Require.Now();
 
@@ -896,6 +897,17 @@ namespace Waffle.Server.Core.Models
         /// Why it is incomplete.
         /// </summary>
         public string? IncompleteReason { get; set; }
+
+        /// <summary>
+        /// Output tokens of the evaluated model in each second that cases and task packs ran, everything that ran at the same time together, or null
+        /// for a run that has not ended or whose times or tokens are not known. Queues, pauses, performance measurements and the tokens of a judge are left out. Not
+        /// stored: it is computed from the steps. Minimum 0, values that are not finite become null. Default null.
+        /// </summary>
+        public double? TokensPerSecond
+        {
+            get { return _TokensPerSecond; }
+            set { _TokensPerSecond = value == null || !Double.IsFinite(value.Value) ? null : Math.Max(0, value.Value); }
+        }
 
         /// <summary>
         /// Last progress of a run that is under way, as its last <c>run.progress</c> event had it, or null. Default null.

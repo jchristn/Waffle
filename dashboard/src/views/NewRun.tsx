@@ -30,7 +30,7 @@ const MEASURING = ['repetitions', 'warmupIterations', 'inputTokens', 'outputToke
 const NOTHING: readonly Missing[] = [];
 const pathsOf = (values: SettingValues): string[] => Object.entries(values).flatMap(([k, v]) => (v !== null && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).map((x) => `${k}.${x}`) : [k]));
 
-/** The form of a new run. With `?from=<run>` it starts with everything that run was started with. */
+/** The form of a new run. With `?from=<run>` it starts with everything that run was started with, and `&subCases=<n>` asks for more cases in every sub-dimension. */
 export default function NewRun() {
   const [params] = useSearchParams();
   const from = params.get('from');
@@ -38,10 +38,12 @@ export default function NewRun() {
     values: { subjectId: params.get('subjectId') ?? '', profileId: params.get('profileId') ?? '' }, suiteIds: [], packIds: [], settings: {}, missing: NOTHING,
     selection: (params.get('selection') ?? '').split(',').filter((x) => /^[A-Za-z0-9_.-]+$/.test(x)),
   }), [params]);
-  return from ? <Duplicate key={from} from={from} /> : <NewRunForm start={given} />;
+  const asked = Number(params.get('subCases') ?? '');
+  const subCases = Number.isInteger(asked) && asked >= 1 && asked <= 1000 ? asked : null;
+  return from ? <Duplicate key={`${from} ${subCases}`} from={from} subCases={subCases} /> : <NewRunForm start={given} />;
 }
 
-function Duplicate({ from }: { from: string }) {
+function Duplicate({ from, subCases }: { from: string; subCases: number | null }) {
   const { t } = useText();
   const { api } = useSession();
   const { data, error, reload } = useRemote(useCallback(async (s: AbortSignal) => {
@@ -50,10 +52,13 @@ function Duplicate({ from }: { from: string }) {
     const all = async <K extends 'subjects' | 'judges' | 'profiles' | 'suites' | 'packs' | 'runners'>(kind: K) => (await api.list(kind, { ...ALL, tenantId: run.tenantId }, s)).objects;
     const [request, subjects, judges, profiles, suites, packs, runners, tasks] = await Promise.all([api.runRequest(from, s), all('subjects'), all('judges'), all('profiles'), all('suites'), all('packs'), all('runners'), api.runList(from, 'tasks', { maxResults: 1000 }, s)]);
     const packNames = Object.fromEntries(tasks.objects.flatMap((x) => (x.packId ? [[x.packId, x.packName]] : [])));
-    return { run, start: startFrom(request, run, { subjects, judges, profiles, suites, packs, runners, packNames }, t('resource.copyOf', { name: run.name })) };
+    const start = startFrom(request, run, { subjects, judges, profiles, suites, packs, runners, packNames }, t('resource.copyOf', { name: run.name }));
+    // A fixed number of variants would decide the number of cases instead.
+    const { variants, ...others } = start.settings;
+    return { run, start: subCases === null ? start : { ...start, settings: { ...(variants === undefined ? start.settings : others), minCasesPerSubDimension: subCases } } };
     // A new language must not throw away what was typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, from]));
+  }, [api, from, subCases]));
   if (error && !data) return error.status === 404 ? <Empty title={t('run.notFound')} icon="search" action={<Link className="btn" to="/runs">{t('nav.runs')}</Link>} /> : <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Loading />;
   return <NewRunForm start={data.start} from={data.run} />;

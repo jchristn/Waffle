@@ -34,7 +34,7 @@ export default function Runs() {
   const admin = can('tenantAdministrator');
   const notes = usePartNotes();
   const start = admin && <Link className="btn btn-primary" to="/runs/new"><Icon name="plus" />{t('nav.newRun')}</Link>;
-  let columns = columnsFor<Run>('!name=name', 'state=active', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'totalTokens=tokens', '-inputTokens', '-outputTokens', 'totalCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
+  let columns = columnsFor<Run>('!name=name', 'state=active', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'tokensPerSecond', 'totalTokens=tokens', '-inputTokens', '-outputTokens', 'totalCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
   // The totals are what the list sorts by. Their parts are named, because the pages of the run show them apart.
   const withPart = (total: ReactNode, part: string) => (part === '' ? total : <span className="with-part">{total}<br /><span className="muted small">{part}</span></span>);
   columns = withCell(columns, 'totalTokens', (r) => { const total = runTotals(r); return withPart(formatCompact(total.tokens), total.parts.length > 1 ? notes.tokens(total) : ''); }, { label: t('newRun.tokens'), numeric: true });

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Notice } from './States.tsx';
 import type { Run } from '../api/types.ts';
-import { formatCompact, formatCurrency } from '../i18n/formatters.ts';
+import { formatCompact, formatCurrency, formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { isReplay, runTotals, type PartNumbers, type UsagePart } from '../utils/runNumbers.ts';
 import { isWaiting } from '../views/run/runState.ts';
@@ -36,6 +36,13 @@ export function usePartNotes(): { tokens: (total: Totals) => string; cost: (tota
 }
 
 /** Tokens and cost of a run with all its steps. The parts beside the cases are named, so that they can be told apart. */
+/** The output of the model in each second that cases and tasks ran, as the server computed it when the run ended. */
+export function RateTile({ run }: { run: Run }) {
+  const { t, label } = useText();
+  const known = run.tokensPerSecond !== null && run.tokensPerSecond !== undefined;
+  return <Tile label={label('field', 'tokensPerSecond')} value={known ? formatNumber(run.tokensPerSecond, 1) : '-'} note={known ? [t('run.rateNote'), ...(run.tokensEstimated ? [label('tokensSource', 'estimated')] : [])].join(', ') : undefined} to={`/runs/${run.id}/performance`} />;
+}
+
 export function TotalTiles({ run, to }: { run: Run; to?: string }) {
   const { t, label } = useText();
   const notes = usePartNotes();

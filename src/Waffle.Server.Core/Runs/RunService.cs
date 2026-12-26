@@ -90,6 +90,7 @@ namespace Waffle.Server.Core.Runs
             EnumerationResult<Run> ret = await _Database.Runs.EnumerateAsync(caller.Scope, filter, false, token).ConfigureAwait(false);
             foreach (Run run in ret.Objects) _Scheduler.CountLive(run);
             await _Resume.AddAsync(ret.Objects, token).ConfigureAwait(false);
+            await _Database.Runs.AddRatesAsync(ret.Objects, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -104,6 +105,7 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(caller, nameof(caller));
             Run ret = _Scheduler.CountLive(await _Database.Runs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("run", id));
             await _Resume.AddAsync(new List<Run> { ret }, token).ConfigureAwait(false);
+            await _Database.Runs.AddRatesAsync(new List<Run> { ret }, token).ConfigureAwait(false);
             return ret;
         }
 

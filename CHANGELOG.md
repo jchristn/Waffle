@@ -115,6 +115,8 @@ alpha and may contain breaking changes.
 - A click on the menu answers at once when the code of a page is slow to load. Nothing happened before until it was there.
 - The path and the title of a page stand on one line, and the time range of the analytics is level with its filters.
 - Fixed: a model endpoint that did not answer made the dashboard say that the connection to the Waffle server was lost.
+- A run says how many tokens per second the model gave while cases and task packs ran (`tokensPerSecond`), on its pages, in the list of runs, in the REST API and in MCP. Pauses and performance measurements are left out. Runs from before have it too.
+- The pages of a run show at most four numbers in a row. The table of sub-dimensions says "Few cases" where it said "Low confidence" only because the cases of a dimension are divided, explains that, and offers a run with 30 cases for each sub-dimension.
 
 ## 0.1.0 (alpha, 2026-12-25)
 

@@ -150,6 +150,12 @@ input.setting-search { width: min(100%, 360px); }
 button.tile { text-align: start; }
 button.tile:hover:not(:disabled) { border-color: var(--accent); }
 
+/* The numbers of a run: at most four in a row, and never one alone in the last row when three or two in a row avoid it. */
+.run-tabs .tiles { --per-row: 4; grid-template-columns: repeat(var(--per-row), minmax(0, 1fr)); }
+.run-tabs .tiles:has(> :last-child:nth-child(3n):not(:nth-child(4n))), .run-tabs .tiles:has(> :last-child:nth-child(5)) { --per-row: 3; }
+.run-tabs .tiles:has(> :last-child:nth-child(-n + 2)) { --per-row: 2; }
+@media (max-width: 860px) { .run-tabs .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 @media (max-width: 1100px) { .trial-split { grid-template-columns: minmax(0, 1fr); } .messages { max-height: 520px; } }
 @media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } .side-list { max-height: 260px; } }
 @media (max-width: 560px) { .record > div { grid-template-columns: minmax(0, 1fr); } .login { padding: 10px; } .login-card { padding: 20px 16px; } .wf-row { grid-template-columns: 38% minmax(0, 1fr); } }

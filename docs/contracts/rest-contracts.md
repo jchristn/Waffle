@@ -883,6 +883,7 @@ One evaluation, started here or imported.
 | `startedUtc` | time | yes | When it started. |
 | `completedUtc` | time | yes | When it ended. |
 | `durationMs` | integer | yes | Duration in milliseconds. |
+| `tokensPerSecond` | number | yes | Output tokens of the evaluated model in each second that cases and task packs ran, everything that ran at the same time together. Queues, pauses, performance measurements and the tokens of a judge are left out. For an imported report it rests on the duration of the whole report. Null for a run that has not ended, for a replay, and when the times or tokens are not known. |
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 

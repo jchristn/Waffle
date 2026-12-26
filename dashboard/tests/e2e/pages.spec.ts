@@ -291,7 +291,7 @@ test('the code of the other pages is there before a click', async ({ page }) => 
 
 test('the path and the title of a page stand on one line', async ({ page }) => {
   await signIn(page);
-  for (const width of [1400, 390]) {
+  for (const width of [1400, 390, 280]) {
     await page.setViewportSize({ width, height: 860 });
     for (const route of ['/runs/run_1008', '/runs/run_1008/overview']) {
       await go(page, route);

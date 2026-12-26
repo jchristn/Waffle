@@ -93,6 +93,39 @@ test.describe('the numbers of a run', () => {
     });
   }
 
+  test('a run says how fast the model was, with at most four numbers in a row', async ({ page }) => {
+    const problems = watch(page);
+    await signIn(page);
+    for (const [route, width, most] of [['/runs/run_1002', 1440, 4], ['/runs/run_1002/live', 1440, 4], ['/runs/run_1002/usage', 1440, 4], ['/runs/run_1007', 1440, 4], ['/runs/run_packs', 1440, 4], ['/runs/run_1002', 1920, 4], ['/runs/run_1002', 800, 2], ['/runs/run_1002', 390, 2]] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await go(page, route);
+      await expect(page.locator('#main .tiles .tile').first()).toBeVisible();
+      const rows = await page.locator('#main .tiles').evaluateAll((all) => all.map((x) => { const tops = Array.from(x.children).map((c) => Math.round(c.getBoundingClientRect().top)); return [...new Set(tops)].map((y) => tops.filter((z) => z === y).length); }));
+      for (const row of rows) expect(Math.max(...row), `${route} at ${width}: ${row.join(', ')}`).toBeLessThanOrEqual(most);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await go(page, '/runs/run_1002');
+    await expect(tile(page, 'Tokens per second').locator('.tile-value')).toHaveText(/^[\d,.]+$/);
+    const rate = await tile(page, 'Tokens per second').locator('.tile-value').innerText();
+    await go(page, '/runs/run_1002/live');
+    await expect(tile(page, 'Tokens per second').locator('.tile-value')).toHaveText(rate);
+    await go(page, '/runs');
+    await expect(page.getByRole('columnheader', { name: 'Tokens per second' })).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test('sub-dimensions with few cases say so, and a run with more cases starts from there', async ({ page }) => {
+    await signIn(page);
+    await go(page, '/runs/run_1002');
+    const table = page.getByRole('region', { name: 'Sub-dimensions' });
+    await expect(table.locator('tbody')).toContainText('Few cases');
+    await expect(table.locator('tbody')).not.toContainText('Low confidence');
+    await expect(page.getByText('It does not lower the confidence in the scores by dimension.')).toBeVisible();
+    await page.getByRole('link', { name: 'Run again with 30 cases for each' }).click();
+    await expect(page).toHaveURL(/\/runs\/new\?from=run_1002&subCases=30$/);
+    await expect(page.locator('[name="minCasesPerSubDimension"]')).toHaveValue('30');
+  });
+
   test('a run that was judged again counts only the judge', async ({ page }) => {
     const problems = watch(page);
     await signIn(page);
@@ -102,7 +135,7 @@ test.describe('the numbers of a run', () => {
     await expect(tile(page, 'Tokens')).toContainText('Used by the judge');
     await expect(page.getByRole('link', { name: 'Usage of the original run' })).toHaveAttribute('href', '/runs/run_1002/usage');
     await go(page, `${REPLAY}/live`);
-    await expect(tile(page, 'Average output rate').locator('.tile-value')).toHaveText('-');
+    await expect(tile(page, 'Tokens per second').locator('.tile-value')).toHaveText('-');
     await go(page, `${REPLAY}/usage`);
     await expect(tile(page, 'Input tokens')).toContainText('21K');
     expect(problems).toEqual([]);
@@ -170,11 +203,11 @@ test.describe('the numbers of a run', () => {
     await go(page, '/runs');
     const scale: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 };
     for (const [heading, order] of [['Tokens', 'tokens'], ['Total cost', 'cost']] as const) {
-      const place = await page.getByRole('columnheader').allTextContents().then((all) => all.findIndex((x) => x.includes(heading)));
+      const place = await page.getByRole('columnheader').allTextContents().then((all) => all.findIndex((x) => x.includes(heading) && !x.includes('per second')));
       const shown = async () => (await page.locator(`table.data tbody tr > :nth-child(${place + 1})`).allInnerTexts()).map((x) => { const m = /^\$?([\d.,]+)([KMB]?)/.exec(x.trim()); return m ? Number(m[1]!.replace(/,/g, '')) * (scale[m[2]!] ?? 1) : -1; });
       for (const direction of ['Descending', 'Ascending']) {
         const answer = page.waitForResponse((r) => r.url().includes(`ordering=${order}`));
-        await page.getByRole('columnheader', { name: heading }).getByRole('button').click();
+        await page.getByRole('columnheader').nth(place).getByRole('button').click();
         const url = (await answer).url();
         await expect.poll(async () => { const list = await shown(); const sorted = [...list].sort((a, b) => (url.includes('Descending') ? b - a : a - b)); return list.length > 5 && list.some((x) => x !== list[0]) && JSON.stringify(list) === JSON.stringify(sorted); }, { message: `${heading} ${direction} ${url}` }).toBe(true);
       }

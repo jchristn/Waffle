@@ -16,6 +16,9 @@ namespace Waffle.Server.Core.Database
             "request_attempts", "model_requests", "tool_calls", "workspace_commands", "file_changes", "harness_events", "turns", "trial_sessions", "run_events", "run_journal"
         };
 
+        private const string _Evaluate = "evaluate";
+        private const string _Packs = "packs";
+
         /// <summary>
         /// Ends the steps of run `@p0` that are still open, with what they had done, because nobody else will say it.
         /// </summary>
@@ -182,6 +185,35 @@ namespace Waffle.Server.Core.Database
             Require.NotNull(run, nameof(run));
             run.UpdatedUtc = Require.Now();
             return Database.WriteAsync(sql => TableSql.UpdateAsync(sql, Table, run, LiveColumns), token);
+        }
+
+        /// <inheritdoc />
+        public async Task AddRatesAsync(IReadOnlyCollection<Run> runs, CancellationToken token = default)
+        {
+            Require.NotNull(runs, nameof(runs));
+            // A replay repeats the numbers of its original run and sends nothing to the model.
+            List<Run> ended = runs.Where(r => r != null && RunStates.Ended.Contains(r.State) && r.Source != RunSourceEnum.Replay && (r.OutputTokens > 0 || r.PackOutputTokens > 0)).ToList();
+            if (ended.Count < 1) return;
+            SqlConditions conditions = new SqlConditions();
+            conditions.In("run_id", ended.Select(r => r.Id).Distinct(StringComparer.Ordinal).ToList());
+            conditions.In("name", new List<string> { _Evaluate, _Packs });
+            conditions.Raw("status <> 'skipped'");
+            List<RunPhase> steps = await Database.ReadAsync(sql => sql.QueryAsync("SELECT run_id, name, duration_ms FROM run_phases" + conditions.Where, conditions.Values, r => new RunPhase { RunId = r.Text(0), Name = r.Text(1), DurationMs = r.NumberOrNull(2) }), token).ConfigureAwait(false);
+            ILookup<string, RunPhase> known = steps.ToLookup(p => p.RunId, StringComparer.Ordinal);
+            foreach (Run run in ended) run.TokensPerSecond = Rate(run, known[run.Id].ToList());
+        }
+
+        private static double? Rate(Run run, List<RunPhase> steps)
+        {
+            // A report that was imported has no steps, only the time of everything it did. With measurements in it, that says nothing about the cases.
+            if (steps.Count < 1) return run.Source == RunSourceEnum.Import && run.MeasurementRequests < 1 && run.DurationMs > 0 ? RunTotals.Sum(run.OutputTokens, run.PackOutputTokens) / (run.DurationMs.Value / 1000.0) : null;
+            // The time of a step that did not say what it used would make the other one look slow. A continued run has a row for each part.
+            List<RunPhase> counted = steps.Where(p => p.Name == _Evaluate ? run.OutputTokens > 0 : run.PackOutputTokens > 0).ToList();
+            // The time of a step that a crash cut off is not known, and its tokens are in the sum.
+            if (counted.Count < 1 || counted.Any(p => p.DurationMs == null)) return null;
+            double ms = counted.Sum(p => p.DurationMs!.Value);
+            long tokens = RunTotals.Sum(counted.Any(p => p.Name == _Evaluate) ? run.OutputTokens : 0, counted.Any(p => p.Name == _Packs) ? run.PackOutputTokens : 0);
+            return ms > 0 ? tokens / (ms / 1000) : null;
         }
     }
 }

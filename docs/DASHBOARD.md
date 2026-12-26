@@ -41,6 +41,14 @@ Every total of tokens, requests and cost has the same parts everywhere: the case
 run used before it started over. The parts are named beside the total, and the Usage tab of a run lists each of them. A part without a
 known price leaves the cost of the run unknown.
 
+"Tokens per second" is the output of the evaluated model divided by the time that cases and task packs ran, with all parallel requests
+together. Pauses, queues, measurements and the tokens of the judge are left out. A run that is under way shows it on its Live tab, counted
+from when the page opened.
+
+The cases of a dimension are divided over its sub-dimensions, so a dimension can have high confidence while each of its sub-dimensions
+rests on a few cases. The table of sub-dimensions then says "Few cases" (fewer than 20). "Run again with 30 cases for each" opens
+`/runs/new?from=<id>&subCases=30`, the same run with that number set. See [how scores are computed](SCORING.md#confidence-labels).
+
 "Resume" continues a run from its finished trials. For a run on a runner these are on that runner. The page says before you resume when the
 runner is away, and it asks first when the trials are lost and the run would start over. The button is closed, with the reason, when the
 runner was revoked or deleted.

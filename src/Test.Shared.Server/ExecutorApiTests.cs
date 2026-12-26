@@ -611,6 +611,11 @@ namespace Test.Shared.Server
             List<Trial> trials = await RowsAsync<Trial>(host, run.Id, "trials", ct).ConfigureAwait(false);
             int planned = (await ReportAsync(host, run.Id, ct).ConfigureAwait(false)).Cases.Sum(c => c.Trials.Count);
             CoreAssert.True(run.TelemetryComplete && trials.Count == planned, "trials " + trials.Count + " of " + planned);
+            List<RunPhase> parts = (await RowsAsync<RunPhase>(host, run.Id, "phases", ct).ConfigureAwait(false)).Where(p => p.Name == "evaluate").ToList();
+            double seconds = parts.Sum(p => p.DurationMs ?? 0) / 1000;
+            CoreAssert.True(parts.Count == 2 && run.TokensPerSecond != null && Math.Abs(run.TokensPerSecond.Value - run.OutputTokens / seconds) < 0.001 && seconds * 1000 < run.DurationMs - 400, "the pause is not in the rate: " + run.TokensPerSecond + " for " + run.OutputTokens + " in " + seconds + " s of " + run.DurationMs + " ms");
+            Run listed = (await host.Viewer.GetAsync("/api/v1/runs?maxResults=100", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().Objects.Single(r => r.Id == run.Id);
+            CoreAssert.Equal(run.TokensPerSecond, listed.TokensPerSecond, "the list has the same rate");
         }
 
         private static async Task NoContentAsync(ServerHost host, CancellationToken ct)

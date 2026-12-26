@@ -116,5 +116,13 @@ namespace Waffle.Server.Core.Database
         /// <param name="token">Cancellation token.</param>
         /// <returns>False when it does not exist.</returns>
         Task<bool> UpdateResultAsync(Run run, CancellationToken token = default);
+
+        /// <summary>
+        /// Set <see cref="Run.TokensPerSecond"/> of the runs that have ended, from the time their steps took. Other runs get none.
+        /// </summary>
+        /// <param name="runs">Runs. They are changed. An entry that is null is skipped.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        Task AddRatesAsync(IReadOnlyCollection<Run> runs, CancellationToken token = default);
     }
 }

@@ -10,7 +10,7 @@ import { readAll } from '../../api/waffle.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useLive } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
-import { formatCompact, formatDuration, formatList, formatNumber, formatOf, formatPercent, formatRate, formatTime } from '../../i18n/formatters.ts';
+import { formatCompact, formatDuration, formatList, formatNumber, formatOf, formatPercent, formatTime } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { runEventText } from '../../utils/messages.ts';
 import { onlyPacks } from '../../utils/runResult.ts';
@@ -82,7 +82,7 @@ export function Live({ run }: { run: Run }) {
   const { step, done, total } = measured ? { step: 'performance', done: run.measurementRequests, total: run.measurementRequests } : counted(p);
   const share = total > 0 ? done / total : 0;
   const steps = useMemo(() => mergeSteps(phases.data?.objects ?? []), [phases.data]);
-  const rate = active ? (cases ? rateOf(cases.to.outputTokens - cases.from.outputTokens, cases.to.elapsedMs - cases.from.elapsedMs) : null) : rateOf(run.outputTokens, steps.find((x) => x.name === 'evaluate')?.durationMs ?? null);
+  const rate = active ? (cases ? rateOf(cases.to.outputTokens - cases.from.outputTokens, cases.to.elapsedMs - cases.from.elapsedMs) : null) : run.tokensPerSecond ?? null;
   const phase = active && run.state !== 'running' ? label('status', run.state) : label('phase', active ? p.phase : 'done');
   const waiting = Math.max(0, p.totalTrials - p.completedTrials - p.activeTrials);
   return (
@@ -101,7 +101,7 @@ export function Live({ run }: { run: Run }) {
         <Tile label={label('field', 'retries')} value={formatNumber(p.retries)} />
         <Tile label={label('field', 'requests')} value={sent === 0 && p.outputTokens > 0 ? '-' : formatCompact(sent)} note={sent === 0 && p.outputTokens > 0 ? t('missing.notRecorded') : undefined} to={`/runs/${run.id}/requests`} />
         <TotalTiles run={now} to={`/runs/${run.id}/usage`} />
-        <Tile label={t('live.rate')} value={rate === null ? '-' : formatRate(rate)} />
+        <Tile label={label('field', 'tokensPerSecond')} value={rate === null ? '-' : formatNumber(rate, 1)} note={rate === null ? undefined : t('run.rateNote')} />
         <Tile label={t('live.elapsed')} value={formatDuration(p.elapsedMs)} />
       </div>
       <div className="grid-2">

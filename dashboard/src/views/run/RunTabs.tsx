@@ -29,7 +29,7 @@ import { trialStatus } from '../../utils/verdict.ts';
 import { sentenceText } from '../../utils/messages.ts';
 import { noScoreKey, onlyPacks } from '../../utils/runResult.ts';
 import PackResults, { PackTile } from './PackResults.tsx';
-import { ReplayNote, TotalTiles } from '../../components/RunNotes.tsx';
+import { RateTile, ReplayNote, TotalTiles } from '../../components/RunNotes.tsx';
 import LocalTable from '../../components/LocalTable.tsx';
 import { onlyMeasured, runTotals } from '../../utils/runNumbers.ts';
 import { useRanParts } from './WhatRan.tsx';
@@ -42,7 +42,7 @@ interface Props { run: Run }
 
 export function Overview({ run, onExplain }: Props & { onExplain: () => void }) {
   const { t, label } = useText();
-  const { api } = useSession();
+  const { api, can } = useSession();
   const navigate = useNavigate();
   const [sub, setSub] = useState<RunSubDimension | null>(null);
   const dims = useRemote(useCallback((s: AbortSignal) => { void run.updatedUtc; return api.runList(run.id, 'dimensions', { maxResults: 1000 }, s); }, [api, run.id, run.updatedUtc]));
@@ -50,6 +50,9 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
   const rate = run.checksTotal > 0 ? run.checksPassed / run.checksTotal : null;
   const measured = onlyMeasured(run);
   const lists = [['strengths', run.strengths, 'check'], ['weaknesses', run.weaknesses, 'alert'], ['warnings', run.warnings, 'info']] as const;
+  // A low confidence that comes from the number of cases alone says so, because the score of the whole dimension can still be firm.
+  const subColumns = withCell(withCell(columnsFor<RunSubDimension>('!subDimension', 'dimension', 'score=score', 'low', 'high', 'confidence', 'cases', 'trials', '-trapScore', '-controlScore', '-indicative'), 'trials', (d) => formatNumber(d.trials)),
+    'confidence', (d) => (d.indicative && d.confidence === 'low' ? <span className="muted">{label('field', 'indicative')}</span> : <Badge status={d.confidence} group="confidence" />));
   if (onlyPacks(run)) return <PackOverview run={run} lists={lists} />;
   return (
     <>
@@ -58,12 +61,12 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
       <div className="tiles">
         {!measured && <><button type="button" className="tile" onClick={onExplain} disabled={run.overallScore === null}><span className="tile-label">{t('run.overall')}</span><span className="tile-value num">{formatPercent(run.overallScore)}</span><span className="tile-note ltr">{run.overallScore === null ? t(noScoreKey(run)) : `${formatPercent(run.overallLow)} - ${formatPercent(run.overallHigh)}`}</span></button>
         {run.packTrials > 0 && <PackTile run={run} />}
-        <Tile label={label('field', 'caseCount')} value={formatNumber(run.caseCount)} note={run.notApplicableCount > 0 ? t('newRun.notApplicable', { count: run.notApplicableCount }) : undefined} to={`${base}/cases`} />
-        <Tile label={label('field', 'trialCount')} value={formatNumber(run.trialCount)} note={t('run.trialsDone', { count: run.completedTrials, value: formatNumber(run.completedTrials) })} to={`${base}/cases`} />
+        <Tile label={label('field', 'caseCount')} value={formatNumber(run.caseCount)} note={<>{label('field', 'trialCount')}: {run.completedTrials < run.trialCount ? formatOf(run.completedTrials, run.trialCount) : formatNumber(run.trialCount)}{run.notApplicableCount > 0 && <><br />{t('newRun.notApplicable', { count: run.notApplicableCount })}</>}</>} to={`${base}/cases`} />
         <Tile label={t('run.checksPassed')} value={formatPercent(rate)} note={formatOf(run.checksPassed, run.checksTotal)} />
         <Tile label={label('field', 'errorCount')} value={formatNumber(run.errorCount)} to={`${base}/cases?t.status=error`} /></>}
         {measured && <Tile label={label('field', 'measurementRequests')} value={formatNumber(run.measurementRequests)} to={`${base}/performance`} />}
         <Tile label={label('field', 'durationMs')} value={formatDuration(run.durationMs)} to={`${base}/timeline`} />
+        {!measured && <RateTile run={run} />}
         <TotalTiles run={run} to={`${base}/usage`} />
       </div>
       {measured ? null : dims.error && !dims.data ? <ErrorState error={dims.error} onRetry={dims.reload} /> : !dims.data ? <Loading /> : (
@@ -79,12 +82,17 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
       )}
       {!measured && <RunTable
         runId={run.id} kind="subdimensions" record="RunSubDimension" title={t('run.subDimensions')} name={(d) => d.subDimension} onOpen={setSub} filters={[textFilter('dimension')]}
-        columns={withCell(columnsFor<RunSubDimension>('!subDimension', 'dimension', 'score=score', 'low', 'high', 'confidence', 'cases', 'trials', '-trapScore', '-controlScore', '-indicative'), 'trials', (d) => formatNumber(d.trials))}
+        tools={can('tenantAdministrator') && run.source !== 'import' && <Link className="btn btn-small" to={`/runs/new?from=${run.id}&subCases=${FIRM_CASES}`}><Icon name="plus" />{t('run.moreCases', { value: formatNumber(FIRM_CASES) })}</Link>}
+        columns={subColumns}
       />}
+      {!measured && <p className="muted small">{t('run.subConfidence', { label: label('field', 'indicative'), value: formatNumber(FEW_CASES) })}</p>}
       {sub && <SubDimension run={run} sub={sub} onClose={() => setSub(null)} />}
     </>
   );
 }
+
+/** Below this number of cases a score only shows a tendency, and from the second on it can have high confidence. The scoring of the library decides with the same numbers. */
+const FEW_CASES = 20, FIRM_CASES = 30;
 
 type SentenceList = readonly [string, readonly string[], 'check' | 'alert' | 'info'];
 
@@ -103,6 +111,7 @@ function PackOverview({ run, lists }: Props & { lists: readonly SentenceList[] }
         <PackTile run={run} />
         <Tile label={label('field', 'packTrials')} value={formatNumber(run.packTrials)} note={t('run.trialsDone', { count: run.completedPackTrials, value: formatNumber(run.completedPackTrials) })} to={`${base}/tasks`} />
         <Tile label={label('field', 'durationMs')} value={formatDuration(run.durationMs)} to={`${base}/timeline`} />
+        <RateTile run={run} />
         <TotalTiles run={run} to={`${base}/usage`} />
       </div>
       <PackResults run={run} />

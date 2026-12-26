@@ -24,7 +24,7 @@ namespace Waffle.Server.Mcp.Tools
         /// <summary>
         /// Fields that describe a run in a list or after an action.
         /// </summary>
-        public static IReadOnlyList<string> Fields { get; } = new List<string> { "id", "name", "state", "source", "subjectId", "subjectName", "model", "overallScore", "overallLow", "overallHigh", "trialCount", "completedTrials", "errorCount", "packTrials", "completedPackTrials", "passedPackTrials", "inputTokens", "outputTokens", "estimatedCostUsd", "judgeRequests", "judgeInputTokens", "judgeOutputTokens", "judgeCostUsd", "totalRequests", "totalRequestsWithoutJudge", "totalTokens", "totalTokensWithoutJudge", "totalCostUsd", "totalCostWithoutJudgeUsd", "complete", "incompleteReason", "resume", "errorCode", "startedUtc", "completedUtc", "createdUtc" };
+        public static IReadOnlyList<string> Fields { get; } = new List<string> { "id", "name", "state", "source", "subjectId", "subjectName", "model", "overallScore", "overallLow", "overallHigh", "trialCount", "completedTrials", "errorCount", "packTrials", "completedPackTrials", "passedPackTrials", "inputTokens", "outputTokens", "estimatedCostUsd", "judgeRequests", "judgeInputTokens", "judgeOutputTokens", "judgeCostUsd", "totalRequests", "totalRequestsWithoutJudge", "totalTokens", "totalTokensWithoutJudge", "totalCostUsd", "totalCostWithoutJudgeUsd", "tokensPerSecond", "complete", "incompleteReason", "resume", "errorCode", "startedUtc", "completedUtc", "createdUtc" };
 
         private const string _Group = "Runs";
         private static readonly string[] _Standard = new string[] { "default" };

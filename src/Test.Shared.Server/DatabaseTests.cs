@@ -2,6 +2,7 @@ namespace Test.Shared.Server
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Reflection;
     using System.Security.Cryptography;
@@ -65,6 +66,7 @@ namespace Test.Shared.Server
             Add("PayloadReferences", "Only payloads without references can expire", PayloadReferencesAsync);
             Add("HistorySummary", "Requests are counted in the right buckets, with empty ones", HistorySummaryAsync);
             Add("Load", "Runs, jobs, runners and storage are counted for the metrics", LoadAsync);
+            Add("Rates", "Tokens per second come from the time of the steps, and are left out when they are not known", RatesAsync);
             Add("Analytics", "Scores, latency, usage and errors are computed as documented", AnalyticsAsync);
 
             return new TestSuiteDescriptor(suite, "Server storage on " + kind, cases, async ct =>
@@ -649,6 +651,57 @@ namespace Test.Shared.Server
             CoreAssert.Equal(start.AddMinutes(15), summary.Buckets[1].BucketStartUtc, "bucket start");
             await ServerAssert.CodeAsync(ErrorCodes.ValidationFailed, () => db.RequestHistory.SummarizeAsync(scope, new RequestHistorySummaryQuery { FromUtc = start, ToUtc = start.AddDays(1), BucketMinutes = 1 }, ct), "too many buckets").ConfigureAwait(false);
             await ServerAssert.CodeAsync(ErrorCodes.ValidationFailed, () => db.RequestHistory.SummarizeAsync(scope, new RequestHistorySummaryQuery { FromUtc = start, ToUtc = start }, ct), "empty range").ConfigureAwait(false);
+        }
+
+        private static async Task RatesAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
+        {
+            string tenant = (await TenantAsync(db, ct).ConfigureAwait(false)).Id;
+            List<string> expected = new List<string>();
+            List<Run> runs = new List<Run>();
+            List<RunPhase> steps = new List<RunPhase>();
+            void Case(string name, string rate, Action<Run> change, params object?[] phases)
+            {
+                Run run = NewRun(tenant, name);
+                run.State = RunStateEnum.Completed;
+                run.OutputTokens = 1000;
+                run.DurationMs = 99000;
+                change(run);
+                runs.Add(run);
+                expected.Add(name + "=" + rate);
+                for (int i = 0; i < phases.Length; i += 2) steps.Add(new RunPhase { TenantId = tenant, RunId = run.Id, Name = (string)phases[i]!, Position = i, Status = "completed", DurationMs = (double?)phases[i + 1] });
+            }
+
+            Case("cases", "100", r => { r.InputTokens = 7000; r.JudgeOutputTokens = 500; r.MeasurementOutputTokens = 900; r.EarlierOutputTokens = 300; }, "load", 5000.0, "evaluate", 10000.0, "performance", 60000.0, "score", 100.0);
+            Case("paused and continued", "50", r => { }, "evaluate", 5000.0, "evaluate", 15000.0);
+            Case("cases and packs", "150", r => r.PackOutputTokens = 2000, "evaluate", 10000.0, "packs", 10000.0);
+            Case("packs that say nothing", "100", r => { }, "evaluate", 10000.0, "packs", 90000.0);
+            Case("only packs", "20", r => { r.OutputTokens = 0; r.PackOutputTokens = 200; }, "packs", 10000.0);
+            Case("cut off", "", r => { }, "evaluate", 10000.0, "evaluate", null);
+            Case("no time", "", r => { }, "evaluate", 0.0);
+            Case("no tokens", "", r => r.OutputTokens = 0, "evaluate", 10000.0);
+            Case("no steps", "", r => { });
+            Case("imported", "10", r => { r.Source = RunSourceEnum.Import; r.DurationMs = 100000; });
+            Case("imported with measurements", "", r => { r.Source = RunSourceEnum.Import; r.MeasurementRequests = 3; });
+            Case("imported without a duration", "", r => { r.Source = RunSourceEnum.Import; r.DurationMs = null; });
+            Case("replay", "", r => r.Source = RunSourceEnum.Replay, "evaluate", 10000.0);
+            Case("running", "", r => r.State = RunStateEnum.Running, "evaluate", 10000.0);
+            Case("paused", "", r => r.State = RunStateEnum.Paused, "evaluate", 10000.0);
+            Case("cancelled", "100", r => r.State = RunStateEnum.Cancelled, "evaluate", 10000.0);
+            Case("incomplete", "100", r => r.State = RunStateEnum.Incomplete, "evaluate", 10000.0);
+            await db.Runs.CreateManyAsync(runs, ct).ConfigureAwait(false);
+            RunPhase skipped = new RunPhase { TenantId = tenant, RunId = runs[0].Id, Name = "packs", Status = "skipped" };
+            await db.RunPhases.CreateManyAsync(steps.Append(skipped).ToList(), ct).ConfigureAwait(false);
+            await db.Runs.AddRatesAsync(runs, ct).ConfigureAwait(false);
+            CoreAssert.Equal(String.Join("; ", expected), String.Join("; ", runs.Select(r => r.Name + "=" + r.TokensPerSecond?.ToString("0.###", CultureInfo.InvariantCulture))), "tokens per second");
+            await db.Runs.AddRatesAsync(new List<Run>(), ct).ConfigureAwait(false);
+            await db.Runs.AddRatesAsync(new List<Run> { null! }, ct).ConfigureAwait(false);
+            Run odd = new Run { TokensPerSecond = -4 };
+            CoreAssert.Equal(0.0, odd.TokensPerSecond, "a negative rate");
+            foreach (double value in new double[] { Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity })
+            {
+                odd.TokensPerSecond = value;
+                CoreAssert.True(odd.TokensPerSecond == null, "a rate that is " + value);
+            }
         }
 
         private static async Task AnalyticsAsync(IDatabase db, DatabaseHost host, CancellationToken ct)

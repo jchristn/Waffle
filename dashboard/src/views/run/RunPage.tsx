@@ -71,7 +71,7 @@ export default function RunPage() {
       {!run.telemetryComplete && <Notice tone="warning">{run.droppedRecords > 0 ? t('run.telemetryGap', { count: run.droppedRecords }) : t('run.telemetryIncomplete')}</Notice>}
       {run.contentExpiredUtc && <Notice>{t('payload.expired', { date: formatDateTime(run.contentExpiredUtc) })}</Notice>}
       <TabLinks name={t('run.sections')} active={current ?? ''} tabs={RUN_TABS.map((x) => ({ key: x, to: `/runs/${run.id}${x === first ? '' : `/${x}`}`, label: t(`run.tab.${x}`) }))} />
-      <div className="stack" key={current}>
+      <div className="stack run-tabs" key={current}>
         {current === 'overview' && <Overview run={run} onExplain={() => setExplain(true)} />}
         {current === 'live' && <Live run={run} />}
         {current === 'cases' && <Cases run={run} />}

@@ -667,6 +667,8 @@ export interface Run {
   completedUtc: string | null;
   /** Duration in milliseconds. */
   durationMs: number | null;
+  /** Output tokens of the evaluated model in each second that cases and task packs ran, everything that ran at the same time together. Queues, pauses, performance measurements and the tokens of a judge are left out. For an imported report it rests on the duration of the whole report. Null for a run that has not ended, for a replay, and when the times or tokens are not known. */
+  tokensPerSecond: number | null;
   /** Last change. */
   updatedUtc: string;
   /** When the record was created. */

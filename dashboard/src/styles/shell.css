@@ -34,7 +34,8 @@
 .page-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .page-names { flex: 1 1 420px; min-width: 0; }
 .page-path { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
-.page-path h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Said again for the title, because the balanced lines of headings allow a break. */
+.page-path h1 { white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .crumbs { display: flex; flex: 0 1 auto; gap: 6px; min-width: 40px; overflow: hidden; color: var(--text-muted); }
 .crumbs a { display: inline-block; padding-block: 4px; }
 .crumbs > span { overflow: hidden; text-overflow: ellipsis; min-width: 24px; }
