@@ -273,6 +273,8 @@ namespace Waffle.Cli.Tui.Screens
                 + ", by " + SortName + (_Descending ? " desc" : " asc");
             if (_Table.MarkedCount > 0) text += ", " + _Table.MarkedCount.ToString(CultureInfo.InvariantCulture) + " marked";
             if (_Shell.Reports.Loading) text += ", loading";
+            string? unreadable = _Shell.Reports.UnreadableNote();
+            if (unreadable != null) text += "; " + unreadable;
             _Status.SetText(new[] { text });
         }
 

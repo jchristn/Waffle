@@ -47,6 +47,7 @@ namespace Waffle.Cli.Commands
             if (a.Has("--api-key") && a.Has("--api-key-env"))
                 throw new CliUsageException("Use either --api-key or --api-key-env, not both.");
 
+            bool named = !String.Equals(spec.Access, "command", StringComparison.Ordinal) || !String.Equals(spec.Model, CommandName(spec.Command), StringComparison.Ordinal);
             if (a.Has("--model")) spec.Model = a.GetString("--model") ?? "";
             if (a.Has("--access")) spec.Access = a.GetString("--access") ?? "api";
             if (a.Has("--provider")) spec.Provider = a.GetString("--provider") ?? "openai";
@@ -73,6 +74,8 @@ namespace Waffle.Cli.Commands
             if (a.Has("--harness-env")) spec.HarnessEnv = a.GetStrings("--harness-env");
             if (a.GetFlag("--harness-clean-env")) spec.HarnessCleanEnv = true;
             if (a.Has("--command")) spec.Command = a.GetString("--command");
+            // The reports of a command without a model name carry the name of its program, also when a profile had another one.
+            if (String.Equals(spec.Access, "command", StringComparison.Ordinal) && (String.IsNullOrWhiteSpace(spec.Model) || (!named && !a.Has("--model")))) spec.Model = CommandName(spec.Command);
             if (a.Has("--command-arg")) spec.CommandArgs = a.GetStrings("--command-arg");
             if (a.Has("--command-input")) spec.CommandInput = a.GetString("--command-input") ?? "stdin";
             if (a.Has("--command-output")) spec.CommandOutput = a.GetString("--command-output") ?? "text";
@@ -87,6 +90,11 @@ namespace Waffle.Cli.Commands
             return spec;
         }
 
+        private static string CommandName(string? command)
+        {
+            return String.IsNullOrWhiteSpace(command) ? "" : System.IO.Path.GetFileName(command.Trim());
+        }
+
         /// <summary>
         /// Check a spec for missing or conflicting values.
         /// </summary>
@@ -95,7 +103,8 @@ namespace Waffle.Cli.Commands
         public static void Validate(SubjectSpec spec)
         {
             ArgumentNullException.ThrowIfNull(spec);
-            if (String.IsNullOrWhiteSpace(spec.Model)) throw new CliUsageException("--model is required.");
+            if (String.IsNullOrWhiteSpace(spec.Model) && !String.Equals(spec.Access, "command", StringComparison.Ordinal))
+                throw new CliUsageException(String.Equals(spec.Access, "harness", StringComparison.Ordinal) ? "--model is required, also for a harness: its own default can change, and the report has to say which model it is about." : "--model is required.");
             if (!String.IsNullOrEmpty(spec.ApiKey) && !String.IsNullOrEmpty(spec.ApiKeyEnv))
                 throw new CliUsageException("Use either --api-key or --api-key-env, not both.");
             switch (spec.Access)
@@ -107,6 +116,7 @@ namespace Waffle.Cli.Commands
                     break;
                 case "command":
                     if (String.IsNullOrWhiteSpace(spec.Command)) throw new CliUsageException("--access command needs --command <file>.");
+                    if (String.IsNullOrWhiteSpace(spec.Model)) throw new CliUsageException("--model is required, because --command has no file name to use instead.");
                     break;
                 default:
                     throw new CliUsageException("--access must be api, harness or command, got '" + spec.Access + "'.");

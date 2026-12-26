@@ -47,6 +47,9 @@ alpha and may contain breaking changes.
 - Trials of pack tasks stay available after a run, and tasks link to them. Runs on a runner show progress every two seconds.
 - Comparison warnings and runner errors have codes and translations.
 - A retry never comes earlier than the server asked, also on Windows. The Linux service of the runner starts when the path of `waffle` contains quotes or backslashes.
+- `waffle pack run` accepts `--access command`. The terminal UI asks for prices with a cost cap, counts reports it cannot read, and writes partial reports when it is closed. SIGTERM and SIGHUP end a run like Ctrl+C.
+- Changed: `--fail-under` with an unknown name exits with 2 before the run. `waffle check` exits with 0 for a model without tools.
+- Fixed: two processes could continue one journal at the same time, a damaged journal could not be continued, and an output path that cannot be written was noticed only after the run.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

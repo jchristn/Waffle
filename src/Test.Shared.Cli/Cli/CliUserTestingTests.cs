@@ -79,11 +79,15 @@ namespace Test.Shared.Cli
                     CliHarness.Assert(lines.Length <= 3, "Expected at most 3 lines, got " + lines.Length + ".");
                     CliHarness.Assert(r.Stderr.Contains("waffle run --help", StringComparison.Ordinal), "Expected a pointer to --help.");
                 }),
-                Case("UT003-CheckToolProbeFails", "UT-003: check exits 1 when the tool probe is rejected", async ct =>
+                Case("UT003-CheckToolProbeFails", "UT-003, UT1-26: check notes that tools are not supported, and exits 0 because the model can be evaluated", async ct =>
                 {
                     CliRunResult r = await CliHarness.RunAsync(new[] { "check", "--model", "notools" }, env => env.SubjectFactoryOverride = spec => new SubjectBuildResult { Subject = new ToolRejectingSubject() }, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(r, 0);
+                    CliHarness.Assert(r.Stdout.Contains("does not support tools", StringComparison.Ordinal) && r.Stdout.Contains("not applicable", StringComparison.Ordinal) && !r.Stdout.Contains("FAILED", StringComparison.Ordinal) && r.Stderr.Length < 1, "Expected a note with its consequence: " + r.Stdout + r.Stderr);
+                    // A model that does not answer at all still fails.
+                    r = await CliHarness.RunAsync(new[] { "check", "--model", "dead" }, env => env.SubjectFactoryOverride = CliHarness.Echo(new EchoSubject("dead") { FailEvery = 1 }, null), ct).ConfigureAwait(false);
                     CliHarness.ExpectExit(r, 1);
-                    CliHarness.Assert(r.Stderr.Contains("does not support tools", StringComparison.Ordinal) && r.Stderr.Contains("not applicable", StringComparison.Ordinal), "Expected the failure and its consequence on stderr.");
+                    CliHarness.Assert(r.Stderr.Contains("FAILED", StringComparison.Ordinal), r.Stderr);
                 }),
                 Case("UT007-RedactEndpointCommandLine", "UT-007: --redact-endpoint hides endpoint hosts in the recorded command line", ct =>
                 {

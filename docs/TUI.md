@@ -71,7 +71,7 @@ the `g` routes, every command that has a key, and a section for the current scre
 
 | Menu | Commands |
 |---|---|
-| File | New evaluation (Ctrl+N), Open report file (Ctrl+O), Reload reports (F5), Quit (Ctrl+Q; asks first when runs are active or a template has unsaved changes) |
+| File | New evaluation (Ctrl+N), Open report file (Ctrl+O), Reload reports (F5), Quit (Ctrl+Q; see [Quitting](#quitting)) |
 | Evaluate | New evaluation, Runs, Models, Cancel all runs, Clear finished runs |
 | Results | Reports, Leaderboard, Compare two reports, Trends |
 | Catalog | Dimensions, Templates and case preview |
@@ -88,6 +88,9 @@ With no reports yet, the dashboard shows the banner and a way to get started. On
 figures (reports, models, active runs, last run), the top of the leaderboard, recent reports, the weakest dimensions
 across the latest reports and buttons for the common actions.
 
+A JSON file in the results folder that is no report, or is damaged, is not in any list. The dashboard and Reports say how many
+such files there are and name the first.
+
 ### New evaluation
 
 A wizard: Subject, Connection (an optional single tiny request that reports latency, the served model and tool
@@ -99,6 +102,9 @@ Alt+Left (or Alt+F and Alt+B) move between steps.
 You can pick several models: saved ones, ones discovered at an endpoint, or a name you type. Waffle plans one run per
 model with the same seed and the same selection, which is what makes their reports comparable; Review shows the plan
 for each. Start queues the runs and opens Runs.
+
+Depth and limits also takes a cost cap in USD. It needs the price of a million input tokens, of a million output tokens or
+both, and the step does not go on without one. The prices also give the cost in the report.
 
 The last field of Depth and limits takes a run profile, by name or file (see [Run profiles](RUN_PROFILES.md)). With
 one, the profile decides the depth and the concurrency, and its selection applies unless you change the dimensions.
@@ -120,6 +126,9 @@ are written to the results folder like `waffle run --results-dir` would write th
 Each run keeps a journal until it is complete. `u` (or Resume) on a canceled or incomplete run continues it where it
 stopped, as a new entry in the list. A run left over from an earlier session is listed by `waffle resume` and continues
 there.
+
+A run fails before its first request when the results folder cannot be written, and a resumed one when another process
+still runs it.
 
 A run profile with a `performance` step measures speed after the cases. A `packs` step does not run in the TUI, because
 packs run commands on your computer; the report has a warning, and `waffle run --allow-commands` runs it.
@@ -322,7 +331,16 @@ and templates are loaded, and every key grouped as in the help.
 | F5 | Reload reports |
 | Ctrl+S | Save (Settings, template editor) |
 | Ctrl+G | Generate the case preview (Templates) |
-| Ctrl+Q | Quit; asks first when runs are active or a template has unsaved changes |
+| Ctrl+Q, Ctrl+C | Quit; asks first when runs are active or a template has unsaved changes. A second Ctrl+C quits at once (see [Quitting](#quitting)) |
+
+## Quitting
+
+Ctrl+Q and Ctrl+C quit. When runs are active or a template has unsaved changes, Waffle asks first. After you confirm, it cancels
+the runs, waits until each has written its partial report, and then ends. A second Ctrl+C, also while the question is open, ends it
+at once. A closed terminal (SIGHUP) and SIGTERM do the same as a confirmed quit, and the exit code is 130.
+
+After the screen is gone, Waffle prints the path of each partial report and the `waffle resume` command that continues the run.
+Without a partial report, the journal still has every finished trial.
 
 ## Narrow terminals
 

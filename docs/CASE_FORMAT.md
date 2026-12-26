@@ -757,8 +757,9 @@ Validation runs in three stages, and `waffle validate` exits 1 when any of them 
 1. **Loading and structure.** Every file must parse, and every suite and template must pass the structural checks
    below.
 2. **Generation.** The templates generate the cases of a thorough run with seed 1234. A generator error, a case with no
-   turns or no graders, or a duplicate case id fails. A dimension whose templates run out of distinct cases before the
-   thorough target is reported as a warning.
+   turns or no graders, or a duplicate case id fails. A dimension whose templates stop giving new cases before the
+   thorough target is reported as a warning. Parameters are drawn at random, and a template stops after 12 variants in a
+   row that repeat earlier cases, so one with 8 combinations can stop at 6 or 7. Add values to a parameter to get more.
 3. **Self-test.** Every case's reference is played through the tool loop and the graders. Each required check that the
    reference fails is an error.
 

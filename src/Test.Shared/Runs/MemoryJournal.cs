@@ -14,6 +14,7 @@ namespace Test.Shared.Runs
     {
         private readonly object _Lock = new object();
         private readonly int _FailAfter;
+        private readonly Func<Exception> _Failure;
 
         /// <summary>
         /// Entries as JSON lines.
@@ -29,8 +30,10 @@ namespace Test.Shared.Runs
         /// Instantiate.
         /// </summary>
         /// <param name="failAfter">Entries stored before every further one fails.</param>
-        public MemoryJournal(int failAfter = Int32.MaxValue)
+        /// <param name="failure">Creates what is thrown then, or null for a full disk.</param>
+        public MemoryJournal(int failAfter = Int32.MaxValue, Func<Exception>? failure = null)
         {
+            _Failure = failure ?? (() => new IOException("disk full"));
             _FailAfter = failAfter;
         }
 
@@ -40,7 +43,7 @@ namespace Test.Shared.Runs
             int count;
             lock (_Lock)
             {
-                if (Lines.Count >= _FailAfter) throw new IOException("disk full");
+                if (Lines.Count >= _FailAfter) throw _Failure();
                 Lines.Add(RunJournalJson.Serialize(entry));
                 count = Lines.Count;
             }

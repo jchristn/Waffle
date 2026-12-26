@@ -50,6 +50,7 @@ namespace Waffle.Cli.Commands
             CliGuard.NotNull(env, nameof(env));
             CliGuard.NotNull(a, nameof(a));
             if (a.Positionals.Count != 1) throw new CliUsageException("replay needs exactly one report path.");
+            OutputTargets.Check(env, a, "--output", "--markdown");
             List<string> secrets = new List<string>();
             SubjectJudge? judge = null;
             try

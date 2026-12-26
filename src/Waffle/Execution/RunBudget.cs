@@ -251,7 +251,7 @@ namespace Waffle.Execution
             CultureInfo c = CultureInfo.InvariantCulture;
             List<string> parts = new List<string>();
             if (cap.Limits.MaxTokens != null) parts.Add(Guard.Add(InputTokens, OutputTokens).ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c) + " tokens");
-            if (cap.Limits.MaxCostUsd != null && CostUsd != null) parts.Add("$" + CostUsd.Value.ToString("0.######", c) + " of $" + cap.Limits.MaxCostUsd.Value.ToString("0.######", c));
+            if (cap.Limits.MaxCostUsd != null && CostUsd != null) parts.Add(Reporting.UsdText.Short(Spent()) + " of " + Reporting.UsdText.Short(cap.Limits.MaxCostUsd.Value));
             if (cap.Limits.MaxRequests != null) parts.Add(Requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c) + " requests");
             if (refusal != null) parts.Add(refusal);
             return String.Join(", ", parts) + (cap.Label.Length > 0 ? ", " + cap.Label : "");
@@ -276,7 +276,7 @@ namespace Waffle.Execution
             }
             if (cap.Limits.MaxCostUsd != null && CostUsd != null)
             {
-                ret["costUsd"] = CostUsd.Value.ToString("0.######", c);
+                ret["costUsd"] = Spent().ToString("0.############", c);
                 ret["maxCostUsd"] = cap.Limits.MaxCostUsd.Value.ToString("0.######", c);
             }
             if (cap.Limits.MaxRequests != null)
@@ -302,6 +302,12 @@ namespace Waffle.Execution
             output = Guard.AtLeastZero(output);
             if (priceIn == null && priceOut == null) return null;
             return Math.Round(Guard.Add(Part(input, priceIn), Part(output, priceOut)), 6);
+        }
+
+        // CostUsd before it is rounded to six digits, so that a tiny spend does not read as nothing.
+        private decimal Spent()
+        {
+            return Guard.Add(Part(InputTokens, _PriceIn), Part(OutputTokens, _PriceOut));
         }
 
         /// <summary>
@@ -451,7 +457,7 @@ namespace Waffle.Execution
                 : new KeyValuePair<string, string>("nextCostUsd", most.CostUsd!.Value.ToString("0.######", c));
             _Refusal = limit == "maxTokens"
                 ? "the next request could use " + tokens.ToString(c) + (_HeldTokens > 0 ? " besides " + _HeldTokens.ToString(c) + " in flight" : "")
-                : "the next request could cost $" + most.CostUsd!.Value.ToString("0.######", c) + (_HeldCost > 0 ? " besides $" + _HeldCost.ToString("0.######", c) + " in flight" : "");
+                : "the next request could cost " + Reporting.UsdText.Short(most.CostUsd!.Value) + (_HeldCost > 0 ? " besides " + Reporting.UsdText.Short(_HeldCost) + " in flight" : "");
             Trip(cap, limit);
         }
 

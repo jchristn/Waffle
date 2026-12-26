@@ -10,6 +10,7 @@ namespace Test.Shared.Cli
     using Waffle.Cli.Arguments;
     using Waffle.Cli.Commands;
     using Waffle.Journaling;
+    using Waffle.Reporting;
 
     /// <summary>
     /// waffle journal: what is listed, what is deleted, and above all what never is.
@@ -33,6 +34,8 @@ namespace Test.Shared.Cli
                 Case("Confirm", "Nothing is deleted without --yes or an answer of yes", ConfirmAsync),
                 Case("Active", "A journal that a run or a resume holds open stays, and goes afterwards", ActiveAsync),
                 Case("RealRun", "The journal of a run that is under way stays", RealRunAsync),
+                Case("ResumeActive", "resume refuses the journal of an active run and names its process, also for two at once, and the list marks it", ResumeActiveAsync),
+                Case("ResumeDamaged", "resume skips lines that cannot be read with a warning, and the report is whole", ResumeDamagedAsync),
                 Case("NotJournals", "Files that are no run journal stay, whatever their name and age", NotJournalsAsync),
                 Case("Links", "Nothing is deleted through a link to a file or a folder", LinksAsync, links),
                 Case("Recheck", "A journal that was written to after it was listed stays", RecheckAsync),
@@ -163,19 +166,19 @@ namespace Test.Shared.Cli
             string dir = CliHarness.TempDir();
             string written = await WriteAsync(dir, "written", 40, token).ConfigureAwait(false);
             string held = await WriteAsync(dir, "held", 40, token).ConfigureAwait(false);
-            using (FileStream? hold = JournalFiles.Hold(held))
+            using (FileRunJournal hold = new FileRunJournal(held))
             using (FileRunJournal journal = new FileRunJournal(written))
             {
+                await hold.OpenAsync(token).ConfigureAwait(false);
                 await journal.AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Resumed }, token).ConfigureAwait(false);
                 Age(written, 40);
                 CliRunResult r = await DeleteAsync(dir, token).ConfigureAwait(false);
                 CliHarness.ExpectExit(r, 0);
-                CliHarness.Assert(hold != null && File.Exists(written) && File.Exists(held) && r.Stderr.Split(JournalCleaner.InUse).Length == 3, "both are in use: " + r.Stderr);
+                CliHarness.Assert(File.Exists(written) && File.Exists(held) && r.Stderr.Split(JournalCleaner.InUse).Length == 3, "both are in use: " + r.Stderr);
                 CliHarness.Assert(JournalCleaner.Delete(written, DateTime.UtcNow) == JournalCleaner.InUse, "also when it was listed before the run began");
             }
             CliHarness.ExpectExit(await DeleteAsync(dir, token).ConfigureAwait(false), 0);
             CliHarness.Assert(!File.Exists(written) && !File.Exists(held), "free again");
-            CliHarness.Assert(JournalFiles.Hold(held) == null, "nothing to hold");
         }
 
         private static async Task RealRunAsync(CancellationToken token)
@@ -209,6 +212,69 @@ namespace Test.Shared.Cli
                 CliHarness.Assert(kept.Length > 0 && File.Exists(kept) && inner.Stderr.Contains(JournalCleaner.InUse, StringComparison.Ordinal), "resume " + resume + ": " + inner.Stderr);
                 kept = "";
             }
+        }
+
+        private static Task<CliRunResult> EvaluateAsync(string dir, EchoSubject subject, CancellationToken token, params string[] args)
+        {
+            return CliHarness.RunAsync(args, env =>
+            {
+                env.CurrentDirectory = dir;
+                env.ConfigDirectory = Path.Combine(dir, "config");
+                env.SubjectFactoryOverride = CliHarness.Echo(subject, null);
+            }, token);
+        }
+
+        // Stops a run after a few requests and gives its journal.
+        private static async Task<string> StoppedAsync(string dir, CancellationToken token)
+        {
+            using (CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(token))
+                CliHarness.ExpectExit(await EvaluateAsync(dir, new EchoSubject("m") { CancelSource = stop, CancelAfter = 20 }, stop.Token, "run", "--model", "m", "--dimensions", "output", "--depth", "quick", "--seed", "3", "--concurrency", "1", "--output", "part.json", "--quiet").ConfigureAwait(false), 130);
+            return Directory.GetFiles(JournalFolder(dir)).Single();
+        }
+
+        private static async Task ResumeActiveAsync(CancellationToken token)
+        {
+            string dir = CliHarness.TempDir();
+            string path = await StoppedAsync(dir, token).ConfigureAwait(false);
+            byte[] before = await File.ReadAllBytesAsync(path, token).ConfigureAwait(false);
+            using (FileRunJournal run = JournalFiles.Create(path))
+            {
+                await run.OpenAsync(token).ConfigureAwait(false);
+                EchoSubject s = new EchoSubject("m");
+                CliRunResult r = await EvaluateAsync(dir, s, token, "resume", path, "--output", "b.json").ConfigureAwait(false);
+                CliHarness.Assert(r.ExitCode == 1 && s.Calls == 0 && r.Stderr.Contains("in use by process " + Environment.ProcessId, StringComparison.Ordinal), "refused: " + r.ExitCode + " " + r.Stderr);
+                CliHarness.Assert(!File.Exists(Path.Combine(dir, "b.json")), "no report");
+                r = await InAsync(dir, token, "resume").ConfigureAwait(false);
+                CliHarness.ExpectExit(r, 0);
+                CliHarness.Assert(r.Stdout.StartsWith("STILL RUNNING in process " + Environment.ProcessId, StringComparison.Ordinal) && r.Stdout.Contains(path, StringComparison.Ordinal), "the list marks it: " + r.Stdout);
+            }
+            CliHarness.Assert((await File.ReadAllBytesAsync(path, token).ConfigureAwait(false)).SequenceEqual(before), "the journal is as it was");
+            CliHarness.Assert(!File.Exists(FileRunJournal.OwnerPath(path)), "no file with a process id is left");
+            CliRunResult free = await InAsync(dir, token, "resume").ConfigureAwait(false);
+            CliHarness.Assert(!free.Stdout.Contains("STILL", StringComparison.Ordinal) && free.Stdout.Contains(" trials", StringComparison.Ordinal), "a stopped run: " + free.Stdout);
+            // Both begin together. The one that gets the journal finishes the run.
+            EchoSubject both = new EchoSubject("m");
+            CliRunResult[] two = await Task.WhenAll(Enumerable.Range(0, 2).Select(i => Task.Run(() => EvaluateAsync(dir, both, token, "resume", path, "--quiet", "--output", "two" + i + ".json"), token))).ConfigureAwait(false);
+            CliHarness.Assert(two.Count(r => r.ExitCode == 0) == 1 && two.Single(r => r.ExitCode != 0).ExitCode == 1, "one of two: " + String.Join(" | ", two.Select(r => r.ExitCode + " " + r.Stderr)));
+        }
+
+        private static async Task ResumeDamagedAsync(CancellationToken token)
+        {
+            string dir = CliHarness.TempDir();
+            string path = await StoppedAsync(dir, token).ConfigureAwait(false);
+            string[] lines = await File.ReadAllLinesAsync(path, token).ConfigureAwait(false);
+            int trial = Array.FindIndex(lines, l => RunJournalJson.Deserialize(l).Kind == RunJournalEntryKindEnum.Trial);
+            lines[trial] = lines[trial].Substring(0, 50) + lines[trial + 1];
+            await File.WriteAllLinesAsync(path, lines, token).ConfigureAwait(false);
+            CliRunResult r = await InAsync(dir, token, "resume").ConfigureAwait(false);
+            CliHarness.Assert(r.Stdout.Contains("1 damaged line(s)", StringComparison.Ordinal), "the list says so: " + r.Stdout);
+            r = await EvaluateAsync(dir, new EchoSubject("m"), token, "resume", path, "--quiet", "--output", "whole.json").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, 0);
+            CliHarness.Assert(r.Stderr.Contains("Warning: ", StringComparison.Ordinal) && r.Stderr.Contains("cannot be read", StringComparison.Ordinal), "a warning: " + r.Stderr);
+            CliHarness.ExpectExit(await EvaluateAsync(dir, new EchoSubject("m"), token, "run", "--model", "m", "--dimensions", "output", "--depth", "quick", "--seed", "3", "--quiet", "--output", "direct.json").ConfigureAwait(false), 0);
+            EvaluationReport resumed = JsonReportWriter.Deserialize(await File.ReadAllTextAsync(Path.Combine(dir, "whole.json"), token).ConfigureAwait(false));
+            EvaluationReport direct = JsonReportWriter.Deserialize(await File.ReadAllTextAsync(Path.Combine(dir, "direct.json"), token).ConfigureAwait(false));
+            CliHarness.Assert(resumed.Complete && resumed.Overall.Score == direct.Overall.Score && resumed.Cases.Sum(c => c.Trials.Count) == direct.Cases.Sum(c => c.Trials.Count), "the scores of a whole run");
         }
 
         private static async Task NotJournalsAsync(CancellationToken token)
@@ -341,7 +407,7 @@ namespace Test.Shared.Cli
             foreach (Action bad in new Action[]
             {
                 () => JournalCommand.ParseAge(null!), () => JournalCleaner.FolderProblem(null!), () => JournalCleaner.FolderProblem(" "), () => JournalCleaner.List(null!), () => JournalCleaner.List(""), () => JournalCleaner.Delete(null!, DateTime.UtcNow),
-                () => JournalCleaner.Delete(" ", DateTime.UtcNow), () => JournalFiles.Hold(null!), () => JournalFiles.Hold(" "), () => new JournalFileInfo(null!, DateTime.UtcNow, 0, null, null), () => new JournalFileInfo(" ", DateTime.UtcNow, 0, null, null),
+                () => JournalCleaner.Delete(" ", DateTime.UtcNow), () => new JournalFileInfo(null!, DateTime.UtcNow, 0, null, null), () => new JournalFileInfo(" ", DateTime.UtcNow, 0, null, null),
                 () => new JournalFileInfo("a", DateTime.UtcNow, 0, null, " ")
             })
             {

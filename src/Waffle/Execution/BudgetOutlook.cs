@@ -40,7 +40,7 @@ namespace Waffle.Execution
                 }
                 if (cap.Limits.MaxCostUsd != null && cost != null && cost.Value >= cap.Limits.MaxCostUsd.Value * _Near)
                 {
-                    parts.Add("$" + cost.Value.ToString("0.######", c) + " of $" + cap.Limits.MaxCostUsd.Value.ToString("0.######", c));
+                    parts.Add(UsdText.Short(cost.Value) + " of " + UsdText.Short(cap.Limits.MaxCostUsd.Value));
                     values["costUsd"] = cost.Value.ToString("0.######", c);
                     values["maxCostUsd"] = cap.Limits.MaxCostUsd.Value.ToString("0.######", c);
                     above |= cost.Value >= cap.Limits.MaxCostUsd.Value;

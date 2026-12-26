@@ -28,6 +28,8 @@ namespace Waffle.Cli.Tui
         private string _Depth = "standard";
         private int _Concurrency = 4;
         private decimal? _MaxCostUsd = null;
+        private decimal? _PriceInput = null;
+        private decimal? _PriceOutput = null;
         private string _JudgeProvider = "openai";
         private string _JudgeEndpoint = "";
         private string _JudgeModel = "";
@@ -143,6 +145,26 @@ namespace Waffle.Cli.Tui
         {
             get { return _MaxCostUsd; }
             set { _MaxCostUsd = CliGuard.Range(value, 0m, 1000000000m); }
+        }
+
+        /// <summary>
+        /// Price of a million input tokens in USD, or null.
+        /// Minimum 0, maximum 1000000000. Default null.
+        /// </summary>
+        public decimal? PriceInput
+        {
+            get { return _PriceInput; }
+            set { _PriceInput = CliGuard.Range(value, 0m, 1000000000m); }
+        }
+
+        /// <summary>
+        /// Price of a million output tokens in USD, or null.
+        /// Minimum 0, maximum 1000000000. Default null.
+        /// </summary>
+        public decimal? PriceOutput
+        {
+            get { return _PriceOutput; }
+            set { _PriceOutput = CliGuard.Range(value, 0m, 1000000000m); }
         }
 
         /// <summary>
@@ -355,6 +377,7 @@ namespace Waffle.Cli.Tui
                 request.Concurrency = Concurrency;
             }
             request.MaxCostUsd = MaxCostUsd;
+            request.Pricing = new PricingSettings { InputPerMillionTokens = PriceInput, OutputPerMillionTokens = PriceOutput };
             request.Label = String.IsNullOrWhiteSpace(Label) ? null : Label.Trim();
             request.SandboxRoot = SandboxRoot;
             request.SuiteDirectories = new List<string>(SuiteDirectories);
@@ -398,6 +421,9 @@ namespace Waffle.Cli.Tui
                 Add("--judge-endpoint", JudgeEndpoint);
                 Add("--judge-api-key-env", JudgeApiKeyEnv);
             }
+            Add("--max-cost-usd", MaxCostUsd?.ToString(CultureInfo.InvariantCulture));
+            Add("--price-input", PriceInput?.ToString(CultureInfo.InvariantCulture));
+            Add("--price-output", PriceOutput?.ToString(CultureInfo.InvariantCulture));
             Add("--label", Label);
             foreach (string dir in SuiteDirectories) Add("--suite-dir", dir);
             Add("--results-dir", resultsDirectory);
@@ -419,7 +445,20 @@ namespace Waffle.Cli.Tui
             if (Concurrency < 1 || Concurrency > 64) errors.Add("Concurrency must be between 1 and 64.");
             if (!String.IsNullOrWhiteSpace(RunProfileName) && Profile == null) errors.Add("The run profile " + RunProfileName + " cannot be used. Check it with 'waffle run-profile validate'.");
             if (JudgeEnabled && String.IsNullOrWhiteSpace(JudgeModel)) errors.Add("Enter a judge model or turn the judge off.");
+            string? cost = CostProblem();
+            if (cost != null) errors.Add(cost);
             return errors;
+        }
+
+        /// <summary>
+        /// Why the cost cap, or one in the run profile, cannot work: without a price nobody knows what a request costs.
+        /// </summary>
+        /// <returns>Problem, or null.</returns>
+        public string? CostProblem()
+        {
+            if (PriceInput != null || PriceOutput != null) return null;
+            if (MaxCostUsd != null) return "A cost cap needs the input price, the output price or both.";
+            return Profile != null && RunProfileJson.Serialize(Profile).Contains("\"maxCostUsd\"", StringComparison.Ordinal) ? "The run profile " + RunProfileName + " limits the cost. That needs the input price, the output price or both." : null;
         }
 
         /// <summary>
@@ -449,7 +488,9 @@ namespace Waffle.Cli.Tui
                 + (t.MinPerSubDimension > 0 ? " and " + t.MinPerSubDimension.ToString(CultureInfo.InvariantCulture) + " per sub-dimension" : "")
                 + ", " + Trials.ToString(CultureInfo.InvariantCulture) + " trials each)");
             if (Profile == null) lines.Add("Concurrency: " + Concurrency.ToString(CultureInfo.InvariantCulture));
-            lines.Add("Cost cap: " + (MaxCostUsd == null ? "none" : "$" + MaxCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture)));
+            lines.Add("Cost cap: " + (MaxCostUsd == null ? "none" : CliText.Usd(MaxCostUsd.Value)));
+            if (PriceInput != null || PriceOutput != null)
+                lines.Add("Prices per 1M tokens: " + (PriceInput == null ? "no input price" : CliText.Usd(PriceInput.Value) + " input") + ", " + (PriceOutput == null ? "no output price" : CliText.Usd(PriceOutput.Value) + " output"));
             lines.Add("Judge: " + (JudgeEnabled ? JudgeProvider + " " + JudgeModel : "none (rubric checks not graded)"));
             if (!String.IsNullOrWhiteSpace(Label)) lines.Add("Label: " + Label);
             return lines;

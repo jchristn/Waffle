@@ -57,6 +57,11 @@ namespace Test.Shared.Runs
                 Case("Transcripts", "The journal keeps transcripts by the run's own rule and never provider content", TranscriptsAsync),
                 Case("WriteFailure", "A failing journal does not stop the run, and the report says so", WriteFailureAsync),
                 Case("Concurrent", "Entries from many trials at once stay whole", ConcurrentAsync),
+                Case("TwoResumes", "Of many resumes at the same moment one runs, and the others name its process", TwoResumesAsync),
+                Case("OneWriter", "A journal has one writer, which others can read but not join, and is free after it", OneWriterAsync),
+                Case("DamagedLines", "Lines that cannot be read are skipped when asked, their trials run again, and nothing counts twice", DamagedLinesAsync),
+                Case("Owner", "The file with the process id exists while the journal is open, and an ended process is not named", OwnerAsync),
+                Case("DeleteOpen", "A journal deletes its file while it holds it", DeleteOpenAsync),
                 Case("Guards", "Journal types reject null, blank and disposed use", GuardsAsync)
             });
         }
@@ -697,6 +702,15 @@ namespace Test.Shared.Runs
             r.Journal = j;
             EvaluationReport report = await RunFixture.RunAsync(r, token).ConfigureAwait(false);
             CoreAssert.True(report.Complete && j.Lines.Count == 5 && report.Warnings.Count(w => w.Contains("disk full", StringComparison.Ordinal)) == 1, String.Join(" / ", report.Warnings));
+            // A journal of the application may throw anything. The other trials must not wait forever for the place of a failed one.
+            foreach (Func<Exception> failure in new Func<Exception>[] { () => new InvalidOperationException("odd"), () => new ArgumentOutOfRangeException("odd"), () => new OperationCanceledException("odd") })
+            {
+                r = Request(Model());
+                r.Concurrency = 1;
+                r.Journal = new MemoryJournal(3, failure);
+                report = await RunFixture.RunAsync(r, token).WaitAsync(TimeSpan.FromSeconds(60), token).ConfigureAwait(false);
+                CoreAssert.True(report.Complete && report.Warnings.Count(w => w.Contains("odd", StringComparison.Ordinal)) == 1, "goes on: " + String.Join(" / ", report.Warnings));
+            }
             RecordingSubject s = Model();
             r = Request(s);
             r.Journal = new MemoryJournal(0);
@@ -718,9 +732,187 @@ namespace Test.Shared.Runs
             }).ConfigureAwait(false);
         }
 
+        // Writes the first trials of a run.
+        private static async Task PartialFileAsync(string file, int trials, CancellationToken token)
+        {
+            await File.WriteAllTextAsync(file, String.Join("\n", (await PartialAsync(trials, token).ConfigureAwait(false)).Lines) + "\n", token).ConfigureAwait(false);
+        }
+
+        private static async Task TwoResumesAsync(CancellationToken token)
+        {
+            string expected = Outcome(await RunFixture.RunAsync(Request(Model()), token).ConfigureAwait(false));
+            for (int round = 0; round < 10; round++)
+            {
+                await InFileAsync(async file =>
+                {
+                    await PartialFileAsync(file, 5, token).ConfigureAwait(false);
+                    TaskCompletionSource refused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    int sent = 0;
+                    int others = 0;
+                    List<Task<EvaluationReport?>> all = Enumerable.Range(0, 4).Select(i => Task.Run(async () =>
+                    {
+                        RecordingSubject subject = new RecordingSubject(async (q, t) =>
+                        {
+                            Interlocked.Increment(ref sent);
+                            // The run that won goes on when the others were refused, so it is active the whole time.
+                            await refused.Task.WaitAsync(TimeSpan.FromSeconds(30), t).ConfigureAwait(false);
+                            SubjectResponse r = RecordingSubject.Red();
+                            if (q.Messages[^1].Content.Sum(c => c) % 3 == 0) r.Content = "blue";
+                            return r;
+                        });
+                        try
+                        {
+                            using (FileRunJournal journal = new FileRunJournal(file) { NameOwner = true }) return await Evaluator().ResumeAsync(Request(subject), journal, null, token).ConfigureAwait(false);
+                        }
+                        catch (JournalInUseException ex)
+                        {
+                            CoreAssert.True(ex.Message.Contains(file, StringComparison.Ordinal) && (ex.ProcessId == null || ex.ProcessId == Environment.ProcessId), "names the journal: " + ex.Message);
+                            if (Interlocked.Increment(ref others) == 3) refused.TrySetResult();
+                            return null;
+                        }
+                    }, token)).ToList();
+                    EvaluationReport?[] reports = await Task.WhenAll(all).ConfigureAwait(false);
+                    CoreAssert.Equal(1, reports.Count(r => r != null), "resumes that ran");
+                    CoreAssert.Equal(expected, Outcome(reports.Single(r => r != null)!), "outcome");
+                    CoreAssert.Equal(13, sent, "each missing trial is sent once");
+                    foreach (string line in await File.ReadAllLinesAsync(file, token).ConfigureAwait(false)) RunJournalJson.Deserialize(line);
+                }).ConfigureAwait(false);
+            }
+        }
+
+        private static async Task OneWriterAsync(CancellationToken token)
+        {
+            await InFileAsync(async file =>
+            {
+                RunJournalEntry plan = new RunJournalEntry { Kind = RunJournalEntryKindEnum.Plan, Plan = new RunJournalPlan { RunId = "x" } };
+                using (FileRunJournal first = new FileRunJournal(file) { NameOwner = true })
+                using (FileRunJournal second = new FileRunJournal(file))
+                {
+                    await first.AppendAsync(plan, token).ConfigureAwait(false);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        try
+                        {
+                            await (i == 0 ? second.OpenAsync(token) : second.AppendAsync(plan, token)).ConfigureAwait(false);
+                            throw new InvalidOperationException("A second writer was let in.");
+                        }
+                        catch (JournalInUseException ex)
+                        {
+                            CoreAssert.True(ex.ProcessId == Environment.ProcessId && ex.Message.Contains("process " + Environment.ProcessId, StringComparison.Ordinal), "names the process: " + ex.Message);
+                        }
+                    }
+                    CoreAssert.Equal(1, (await second.ReadAsync(token).ConfigureAwait(false)).Count, "entries seen by another object");
+                    using (FileStream reader = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) CoreAssert.True(reader.Length > 0, "other programs can read");
+                    await first.OpenAsync(token).ConfigureAwait(false);
+                    await first.AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Attempt, CaseId = "c", Trial = 1 }, token).ConfigureAwait(false);
+                    first.Dispose();
+                    await second.OpenAsync(token).ConfigureAwait(false);
+                    CoreAssert.Equal(2, (await second.ReadAsync(token).ConfigureAwait(false)).Count, "free again, with every entry");
+                }
+            }).ConfigureAwait(false);
+        }
+
+        private static async Task DamagedLinesAsync(CancellationToken token)
+        {
+            MemoryJournal full = new MemoryJournal();
+            EvaluationRequest r = Request(Model());
+            r.Journal = full;
+            EvaluationReport whole = await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+            List<int> trials = Enumerable.Range(0, full.Lines.Count).Where(i => RunJournalJson.Deserialize(full.Lines[i]).Kind == RunJournalEntryKindEnum.Trial).ToList();
+            List<string[]> cases = new List<string[]>();
+            foreach (string bad in new[] { full.Lines[trials[2]].Substring(0, 30), full.Lines[trials[2]].Substring(40), "", "\0\0\0\0", "null", "[]", "{\"kind\":\"Trial\"}", "{\"kind\":\"Trial\",\"caseId\":\"" }) cases.Add(new[] { bad });
+            foreach (string[] one in cases)
+            {
+                await InFileAsync(async file =>
+                {
+                    List<string> lines = new List<string>(full.Lines);
+                    // One trial is damaged, and another line is two lines written into each other.
+                    lines[trials[2]] = one[0];
+                    lines[trials[5]] = lines[trials[5]].Insert(25, lines[trials[6]]);
+                    await File.WriteAllTextAsync(file, String.Join("\n", lines) + "\n", token).ConfigureAwait(false);
+                    await RunFixture.RefusedAsync(() => ResumeFileAsync(Request(Model()), file, token), "Line", "damaged").ConfigureAwait(false);
+                    RecordingSubject s = Model();
+                    using (FileRunJournal journal = new FileRunJournal(file) { SkipDamagedLines = true })
+                    {
+                        EvaluationReport report = await Evaluator().ResumeAsync(Request(s), journal, null, token).ConfigureAwait(false);
+                        CoreAssert.Equal(Outcome(whole), Outcome(report), "outcome with '" + one[0] + "'");
+                        CoreAssert.Equal(2, s.Received.Count, "only the two trials run again");
+                        // Both were paid for twice, and the usage says so. All others count once.
+                        CoreAssert.Equal(whole.Usage.InputTokens / 18 * 20, report.Usage.InputTokens, "tokens");
+                        CoreAssert.Equal(one[0].Length < 1 ? 1 : 2, journal.DamagedLines, "damaged lines");
+                    }
+                    List<string> after = (await File.ReadAllTextAsync(file, token).ConfigureAwait(false)).Split('\n').ToList();
+                    CoreAssert.Equal(String.Join("\n", lines), String.Join("\n", after.Take(lines.Count)), "the damaged original stays");
+                    using (FileRunJournal journal = new FileRunJournal(file) { SkipDamagedLines = true })
+                    {
+                        s = Model();
+                        CoreAssert.Equal(Outcome(whole), Outcome(await Evaluator().ResumeAsync(Request(s), journal, null, token).ConfigureAwait(false)), "a second time");
+                        CoreAssert.Equal(0, s.Received.Count, "nothing is left to run");
+                    }
+                }).ConfigureAwait(false);
+            }
+            await InFileAsync(async file =>
+            {
+                await File.WriteAllTextAsync(file, "x" + String.Join("\n", full.Lines) + "\n", token).ConfigureAwait(false);
+                using (FileRunJournal journal = new FileRunJournal(file) { SkipDamagedLines = true })
+                    await RunFixture.RefusedAsync(() => Evaluator().ResumeAsync(Request(Model()), journal, null, token), "Line 1", "damaged").ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+
+        private static async Task OwnerAsync(CancellationToken token)
+        {
+            await InFileAsync(async file =>
+            {
+                string owner = FileRunJournal.OwnerPath(file);
+                CoreAssert.True(FileRunJournal.OwnerOf(file) == null, "no file");
+                await PartialFileAsync(file, 1, token).ConfigureAwait(false);
+                using (FileRunJournal journal = new FileRunJournal(file) { NameOwner = true })
+                {
+                    CoreAssert.True(!File.Exists(owner), "not before it is open");
+                    await journal.OpenAsync(token).ConfigureAwait(false);
+                    CoreAssert.True(FileRunJournal.OwnerOf(file) == Environment.ProcessId, "this process");
+                }
+                CoreAssert.True(!File.Exists(owner), "gone when it is closed");
+                try
+                {
+                    foreach (string bad in new[] { "", "x", "-1", "0", "2147483646", "99999999999" })
+                    {
+                        await File.WriteAllTextAsync(owner, bad, token).ConfigureAwait(false);
+                        CoreAssert.True(FileRunJournal.OwnerOf(file) == null, "'" + bad + "' names nobody");
+                    }
+                    using (FileRunJournal journal = new FileRunJournal(file)) await journal.OpenAsync(token).ConfigureAwait(false);
+                    CoreAssert.True(File.Exists(owner), "a journal that does not name its owner leaves the file alone");
+                }
+                finally
+                {
+                    File.Delete(owner);
+                }
+            }).ConfigureAwait(false);
+        }
+
+        private static async Task DeleteOpenAsync(CancellationToken token)
+        {
+            await InFileAsync(async file =>
+            {
+                await PartialFileAsync(file, 1, token).ConfigureAwait(false);
+                using (FileRunJournal journal = new FileRunJournal(file) { NameOwner = true })
+                {
+                    await journal.OpenAsync(token).ConfigureAwait(false);
+                    journal.Delete();
+                    CoreAssert.True(!File.Exists(file) && !File.Exists(FileRunJournal.OwnerPath(file)), "both files are gone");
+                    journal.Delete();
+                }
+                using (FileRunJournal journal = new FileRunJournal(file))
+                    await RunFixture.RefusedAsync(() => journal.OpenAsync(token), "does not exist").ConfigureAwait(false);
+                CoreAssert.True(!File.Exists(file), "opening does not create it");
+            }).ConfigureAwait(false);
+        }
+
         private static async Task GuardsAsync(CancellationToken token)
         {
             CoreAssert.Throws<ArgumentException>(() => new FileRunJournal(" "), "blank path");
+            CoreAssert.Throws<ArgumentException>(() => FileRunJournal.OwnerOf(" "), "blank path of an owner");
+            CoreAssert.Throws<ArgumentException>(() => FileRunJournal.OwnerPath(null!), "null path of an owner");
             CoreAssert.Throws<ArgumentNullException>(() => RunJournalJson.Serialize(null!), "null entry");
             CoreAssert.Throws<ArgumentNullException>(() => RunJournalJson.Deserialize(null!), "null line");
             RunJournalEntry e = new RunJournalEntry { Trial = -1, InputTokens = -1, OutputTokens = -1, JudgeRequests = -1 };
