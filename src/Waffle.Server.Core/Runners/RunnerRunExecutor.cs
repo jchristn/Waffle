@@ -281,10 +281,12 @@ namespace Waffle.Server.Core.Runners
         private static async Task<RunOutcome> StopAsync(RunExecution execution, RunnerLease lease, RunnerTrace trace, RunStateEnum state)
         {
             await trace.DrainAsync().ConfigureAwait(false);
-            if (RunStates.Ended.Contains(state) && lease.LastSequence > 0)
+            bool ended = RunStates.Ended.Contains(state);
+            if (lease.LastSequence > 0 && (ended || state == RunStateEnum.WaitingForRunner))
             {
-                await trace.ClosePhasesAsync().ConfigureAwait(false);
-                // The runner has not said how the run ended, so there can be more that nobody will store.
+                if (ended) await trace.ClosePhasesAsync().ConfigureAwait(false);
+                // The runner has not said how the run ended, so there can be more that nobody will store. When it comes back, the trace is
+                // counted again from its start.
                 execution.Run.TelemetryComplete = false;
             }
             return new RunOutcome(state, null);

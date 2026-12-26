@@ -68,6 +68,8 @@ namespace Waffle.Server.Core.Database
             return Database.WriteAsync(async sql =>
             {
                 if (await sql.ExecuteAsync("UPDATE runs SET " + set + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) < 1) return null;
+                // Nothing works on a run that waited or was paused, so nobody else would end its steps.
+                if (to == RunStateEnum.Cancelled) await sql.ExecuteAsync("UPDATE run_phases SET status = 'cancelled' WHERE run_id = @p0 AND status = 'running'", id).ConfigureAwait(false);
                 SqlConditions read = new SqlConditions();
                 read.Equal("id", id);
                 return (await TableSql.SelectAsync(sql, Table, read, "", true).ConfigureAwait(false)).FirstOrDefault();
