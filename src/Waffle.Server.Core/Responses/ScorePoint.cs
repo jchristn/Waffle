@@ -17,6 +17,7 @@ namespace Waffle.Server.Core.Responses
         private int _Cases = 0;
         private List<string> _Selection = new List<string>();
         private string _SelectionHash = "";
+        private int _SubDimensions = 0;
         private DateTime _AtUtc = Require.Now();
 
         /// <summary>
@@ -110,6 +111,25 @@ namespace Waffle.Server.Core.Responses
             get { return _SelectionHash; }
             set { _SelectionHash = value ?? ""; }
         }
+
+        /// <summary>
+        /// Sub-dimensions behind the score, the number that <c>selectionHash</c> covers. Below zero counts as zero. Default 0.
+        /// </summary>
+        public int SubDimensions
+        {
+            get { return _SubDimensions; }
+            set { _SubDimensions = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Whether the run had a judge. Without one, the behaviors that only a judge can grade have no score. Any value is valid. Default false.
+        /// </summary>
+        public bool Judged { get; set; }
+
+        /// <summary>
+        /// Whether every planned trial of the run ran. Any value is valid. Default false.
+        /// </summary>
+        public bool Complete { get; set; }
 
         /// <summary>
         /// Start of the run.

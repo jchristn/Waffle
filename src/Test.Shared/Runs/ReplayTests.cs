@@ -124,10 +124,14 @@ namespace Test.Shared.Runs
         private static async Task ProblemsAsync(CancellationToken token)
         {
             CoreAssert.Equal(ReplayProblems.NoReport, ReplayProblems.Of(null), "no report");
-            CoreAssert.Equal(ReplayProblems.NoConversations, ReplayProblems.Of(new EvaluationReport()), "an empty report");
+            CoreAssert.Equal(ReplayProblems.NoCases, ReplayProblems.Of(new EvaluationReport()), "no cases, as after task packs or measurements only");
             EvaluationReport alone = await RunAsync(new List<string> { "writing" }, null, TranscriptRetentionEnum.All, token).ConfigureAwait(false);
             CoreAssert.True(alone.Transcripts.Count > 0 && alone.Cases.Any(c => c.Status == "notApplicable"), "a run with conversations, but none for a judge");
-            CoreAssert.Equal(ReplayProblems.NothingJudged, ReplayProblems.Of(alone), "cases for a judge were never sent");
+            CoreAssert.Equal(ReplayProblems.JudgedLeftOut, ReplayProblems.Of(alone), "cases for a judge were never sent");
+            alone.Cases.RemoveAll(c => c.Status == "notApplicable");
+            CoreAssert.Equal(ReplayProblems.NothingJudged, ReplayProblems.Of(alone), "no case for a judge at all");
+            alone.Transcripts.Clear();
+            CoreAssert.Equal(ReplayProblems.NoConversations, ReplayProblems.Of(alone), "nothing was kept");
             EvaluationReport whole = await RunAsync(Judged(), new VotingJudge("P"), TranscriptRetentionEnum.All, token).ConfigureAwait(false);
             CoreAssert.Equal(null, ReplayProblems.Of(whole), "a judged run");
             whole.Transcripts.Remove(whole.Cases.SelectMany(c => c.Trials).First(t => t.TranscriptRef != null).TranscriptRef!);
@@ -135,7 +139,7 @@ namespace Test.Shared.Runs
             EvaluationReport failed = await RunAsync(Judged(), new VotingJudge("F"), TranscriptRetentionEnum.Failed, token).ConfigureAwait(false);
             CoreAssert.True(failed.Transcripts.Count > 0, "failed trials keep theirs");
             CoreAssert.Equal(ReplayProblems.ConversationsIncomplete, ReplayProblems.Of(failed), "only failed trials were kept");
-            CoreAssert.Equal(4, ReplayProblems.All.Distinct().Count(), "reasons");
+            CoreAssert.Equal(6, ReplayProblems.All.Distinct().Count(), "reasons");
         }
 
         private static async Task StepsAsync(CancellationToken token)

@@ -204,7 +204,9 @@
     "noReport",
     "noConversations",
     "conversationsIncomplete",
-    "nothingJudged"
+    "nothingJudged",
+    "noCases",
+    "judgedLeftOut"
    ]
   },
   "stopReason": {
@@ -1654,7 +1656,19 @@
      "name": "selection",
      "type": "string[]",
      "nullable": false,
-     "text": "Dimensions, groups or templates asked for."
+     "text": "Dimensions, groups or templates asked for. Says something only when `steps` has `behavior`."
+    },
+    {
+     "name": "steps",
+     "type": "string[]",
+     "nullable": false,
+     "text": "What the run does: `behavior` for the cases, `performance` and `packs`, in this order. An imported run has what its report has."
+    },
+    {
+     "name": "recordNames",
+     "type": "map of string",
+     "nullable": false,
+     "text": "Names, at the start of the run, of its subject, judge and runner and of the stored suites and packs in its request, by record id. They stay when a record is deleted."
     },
     {
      "name": "subjectName",
@@ -2069,6 +2083,12 @@
      "type": "time",
      "nullable": true,
      "text": "When its captured content was deleted by retention."
+    },
+    {
+     "name": "hasReport",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the run has a report that can be read and exported. A run of task packs alone has none."
     },
     {
      "name": "replayBlockedBy",
@@ -7419,6 +7439,24 @@
      "text": "Hash of the sub-dimensions behind the score. Only scores with the same value cover the same behaviors."
     },
     {
+     "name": "subDimensions",
+     "type": "integer",
+     "nullable": false,
+     "text": "Sub-dimensions behind the score, the number that `selectionHash` covers."
+    },
+    {
+     "name": "judged",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the run had a judge. Without one, the behaviors that only a judge can grade have no score."
+    },
+    {
+     "name": "complete",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether every planned trial of the run ran."
+    },
+    {
      "name": "atUtc",
      "type": "time",
      "nullable": false,
@@ -8006,13 +8044,19 @@
      "name": "code",
      "type": "string",
      "nullable": false,
-     "text": "Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, or `incorrect` for a wrong current password."
+     "text": "Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, `incorrect` for a wrong current password, `deleted` for a record of an earlier run that is gone, `inactive` for one that is turned off, `severalTenants` for runs that must belong to one tenant, `noReport` for a run without a report, or `unsafePath` for a path that leaves its folder."
     },
     {
      "name": "message",
      "type": "string",
      "nullable": false,
      "text": "English message."
+    },
+    {
+     "name": "parameters",
+     "type": "map of string",
+     "nullable": false,
+     "text": "Values for a translated message: `name` with `deleted`, `inactive` and `noReport`, and `path` with problems of uploaded files. Often empty."
     }
    ]
   },
@@ -8347,6 +8391,7 @@
    "filters": [
     "state",
     "source",
+    "step",
     "runnerId",
     "subjectId",
     "parentRunId",
@@ -8359,7 +8404,8 @@
     "complete",
     "pinned",
     "labelName",
-    "labelValue"
+    "labelValue",
+    "step"
    ],
    "sorts": [
     "created",

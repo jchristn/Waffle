@@ -10,6 +10,7 @@ namespace Waffle.Server.Core.Requests
     {
         private RunStateEnum? _State = null;
         private RunSourceEnum? _Source = null;
+        private string? _Step = null;
         private string? _RunnerId = null;
         private string? _SubjectId = null;
         private string? _ParentRunId = null;
@@ -38,6 +39,15 @@ namespace Waffle.Server.Core.Requests
         {
             get { return _Source; }
             set { _Source = Require.Defined(value); }
+        }
+
+        /// <summary>
+        /// Only runs that do this step: <c>behavior</c>, <c>performance</c> or <c>packs</c>. Another name finds nothing.
+        /// </summary>
+        public string? Step
+        {
+            get { return _Step; }
+            set { _Step = Require.MaxLength(value, 512); }
         }
 
         /// <summary>
@@ -155,6 +165,7 @@ namespace Waffle.Server.Core.Requests
             Require.NotNull(conditions, nameof(conditions));
             conditions.Equal("state", State);
             conditions.Equal("source", Source);
+            conditions.InList("steps", Step);
             conditions.Equal("runner_id", RunnerId);
             conditions.Equal("subject_id", SubjectId);
             conditions.Equal("parent_run_id", ParentRunId);

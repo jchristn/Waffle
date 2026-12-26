@@ -444,6 +444,8 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
                 request_hash TEXT,
                 request_document TEXT,
                 selection TEXT NOT NULL,
+                steps TEXT NOT NULL,
+                record_names TEXT NOT NULL,
                 subject_name TEXT,
                 subject_access TEXT,
                 provider TEXT,

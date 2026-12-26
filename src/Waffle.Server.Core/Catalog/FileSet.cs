@@ -149,10 +149,12 @@ namespace Waffle.Server.Core.Catalog
             return Convert.ToHexStringLower(SHA256.HashData(Require.NotNull(content, nameof(content))));
         }
 
-        private static ServerException Invalid(string message, string? path)
+        private static ServerException Invalid(string message, string? path, string code = "invalid")
         {
             ServerException ret = new ServerException(ErrorCodes.UploadInvalid, message);
-            return path == null ? ret : ret.With("path", path.Length > _MaxPath ? path.Substring(0, _MaxPath) : path).Field("files", "invalid", message);
+            if (path == null) return ret;
+            string shown = path.Length > _MaxPath ? path.Substring(0, _MaxPath) : path;
+            return ret.With("path", shown).Field("files", code, message, "path", shown);
         }
 
         private byte[] Unpack(ZipArchiveEntry entry)
@@ -175,7 +177,7 @@ namespace Waffle.Server.Core.Catalog
             string[] parts = path.Split('/');
             bool safe = path.Length > 0 && path.Length <= _MaxPath && !path.Any(c => Char.IsControl(c) || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
                 && parts.All(p => p.Length > 0 && p != "." && p != ".." && !p.EndsWith('.') && !p.EndsWith(' ') && !p.StartsWith(' '));
-            if (!safe) throw Invalid("The path is not a safe relative path.", path);
+            if (!safe) throw Invalid("The path is not a safe relative path.", path, "unsafePath");
             // Two names that differ only in case overwrite each other on Windows and macOS.
             if (!_Names.Add(path)) throw Invalid("The path appears twice.", path);
             if (_Files.Count >= MaxFiles) throw Invalid("There are more than " + MaxFiles + " files.", null);

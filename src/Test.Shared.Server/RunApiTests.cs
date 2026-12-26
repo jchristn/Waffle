@@ -331,6 +331,19 @@ namespace Test.Shared.Server
             Run again = (await host.Admin.PostAsync("/api/v1/runs/" + old.Id + "/clone", new { name = "old again" }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
             CoreAssert.Equal("ambiguity,agency", String.Join(",", again.Selection), "the clone of an old run keeps its selection");
             await WaitAsync(host.Admin, again.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            // What was deleted since is named, and not only the first of it.
+            string judge = await SampleWorld.IdAsync(host.Admin, "judges", new { name = "short judge", subjectId = subject }, ct).ConfigureAwait(false);
+            string lived = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "short lived", access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m" }, ct).ConfigureAwait(false);
+            Run orphan = (await host.Admin.PostAsync("/api/v1/runs", new { name = "orphan", subjectId = lived, judgeId = judge, selection = new string[] { "ambiguity" } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            await WaitAsync(host.Admin, orphan.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            CoreAssert.True(orphan.Steps.Single() == "behavior" && orphan.RecordNames.Count == 2 && orphan.RecordNames[lived] == "short lived" && orphan.RecordNames[judge] == "short judge", "names of the records: " + ServerJson.Serialize(orphan.RecordNames));
+            (await host.Admin.DeleteAsync("/api/v1/subjects/" + lived, ct).ConfigureAwait(false)).Expect(204);
+            (await host.Admin.PostAsync("/api/v1/runs/" + orphan.Id + "/clone", new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "subjectId", "deleted", "name", "short lived");
+            (await host.Admin.DeleteAsync("/api/v1/judges/" + judge, ct).ConfigureAwait(false)).Expect(204);
+            ApiReply both = await host.System.PostAsync("/api/v1/runs/" + orphan.Id + "/clone", new { }, ct).ConfigureAwait(false);
+            both.Fails(400, "validationFailed", "subjectId", "deleted", "name", "short lived");
+            both.Fails(400, "validationFailed", "judgeId", "deleted", "name", "short judge");
+            (await host.Admin.PostAsync("/api/v1/runs/" + orphan.Id + "/clone", new { subjectId = subject }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "judgeId", "deleted", "name", "short judge");
         }
 
         private static async Task RequestAsync(ServerHost host, CancellationToken ct)

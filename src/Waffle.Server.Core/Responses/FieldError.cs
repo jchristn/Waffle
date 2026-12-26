@@ -1,5 +1,7 @@
 namespace Waffle.Server.Core.Responses
 {
+    using System.Collections.Generic;
+
     /// <summary>
     /// A problem with one field.
     /// </summary>
@@ -8,6 +10,7 @@ namespace Waffle.Server.Core.Responses
         private string _Field = "";
         private string _Code = "";
         private string _Message = "";
+        private Dictionary<string, string> _Parameters = new Dictionary<string, string>();
 
         /// <summary>
         /// Field in camel case, or a JSON path.
@@ -19,7 +22,8 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Stable code: <c>required</c>, <c>invalid</c>, <c>outOfRange</c>, <c>tooLong</c>, <c>unknown</c> or <c>notFound</c>.
+        /// Stable code: <c>required</c>, <c>invalid</c>, <c>outOfRange</c>, <c>tooLong</c>, <c>unknown</c>, <c>notFound</c>, <c>duplicate</c>,
+        /// <c>incorrect</c>, <c>deleted</c>, <c>inactive</c>, <c>severalTenants</c>, <c>noReport</c> or <c>unsafePath</c>.
         /// </summary>
         public string Code
         {
@@ -34,6 +38,15 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _Message; }
             set { _Message = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Values for a translated message, such as the name of a record. Null becomes empty. Default empty.
+        /// </summary>
+        public Dictionary<string, string> Parameters
+        {
+            get { return _Parameters; }
+            set { _Parameters = Require.NoNulls(value); }
         }
     }
 }
