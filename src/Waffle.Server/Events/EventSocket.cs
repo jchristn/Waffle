@@ -11,6 +11,7 @@ namespace Waffle.Server.Events
     using Waffle.Server.Core;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Events;
+    using Waffle.Server.Core.Security;
     using Waffle.Server.Core.Services;
     using Waffle.Server.Http;
     using WatsonWebserver.Core;
@@ -63,6 +64,7 @@ namespace Waffle.Server.Events
                 string? origin = http.Request.RetrieveHeaderValue("origin");
                 if (!String.IsNullOrEmpty(origin) && !ApiDispatcher.IsSameHost(origin, http) && !_Services.IsOriginAllowed(origin))
                 {
+                    _Services.Logging.Debug("[Events] a link from " + LogText.Word(_Info(http).SourceIp) + " is refused: its origin is not allowed, request=" + LogText.Word(_Info(http).RequestId));
                     await CloseAsync(session, _OriginRefused, "origin not allowed").ConfigureAwait(false);
                     return;
                 }
@@ -99,17 +101,10 @@ namespace Waffle.Server.Events
             }
         }
 
-        private static ClientMessage? Parse(WebSocketMessage message)
+        private static ClientMessage Parse(WebSocketMessage message)
         {
-            if (message.MessageType != WebSocketMessageType.Text) return null;
-            try
-            {
-                return JsonSerializer.Deserialize<ClientMessage>(message.Text, ServerJson.Options);
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
+            if (message.MessageType != WebSocketMessageType.Text) throw new ServerException(ErrorCodes.InvalidJson, "Send text with a JSON object.");
+            return RequestReader.Read<ClientMessage>(Encoding.UTF8.GetBytes(message.Text));
         }
 
         private static Task SendAsync(WebSocketSession session, SemaphoreSlim writing, object message, CancellationToken token)
@@ -159,13 +154,22 @@ namespace Waffle.Server.Events
             }
             WebSocketMessage? first = await receive.ConfigureAwait(false);
             if (first == null) return null;
-            ClientMessage? message = Parse(first);
+            ClientMessage? message = null;
+            try
+            {
+                message = Parse(first);
+            }
+            catch (ServerException)
+            {
+                // Anything but the right message is no sign-in.
+            }
             if (message?.Type == "authenticate" && !String.IsNullOrEmpty(message.Token))
             {
                 string bearer = "Bearer " + message.Token;
                 ret = await _Services.Auth.AuthenticateAsync(name => String.Equals(name, "authorization", StringComparison.OrdinalIgnoreCase) ? bearer : null, info, token).ConfigureAwait(false);
             }
             if (ret != null) return ret;
+            _Services.Logging.Debug("[Events] a link from " + LogText.Word(info.SourceIp) + " is refused: " + ErrorCodes.NotAuthenticated + ", request=" + LogText.Word(info.RequestId));
             await SendAsync(session, writing, Error(ErrorCodes.NotAuthenticated, "Send `authenticate` with a valid token first."), token).ConfigureAwait(false);
             await CloseAsync(session, _NotAuthenticated, "not authenticated").ConfigureAwait(false);
             return null;
@@ -211,10 +215,19 @@ namespace Waffle.Server.Events
             {
                 WebSocketMessage? received = await session.ReceiveAsync(CancellationToken.None).ConfigureAwait(false);
                 if (received == null) return;
-                ClientMessage? message = Parse(received);
-                if (message?.Type == "ping") await SendAsync(session, writing, Message("pong"), token).ConfigureAwait(false);
-                else if (message?.Type == "subscribe") await SubscribeAsync(session, subscription, writing, message, token).ConfigureAwait(false);
-                else await SendAsync(session, writing, Error(ErrorCodes.InvalidJson, "Send a JSON object whose `type` is `subscribe` or `ping`."), token).ConfigureAwait(false);
+                ClientMessage message;
+                try
+                {
+                    message = Parse(received);
+                }
+                catch (ServerException e)
+                {
+                    await SendAsync(session, writing, Error(e.Code, e.Message), token).ConfigureAwait(false);
+                    continue;
+                }
+                if (message.Type == "ping") await SendAsync(session, writing, Message("pong"), token).ConfigureAwait(false);
+                else if (message.Type == "subscribe") await SubscribeAsync(session, subscription, writing, message, token).ConfigureAwait(false);
+                else await SendAsync(session, writing, Error(ErrorCodes.ValidationFailed, "`type` must be `subscribe` or `ping`."), token).ConfigureAwait(false);
             }
         }
 

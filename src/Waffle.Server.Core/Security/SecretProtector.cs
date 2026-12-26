@@ -4,6 +4,7 @@ namespace Waffle.Server.Core.Security
     using System.Collections.Generic;
     using System.Security.Cryptography;
     using System.Text;
+    using Waffle.Server.Core.Enums;
 
     /// <summary>
     /// Encrypts stored secrets with AES-256-GCM: <c>v1:keyId:nonce:cipher:tag</c>. The tenant and record id are
@@ -18,6 +19,7 @@ namespace Waffle.Server.Core.Security
 
         private const int _NonceBytes = 12;
         private const int _TagBytes = 16;
+        private readonly string _DevelopmentId;
         private readonly Dictionary<string, byte[]> _Keys = new Dictionary<string, byte[]>();
 
         /// <summary>
@@ -42,7 +44,7 @@ namespace Waffle.Server.Core.Security
             UsesDevelopmentKey = key == DevelopmentKey;
             KeyId = AddKey(key);
             // Secrets stored before a key was set stay readable.
-            AddKey(DevelopmentKey);
+            _DevelopmentId = AddKey(DevelopmentKey);
             if (!String.IsNullOrEmpty(previousKey)) AddKey(previousKey);
         }
 
@@ -101,6 +103,18 @@ namespace Waffle.Server.Core.Security
         private static byte[] Context(string tenantId, string recordId)
         {
             return Encoding.UTF8.GetBytes(Require.NotBlank(tenantId, nameof(tenantId)) + "|" + Require.NotBlank(recordId, nameof(recordId)));
+        }
+
+        /// <summary>
+        /// Tell which key encrypted a secret.
+        /// </summary>
+        /// <param name="keyId">Key id stored with the secret. Null counts as a key the server does not have.</param>
+        /// <returns>State.</returns>
+        public SecretKeyStateEnum StateOf(string? keyId)
+        {
+            if (keyId == null || !_Keys.ContainsKey(keyId)) return SecretKeyStateEnum.Missing;
+            if (keyId == KeyId) return SecretKeyStateEnum.Current;
+            return keyId == _DevelopmentId ? SecretKeyStateEnum.Development : SecretKeyStateEnum.Previous;
         }
 
         private string AddKey(string text)

@@ -106,7 +106,7 @@ namespace Waffle.Server
             settings.StartCheck = (next, changed, token) => StartChecks.CheckAsync(next, changed, _Port, token);
             _Dispatcher = new ApiDispatcher(Services, _Stopping.Token);
             _EventSocket = new EventSocket(Services, parts, ApiDispatcher.Info, _Stopping.Token);
-            _Mcp = new McpEndpoint(this, _Dispatcher.Translate);
+            _Mcp = new McpEndpoint(this, _Dispatcher.Translate, _Dispatcher.LogRefusal);
             string version = ReadVersion();
             int plus = version.IndexOf('+', StringComparison.Ordinal);
             Version = plus < 0 ? version : version.Substring(0, plus);

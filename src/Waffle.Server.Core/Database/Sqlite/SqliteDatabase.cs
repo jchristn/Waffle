@@ -47,6 +47,8 @@ namespace Waffle.Server.Core.Database.Sqlite
             _ConnectionString = new SqliteConnectionStringBuilder
             {
                 DataSource = _Path,
+                // The start creates the file. Later, a file that is gone must not be replaced by an empty database.
+                Mode = SqliteOpenMode.ReadWrite,
                 ForeignKeys = true,
                 Pooling = true,
                 DefaultTimeout = 30
@@ -94,6 +96,12 @@ namespace Waffle.Server.Core.Database.Sqlite
                 await sql.ExecuteAsync("PRAGMA journal_mode = WAL").ConfigureAwait(false);
                 return true;
             }, token).ConfigureAwait(false);
+        }
+
+        protected override bool IsPresent()
+        {
+            // An open connection keeps working on a file that was deleted, and everything it writes is lost.
+            return File.Exists(_Path);
         }
 
         protected override async Task<long> SizeAsync(SqlSession sql)

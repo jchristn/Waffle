@@ -206,7 +206,7 @@ namespace Waffle.Server.Core.Database
         {
             try
             {
-                return await ReadAsync(sql => sql.ScalarAsync("SELECT 1", Array.Empty<object?>()), token).ConfigureAwait(false) == 1;
+                return IsPresent() && await ReadAsync(sql => sql.ScalarAsync("SELECT 1", Array.Empty<object?>()), token).ConfigureAwait(false) == 1;
             }
             catch (ServerException e) when (e.Code == ErrorCodes.DatabaseUnavailable)
             {
@@ -268,6 +268,15 @@ namespace Waffle.Server.Core.Database
             }
         }
 
+        /// <summary>
+        /// Whether the storage is still there, for a database whose open connections would not notice that it is gone.
+        /// </summary>
+        /// <returns>True when it is there.</returns>
+        protected virtual bool IsPresent()
+        {
+            return true;
+        }
+
         protected abstract Task<long> SizeAsync(SqlSession sql);
 
         protected abstract Task<DbConnection> OpenAsync(CancellationToken token);
@@ -301,7 +310,7 @@ namespace Waffle.Server.Core.Database
         private Exception Translate(DbException exception, CancellationToken token)
         {
             if (token.IsCancellationRequested) return new OperationCanceledException("The database call was cancelled.", exception, token);
-            if (Dialect.IsUniqueViolation(exception)) return new ServerException(ErrorCodes.Conflict, "Another record already has this name or key.", null, null, exception);
+            if (Dialect.IsUniqueViolation(exception)) return new ServerException(ErrorCodes.Conflict, "Another record already has this name or key. Capital and small letters count as the same.", null, null, exception);
             if (Dialect.IsForeignKeyViolation(exception)) return new ServerException(ErrorCodes.Conflict, "A record this one refers to does not exist.", null, null, exception);
             if (Dialect.IsUnavailable(exception)) return new ServerException(ErrorCodes.DatabaseUnavailable, "The database cannot be reached.", null, 5, exception);
             return new InvalidOperationException("The database refused a statement: " + exception.Message, exception);

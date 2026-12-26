@@ -29,6 +29,7 @@ namespace Waffle.Server
     /// </summary>
     public sealed class ServerServices : IAsyncDisposable
     {
+        private readonly DailyLogFile? _LogFile = null;
         private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
         private readonly GuardedTransport _Transport;
         private Task _Sweeping = Task.CompletedTask;
@@ -143,6 +144,7 @@ namespace Waffle.Server
             ServerSettings current = settings.Current;
             Protector = new SecretProtector(current.Security.MasterKey, current.Security.PreviousMasterKey);
             Logging = LogFactory.Create(current.Logging);
+            if (current.Logging.Filename != null) _LogFile = new DailyLogFile(Logging, current.Logging.Filename, current.Logging.RetentionDays);
             Database = StartChecks.Create(current.Database);
             Content = new ContentStore(current.Content.Directory);
             Events = new EventHub();
@@ -226,6 +228,7 @@ namespace Waffle.Server
             await Database.DisposeAsync().ConfigureAwait(false);
             _Stop.Dispose();
             Metrics.Dispose();
+            _LogFile?.Dispose();
             await Logging.DisposeAsync().ConfigureAwait(false);
         }
 

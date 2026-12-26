@@ -196,7 +196,7 @@ namespace Waffle.Server.Core.Runners
                     (await LeaseAsync(session, refused.RunId, refused.LeaseEpoch, token).ConfigureAwait(false))?.Refuse(refused);
                     break;
                 case RunnerErrorMessage error:
-                    _Logging.Warn("[Runners] " + session.Runner.Id + " reports " + Line(error.Code) + ": " + Line(error.Message));
+                    _Logging.Warn("[Runners] " + session.Runner.Id + " reports " + LogText.Line(error.Code) + ": " + LogText.Line(error.Message));
                     Answer(session, error);
                     break;
                 default:
@@ -318,12 +318,6 @@ namespace Waffle.Server.Core.Runners
         }
 
         // What a runner writes ends up in the log, where a line break would look like a line of the server.
-        private static string Line(string? text)
-        {
-            string safe = Redactor.Text(String.Concat((text ?? "").Select(c => Char.IsControl(c) || c == '\u2028' || c == '\u2029' ? ' ' : c)));
-            return safe.Length > _MaxLogged ? safe.Substring(0, _MaxLogged) : safe;
-        }
-
         // After the link is open, so that an execution that wakes up can use it.
         private async Task HoldAsync(RunnerSession session, CancellationToken token)
         {

@@ -408,6 +408,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | `Role` | `systemAdministrator`, `tenantAdministrator`, `viewer` |
 | `SubjectAccess` | `api`, `harness`, `command` |
 | `RunnerState` | `offline`, `online`, `revoked` |
+| `SecretKeyState` | `current`, `previous`, `development`, `missing` |
 | `RunState` | `queued`, `waitingForRunner`, `running`, `pausing`, `paused`, `cancelling`, `completed`, `incomplete`, `failed`, `cancelled` |
 | `RunSource` | `server`, `import`, `replay` |
 | `JobState` | `queued`, `running`, `completed`, `failed`, `cancelled` |
@@ -452,7 +453,7 @@ An isolated customer or team. Every other record belongs to one.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `ten_`. |
-| `name` | string | no | Display name, unique on the server. |
+| `name` | string | no | Display name, unique on the server. Capital and small letters count as the same. |
 | `active` | boolean | no | Whether its users and credentials can sign in. |
 | `protected` | boolean | no | Whether it is protected from deletion. |
 | `allowViewerContent` | boolean | no | Whether viewers may read captured prompts, replies and tool output. |
@@ -536,9 +537,10 @@ An encrypted value, usually an endpoint key. The value is never returned.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `sec_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `last4` | string | yes | Last four characters of the value, when it is at least 12 characters long. |
+| `keyState` | SecretKeyState | no | Which master key encrypted the value: the `current` one, the `previous` one, the built-in `development` key, or one that is `missing`, so that the value cannot be read. Only `current` needs nothing. For the others, store the secret again. |
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
@@ -552,7 +554,7 @@ A model endpoint, harness or command that can be evaluated.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `sub_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `access` | `SubjectAccess` | no | How it is reached. |
 | `provider` | string | yes | `openai`, `anthropic` or `gemini`. For `api` access. |
@@ -588,7 +590,7 @@ A subject used to grade rubric checks.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `jdg_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `subjectId` | string | no | Subject that answers judge requests. |
 | `family` | string | yes | Model family. Null derives it from the model name. |
@@ -610,7 +612,7 @@ A stored run profile. Built-in profiles are visible to every tenant and cannot b
 | `id` | string | no | Record id, prefix `prf_`. |
 | `tenantId` | string | yes | Tenant. Null for built-in records. |
 | `builtIn` | boolean | no | Whether it ships with Waffle. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `hash` | string | no | SHA-256 of the document. |
 | `document` | JSON | yes | The run profile document, schema version 1.0. Empty in lists. |
@@ -628,7 +630,7 @@ A set of case templates. Built-in suites are visible to every tenant and cannot 
 | `id` | string | no | Record id, prefix `sui_`. |
 | `tenantId` | string | yes | Tenant. Null for built-in records. |
 | `builtIn` | boolean | no | Whether it ships with Waffle. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `hash` | string | no | SHA-256 over all files. |
 | `fileCount` | integer | no | Files. |
@@ -668,7 +670,7 @@ A task pack. The server stores packs and never runs their commands.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `pck_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `version` | string | yes | Version from the pack. |
 | `language` | string | yes | Toolchain or language from the pack. |
@@ -708,7 +710,7 @@ A computer that runs work for the server.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `rnr_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `labels` | string[] | no | Labels used to choose a runner. |
 | `state` | `RunnerState` | no | Link state. |
 | `version` | string | yes | Waffle version. |
@@ -1471,7 +1473,7 @@ A run that others are compared with.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `bas_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `runId` | string | no | Run. |
 | `subjectId` | string | yes | Subject of the run. |

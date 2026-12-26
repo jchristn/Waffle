@@ -98,6 +98,22 @@ namespace Test.Shared.Server
             CoreAssert.True(client.Received.All(m => m.GetProperty("type").GetString() != "run.created"), "no other type");
             await client.SendAsync(new { type = "subscribe", runIds = Enumerable.Range(0, 101).Select(i => "r" + i) }, ct).ConfigureAwait(false);
             CoreAssert.Equal("validationFailed", (await client.NextAsync("error", ct).ConfigureAwait(false)).GetProperty("code").GetString()!, "too many runs");
+            foreach (KeyValuePair<string, string> wrong in new Dictionary<string, string>
+            {
+                { "{\"type\":\"subscribe\",\"runIDs\":[\"run_1\"],\"typos\":1}", "typos" },
+                { "{\"type\":\"subscribe\",\"runIds\":7}", "runIds" },
+                { "{\"type\":\"listen\"}", "type" }
+            })
+            {
+                await client.SendAsync(wrong.Key, ct).ConfigureAwait(false);
+                JsonElement refused = await client.NextAsync("error", ct).ConfigureAwait(false);
+                CoreAssert.True(refused.GetProperty("code").GetString() == "validationFailed" && refused.GetProperty("message").GetString()!.Contains("`" + wrong.Value + "`", StringComparison.Ordinal), wrong.Key + ": " + refused);
+            }
+            foreach (string broken in new string[] { "{\"type\":", "nothing", "" })
+            {
+                await client.SendAsync(broken, ct).ConfigureAwait(false);
+                CoreAssert.Equal("invalidJson", (await client.NextAsync("error", ct).ConfigureAwait(false)).GetProperty("code").GetString()!, "broken: " + broken);
+            }
             await client.SendAsync(new { type = "subscribe" }, ct).ConfigureAwait(false);
             await client.NextAsync("subscribed", ct).ConfigureAwait(false);
             hub.Publish("run.created", host.Viewer.TenantId, "run_9", new { n = 6 });
