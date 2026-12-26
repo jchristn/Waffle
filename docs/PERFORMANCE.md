@@ -254,7 +254,8 @@ string json = PerformanceJson.Serialize(result);
 - `TokenBudget` shares one budget with other runs, see [Budgets](LIBRARY.md#budgets).
 - Progress is reported when a workload starts, with `Sample` null, and once for each attempt, from several threads when there are several clients.
 - A subject reports times through `SubjectResponse.Exchange`. For one that does not, only the total time is measured.
-- A subject that knows its context size can implement `IContextWindowSource`.
+- A subject that knows its context size can implement `IContextWindowSource`. When it finds none, `ContextWindowReport.Reason` says why, and
+  `Message` can hold a code for the same sentence. `PerformanceResult.Messages` then has the code.
 - `SecretValues` are removed from error messages. `RedactEndpoint` hides the host. The user info and query of an endpoint
   URL are never written.
 - `TelemetrySink` receives a record of every sample, request and attempt. The command writes them with `--trace <file>`. See

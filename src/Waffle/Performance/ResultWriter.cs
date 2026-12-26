@@ -36,20 +36,26 @@ namespace Waffle.Performance
             return ret;
         }
 
-        internal static ContextWindowResult Context(ResolvedSettings settings, ContextWindowReport report)
+        internal static ContextWindowResult Context(ResolvedSettings settings, ContextWindowReport report, List<ReportMessage> messages)
         {
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(report);
+            ArgumentNullException.ThrowIfNull(messages);
             int configured = settings.Values.MaxContextTokens ?? 0;
             ContextWindowFinding? found = report.Effective();
+            ReportMessage? why = report.Reason == null ? PerformanceMessages.ContextNotReported(null) : report.Message;
             ContextWindowResult ret = new ContextWindowResult
             {
                 ConfiguredTokens = configured,
                 ConfiguredOrigin = settings.Origins["maxContextTokens"].ToString(),
                 Findings = report.Findings,
-                Reason = found == null ? report.Reason ?? "the endpoint does not report a context size" : null
+                Reason = found == null ? report.Reason ?? why!.Text : null
             };
-            if (found == null) return ret;
+            if (found == null)
+            {
+                if (why != null) messages.Add(why);
+                return ret;
+            }
             ret.ReportedTokens = found.Tokens;
             ret.ReportedKind = found.Kind;
             ret.ReportedSource = found.Source;
@@ -73,7 +79,7 @@ namespace Waffle.Performance
             result.Cache = Cache(result);
             List<PerformanceSample> good = result.Samples.Where(s => s.Succeeded && !s.Warmup).ToList();
             result.Timeouts = Timeouts(good, timeouts);
-            if (good.Count < 1) messages.Add(PerformanceMessages.NoMeasuredSuccess());
+            if (good.Count < 1) messages.Add(PerformanceMessages.NoTimeouts());
             Warn(result, good, messages);
         }
 
@@ -118,7 +124,7 @@ namespace Waffle.Performance
 
         private static TimeoutSuggestion Timeouts(List<PerformanceSample> good, TimeoutSuggestionSettings settings)
         {
-            if (good.Count < 1) return new TimeoutSuggestion { Settings = settings.Clone(), Reason = PerformanceMessages.NoMeasuredSuccess().Text };
+            if (good.Count < 1) return new TimeoutSuggestion { Settings = settings.Clone(), Reason = PerformanceMessages.NoTimeouts().Text };
             double first = good.Max(s => s.FirstOutputMs ?? s.TotalMs ?? 0);
             // Without a rate after first output, the rate over the whole request is the cautious substitute.
             PerformanceSample? slowest = good.Where(s => Rate(s) != null).OrderBy(s => Rate(s)).FirstOrDefault();
@@ -138,8 +144,7 @@ namespace Waffle.Performance
         {
             foreach (PerformanceWorkload w in result.Workloads.Where(w => w.SkipReason != null)) Add(result.Warnings, w.Name, w.SkipReason!, " was skipped: it ", ".", messages);
             if (result.ContextWindow != null && result.ContextWindow.Comparison == ContextComparisonEnum.ReportedSmaller)
-                result.Warnings.Add("The endpoint reports a context of " + PerformancePlanner.Text(result.ContextWindow.ReportedTokens ?? 0) + " tokens, less than the configured "
-                    + PerformancePlanner.Text(result.ContextWindow.ConfiguredTokens) + ". Longer prompts may fail or be cut.");
+                Add(result.Warnings, PerformanceMessages.ContextReportedSmaller(result.ContextWindow.ReportedTokens ?? 0, result.ContextWindow.ConfiguredTokens), messages);
             if (good.Count > 0 && good.All(s => s.FirstOutputMs == null)) result.Warnings.Add("No first-output times: " + good[0].Missing["firstOutputMs"] + ".");
             if (good.Any(s => s.OutputTokensSource == TokenCountSourceEnum.Estimated)) result.Warnings.Add("The endpoint did not report output tokens for every request, so some rates rest on estimates.");
             foreach (PerformanceWorkload w in result.Workloads.Where(w => w.InputTokens.Median != null && !w.InputTokens.Estimated && w.TargetInputTokens > 0))
@@ -149,7 +154,7 @@ namespace Waffle.Performance
                     result.Warnings.Add(w.Name + " aimed for " + PerformancePlanner.Text(w.TargetInputTokens) + " input tokens; the endpoint counted " + PerformancePlanner.Text((long)Math.Round(actual)) + ".");
             }
             if (result.Samples.Any(s => s.Failure == SubjectFailureEnum.Timeout || s.Failure == SubjectFailureEnum.FirstOutputTimeout || s.Failure == SubjectFailureEnum.IdleTimeout))
-                result.Warnings.Add("Some requests timed out. They are not part of the timeout suggestions, which may therefore be too short.");
+                Add(result.Warnings, PerformanceMessages.TimeoutsMaybeShort(), messages);
         }
     }
 }

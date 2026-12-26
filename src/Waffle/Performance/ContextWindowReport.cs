@@ -2,6 +2,7 @@ namespace Waffle.Performance
 {
     using System.Collections.Generic;
     using System.Linq;
+    using Waffle.Reporting;
 
     /// <summary>
     /// Every context size an endpoint reported for a model.
@@ -24,6 +25,12 @@ namespace Waffle.Performance
         /// Why nothing was found, or null.
         /// </summary>
         public string? Reason { get; set; }
+
+        /// <summary>
+        /// Code and values of the reason, so that a program can show it in another language, or null when it is only text.
+        /// It counts only while its text is the reason.
+        /// </summary>
+        public ReportMessage? Message { get; set; }
 
         /// <summary>
         /// The finding to rely on: the strongest kind, and the smallest size of that kind.

@@ -2349,7 +2349,7 @@ export interface RunPerformance {
   incompleteReasons: string[];
   /** What to know when reading the numbers, in English. */
   warnings: string[];
-  /** Codes and values of the sentences in incompleteReasons, warnings, timeoutReason and the reasons of the workloads, found by their text. */
+  /** Codes and values of the sentences in incompleteReasons, warnings, timeoutReason, contextReason and the reasons of the workloads, found by their text. */
   messages: RunMessage[];
   /** When the step started, or null. */
   startedUtc: string | null;
@@ -2383,6 +2383,8 @@ export interface RunPerformance {
   contextSource: string | null;
   /** `notReported`, `equal`, `reportedSmaller` or `reportedLarger`, or null when it was not looked up. */
   contextComparison: string | null;
+  /** Why the endpoint's context size is not known, in English, or null when it is known or was not looked up. */
+  contextReason: string | null;
   /** Median total time of new prompts, or null when the cache was not measured. */
   cacheColdMedianMs: number | null;
   /** Median total time of repeated prompts, or null when the cache was not measured. */

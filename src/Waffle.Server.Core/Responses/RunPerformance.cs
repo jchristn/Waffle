@@ -57,7 +57,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Codes and values of the sentences in incompleteReasons, warnings, timeoutReason and the reasons of the workloads, found by their text.
+        /// Codes and values of the sentences in incompleteReasons, warnings, timeoutReason, contextReason and the reasons of the workloads, found by their text.
         /// Null becomes empty.
         /// </summary>
         public List<RunMessage> Messages
@@ -189,6 +189,11 @@ namespace Waffle.Server.Core.Responses
         /// <c>notReported</c>, <c>equal</c>, <c>reportedSmaller</c> or <c>reportedLarger</c>, or null when it was not looked up.
         /// </summary>
         public string? ContextComparison { get; set; }
+
+        /// <summary>
+        /// Why the endpoint's context size is not known, in English, or null when it is known or was not looked up.
+        /// </summary>
+        public string? ContextReason { get; set; }
 
         /// <summary>
         /// Median total time of new prompts, or null when the cache was not measured. Minimum 0.

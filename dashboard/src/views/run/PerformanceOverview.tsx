@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Badge from '../../components/Badge.tsx';
 import { Notice } from '../../components/States.tsx';
 import Tile from '../../components/Tile.tsx';
+import TableScroll from '../../components/TableScroll.tsx';
 import type { RunMessage, RunPerformance, RunPerformanceWorkload } from '../../api/types.ts';
 import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatRate } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
@@ -49,11 +50,12 @@ export default function PerformanceOverview({ found }: { found: RunPerformance }
       {(found.contextComparison !== null || cached) && (
         <div className="tiles">
           {found.contextComparison !== null && <Tile label={label('field', 'configuredContextTokens')} value={tokens(found.configuredContextTokens)} />}
-          {found.contextComparison !== null && <Tile label={label('field', 'reportedContextTokens')} value={tokens(found.reportedContextTokens)} note={smaller ? <Badge tone="warn" text={label('contextComparison', found.contextComparison)} /> : label('contextComparison', found.contextComparison)} />}
+          {found.contextComparison !== null && <Tile label={label('field', 'reportedContextTokens')} value={tokens(found.reportedContextTokens)} note={found.contextReason ? undefined : smaller ? <Badge tone="warn" text={label('contextComparison', found.contextComparison)} /> : label('contextComparison', found.contextComparison)} />}
           {cached && <Tile label={label('field', 'cacheColdMedianMs')} value={formatDuration(found.cacheColdMedianMs)} />}
           {cached && <Tile label={label('field', 'cacheWarmMedianMs')} value={formatDuration(found.cacheWarmMedianMs)} />}
         </div>
       )}
+      {found.contextReason && <p className="muted small wrap-anywhere" dir="auto">{sentenceText(found.contextReason, found.messages)}</p>}
       <section aria-labelledby="perf-usage" className="stack-sm">
         <h2 id="perf-usage">{t('performance.usage')}</h2>
         <p className="muted">{t('performance.usageHelp')}</p>
@@ -74,12 +76,12 @@ function Workloads({ list, messages }: { list: readonly RunPerformanceWorkload[]
   return (
     <section className="table-card">
       <div className="table-title"><h2>{t('performance.workloads')}</h2></div>
-      <div className="table-scroll" tabIndex={0} role="region" aria-label={t('performance.workloads')}>
+      <TableScroll label={t('performance.workloads')}>
         <table className="data">
           <thead><tr><th>{label('field', 'probe')}</th><th className="end">{label('field', 'targetInputTokens')}</th><th className="end">{label('field', 'concurrency')}</th><th className="end">{label('field', 'succeeded')}</th><th className="end">{label('field', 'requestsPerSecond')}</th><th className="end">{label('field', 'outputTokensPerSecond')}</th><th>{label('field', 'status')}</th></tr></thead>
           <tbody>{list.map((w, i) => <Workload key={`${i} ${w.name}`} w={w} messages={messages} />)}</tbody>
         </table>
-      </div>
+      </TableScroll>
     </section>
   );
 }

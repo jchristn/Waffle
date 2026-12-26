@@ -159,6 +159,13 @@ reasons in the performance result; there the parameter `workload` names the work
 | `workloadIterationsMissing` | Reason of a performance result: not every iteration of a workload ran. No parameters. |
 | `workloadNoSuccess` | Reason of a performance result: no request succeeded. No parameters. |
 | `workloadsAllSkipped` | Reason of a performance result: every workload was skipped. No parameters. |
+| `timeoutsNoSuccess` | Reason of a performance result: there are no timeouts to suggest, because no measured request succeeded. No parameters. |
+| `timeoutsMaybeShort` | Warning of a performance result: some requests timed out and are not part of the suggested timeouts. No parameters. |
+| `contextNotSupported` | Reason of a performance result: Waffle cannot ask this kind of subject for its context size. Parameter `provider`, or the way the subject is reached when it has no provider. |
+| `contextNotReported` | Reason of a performance result: the endpoint answers, but does not report a context size. Parameter `model`, empty when it is not known. |
+| `contextNotReached` | Reason of a performance result: the endpoint could not be reached to ask for its context size. Parameter `error`. |
+| `contextNoAnswer` | Reason of a performance result: the endpoint did not answer the question for its context size in time. Parameter `seconds`. |
+| `contextReportedSmaller` | Warning of a performance result: the endpoint reports less context than the setting maxContextTokens. Parameters `reported` and `configured`. |
 | `emptyAnswers` | Warning: most answers of the subject were empty. Parameters `empty` and `answers`. |
 | `budgetTight` | Warning of a plan: the estimate is near or above a limit. Parameters as in `budgetReached`, with the estimate as the use. |
 | `compareUnmatched` | Comparison: some cases are only in one report. Parameter `cases`. |

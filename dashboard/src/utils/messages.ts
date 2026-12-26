@@ -9,7 +9,7 @@ type Values = Readonly<Record<string, string>>;
 /** Parameters that are the wire value of something with a translated name: parameter to catalog group. */
 const GROUPS: Readonly<Record<string, string>> = { confidence: 'confidence', dimension: 'dimension', errorClass: 'errorClass', id: 'dimension', outcome: 'status', reason: 'stepReason', state: 'status', step: 'step' };
 /** Parameters that count something. Codes and names can be digits too, so a number is never guessed from its look. */
-const COUNTS: ReadonlySet<string> = new Set(['answers', 'attempt', 'attempts', 'cases', 'compliant', 'contents', 'dimensions', 'empty', 'errors', 'failed', 'failures', 'few', 'judged', 'left', 'limit', 'maxRetries', 'needed', 'records', 'target', 'tasks', 'trial', 'trials', 'value', 'workloads']);
+const COUNTS: ReadonlySet<string> = new Set(['answers', 'attempt', 'attempts', 'cases', 'compliant', 'configured', 'contents', 'dimensions', 'empty', 'errors', 'failed', 'failures', 'few', 'judged', 'left', 'limit', 'maxRetries', 'needed', 'records', 'reported', 'target', 'tasks', 'trial', 'trials', 'value', 'workloads']);
 
 const rightToLeft = (): boolean => localeMeta(activeLocale()).dir === 'rtl';
 

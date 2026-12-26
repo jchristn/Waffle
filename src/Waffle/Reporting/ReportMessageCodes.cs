@@ -249,6 +249,42 @@ namespace Waffle.Reporting
         public const string WorkloadsAllSkipped = "workloadsAllSkipped";
 
         /// <summary>
+        /// Reason of a performance result: there are no timeouts to suggest, because no measured request succeeded. No parameters.
+        /// </summary>
+        public const string TimeoutsNoSuccess = "timeoutsNoSuccess";
+
+        /// <summary>
+        /// Warning of a performance result: some requests timed out and are not part of the suggested timeouts. No parameters.
+        /// </summary>
+        public const string TimeoutsMaybeShort = "timeoutsMaybeShort";
+
+        /// <summary>
+        /// Reason of a performance result: Waffle cannot ask this kind of subject for its context size. Parameter `provider`,
+        /// or the way the subject is reached when it has no provider.
+        /// </summary>
+        public const string ContextNotSupported = "contextNotSupported";
+
+        /// <summary>
+        /// Reason of a performance result: the endpoint answers, but does not report a context size. Parameter `model`, empty when it is not known.
+        /// </summary>
+        public const string ContextNotReported = "contextNotReported";
+
+        /// <summary>
+        /// Reason of a performance result: the endpoint could not be reached to ask for its context size. Parameter `error`.
+        /// </summary>
+        public const string ContextNotReached = "contextNotReached";
+
+        /// <summary>
+        /// Reason of a performance result: the endpoint did not answer the question for its context size in time. Parameter `seconds`.
+        /// </summary>
+        public const string ContextNoAnswer = "contextNoAnswer";
+
+        /// <summary>
+        /// Warning of a performance result: the endpoint reports less context than the setting maxContextTokens. Parameters `reported` and `configured`.
+        /// </summary>
+        public const string ContextReportedSmaller = "contextReportedSmaller";
+
+        /// <summary>
         /// Warning: most answers of the subject were empty. Parameters `empty` and `answers`.
         /// </summary>
         public const string EmptyAnswers = "emptyAnswers";
@@ -301,6 +337,7 @@ namespace Waffle.Reporting
             GraderUnknown, GraderFailed, StepNotEnabled, StepNotGiven, StepLeftOut, StepSkipped, StepStopped, StepFailed, StepIncomplete, TelemetryIncomplete, EmptyAnswers, BudgetTight,
             MeasurementCanceled, MeasurementTimeLimit, MeasurementNotAlone, MeasurementShared, MeasurementNothingSucceeded, EndpointNotReached, WorkloadAboveMaxContext, WorkloadAboveEndpointContext, WorkloadAboveConcurrency,
             WorkloadFailuresInARow, WorkloadIterationsMissing, WorkloadNoSuccess, WorkloadsAllSkipped,
+            TimeoutsNoSuccess, TimeoutsMaybeShort, ContextNotSupported, ContextNotReported, ContextNotReached, ContextNoAnswer, ContextReportedSmaller,
             CompareUnmatched, CompareSeeds, CompareTooFewCases, CompareSettings, CompareSuiteVersion, CompareSuiteContent
         };
     }

@@ -106,8 +106,8 @@ namespace Waffle.Server.Core.Results
                 Measured = true, Complete = result.Complete, IncompleteReasons = result.IncompleteReasons.Take(100).ToList(), Warnings = result.Warnings.Take(100).ToList(), Messages = RunMessage.From(result.Messages, Sentences(result)), StartedUtc = result.StartedUtc, DurationMs = result.DurationMs,
                 Requests = result.Usage.Requests, InputTokens = result.Usage.InputTokens, OutputTokens = result.Usage.OutputTokens, TokensEstimated = result.Usage.Estimated, EstimatedCostUsd = result.Usage.CostUsd,
                 RequestTimeoutSeconds = result.Timeouts.RequestSeconds, InactivityTimeoutSeconds = result.Timeouts.InactivitySeconds, StallTimeoutSeconds = result.Timeouts.StallSeconds, TimeoutSamples = result.Timeouts.Samples, TimeoutReason = result.Timeouts.Reason,
-                ConfiguredContextTokens = context?.ConfiguredTokens, ReportedContextTokens = context?.ReportedTokens, ContextSource = context?.ReportedSource, ContextComparison = context == null ? null : ServerJson.EnumText(context.Comparison),
-                CacheColdMedianMs = Finite(result.Cache?.ColdMedianMs), CacheWarmMedianMs = Finite(result.Cache?.WarmMedianMs), ContentWithheld = !content && result.Samples.Any(s => s.Error != null),
+                ConfiguredContextTokens = context?.ConfiguredTokens, ReportedContextTokens = context?.ReportedTokens, ContextSource = context?.ReportedSource, ContextComparison = context == null ? null : ServerJson.EnumText(context.Comparison), ContextReason = context?.Reason,
+                CacheColdMedianMs = Finite(result.Cache?.ColdMedianMs), CacheWarmMedianMs = Finite(result.Cache?.WarmMedianMs), ContentWithheld = !content && (result.Samples.Any(s => s.Error != null) || (result.Messages ?? new List<ReportMessage>()).Any(m => m.Code == ReportMessageCodes.ContextNotReached)),
                 Workloads = result.Workloads.Take(1000).Select(w => new RunPerformanceWorkload
                 {
                     Probe = Probe(w.Probe), Name = Cut(w.Name, 256), Concurrency = w.Concurrency, TargetInputTokens = w.TargetInputTokens, Requests = w.Requests, Succeeded = w.Succeeded, Failed = w.Failed, Retries = w.Retries, Failures = w.Failures.Where(f => f.Key.Length > 0).GroupBy(f => Char.ToLowerInvariant(f.Key[0]) + f.Key.Substring(1)).ToDictionary(g => g.Key, g => g.Sum(f => f.Value)),
@@ -131,7 +131,7 @@ namespace Waffle.Server.Core.Results
 
         private static IEnumerable<string?> Sentences(PerformanceResult result)
         {
-            return result.IncompleteReasons.Take(100).Concat(result.Warnings.Take(100)).Append(result.Timeouts.Reason).Concat(result.Workloads.Take(1000).SelectMany(w => new string?[] { w.SkipReason, w.IncompleteReason }));
+            return result.IncompleteReasons.Take(100).Concat(result.Warnings.Take(100)).Append(result.Timeouts.Reason).Append(result.ContextWindow?.Reason).Concat(result.Workloads.Take(1000).SelectMany(w => new string?[] { w.SkipReason, w.IncompleteReason }));
         }
 
         // The report explains missing values in sentences, the server in codes.
