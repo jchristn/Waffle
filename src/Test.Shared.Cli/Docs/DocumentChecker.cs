@@ -208,17 +208,49 @@ namespace Test.Shared.Docs
                 foreach (string action in words[1].Split(new string[] { "\\|", "|" }, StringSplitOptions.RemoveEmptyEntries))
                     if (Regex.IsMatch(action, "^[a-z][a-z-]*$") && !actions.Contains(action)) return "it has no action " + action;
             }
+            // An example is copied, so it must have what the command cannot do without, also when a value is a placeholder.
+            string? missing = complete ? Missing(name, words) : null;
+            if (missing != null) return "it needs " + missing;
             // A line without placeholders must also have values that the tool accepts.
             if (!complete || Regex.IsMatch(line, @"[<\[|\\]|\.\.\.")) return null;
             try
             {
-                ArgumentParser.Parse(Words(line).Skip(1).ToList(), options, command.MaxPositionals);
+                ParsedArguments parsed = ArgumentParser.Parse(Words(line).Skip(1).ToList(), options, command.MaxPositionals);
+                if (TakesModel(name, words) && !parsed.Has("--profile")) RunOptionsMapper.ToSubjectSpec(parsed, null, n => null);
+                if (name == "run")
+                {
+                    RunOptionsMapper.PrevalidateDimensions(RunOptionsMapper.ToRequest(parsed, null, null).Dimensions);
+                    RunOptionsMapper.ParseFailUnder(parsed.GetStrings("--fail-under"));
+                }
                 return null;
             }
             catch (CliUsageException e)
             {
                 return e.Message;
             }
+        }
+
+        // Commands that build a subject from their options.
+        private static bool TakesModel(string name, string[] words)
+        {
+            string action = words.Length > 1 ? words[1] : "";
+            return name == "run" || name == "check" || name == "perf" || (name == "pack" && action == "run") || (name == "profile" && action == "save");
+        }
+
+        // The options that are missing, or null.
+        private static string? Missing(string name, string[] words)
+        {
+            HashSet<string> given = words.Select(w => w.TrimStart('[').Split('=')[0]).ToHashSet(StringComparer.Ordinal);
+            string action = words.Length > 1 ? words[1] : "";
+            if (given.Contains("--help")) return null;
+            if (TakesModel(name, words) && !given.Contains("--profile"))
+            {
+                if (words.Contains("harness") && !given.Contains("--harness")) return "--harness";
+                return given.Contains("--model") || given.Contains("--command") ? null : "--model";
+            }
+            string[] needed = name == "judge" && action == "calibrate" ? new string[] { "--labels", "--judge-model" } : name == "compare" ? new string[] { "--baseline", "--candidate" }
+                : name == "journal" && action == "delete" ? new string[] { "--older-than" } : Array.Empty<string>();
+            return needed.FirstOrDefault(o => !given.Contains(o));
         }
 
         private static List<string> Words(string line)

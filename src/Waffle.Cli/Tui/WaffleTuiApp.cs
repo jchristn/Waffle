@@ -1,13 +1,18 @@
 namespace Waffle.Cli.Tui
 {
     using System;
+    using System.Collections.Generic;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using TUIKit.Hosting;
     using TUIKit.Modals;
     using TUIKit.Terminal;
+    using Waffle.Cli.Commands;
     using Waffle.Cli.Profiles;
     using Waffle.Cli.Tui.Screens;
+    using Waffle.Cli.Tui.Services;
+    using Waffle.Journaling;
     using Waffle.Reporting;
 
     /// <summary>
@@ -17,6 +22,7 @@ namespace Waffle.Cli.Tui
     /// </summary>
     public static class WaffleTuiApp
     {
+        private static readonly TimeSpan _LastWait = TimeSpan.FromSeconds(30);
         private static int _MinimumWidth = 80;
         private static int _MinimumHeight = 24;
 
@@ -95,7 +101,7 @@ namespace Waffle.Cli.Tui
         /// Run the TUI on the real terminal until the user quits.
         /// </summary>
         /// <param name="options">Launch options. Not null.</param>
-        /// <param name="token">Cancellation token.</param>
+        /// <param name="token">Canceling it ends the TUI as Quit does, without a question.</param>
         /// <returns>0 when the user quit, or FallbackExitCode when the TUI cannot run here.</returns>
         /// <exception cref="ArgumentNullException">Options is null.</exception>
         public static async Task<int> RunAsync(TuiLaunchOptions options, CancellationToken token)
@@ -105,6 +111,8 @@ namespace Waffle.Cli.Tui
 
             string configDir = !String.IsNullOrEmpty(options.ConfigDirectory) ? options.ConfigDirectory : options.Env.ResolveConfigDirectory();
             TuiContext context = new TuiContext(options, new ProfileStore(configDir), new CliSettingsStore(configDir), null);
+            Shell.QuitControl quit;
+            RunManager runs;
             using (ConsoleBackend backend = new ConsoleBackend())
             using (TuiApplication app = new TuiApplication(backend))
             {
@@ -134,8 +142,58 @@ namespace Waffle.Cli.Tui
                         shell.Notify("Could not read report " + options.ReportPath, NotificationSeverity.Error);
                     }
                 }
-                await app.RunAsync(token).ConfigureAwait(false);
-                return 0;
+                quit = shell.Quit;
+                runs = shell.Runs;
+                // A signal lets the runs write their partial reports first, like Quit.
+                using (token.Register(shell.Quit.Request))
+                {
+                    try
+                    {
+                        await app.RunAsync(CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (System.IO.IOException) when (token.IsCancellationRequested)
+                    {
+                        // The terminal is gone, which is what SIGHUP says.
+                    }
+                }
+            }
+            if (!quit.AtOnce)
+            {
+                // The UI may have ended with its terminal, before the runs did.
+                foreach (RunHandle run in runs.Runs.Where(r => r.IsActive)) run.Cancellation.Cancel();
+                await runs.WaitAsync(_LastWait).ConfigureAwait(false);
+            }
+            await DescribeAsync(options.Env, quit.Stopped).ConfigureAwait(false);
+            return 0;
+        }
+
+        /// <summary>
+        /// Print where the partial report of each run is that quitting stopped, and how to continue the run.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <param name="runs">Runs. Not null.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static async Task DescribeAsync(CliEnvironment env, IReadOnlyList<RunHandle> runs)
+        {
+            ArgumentNullException.ThrowIfNull(env);
+            ArgumentNullException.ThrowIfNull(runs);
+            try
+            {
+                foreach (RunHandle run in runs)
+                {
+                    string? journal = run.Journal;
+                    bool resumable = journal != null && System.IO.File.Exists(journal);
+                    // A run that never began has nothing to continue.
+                    if (run.Written == null && !resumable) continue;
+                    await env.Stderr.WriteLineAsync(CliText.Printable(run.Model) + ": " + (run.Written == null ? "stopped without a report." : "wrote " + run.Written)).ConfigureAwait(false);
+                    if (!resumable) continue;
+                    using (FileRunJournal file = new FileRunJournal(journal!)) await env.Stderr.WriteLineAsync("  Continue this run with: " + await JournalFiles.ResumeLineAsync(env, file).ConfigureAwait(false)).ConfigureAwait(false);
+                }
+            }
+            catch (System.IO.IOException)
+            {
+                // Nobody can read it when the terminal is gone.
             }
         }
     }

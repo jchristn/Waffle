@@ -30,6 +30,7 @@ namespace Waffle.Cli.Tui.Services
         private readonly Func<WaffleEvaluator> _NewEvaluator;
         private readonly Func<string> _ResultsDirectory;
         private readonly CliEnvironment? _Env;
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<int, Task> _Tasks = new System.Collections.Concurrent.ConcurrentDictionary<int, Task>();
         private int _NextId = 1;
         private int _Concurrency = 1;
 
@@ -233,6 +234,19 @@ namespace Waffle.Cli.Tui.Services
         }
 
         /// <summary>
+        /// Wait until no run works any more, also when the UI thread has ended. Their reports are then written. Any thread.
+        /// </summary>
+        /// <param name="limit">Longest wait. Not negative.</param>
+        /// <returns>True when all ended in time.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">limit is negative.</exception>
+        public async Task<bool> WaitAsync(TimeSpan limit)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(limit, TimeSpan.Zero);
+            Task all = Task.WhenAll(_Tasks.Values.ToArray());
+            return await Task.WhenAny(all, Task.Delay(limit)).ConfigureAwait(false) == all;
+        }
+
+        /// <summary>
         /// Start queued runs while slots are free. Call on the UI thread.
         /// </summary>
         public void Pump()
@@ -245,7 +259,7 @@ namespace Waffle.Cli.Tui.Services
                 next.StartedUtc = DateTime.UtcNow;
                 Raise(next);
                 RunHandle captured = next;
-                _ = Task.Run(() => ExecuteAsync(captured));
+                _Tasks[captured.Id] = Task.Run(() => ExecuteAsync(captured));
             }
         }
 
@@ -263,6 +277,8 @@ namespace Waffle.Cli.Tui.Services
             CancellationToken token = run.Cancellation.Token;
             try
             {
+                string? problem = OutputTargets.Problem(_ResultsDirectory(), true);
+                if (problem != null) throw new WaffleConfigurationException("The results folder " + _ResultsDirectory() + " cannot be written: " + problem + " Choose another one in Settings.");
                 SubjectBuildResult built = _BuildSubject(run.Draft.ToSubjectSpec());
                 subject = built.Subject ?? throw new WaffleConfigurationException("The subject could not be built.");
                 EvaluationRequest request = run.Draft.ToRequest();
@@ -302,6 +318,9 @@ namespace Waffle.Cli.Tui.Services
                 EvaluationReport report = run.ResumeFrom != null && journal != null ? await evaluator.ResumeAsync(request, journal, progress, token).ConfigureAwait(false)
                     : await evaluator.RunAsync(request, progress, token).ConfigureAwait(false);
                 string path = await WriteReportsAsync(report).ConfigureAwait(false);
+                run.Written = path;
+                string? damage = journal == null ? null : JournalFiles.DamageWarning(journal);
+                if (damage != null) _Post(() => run.AddFailure(new RunFailure { Text = "Journal", Detail = damage }));
                 if (journal != null && report.Complete && !ProfileSteps.Interrupted(request, report, token))
                 {
                     journal.Delete();
@@ -346,6 +365,7 @@ namespace Waffle.Cli.Tui.Services
         {
             if (run.ResumeFrom != null)
             {
+                run.Journal = run.ResumeFrom;
                 _Post(() => run.JournalPath = run.ResumeFrom);
                 return JournalFiles.Create(run.ResumeFrom);
             }
@@ -354,6 +374,7 @@ namespace Waffle.Cli.Tui.Services
             {
                 FileRunJournal journal = JournalFiles.Create(JournalFiles.NewPath(_Env, run.Model, run.Draft.Label));
                 JournalFiles.Store(_Env, journal, run.Draft.ToArguments(_ResultsDirectory()), run.Model, secrets, new Dictionary<string, string>());
+                run.Journal = journal.Path;
                 _Post(() => run.JournalPath = journal.Path);
                 return journal;
             }

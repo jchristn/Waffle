@@ -290,7 +290,12 @@ errored ones included, are not sent again. Set
 them in `RepeatedTrials`. `RunJournalSummary` tells from the entries whether errors ended the run and how many trials that
 would repeat. Budgets, time limits, concurrency and retries may change. `FileRunJournal`
 writes one JSON line per entry and flushes it, ignores a last line that was cut off, creates the file for its owner only
-where the system supports that, and refuses to start a new run in a file that holds one. `HostData` stores your own values
+where the system supports that, and refuses to start a new run in a file that holds one. One writer at a time can have the file: `ResumeAsync` opens it before
+it reads, and a second one, in this or another process, gets a `JournalInUseException`. With `NameOwner`, a file
+`<path>.owner` holds the process id while the journal is open, so that the exception can name the process in `ProcessId`.
+`OpenAsync` takes the file earlier, and `Delete` deletes it without letting go first. A damaged line before the last one is an
+error, unless `SkipDamagedLines` is set: then its trial runs again, the line stays in the file, and `DamagedLines` counts it.
+This needs a file system with locks. `HostData` stores your own values
 with the plan. Implement `IRunJournal` to keep journals elsewhere. When writing fails during a run, the run goes on and the
 report has a warning.
 

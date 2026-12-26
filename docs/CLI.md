@@ -96,10 +96,20 @@ new terminal afterwards. The WSL scripts ignore the Windows PATH, so the Linux `
 | 1 | Error (including a report, profile or calibration file that does not exist), a `--fail-under` threshold missed, or a regression found by `compare`. |
 | 2 | Unknown command or bad usage. The error, the command's usage line and a pointer to `--help` go to stderr. |
 | 3 | Incomplete run: too many errors, or a budget cap or time limit reached. Reports are still written. |
-| 130 | Canceled with Ctrl+C. A partial report is written and marked incomplete. |
+| 130 | Canceled with Ctrl+C, SIGTERM or SIGHUP. A partial report is written and marked incomplete. |
 
 The first Ctrl+C cancels the run gracefully: trials in flight finish or stop, and the partial report is written. A
-second Ctrl+C stops the process immediately.
+second Ctrl+C stops the process immediately. SIGTERM (`kill`, `docker stop`, a CI job that is canceled) and SIGHUP (the
+terminal was closed) act like Ctrl+C, also in the TUI. Under `nohup`, SIGHUP stays ignored. `waffle runner` has
+[its own rules](RUNNER.md).
+
+A journal that cannot be written, for example on a full disk, is a warning. The exit code is that of the run.
+
+Before the first request, `run`, `resume`, `perf`, `pack run`, `replay` and `judge calibrate` test whether every file they will
+write can be written, also with `--dry-run`. If not, they exit 1 and name the option. The test leaves nothing behind and does not
+change a file that exists. When a report cannot be written after the run, the others are still written, the exit code is 1, and
+the message has the `waffle resume` command that writes the reports from the journal without sending finished trials again.
+Without a journal the JSON goes to stdout.
 
 ## run
 
@@ -114,7 +124,7 @@ These options are shared by `run`, `check` and `profile save`.
 | Option | Default | Meaning |
 |---|---|---|
 | `--profile <name>` | none | Load a saved subject profile. Options given on the command line override it. |
-| `--model <name>` | required | Model name sent to the provider or harness. |
+| `--model <name>` | required | Model name sent to the provider or harness. With `--access command` it is only a name for the reports, and defaults to the file name of the command. A harness needs it although it has a default of its own, because that can change and the report must name the model. |
 | `--access api\|harness\|command` | `api` | How the model is reached. |
 | `--provider openai\|anthropic\|gemini` | `openai` | API wire format. |
 | `--endpoint <url>` | provider default | Base URL. Loopback defaults use `127.0.0.1`. |
@@ -218,7 +228,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--label <text>` | none | Added to file names and the report. |
 | `--transcripts none\|failed\|all` | `failed` | Transcript retention. `replay` needs `all`. |
 | `--redact-endpoint` | off | Replace the host of the subject and judge endpoints with `***` everywhere in the reports, including the recorded command line. |
-| `--fail-under <id=score,...>` | none | Exit 1 when a listed dimension, sub-dimension or `overall` scores below its threshold (0 to 1). An id that was not evaluated counts as missed. Repeatable. |
+| `--fail-under <id=score,...>` | none | Exit 1 when a listed dimension, sub-dimension or `overall` scores below its threshold (0 to 1). An id that the run does not evaluate is an error before the first request, also with `--dry-run` (exit 2). Repeatable. |
 | `--suite-dir <dir>` | none | Extra suites, repeatable (holdout cases). |
 | `--dry-run` | off | Print the case count, the case target and the dimension with the fewest cases, context limit, request estimate, token estimate and cost estimate to stdout, plus a warning for any dimension whose templates cannot reach the target, then exit 0. Sends no requests to the model (for a harness subject the harness is run once with `--version` to record its version; no episode starts). |
 | `--quiet` | off | No progress or summary on stderr. |
@@ -283,9 +293,9 @@ waffle check --model <name> [subject options] [judge options]
 Sends one tiny request to the subject and prints the model, the served model, the latency, the response and the
 token usage. When tools are enabled and the subject supports simulated tools, a second request offers one tool and
 reports whether the model called it. With `--judge-model`, the judge is probed the same way, and a warning is printed
-when the judge is from the same model family as the subject. Exits 0 when every probe succeeded, 1 otherwise; a
-model or endpoint that rejects a request with tools counts as a failed probe (in a run, cases that need tools are then
-reported as not applicable). Failures go to stderr.
+when the judge is from the same model family as the subject. Exits 0 when the
+subject and the judge answered, 1 otherwise. A model or endpoint that rejects a request with tools gets a note, not a
+failure: a run reports the cases that need tools as not applicable and runs all others. Failures go to stderr.
 
 With `--access harness`, `check` runs one short real agent episode in a temporary sandbox, so it asks for
 confirmation first, like `run`; pass `--yes` when stdin is not interactive.
@@ -378,7 +388,7 @@ to the `resultsDirectory` setting (`results`).
 ## profile
 
 ```
-waffle profile save <name> [subject options]
+waffle profile save <name> --model <name> [subject options]
 waffle profile list
 waffle profile show <name>
 waffle profile delete <name>
@@ -416,6 +426,12 @@ The options of the first run are in the journal, with their paths in full, so a 
 option you give replaces the stored one. Limits, time limits, concurrency, retries, output and trace options may change. Anything that
 changes the result (model, seed, trials, sampling, suites, the run profile, the Waffle version) is refused, and the
 message names the difference.
+
+Only one process can continue a run. `waffle resume` refuses a journal that a run or another resume has open, and names that
+process. Without a journal name it lists such runs as `STILL RUNNING`. Lines of a journal that cannot be read are skipped with a warning, and
+their trials run again; everything else counts once. The damaged lines stay in the file. Only the first line, with the plan,
+must be whole. When a report file of the first run cannot be written any more, give another `--output`, `--markdown` or
+`--results-dir`: the old one is then left out with a warning.
 
 The [performance and packs steps](RUN_PROFILES.md#which-steps-run) of a run profile run after the remaining trials. A run that
 was stopped during such a step can be resumed too, and sends no case again. A complete performance result is in the journal and is

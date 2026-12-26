@@ -96,6 +96,12 @@ namespace Waffle.Cli.Tui.Services
         /// </summary>
         public string? JournalPath { get; internal set; } = null;
 
+        // Path of the JSON report as soon as it is written, on any thread. ReportPath follows on the UI thread, if that still runs.
+        internal volatile string? Written = null;
+
+        // Path of the journal as soon as it is chosen, on any thread.
+        internal volatile string? Journal = null;
+
         /// <summary>
         /// Journal this run continues, or null for a new run.
         /// </summary>

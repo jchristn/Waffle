@@ -30,7 +30,8 @@ waffle trace check run.trace.jsonl.gz                        # does every record
 ```
 
 `list` prints at most 50 records; `--limit` sets another number. `summary` and `list` can also be filtered with `--status`, `--dimension`, `--case`, `--trial` and `--below`, and `--format` gives JSON or CSV.
-An export is a trace again.
+An export is a trace again. A run, phase, case, trial or other work with children has two lines, one when it began and one when it ended.
+They are one record, so `trace check` says for example `128 records in 169 lines`, and `trace` counts 128.
 
 `waffle run`, `waffle resume`, `waffle perf` and `waffle pack run` write one with `--trace <file>`:
 
