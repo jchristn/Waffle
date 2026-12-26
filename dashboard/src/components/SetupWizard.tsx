@@ -7,10 +7,12 @@ import { Field, FormSummary, useForm, type FieldSpec } from './Form.tsx';
 import { Loading, Notice } from './States.tsx';
 import { toApiError, type ApiError } from '../api/errors.ts';
 import type { Subject, SubjectTestResponse } from '../api/types.ts';
+import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
 import { splitTenant, useTenantField } from '../hooks/useTenantField.ts';
 import { useStored } from '../hooks/useStored.ts';
+import { useUnsaved } from '../hooks/useUnsaved.ts';
 import { formatDuration } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorText } from '../utils/errorText.ts';
@@ -30,6 +32,7 @@ export function useSetupDismissed(userId: string): [boolean, (value: boolean) =>
 export default function SetupWizard({ onClose }: { onClose: () => void }) {
   const { t } = useText();
   const { api, identity } = useSession();
+  const { confirm } = useFeedback();
   const navigate = useNavigate();
   const [, setDismissed] = useSetupDismissed(identity?.user.id ?? '');
   // An access key has no password to change.
@@ -56,9 +59,26 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
   const keyForm = useForm(keySpecs);
   const endpoint = useForm(specs);
   const [stored, setStored] = useState<string | null>(null);
+  // What the form of the endpoint held when it was saved. Without it, a saved form would look like new input.
+  const [kept, setKept] = useState<Record<string, unknown> | undefined>(undefined);
 
   const entering = saved !== null || choice === NEW;
   const pick = (id: string) => { setPicked(id); setResult(null); setAttempted(false); };
+
+  // A browser may fill in the current password by itself, so only a new one counts.
+  const newPassword = Boolean(password.state.values.newPassword) || Boolean(password.state.values.repeat);
+  const newEndpoint = entering && (endpoint.dirty || keyForm.dirty);
+  useUnsaved(newPassword || newEndpoint);
+  const discard = () => confirm({ title: t('resource.discardTitle'), message: t('resource.discardBody'), action: t('resource.discard'), danger: true });
+  const leave = async () => { if ((!newPassword && !newEndpoint) || (await discard())) close(); };
+  // Skipping a step gives up its input, so a later step never closes the wizard over it.
+  const skip = async () => {
+    if (step === 'password' ? newPassword : step === 'endpoint' && newEndpoint) {
+      if (!(await discard())) return;
+      if (step === 'password') password.state.reset(); else { endpoint.reset(kept); keyForm.reset(); }
+    }
+    if (at < steps.length - 1) move(at + 1); else close();
+  };
 
   const close = () => { setDismissed(true); onClose(); };
   const move = (to: number) => { setAttempted(false); setError(null); setAt(to); };
@@ -72,7 +92,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
     if (step === 'password') {
       setAttempted(true);
       const body = password.submit();
-      if (body) void work(async () => { await api.changePassword(body); setChanged(true); move(at + 1); });
+      if (body) void work(async () => { await api.changePassword(body); password.state.reset(); setChanged(true); move(at + 1); });
     } else if (step === 'endpoint' && !entering) {
       move(at + 1);
     } else if (step === 'endpoint') {
@@ -89,6 +109,8 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
         keyForm.reset();
         const request = subjectRequest({ ...rest, ...(secretId ? { secretId } : {}) });
         setSaved(saved ? await api.update('subjects', saved.id, request) : await api.create('subjects', request, tenantId));
+        setKept(values);
+        endpoint.reset(values);
         setResult(null);
         move(at + 1);
       });
@@ -109,11 +131,11 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
     <Modal
       title={t('wizard.title')}
       subtitle={t('wizard.about')}
-      onClose={close}
+      onClose={() => void leave()}
       footer={(
         <>
           {at > 0 && <button type="button" className="btn" onClick={() => move(at - 1)}>{t('wizard.back')}</button>}
-          {(at < steps.length - 1 || subject) && <button type="button" className="btn" data-testid="wizard-skip" disabled={busy} onClick={() => (at < steps.length - 1 ? move(at + 1) : close())}>{step === 'password' ? t('wizard.skipPassword') : t('wizard.skip')}</button>}
+          {(at < steps.length - 1 || subject) && <button type="button" className="btn" data-testid="wizard-skip" disabled={busy} onClick={() => void skip()}>{step === 'password' ? t('wizard.skipPassword') : t('wizard.skip')}</button>}
           <button type="button" className="btn btn-primary" disabled={busy || (step === 'test' && !subject) || (step !== 'password' && existing.loading && !existing.data)} onClick={next}>{busy ? t('common.loading') : action}</button>
         </>
       )}
