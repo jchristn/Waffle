@@ -253,7 +253,7 @@ namespace Test.Shared.Hosting
             r.Variants = 1;
             System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
             await RunFixture.RunAsync(r, token).ConfigureAwait(false);
-            CoreAssert.True(calls == 2 && sw.ElapsedMilliseconds >= 290, "calls " + calls + " in " + sw.ElapsedMilliseconds + " ms");
+            CoreAssert.True(calls == 2 && sw.ElapsedMilliseconds >= 300, "calls " + calls + " in " + sw.ElapsedMilliseconds + " ms");
         }
     }
 }

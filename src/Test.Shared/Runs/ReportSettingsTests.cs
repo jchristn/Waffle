@@ -98,7 +98,8 @@ namespace Test.Shared.Runs
 
         private static ComparisonReport Compare(EvaluationReport a, EvaluationReport b)
         {
-            return ReportComparer.Compare(a, b, new ComparisonOptions { AllowPartial = true });
+            // The fixture has two cases in a dimension. With these limits that is enough, so only the settings are left to warn about.
+            return ReportComparer.Compare(a, b, new ComparisonOptions { AllowPartial = true, MinMatchedCases = 1, Alpha = 1 });
         }
 
         private static async Task NoDifferenceAsync(CancellationToken token)

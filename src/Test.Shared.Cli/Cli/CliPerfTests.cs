@@ -58,7 +58,8 @@ namespace Test.Shared.Cli
                 CliHarness.ExpectExit(r, 0);
                 foreach (string text in new string[] { "latency/1000", "First output", "Context window", "suggested: request 60 s", "needs 20 samples" })
                     CliHarness.Assert(r.Stdout.Contains(text, StringComparison.OrdinalIgnoreCase), "Missing '" + text + "' in: " + r.Stdout);
-                CliHarness.Assert(r.Stderr.Trim() == "[1/3] latency/1000", "One line for the workload expected: " + r.Stderr);
+                string[] progress = r.Stderr.Trim().Split('\n').Select(l => l.Trim()).ToArray();
+                CliHarness.Assert(progress.Length == 4 && progress[0] == "[0/3] latency/1000" && progress[1].StartsWith("[1/3] latency/1000 warm-up: ", StringComparison.Ordinal) && progress[3].StartsWith("[3/3] latency/1000: ", StringComparison.Ordinal) && progress[3].EndsWith(" s", StringComparison.Ordinal), "A line before the first request and one for each iteration expected: " + r.Stderr);
                 CliHarness.Assert(server.Requests.Count(q => q.Path == "/v1/chat/completions") == 3, "One warm-up and two measured requests.");
             }
         }

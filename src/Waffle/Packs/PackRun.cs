@@ -381,7 +381,7 @@ namespace Waffle.Packs
                     {
                         try
                         {
-                            if (wait > TimeSpan.Zero) await Task.Delay(wait < TimeSpan.FromMinutes(2) ? wait : TimeSpan.FromMinutes(2), both.Token).ConfigureAwait(false);
+                            await FullWait.RunAsync(wait < TimeSpan.FromMinutes(2) ? wait : TimeSpan.FromMinutes(2), TimeProvider.System, both.Token).ConfigureAwait(false);
                         }
                         catch (OperationCanceledException) when (!run.IsCancellationRequested)
                         {

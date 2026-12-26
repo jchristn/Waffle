@@ -33,6 +33,7 @@ namespace Test.Shared.Runner
             {
                 new TestCaseDescriptor(_Suite, "Launchd", "The launchd file starts the program with its exact arguments", LaunchdAsync),
                 new TestCaseDescriptor(_Suite, "LaunchdLint", "plutil accepts the launchd file", LaunchdLintAsync, null, Missing("/usr/bin/plutil")),
+                new TestCaseDescriptor(_Suite, "SystemdQuoted", "A program with quotes in its path starts through the shell and keeps its process id", QuotedAsync, null, Missing("/bin/sh")),
                 new TestCaseDescriptor(_Suite, "Systemd", "The systemd unit quotes paths, percent and dollar signs", SystemdAsync),
                 new TestCaseDescriptor(_Suite, "SystemdVerify", "systemd-analyze accepts the unit", SystemdVerifyAsync, null, Missing("/usr/bin/systemd-analyze")),
                 new TestCaseDescriptor(_Suite, "Windows", "The scheduled task has valid XML and Windows quoting", WindowsAsync),
@@ -99,6 +100,29 @@ namespace Test.Shared.Runner
             return Task.CompletedTask;
         }
 
+        private static async Task QuotedAsync(CancellationToken ct)
+        {
+            // What systemd starts once it has read the quotes, the doubled dollar signs and the doubled percent signs.
+            string folder = Path.Combine(RunnerFixture.TempFolder(), "a 'b' \"c\" $HOME 5%\\d");
+            Directory.CreateDirectory(folder);
+            string program = Path.Combine(folder, "waffle");
+            await File.WriteAllTextAsync(program, "#!/bin/sh\necho \"$#|$1|$2|$$|$PPID\"\nexit 7\n", ct).ConfigureAwait(false);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            RunnerServiceOptions o = Options("/home/sam");
+            o.Executable = program;
+            o.Arguments = new List<string> { "a $b", "" };
+            string line = RunnerServiceFile.Render(RunnerServiceKindEnum.Systemd, o).Split('\n').Single(l => l.StartsWith("ExecStart=", StringComparison.Ordinal));
+            List<string> words = System.Text.RegularExpressions.Regex.Matches(line.Substring(10), "\"((?:[^\"\\\\]|\\\\.)*)\"|(\\S+)")
+                .Select(m => m.Groups[2].Success ? m.Groups[2].Value : System.Text.RegularExpressions.Regex.Replace(m.Groups[1].Value, "\\\\(.)", "$1").Replace("$$", "$", StringComparison.Ordinal).Replace("%%", "%", StringComparison.Ordinal)).ToList();
+            CoreAssert.Equal("/bin/sh", words[0], "program");
+            ProcessRunResult r = await new RunnerServiceCommand().RunAsync(words[0], words.Skip(1).ToList(), ct).ConfigureAwait(false);
+            Directory.Delete(Path.GetDirectoryName(folder)!, true);
+            string[] said = r.StandardOutput.Trim().Split('|');
+            CoreAssert.True(r.ExitCode == 7 && said.Length == 5 && said[0] == "2" && said[1] == "a $b" && said[2] == "", "exit " + r.ExitCode + ": " + r.StandardOutput + r.StandardError);
+            // Without exec the shell would stay between the service and the runner.
+            CoreAssert.Equal(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), said[4], "the parent of the program");
+        }
+
         private static async Task CheckAsync(string program, RunnerServiceKindEnum kind, string name, List<string> arguments, CancellationToken ct)
         {
             string folder = RunnerFixture.TempFolder();
@@ -137,6 +161,10 @@ namespace Test.Shared.Runner
             odd.RunnerFolder = "/a b/5%/";
             CoreAssert.True(RunnerServiceFile.Render(RunnerServiceKindEnum.Systemd, odd).Contains("\nConditionPathExists=/a b/5%%/credential.json\n", StringComparison.Ordinal), "the condition takes a path without quotes");
             CoreAssert.True(command.StartsWith("ExecStart=\"/opt/$x 5%%/waffle\" ", StringComparison.Ordinal), "systemd replaces no variables in the path of the program: " + command);
+            odd.Executable = "/opt/it's \"$x\" 5%\\/waffle";
+            odd.Arguments = new List<string> { "run" };
+            command = RunnerServiceFile.Render(RunnerServiceKindEnum.Systemd, odd).Split('\n').Single(l => l.StartsWith("ExecStart", StringComparison.Ordinal));
+            CoreAssert.Equal("ExecStart=/bin/sh -c \"exec \\\"$$0\\\" \\\"$$@\\\"\" \"/opt/it's \\\"$$x\\\" 5%%\\\\/waffle\" \"run\"", command, "systemd refuses quotes and backslashes in the path of the program");
             foreach (string l in new string[] { "ConditionPathExists=/home/sam/cfg/credential.json", "Restart=always", "RestartSec=10", "KillMode=mixed", "TimeoutStopSec=45", "UMask=0077", "WantedBy=default.target" }) CoreAssert.True(lines.Contains(l), l);
             CoreAssert.Equal("/home/sam/.config/systemd/user/waffle-runner.service", RunnerServiceFile.PathFor(RunnerServiceKindEnum.Systemd, Options("/home/sam")), "file");
             return Task.CompletedTask;

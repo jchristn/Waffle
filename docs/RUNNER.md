@@ -221,5 +221,6 @@ Known key values are replaced with `***` in messages, results and logs.
 - On Windows, the task runs in a console window, because running without one needs administrator rights.
 - `PATH` and `DOTNET_ROOT` are copied into the service file on macOS and Linux, so that harnesses are found. Nothing else
   of your environment is copied. Install the service again after you change `PATH`.
+- systemd refuses a program with a quote or a backslash in its path. The unit then starts it through `/bin/sh` with `exec`.
 - `--dry-run` shows the file without installing it.
 - `uninstall-service` keeps the enrollment, the policy and unsent results.

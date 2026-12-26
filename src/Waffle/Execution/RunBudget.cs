@@ -191,6 +191,8 @@ namespace Waffle.Execution
         /// <exception cref="OperationCanceledException">Canceled while waiting.</exception>
         public async Task<BudgetReservation?> ReserveAsync(long input, long? maxOutput, bool episode, CancellationToken token)
         {
+            input = Guard.AtLeastZero(input);
+            maxOutput = Guard.AtLeastZero(maxOutput);
             HashSet<BudgetReservation> held = BudgetFlow.Held();
             BudgetAsk ask = new BudgetAsk(input, maxOutput, episode, BudgetFlow.Current);
             BudgetReservation? ret = await _Queue.EnterAsync(ask, held.Contains, token).ConfigureAwait(false);

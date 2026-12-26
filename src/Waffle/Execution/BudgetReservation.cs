@@ -11,6 +11,7 @@ namespace Waffle.Execution
     public sealed class BudgetReservation : IDisposable, IBudgetRoom
     {
         private readonly RunBudget _Budget;
+        private int _WaitingInside = 0;
         private int _Done = 0;
 
         /// <summary>
@@ -25,7 +26,11 @@ namespace Waffle.Execution
         // The reservation of the request that this one was made inside, or null.
         internal BudgetReservation? Outer { get; }
 
-        int IBudgetRoom.WaitingInside { get; set; } = 0;
+        int IBudgetRoom.WaitingInside
+        {
+            get { return _WaitingInside; }
+            set { _WaitingInside = Guard.AtLeastZero(value); }
+        }
 
         internal BudgetReservation(RunBudget budget, long tokens, decimal cost, BudgetReservation? outer = null)
         {

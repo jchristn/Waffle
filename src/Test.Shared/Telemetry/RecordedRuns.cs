@@ -137,7 +137,7 @@ namespace Test.Shared.Telemetry
                 request.SecretValues.Add(ListedValue);
                 request.Pricing = new PricingSettings { InputPerMillionTokens = 1, OutputPerMillionTokens = 2 };
                 request.Performance = new PerformanceRequest { Probes = new List<string> { PerformanceProbes.Latency, PerformanceProbes.Concurrency }, MinimumRateWindowMs = 0 };
-                request.Packs = new PackStepRequest { Packs = new List<TaskPack> { Pack() }, Subject = agent, AllowCommands = PackBuilder.HasShell };
+                request.Packs = new PackStepRequest { Packs = new List<TaskPack> { Pack() }, Subject = agent, AllowCommands = true };
                 request.Telemetry = options;
                 request.TelemetrySink = sink;
                 change?.Invoke(request);
@@ -292,7 +292,7 @@ namespace Test.Shared.Telemetry
         }
 
         /// <summary>
-        /// A pack with a judged task and, where there is a shell, one with a command.
+        /// A pack with a judged task and one with a command.
         /// </summary>
         /// <returns>Pack.</returns>
         public static TaskPack Pack()
@@ -307,7 +307,11 @@ namespace Test.Shared.Telemetry
         public static PackBuilder PackFiles()
         {
             PackBuilder b = new PackBuilder().Add("rubric.md", "The answer says done.");
-            if (PackBuilder.HasShell) b.Task("change", "{'type':'command','commands':[" + PackBuilder.Sh("echo out; echo " + ListedValue + " >&2; sleep 0.3; grep -q new value.txt") + "]}");
+            // The command lasts long enough to be measured. ping is the only way to wait in cmd without a console.
+            string command = PackBuilder.HasShell
+                ? PackBuilder.Sh("echo out; echo " + ListedValue + " >&2; sleep 0.3; grep -q new value.txt")
+                : "{'executable':'cmd','arguments':['/d','/c','echo out&>&2 echo " + ListedValue + "&ping -n 2 127.0.0.1 >nul&findstr new value.txt>nul']}";
+            b.Task("change", "{'type':'command','commands':[" + command + "]}");
             b.Task("explain", "{'type':'rubric','rubric':'rubric.md'}", ",'system':'Be brief.'");
             return b;
         }

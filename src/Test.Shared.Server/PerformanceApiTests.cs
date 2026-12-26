@@ -366,7 +366,8 @@ namespace Test.Shared.Server
         private static async Task ProgressAsync(ServerHost host, CancellationToken ct)
         {
             using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
-            model.ProbeDelayMs = 200;
+            // Progress is published at most every 500 ms, so the measurement has to last for several of these times.
+            model.ProbeDelayMs = 400;
             using EventClient client = await EventClient.SignInAsync(host, host.Admin, ct).ConfigureAwait(false);
             Run run = await StartAsync(host, await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false), Profile(), null, ct).ConfigureAwait(false);
             while (!(await client.NextAsync("run.stateChanged", ct).ConfigureAwait(false)).GetRawText().Contains("\"state\":\"completed\"", StringComparison.Ordinal)) ct.ThrowIfCancellationRequested();

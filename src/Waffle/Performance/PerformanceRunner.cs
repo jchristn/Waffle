@@ -368,7 +368,7 @@ namespace Waffle.Performance
                 if (!again) return true;
                 if (Stopped()) return false;
                 TimeSpan delay = RetryDelay(state, sample, failure!);
-                if (delay > TimeSpan.Zero) await Task.Delay(delay, _Clock, _Linked.Token).ConfigureAwait(false);
+                await FullWait.RunAsync(delay, _Clock, _Linked.Token).ConfigureAwait(false);
             }
         }
 

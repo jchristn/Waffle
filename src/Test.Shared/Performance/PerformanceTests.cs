@@ -376,6 +376,7 @@ namespace Test.Shared.Performance
             });
             PerformanceRequest ask = Ask(subject, 0, 1, PerformanceProbes.Latency);
             ask.Limiter = limiter;
+            ask.TimeProvider = new EarlyClock();
             Task<PerformanceResult> run = RunAsync(ask, token);
             bool free = false;
             while (!run.IsCompleted)
@@ -384,7 +385,7 @@ namespace Test.Shared.Performance
                 await Task.Delay(5, token).ConfigureAwait(false);
             }
             PerformanceResult r = await run.ConfigureAwait(false);
-            CoreAssert.True(r.Samples[1].StartOffsetMs - r.Samples[0].EndOffsetMs >= 395, "waited " + (r.Samples[1].StartOffsetMs - r.Samples[0].EndOffsetMs));
+            CoreAssert.True(r.Samples[1].StartOffsetMs - r.Samples[0].EndOffsetMs >= 399, "waited " + (r.Samples[1].StartOffsetMs - r.Samples[0].EndOffsetMs));
             CoreAssert.True(r.Samples[1].WaitMs < 395, "the retry delay was counted as limiter wait");
             CoreAssert.True(free && heldDuringSend == 1 && limiter.Leases.Count == 2, "the lease was held during the retry delay");
         }

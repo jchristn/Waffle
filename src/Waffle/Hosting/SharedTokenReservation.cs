@@ -12,9 +12,14 @@ namespace Waffle.Hosting
         private readonly SharedTokenBudget _Budget;
         private readonly TokenBudgetRequest _Request;
         private int _Done = 0;
+        private int _WaitingInside = 0;
 
         /// <inheritdoc />
-        public int WaitingInside { get; set; } = 0;
+        public int WaitingInside
+        {
+            get { return _WaitingInside; }
+            set { _WaitingInside = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// What was set aside.

@@ -697,7 +697,7 @@ namespace Test.Shared.Server
 
         private static async Task RevokedMachineAsync(ServerHost host, CancellationToken ct)
         {
-            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "leaving", new ScriptedRunnerExecutor(), ct).ConfigureAwait(false);
+            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "leaving", null, ct).ConfigureAwait(false);
             (await host.Admin.PostAsync("/api/v1/runners/" + machine.Id + "/revoke", null, ct).ConfigureAwait(false)).Expect(200);
             CoreAssert.Equal(RunnerErrorCodes.CredentialRevoked, await machine.EndedAsync().ConfigureAwait(false), "the runner ends instead of trying forever");
         }

@@ -277,6 +277,7 @@ namespace Test.Shared.Server
                 "dotnet build src/Waffle.sln", "--project src/Test.Automated -f net8.0", "--project src/Test.Automated -f net10.0", "dotnet publish src/Test.Aot", "scripts/test-consumer.sh", "scripts/test-packages.sh", "scripts/test-docker-scripts.sh",
                 "scripts/validate-packs.sh --docker", "npm run check", "npm run contract:check", "npm run build", "npm run test:e2e", "scripts/test-postman.sh", "file: src/Waffle.Server/Dockerfile", "context: dashboard", "actionlint"
             }) CoreAssert.True(text.Contains(command, StringComparison.Ordinal), "CI does not run: " + command);
+            CoreAssert.True(text.Contains("      - name: Run console tests (net10.0)\n        if: ${{ !cancelled() && steps.build.outcome == 'success' }}\n", StringComparison.Ordinal) && text.Contains("        id: build\n", StringComparison.Ordinal), "net10.0 must run after a failure on net8.0");
             CoreAssert.True(!text.Contains("continue-on-error", StringComparison.Ordinal), "a step may not hide its failure");
             string check = Read("dashboard/package.json");
             foreach (string part in new string[] { "npm run typecheck", "npm run lint", "npm run i18n:check", "npm test" }) CoreAssert.True(One(check, "\"check\": \"(.+)\"", "check").Contains(part, StringComparison.Ordinal), "npm run check lacks " + part);
@@ -292,7 +293,12 @@ namespace Test.Shared.Server
         {
             string tests = Path.Combine(Root(), "dashboard", "tests");
             List<string> listed = All(Read("dashboard/playwright.config.ts"), "'([a-z0-9-]+\\.spec\\.ts)'");
-            Same(Directory.GetFiles(tests, "*.spec.ts", SearchOption.AllDirectories).Select(f => Path.GetFileName(f)), listed, "browser tests");
+            string real = Path.Combine(tests, "real") + Path.DirectorySeparatorChar;
+            List<string> specs = Directory.GetFiles(tests, "*.spec.ts", SearchOption.AllDirectories).ToList();
+            Same(specs.Where(f => !f.StartsWith(real, StringComparison.Ordinal)).Select(f => Path.GetFileName(f)), listed, "browser tests");
+            CoreAssert.True(specs.Any(f => f.StartsWith(real, StringComparison.Ordinal)) && Read("dashboard/playwright.real.config.ts").Contains("testDir: 'tests/real'", StringComparison.Ordinal), "browser tests with the real server");
+            string workflow = Read(".github/workflows/tests.yaml");
+            foreach (string script in new string[] { "npm run check", "npm run test:e2e", "npm run test:real" }) CoreAssert.True(workflow.Contains("run: " + script + "\n", StringComparison.Ordinal), "CI runs " + script);
             CoreAssert.True(Read("dashboard/vitest.config.ts").Contains("include: ['tests/unit/**/*.test.{ts,tsx}']", StringComparison.Ordinal), "pattern of the unit tests");
             string units = Path.Combine(tests, "unit") + Path.DirectorySeparatorChar;
             Same(new List<string>(), Directory.GetFiles(tests, "*.test.*", SearchOption.AllDirectories).Where(f => !f.StartsWith(units, StringComparison.Ordinal)), "unit tests outside tests/unit");

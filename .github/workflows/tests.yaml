@@ -36,13 +36,16 @@ jobs:
 
       # Warnings are errors in every project, so a build with a warning fails.
       - name: Build
+        id: build
         run: dotnet build src/Waffle.sln --no-restore
 
       # A run without tests fails by itself. The server suites for PostgreSQL are skipped here and run in the job "postgres".
       - name: Run console tests (net8.0)
         run: dotnet run --project src/Test.Automated -f net8.0 -- --results results-net8.0.json
 
+      # Also after a failure above, so that one run shows the failures of both frameworks. The job fails all the same.
       - name: Run console tests (net10.0)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run --project src/Test.Automated -f net10.0 -- --results results-net10.0.json
 
       # Test.Xunit3 is built above but not run: it repeats the same descriptors.
@@ -240,6 +243,13 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: End-to-end tests
         run: npm run test:e2e
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build what the tests with the real server start
+        run: dotnet build ../src/Test.Automated -f net10.0 && dotnet build ../src/Waffle.Server && dotnet build ../src/Waffle.Cli -f net10.0
+      - name: End-to-end tests with the real server and a runner
+        run: npm run test:real
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
