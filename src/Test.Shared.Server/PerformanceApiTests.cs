@@ -177,7 +177,7 @@ namespace Test.Shared.Server
             CoreAssert.True(reason.Code == ReportMessageCodes.WorkloadAboveConcurrency && reason.Parameters["needed"] == "8" && reason.Parameters["limit"] == "4", "code of the reason: " + reason.Code);
             foreach (long limit in new long[] { without.EstimatedRequests - 1, without.EstimatedRequests * 10 })
             {
-                RunPlanResponse tight = await Plan(new { subjectId = subject, selection, settings = new { maxRequests = limit } }).ConfigureAwait(false);
+                RunPlanResponse tight = await Plan(new { subjectId = subject, selection, settings = new { limits = new { maxRequests = limit } } }).ConfigureAwait(false);
                 CoreAssert.True(tight.Messages.Any(m => m.Code == ReportMessageCodes.BudgetTight && tight.Warnings.Contains(m.Text)) == limit < without.EstimatedRequests, "limit of " + limit + ": " + String.Join(";", tight.Warnings));
             }
         }

@@ -7,11 +7,13 @@ namespace Test.Shared.Cli
     using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
+    using Test.Shared.Runs;
     using Touchstone.Core;
     using Waffle.Catalog;
     using Waffle.Cli;
     using Waffle.Cli.Console;
     using Waffle.Reporting;
+    using Waffle.Subjects;
 
     /// <summary>
     /// Cli.Output: what goes to stdout, stderr and files.
@@ -57,6 +59,20 @@ namespace Test.Shared.Cli
                     CliHarness.ExpectExit(r, 1);
                     CliHarness.Assert(r.Stdout.Contains("\u2502 Dimension") && r.Stdout.Contains("regression"), "Expected the table with a regression row: " + r.Stdout);
                     CliHarness.Assert(r.Stdout.TrimEnd().EndsWith("RESULT: REGRESSION", StringComparison.Ordinal), "Expected a final RESULT line.");
+                }, null),
+                Case("CompareTooFew", "compare says when there are too few cases to tell, and the exit code stays 0", async ct =>
+                {
+                    string dir = CliHarness.TempDir();
+                    string a = Path.Combine(dir, "a.json");
+                    string b = Path.Combine(dir, "b.json");
+                    await JsonReportWriter.WriteFileAsync(ReportSamples.Make("base", Enumerable.Repeat(1.0, 5).ToList()), a, ct).ConfigureAwait(false);
+                    await JsonReportWriter.WriteFileAsync(ReportSamples.Make("cand", Enumerable.Repeat(0.0, 5).ToList()), b, ct).ConfigureAwait(false);
+                    foreach (string format in new[] { "table", "md", "json" })
+                    {
+                        CliRunResult r = await CliHarness.RunAsync(new[] { "compare", "--baseline", a, "--candidate", b, "--format", format }, null, ct).ConfigureAwait(false);
+                        CliHarness.ExpectExit(r, 0);
+                        CliHarness.Assert(r.Stdout.Contains(format == "json" ? "\"tooFewCases\": true" : "too few cases to tell", StringComparison.Ordinal) && r.Stdout.Contains("At least 6 matched cases are needed", StringComparison.Ordinal), format + ": " + r.Stdout);
+                    }
                 }, null),
                 Case("SummaryTableAscii", "The summary table falls back to ASCII when the output cannot show box drawing", ct =>
                 {
@@ -142,6 +158,15 @@ namespace Test.Shared.Cli
                     CliRunResult r = await CliHarness.RunAsync(new[] { "check", "--model", "probe-model" }, env => env.SubjectFactoryOverride = CliHarness.Echo(null, null), ct).ConfigureAwait(false);
                     CliHarness.ExpectExit(r, 0);
                     CliHarness.Assert(r.Stdout.Contains("probe-model") && r.Stdout.Contains("Latency") && r.Stdout.Contains("ready"), "Expected the probe result: " + r.Stdout);
+                }, null),
+                Case("CheckEmpty", "check fails with an explanation when the reply is empty", async ct =>
+                {
+                    using (RecordingSubject silent = new RecordingSubject((q, t) => Task.FromResult(new SubjectResponse { Content = " " })))
+                    {
+                        CliRunResult r = await CliHarness.RunAsync(new[] { "check", "--model", "m" }, env => env.SubjectFactoryOverride = spec => new SubjectBuildResult { Subject = silent }, ct).ConfigureAwait(false);
+                        CliHarness.ExpectExit(r, 1);
+                        CliHarness.Assert(r.Stderr.Contains("FAILED", StringComparison.Ordinal) && r.Stderr.Contains("reply was empty", StringComparison.Ordinal), "Expected the explanation: " + r.Stderr);
+                    }
                 }, null),
                 Case("JsonOnlyOnStdout", "A run writes the JSON report to stdout and nothing else", async ct =>
                 {
