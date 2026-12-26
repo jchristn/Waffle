@@ -160,7 +160,7 @@ namespace Test.Shared.Server
             string sources = File.ReadAllText(Path.Combine(observability, "grafana", "provisioning", "datasources", "waffle.yaml"));
             HashSet<string> uids = Regex.Matches(sources, @"^\s+uid: (\w+)", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToHashSet();
             CoreAssert.Equal("loki,prometheus,tempo", String.Join(",", uids.Order(StringComparer.Ordinal)), "data sources");
-            CoreAssert.True(File.ReadAllText(Path.Combine(observability, "prometheus.yaml")).Contains("job_name: waffle-server\n", StringComparison.Ordinal), "the job of the queries");
+            CoreAssert.True(File.ReadAllText(Path.Combine(observability, "prometheus.yaml")).Replace("\r\n", "\n", StringComparison.Ordinal).Contains("job_name: waffle-server\n", StringComparison.Ordinal), "the job of the queries");
             List<JsonElement> dashboards = Dashboards();
             CoreAssert.Equal(dashboards.Count, dashboards.Select(d => Text(d, "uid")).Distinct().Count(), "unique uids");
             CoreAssert.Equal(dashboards.Count, dashboards.Select(d => Text(d, "title")).Distinct().Count(), "unique titles");
