@@ -83,7 +83,7 @@ export function Live({ run }: { run: Run }) {
         <section className="panel">
           <h2>{t('live.phases')}</h2>
           {phases.error && !phases.data ? <ErrorState error={phases.error} onRetry={phases.reload} /> : !phases.data ? <Loading /> : phases.data.objects.length === 0 ? <Empty title={active ? t('live.noPhases') : t('run.noneOfKind', { title: t('live.phases') })} /> : (
-            <ul className="run-list">{phases.data.objects.map((x) => <li key={x.id}><span><strong>{label('phase', x.name)}</strong> <span className="muted small">{formatOf(x.completedCount, x.itemCount)}{x.limitReached && <>, {t('live.limit', { limit: x.limitReached })}</>}</span></span><span className="num small">{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
+            <ul className="run-list">{phases.data.objects.map((x) => <li key={x.id}><span><strong>{label('phase', x.name)}</strong> <span className="muted small">{x.itemCount > 0 && formatOf(x.completedCount, x.itemCount)}{x.limitReached && <>{x.itemCount > 0 && ', '}{t('live.limit', { limit: x.limitReached })}</>}</span></span><span className="num small">{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
           )}
         </section>
         <section className="panel">
