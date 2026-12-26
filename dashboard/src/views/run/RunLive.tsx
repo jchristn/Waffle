@@ -46,7 +46,8 @@ export function Live({ run }: { run: Run }) {
   });
   const events = useMemo(() => mergeEvents(stored.data?.objects ?? [], live), [stored.data, live]);
   const active = isActive(run);
-  const p: Omit<RunProgress, 'message'> = progress ?? { phase: active ? 'running' : 'done', totalTrials: run.trialCount, completedTrials: run.completedTrials, activeTrials: 0, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: run.durationMs ?? (run.startedUtc ? Date.now() - Date.parse(run.startedUtc) : 0) };
+  // The last report of a runner can be older than the end of its run, and then the record is right.
+  const p: Omit<RunProgress, 'message'> = (active ? progress : null) ?? { phase: active ? 'running' : 'done', totalTrials: run.trialCount, completedTrials: run.completedTrials, activeTrials: 0, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: run.durationMs ?? (run.startedUtc ? Date.now() - Date.parse(run.startedUtc) : 0) };
   // The cases are done when the performance step begins, so the bar then counts its requests.
   const measuring = active && p.phase === 'performance' && (p.totalMeasurements ?? 0) > 0;
   const total = measuring ? p.totalMeasurements ?? 0 : p.totalTrials;
