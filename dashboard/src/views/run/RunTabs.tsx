@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Badge from '../../components/Badge.tsx';
-import FieldValue, { selectionText } from '../../components/FieldValue.tsx';
+import FieldValue from '../../components/FieldValue.tsx';
 import { choiceFilter, columnsFor, numberFilter, percentFilter, searchFilter, textFilter, withCell, yesNoFilter } from '../../components/columns.tsx';
 import { JsonViewer, DiffViewer } from '../../components/CodeViewer.tsx';
 import { CopyableId } from '../../components/CopyButton.tsx';
@@ -32,6 +32,7 @@ import PackResults, { PackTile } from './PackResults.tsx';
 import { ReplayNote, TotalTiles } from '../../components/RunNotes.tsx';
 import TableScroll from '../../components/TableScroll.tsx';
 import { isReplay, onlyMeasured, runTotals } from '../../utils/runNumbers.ts';
+import { useRanParts } from './WhatRan.tsx';
 import PerformanceOverview, { PerformanceNotices } from './PerformanceOverview.tsx';
 import RequestInspector from './RequestInspector.tsx';
 import RunTable from './RunTable.tsx';
@@ -428,12 +429,13 @@ function TokenKinds({ run }: Props) {
 export function Configuration({ run }: Props) {
   const { t, label } = useText();
   const { api } = useSession();
+  const ran = useRanParts();
   const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.runList(run.id, 'settings', q, s), 5000), [api, run.id]));
   return (
     <>
       <section className="panel"><dl className="facts">
         <div><dt>{label('field', 'configurationHash')}</dt><dd>{run.configurationHash ? <span className="row"><CopyableId value={run.configurationHash} short /><Link to={`/runs?configurationHash=${encodeURIComponent(run.configurationHash)}`}>{t('run.sameConfiguration')}</Link></span> : '-'}</dd></div>
-        <div><dt>{label('field', 'selection')}</dt><dd>{run.selection.map(selectionText).join(', ') || '-'}</dd></div>
+        <div><dt>{t('run.whatRan')}</dt><dd>{ran(run).join(', ') || '-'}</dd></div>
         <div><dt>{label('field', 'profileId')}</dt><dd>{run.profileId ? <Link to={`/profiles/${run.profileId}`}>{run.profileId}</Link> : t('run.noProfile')}</dd></div>
         <div><dt>{label('field', 'seed')}</dt><dd className="num ltr">{run.seed ?? '-'}</dd></div>
         <div><dt>{label('field', 'telemetryLevel')}</dt><dd>{label('choice', run.telemetryLevel) || '-'}</dd></div>

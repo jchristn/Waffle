@@ -39,13 +39,14 @@ export function stepsChoice(steps: readonly string[] | null | undefined): string
 }
 
 /** Every setting of an earlier run as a start for a new one. What cannot be chosen any more is left out and named. */
-export function startFrom(request: RunRequest, run: Pick<Run, 'name' | 'subjectName' | 'executorName' | 'judgeModel'>, known: Known, name: string): RunStart {
+export function startFrom(request: RunRequest, run: Pick<Run, 'name' | 'subjectName' | 'executorName' | 'judgeModel' | 'recordNames'>, known: Known, name: string): RunStart {
   const missing: Missing[] = [];
-  const keep = <R extends { id: string }>(field: Missing['field'], id: string | null | undefined, list: readonly R[], usable: (row: R) => boolean, nameOf: (row: R | undefined) => string | null | undefined): string => {
+  const keep = <R extends { id: string; name?: string }>(field: Missing['field'], id: string | null | undefined, list: readonly R[], usable: (row: R) => boolean, nameOf: (row: R | undefined) => string | null | undefined): string => {
     if (!id) return '';
     const row = list.find((x) => x.id === id);
     if (row && usable(row)) return id;
-    missing.push({ field, name: nameOf(row) || id, reason: row ? 'unusable' : 'deleted' });
+    // The name that the run remembers is the one it had then. An older run remembers only some of them.
+    missing.push({ field, name: row?.name ?? run.recordNames[id] ?? nameOf(row) ?? id, reason: row ? 'unusable' : 'deleted' });
     return '';
   };
   const subjectId = keep('subjectId', request.subjectId, known.subjects, (s) => s.active, (s) => s?.name ?? run.subjectName);

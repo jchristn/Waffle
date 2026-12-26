@@ -6,6 +6,7 @@ import { formatNumber, formatPercent, formatSetting, percentLabel } from '../i18
 import i18next from '../i18n/index.ts';
 import { labelFor, useText } from '../i18n/useText.ts';
 import { readPath, writePath } from './Form.tsx';
+import UnlistedOption from './UnlistedOption.tsx';
 import Icon from './Icon.tsx';
 
 export type SettingValues = Record<string, unknown>;
@@ -118,6 +119,7 @@ function SettingInput({ info, value, resolved, readOnly, onChange, onProblem, cl
         {rules.type === 'select' ? (
           <select id={id} name={info.name} value={text} disabled={readOnly} aria-describedby={`${id}-h`} onChange={(e) => edit(e.target.value)}>
             <option value="">{t('setting.inherit', { value: inheritedText })}</option>
+            <UnlistedOption value={text} listed={rules.options ?? []} />
             {rules.options?.map((o) => <option key={o} value={o}>{choice(o)}</option>)}
           </select>
         ) : (

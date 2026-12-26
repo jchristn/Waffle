@@ -7,6 +7,7 @@ import { fromWire, toWire, validateField, type FieldRules, type FieldValue } fro
 import { percentLabel } from '../i18n/formatters.ts';
 import { looksPadded } from '../utils/headers.ts';
 import HeaderSecrets from './HeaderSecrets.tsx';
+import UnlistedOption from './UnlistedOption.tsx';
 import { useText } from '../i18n/useText.ts';
 
 export interface Option {
@@ -192,6 +193,7 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
     control = (
       <select id={id} name={spec.name} aria-invalid={common['aria-invalid']} aria-describedby={describedBy} aria-required={required || undefined} value={text} disabled={spec.readOnly} onBlur={common.onBlur} onChange={(e) => form.set(spec.name, e.target.value)}>
         {(!required || text === '') && <option value="">{form.values.tenantId === '' && spec.choices?.some((c) => c.tenantId) ? t('form.tenantFirst') : t('form.choose')}</option>}
+        <UnlistedOption value={text} listed={choices?.map((o) => o.value) ?? []} text={t(choices?.length ? 'form.notListed' : 'form.choose')} />
         {choices?.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
       </select>
     );

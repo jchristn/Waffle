@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import type { Query } from '../../api/query.ts';
+import UnlistedOption from '../../components/UnlistedOption.tsx';
 import { useText } from '../../i18n/useText.ts';
 
 const RANGES = [7, 30, 90, 365] as const;
@@ -18,12 +19,12 @@ export function useAnalyticsFilter(defaultDays: number): { query: Query; days: n
   };
 }
 
-export function AnalyticsFilters({ filter, selects }: { filter: ReturnType<typeof useAnalyticsFilter>; selects: readonly { name: string; label: string; choices: readonly { value: string; label: string }[]; any?: string }[] }) {
+export function AnalyticsFilters({ filter, selects }: { filter: ReturnType<typeof useAnalyticsFilter>; selects: readonly { name: string; label: string; choices: readonly { value: string; label: string }[]; any?: string; value?: string }[] }) {
   const { t } = useText();
   return (
     <div className="row filter-row">
       <div className="segmented" role="group" aria-label={t('analytics.range')}>{RANGES.map((d) => <button key={d} type="button" aria-pressed={filter.days === d} onClick={() => filter.set('days', String(d))}>{t('analytics.days', { count: d })}</button>)}</div>
-      {selects.map((s) => <label key={s.name} className="filter"><span>{s.label}</span><select value={filter.value(s.name)} onChange={(e) => filter.set(s.name, e.target.value)}><option value="">{s.any ?? t('table.any')}</option>{s.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>)}
+      {selects.map((s) => <label key={s.name} className="filter"><span>{s.label}</span><select value={s.value ?? filter.value(s.name)} onChange={(e) => filter.set(s.name, e.target.value)}><option value="">{s.any ?? t('table.any')}</option><UnlistedOption value={s.value ?? filter.value(s.name)} listed={s.choices.map((c) => c.value)} text={t('form.notListed')} />{s.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>)}
     </div>
   );
 }

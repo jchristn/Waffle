@@ -7,6 +7,7 @@ import PageHeader from '../components/PageHeader.tsx';
 import ResolvedTable from '../components/ResolvedTable.tsx';
 import SettingsEditor, { settingsAt, type SettingValues } from '../components/SettingsEditor.tsx';
 import Badge from '../components/Badge.tsx';
+import ForeignTenant from '../components/ForeignTenant.tsx';
 import { Empty, ErrorState, Loading, Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
 import TableScroll from '../components/TableScroll.tsx';
@@ -21,7 +22,7 @@ import { formatCompact, formatCurrency, formatNumber } from '../i18n/formatters.
 import { useText } from '../i18n/useText.ts';
 import { sentenceText } from '../utils/messages.ts';
 import { EARLIER_PROFILE, RUN_STEPS, startFrom, type Missing, type RunStart } from '../utils/newRun.ts';
-import { errorText, fieldErrorText, reasonText } from '../utils/errorText.ts';
+import { errorText, reasonText } from '../utils/errorText.ts';
 
 export const PRESETS: readonly string[] = ['full', 'quick', 'agent', 'integrity'];
 const COMMON = ['trials', 'minCases', 'concurrency', 'seed', 'maxErrorRate', 'attemptTimeoutSeconds', 'limits.maxCostUsd', 'limits.maxRequests'];
@@ -44,8 +45,10 @@ function Duplicate({ from }: { from: string }) {
   const { t } = useText();
   const { api } = useSession();
   const { data, error, reload } = useRemote(useCallback(async (s: AbortSignal) => {
-    const all = async <K extends 'subjects' | 'judges' | 'profiles' | 'suites' | 'packs' | 'runners'>(kind: K) => (await api.list(kind, ALL, s)).objects;
-    const [request, run, subjects, judges, profiles, suites, packs, runners, tasks] = await Promise.all([api.runRequest(from, s), api.get('runs', from, s), all('subjects'), all('judges'), all('profiles'), all('suites'), all('packs'), all('runners'), api.runList(from, 'tasks', { maxResults: 1000 }, s)]);
+    const run = await api.get('runs', from, s);
+    // The records of the run's own tenant, whichever one is chosen.
+    const all = async <K extends 'subjects' | 'judges' | 'profiles' | 'suites' | 'packs' | 'runners'>(kind: K) => (await api.list(kind, { ...ALL, tenantId: run.tenantId }, s)).objects;
+    const [request, subjects, judges, profiles, suites, packs, runners, tasks] = await Promise.all([api.runRequest(from, s), all('subjects'), all('judges'), all('profiles'), all('suites'), all('packs'), all('runners'), api.runList(from, 'tasks', { maxResults: 1000 }, s)]);
     const packNames = Object.fromEntries(tasks.objects.flatMap((x) => (x.packId ? [[x.packId, x.packName]] : [])));
     return { run, start: startFrom(request, run, { subjects, judges, profiles, suites, packs, runners, packNames }, t('resource.copyOf', { name: run.name })) };
     // A new language must not throw away what was typed.
@@ -61,14 +64,17 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
   const { t, label } = useText();
   const { api } = useSession();
   const navigate = useNavigate();
-  const tenantField = useTenantField();
-  const subjects = useChoices('subjects').filter((s) => s.active);
-  const judges = useChoices('judges').filter((j) => j.active);
-  const profiles = useChoices('profiles');
+  // A copy stays in the tenant of its run, so nobody is asked for one.
+  const home = from?.tenantId;
+  const asking = useTenantField();
+  const tenantField = home ? null : asking;
+  const subjects = useChoices('subjects', true, home).filter((s) => s.active);
+  const judges = useChoices('judges', true, home).filter((j) => j.active);
+  const profiles = useChoices('profiles', true, home);
   const dimensions = useChoices('dimensions');
-  const allSuites = useChoices('suites').filter((s) => !s.builtIn);
-  const allPacks = useChoices('packs');
-  const runners = useChoices('runners').filter((r) => r.state !== 'revoked');
+  const allSuites = useChoices('suites', true, home).filter((s) => !s.builtIn);
+  const allPacks = useChoices('packs', true, home);
+  const runners = useChoices('runners', true, home).filter((r) => r.state !== 'revoked');
   const [selection, setSelection] = useState(given.selection);
   const [suiteIds, setSuiteIds] = useState(given.suiteIds);
   const [packIds, setPackIds] = useState(given.packIds);
@@ -105,8 +111,8 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
   // Text with a problem never gets into the settings, so a field that is off screen cannot hold up the plan.
   const blocked = Object.keys(problems).filter((name) => available.some((s) => s.name === name)).length;
 
-  // Records of one tenant only. An earlier run, or a link that names a subject or a profile, also says which.
-  const linked = from?.tenantId ?? subjects.find((s) => s.id === given.values.subjectId)?.tenantId ?? profiles.find((p) => p.id === given.values.profileId)?.tenantId;
+  // Records of one tenant only. A link that names a subject or a profile also says which.
+  const linked = subjects.find((s) => s.id === given.values.subjectId)?.tenantId ?? profiles.find((p) => p.id === given.values.profileId)?.tenantId;
   const { set, reset, dirty } = form;
   const preset = useRef(false);
   useEffect(() => {
@@ -135,7 +141,7 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
     const request: RunRequest = { ...rest, steps: steps ? [...steps] : null, selection: !onlyPacks && selection.length > 0 ? [...selection] : null, suiteIds: onlyPacks ? [] : suiteIds.filter((x) => mine(allSuites, x)), packIds: chosenPacks, settings: Object.keys(settings).length > 0 ? settings : undefined };
     if (values.profileId === EARLIER_PROFILE) { request.profileId = null; request.profile = given.profile; }
     setBusy(true);
-    try { setPlan({ request, tenantId, result: await api.planRun(request) }); setKey(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`); } catch (e) { setFailure(toApiError(e)); form.setServerError(toApiError(e)); } finally { setBusy(false); }
+    try { setPlan({ request, tenantId: tenantId ?? home ?? null, result: await api.planRun(request) }); setKey(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`); } catch (e) { setFailure(toApiError(e)); form.setServerError(toApiError(e)); } finally { setBusy(false); }
   };
   const start = async () => {
     if (!plan) return;
@@ -151,12 +157,11 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
   return (
     <>
       <PageHeader page="newRun" />
-      {from && <Notice>{t('newRun.fromRun')} <Link to={`/runs/${from.id}`}><bdi>{from.name}</bdi></Link></Notice>}
+      {from && <Notice>{t('newRun.fromRun')} <Link to={`/runs/${from.id}`}><bdi>{from.name}</bdi></Link> <ForeignTenant tenantId={from.tenantId} /></Notice>}
       {given.missing.length > 0 && <Notice tone="warning"><strong>{t('newRun.missing')}</strong><ul className="plain">{given.missing.map((m) => <li key={m.field + m.name}>{t(`newRun.missing.${m.reason}`, { what: m.field === 'suites' || m.field === 'packs' ? t(`nav.${m.field}`) : label('field', m.field), name: m.name })}</li>)}</ul></Notice>}
       {subjects.length === 0 && <Notice>{t('newRun.noSubjects')} <Link to="/subjects">{t('nav.subjects')}</Link></Notice>}
       <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); void review(); }}>
         <FormSummary form={form} attempted={attempted} />
-        {failure?.fields.filter((f) => !specs.some((s) => s.name === f.field)).map((f) => <Notice key={f.field + f.message} tone="danger"><code className="ltr">{f.field}</code> {fieldErrorText(f)}</Notice>)}
         <section className="panel"><h2>{t('newRun.what')}</h2><div className="form-grid">{specs.slice(0, asked).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
         {!onlyMeasures && !onlyPacks && <section className="panel stack-sm">
           <h2>{t('newRun.selection')}</h2>
