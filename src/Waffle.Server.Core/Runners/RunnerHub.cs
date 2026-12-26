@@ -388,6 +388,22 @@ namespace Waffle.Server.Core.Runners
             return ret;
         }
 
+        private static RunProgress Progress(RunExecution execution, RunnerActiveRun active)
+        {
+            // Before the evaluator has planned, and in a run of task packs alone, the runner has no counters. The known ones stay.
+            bool counted = active.TotalTrials > 0;
+            Run known = new Run { TrialCount = execution.Run.TrialCount };
+            (execution.Latest ?? RunProgress.From(execution.Run)).CopyTo(known);
+            RunProgress ret = counted ? new RunProgress
+            {
+                TotalTrials = active.TotalTrials, CompletedTrials = active.CompletedTrials, ActiveTrials = active.ActiveTrials, Errors = active.Errors, InputTokens = active.InputTokens, OutputTokens = active.OutputTokens,
+                Requests = active.Requests, Retries = active.Retries, JudgeRequests = active.JudgeRequests, ChecksTotal = active.ChecksTotal, ChecksPassed = active.ChecksPassed, EstimatedCostUsd = active.EstimatedCostUsd
+            } : RunProgress.From(known);
+            ret.Phase = counted || execution.Run.TrialCount < 1 ? "running" : "planning";
+            ret.ElapsedMs = Math.Max(0, (DateTime.UtcNow - (execution.Run.StartedUtc ?? DateTime.UtcNow)).TotalMilliseconds);
+            return ret;
+        }
+
         private async Task BeatAsync(RunnerSession session, RunnerHeartbeat heartbeat, CancellationToken token)
         {
             foreach (RunnerActiveRun active in heartbeat.ActiveRuns.Where(a => !a.Finished))
@@ -399,7 +415,7 @@ namespace Waffle.Server.Core.Runners
                 else if (what.Action == RunnerInstructionEnum.Pause && !pausing)
                     await session.Connection.SendAsync(new RunnerRunPause { RunId = active.RunId, LeaseEpoch = active.LeaseEpoch }, token).ConfigureAwait(false);
                 RunExecution? execution = (await LeaseAsync(session, active.RunId, active.LeaseEpoch, token).ConfigureAwait(false))?.Execution;
-                execution?.Progress(new RunProgress { Phase = "evaluate", TotalTrials = active.TotalTrials, CompletedTrials = active.CompletedTrials, Errors = active.Errors, InputTokens = active.InputTokens, OutputTokens = active.OutputTokens, ElapsedMs = Math.Max(0, (DateTime.UtcNow - (execution.Run.StartedUtc ?? DateTime.UtcNow)).TotalMilliseconds) });
+                if (execution != null) execution.Progress(Progress(execution, active));
             }
             int now = heartbeat.ActiveRuns.Count(a => !a.Finished);
             bool changed = now != session.Runner.ActiveRuns;

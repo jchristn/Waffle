@@ -24,6 +24,11 @@ namespace Waffle.Server.Core.Runs
             set { _Task = Require.NotNull(value, nameof(Task)); }
         }
 
+        internal RunExecution? Execution
+        {
+            get { lock (_Lock) return _Execution; }
+        }
+
         internal ActiveRun(string tenantId, CancellationToken stopping)
         {
             TenantId = Require.NotBlank(tenantId, nameof(tenantId));

@@ -113,6 +113,8 @@ namespace Test.Shared.Server
                     finished = (await PackTrialsAsync(host, run, ct).ConfigureAwait(false)).Count(t => t.Status == "graded");
                 }
                 CoreAssert.True(finished >= 2, "tasks are done");
+                Run counted = await ExecutorApiTests.ReadAsync(host, run.Id, ct).ConfigureAwait(false);
+                CoreAssert.True(counted.CompletedTrials <= (await ListAsync<Trial>(host, run, "trials", ct).ConfigureAwait(false)).Count(t => t.Dimension == "output"), "tasks of packs are not counted as trials of the cases: " + counted.CompletedTrials);
                 CoreAssert.True(lines("end") < 8, "the trouble comes in the middle");
                 int cut = 0;
                 if (trouble == "link")

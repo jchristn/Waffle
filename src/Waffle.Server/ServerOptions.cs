@@ -20,6 +20,7 @@ namespace Waffle.Server
             services => new RunnerRunExecutor(services.Database, services.RunnerHub, services.Subjects, services.Catalog)
         };
         private RunnerLinkSettings _RunnerLink = new RunnerLinkSettings();
+        private TimeProvider _Clock = TimeProvider.System;
         private double _AuthenticationSeconds = 10;
         private double _HeartbeatSeconds = 15;
         private double _RecheckSeconds = 30;
@@ -41,6 +42,15 @@ namespace Waffle.Server
         {
             get { return _RunnerLink; }
             set { _RunnerLink = Require.NotNull(value, nameof(RunnerLink)); }
+        }
+
+        /// <summary>
+        /// Clock for the days of the log files and for the waits between clean-ups and counts. Default the clock of the system.
+        /// </summary>
+        public TimeProvider Clock
+        {
+            get { return _Clock; }
+            set { _Clock = Require.NotNull(value, nameof(Clock)); }
         }
 
         /// <summary>

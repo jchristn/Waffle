@@ -158,7 +158,11 @@ The dashboard shows text from models only as text. Characters that hide text or 
 
 The audit log records sign-ins and enrollments of runners (also failed and limited ones, without the token), denied requests, changes to users, credentials, secrets,
 subjects and other records, the start and deletion of runs, changes to settings, and access to content. Each event has
-the user, the address, the time and the request id. It is also in the server log. Events are deleted after
+the user, the address, the time and the request id. A line about it is also in the server log, with the id and the email
+address of the user, the tenant, the address, the record and the request id. When a sign-in fails for an account that does
+not exist, the log leaves out what was typed, because it may be a password in the wrong field. The audit log keeps it.
+Reasons and other details are only in the audit log. Characters that could start a new line or imitate another field are
+replaced in every line. Refused requests that are no audit event are in the server log only at the level `debug`. Events are deleted after
 `retention.auditDays`. Somebody with access to the database can change them, so send the log to another system if you
 need proof.
 

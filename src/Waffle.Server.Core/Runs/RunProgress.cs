@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Runs
 {
     using System;
+    using Waffle.Server.Core.Models;
 
     /// <summary>
     /// Progress of a run, sent to the event clients.
@@ -16,6 +17,9 @@ namespace Waffle.Server.Core.Runs
         private long _OutputTokens = 0;
         private long _Requests = 0;
         private long _Retries = 0;
+        private long _JudgeRequests = 0;
+        private long _ChecksTotal = 0;
+        private long _ChecksPassed = 0;
         private decimal? _EstimatedCostUsd = null;
         private double _ElapsedMs = 0;
         private long _Measurements = 0;
@@ -103,6 +107,33 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
+        /// Requests to judges. Minimum 0. Default 0.
+        /// </summary>
+        public long JudgeRequests
+        {
+            get { return _JudgeRequests; }
+            set { _JudgeRequests = Math.Max(value, 0); }
+        }
+
+        /// <summary>
+        /// Checks of the finished trials. Minimum 0. Default 0.
+        /// </summary>
+        public long ChecksTotal
+        {
+            get { return _ChecksTotal; }
+            set { _ChecksTotal = Math.Max(value, 0); }
+        }
+
+        /// <summary>
+        /// Checks of the finished trials that passed. Minimum 0. Default 0.
+        /// </summary>
+        public long ChecksPassed
+        {
+            get { return _ChecksPassed; }
+            set { _ChecksPassed = Math.Max(value, 0); }
+        }
+
+        /// <summary>
         /// Cost in US dollars, or null when it is not known. Minimum 0. Default null.
         /// </summary>
         public decimal? EstimatedCostUsd
@@ -142,5 +173,39 @@ namespace Waffle.Server.Core.Runs
         /// What is happening, or null.
         /// </summary>
         public string? Message { get; set; }
+
+        /// <summary>
+        /// Counters as a run has them stored.
+        /// </summary>
+        /// <param name="run">Run.</param>
+        /// <returns>Progress.</returns>
+        public static RunProgress From(Run run)
+        {
+            Require.NotNull(run, nameof(run));
+            return new RunProgress
+            {
+                TotalTrials = run.TrialCount, CompletedTrials = run.CompletedTrials, Errors = run.ErrorCount, InputTokens = run.InputTokens, OutputTokens = run.OutputTokens,
+                Requests = run.Requests, Retries = run.Retries, JudgeRequests = run.JudgeRequests, ChecksTotal = run.ChecksTotal, ChecksPassed = run.ChecksPassed, EstimatedCostUsd = run.EstimatedCostUsd
+            };
+        }
+
+        /// <summary>
+        /// Replace the counters of a run by these. Its planned trials stay as they are.
+        /// </summary>
+        /// <param name="run">Run.</param>
+        public void CopyTo(Run run)
+        {
+            Require.NotNull(run, nameof(run));
+            run.CompletedTrials = CompletedTrials;
+            run.ErrorCount = Errors;
+            run.InputTokens = InputTokens;
+            run.OutputTokens = OutputTokens;
+            run.Requests = Requests;
+            run.Retries = Retries;
+            run.JudgeRequests = JudgeRequests;
+            run.ChecksTotal = ChecksTotal;
+            run.ChecksPassed = ChecksPassed;
+            run.EstimatedCostUsd = EstimatedCostUsd;
+        }
     }
 }

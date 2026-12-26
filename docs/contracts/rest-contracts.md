@@ -165,6 +165,7 @@ Every other message is an event:
 | `phase` | string | `planning`, `running`, `judging`, `scoring`, `performance` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped. |
 | `totalTrials`, `completedTrials`, `activeTrials`, `errors` | integer | Trials. A resumed run counts those that finished before. |
 | `inputTokens`, `outputTokens`, `requests`, `retries` | integer | Usage so far, also from before a pause. `retries` rises at once, the others when a trial ends. |
+| `judgeRequests`, `checksTotal`, `checksPassed` | integer | Requests to judges, and checks of the trials that ended. |
 | `estimatedCostUsd` | number or null | Cost so far. |
 | `measurements`, `totalMeasurements` | integer | Requests of the performance step that are done, and all it plans. 0 before that step. A runner does not report them while it works. |
 | `elapsedMs` | number | Time since the run first started, including pauses. |
@@ -797,7 +798,7 @@ One evaluation, started here or imported.
 | `dimensionCount` | integer | no | Dimensions. |
 | `caseCount` | integer | no | Cases. |
 | `trialCount` | integer | no | Trials planned or stored. |
-| `completedTrials` | integer | no | Trials finished. |
+| `completedTrials` | integer | no | Trials finished. This and the other counters are live while the run is in progress, also after it was continued. For a run on a runner they are as old as its last heartbeat. |
 | `errorCount` | integer | no | Trials that ended in an error. |
 | `notApplicableCount` | integer | no | Cases that did not apply. |
 | `checksTotal` | integer | no | Checks. |

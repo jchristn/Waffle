@@ -7,12 +7,19 @@ namespace Test.Shared.Server.Support
     using System.Threading.Tasks;
 
     /// <summary>
-    /// A clock that a test moves. Its timers run when the test says so.
+    /// A clock that a test moves. Its timers run when the test says so. Thread safe.
     /// </summary>
     public sealed class ManualClock : TimeProvider
     {
         private readonly List<Entry> _Timers = new List<Entry>();
+        private readonly object _Lock = new object();
         private DateTimeOffset _Now;
+
+        /// <inheritdoc />
+        public override long TimestampFrequency
+        {
+            get { return TimeSpan.TicksPerSecond; }
+        }
 
         /// <summary>
         /// Instantiate.
@@ -26,7 +33,13 @@ namespace Test.Shared.Server.Support
         /// <inheritdoc />
         public override DateTimeOffset GetUtcNow()
         {
-            return _Now;
+            lock (_Lock) return _Now;
+        }
+
+        /// <inheritdoc />
+        public override long GetTimestamp()
+        {
+            return GetUtcNow().UtcTicks;
         }
 
         /// <inheritdoc />
@@ -35,7 +48,7 @@ namespace Test.Shared.Server.Support
             ArgumentNullException.ThrowIfNull(callback);
             Entry ret = new Entry(this, () => callback(state));
             ret.Change(dueTime, period);
-            _Timers.Add(ret);
+            lock (_Lock) _Timers.Add(ret);
             return ret;
         }
 
@@ -46,15 +59,19 @@ namespace Test.Shared.Server.Support
         public void Advance(TimeSpan span)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(span, TimeSpan.Zero);
-            DateTimeOffset end = _Now + span;
+            DateTimeOffset end = GetUtcNow() + span;
             while (true)
             {
-                Entry? next = _Timers.Where(t => t.Due != null && t.Due <= end).OrderBy(t => t.Due).FirstOrDefault();
-                if (next == null) break;
-                _Now = next.Due!.Value;
+                Entry? next;
+                lock (_Lock)
+                {
+                    next = _Timers.Where(t => t.Due != null && t.Due <= end).OrderBy(t => t.Due).FirstOrDefault();
+                    _Now = next?.Due ?? end;
+                    if (next == null) return;
+                    next.Due = null;
+                }
                 next.Run();
             }
-            _Now = end;
         }
 
         private sealed class Entry : ITimer
@@ -62,7 +79,7 @@ namespace Test.Shared.Server.Support
             private readonly ManualClock _Clock;
             private readonly Action _Work;
 
-            internal DateTimeOffset? Due { get; private set; } = null;
+            internal DateTimeOffset? Due { get; set; } = null;
 
             internal Entry(ManualClock clock, Action work)
             {
@@ -72,13 +89,13 @@ namespace Test.Shared.Server.Support
 
             public bool Change(TimeSpan dueTime, TimeSpan period)
             {
-                Due = dueTime == Timeout.InfiniteTimeSpan ? null : _Clock._Now + dueTime;
+                lock (_Clock._Lock) Due = dueTime == Timeout.InfiniteTimeSpan ? null : _Clock._Now + dueTime;
                 return true;
             }
 
             public void Dispose()
             {
-                Due = null;
+                lock (_Clock._Lock) Due = null;
             }
 
             public ValueTask DisposeAsync()
@@ -89,7 +106,6 @@ namespace Test.Shared.Server.Support
 
             internal void Run()
             {
-                Due = null;
                 _Work();
             }
         }

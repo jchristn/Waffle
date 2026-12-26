@@ -172,7 +172,9 @@ namespace Waffle
             warnings.Take(generation.Warnings);
             RunState state = new RunState(cases, notApplicable, c => config.For(c.TemplateId).Trials);
             JournalRecorder recorder = new JournalRecorder(journal, request.SecretValues, w => { lock (warnings) MessageLog.Add(warnings, w); });
-            long judgeRequestsBefore = config.Judges.Sum(j => j.Requests);
+            // Judge requests from before an interruption, on top of what the judge objects counted.
+            long judgeRequestsBefore = history == null ? 0 : Math.Max(0, history.JudgeRequests - config.Judges.Sum(j => j.Requests));
+            state.JudgeRequests = () => config.Judges.Sum(j => j.Requests) + judgeRequestsBefore;
             if (journal != null) await BeginJournalAsync(recorder, history, request, config, subject, loaded, cases, state, seed, started, runId, token).ConfigureAwait(false);
 
             using (RunThrottle throttle = new RunThrottle(config, request, runId))
@@ -251,8 +253,7 @@ namespace Waffle
             await recorder.EndedAsync(incomplete?.Text, incomplete != null && EndedByErrors(state, token)).ConfigureAwait(false);
             EvaluationReport report = await recorded.PhaseAsync(TelemetryPhaseEnum.Score,
                 () => Task.FromResult(BuildReport(request, config, subject, loaded, cases, state, seed, started, runId, gateway, warnings)), r => r.Dimensions.Count).ConfigureAwait(false);
-            // Judge requests from before an interruption, on top of what the judge objects counted.
-            if (history != null) report.Usage.JudgeRequests += Math.Max(0, history.JudgeRequests - judgeRequestsBefore);
+            report.Usage.JudgeRequests += judgeRequestsBefore;
             if (history != null && history.RepeatedTrials > 0)
             {
                 report.RepeatedTrials = history.RepeatedTrials;

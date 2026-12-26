@@ -27,7 +27,7 @@ export function fieldsOf(kind: RecordKind): readonly RecordField[] {
 const RATIOS: ReadonlySet<string> = new Set(['score', 'low', 'high', 'overallScore', 'overallLow', 'overallHigh', 'trapScore', 'controlScore', 'trialAgreement', 'paraphraseSpread', 'agreement', 'tolerance']);
 const STATUSES: ReadonlySet<string> = new Set(['status', 'state', 'severity', 'outcome']);
 /** Wire values with translated names: field name to catalog group. */
-const GROUPS: Readonly<Record<string, string>> = { dimension: 'dimension', role: 'role', step: 'step', source: 'source', access: 'access', subjectAccess: 'access', kind: 'kind', purpose: 'purpose', tokensSource: 'tokensSource', operation: 'operation', sensitivity: 'sensitivity', executor: 'executor', telemetryLevel: 'choice', streamingMode: 'choice', auth: 'auth', provider: 'provider', retryDecision: 'retryDecision', errorClass: 'errorClass', stopReason: 'stopReason', refusedBy: 'refusedBy', origin: 'origin' };
+const GROUPS: Readonly<Record<string, string>> = { dimension: 'dimension', role: 'role', step: 'step', source: 'source', access: 'access', subjectAccess: 'access', kind: 'kind', purpose: 'purpose', tokensSource: 'tokensSource', operation: 'operation', sensitivity: 'sensitivity', executor: 'executor', telemetryLevel: 'choice', streamingMode: 'choice', auth: 'auth', provider: 'provider', retryDecision: 'retryDecision', errorClass: 'errorClass', stopReason: 'stopReason', refusedBy: 'refusedBy', origin: 'origin', keyState: 'keyState' };
 const LONG_TEXT: ReadonlySet<string> = new Set(['error', 'errorMessage', 'evidence', 'expected', 'observed', 'argumentsPreview', 'resultPreview', 'commandLine', 'requestBody', 'responseBody']);
 
 /** Text for a number, by what its name says it measures. */

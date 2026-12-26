@@ -30,6 +30,8 @@ namespace Waffle.Server
     public sealed class ServerServices : IAsyncDisposable
     {
         private readonly DailyLogFile? _LogFile = null;
+        private readonly LiveDelay _Delays;
+        private readonly List<ModelRequestLimiter> _Limiters;
         private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
         private readonly GuardedTransport _Transport;
         private Task _Sweeping = Task.CompletedTask;
@@ -144,7 +146,8 @@ namespace Waffle.Server
             ServerSettings current = settings.Current;
             Protector = new SecretProtector(current.Security.MasterKey, current.Security.PreviousMasterKey);
             Logging = LogFactory.Create(current.Logging);
-            if (current.Logging.Filename != null) _LogFile = new DailyLogFile(Logging, current.Logging.Filename, current.Logging.RetentionDays);
+            if (current.Logging.Filename != null) _LogFile = new DailyLogFile(Logging, current.Logging.Filename, current.Logging.RetentionDays, options.Clock);
+            _Delays = new LiveDelay(options.Clock);
             Database = StartChecks.Create(current.Database);
             Content = new ContentStore(current.Content.Directory);
             Events = new EventHub();
@@ -162,7 +165,6 @@ namespace Waffle.Server
             Profiles = new ProfileService(Database, changes);
             Contents = new ContentService(Database, Content, Audit);
             Reports = new ReportStore(Database, Content, Contents);
-            Results = new ResultService(Database, Reports, Audit);
             Analysis = new AnalysisService(Database, Reports, changes);
             Runners = new RunnerService(Database, changes, RunnerHub, Audit, new LoginLimiter(current.Security));
             Jobs = new JobService(Database, Events, Metrics, Logging);
@@ -173,10 +175,12 @@ namespace Waffle.Server
             List<IRunExecutor> executors = options.Executors.Select(create => create(this)).ToList();
             Router = new ExecutorRouter(current.Runs, executors);
             Scheduler = new RunScheduler(Database, Content, Reports, Catalog, Router, RunnerHub.Leases, current.Runs, Events, Metrics, Logging);
+            Results = new ResultService(Database, Reports, Audit, Scheduler);
             Runs = new RunService(Database, Subjects, Catalog, Profiles, Reports, Router, Scheduler, RunnerHub.Leases, current, Audit, Events);
             RunnerHub.Changed = Scheduler.Wake;
-            Load = new LoadSampler(Database, current.Metrics, Metrics, Logging);
-            AddGauges(current, executors.OfType<ServerRunExecutor>().FirstOrDefault()?.Limiter);
+            Load = new LoadSampler(Database, current.Metrics, Metrics, Logging, _Delays);
+            _Limiters = executors.OfType<ServerRunExecutor>().Select(e => e.Limiter).ToList();
+            AddGauges(current, _Limiters.FirstOrDefault());
         }
 
         /// <summary>
@@ -233,11 +237,14 @@ namespace Waffle.Server
         }
 
         /// <summary>
-        /// Pass changed settings to parts that keep their own copy.
+        /// Pass changed settings to parts that keep their own copy or are waiting.
         /// </summary>
         public void ApplySettings()
         {
             Logging.Settings.MinimumSeverity = LogFactory.Level(Settings.Current.Logging.Level);
+            foreach (ModelRequestLimiter limiter in _Limiters) limiter.ApplySettings();
+            _Delays.Changed();
+            Scheduler.Wake();
         }
 
         /// <summary>
@@ -307,7 +314,7 @@ namespace Waffle.Server
             {
                 try
                 {
-                    await Task.Delay(TimeSpan.FromMinutes(Settings.Current.Retention.SweepMinutes), _Stop.Token).ConfigureAwait(false);
+                    await _Delays.WaitAsync(() => TimeSpan.FromMinutes(Settings.Current.Retention.SweepMinutes), _Stop.Token).ConfigureAwait(false);
                     await Jobs.EnqueueAsync(new Job { Kind = "retention", PurposeKey = "retention" }, _Stop.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (_Stop.IsCancellationRequested)

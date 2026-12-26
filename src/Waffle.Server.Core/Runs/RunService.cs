@@ -80,11 +80,13 @@ namespace Waffle.Server.Core.Runs
         /// <param name="filter">Filter.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page.</returns>
-        public Task<EnumerationResult<Run>> ListAsync(Caller caller, RunFilter filter, CancellationToken token = default)
+        public async Task<EnumerationResult<Run>> ListAsync(Caller caller, RunFilter filter, CancellationToken token = default)
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(filter, nameof(filter));
-            return _Database.Runs.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
+            EnumerationResult<Run> ret = await _Database.Runs.EnumerateAsync(caller.Scope, filter, false, token).ConfigureAwait(false);
+            foreach (Run run in ret.Objects) _Scheduler.CountLive(run);
+            return ret;
         }
 
         /// <summary>Read a run.</summary>
@@ -96,7 +98,7 @@ namespace Waffle.Server.Core.Runs
         {
             Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
-            return await _Database.Runs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("run", id);
+            return _Scheduler.CountLive(await _Database.Runs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("run", id));
         }
 
         /// <summary>Plan a run. Nothing is sent to the model.</summary>

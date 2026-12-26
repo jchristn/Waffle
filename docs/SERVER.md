@@ -260,11 +260,19 @@ To replace the key:
 1. Set `security.previousMasterKey` to the old key and `security.masterKey` to the new one, and restart. Both can come
    from the environment, as `WAFFLE_SECURITY_PREVIOUS_MASTER_KEY` and `WAFFLE_SECURITY_MASTER_KEY`. Secrets that were
    encrypted with the old key can still be read, and new ones use the new key.
-2. Store every secret again, on the Secrets page or with `PUT /api/v1/secrets/{id}` and its `value`. The server does not
-   encrypt existing secrets again by itself, and it does not list which are still to do. Database backups from before
-   still need the old key.
-3. Remove `security.previousMasterKey` and restart. A subject whose secret was missed now fails its test. Store that
-   secret again.
+2. Store every secret again that is not marked as current, on the Secrets page or with `PUT /api/v1/secrets/{id}` and its
+   `value`. The server does not encrypt existing secrets again by itself. The column "Master key" of the page, and
+   `keyState` in the API, tell which key a secret still needs. Each tenant has its own secrets, and a system administrator
+   sees those of all tenants. Database backups from before still need the old key.
+3. When no secret says `previous`, remove `security.previousMasterKey` and restart. A secret that was missed says `missing`,
+   and a subject that uses it fails its test. Store that secret again.
+
+| `keyState` | Meaning |
+|---|---|
+| `current` | Encrypted with the key in `security.masterKey`. |
+| `previous` | Encrypted with the key in `security.previousMasterKey`. |
+| `development` | Encrypted with the development key, although the server has its own key now. |
+| `missing` | Encrypted with a key that this server does not have. It cannot be read. |
 
 When you move from the development key to your own, leave out the previous key: the server can always read secrets that
 were stored with the development key. Store them again all the same, because everybody knows that key.
@@ -274,7 +282,7 @@ were stored with the development key. Store them again all the same, because eve
 | Address | Answer |
 |---|---|
 | `/health` | 200 while the process works. It does not ask the database. Use it to decide whether to restart. |
-| `/ready` | 200 when the server can work, 503 when the database is away or the server is stopping. Use it to decide whether to send requests. |
+| `/ready` | 200 when the server can work, 503 when the database is away, the SQLite file was deleted or moved, or the server is stopping. Use it to decide whether to send requests. |
 | `/metrics` | Numbers for Prometheus. |
 
 None of them needs a sign-in. `GET /api/v1/server/info` tells a signed-in user the version, the database type, active
@@ -282,8 +290,12 @@ runs and the size of the content. [OBSERVABILITY.md](OBSERVABILITY.md) explains 
 logs to a collector.
 
 The log goes to the console. `logging.filename` writes it to a file with one file for each day, and `logging.syslogHost`
-sends it to a syslog server. Times in it are UTC. An answer with an error has a `requestId`, which is also in the log
-line about it.
+sends it to a syslog server. Times in it are UTC, and so is the day in the name of a file, such as `waffle.log.20261225`.
+
+An answer with an error has a `requestId`. Errors of the server itself are in the log with that id at the levels `error` and
+`warn`. Requests that were refused, for example for a missing sign-in or a wrong field, are in the log only when
+`logging.level` is `debug`. Their lines have the method, the path without its query, the status, the code, the names of
+wrong fields, the user and the address, but no values that were sent.
 
 ## Limits
 

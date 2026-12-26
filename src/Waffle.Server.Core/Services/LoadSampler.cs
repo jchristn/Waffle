@@ -18,6 +18,7 @@ namespace Waffle.Server.Core.Services
         private readonly IDatabase _Database;
         private readonly MetricsSettings _Settings;
         private readonly LoggingModule _Logging;
+        private readonly LiveDelay _Delays;
         private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
         private volatile DatabaseLoad? _Load = null;
         private Task _Loop = Task.CompletedTask;
@@ -37,12 +38,14 @@ namespace Waffle.Server.Core.Services
         /// <param name="settings">Settings, read before every wait.</param>
         /// <param name="metrics">Metrics that get the values.</param>
         /// <param name="logging">Log.</param>
-        public LoadSampler(IDatabase database, MetricsSettings settings, ServerMetrics metrics, LoggingModule logging)
+        /// <param name="delays">Tells about changed settings, or null when they do not change.</param>
+        public LoadSampler(IDatabase database, MetricsSettings settings, ServerMetrics metrics, LoggingModule logging, LiveDelay? delays = null)
         {
             _Database = Require.NotNull(database, nameof(database));
             _Settings = Require.NotNull(settings, nameof(settings));
             _Logging = Require.NotNull(logging, nameof(logging));
             Require.NotNull(metrics, nameof(metrics));
+            _Delays = delays ?? new LiveDelay();
             metrics.Gauges("waffle.runs.current", "Runs that have not ended, by state.", "state", () => _Load?.Runs ?? _Nothing);
             metrics.Gauges("waffle.jobs.current", "Jobs that wait or run, by state.", "state", () => _Load?.Jobs ?? _Nothing);
             metrics.Gauges("waffle.runners.current", "Runners by state.", "state", () => _Load?.Runners ?? _Nothing);
@@ -93,7 +96,7 @@ namespace Waffle.Server.Core.Services
                 while (true)
                 {
                     await SampleAsync(_Stop.Token).ConfigureAwait(false);
-                    await Task.Delay(TimeSpan.FromSeconds(_Settings.SampleSeconds), _Stop.Token).ConfigureAwait(false);
+                    await _Delays.WaitAsync(() => TimeSpan.FromSeconds(_Settings.SampleSeconds), _Stop.Token).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (_Stop.IsCancellationRequested)

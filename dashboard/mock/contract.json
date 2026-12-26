@@ -15,6 +15,12 @@
    "online",
    "revoked"
   ],
+  "SecretKeyState": [
+   "current",
+   "previous",
+   "development",
+   "missing"
+  ],
   "RunState": [
    "queued",
    "waitingForRunner",
@@ -357,7 +363,7 @@
      "name": "name",
      "type": "string",
      "nullable": false,
-     "text": "Display name, unique on the server."
+     "text": "Display name, unique on the server. Capital and small letters count as the same."
     },
     {
      "name": "active",
@@ -665,7 +671,7 @@
      "name": "name",
      "type": "string",
      "nullable": false,
-     "text": "Display name, unique within the tenant."
+     "text": "Display name, unique within the tenant. Capital and small letters count as the same."
     },
     {
      "name": "description",
@@ -678,6 +684,12 @@
      "type": "string",
      "nullable": true,
      "text": "Last four characters of the value, when it is at least 12 characters long."
+    },
+    {
+     "name": "keyState",
+     "type": "SecretKeyState",
+     "nullable": false,
+     "text": "Which master key encrypted the value: the `current` one, the `previous` one, the built-in `development` key, or one that is `missing`, so that the value cannot be read. Only `current` needs nothing. For the others, store the secret again."
     },
     {
      "name": "updatedUtc",
@@ -712,7 +724,7 @@
      "name": "name",
      "type": "string",
      "nullable": false,
-     "text": "Display name, unique within the tenant."
+     "text": "Display name, unique within the tenant. Capital and small letters count as the same."
     },
     {
      "name": "description",
@@ -879,7 +891,7 @@
      "name": "name",
      "type": "string",
      "nullable": false,
-     "text": "Display name, unique within the tenant."
+     "text": "Display name, unique within the tenant. Capital and small letters count as the same."
     },
     {
      "name": "description",
@@ -962,7 +974,7 @@
      "name": "name",
      "type": "string",
      "nullable": false,
-     "text": "Display name, unique within the tenant."
+     "text": "Display name, unique within the tenant. Capital and small letters count as the same."
     },
     {
      "name": "description",
@@ -1021,7 +1033,7 @@
      "name": "name",
      "type": "string",
      "nullable": false,
-     "text": "Display name, unique within the tenant."
+     "text": "Display name, unique within the tenant. Capital and small letters count as the same."
     },
     {
      "name": "description",
@@ -1163,7 +1175,7 @@
      "name": "name",
      "type": "string",
      "nullable": false,
-     "text": "Display name, unique within the tenant."
+     "text": "Display name, unique within the tenant. Capital and small letters count as the same."
     },
     {
      "name": "description",
@@ -1305,7 +1317,7 @@
      "name": "name",
      "type": "string",
      "nullable": false,
-     "text": "Display name, unique within the tenant."
+     "text": "Display name, unique within the tenant. Capital and small letters count as the same."
     },
     {
      "name": "labels",
@@ -1680,7 +1692,7 @@
      "name": "completedTrials",
      "type": "integer",
      "nullable": false,
-     "text": "Trials finished."
+     "text": "Trials finished. This and the other counters are live while the run is in progress, also after it was continued. For a run on a runner they are as old as its last heartbeat."
     },
     {
      "name": "errorCount",
@@ -4670,7 +4682,7 @@
      "name": "name",
      "type": "string",
      "nullable": false,
-     "text": "Display name, unique within the tenant."
+     "text": "Display name, unique within the tenant. Capital and small letters count as the same."
     },
     {
      "name": "description",
@@ -5518,13 +5530,13 @@
      "name": "maxTokens",
      "type": "integer",
      "nullable": true,
-     "text": "Token limit of one reply. 16 to 100000."
+     "text": "Token limit of one reply. 16 to 100000. Default 4096."
     },
     {
      "name": "maxRetries",
      "type": "integer",
      "nullable": true,
-     "text": "Retries for a reply that cannot be read. 0 to 20."
+     "text": "Retries for a reply that cannot be read. 0 to 20. Default 3."
     },
     {
      "name": "active",
@@ -6066,7 +6078,7 @@
      "name": "selection",
      "type": "string[]",
      "nullable": true,
-     "text": "Dimensions, groups or templates. Default: the profile's selection, otherwise `all`."
+     "text": "Dimensions, groups or templates. Default: the profile's selection, otherwise `quick`, as in `waffle run`. `all` runs every dimension. An empty list is refused."
     },
     {
      "name": "steps",
@@ -6943,7 +6955,7 @@
      "name": "tolerance",
      "type": "number",
      "nullable": true,
-     "text": "Largest drop that is not a regression. Default 0.05."
+     "text": "Largest drop that is not a regression. Default 0.02."
     }
    ]
   },
