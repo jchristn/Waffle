@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import Badge, { Tag } from '../components/Badge.tsx';
 import Icon from '../components/Icon.tsx';
+import InlineCode from '../components/InlineCode.tsx';
 import LanguageSelector from '../components/LanguageSelector.tsx';
 import Modal from '../components/Modal.tsx';
 import PageHeader from '../components/PageHeader.tsx';
@@ -12,16 +13,11 @@ import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
+import { formatNumber, formatUnit, unitName } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorText, fieldErrorText } from '../utils/errorText.ts';
-import { validateField, type FieldRules } from '../utils/validate.ts';
-
-export function serverSettingRules(s: SettingInfo): FieldRules {
-  if (s.type === 'boolean') return { type: 'select', options: ['true', 'false'] };
-  if (s.allowedValues.length > 0) return { type: 'select', options: s.allowedValues };
-  if (s.type === 'integer' || s.type === 'number') return { type: 'number', integer: s.type === 'integer', min: s.minimum ?? undefined, max: s.maximum ?? undefined };
-  return { type: s.secret ? 'password' : 'text', maxLength: 4000 };
-}
+import { unitsFor } from '../utils/quantity.ts';
+import { draftOf, readDraft, serverSettingRules, settingHelp, settingMatches, settingRange, settingTitle, settingValueText, type SettingDraft, type SettingText } from '../utils/serverSettings.ts';
 
 export default function Settings() {
   const { t } = useText();
@@ -60,46 +56,69 @@ function SettingsForm({ start, reload }: { start: SettingsResponse; reload: () =
   const { t, label } = useText();
   const { api } = useSession();
   const { notify } = useFeedback();
-  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, SettingDraft>>({});
+  const [search, setSearch] = useState('');
   const [failure, setFailure] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const groups = useMemo(() => [...new Set(start.settings.map((s) => s.group))], [start]);
-  const changed = start.settings.filter((s) => draft[s.name] !== undefined && draft[s.name] !== (s.value ?? ''));
-  const problems = Object.fromEntries(changed.flatMap((s) => { const p = validateField(draft[s.name], serverSettingRules(s)); return p ? [[s.name, p]] : []; }));
+  const typed = start.settings.flatMap((info) => { const draft = drafts[info.name]; return draft ? [{ info, ...readDraft(info, draft) }] : []; });
+  const changed = typed.filter((x) => x.problem !== null || x.value !== (x.info.value ?? ''));
+  const problems = Object.fromEntries(changed.flatMap((x) => (x.problem ? [[x.info.name, x.problem]] : [])));
+  for (const s of start.settings) { const refused = failure?.fields.find((f) => f.field.endsWith(s.name)); if (refused) problems[s.name] ??= fieldErrorText(refused); }
+  const blocked = typed.some((x) => x.problem !== null);
+  // A search never hides a problem, because that would leave the save button off for no visible reason.
+  const shown = start.settings.filter((s) => problems[s.name] !== undefined || settingMatches(s, search));
+  const groups = [...new Set(shown.map((s) => s.group))];
   const save = async () => {
-    if (Object.keys(problems).length > 0) return;
+    if (blocked || changed.length === 0) return;
     setBusy(true);
     setFailure(null);
-    try { await api.saveSettings(Object.fromEntries(changed.map((s) => [s.name, draft[s.name] === '' ? null : draft[s.name]!.trim()]))); notify('success', t('resource.saved')); reload(); } catch (e) { setFailure(toApiError(e)); setBusy(false); }
+    try { await api.saveSettings(Object.fromEntries(changed.map((x) => [x.info.name, x.value === '' ? null : x.value.trim()]))); notify('success', t('resource.saved')); reload(); } catch (e) { setFailure(toApiError(e)); setBusy(false); }
   };
   return (
-    <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      {start.restartRequired && <Notice tone="warning" action={<RestartButton onBack={reload} />}>{t('settings.restartNeeded')}</Notice>}
-      {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
-      {groups.map((g) => (
-        <fieldset key={g} className="panel">
-          <legend>{label('serverGroup', g)}</legend>
-          <div className="form-grid">{start.settings.filter((s) => s.group === g).map((s) => <ServerSetting key={s.name} info={s} value={draft[s.name] ?? (s.value ?? '')} problem={problems[s.name] ?? failure?.fields.filter((f) => f.field.endsWith(s.name)).map(fieldErrorText)[0]} onChange={(v) => setDraft((old) => ({ ...old, [s.name]: v }))} />)}</div>
-        </fieldset>
-      ))}
-      <div className="row sticky-actions"><button type="submit" className="btn btn-primary" disabled={busy || changed.length === 0 || Object.keys(problems).length > 0}>{t('common.save')}</button><button type="button" className="btn" disabled={changed.length === 0} onClick={() => setDraft({})}>{t('settings.undo')}</button>{changed.length > 0 && <span className="muted">{t('settings.changed', { count: changed.length })}</span>}<RestartButton onBack={reload} /></div>
-    </form>
+    <div className="stack">
+      <div className="row"><input type="search" className="setting-search" aria-label={t('settings.search')} placeholder={t('settings.search')} value={search} maxLength={200} onChange={(e) => setSearch(e.target.value)} /><span role="status" className="muted small">{search.trim() !== '' && (shown.length === 0 ? t('table.noMatches') : t('settings.found', { shown: formatNumber(shown.length), total: formatNumber(start.settings.length) }))}</span></div>
+      <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        {start.restartRequired && <Notice tone="warning" action={<RestartButton onBack={reload} />}>{t('settings.restartNeeded')}</Notice>}
+        {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
+        {groups.map((g) => (
+          <fieldset key={g} className="panel">
+            <legend>{label('serverGroup', g)}</legend>
+            <div className="form-grid setting-grid">{shown.filter((s) => s.group === g).map((s) => <ServerSetting key={s.name} info={s} draft={drafts[s.name] ?? draftOf(s)} problem={problems[s.name]} onChange={(v) => setDrafts((old) => ({ ...old, [s.name]: v }))} />)}</div>
+          </fieldset>
+        ))}
+        <div className="row sticky-actions"><button type="submit" className="btn btn-primary" disabled={busy || changed.length === 0 || blocked}>{t('common.save')}</button><button type="button" className="btn" disabled={changed.length === 0} onClick={() => setDrafts({})}>{t('settings.undo')}</button>{changed.length > 0 && <span className="muted">{t('settings.changed', { count: changed.length })}</span>}<RestartButton onBack={reload} /></div>
+      </form>
+    </div>
   );
 }
 
-function ServerSetting({ info, value, problem, onChange }: { info: SettingInfo; value: string; problem?: string; onChange: (v: string) => void }) {
+const inEnglish = (text: SettingText) => (text.translated ? {} : { lang: 'en', dir: 'ltr' });
+
+function ServerSetting({ info, draft, problem, onChange }: { info: SettingInfo; draft: SettingDraft; problem?: string; onChange: (v: SettingDraft) => void }) {
   const { t, label } = useText();
   const rules = serverSettingRules(info);
+  const units = unitsFor(info.unit, info.maximum);
+  const title = settingTitle(info);
+  const help = settingHelp(info);
+  const range = settingRange(info);
   const id = `setting-${info.name}`;
-  const common = { id, 'aria-invalid': problem ? true : undefined, 'aria-describedby': `${id}-help` };
+  const common = { id, 'aria-invalid': problem ? true : undefined, 'aria-describedby': `${units.length === 1 ? `${id}-unit ` : ''}${id}-help ${id}-limits${problem ? ` ${id}-problem` : ''}` };
+  const standard = settingValueText(info, info.defaultValue);
+  const set = (amount: string) => onChange({ ...draft, amount });
   return (
     <div className="field">
-      <label htmlFor={id}><span className="ltr">{info.name}</span></label>
-      <div className="row"><Tag>{label('applies', info.applies)}</Tag>{info.pendingRestart && <Badge status="pending" text={t('settings.waiting')} />}{info.overridden && <Tag>{t('settings.overridden')}</Tag>}</div>
-      {rules.type === 'select' ? <select {...common} value={value} disabled={info.overridden} onChange={(e) => onChange(e.target.value)}><option value="">{t('settings.default', { value: info.defaultValue ?? '-' })}</option>{rules.options?.map((o) => <option key={o} value={o}>{info.type === 'boolean' ? t(o === 'true' ? 'common.yes' : 'common.no') : o}</option>)}</select>
-        : <input {...common} type={info.secret ? 'password' : 'text'} dir="ltr" autoComplete="off" readOnly={info.overridden} value={value} placeholder={info.secret ? (info.isSet ? t('settings.secretSet') : t('settings.secretUnset')) : (info.defaultValue ?? '')} onChange={(e) => onChange(e.target.value)} />}
-      <p id={`${id}-help`} className="field-help"><span lang="en">{info.description}</span>{info.overridden && <> {t('settings.overriddenBy')} <code className="ltr">{info.environmentVariable}</code></>}</p>
-      {problem && <p className="field-error" role="alert">{problem}</p>}
+      <label htmlFor={id} {...inEnglish(title)}>{title.text}</label>
+      <code className="setting-key ltr">{info.name}</code>
+      <div className="row"><Tag>{label('applies', info.applies)}</Tag>{info.pendingRestart && <Badge status="pending" text={t('settings.waiting')} />}{info.overridden && <Tag>{t('settings.overridden')}</Tag>}{info.secret && <Tag>{t('settings.secret')}</Tag>}</div>
+      <div className="with-unit">
+        {rules.type === 'select' ? <select {...common} value={draft.amount} disabled={info.overridden} onChange={(e) => set(e.target.value)}><option value="">{t('settings.default', { value: standard })}</option>{rules.options?.map((o) => <option key={o} value={o}>{settingValueText(info, o)}</option>)}</select>
+          : <input {...common} type={info.secret ? 'password' : 'text'} dir="ltr" autoComplete="off" inputMode={rules.type === 'number' ? 'decimal' : undefined} readOnly={info.overridden} value={draft.amount} placeholder={info.secret ? (info.isSet ? t('settings.secretSet') : t('settings.secretUnset')) : info.defaultValue ? standard : ''} onChange={(e) => set(e.target.value)} />}
+        {units.length > 1 && <select aria-label={t('settings.unitOf', { name: title.text })} value={draft.unit} disabled={info.overridden} onChange={(e) => onChange({ ...draft, unit: e.target.value })}>{units.map((u) => <option key={u.unit} value={u.unit}>{unitName(u.unit)}</option>)}</select>}
+        {units.length === 1 && <span id={`${id}-unit`} className="muted small">{unitName(units[0]!.unit)}</span>}
+      </div>
+      <p id={`${id}-help`} className="field-help"><span {...inEnglish(help)}><InlineCode text={help.text} /></span>{info.type === 'list' && <> {t('settings.list')}</>}{info.overridden && <> {t('settings.overriddenBy')} <code className="ltr">{info.environmentVariable}</code></>}</p>
+      <p id={`${id}-limits`} className="field-help">{range && <>{t('settings.allowed', range)} </>}{!info.secret && <>{t('settings.defaultLabel')} {info.type === 'text' && rules.type !== 'select' && info.defaultValue ? <code className="ltr">{standard}</code> : <bdi>{standard}</bdi>}</>}{info.unit === 'bytes' && <> <span className="nowrap">({formatUnit(1, 'kilobyte')} = {formatUnit(1024, 'byte')})</span></>}</p>
+      {problem && <p id={`${id}-problem`} className="field-error" role="alert">{problem}</p>}
     </div>
   );
 }

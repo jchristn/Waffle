@@ -13,7 +13,7 @@ import { useStored } from '../hooks/useStored.ts';
 import { formatBytes, formatDuration, formatTime } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorText } from '../utils/errorText.ts';
-import { buildPath, readOperations, snippet, type ApiOperation, type ApiParameter } from '../utils/openapi.ts';
+import { buildPath, detailsOf, groupNames, readOperations, snippet, type ApiOperation, type ApiParameter } from '../utils/openapi.ts';
 import { parsePairs, validateField, type FieldRules } from '../utils/validate.ts';
 
 const HISTORY = 12;
@@ -33,7 +33,7 @@ export function parameterRules(p: ApiParameter): FieldRules {
 }
 
 export default function ApiExplorer() {
-  const { t } = useText();
+  const { t, label } = useText();
   const { api } = useSession();
   const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => api.openApi(s), [api]));
   const operations = useMemo(() => readOperations(data), [data]);
@@ -41,9 +41,10 @@ export default function ApiExplorer() {
   const [chosen, setChosen] = useState('');
   const [draft, setDraft] = useState<{ key: string; values: Record<string, string>; n: number } | null>(null);
   const [history, setHistory] = useStored<Past[]>('waffle.explorer.history', [], isHistory);
+  const groupText = (tag: string) => (tag === '' ? t('explorer.other') : label('apiGroup', tag));
   const words = search.toLowerCase().split(/\s+/).filter((w) => w !== '');
-  const found = operations.filter((o) => words.every((w) => `${o.method} ${o.path} ${o.summary} ${o.tag}`.toLowerCase().includes(w)));
-  const tags = [...new Set(found.map((o) => o.tag))];
+  const found = operations.filter((o) => words.every((w) => `${o.method} ${o.path} ${o.summary} ${o.tag} ${groupText(o.tag)}`.toLowerCase().includes(w)));
+  const tags = groupNames(data, found);
   const op = operations.find((o) => o.key === chosen);
   return (
     <>
@@ -53,7 +54,7 @@ export default function ApiExplorer() {
           <nav className="panel side-list" aria-label={t('explorer.operations')}>
             <input type="search" aria-label={t('table.search')} placeholder={t('table.search')} value={search} maxLength={200} onChange={(e) => setSearch(e.target.value)} />
             {found.length === 0 && <p className="muted small">{t('table.noMatches')}</p>}
-            {tags.map((tag) => <details key={tag} open={words.length > 0 || op?.tag === tag || undefined}><summary>{tag || t('explorer.other')}</summary>{found.filter((o) => o.tag === tag).map((o) => <button key={o.key} type="button" className="nav-item" aria-current={o.key === chosen ? 'page' : undefined} onClick={() => { setChosen(o.key); setDraft(null); }}><span className={`method method-${o.method.toLowerCase()}`}>{o.method}</span><span className="wrap-anywhere ltr small">{o.path.replace('/api/v1', '')}</span></button>)}</details>)}
+            {tags.map((tag) => <details key={tag} open={words.length > 0 || op?.tag === tag || undefined}><summary>{groupText(tag)}</summary>{found.filter((o) => o.tag === tag).map((o) => <button key={o.key} type="button" className="nav-item" aria-current={o.key === chosen ? 'page' : undefined} onClick={() => { setChosen(o.key); setDraft(null); }}><span className={`method method-${o.method.toLowerCase()}`}>{o.method}</span><span className="wrap-anywhere ltr small">{o.path.replace('/api/v1', '')}</span></button>)}</details>)}
             {history.length > 0 && <details><summary>{t('explorer.history')}</summary>{history.map((h, i) => <button key={i} type="button" className="nav-item" onClick={() => { setChosen(h.key); setDraft({ key: h.key, values: h.values, n: i + Date.now() }); }}><span className="wrap-anywhere ltr small">{h.key.replace('/api/v1', '')}</span><span className="muted small nowrap">{h.status} {formatTime(h.at)}</span></button>)}<button type="button" className="btn btn-small" onClick={() => setHistory([])}>{t('explorer.clearHistory')}</button></details>}
           </nav>
           {op ? <Operation key={`${op.key} ${draft?.n ?? ''}`} op={op} initial={draft?.values ?? {}} onSent={(p) => setHistory([p, ...history].slice(0, HISTORY))} /> : <Empty title={t('explorer.choose')} icon="api">{t('about.apiExplorer')}</Empty>}
@@ -101,12 +102,14 @@ function Operation({ op, initial, onSent }: { op: ApiOperation; initial: Record<
       onSent({ key: op.key, values: isSensitive(op) ? {} : { ...values, headers: '' }, at: new Date().toISOString(), status: response.status });
     } catch (e) { if (!isAbort(e)) setFailure(toApiError(e)); } finally { setBusy(false); }
   };
+  const details = detailsOf(op);
   const show = (name: string) => (tried ? problems[name] : undefined);
   return (
     <div className="stack">
       <section className="panel stack-sm">
         <div className="row"><span className={`method method-${op.method.toLowerCase()}`}>{op.method}</span><code className="ltr wrap-anywhere">{op.path}</code></div>
-        {(op.summary || op.description) && <p lang="en" dir="auto">{op.summary}{op.description && op.description !== op.summary ? ` ${op.description}` : ''}</p>}
+        {op.summary && <h2 lang="en" dir="ltr">{op.summary}</h2>}
+        {details && <p lang="en" dir="ltr">{details}</p>}
         <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); void send(); }}>
           {op.parameters.length > 0 && <div className="form-grid">{op.parameters.map((p) => {
             const name = `${p.in}.${p.name}`;
@@ -116,7 +119,7 @@ function Operation({ op, initial, onSent }: { op: ApiOperation; initial: Record<
               <div key={name} className="field">
                 <label htmlFor={id}><span className="ltr">{p.name}</span> <span className="muted small">{t(`explorer.in.${p.in}`)}</span>{p.required && <span className="required" aria-hidden="true"> *</span>}</label>
                 {rules.type === 'select' ? <select id={id} value={values[name] ?? ''} aria-invalid={show(name) ? true : undefined} onChange={(e) => set(name, e.target.value)}><option value="">{t('form.choose')}</option>{rules.options?.map((o) => <option key={o} value={o}>{o}</option>)}</select> : <input id={id} dir="ltr" value={values[name] ?? ''} aria-invalid={show(name) ? true : undefined} onChange={(e) => set(name, e.target.value)} />}
-                {p.description && <p className="field-help" lang="en">{p.description}</p>}
+                {p.description && <p className="field-help" lang="en" dir="ltr">{p.description}</p>}
                 {show(name) && <p className="field-error" role="alert">{show(name)}</p>}
               </div>
             );
@@ -136,7 +139,7 @@ function Operation({ op, initial, onSent }: { op: ApiOperation; initial: Record<
         {tab === 'headers' && (answer ? <CodeViewer title={t('explorer.tab.headers')} text={answer.headers} pretty={false} /> : <p className="muted">{t('explorer.notSent')}</p>)}
         {tab !== 'body' && tab !== 'headers' && <CodeViewer key={tab} title={tab} text={snippet(tab, call)} pretty={false} />}
       </section>
-      {op.responses.length > 0 && <details className="panel"><summary>{t('explorer.documented')}</summary><ul className="plain">{op.responses.map((r) => <li key={r.status} className="row"><Tag mono>{r.status}</Tag><span lang="en">{r.description}</span></li>)}</ul></details>}
+      {op.responses.length > 0 && <details className="panel"><summary>{t('explorer.documented')}</summary><ul className="plain">{op.responses.map((r) => <li key={r.status} className="row"><Tag mono>{r.status}</Tag><span lang="en" dir="ltr">{r.description}</span></li>)}</ul></details>}
     </div>
   );
 }

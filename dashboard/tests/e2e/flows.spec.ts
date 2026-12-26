@@ -370,6 +370,43 @@ test('a server setting is checked, saved and applied by a restart', async ({ pag
   await expect(page.locator('#main .notice', { hasText: /restart/i })).toHaveCount(0);
 });
 
+test('a size is typed in its unit, and saving sends only what was changed', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/settings');
+  const field = page.locator('.field', { hasText: 'content.limitBytes' });
+  const amount = field.getByRole('textbox', { name: 'Storage limit' });
+  const unit = field.getByRole('combobox', { name: 'Unit of Storage limit' });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(amount).toHaveValue('20');
+  await expect(unit.locator('option:checked')).toHaveText('GB');
+  await expect(field).toContainText('Allowed: 1 MB to 1,024 TB.');
+  await expect(field).toContainText('Default: 20 GB');
+  // The same size in another unit is no change.
+  await unit.selectOption('megabyte');
+  await amount.fill('20480');
+  await expect(save).toBeDisabled();
+  await amount.fill('0.0001');
+  await expect(field.getByRole('alert')).toContainText('exactly');
+  await expect(save).toBeDisabled();
+  // A field with a problem stays when it does not match the search.
+  await page.getByRole('searchbox', { name: 'Search settings' }).fill('session lifetime');
+  await expect(amount).toBeVisible();
+  await expect(page.locator('.setting-key')).toHaveText(['security.sessionHours', 'content.limitBytes']);
+  await page.getByRole('searchbox', { name: 'Search settings' }).fill('');
+  await unit.selectOption('gigabyte');
+  await amount.fill('1.5');
+  const session = page.locator('.field', { hasText: 'security.sessionHours' });
+  await session.getByRole('textbox').fill('');
+  const sent = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/v1/settings'));
+  await save.click();
+  expect((await sent).postDataJSON()).toEqual({ values: { 'content.limitBytes': '1610612736', 'security.sessionHours': null } });
+  await expect(page.locator('.toast')).toBeVisible();
+  await page.reload();
+  await expect(amount).toHaveValue('1.5');
+  await expect(unit.locator('option:checked')).toHaveText('GB');
+  await expect(session.getByRole('textbox')).toHaveValue('1');
+});
+
 test('request history is deleted only after a question', async ({ page }) => {
   await signIn(page);
   await go(page, '/request-history');

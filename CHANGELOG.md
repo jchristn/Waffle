@@ -59,6 +59,7 @@ alpha and may contain breaking changes.
 - Measurements stop soon when an endpoint cannot be reached, show their progress on runners too, and give translated reasons.
 - A run that a runner refuses shows the command that allows it, and a task pack has the same hash everywhere. A revoked runner ends, and its service on macOS and Linux stays stopped.
 - `--redact-endpoint` also leaves out the name of the computer.
+- Server settings have names, units, ranges and a search in the dashboard, in all 12 languages. `SettingInfo` has `title` and `unit`. The API explorer has translated groups, and summaries in OpenAPI are one sentence.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

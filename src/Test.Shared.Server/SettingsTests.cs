@@ -80,6 +80,22 @@ namespace Test.Shared.Server
                     }
                     return Task.CompletedTask;
                 }),
+                ServerSuites.Case(_Suite, "Words", "Every setting has a name in words of its own, a description, and the unit that its key names", ct =>
+                {
+                    CoreAssert.Equal(SettingsCatalog.All.Count, SettingsCatalog.All.Select(d => d.Title).Distinct(StringComparer.OrdinalIgnoreCase).Count(), "distinct names");
+                    foreach (SettingDefinition definition in SettingsCatalog.All)
+                    {
+                        CoreAssert.True(definition.Title.Length < 41 && Char.IsUpper(definition.Title[0]) && !definition.Title.EndsWith('.') && !definition.Title.Contains('`', StringComparison.Ordinal), definition.Name + " name: " + definition.Title);
+                        CoreAssert.True(definition.Description.EndsWith('.') && definition.Description.Count(c => c == '`') % 2 == 0, definition.Name + " description: " + definition.Description);
+                        string? named = definition.Type == "integer" ? SettingUnits.All.FirstOrDefault(u => definition.Name.EndsWith(Char.ToUpperInvariant(u[0]) + u.Substring(1), StringComparison.Ordinal)) : null;
+                        CoreAssert.Equal(named, definition.Unit, definition.Name + " unit");
+                        CoreAssert.True(definition.AllowedValues.All(v => !definition.Description.Contains("`" + v + "`", StringComparison.Ordinal)), definition.Name + " repeats its allowed values");
+                    }
+                    List<SettingInfo> sent = SettingsManager.Load(null, n => null).Describe().Settings;
+                    CoreAssert.Equal(String.Join("|", SettingsCatalog.All.Select(d => d.Title + d.Unit + d.Description)), String.Join("|", sent.Select(s => s.Title + s.Unit + s.Description)), "the API sends all of them");
+                    CoreAssert.True(sent.Count(s => s.Unit == "bytes") == 4 && sent.Count(s => s.Unit == "days") == 7, "units");
+                    return Task.CompletedTask;
+                }),
                 ServerSuites.Case(_Suite, "Sources", "The environment beats the file, and the file beats the defaults", async ct =>
                 {
                     await InFolderAsync(async folder =>
