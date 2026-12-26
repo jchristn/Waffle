@@ -58,22 +58,22 @@ namespace Waffle.Server.Core.Runs
             }
         }
 
-        private static RunResume Closed(string code, string text)
+        private static RunResume Closed(RunMessage reason)
         {
-            return new RunResume { Possible = false, Reason = new RunMessage(code, text) };
+            return new RunResume { Possible = false, Reason = reason };
         }
 
         private RunResume Check(Run run, Runner? runner)
         {
-            if (run.Source == RunSourceEnum.Import) return Closed(RunMessageCodes.ResumeImported, "An imported run cannot be continued.");
-            if (run.ContentExpiredUtc != null) return Closed(RunMessageCodes.ResumeContentExpired, "Retention deleted the journal of this run, so continuing would repeat all of it. Start a new run instead.");
+            if (run.Source == RunSourceEnum.Import) return Closed(new RunMessage(RunMessageCodes.ResumeImported, "An imported run cannot be continued."));
+            if (run.ContentExpiredUtc != null) return Closed(new RunMessage(RunMessageCodes.ResumeContentExpired, "Retention deleted the journal of this run, so continuing would repeat all of it. Start a new run instead."));
             RunResume ret = new RunResume();
             if (run.RunnerId == null) return ret;
-            if (runner == null) return Closed(RunMessageCodes.ResumeRunnerDeleted, "The runner that has the finished trials of this run was deleted. Start a new run instead.");
+            if (runner == null) return Closed(new RunMessage(RunMessageCodes.ResumeRunnerDeleted, "The runner that has the finished trials of this run was deleted. Start a new run instead."));
             Dictionary<string, string> names = new Dictionary<string, string> { { "runner", runner.Name } };
             if (runner.State == RunnerStateEnum.Revoked)
             {
-                ret = Closed(RunMessageCodes.ResumeRunnerRevoked, "The runner " + runner.Name + ", which has the finished trials of this run, was revoked. Start a new run instead.");
+                ret = Closed(new RunMessage(RunMessageCodes.ResumeRunnerRevoked, "The runner " + runner.Name + ", which has the finished trials of this run, was revoked. Start a new run instead."));
                 ret.Reason!.Parameters = names;
                 return ret;
             }

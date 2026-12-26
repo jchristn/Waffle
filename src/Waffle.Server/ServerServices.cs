@@ -296,6 +296,14 @@ namespace Waffle.Server
             };
         }
 
+        /// <summary>
+        /// Limits of the executors that send requests from the server.
+        /// </summary>
+        internal IReadOnlyList<ModelRequestLimiter> Limiters
+        {
+            get { return _Limiters; }
+        }
+
         private void AddGauges(ServerSettings current, ModelRequestLimiter? limiter)
         {
             Metrics.Gauge("waffle.history.dropped", "Request history entries that were lost.", () => History.Dropped);

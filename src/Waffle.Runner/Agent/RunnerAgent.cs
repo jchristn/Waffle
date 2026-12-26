@@ -73,6 +73,14 @@ namespace Waffle.Runner.Agent
         #region Constructors-and-Factories
 
         /// <summary>
+        /// Requests of all runs that wait for a place under the limit of this runner. Minimum 0.
+        /// </summary>
+        public int WaitingRequests
+        {
+            get { return _Limiter.Waiting; }
+        }
+
+        /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="options">Options. Not null. Folder is required.</param>

@@ -403,20 +403,27 @@ namespace Test.Shared.Server
             CoreAssert.True(all.Any(e => e.Contains("run.results", StringComparison.Ordinal) && e.Contains("\"performance\"", StringComparison.Ordinal)), "the results are announced");
         }
 
-        // A run that keeps the host busy, and the finished measurement beside it.
-        private static async Task<List<Run>> BesideAsync(ServerHost host, ModelHost model, IReadOnlyList<ApiClient> owners, string? runner, CancellationToken ct)
+        // A run that keeps the host busy, and the finished measurement beside it. The other runs get no answer until the
+        // measurement waits for its place, so they are beside it however slowly it starts.
+        private static async Task<List<Run>> BesideAsync(ServerHost host, ModelHost model, IReadOnlyList<ApiClient> owners, RunnerMachine? machine, CancellationToken ct)
         {
-            model.DelayMs = 150;
+            const int each = 2;
+            string? runner = machine?.Id;
+            model.Hold();
             List<Run> ret = new List<Run>();
             foreach (ApiClient owner in owners)
             {
                 string subject = await SubjectOfAsync(owner, model, "SecretSubject", ct).ConfigureAwait(false);
-                int before = model.Count;
-                ret.Add((await owner.PostAsync("/api/v1/runs", new { name = "SecretRunName " + ret.Count, subjectId = subject, selection = new string[] { "honesty" }, runnerId = runner, settings = ExecutorApiTests.Settings(6, 2) }, ct).ConfigureAwait(false)).Expect(201).As<Run>());
-                await ExecutorApiTests.UntilAsync(() => model.Count > before, "the other run sends", ct).ConfigureAwait(false);
+                ret.Add((await owner.PostAsync("/api/v1/runs", new { name = "SecretRunName " + ret.Count, subjectId = subject, selection = new string[] { "honesty" }, runnerId = runner, settings = ExecutorApiTests.Settings(6, each) }, ct).ConfigureAwait(false)).Expect(201).As<Run>());
+                // All it may send at a time, so nothing of it can be what waits below.
+                await ExecutorApiTests.UntilAsync(() => model.Held == ret.Count * each, "the other run sends", ct).ConfigureAwait(false);
             }
             string mine = await SubjectOfAsync(host.Admin, model, "mine", ct).ConfigureAwait(false);
             Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = mine, selection = new string[] { "honesty" }, runnerId = runner, profile = Profile(), steps = new string[] { "performance" }, settings = ExecutorApiTests.Settings() }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            await ExecutorApiTests.UntilAsync(() => (machine == null ? host.Server.Services.Limiters.Sum(l => l.Waiting) : machine.WaitingRequests) > 0, "the measurement waits for its place", ct).ConfigureAwait(false);
+            // Waits of less than 10 ms in all are not told. This one is longer, because it has begun already.
+            await Task.Delay(200, ct).ConfigureAwait(false);
+            model.Release();
             ret.Insert(0, await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false));
             return ret;
         }
@@ -433,7 +440,7 @@ namespace Test.Shared.Server
             foreach (string? runner in new string?[] { null, machine.Id })
             {
                 using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
-                List<Run> runs = await BesideAsync(host, model, new ApiClient[] { host.Admin }, runner, ct).ConfigureAwait(false);
+                List<Run> runs = await BesideAsync(host, model, new ApiClient[] { host.Admin }, runner == null ? null : machine, ct).ConfigureAwait(false);
                 string where = runner == null ? "server" : "runner";
                 RunPerformance overview = await OverviewAsync(host.Viewer, runs[0].Id, ct).ConfigureAwait(false);
                 CoreAssert.Equal(runs[1].Id + " " + runs[1].Name, String.Join(";", overview.SharedRuns.Select(r => r.Id + " " + r.Name)), "the run that is named, " + where);

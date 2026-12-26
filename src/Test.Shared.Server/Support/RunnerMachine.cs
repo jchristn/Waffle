@@ -47,6 +47,14 @@ namespace Test.Shared.Server.Support
         /// </summary>
         public MemoryRunnerLog Log { get; } = new MemoryRunnerLog();
 
+        /// <summary>
+        /// Requests that wait for a place under the limit of the runner.
+        /// </summary>
+        public int WaitingRequests
+        {
+            get { return _Current?.WaitingRequests ?? 0; }
+        }
+
         private RunnerMachine(ServerHost host, string name)
         {
             _Host = host;

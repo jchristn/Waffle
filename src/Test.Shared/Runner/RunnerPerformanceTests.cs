@@ -101,7 +101,16 @@ namespace Test.Shared.Runner
         {
             foreach (string?[] groups in new string?[][] { new string?[] { "t1", "t1" }, new string?[] { "t1", "t2" }, new string?[] { null, null }, new string?[] { "t1", null } })
             {
-                using (StubModelServer model = new StubModelServer(r => new StubReply { Content = "4", DelayMs = Probe(r) ? 5 : 150 }))
+                // The other run gets no answer until the measurement waits for its place, so it is beside it however slowly that starts.
+                int held = 0;
+                using (ManualResetEventSlim open = new ManualResetEventSlim(false))
+                using (StubModelServer model = new StubModelServer(r =>
+                {
+                    if (Probe(r)) return StubReply.Text("4");
+                    Interlocked.Increment(ref held);
+                    open.Wait(TimeSpan.FromSeconds(60), ct);
+                    return StubReply.Text("4");
+                }))
                 using (RunnerFixture f = new RunnerFixture { Executor = null })
                 {
                     f.Policy(p => p.MaxRuns = 2);
@@ -111,10 +120,15 @@ namespace Test.Shared.Runner
                     other.Settings.Concurrency = 2;
                     other.Group = groups[1];
                     await f.SendAsync(other).ConfigureAwait(false);
-                    await RunnerFixture.UntilAsync(() => model.Requests.Count > 0, "the other run sends").ConfigureAwait(false);
+                    // All it may send at a time, so nothing of it can be what waits below.
+                    await RunnerFixture.UntilAsync(() => Volatile.Read(ref held) == 2, "the other run sends").ConfigureAwait(false);
                     RunnerRunOffer mine = Offer("run_mine", model, Profile(3, false));
                     mine.Group = groups[0];
                     await f.SendAsync(mine).ConfigureAwait(false);
+                    await RunnerFixture.UntilAsync(() => f.Agent!.WaitingRequests > 0, "the measurement waits for its place").ConfigureAwait(false);
+                    // Waits of less than 10 ms in all are not told. This one is longer, because it has begun already.
+                    await Task.Delay(200, ct).ConfigureAwait(false);
+                    open.Set();
                     await f.EndAsync("run_mine").ConfigureAwait(false);
                     await f.EndAsync("run_other").ConfigureAwait(false);
                     bool same = groups[0] != null && groups[0] == groups[1];
