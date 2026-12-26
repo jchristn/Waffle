@@ -6,7 +6,7 @@ import { isMissing, isWithheld, numberText, selectionText } from '../../src/comp
 import { readPath, writePath } from '../../src/components/Form.tsx';
 import { missingReason } from '../../src/components/RecordInspector.tsx';
 import { originText, settingProblems, settingsAt, withSetting } from '../../src/components/SettingsEditor.tsx';
-import { activeItem, NAVIGATION } from '../../src/config/navigation.ts';
+import { activePage, hubOf, NAVIGATION, NEW_RUN, tabAddress } from '../../src/config/navigation.ts';
 import type { ModelRequest, RunEvent, ScorePoint, TimelineItem, Turn } from '../../src/api/types.ts';
 import { diffLines, parseUnified } from '../../src/utils/diff.ts';
 import { buildPath, readOperations, sample, snippet } from '../../src/utils/openapi.ts';
@@ -219,11 +219,24 @@ describe('pages', () => {
     }
   });
   it('finds the menu entry of a page', () => {
-    expect(activeItem('/runs/run_1/cases')?.path).toBe('/runs');
-    expect(activeItem('/analytics/usage')?.path).toBe('/analytics/usage');
-    expect(activeItem('/nowhere')).toBeNull();
-    const paths = NAVIGATION.flatMap((g) => g.items.map((i) => i.path));
+    expect(activePage('/runs/run_1/cases')?.path).toBe('/runs');
+    expect(activePage('/analytics/usage')?.path).toBe('/analytics/usage');
+    expect(activePage('/runs/new')).toBe(NEW_RUN);
+    expect(activePage('/nowhere')).toBeNull();
+    expect(hubOf(activePage('/compare/cmp_1'))?.key).toBe('runs');
+    expect(hubOf(activePage('/runs/new'))).toBeNull();
+    expect(hubOf(null)).toBeNull();
+    const hubs = NAVIGATION.flatMap((g) => g.hubs);
+    const paths = hubs.flatMap((h) => h.pages.map((p) => p.path));
     expect(new Set(paths).size).toBe(paths.length);
+    expect(hubs.length).toBeLessThanOrEqual(9);
+  });
+  it('keeps only the period when an analytics tab changes', () => {
+    const page = (path: string) => activePage(path)!;
+    const quality = page('/analytics/quality');
+    expect(tabAddress(hubOf(quality)!, page('/analytics/usage'), '?days=90&dimension=safety')).toBe('/analytics/usage?days=90');
+    expect(tabAddress(hubOf(quality)!, page('/analytics/usage'), '')).toBe('/analytics/usage');
+    expect(tabAddress(hubOf(page('/runs'))!, page('/compare'), '?days=90&search=x')).toBe('/compare');
   });
   it('merges live events: newest first, no repeats, at most 500', () => {
     const e = (sequence: number) => ({ id: `e${sequence}`, sequence }) as RunEvent;

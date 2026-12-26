@@ -286,9 +286,9 @@ test('two clicks on Pause ask once', async ({ page }) => {
 
 test('a list that failed while the server was away loads by itself', async ({ page }) => {
   await signIn(page);
-  await go(page, '/home');
+  await go(page, '/subjects');
   await page.route('**/api/v1/judges?**', (r) => r.abort());
-  await page.locator('.nav-item', { hasText: 'Judges' }).click();
+  await page.locator('.hub-tabs').getByRole('link', { name: 'Judges' }).click();
   await expect(page.locator('#main .state-error')).toContainText('The server cannot be reached.');
   await page.unroute('**/api/v1/judges?**');
   await expect(page.locator('table.data')).toContainText('Main judge', { timeout: 10000 });

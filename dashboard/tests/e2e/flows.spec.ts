@@ -353,7 +353,7 @@ test('an export is offered in a message and stays under Jobs', async ({ page }) 
   await dialog.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.locator('.toasts')).toContainText('The export is being prepared');
   // The file is offered where the person is, also after moving to another page.
-  await page.locator('aside nav').getByRole('link', { name: 'Judges' }).click();
+  await page.locator('aside nav').getByRole('link', { name: 'Models' }).click();
   const toast = page.locator('.toast', { hasText: 'Ready: Large cloud model, new prompt.md' });
   const waiting = page.waitForEvent('download');
   await toast.getByRole('button', { name: 'Download' }).click();

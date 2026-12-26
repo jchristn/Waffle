@@ -2,6 +2,7 @@ namespace Test.Shared.Runs
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Hosting;
@@ -14,6 +15,8 @@ namespace Test.Shared.Runs
         private readonly SemaphoreSlim _Places;
         private readonly object _Lock = new object();
         private int _Held = 0;
+        private long _Released = 0;
+        private TimeSpan _Idle = TimeSpan.Zero;
 
         /// <summary>
         /// Places asked for, in order.
@@ -29,6 +32,14 @@ namespace Test.Shared.Runs
         }
 
         /// <summary>
+        /// Time from the last return of a place to the last question for one. Zero when none was returned before it.
+        /// </summary>
+        public TimeSpan Idle
+        {
+            get { lock (_Lock) return _Idle; }
+        }
+
+        /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="places">Places, at least 1.</param>
@@ -40,7 +51,11 @@ namespace Test.Shared.Runs
         /// <inheritdoc />
         public async Task<IDisposable> AcquireAsync(ConcurrencyRequest request, CancellationToken token)
         {
-            lock (_Lock) Asked.Add(request);
+            lock (_Lock)
+            {
+                Asked.Add(request);
+                _Idle = _Released == 0 ? TimeSpan.Zero : Stopwatch.GetElapsedTime(_Released);
+            }
             await _Places.WaitAsync(token).ConfigureAwait(false);
             Interlocked.Increment(ref _Held);
             return new Place(this);
@@ -54,6 +69,7 @@ namespace Test.Shared.Runs
 
         private void Release()
         {
+            lock (_Lock) _Released = Stopwatch.GetTimestamp();
             Interlocked.Decrement(ref _Held);
             _Places.Release();
         }

@@ -165,8 +165,8 @@ test('a copy of a run opens with everything it was started with', async ({ page 
   await expect(field(page, 'labels')).toHaveValue(/branch: new-prompt/);
   expect(await accessibility(page)).toEqual([]);
   // Nothing was typed, so leaving asks nothing.
-  await page.locator('nav a[href="/judges"]').first().click();
-  await expect(page).toHaveURL(/\/judges$/);
+  await page.locator('nav a[href="/subjects"]').first().click();
+  await expect(page).toHaveURL(/\/subjects$/);
 });
 
 test('a copy names what no longer exists and keeps the profile as it was', async ({ page }) => {
@@ -192,7 +192,7 @@ test('input that is not saved is not lost without a question', async ({ page }) 
   await page.locator('nav a[href="/runs/new"]').first().click();
   await settled(page);
   await field(page, 'name').fill('Half done');
-  await page.locator('nav a[href="/judges"]').first().click();
+  await page.locator('nav a[href="/subjects"]').first().click();
   await expect(question(page)).toBeVisible();
   expect(await accessibility(page)).toEqual([]);
   await question(page).getByRole('button', { name: 'Cancel' }).click();
@@ -215,13 +215,13 @@ test('input that is not saved is not lost without a question', async ({ page }) 
 
   await go(page, '/settings');
   await page.locator('.setting-grid input[inputmode=decimal]').first().fill('7');
-  await page.locator('nav a[href="/judges"]').first().click();
+  await page.locator('nav a[href="/subjects"]').first().click();
   await question(page).getByRole('button', { name: 'Discard changes' }).click();
-  await expect(page).toHaveURL(/\/judges$/);
+  await expect(page).toHaveURL(/\/subjects$/);
   await page.goBack();
   await settled(page);
-  await page.locator('nav a[href="/judges"]').first().click();
-  await expect(page).toHaveURL(/\/judges$/);
+  await page.locator('nav a[href="/subjects"]').first().click();
+  await expect(page).toHaveURL(/\/subjects$/);
 });
 
 /** End every session the page has, as the server does after its lifetime. */

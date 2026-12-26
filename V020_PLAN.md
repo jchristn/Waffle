@@ -1018,6 +1018,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Retest on fe08c0b: 36 of the 37 fixed, 1 in part, and 14 new findings (0 S1, 3 S2, 10 S3, 1 S4).
   - All fixed.
 - [x] Limits of tokens, cost and requests count the judge too, unless `limits.includeJudge` is false. Results show the totals with and without the judge.
+- [x] The menu of the dashboard has nine entries with tabs instead of 27 entries, after the pattern of the other dashboards. Addresses stay the same.
 - [x] The database is upgraded at the start, because the published images have databases in use: schema version 2 adds what the judge used in earlier parts. Tests fix version 1 as published and upgrade it on SQLite and PostgreSQL.
 - [ ] A run of task packs only has no report, so it cannot be exported. The dashboard says so.
   - Model time leaves out the time a request waits inside Waffle, and is shown in its parts.

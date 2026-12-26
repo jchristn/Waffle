@@ -175,7 +175,6 @@ namespace Test.Shared.Runs
         {
             using (RecordingLimiter limiter = new RecordingLimiter(1))
             {
-                int heldWhileWaiting = -1;
                 int n = 0;
                 RecordingSubject s = new RecordingSubject((q, t) =>
                 {
@@ -188,12 +187,9 @@ namespace Test.Shared.Runs
                 r.Variants = 1;
                 r.RetryBaseDelayMs = 200;
                 r.Limiter = limiter;
-                Task<EvaluationReport> run = RunFixture.RunAsync(r, token);
-                while (Volatile.Read(ref n) < 1 && !run.IsCompleted) await Task.Delay(2, token).ConfigureAwait(false);
-                await Task.Delay(40, token).ConfigureAwait(false);
-                heldWhileWaiting = limiter.Held;
-                EvaluationReport report = await run.ConfigureAwait(false);
-                CoreAssert.True(report.Complete && heldWhileWaiting == 0 && limiter.Asked.Count == 2, "held " + heldWhileWaiting + ", asked " + limiter.Asked.Count);
+                EvaluationReport report = await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+                // The delay is at least half of its base. A slow computer can only make the gap longer.
+                CoreAssert.True(report.Complete && limiter.Idle.TotalMilliseconds >= 80 && limiter.Asked.Count == 2, "free for " + limiter.Idle.TotalMilliseconds + " ms, asked " + limiter.Asked.Count);
             }
         }
 

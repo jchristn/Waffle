@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { accessibility, COMPARISON, go, overflow, ROUTES, RUN_TABS, settled, signIn, TRIAL, watch } from './support.ts';
 
 const WIDTHS = [1280, 768, 390];
@@ -171,14 +171,14 @@ test.describe('keyboard and layout', () => {
   });
   test('a page whose file does not arrive says so, keeps the menu and can be tried again', async ({ page }) => {
     await signIn(page);
-    await go(page, '/runs');
+    await go(page, '/subjects');
     let away = true;
     await page.route('**/assets/Judges-*.js', (r) => (away ? r.abort() : r.continue()));
     await page.locator('nav a[href="/judges"]').first().click();
     await expect(page.locator('#main [role=alert]')).toContainText('This page could not be loaded');
     expect(await accessibility(page)).toEqual([]);
     await page.locator('nav a[href="/subjects"]').first().click();
-    await expect(page.locator('#main h1')).toHaveText('Subjects');
+    await expect(page.locator('#main h1')).toHaveText('Models');
     await page.locator('nav a[href="/judges"]').first().click();
     await expect(page.locator('#main [role=alert]')).toBeVisible();
     away = false;
@@ -200,4 +200,70 @@ test('all 13 run tabs are links with their own address', async ({ page }) => {
   await signIn(page);
   await go(page, '/runs/run_1008');
   for (const tab of RUN_TABS) await expect(page.locator(`#main a[href="/runs/run_1008${tab === 'overview' ? '' : `/${tab}`}"]`).first()).toBeVisible();
+});
+
+test.describe('menu', () => {
+  const menu = (page: Page) => page.locator('aside nav .nav-item');
+  const tabs = (page: Page) => page.locator('.hub-tabs a');
+  test('has nine entries, and every page is an entry or one of its tabs', async ({ page }) => {
+    await signIn(page);
+    await go(page, '/home');
+    await expect(menu(page)).toHaveText(['Home', 'Runs', 'Models', 'Tests', 'Analytics', 'Telemetry', 'API', 'Access', 'System']);
+    await expect(tabs(page)).toHaveCount(0);
+    const wanted: Record<string, string[]> = {
+      Runs: ['Runs', 'Compare', 'Baselines'], Models: ['Models', 'Judges', 'Secrets'], Tests: ['Suites', 'Task packs', 'Profiles'], Analytics: ['Quality', 'Performance', 'Usage', 'Errors'],
+      API: ['API explorer', 'MCP explorer', 'Request history'], Access: ['Tenants', 'Users', 'Access keys', 'Audit log'], System: ['Runners', 'Jobs', 'Settings', 'Server'],
+    };
+    for (const [entry, names] of Object.entries(wanted)) {
+      await page.locator('aside nav').getByRole('link', { name: entry, exact: true }).click();
+      await expect(tabs(page)).toHaveText(names);
+      for (const name of names) {
+        await tabs(page).getByText(name, { exact: true }).click();
+        await expect(page.locator('#main h1')).toHaveText(name);
+        await expect(page.locator('.hub-tabs [aria-current="page"]')).toHaveText(name);
+        await expect(page.locator('aside nav [aria-current="page"]')).toHaveText(entry);
+      }
+    }
+  });
+  test('shows a viewer only what they may open', async ({ page }) => {
+    await signIn(page, { as: 'viewer' });
+    await go(page, '/subjects');
+    await expect(menu(page)).toHaveText(['Home', 'Runs', 'Models', 'Tests', 'Analytics', 'Telemetry', 'API', 'System']);
+    await expect(tabs(page)).toHaveText(['Models', 'Judges']);
+    await expect(page.locator('.nav-new')).toHaveCount(0);
+    await go(page, '/api-explorer');
+    await expect(tabs(page)).toHaveText(['API explorer', 'MCP explorer']);
+    await go(page, '/users');
+    await expect(tabs(page)).toHaveCount(0);
+  });
+  test('opens an entry at the first page a tenant administrator may see', async ({ page }) => {
+    await signIn(page, { as: 'team' });
+    await go(page, '/home');
+    await page.locator('aside nav').getByRole('link', { name: 'Access', exact: true }).click();
+    await expect(page).toHaveURL(/\/users$/);
+    await expect(tabs(page)).toHaveText(['Users', 'Access keys', 'Audit log']);
+  });
+  test('a run, a comparison and a new run have no second row of tabs', async ({ page }) => {
+    await signIn(page);
+    for (const [route, entry] of [['/runs/run_1008', 'Runs'], [COMPARISON, 'Runs'], ['/telemetry/requests', 'Telemetry']] as const) {
+      await go(page, route);
+      await expect(tabs(page)).toHaveCount(0);
+      await expect(page.locator('aside nav [aria-current="page"]')).toHaveText(entry);
+    }
+    await page.locator('.nav-new').click();
+    await expect(page.locator('#main h1')).toHaveText('New run');
+    await expect(tabs(page)).toHaveCount(0);
+    await expect(page.locator('aside nav [aria-current="page"]')).toHaveText('New run');
+  });
+  test('the keyboard stays in the tabs, and the period stays in analytics', async ({ page }) => {
+    await signIn(page);
+    await go(page, '/analytics/quality?days=90');
+    await tabs(page).getByText('Usage', { exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/analytics\/usage\?days=90$/);
+    await expect(page.locator('#main h1')).toHaveText('Usage');
+    await expect(tabs(page).getByText('Usage', { exact: true })).toBeFocused();
+    await page.locator('aside nav').getByRole('link', { name: 'Models', exact: true }).click();
+    await expect(page.locator('#main')).toBeFocused();
+  });
 });

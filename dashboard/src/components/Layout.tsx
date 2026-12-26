@@ -7,9 +7,10 @@ import PasswordDialog from './PasswordDialog.tsx';
 import TenantChooser from './TenantChooser.tsx';
 import SetupWizard, { useSetupDismissed } from './SetupWizard.tsx';
 import ActionMenu from './ActionMenu.tsx';
+import TabLinks from './TabLinks.tsx';
 import Tour from './Tour.tsx';
 import { REPOSITORY } from '../config/links.ts';
-import { NAVIGATION, activeItem } from '../config/navigation.ts';
+import { NAVIGATION, NEW_RUN, activePage, hubOf, tabAddress } from '../config/navigation.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
@@ -25,7 +26,7 @@ export default function Layout() {
   const { t, label, locale } = useText();
   const { api, identity, can, signOut, link, tenantId } = useSession();
   const { theme, toggle } = useTheme();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [collapsed, setCollapsed] = useStored('waffle.sidebar.collapsed', false, isBoolean);
   const [open, setOpen] = useState(false);
   const [wizard, setWizard] = useState(false);
@@ -33,7 +34,10 @@ export default function Layout() {
   const [tour, setTour] = useState(false);
   const [setupDismissed] = useSetupDismissed(identity?.user.id ?? '');
   const main = useRef<HTMLElement>(null);
-  const item = activeItem(pathname);
+  const item = activePage(pathname);
+  const hub = hubOf(item);
+  // Only the pages of the menu have the tabs. What they open, such as a run, has its own.
+  const tabs = hub && item && pathname.replace(/\/+$/, '') === item.path && can(item.role) ? hub.pages.filter((p) => can(p.role)) : [];
 
   const { data: info } = useRemote(useCallback((signal: AbortSignal) => api.serverInfo(signal), [api]), 60000);
   const canSetUp = can('tenantAdministrator');
@@ -51,8 +55,8 @@ export default function Layout() {
   const first = useRef(true);
   useEffect(() => {
     setOpen(false);
-    // After a page change, the keyboard continues in the new page.
-    if (first.current) first.current = false; else main.current?.focus();
+    // After a page change, the keyboard continues in the new page, or in the row of tabs when it was there.
+    if (first.current) first.current = false; else if (!document.activeElement?.closest('.hub-tabs')) main.current?.focus();
     main.current?.scrollTo?.(0, 0);
   }, [pathname]);
   useEffect(() => {
@@ -73,15 +77,16 @@ export default function Layout() {
       <aside className="sidebar" id="sidebar">
         <Link to="/home" className="brand"><img src="/logo.png" alt="" /><span className="brand-text">Waffle</span></Link>
         <nav aria-label={t('shell.navigation')}>
+          {can(NEW_RUN.role) && <Link to={NEW_RUN.path} className="btn btn-primary nav-new" aria-label={t('nav.newRun')} aria-current={item === NEW_RUN ? 'page' : undefined} title={collapsed ? t('nav.newRun') : undefined}><Icon name="plus" /><span className="nav-text">{t('nav.newRun')}</span></Link>}
           {NAVIGATION.map((group) => {
-            const items = group.items.filter((i) => can(i.role));
-            if (items.length === 0) return null;
+            const hubs = group.hubs.flatMap((h) => { const start = h.pages.find((p) => can(p.role)); return start ? [{ ...h, path: start.path }] : []; });
+            if (hubs.length === 0) return null;
             return (
               <div key={group.key} className="nav-group" role="group" aria-label={t(`navGroup.${group.key}`)}>
                 <div className="nav-title" aria-hidden="true">{t(`navGroup.${group.key}`)}</div>
-                {items.map((i) => (
-                  <Link key={i.key} to={i.path} className="nav-item" aria-current={item === i ? 'page' : undefined} ref={item === i ? showInMenu : undefined} aria-label={t(`nav.${i.key}`)} title={collapsed ? t(`nav.${i.key}`) : undefined}>
-                    <Icon name={i.icon} /><span className="nav-text">{t(`nav.${i.key}`)}</span>
+                {hubs.map((h) => (
+                  <Link key={h.key} to={h.path} className="nav-item" aria-current={hub?.key === h.key ? 'page' : undefined} ref={hub?.key === h.key ? showInMenu : undefined} aria-label={t(`navHub.${h.key}`)} title={collapsed ? t(`navHub.${h.key}`) : undefined}>
+                    <Icon name={h.icon} /><span className="nav-text">{t(`navHub.${h.key}`)}</span>
                   </Link>
                 ))}
               </div>
@@ -113,7 +118,7 @@ export default function Layout() {
       </header>
       <TenantChooser place="strip" />
       {/* Another tenant means other records, so the page starts again. */}
-      <main id="main" ref={main} className="main" tabIndex={-1} key={tenantId}><div className="page"><PageBoundary address={pathname}><Outlet /></PageBoundary></div></main>
+      <main id="main" ref={main} className="main" tabIndex={-1} key={tenantId}><div className="page">{hub && item && tabs.length > 1 && <div className="hub-tabs"><TabLinks name={t(`navHub.${hub.key}`)} active={item.key} tabs={tabs.map((p) => ({ key: p.key, to: tabAddress(hub, p, search), label: t(`nav.${p.key}`) }))} /></div>}<PageBoundary address={pathname}><Outlet /></PageBoundary></div></main>
       {wizard && <SetupWizard onClose={() => setWizard(false)} />}
       {tour && <Tour onClose={() => setTour(false)} />}
       {password && <PasswordDialog onClose={() => setPassword(false)} />}

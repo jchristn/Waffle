@@ -96,6 +96,8 @@ the server checks the same rules again.
 
 Things that hold on every page:
 
+- The menu has at most nine entries. Related pages are tabs of one entry, and people see only the tabs their role may open. A new page becomes a
+  tab in `src/config/navigation.ts`. What a page opens, such as a run, has no menu tabs, so there is never a second row of tabs.
 - Filters, order and page number are in the address, so a link shows the same rows. Values in a link are checked like typed ones.
 - Scores, rates and tolerances are typed in percent, with the decimal mark of the language or a dot. Links, REST, MCP and stored
   profiles keep the ratio, so 72.5% is `minOverallScore=0.725` in a link.

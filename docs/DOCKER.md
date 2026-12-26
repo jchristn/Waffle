@@ -39,8 +39,8 @@ The answer has the status 204. Waffle never forces you to change the password.
 
 ### First run
 
-1. Under **Secrets**, store the API key of your model provider.
-2. Under **Subjects**, add the model: its provider, address, name and key.
+1. Under **Models** > **Secrets**, store the API key of your model provider. A local model needs none.
+2. Under **Models**, add the model: its provider, address, name and key.
 3. Select **New run**, choose the model and a few dimensions, and start.
 
 A model that runs on your own computer, for example with Ollama, has the address `http://host.docker.internal:<port>`.
