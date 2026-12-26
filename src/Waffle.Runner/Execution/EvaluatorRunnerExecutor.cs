@@ -312,7 +312,7 @@ namespace Waffle.Runner.Execution
             // The limits of the offer hold for the whole run.
             request.LimitsCoverSteps = true;
             if (String.Equals(context.Subject.Access, "harness", StringComparison.OrdinalIgnoreCase)) request.SkippedSteps[RunStepEnum.Performance] = "it measures single requests, which a harness does not send";
-            else request.Performance = new PerformanceRequest { MaxConcurrency = Math.Clamp(context.Limits.Concurrency, 1, 1024) };
+            else request.Performance = new PerformanceRequest { MaxConcurrency = Math.Clamp(context.Limits.Concurrency, 1, 1024), Progress = context.Measured == null ? null : new RunnerMeasureProgress(context.Measured) };
         }
 
         private static Dictionary<string, string> Values(TrialEvent e)

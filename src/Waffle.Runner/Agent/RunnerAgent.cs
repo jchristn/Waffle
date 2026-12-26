@@ -828,7 +828,8 @@ namespace Waffle.Runner.Agent
                     run.StartOver(everything, reason);
                     _Link?.Wake();
                 },
-                Progress = run.SetProgress
+                Progress = run.SetProgress,
+                Measured = run.SetMeasured
             };
         }
 

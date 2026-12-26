@@ -3,6 +3,7 @@ namespace Waffle.Runner.Execution
     using System;
     using System.Collections.Generic;
     using Waffle.Hosting;
+    using Waffle.Performance;
     using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
@@ -154,5 +155,10 @@ namespace Waffle.Runner.Execution
         /// Receives progress, or null.
         /// </summary>
         public Action<EvaluationProgress>? Progress { get; set; }
+
+        /// <summary>
+        /// Receives the progress of the performance step, or null (the default).
+        /// </summary>
+        public Action<PerformanceProgress>? Measured { get; set; }
     }
 }

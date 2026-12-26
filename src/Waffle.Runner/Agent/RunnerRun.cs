@@ -6,6 +6,7 @@ namespace Waffle.Runner.Agent
     using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Performance;
     using Waffle.Runner.Execution;
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
@@ -28,6 +29,7 @@ namespace Waffle.Runner.Agent
         private long _SentChars = 0;
         private long _ProgressAt = Stopwatch.GetTimestamp();
         private EvaluationProgress _Progress = new EvaluationProgress();
+        private PerformanceProgress _Measured = new PerformanceProgress();
 
         internal string Folder { get; }
 
@@ -180,6 +182,12 @@ namespace Waffle.Runner.Agent
             }
         }
 
+        internal void SetMeasured(PerformanceProgress progress)
+        {
+            RunnerGuard.NotNull(progress, nameof(progress));
+            lock (_Lock) _Measured = progress;
+        }
+
         internal void SetProgress(EvaluationProgress progress)
         {
             lock (_Lock) _Progress = progress;
@@ -252,7 +260,9 @@ namespace Waffle.Runner.Agent
                     CompletedTrials = _Progress.CompletedTrials,
                     Errors = _Progress.Errors,
                     InputTokens = _Progress.InputTokens,
-                    OutputTokens = _Progress.OutputTokens
+                    OutputTokens = _Progress.OutputTokens,
+                    Measurements = _Measured.Completed,
+                    TotalMeasurements = _Measured.Planned
                 };
             }
         }

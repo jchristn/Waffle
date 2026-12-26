@@ -405,7 +405,7 @@ namespace Waffle.Server.Core.Runners
                 else if (what.Action == RunnerInstructionEnum.Pause && !pausing)
                     await session.Connection.SendAsync(new RunnerRunPause { RunId = active.RunId, LeaseEpoch = active.LeaseEpoch }, token).ConfigureAwait(false);
                 RunExecution? execution = (await LeaseAsync(session, active.RunId, active.LeaseEpoch, token).ConfigureAwait(false))?.Execution;
-                execution?.Progress(new RunProgress { Phase = "evaluate", TotalTrials = active.TotalTrials, CompletedTrials = active.CompletedTrials, Errors = active.Errors, InputTokens = active.InputTokens, OutputTokens = active.OutputTokens, ElapsedMs = Math.Max(0, (DateTime.UtcNow - (execution.Run.StartedUtc ?? DateTime.UtcNow)).TotalMilliseconds) });
+                execution?.Progress(new RunProgress { Phase = active.TotalMeasurements > 0 ? PerformanceStep.Name : "evaluate", Measurements = active.Measurements, TotalMeasurements = active.TotalMeasurements, TotalTrials = active.TotalTrials, CompletedTrials = active.CompletedTrials, Errors = active.Errors, InputTokens = active.InputTokens, OutputTokens = active.OutputTokens, ElapsedMs = Math.Max(0, (DateTime.UtcNow - (execution.Run.StartedUtc ?? DateTime.UtcNow)).TotalMilliseconds) });
             }
             int now = heartbeat.ActiveRuns.Count(a => !a.Finished);
             bool changed = now != session.Runner.ActiveRuns;

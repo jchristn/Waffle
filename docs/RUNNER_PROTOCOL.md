@@ -700,7 +700,9 @@ The first message on every link.
       "completedTrials": 96,
       "errors": 0,
       "inputTokens": 48211,
-      "outputTokens": 9120
+      "outputTokens": 9120,
+      "measurements": 0,
+      "totalMeasurements": 0
     }
   ],
   "reconnects": 1,
@@ -980,7 +982,9 @@ Shows that the runner is alive.
       "completedTrials": 96,
       "errors": 0,
       "inputTokens": 48211,
-      "outputTokens": 9120
+      "outputTokens": 9120,
+      "measurements": 0,
+      "totalMeasurements": 0
     }
   ],
   "roundTripMs": 18.4,
@@ -1029,6 +1033,8 @@ A run that the runner holds, finished or not, whose messages are not all acknowl
 | `errors` | integer | no | 0 or more; a negative value becomes 0 | Trials that ended in an error. |
 | `inputTokens` | integer | no | 0 or more; a negative value becomes 0 | Input tokens used in this attempt. |
 | `outputTokens` | integer | no | 0 or more; a negative value becomes 0 | Output tokens used in this attempt. |
+| `measurements` | integer | no | 0 or more; a negative value becomes 0 | Performance measurements finished, warm-up included. |
+| `totalMeasurements` | integer | no | 0 or more; a negative value becomes 0 | Performance measurements planned, or 0 while the performance step has not started. |
 
 ### RunnerRunInstruction
 
