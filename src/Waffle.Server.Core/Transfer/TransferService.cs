@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Transfer
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
     using System.IO.Compression;
     using System.Linq;
@@ -74,7 +75,7 @@ namespace Waffle.Server.Core.Transfer
             string hash = FileSet.HashOf(json);
             job.Payload = ServerJson.Serialize(new ImportInput { Hash = hash, Name = given });
             Job ret = await _Jobs.EnqueueAsync(job, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "importStarted", "job", ret.Id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "importStarted", "job", ret.Id, given, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -90,18 +91,20 @@ namespace Waffle.Server.Core.Transfer
             if (request.RunIds == null || request.RunIds.Count < 1) throw ServerException.Invalid("runIds", "required", "Send at least one run.");
             if (request.RunIds.Count > 100) throw ServerException.Invalid("runIds", "outOfRange", "Send at most 100 runs.");
             string? tenantId = null;
+            List<string> names = new List<string>();
             foreach (string id in request.RunIds.Distinct())
             {
                 Run run = await _Database.Runs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("run", id);
                 if (run.ReportPayloadId == null) throw ServerException.Invalid("runIds", "invalid", "The run " + run.Name + " has no report yet.");
                 tenantId ??= run.TenantId;
+                names.Add(run.Name);
                 if (tenantId != run.TenantId) throw ServerException.Invalid("runIds", "invalid", "All runs must belong to one tenant.");
             }
             bool transcripts = request.IncludeTranscripts ?? true;
             if (transcripts && !caller.CanReadContent) throw new ServerException(ErrorCodes.ContentForbidden, "You may not read conversations. Set `includeTranscripts` to false.");
             ExportInput input = new ExportInput { RunIds = request.RunIds.Distinct().ToList(), Format = request.Format ?? ExportFormatEnum.Json, IncludeTranscripts = transcripts, IncludeEvidence = caller.CanReadContent };
             Job ret = await _Jobs.EnqueueAsync(new Job { TenantId = tenantId, Kind = ExportJob.KindName, CreatedByUserId = caller.User.Id, Payload = ServerJson.Serialize(input) }, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "exportStarted", "job", ret.Id, tenantId: tenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "exportStarted", "job", ret.Id, String.Join(", ", names), tenantId: tenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -119,7 +122,7 @@ namespace Waffle.Server.Core.Transfer
             if (job.State != JobStateEnum.Completed || job.PayloadId == null || job.TenantId == null) throw ServerException.InvalidState(ServerJson.EnumText(job.State), "The export has not completed.");
             Payload payload = await _Database.Payloads.ReadAsync(TenantScope.For(job.TenantId), job.PayloadId, token).ConfigureAwait(false) ?? throw new ServerException(ErrorCodes.ContentExpired, "The file no longer exists.");
             Stream stream = _Content.Open(payload);
-            await _Audit.RecordAsync(caller, "exportDownloaded", "job", id, tenantId: job.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "exportDownloaded", "job", id, job.FileName, tenantId: job.TenantId, token: token).ConfigureAwait(false);
             return new ExportFile(job.FileName ?? "export", payload, stream);
         }
 

@@ -47,7 +47,7 @@ namespace Waffle.Server.Routes
                 services.ApplySettings();
                 if (changed.Count > 0)
                 {
-                    await services.Audit.RecordAsync(call.Caller, "settingsChanged", "settings", null, string.Join(", ", changed)).ConfigureAwait(false);
+                    await services.Audit.RecordAsync(call.Caller, "settingsChanged", "settings", null, null, string.Join(", ", changed)).ConfigureAwait(false);
                     services.Events.Publish("settings.updated", null, null, new Dictionary<string, List<string>> { { "names", changed } }, Core.Enums.RoleEnum.SystemAdministrator);
                 }
                 return services.Settings.Describe();

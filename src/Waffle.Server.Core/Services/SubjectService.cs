@@ -100,7 +100,7 @@ namespace Waffle.Server.Core.Services
             if (String.IsNullOrEmpty(request.Value)) throw ServerException.Invalid("value", "required", "`value` is required.");
             SetValue(ret, request.Value);
             await _Database.Secrets.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "secret", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "secret", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -125,7 +125,7 @@ namespace Waffle.Server.Core.Services
             }
             ret.UpdatedUtc = Require.Now();
             if (!await _Database.Secrets.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("secret", id);
-            await _Changes.RecordAsync(caller, "secret", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "secret", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -142,7 +142,7 @@ namespace Waffle.Server.Core.Services
             Subject? user = (await _Database.Subjects.EnumerateAsync(TenantScope.For(secret.TenantId), new SubjectFilter { SecretId = id, MaxResults = 1 }, false, token).ConfigureAwait(false)).Objects.FirstOrDefault();
             if (user != null) throw InUse("The subject " + user.Name + " uses this secret.", user.Id);
             await _Database.Secrets.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "secret", "deleted", id, secret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "secret", "deleted", id, secret.Name, secret.TenantId, token).ConfigureAwait(false);
         }
 
         /// <summary>List subjects.</summary>
@@ -181,7 +181,7 @@ namespace Waffle.Server.Core.Services
             Subject ret = new Subject { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Input.Text(request.Name, "name", true)!, Provider = request.Provider == null ? "openai" : null };
             await ApplyAsync(ret, request, token).ConfigureAwait(false);
             await _Database.Subjects.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "subject", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "subject", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -201,7 +201,7 @@ namespace Waffle.Server.Core.Services
             await ApplyAsync(ret, request, token).ConfigureAwait(false);
             ret.UpdatedUtc = Require.Now();
             if (!await _Database.Subjects.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("subject", id);
-            await _Changes.RecordAsync(caller, "subject", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "subject", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -224,7 +224,7 @@ namespace Waffle.Server.Core.Services
                 if (run != null) throw InUse("The run " + run.Name + " uses this subject and has not ended.", run.Id);
             }
             await _Database.Subjects.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "subject", "deleted", id, subject.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "subject", "deleted", id, subject.Name, subject.TenantId, token).ConfigureAwait(false);
         }
 
         /// <summary>Send one short request to a subject and store the outcome.</summary>
@@ -246,7 +246,7 @@ namespace Waffle.Server.Core.Services
                 stored.LastTestSucceeded = ret.Succeeded;
                 stored.LastTestMessage = ret.Message.Length > 1000 ? ret.Message.Substring(0, 1000) : ret.Message;
                 await _Database.Subjects.UpdateAsync(stored, token).ConfigureAwait(false);
-                await _Changes.RecordAsync(caller, "subject", "tested", id, stored.TenantId, token).ConfigureAwait(false);
+                await _Changes.RecordAsync(caller, "subject", "tested", id, stored.Name, stored.TenantId, token).ConfigureAwait(false);
             }
             return ret;
         }
@@ -352,7 +352,7 @@ namespace Waffle.Server.Core.Services
             Judge ret = new Judge { TenantId = await WriteTenant.OfSubjectAsync(_Database, caller, request.SubjectId, token).ConfigureAwait(false), Name = Input.Text(request.Name, "name", true)!, SubjectId = Input.Text(request.SubjectId, "subjectId", true)! };
             await ApplyAsync(ret, request, token).ConfigureAwait(false);
             await _Database.Judges.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "judge", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "judge", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -373,7 +373,7 @@ namespace Waffle.Server.Core.Services
             await ApplyAsync(ret, request, token).ConfigureAwait(false);
             ret.UpdatedUtc = Require.Now();
             if (!await _Database.Judges.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("judge", id);
-            await _Changes.RecordAsync(caller, "judge", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "judge", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -388,7 +388,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Judge judge = await ReadJudgeAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Judges.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "judge", "deleted", id, judge.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "judge", "deleted", id, judge.Name, judge.TenantId, token).ConfigureAwait(false);
         }
 
         private static ServerException InUse(string message, string usedBy)

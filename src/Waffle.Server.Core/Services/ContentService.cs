@@ -67,7 +67,7 @@ namespace Waffle.Server.Core.Services
                 throw new ServerException(ErrorCodes.ContentForbidden, "Your tenant does not let viewers read captured content.");
             }
             using Stream stream = Open(payload);
-            await _Audit.RecordAsync(caller, "contentRead", "payload", payload.Id, "offset " + offset.ToString(CultureInfo.InvariantCulture) + ", length " + length.ToString(CultureInfo.InvariantCulture), tenantId: payload.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "contentRead", "payload", payload.Id, null, "offset " + offset.ToString(CultureInfo.InvariantCulture) + ", length " + length.ToString(CultureInfo.InvariantCulture), tenantId: payload.TenantId, token: token).ConfigureAwait(false);
             byte[] buffer = new byte[81920];
             // The stream unpacks as it reads, so it cannot jump to the offset.
             for (long left = offset; left > 0;)

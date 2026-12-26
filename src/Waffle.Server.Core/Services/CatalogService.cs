@@ -318,7 +318,7 @@ namespace Waffle.Server.Core.Services
             Suite ret = new Suite { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Name(name, null), Description = Input.KeepOptional(description, null) };
             Describe(ret, files, await InspectSuiteAsync(files, token).ConfigureAwait(false));
             await StoreAsync(ret, files, true, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "suite", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "suite", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -340,7 +340,7 @@ namespace Waffle.Server.Core.Services
             if (files != null) Describe(ret, files, await InspectSuiteAsync(files, token).ConfigureAwait(false));
             ret.UpdatedUtc = Require.Now();
             await StoreAsync(ret, files, false, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "suite", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "suite", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -355,7 +355,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(id, nameof(id));
             Suite suite = await OwnSuiteAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Suites.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "suite", "deleted", id, suite.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "suite", "deleted", id, suite.Name, suite.TenantId, token).ConfigureAwait(false);
         }
 
         /// <summary>Validate files of a suite without storing them.</summary>
@@ -499,7 +499,7 @@ namespace Waffle.Server.Core.Services
             Pack ret = new Pack { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Name(name, found.Name), Description = Input.KeepOptional(description, null) };
             Describe(ret, files, found);
             await StoreAsync(ret, files, true, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "pack", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "pack", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -521,7 +521,7 @@ namespace Waffle.Server.Core.Services
             if (files != null) Describe(ret, files, PackInspector.Inspect(files));
             ret.UpdatedUtc = Require.Now();
             await StoreAsync(ret, files, false, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "pack", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "pack", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -537,7 +537,7 @@ namespace Waffle.Server.Core.Services
             Pack pack = await ReadPackAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Packs.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
             await _Database.Payloads.ReleaseOwnerAsync("pack", id, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "pack", "deleted", id, pack.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "pack", "deleted", id, pack.Name, pack.TenantId, token).ConfigureAwait(false);
         }
 
         /// <summary>Validate files of a pack without storing them.</summary>

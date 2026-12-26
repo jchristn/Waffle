@@ -122,6 +122,7 @@ namespace Waffle.Server.Core.Database.Postgresql.Queries
                 path TEXT COLLATE "C",
                 resource_type TEXT COLLATE "C",
                 resource_id TEXT COLLATE "C",
+                resource_name TEXT COLLATE "C",
                 reason TEXT COLLATE "C",
                 status_code INTEGER,
                 source_ip TEXT COLLATE "C",

@@ -93,7 +93,7 @@ namespace Waffle.Server.Core.Services
             if (tenants.Count < 1)
             {
                 _Limiter.Fail(email);
-                await _Audit.RecordAsync(info, "loginFailed", "failure", email, users.Count < 1 ? "unknown address" : matches.Count < 1 ? "wrong password" : "not active", users.FirstOrDefault()?.TenantId, users.FirstOrDefault()?.Id, token).ConfigureAwait(false);
+                await _Audit.RecordAsync(info, "loginFailed", "failure", email, users.Count < 1 ? "unknown address" : matches.Count < 1 ? "wrong password" : "not active", users.FirstOrDefault()?.TenantId, users.FirstOrDefault()?.Id, token: token).ConfigureAwait(false);
                 throw new ServerException(ErrorCodes.InvalidCredentials, "The email address or password is wrong.");
             }
             if (tenants.Count > 1) throw new ServerException(ErrorCodes.TenantRequired, "This address belongs to several tenants. Send the tenant id.").With("tenantIds", String.Join(",", tenants.Select(t => t.Id)));
@@ -112,7 +112,7 @@ namespace Waffle.Server.Core.Services
             }, token).ConfigureAwait(false);
             user.LastLoginUtc = Require.Now();
             await _Database.Users.UpdateAsync(user, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(info, "loginSucceeded", "success", email, null, user.TenantId, user.Id, token).ConfigureAwait(false);
+            await _Audit.RecordAsync(info, "loginSucceeded", "success", email, null, user.TenantId, user.Id, token: token).ConfigureAwait(false);
             return new LoginResponse { Token = secret, ExpiresUtc = session.ExpiresUtc, User = user, Tenant = tenants[0] };
         }
 
@@ -199,7 +199,7 @@ namespace Waffle.Server.Core.Services
             if (!PasswordHasher.Verify(request.CurrentPassword, user.PasswordHash))
             {
                 _Limiter.Fail(user.Email);
-                await _Audit.RecordAsync(caller, "passwordChanged", "user", user.Id, "wrong current password", "failure", token: token).ConfigureAwait(false);
+                await _Audit.RecordAsync(caller, "passwordChanged", "user", user.Id, user.Email, "wrong current password", "failure", token: token).ConfigureAwait(false);
                 throw new ServerException(ErrorCodes.InvalidCredentials, "The current password is wrong.", 400);
             }
             _Limiter.Succeed(user.Email);
@@ -207,7 +207,7 @@ namespace Waffle.Server.Core.Services
             user.UpdatedUtc = Require.Now();
             await _Database.Users.UpdateAsync(user, token).ConfigureAwait(false);
             await _Database.Sessions.RevokeForUserAsync(user.Id, session.Id, "password changed", token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "passwordChanged", "user", user.Id, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "passwordChanged", "user", user.Id, user.Email, token: token).ConfigureAwait(false);
         }
 
         /// <summary>

@@ -521,6 +521,7 @@ A security relevant event. Audit events outlive the accounts in them.
 | `path` | string | yes | Route template. |
 | `resourceType` | string | yes | Kind of record, one of `auditResourceType` in the code lists. |
 | `resourceId` | string | yes | Record. |
+| `resourceName` | string | yes | Name of the record when the event happened, for a user the email address. It is still there after the record was deleted. |
 | `reason` | string | yes | Explanation. |
 | `statusCode` | integer | yes | Response status. |
 | `sourceIp` | string | yes | Caller address. |
@@ -528,7 +529,7 @@ A security relevant event. Audit events outlive the accounts in them.
 | `traceId` | string | yes | Trace id. |
 | `createdUtc` | time | no | When the record was created. |
 
-`AuditEventFilter`: `eventType`, `outcome`, `userId`, `resourceType`, `resourceId`. Sorts by `created`; default `createdDescending`. `search` covers `principal`, `reason`, `eventType`.
+`AuditEventFilter`: `eventType`, `outcome`, `userId`, `resourceType`, `resourceId`. Sorts by `created`; default `createdDescending`. `search` covers `principal`, `resourceName`, `reason`, `eventType`.
 
 ### Secret
 

@@ -77,7 +77,7 @@ namespace Waffle.Server.Core.Services
             Run run = await RunAsync(caller.Scope, Input.Text(request.RunId, "runId", true)!, "runId", token).ConfigureAwait(false);
             Baseline ret = new Baseline { TenantId = run.TenantId, Name = name, Description = Input.KeepOptional(request.Description, null), RunId = run.Id, SubjectId = run.SubjectId };
             await _Database.Baselines.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "baseline", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "baseline", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -103,7 +103,7 @@ namespace Waffle.Server.Core.Services
             }
             ret.UpdatedUtc = Require.Now();
             if (!await _Database.Baselines.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("baseline", id);
-            await _Changes.RecordAsync(caller, "baseline", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "baseline", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -118,7 +118,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Baseline baseline = await ReadBaselineAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Baselines.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "baseline", "deleted", id, baseline.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "baseline", "deleted", id, baseline.Name, baseline.TenantId, token).ConfigureAwait(false);
         }
 
         /// <summary>List comparisons.</summary>
@@ -186,7 +186,7 @@ namespace Waffle.Server.Core.Services
                 Report = JsonDocument.Parse(ComparisonWriter.ToJson(report)).RootElement.Clone()
             };
             await _Database.Comparisons.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "comparison", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "comparison", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -207,7 +207,7 @@ namespace Waffle.Server.Core.Services
             ret.Name = Input.Keep(request.Name, ret.Name, "name");
             ret.UpdatedUtc = Require.Now();
             if (!await _Database.Comparisons.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("comparison", id);
-            await _Changes.RecordAsync(caller, "comparison", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "comparison", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -222,7 +222,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Comparison comparison = await ReadComparisonAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Comparisons.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "comparison", "deleted", id, comparison.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "comparison", "deleted", id, comparison.Name, comparison.TenantId, token).ConfigureAwait(false);
         }
 
         /// <summary>Scores over time.</summary>

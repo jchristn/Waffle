@@ -39,6 +39,7 @@ namespace Test.Shared.Server
             suite.Add("LastAdministrator", "The protected administrator cannot be removed", LastAdministratorAsync);
             suite.Add("Credentials", "Credentials work until they expire, are disabled or their owner loses the role", CredentialsAsync);
             suite.Add("Audit", "Security events are recorded without secrets", AuditAsync);
+            suite.Add("AuditNames", "An audit event has the name of its record, also after the record is gone, and never a secret value", AuditNamesAsync);
             suite.Add("History", "Requests are recorded without secrets and can be searched, summarized and deleted", HistoryAsync);
             suite.Add("Settings", "Settings are listed with limits, changed at once and never show secrets", SettingsAsync);
             return suite.Build();
@@ -312,6 +313,41 @@ namespace Test.Shared.Server
             CoreAssert.Equal(denied.Id, (await host.Admin.GetAsync("/api/v1/audit-events/" + denied.Id, ct).ConfigureAwait(false)).Expect(200).As<AuditEvent>().Id, "read one");
             (await host.OtherAdmin.GetAsync("/api/v1/audit-events/" + denied.Id, ct).ConfigureAwait(false)).Fails(404, "notFound");
             CoreAssert.True((await host.Admin.PostAsync("/api/v1/audit-events/enumerate", new { eventType = "loginFailed" }, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects.All(e => e.EventType == "loginFailed"), "filter");
+        }
+
+        private static async Task AuditNamesAsync(ServerHost host, CancellationToken ct)
+        {
+            string name = "Atlas " + Guid.NewGuid().ToString("N");
+            string subject = "";
+            Dictionary<string, object> bodies = new Dictionary<string, object>
+            {
+                { "secret", new { name, value = "sk-atlas-never-shown" } },
+                { "subject", new { name, access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m" } },
+                { "profile", new { name, document = new { schemaVersion = "1.0", name = "w" } } },
+                { "suite", new { name, files = new object[] { new { path = "a.json", content = SampleWorld.SuiteDocument } } } },
+                { "pack", new { name, files = new object[] { new { path = "waffle-pack.json", content = SampleWorld.PackDocument }, new { path = "t1/task.md", content = "do" } } } },
+                { "credential", new { name } },
+                { "user", new { email = name.Replace(' ', '.').ToLowerInvariant() + "@a", password = ServerHost.Password } }
+            };
+            foreach (KeyValuePair<string, object> item in bodies)
+            {
+                JsonElement made = (await host.Admin.PostAsync("/api/v1/" + item.Key + "s", item.Value, ct).ConfigureAwait(false)).Expect(201).Json;
+                string id = (item.Key == "credential" ? made.GetProperty("credential") : made).GetProperty("id").GetString()!;
+                if (item.Key == "subject") subject = id;
+                else (await host.Admin.DeleteAsync("/api/v1/" + item.Key + "s/" + id, ct).ConfigureAwait(false)).Expect(204);
+                await NamedAsync(host, item.Key, id, item.Key == "user" ? name.Replace(' ', '.').ToLowerInvariant() + "@a" : name, item.Key == "subject" ? 1 : 2, ct).ConfigureAwait(false);
+            }
+            (await host.Admin.PutAsync("/api/v1/subjects/" + subject, new { name = name + " renamed" }, ct).ConfigureAwait(false)).Expect(200);
+            List<AuditEvent> events = (await host.Admin.GetAsync("/api/v1/audit-events?resourceId=" + subject, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects;
+            CoreAssert.True(events[0].ResourceName == name + " renamed" && events[1].ResourceName == name, "every event keeps the name of its time");
+            ApiReply found = (await host.Admin.GetAsync("/api/v1/audit-events?maxResults=1000&search=" + Uri.EscapeDataString(name), ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.True(found.Json.GetProperty("totalRecords").GetInt64() >= 12 && !found.Text.Contains("never-shown", StringComparison.Ordinal), "search by name: " + found.Text);
+        }
+
+        private static async Task NamedAsync(ServerHost host, string kind, string id, string name, int count, CancellationToken ct)
+        {
+            List<AuditEvent> events = (await host.Admin.GetAsync("/api/v1/audit-events?resourceType=" + kind + "&resourceId=" + id, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects;
+            CoreAssert.True(events.Count == count && events.All(e => e.ResourceName == name), kind + " events with a name: " + String.Join(", ", events.Select(e => e.EventType + "=" + e.ResourceName)));
         }
 
         private static async Task HistoryAsync(ServerHost host, CancellationToken ct)

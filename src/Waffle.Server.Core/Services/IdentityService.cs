@@ -76,7 +76,7 @@ namespace Waffle.Server.Core.Services
             caller.Demand(RoleEnum.SystemAdministrator);
             Tenant ret = new Tenant { Name = Input.Text(request.Name, "name", true)!, Active = request.Active ?? true, AllowViewerContent = request.AllowViewerContent ?? false };
             await _Database.Tenants.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "tenantCreated", "tenant", ret.Id, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "tenantCreated", "tenant", ret.Id, ret.Name, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -98,7 +98,7 @@ namespace Waffle.Server.Core.Services
             ret.AllowViewerContent = request.AllowViewerContent ?? ret.AllowViewerContent;
             ret.UpdatedUtc = Require.Now();
             await _Database.Tenants.UpdateAsync(ret, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "tenantUpdated", "tenant", ret.Id, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "tenantUpdated", "tenant", ret.Id, ret.Name, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -169,7 +169,7 @@ namespace Waffle.Server.Core.Services
                 Active = request.Active ?? true
             };
             await _Database.Users.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "userCreated", "user", ret.Id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "userCreated", "user", ret.Id, ret.Email, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -201,7 +201,7 @@ namespace Waffle.Server.Core.Services
             ret.UpdatedUtc = Require.Now();
             await _Database.Users.UpdateAsync(ret, token).ConfigureAwait(false);
             if (end) await _Database.Sessions.RevokeForUserAsync(ret.Id, caller.Session?.Id, "account changed", token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "userUpdated", "user", ret.Id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "userUpdated", "user", ret.Id, ret.Email, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -277,7 +277,7 @@ namespace Waffle.Server.Core.Services
                 ExpiresUtc = Expiry(request.ExpiresUtc)
             };
             await _Database.Credentials.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "credentialCreated", "credential", ret.Id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "credentialCreated", "credential", ret.Id, ret.Name, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return new CredentialCreatedResponse { Credential = ret, SecretKey = secret };
         }
 
@@ -302,7 +302,7 @@ namespace Waffle.Server.Core.Services
             ret.ExpiresUtc = request.ExpiresUtc == null ? ret.ExpiresUtc : Expiry(request.ExpiresUtc);
             ret.UpdatedUtc = Require.Now();
             await _Database.Credentials.UpdateAsync(ret, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "credentialUpdated", "credential", ret.Id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "credentialUpdated", "credential", ret.Id, ret.Name, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 

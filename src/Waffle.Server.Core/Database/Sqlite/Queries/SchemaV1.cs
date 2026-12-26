@@ -122,6 +122,7 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
                 path TEXT,
                 resource_type TEXT,
                 resource_id TEXT,
+                resource_name TEXT,
                 reason TEXT,
                 status_code INTEGER,
                 source_ip TEXT,

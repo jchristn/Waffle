@@ -249,7 +249,7 @@ namespace Waffle.Server.Mcp
             {
                 ServerException error = _Translate(e, info);
                 _LogRefusal(info, error, user.User.Id);
-                if (error.Status == 403) await _Owner.Services.Audit.RecordAsync(user, "accessDenied", null, null, error.Code == ErrorCodes.AccessDenied ? "needs " + ServerJson.EnumText(tool.Role) : error.Code, "denied").ConfigureAwait(false);
+                if (error.Status == 403) await _Owner.Services.Audit.RecordAsync(user, "accessDenied", null, null, null, error.Code == ErrorCodes.AccessDenied ? "needs " + ServerJson.EnumText(tool.Role) : error.Code, "denied").ConfigureAwait(false);
                 result = McpErrors.Describe(error, info);
                 failed = true;
             }

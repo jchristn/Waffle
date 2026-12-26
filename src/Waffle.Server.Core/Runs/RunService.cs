@@ -365,7 +365,7 @@ namespace Waffle.Server.Core.Runs
         {
             Run ret = await ReadAsync(caller, id, token).ConfigureAwait(false);
             _Events.Publish(type, ret.TenantId, id, ret);
-            await _Audit.RecordAsync(caller, audit, "run", id, reason, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, audit, "run", id, ret.Name, reason, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -619,7 +619,7 @@ namespace Waffle.Server.Core.Runs
                 return new RunCreated(await RepeatedAsync(caller, run.IdempotencyKey, run.RequestHash!, token).ConfigureAwait(false) ?? throw new InvalidOperationException("The first run is missing.", e), true);
             }
             _Events.Publish("run.created", run.TenantId, run.Id, run);
-            await _Audit.RecordAsync(caller, "runCreated", "run", run.Id, tenantId: run.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "runCreated", "run", run.Id, run.Name, tenantId: run.TenantId, token: token).ConfigureAwait(false);
             _Scheduler.Wake();
             return new RunCreated(run, false);
         }

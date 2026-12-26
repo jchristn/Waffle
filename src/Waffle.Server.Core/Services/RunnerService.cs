@@ -118,7 +118,7 @@ namespace Waffle.Server.Core.Services
                 ExpiresUtc = Require.Now().AddMinutes(request.ExpiresMinutes ?? 60)
             };
             await _Database.RunnerEnrollments.CreateAsync(enrollment, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "runnerEnrollment", "created", enrollment.Id, enrollment.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "runnerEnrollment", "created", enrollment.Id, enrollment.Name, enrollment.TenantId, token).ConfigureAwait(false);
             return new RunnerEnrollmentResponse { Enrollment = enrollment, Token = secret };
         }
 
@@ -154,7 +154,7 @@ namespace Waffle.Server.Core.Services
             };
             if (!await _Database.RunnerEnrollments.RedeemAsync(enrollment.Id, runner, Require.Now(), token).ConfigureAwait(false)) throw await UnusableAsync(enrollment, info, token).ConfigureAwait(false);
             await _Database.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = runner.TenantId, RunnerId = runner.Id, EventType = "enrolled", Message = runner.Version }, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(info, "runner", "enrolled", runner.Id, runner.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(info, "runner", "enrolled", runner.Id, runner.Name, runner.TenantId, token).ConfigureAwait(false);
             return new RunnerRedeemResponse { RunnerId = runner.Id, Name = runner.Name, Credential = credential };
         }
 
@@ -178,7 +178,7 @@ namespace Waffle.Server.Core.Services
                 return true;
             }, token).ConfigureAwait(false) ?? throw ServerException.NotFound("runner", id);
             await _Database.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = ret.TenantId, RunnerId = id, EventType = "revoked" }, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "runner", "revoked", id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "runner", "revoked", id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             await _Hub.RevokeAsync(id).ConfigureAwait(false);
             return ret;
         }

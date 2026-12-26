@@ -32,17 +32,18 @@ namespace Waffle.Server.Core.Services
         /// <param name="kind">Kind of record, such as <c>subject</c>.</param>
         /// <param name="action"><c>created</c>, <c>updated</c> or <c>deleted</c>.</param>
         /// <param name="id">Record.</param>
+        /// <param name="name">Name of the record at this moment, or null. Never a secret value.</param>
         /// <param name="tenantId">Tenant of the record.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        public async Task RecordAsync(Caller caller, string kind, string action, string id, string? tenantId, CancellationToken token = default)
+        public async Task RecordAsync(Caller caller, string kind, string action, string id, string? name, string? tenantId, CancellationToken token = default)
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotBlank(kind, nameof(kind));
             Require.NotBlank(action, nameof(action));
             Require.NotBlank(id, nameof(id));
             if (_Announced.Contains(kind)) _Events.Publish(kind + ".updated", tenantId, null, new Dictionary<string, string> { { "id", id }, { "action", action } });
-            await _Audit.RecordAsync(caller, kind + action.Substring(0, 1).ToUpperInvariant() + action.Substring(1), kind, id, tenantId: tenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, kind + action.Substring(0, 1).ToUpperInvariant() + action.Substring(1), kind, id, name, tenantId: tenantId, token: token).ConfigureAwait(false);
         }
 
         /// <summary>Announce and record a change that no signed-in user made.</summary>
@@ -50,10 +51,11 @@ namespace Waffle.Server.Core.Services
         /// <param name="kind">Kind of record.</param>
         /// <param name="action">What happened.</param>
         /// <param name="id">Record.</param>
+        /// <param name="name">Name of the record at this moment, or null. Never a secret value.</param>
         /// <param name="tenantId">Tenant.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        public async Task RecordAsync(RequestInfo request, string kind, string action, string id, string tenantId, CancellationToken token = default)
+        public async Task RecordAsync(RequestInfo request, string kind, string action, string id, string? name, string tenantId, CancellationToken token = default)
         {
             Require.NotNull(request, nameof(request));
             Require.NotBlank(kind, nameof(kind));
@@ -61,7 +63,7 @@ namespace Waffle.Server.Core.Services
             Require.NotBlank(id, nameof(id));
             Require.NotBlank(tenantId, nameof(tenantId));
             if (_Announced.Contains(kind)) _Events.Publish(kind + ".updated", tenantId, null, new Dictionary<string, string> { { "id", id }, { "action", action } });
-            await _Audit.RecordAsync(request, kind + action.Substring(0, 1).ToUpperInvariant() + action.Substring(1), "success", null, id, tenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(request, kind + action.Substring(0, 1).ToUpperInvariant() + action.Substring(1), "success", null, null, tenantId, null, kind, id, name, token).ConfigureAwait(false);
         }
     }
 }
