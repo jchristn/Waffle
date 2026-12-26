@@ -105,7 +105,7 @@ namespace Test.Shared.Server.Docs
             }
             else if (node is JsonObject map)
             {
-                int most = map.Count > 100 ? 1 : Int32.MaxValue;
+                int most = map.Count > 150 ? 1 : Int32.MaxValue;
                 foreach (string name in map.Select(p => p.Key).ToList())
                 {
                     if (map.Count > most && map.IndexOf(name) >= most) map.Remove(name);

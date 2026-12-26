@@ -42,6 +42,7 @@ namespace Waffle.Server.Core.Runs
         private readonly ExecutorRouter _Router;
         private readonly RunScheduler _Scheduler;
         private readonly RunnerLeaseStore _Leases;
+        private readonly RunResumeCheck _Resume;
         private readonly ServerSettings _Settings;
         private readonly AuditService _Audit;
         private readonly EventHub _Events;
@@ -57,11 +58,11 @@ namespace Waffle.Server.Core.Runs
         /// <param name="reports">Report store.</param>
         /// <param name="router">Executor router.</param>
         /// <param name="scheduler">Scheduler.</param>
-        /// <param name="leases">Leases of runners.</param>
+        /// <param name="hub">Connected runners and their leases.</param>
         /// <param name="settings">Settings.</param>
         /// <param name="audit">Audit log.</param>
         /// <param name="events">Events.</param>
-        public RunService(IDatabase database, SubjectService subjects, CatalogService catalog, ProfileService profiles, ReportStore reports, ExecutorRouter router, RunScheduler scheduler, RunnerLeaseStore leases, ServerSettings settings, AuditService audit, EventHub events)
+        public RunService(IDatabase database, SubjectService subjects, CatalogService catalog, ProfileService profiles, ReportStore reports, ExecutorRouter router, RunScheduler scheduler, RunnerHub hub, ServerSettings settings, AuditService audit, EventHub events)
         {
             _Database = Require.NotNull(database, nameof(database));
             _Subjects = Require.NotNull(subjects, nameof(subjects));
@@ -70,7 +71,8 @@ namespace Waffle.Server.Core.Runs
             _Reports = Require.NotNull(reports, nameof(reports));
             _Router = Require.NotNull(router, nameof(router));
             _Scheduler = Require.NotNull(scheduler, nameof(scheduler));
-            _Leases = Require.NotNull(leases, nameof(leases));
+            _Leases = Require.NotNull(hub, nameof(hub)).Leases;
+            _Resume = new RunResumeCheck(_Database, hub);
             _Settings = Require.NotNull(settings, nameof(settings));
             _Audit = Require.NotNull(audit, nameof(audit));
             _Events = Require.NotNull(events, nameof(events));
@@ -87,6 +89,7 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(filter, nameof(filter));
             EnumerationResult<Run> ret = await _Database.Runs.EnumerateAsync(caller.Scope, filter, false, token).ConfigureAwait(false);
             foreach (Run run in ret.Objects) _Scheduler.CountLive(run);
+            await _Resume.AddAsync(ret.Objects, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -99,7 +102,9 @@ namespace Waffle.Server.Core.Runs
         {
             Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
-            return _Scheduler.CountLive(await _Database.Runs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("run", id));
+            Run ret = _Scheduler.CountLive(await _Database.Runs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("run", id));
+            await _Resume.AddAsync(new List<Run> { ret }, token).ConfigureAwait(false);
+            return ret;
         }
 
         /// <summary>Plan a run. Nothing is sent to the model.</summary>
@@ -327,9 +332,8 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
-            if (run.Source == RunSourceEnum.Import) throw Wrong(run, "An imported run cannot be continued.");
             if (!RunStates.Resumable.Contains(run.State)) throw Wrong(run, "Only a paused, incomplete, failed or cancelled run can be continued.");
-            if (run.ContentExpiredUtc != null) throw Wrong(run, "Retention deleted the journal of this run, so continuing would repeat all of it. Start a new run instead.");
+            if (run.Resume != null && !run.Resume.Possible) throw Closed(run, run.Resume.Reason!);
             int repeat = run.IncompleteReason == null ? 0 : ServerRunExecutor.TrialsToRepeat(await RunJournalStore.ReadAsync(_Database, run, token).ConfigureAwait(false));
             if (run.State != RunStateEnum.Paused) await _Leases.RestartAsync(run, token).ConfigureAwait(false);
             RunExecutorOption option = await _Router.ChooseAsync(await _Scheduler.WorkAsync(run, token).ConfigureAwait(false), token).ConfigureAwait(false);
@@ -398,6 +402,13 @@ namespace Waffle.Server.Core.Runs
         private static ServerException Wrong(Run run, string message)
         {
             return ServerException.InvalidState(ServerJson.EnumText(run.State), message);
+        }
+
+        private static ServerException Closed(Run run, RunMessage reason)
+        {
+            ServerException ret = Wrong(run, reason.Text).With("reason", reason.Code);
+            foreach (KeyValuePair<string, string> value in reason.Parameters) ret.With(value.Key, value.Value);
+            return ret;
         }
 
         private static string Cut(string name)

@@ -47,6 +47,14 @@ namespace Test.Shared.Server.Support
         /// </summary>
         public MemoryRunnerLog Log { get; } = new MemoryRunnerLog();
 
+        /// <summary>
+        /// Requests that wait for a place under the limit of the runner.
+        /// </summary>
+        public int WaitingRequests
+        {
+            get { return _Current?.WaitingRequests ?? 0; }
+        }
+
         private RunnerMachine(ServerHost host, string name)
         {
             _Host = host;
@@ -163,6 +171,16 @@ namespace Test.Shared.Server.Support
             }
             CoreAssert.Equal(state, runner.State, "state of the runner; log: " + String.Join(" | ", Log.Lines.TakeLast(6)));
             return runner;
+        }
+
+        /// <summary>
+        /// Lose the finished trials that the stopped runner kept, as after a full disk or a cleaned folder.
+        /// </summary>
+        public void Forget()
+        {
+            string kept = Path.Combine(_Folder, "kept");
+            CoreAssert.True(_Stop == null && Directory.Exists(kept), "a stopped runner that kept something in " + kept);
+            Directory.Delete(kept, true);
         }
 
         /// <inheritdoc />

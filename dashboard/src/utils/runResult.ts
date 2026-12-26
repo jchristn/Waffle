@@ -1,4 +1,5 @@
 import type { Run } from '../api/types.ts';
+import { isActive } from '../views/run/runState.ts';
 
 /**
  * What a run has to show: `score` for dimension scores, `packs` for tasks only, `measured` for timings only, and `none` when it
@@ -21,4 +22,14 @@ export function onlyPacks(run: Pick<Run, 'overallScore' | 'packTrials' | 'caseCo
 export function quarter(done: number, total: number): number {
   if (!(total > 0) || !(done > 0)) return 0;
   return Math.min(75, Math.floor((done / total) * 4) * 25);
+}
+
+/** Whether trials ended but the run has no report, which would hold the score, for example because the runner was revoked. */
+export function reportMissing(run: Pick<Run, 'state' | 'source' | 'overallScore' | 'hasReport' | 'completedTrials'>): boolean {
+  return !isActive(run) && run.source !== 'import' && run.overallScore === null && !run.hasReport && run.completedTrials > 0;
+}
+
+/** The catalog key of the reason why a run has no score. */
+export function noScoreKey(run: Parameters<typeof reportMissing>[0]): 'run.scorePending' | 'run.noReport' | 'run.noScore' {
+  return isActive(run) ? 'run.scorePending' : reportMissing(run) ? 'run.noReport' : 'run.noScore';
 }

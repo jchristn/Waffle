@@ -60,6 +60,41 @@ namespace Waffle.Server.Core.Runs
         public const string RunnerRunEnded = "runnerRunEnded";
 
         /// <summary>
+        /// Event: the runner was revoked or deleted while it had the run, so its report cannot arrive. Parameter `runner`.
+        /// </summary>
+        public const string RunnerRevoked = "runnerRevoked";
+
+        /// <summary>
+        /// Resume: an imported run has nothing to continue.
+        /// </summary>
+        public const string ResumeImported = "resumeImported";
+
+        /// <summary>
+        /// Resume: retention deleted the journal.
+        /// </summary>
+        public const string ResumeContentExpired = "resumeContentExpired";
+
+        /// <summary>
+        /// Resume: the runner with the finished trials was revoked. Parameter `runner`.
+        /// </summary>
+        public const string ResumeRunnerRevoked = "resumeRunnerRevoked";
+
+        /// <summary>
+        /// Resume: the runner with the finished trials was deleted.
+        /// </summary>
+        public const string ResumeRunnerDeleted = "resumeRunnerDeleted";
+
+        /// <summary>
+        /// Resume: the runner is not connected, so the run waits for it. Parameter `runner`.
+        /// </summary>
+        public const string ResumeRunnerAway = "resumeRunnerAway";
+
+        /// <summary>
+        /// Resume: the runner no longer has the finished trials, so the run starts over. Parameter `runner`.
+        /// </summary>
+        public const string ResumeTrialsLost = "resumeTrialsLost";
+
+        /// <summary>
         /// Event: records were damaged on the runner's disk.
         /// </summary>
         public const string RecordsLost = "recordsLost";
@@ -77,11 +112,16 @@ namespace Waffle.Server.Core.Runs
         /// <summary>
         /// Codes of run events that come from the server.
         /// </summary>
-        public static IReadOnlyList<string> Events { get; } = new List<string> { RunStarted, RunResumed, RunResumedRepeating, PauseRequested, RequestRetried, TrialFailed, EventsLeftOut, RunnerStartsOver, RunnerState, RunnerRunEnded, RecordsLost, PackTrialRepeats };
+        public static IReadOnlyList<string> Events { get; } = new List<string> { RunStarted, RunResumed, RunResumedRepeating, PauseRequested, RequestRetried, TrialFailed, EventsLeftOut, RunnerStartsOver, RunnerState, RunnerRunEnded, RunnerRevoked, RecordsLost, PackTrialRepeats };
+
+        /// <summary>
+        /// Codes of what continuing a run would do.
+        /// </summary>
+        public static IReadOnlyList<string> Resume { get; } = new List<string> { ResumeImported, ResumeContentExpired, ResumeRunnerRevoked, ResumeRunnerDeleted, ResumeRunnerAway, ResumeTrialsLost };
 
         /// <summary>
         /// Every code of a sentence or event, those of reports first.
         /// </summary>
-        public static IReadOnlyList<string> All { get; } = ReportMessageCodes.All.Concat(Plan).Concat(Events).ToList();
+        public static IReadOnlyList<string> All { get; } = ReportMessageCodes.All.Concat(Plan).Concat(Events).Concat(Resume).ToList();
     }
 }

@@ -184,7 +184,7 @@ namespace Waffle.Server.Core.Database
         internal WriteBatch ClosePhases(string runId, bool first = false)
         {
             Require.NotBlank(runId, nameof(runId));
-            _Steps.Insert(first ? 0 : _Steps.Count, sql => sql.ExecuteAsync("UPDATE run_phases SET status = 'cancelled' WHERE run_id = @p0 AND status = 'running'", runId));
+            _Steps.Insert(first ? 0 : _Steps.Count, sql => sql.ExecuteAsync(RunMethods.ClosePhases, runId));
             return this;
         }
 

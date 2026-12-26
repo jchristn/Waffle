@@ -17,6 +17,16 @@ namespace Waffle.Server.Core.Database
         };
 
         /// <summary>
+        /// Ends the steps of run `@p0` that are still open, with what they had done, because nobody else will say it.
+        /// </summary>
+        internal const string ClosePhases = "UPDATE run_phases SET status = 'cancelled', completed_count = " + _Done + " WHERE run_id = @p0 AND status = 'running'";
+
+        private const string _Finished = "CASE name WHEN 'performance' THEN (SELECT COUNT(*) FROM performance_samples p WHERE p.run_id = @p0)"
+            + " WHEN 'evaluate' THEN (SELECT COUNT(*) FROM trials t WHERE t.run_id = @p0 AND t.status IN ('graded', 'error', 'notApplicable') AND t.dimension NOT LIKE 'pack:%')"
+            + " WHEN 'packs' THEN (SELECT COUNT(*) FROM trials t WHERE t.run_id = @p0 AND t.status IN ('graded', 'error', 'notApplicable') AND t.dimension LIKE 'pack:%') ELSE completed_count END";
+        private const string _Done = "CASE WHEN item_count > 0 AND (" + _Finished + ") > item_count THEN item_count ELSE (" + _Finished + ") END";
+
+        /// <summary>
         /// Columns that change while a run executes, by users or the scheduler.
         /// </summary>
         internal static IReadOnlyCollection<string> LiveColumns { get; } = new HashSet<string> { "name", "labels", "pinned", "state", "epoch", "last_sequence", "content_expired_utc" };
@@ -62,6 +72,8 @@ namespace Waffle.Server.Core.Database
             Require.NotNull(from, nameof(from));
             SqlConditions conditions = new SqlConditions();
             string set = "state = " + conditions.Add(Require.Defined(to, nameof(to))) + ", updated_utc = " + conditions.Add(Require.Now());
+            // How it ended before says nothing about a run that is on its way again.
+            if (to == RunStateEnum.Queued || to == RunStateEnum.WaitingForRunner) set += ", error_code = NULL, error_message = NULL";
             if (newEpoch) set += ", epoch = epoch + 1, last_sequence = 0";
             conditions.Equal("id", id);
             conditions.In("state", from);
@@ -69,7 +81,7 @@ namespace Waffle.Server.Core.Database
             {
                 if (await sql.ExecuteAsync("UPDATE runs SET " + set + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) < 1) return null;
                 // Nothing works on a run that waited or was paused, so nobody else would end its steps.
-                if (to == RunStateEnum.Cancelled) await sql.ExecuteAsync("UPDATE run_phases SET status = 'cancelled' WHERE run_id = @p0 AND status = 'running'", id).ConfigureAwait(false);
+                if (to == RunStateEnum.Cancelled) await sql.ExecuteAsync(ClosePhases, id).ConfigureAwait(false);
                 SqlConditions read = new SqlConditions();
                 read.Equal("id", id);
                 return (await TableSql.SelectAsync(sql, Table, read, "", true).ConfigureAwait(false)).FirstOrDefault();

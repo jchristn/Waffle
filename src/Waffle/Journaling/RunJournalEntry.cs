@@ -15,6 +15,9 @@ namespace Waffle.Journaling
         private long? _InputTokens = null;
         private long? _OutputTokens = null;
         private int? _JudgeRequests = null;
+        private long? _JudgeInputTokens = null;
+        private long? _JudgeOutputTokens = null;
+        private decimal? _JudgeCostUsd = null;
         private int? _RepeatedTrials = null;
 
         /// <summary>
@@ -105,6 +108,38 @@ namespace Waffle.Journaling
             get { return _JudgeRequests; }
             set { _JudgeRequests = Guard.AtLeastZero(value); }
         }
+
+        /// <summary>
+        /// Input tokens of the judge for this trial, or null when no request was measured. Negative values become 0.
+        /// </summary>
+        public long? JudgeInputTokens
+        {
+            get { return _JudgeInputTokens; }
+            set { _JudgeInputTokens = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of the judge for this trial, or null when no request was measured. Negative values become 0.
+        /// </summary>
+        public long? JudgeOutputTokens
+        {
+            get { return _JudgeOutputTokens; }
+            set { _JudgeOutputTokens = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Cost of the judge for this trial in US dollars, or null when it is not known. Negative values become 0.
+        /// </summary>
+        public decimal? JudgeCostUsd
+        {
+            get { return _JudgeCostUsd; }
+            set { _JudgeCostUsd = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// True when some of these token counts were estimated, otherwise null.
+        /// </summary>
+        public bool? JudgeTokensEstimated { get; set; }
 
         /// <summary>
         /// Why tool cases do not apply, or why the run ended incomplete.

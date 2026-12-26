@@ -222,6 +222,26 @@ namespace Waffle.Server.Core.Runners
         }
 
         /// <summary>
+        /// Read the run of a lease as it is stored.
+        /// </summary>
+        /// <param name="lease">Lease.</param>
+        /// <returns>Run, or null when it was deleted.</returns>
+        internal Task<Run?> ReadRunAsync(RunnerLease lease)
+        {
+            return _Database.Runs.ReadAsync(TenantScope.All, Require.NotNull(lease, nameof(lease)).RunId);
+        }
+
+        /// <summary>
+        /// Raise the counts of a run to what its stored trace has.
+        /// </summary>
+        /// <param name="run">Run.</param>
+        /// <returns>Task.</returns>
+        internal Task CountStoredAsync(Run run)
+        {
+            return _Database.Analytics.CountStoredAsync(Require.NotNull(run, nameof(run)));
+        }
+
+        /// <summary>
         /// Read some of the stored messages of a lease.
         /// </summary>
         /// <param name="lease">Lease.</param>

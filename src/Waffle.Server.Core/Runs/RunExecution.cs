@@ -6,6 +6,7 @@ namespace Waffle.Server.Core.Runs
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Configuration;
+    using Waffle.Execution;
     using Waffle.Reporting;
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Database;
@@ -34,6 +35,7 @@ namespace Waffle.Server.Core.Runs
         private IReadOnlyList<ISuiteSource> _Suites = new List<ISuiteSource>();
         private RunProgress? _Held = null;
         private RunProgress? _Latest = null;
+        private RunProgress? _Most = null;
         private bool _ProgressEnded = false;
 
         /// <summary>
@@ -239,6 +241,7 @@ namespace Waffle.Server.Core.Runs
             {
                 if (_ProgressEnded) return;
                 _Latest = progress;
+                if (_Most == null || progress.Requests + progress.JudgeRequests >= _Most.Requests + _Most.JudgeRequests) _Most = progress;
                 TimeSpan since = _LastProgress == 0 ? _ProgressInterval : Stopwatch.GetElapsedTime(_LastProgress);
                 if (progress.Phase == "done" || (since >= _ProgressInterval && _Held == null))
                 {
@@ -252,11 +255,51 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
-        /// The newest progress of this attempt, announced or not, or null before the first one.
+        /// The progress with the most requests since the run started or started over, or null. A runner that starts again counts from 0.
+        /// </summary>
+        internal RunProgress? Most
+        {
+            get { lock (_Lock) return _Most; }
+        }
+
+        /// <summary>
+        /// Begin to count again, because the run starts over.
+        /// </summary>
+        /// <param name="keepLatest">Whether the latest progress is that of the new start already.</param>
+        internal void ForgetProgress(bool keepLatest)
+        {
+            lock (_Lock)
+            {
+                if (!keepLatest) _Latest = null;
+                _Most = _Latest;
+            }
+        }
+
+        /// <summary>
+        /// Last progress, or null.
         /// </summary>
         internal RunProgress? Latest
         {
             get { lock (_Lock) return _Latest; }
+        }
+
+        /// <summary>
+        /// Work out the costs of a run that has no report, from its tokens and today's prices.
+        /// </summary>
+        /// <param name="run">Run with its counts.</param>
+        internal void Price(Run run)
+        {
+            Require.NotNull(run, nameof(run));
+            decimal? priceIn = Subject?.InputPricePerMillionTokens;
+            decimal? priceOut = Subject?.OutputPricePerMillionTokens;
+            // A cost that was reported for the same tokens is right. Trials that arrived after the last report make it too small.
+            RunProgress? reported = Latest;
+            bool same = reported != null && reported.InputTokens == run.InputTokens && reported.OutputTokens == run.OutputTokens;
+            if (run.EstimatedCostUsd == null || !same) run.EstimatedCostUsd = RunBudget.Cost(run.InputTokens, run.OutputTokens, priceIn, priceOut) ?? run.EstimatedCostUsd;
+            run.MeasurementCostUsd = run.MeasurementRequests < 1 ? null : RunBudget.Cost(run.MeasurementInputTokens, run.MeasurementOutputTokens, priceIn, priceOut);
+            run.PackCostUsd = run.PackInputTokens + run.PackOutputTokens < 1 ? null : RunBudget.Cost(run.PackInputTokens, run.PackOutputTokens, priceIn, priceOut);
+            // Several judges can have several prices. Then only the recorded costs are right.
+            if (run.JudgeInputTokens != null && NamedJudges.Count < 1) run.JudgeCostUsd = RunBudget.Cost(run.JudgeInputTokens.Value, run.JudgeOutputTokens ?? 0, JudgeSubject?.InputPricePerMillionTokens, JudgeSubject?.OutputPricePerMillionTokens);
         }
 
         /// <summary>

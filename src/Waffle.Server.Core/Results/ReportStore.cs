@@ -11,6 +11,7 @@ namespace Waffle.Server.Core.Results
     using Waffle.Exceptions;
     using Waffle.Execution;
     using Waffle.Graders;
+    using Waffle.Packs;
     using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Server.Core.Catalog;
@@ -90,9 +91,10 @@ namespace Waffle.Server.Core.Results
         /// <param name="json">The report as it was received.</param>
         /// <param name="create">Whether the run is new.</param>
         /// <param name="batch">Batch to add to, or null for a new one.</param>
+        /// <param name="packs">Results of task packs that are not in the report, or null.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>What happened to the batch.</returns>
-        public async Task<BatchOutcomeEnum> StoreAsync(Run run, EvaluationReport report, byte[] json, bool create, WriteBatch? batch = null, CancellationToken token = default)
+        public async Task<BatchOutcomeEnum> StoreAsync(Run run, EvaluationReport report, byte[] json, bool create, WriteBatch? batch = null, PackEvaluation? packs = null, CancellationToken token = default)
         {
             Require.NotNull(run, nameof(run));
             Require.NotNull(report, nameof(report));
@@ -102,6 +104,8 @@ namespace Waffle.Server.Core.Results
             PerformanceContent.RemoveFromWarnings(report);
             PayloadBatch payloads = new PayloadBatch(_Store, run.TenantId, run.Id);
             Describe(run, report);
+            packs ??= report.Packs;
+            if (packs != null) PackRows.AddUsage(run, packs);
             run.ReportHash = FileSet.HashOf(json);
             if (create && report.Packs != null) PackRows.Count(run, report.Packs);
             await payloads.AddAsync(json, "application/json", "content", "run", run.Id, _FullField, token).ConfigureAwait(false);
@@ -247,7 +251,10 @@ namespace Waffle.Server.Core.Results
             run.Requests = report.Usage.Requests;
             run.Retries = report.Usage.Retries;
             run.JudgeRequests = report.Usage.JudgeRequests;
-            run.TokensEstimated = report.Usage.TokensEstimated;
+            run.JudgeInputTokens = report.Usage.JudgeInputTokens;
+            run.JudgeOutputTokens = report.Usage.JudgeOutputTokens;
+            run.JudgeCostUsd = report.Usage.JudgeCostUsd;
+            run.TokensEstimated = report.Usage.TokensEstimated || report.Usage.JudgeTokensEstimated;
             run.EstimatedCostUsd = report.Usage.EstimatedCostUsd;
             if (report.Replay != null) DescribeReplay(run, report.Replay);
             PerformanceUsage? measured = report.Performance?.Usage;
@@ -283,7 +290,8 @@ namespace Waffle.Server.Core.Results
             run.JudgeInputTokens = replay.JudgeInputTokens;
             run.JudgeOutputTokens = replay.JudgeOutputTokens;
             run.TokensEstimated = replay.TokensEstimated;
-            run.EstimatedCostUsd = replay.EstimatedCostUsd;
+            run.EstimatedCostUsd = null;
+            run.JudgeCostUsd = replay.EstimatedCostUsd;
         }
 
         // A report calls a case graded when it ran. With nothing but errors there is no grade.

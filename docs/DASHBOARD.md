@@ -35,8 +35,15 @@ A run has 13 tabs, each with its own address: `/runs/<id>` for the overview, and
 A new run can measure the performance of a model: "Steps" chooses between what the profile says, the cases, the performance
 step, both, or only task packs. The review shows what would be measured and what the server's limits skip. The Performance tab shows the times,
 the suggested timeouts, the context size, the effect of the prompt cache, and why something was not measured.
-A run that only measured opens on this tab. What measurements used is part of every sum, on Home, in Analytics and on the run,
-and is named beside it, so it can be told apart from the cases.
+A run that only measured opens on this tab.
+
+Every total of tokens, requests and cost has the same parts everywhere: the cases, the measurements, the task packs, the judge, and what a
+run used before it started over. The parts are named beside the total, and the Usage tab of a run lists each of them. A part without a
+known price leaves the cost of the run unknown.
+
+"Resume" continues a run from its finished trials. For a run on a runner these are on that runner. The page says before you resume when the
+runner is away, and it asks first when the trials are lost and the run would start over. The button is closed, with the reason, when the
+runner was revoked or deleted.
 
 A trial shows where its time went: waiting in Waffle, waiting between retries, the time to the first output, generating, tools,
 grading and the rest. The parts add up to the total time. A part that is not known says why, and "Model time" leaves out all

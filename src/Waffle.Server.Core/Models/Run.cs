@@ -7,6 +7,7 @@ namespace Waffle.Server.Core.Models
     using System.Linq;
     using Waffle.Reporting;
     using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Runs;
 
     /// <summary>
     /// One evaluation, started here or imported.
@@ -50,6 +51,15 @@ namespace Waffle.Server.Core.Models
         private decimal? _MeasurementCostUsd = null;
         private long? _JudgeInputTokens = null;
         private long? _JudgeOutputTokens = null;
+        private decimal? _JudgeCostUsd = null;
+        private long _PackRequests = 0;
+        private long _PackInputTokens = 0;
+        private long _PackOutputTokens = 0;
+        private decimal? _PackCostUsd = null;
+        private long _EarlierRequests = 0;
+        private long _EarlierInputTokens = 0;
+        private long _EarlierOutputTokens = 0;
+        private decimal? _EarlierCostUsd = null;
         private string? _ReplayBlockedBy = ReplayProblems.NoReport;
         private long? _MaxTokens = null;
         private decimal? _MaxCostUsd = null;
@@ -482,8 +492,7 @@ namespace Waffle.Server.Core.Models
         public bool TokensEstimated { get; set; } = false;
 
         /// <summary>
-        /// Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of
-        /// the judge, because nothing was sent to the model.
+        /// Estimated cost of what the model did for the cases in US dollars, or null when it is not known.
         /// </summary>
         public decimal? EstimatedCostUsd
         {
@@ -528,7 +537,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Input tokens of the judge when stored conversations were judged again, or null in other runs. Minimum 0. Default null.
+        /// Input tokens of the judge, or null when none were measured. They are not among <see cref="InputTokens"/>. Minimum 0. Default null.
         /// </summary>
         public long? JudgeInputTokens
         {
@@ -537,7 +546,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Output tokens of the judge when stored conversations were judged again, or null in other runs. Minimum 0. Default null.
+        /// Output tokens of the judge, or null when none were measured. They are not among <see cref="OutputTokens"/>. Minimum 0. Default null.
         /// </summary>
         public long? JudgeOutputTokens
         {
@@ -546,12 +555,93 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// All tokens of the run: input and output of the cases, of the performance step, and of the judge when stored conversations
-        /// were judged again. Lists sort by it. Minimum 0.
+        /// Estimated cost of the judge in US dollars, or null when it used nothing or its prices are not known. It is not part of <see cref="EstimatedCostUsd"/>. Minimum 0. Default null.
+        /// </summary>
+        public decimal? JudgeCostUsd
+        {
+            get { return _JudgeCostUsd; }
+            set { _JudgeCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Requests of task packs that the subject reported. They are not among <see cref="Requests"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long PackRequests
+        {
+            get { return _PackRequests; }
+            set { _PackRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of task packs. They are not among <see cref="InputTokens"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long PackInputTokens
+        {
+            get { return _PackInputTokens; }
+            set { _PackInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of task packs. They are not among <see cref="OutputTokens"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long PackOutputTokens
+        {
+            get { return _PackOutputTokens; }
+            set { _PackOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of task packs in US dollars, or null when it is not known. Minimum 0. Default null.
+        /// </summary>
+        public decimal? PackCostUsd
+        {
+            get { return _PackCostUsd; }
+            set { _PackCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Requests of parts of the run that were given up because it started over, those to the judge included. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierRequests
+        {
+            get { return _EarlierRequests; }
+            set { _EarlierRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of parts of the run that were given up, those of the judge included. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierInputTokens
+        {
+            get { return _EarlierInputTokens; }
+            set { _EarlierInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of parts of the run that were given up, those of the judge included. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierOutputTokens
+        {
+            get { return _EarlierOutputTokens; }
+            set { _EarlierOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of parts of the run that were given up in US dollars, or null when it is not known. Minimum 0. Default null.
+        /// </summary>
+        public decimal? EarlierCostUsd
+        {
+            get { return _EarlierCostUsd; }
+            set { _EarlierCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// All tokens of the run: input and output of the cases, the performance step, the task packs, the judge and of parts that were
+        /// given up. Lists sort by it. Minimum 0.
         /// </summary>
         public long TotalTokens
         {
-            get { return Sum(CaseTokens, _MeasurementInputTokens, _MeasurementOutputTokens); }
+            get { return RunTotals.Sum(_InputTokens, _OutputTokens, _MeasurementInputTokens, _MeasurementOutputTokens, _PackInputTokens, _PackOutputTokens, _JudgeInputTokens ?? 0, _JudgeOutputTokens ?? 0, _EarlierInputTokens, _EarlierOutputTokens); }
         }
 
         /// <summary>
@@ -561,23 +651,65 @@ namespace Waffle.Server.Core.Models
         {
             get
             {
-                if (_EstimatedCostUsd == null && CaseTokens > 0) return null;
-                if (_MeasurementCostUsd == null && _MeasurementRequests > 0) return null;
-                return _EstimatedCostUsd == null && _MeasurementCostUsd == null ? null : (_EstimatedCostUsd ?? 0) + (_MeasurementCostUsd ?? 0);
+                decimal? ret = null;
+                if (!RunTotals.Add(ref ret, _EstimatedCostUsd, _InputTokens > 0 || _OutputTokens > 0)) return null;
+                if (!RunTotals.Add(ref ret, _MeasurementCostUsd, _MeasurementRequests > 0)) return null;
+                if (!RunTotals.Add(ref ret, _PackCostUsd, _PackInputTokens > 0 || _PackOutputTokens > 0)) return null;
+                // A judge whose use nobody measured is not free.
+                if (!RunTotals.Add(ref ret, _JudgeCostUsd, _JudgeRequests > 0 || _JudgeInputTokens > 0 || _JudgeOutputTokens > 0)) return null;
+                return RunTotals.Add(ref ret, _EarlierCostUsd, _EarlierInputTokens > 0 || _EarlierOutputTokens > 0) ? ret : null;
             }
         }
 
-        private long CaseTokens
+        /// <summary>
+        /// Add everything that a part of a run used to the earlier part of this one.
+        /// </summary>
+        /// <param name="part">Run whose parts are given up. It is not changed.</param>
+        internal void GiveUp(Run part)
         {
-            get { return Sum(_InputTokens, _OutputTokens, _JudgeInputTokens ?? 0, _JudgeOutputTokens ?? 0); }
+            Require.NotNull(part, nameof(part));
+            // The part that was earlier even then is here already.
+            Run own = (Run)part.MemberwiseClone();
+            own.EarlierInputTokens = 0;
+            own.EarlierOutputTokens = 0;
+            own.EarlierCostUsd = null;
+            decimal? cost = own.TotalCostUsd;
+            decimal? sum = null;
+            bool known = RunTotals.Add(ref sum, _EarlierCostUsd, _EarlierInputTokens > 0 || _EarlierOutputTokens > 0) && RunTotals.Add(ref sum, cost, own.TotalTokens > 0);
+            _EarlierCostUsd = known ? sum : null;
+            _EarlierRequests = RunTotals.Sum(_EarlierRequests, part._Requests, part._MeasurementRequests, part._PackRequests, part._JudgeRequests);
+            _EarlierInputTokens = RunTotals.Sum(_EarlierInputTokens, part._InputTokens, part._MeasurementInputTokens, part._PackInputTokens, part._JudgeInputTokens ?? 0);
+            _EarlierOutputTokens = RunTotals.Sum(_EarlierOutputTokens, part._OutputTokens, part._MeasurementOutputTokens, part._PackOutputTokens, part._JudgeOutputTokens ?? 0);
         }
 
-        // Counts of an import can be anything up to the largest number.
-        private static long Sum(params long[] parts)
+        /// <summary>
+        /// Set what the current part of the run did to nothing, because it starts over.
+        /// </summary>
+        internal void ClearCounts()
         {
-            long ret = 0;
-            foreach (long part in parts) ret = part > Int64.MaxValue - ret ? Int64.MaxValue : ret + part;
-            return ret;
+            CompletedTrials = 0;
+            ErrorCount = 0;
+            CompletedPackTrials = 0;
+            PassedPackTrials = 0;
+            ChecksTotal = 0;
+            ChecksPassed = 0;
+            InputTokens = 0;
+            OutputTokens = 0;
+            Requests = 0;
+            Retries = 0;
+            EstimatedCostUsd = null;
+            MeasurementRequests = 0;
+            MeasurementInputTokens = 0;
+            MeasurementOutputTokens = 0;
+            MeasurementCostUsd = null;
+            PackRequests = 0;
+            PackInputTokens = 0;
+            PackOutputTokens = 0;
+            PackCostUsd = null;
+            JudgeRequests = 0;
+            JudgeInputTokens = null;
+            JudgeOutputTokens = null;
+            JudgeCostUsd = null;
         }
 
         /// <summary>
@@ -640,6 +772,16 @@ namespace Waffle.Server.Core.Models
         /// Why it is incomplete.
         /// </summary>
         public string? IncompleteReason { get; set; }
+
+        /// <summary>
+        /// Last progress of a run that is under way, as its last <c>run.progress</c> event had it, or null. Default null.
+        /// </summary>
+        public RunProgress? Progress { get; set; } = null;
+
+        /// <summary>
+        /// Whether the run can be continued and what that would do, or null for a run that is under way, is complete or was not looked at.
+        /// </summary>
+        public RunResume? Resume { get; set; } = null;
 
         /// <summary>
         /// Only in the answer to <c>resume</c>: errored trials that run again, because errors had ended the run. 0 when none do. Minimum 0, maximum 2147483647.

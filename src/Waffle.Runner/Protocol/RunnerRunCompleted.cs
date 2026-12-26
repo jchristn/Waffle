@@ -113,6 +113,12 @@ namespace Waffle.Runner.Protocol
         public bool HasPacks { get; set; } = false;
 
         /// <summary>
+        /// Whether the runner keeps the finished trials, so that a new lease continues after them.
+        /// Default false.
+        /// </summary>
+        public bool CanContinue { get; set; } = false;
+
+        /// <summary>
         /// Whether every record was sent whole.
         /// Default true.
         /// </summary>

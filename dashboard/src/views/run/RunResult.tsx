@@ -3,7 +3,7 @@ import Icon from '../../components/Icon.tsx';
 import type { Run } from '../../api/types.ts';
 import { formatNumber, formatPercent } from '../../i18n/formatters.ts';
 import { useText, type Translate } from '../../i18n/useText.ts';
-import { resultKind } from '../../utils/runResult.ts';
+import { reportMissing, resultKind } from '../../utils/runResult.ts';
 
 /** The result of a run in one line. Empty when it has none. */
 export function resultText(run: Run, t: Translate): string {
@@ -23,7 +23,7 @@ export default function RunResult({ run }: { run: Run }) {
       <h2 id="run-result">{t('result.title', { state: label('status', run.state) })}</h2>
       {kind !== 'none' && <p className="result-line"><strong>{resultText(run, t)}</strong></p>}
       {kind === 'score' && run.overallLow !== null && run.overallHigh !== null && <p>{t('result.range', { low: formatPercent(run.overallLow), high: formatPercent(run.overallHigh) })}</p>}
-      <p className="muted">{t(`result.help.${kind}`)}</p>
+      <p className="muted">{kind === 'none' && reportMissing(run) ? t('result.helpNoReport') : t(`result.help.${kind}`)}</p>
       {kind === 'score' && run.completedPackTrials > 0 && <p>{t('result.packs', { passed: formatNumber(run.passedPackTrials), total: formatNumber(run.completedPackTrials) })}</p>}
       <div className="row">
         <Link className="btn btn-primary" to={kind === 'measured' ? `${base}/performance` : base}><Icon name="gauge" />{t(kind === 'none' ? 'result.openRun' : 'result.open')}</Link>

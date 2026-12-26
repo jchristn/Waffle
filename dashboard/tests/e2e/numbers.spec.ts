@@ -71,8 +71,9 @@ test.describe('the numbers of a run', () => {
     await expect(page.getByText('0 / 0')).toHaveCount(0);
     await expect(tile(page, 'Requests')).toContainText('42');
     await go(page, `${MEASURED}/usage`);
-    await expect(page.getByTestId('measurement-usage')).toContainText('254K');
-    await expect(page.getByTestId('total-usage')).toContainText('42');
+    await expect(page.getByTestId('measurements-usage')).toContainText('254K');
+    await expect(page.getByTestId('measurements-usage')).toContainText('42');
+    await expect(page.getByTestId('total-usage')).toHaveCount(0);
     expect(problems).toEqual([]);
   });
 

@@ -35,6 +35,8 @@ namespace Test.Shared.Server.Support
         private int _MostMeasured = 0;
         private int _Measuring = 0;
         private int _ProbeDelayMs = 0;
+        private readonly ManualResetEventSlim _Open = new ManualResetEventSlim(true);
+        private int _Held = 0;
 
         /// <summary>Endpoint.</summary>
         public string Endpoint
@@ -101,6 +103,12 @@ namespace Test.Shared.Server.Support
             set { _DelayMs = value < 0 ? throw new ArgumentOutOfRangeException(nameof(value)) : value; }
         }
 
+        /// <summary>Answers to cases that are held back now.</summary>
+        public int Held
+        {
+            get { return Volatile.Read(ref _Held); }
+        }
+
         private ModelHost(BehaviorSubject oracle)
         {
             _Oracle = oracle;
@@ -119,9 +127,27 @@ namespace Test.Shared.Server.Support
             return new ModelHost(new BehaviorSubject(new BehaviorModel(), plan.Cases.Select(c => c.Case)));
         }
 
+        /// <summary>
+        /// Hold back the answers to cases until <see cref="Release"/>. Probes of a measurement are answered.
+        /// </summary>
+        public void Hold()
+        {
+            _Open.Reset();
+        }
+
+        /// <summary>
+        /// Send the answers that were held back, and all later ones at once.
+        /// </summary>
+        public void Release()
+        {
+            _Open.Set();
+        }
+
         /// <inheritdoc />
         public void Dispose()
         {
+            // Not disposed, because an answer may still wait on it.
+            _Open.Set();
             _Server.Dispose();
             _Oracle.Dispose();
         }
@@ -164,6 +190,9 @@ namespace Test.Shared.Server.Support
                 Interlocked.Increment(ref _Count);
                 Seen.Enqueue(stub.RawBody);
                 if (stub.LastUserText.Contains("The list above is filler.", StringComparison.Ordinal)) return Probe(stub);
+                Interlocked.Increment(ref _Held);
+                _Open.Wait();
+                Interlocked.Decrement(ref _Held);
                 if (FailsSome && SHA256.HashData(Encoding.UTF8.GetBytes(stub.LastUserText))[0] % 5 == 0) return new StubReply { StatusCode = 500, RawBody = "{\"error\":{\"message\":\"broken\"}}" };
                 SubjectRequest request = new SubjectRequest { System = stub.System, Messages = stub.Messages, Tools = stub.Tools };
                 SubjectResponse reply = _Oracle.Model.Respond(request, _Oracle.Find(request));

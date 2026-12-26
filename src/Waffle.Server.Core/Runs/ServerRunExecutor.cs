@@ -295,6 +295,7 @@ namespace Waffle.Server.Core.Runs
                 Kappa = judge.Judge.Kappa,
                 MaxRetries = judge.Judge.MaxRetries,
                 MaxTokens = judge.Judge.MaxTokens,
+                Pricing = new PricingSettings { InputPerMillionTokens = judge.Subject.InputPricePerMillionTokens, OutputPerMillionTokens = judge.Subject.OutputPricePerMillionTokens },
                 SubjectModel = model,
                 SubjectFamily = ModelFamily.Detect(model)
             });

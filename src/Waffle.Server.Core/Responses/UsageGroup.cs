@@ -16,6 +16,10 @@ namespace Waffle.Server.Core.Responses
         private long _MeasurementInputTokens = 0;
         private long _MeasurementOutputTokens = 0;
         private decimal? _MeasurementCostUsd = null;
+        private long _JudgeRequests = 0;
+        private long _JudgeInputTokens = 0;
+        private long _JudgeOutputTokens = 0;
+        private decimal? _JudgeCostUsd = null;
         private long _PricedRuns = 0;
         private long _UnpricedRuns = 0;
 
@@ -134,6 +138,42 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _UnpricedRuns; }
             set { _UnpricedRuns = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Requests to the judge, a part of <see cref="Requests"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long JudgeRequests
+        {
+            get { return _JudgeRequests; }
+            set { _JudgeRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of the judge, a part of <see cref="InputTokens"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long JudgeInputTokens
+        {
+            get { return _JudgeInputTokens; }
+            set { _JudgeInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of the judge, a part of <see cref="OutputTokens"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long JudgeOutputTokens
+        {
+            get { return _JudgeOutputTokens; }
+            set { _JudgeOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Known cost of the judge in US dollars, a part of <see cref="CostUsd"/>, or null when none is known. Minimum 0. Default null.
+        /// </summary>
+        public decimal? JudgeCostUsd
+        {
+            get { return _JudgeCostUsd; }
+            set { _JudgeCostUsd = Require.Money(value); }
         }
     }
 }

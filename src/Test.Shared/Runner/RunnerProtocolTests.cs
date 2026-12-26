@@ -127,7 +127,7 @@ namespace Test.Shared.Runner
             foreach (KeyValuePair<string, string> s in Sections("Messages from the server", "Messages from the runner").Concat(Sections("Messages from the runner", "Objects")))
                 SameFields(s.Key, s.Value, RunnerProtocol.Deserialize(examples[s.Key]).GetType());
             Dictionary<string, string> objects = Sections("Objects", "");
-            Type[] types = new Type[] { typeof(RunnerActiveRun), typeof(RunnerRunInstruction), typeof(RunnerPackRef), typeof(RunnerSuiteFile), typeof(RunnerHeader), typeof(RunnerSubject), typeof(RunnerJudge), typeof(RunnerRunSettings), typeof(RunnerRunLimits), typeof(RunnerRecordChunk), typeof(RunnerRecord) };
+            Type[] types = new Type[] { typeof(RunnerActiveRun), typeof(RunnerKeptRun), typeof(RunnerRunInstruction), typeof(RunnerPackRef), typeof(RunnerSuiteFile), typeof(RunnerHeader), typeof(RunnerSubject), typeof(RunnerJudge), typeof(RunnerRunSettings), typeof(RunnerRunLimits), typeof(RunnerRecordChunk), typeof(RunnerRecord) };
             CoreAssert.Equal(String.Join(",", types.Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal)), String.Join(",", objects.Keys.OrderBy(n => n, StringComparer.Ordinal)), "objects");
             foreach (Type t in types) SameFields(t.Name, objects[t.Name], t);
             return Task.CompletedTask;

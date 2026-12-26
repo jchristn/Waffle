@@ -12,8 +12,10 @@ import { useLiveReload } from '../hooks/useLive.ts';
 import { formatCompact, formatCurrency, formatPercent } from '../i18n/formatters.ts';
 import { useTenantNames } from '../hooks/useTenantField.ts';
 import { useText } from '../i18n/useText.ts';
+import { usePartNotes } from '../components/RunNotes.tsx';
 import { compareProblem, exportProblem, olderFirst } from '../utils/compareRuns.ts';
 import { runTotals } from '../utils/runNumbers.ts';
+import { noScoreKey } from '../utils/runResult.ts';
 import { useRunActions } from './run/runActions.tsx';
 import { DoneCell, RanCell } from './run/WhatRan.tsx';
 
@@ -30,12 +32,13 @@ export default function Runs() {
   useLiveReload(['run.created', 'run.updated', 'run.stateChanged', 'run.deleted'], reload);
   const { actions, dialogs, exportRuns, removeRuns } = useRunActions(reload);
   const admin = can('tenantAdministrator');
+  const notes = usePartNotes();
   const start = admin && <Link className="btn btn-primary" to="/runs/new"><Icon name="plus" />{t('nav.newRun')}</Link>;
   let columns = columnsFor<Run>('!name=name', 'state=active', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'totalTokens=tokens', '-inputTokens', '-outputTokens', 'totalCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
-  // The totals are what the list sorts by. The part of measurements is named, because the pages of the run show it apart.
-  const withPart = (total: ReactNode, part: string | null) => (part === null ? total : <span className="with-part">{total}<br /><span className="muted small">{t('usage.ofMeasurements', { value: part })}</span></span>);
-  columns = withCell(columns, 'totalTokens', (r) => { const { tokens, measuredTokens } = runTotals(r); return withPart(formatCompact(tokens), measuredTokens > 0 && measuredTokens < tokens ? formatCompact(measuredTokens) : null); }, { label: t('newRun.tokens'), numeric: true });
-  columns = withCell(columns, 'totalCostUsd', (r) => { const { costUsd, measuredCostUsd } = runTotals(r); return withPart(formatCurrency(costUsd), costUsd !== null && measuredCostUsd && measuredCostUsd < costUsd ? formatCurrency(measuredCostUsd) : null); }, { numeric: true });
+  // The totals are what the list sorts by. Their parts are named, because the pages of the run show them apart.
+  const withPart = (total: ReactNode, part: string) => (part === '' ? total : <span className="with-part">{total}<br /><span className="muted small">{part}</span></span>);
+  columns = withCell(columns, 'totalTokens', (r) => { const total = runTotals(r); return withPart(formatCompact(total.tokens), total.parts.length > 1 ? notes.tokens(total) : ''); }, { label: t('newRun.tokens'), numeric: true });
+  columns = withCell(columns, 'totalCostUsd', (r) => { const total = runTotals(r); return withPart(formatCurrency(total.costUsd), total.parts.length > 1 ? notes.cost(total) : ''); }, { numeric: true });
   columns = withCell(columns, 'overallScore', (r) => <ScoreCell run={r} />);
   columns = withCell(columns, 'selection', (r) => <RanCell run={r} />, { label: t('run.whatRan') });
   columns = withCell(columns, 'completedTrials', (r) => <DoneCell run={r} />, { label: t('run.trials'), numeric: true });
@@ -62,7 +65,7 @@ export default function Runs() {
 /** Overall score with its interval. A dash means no graded trial, which is not a score of zero. */
 export function ScoreCell({ run }: { run: Run }) {
   const { t } = useText();
-  if (run.overallScore === null) return <span className="muted" title={t('run.noScore')}>-</span>;
+  if (run.overallScore === null) return <span className="muted" title={t(noScoreKey(run))}>-</span>;
   const range = run.overallLow !== null && run.overallHigh !== null ? `${formatPercent(run.overallLow)} - ${formatPercent(run.overallHigh)}` : '';
   return <span className="nowrap"><b>{formatPercent(run.overallScore)}</b> <span className="muted small ltr">{range}</span></span>;
 }

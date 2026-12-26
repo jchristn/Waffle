@@ -270,7 +270,8 @@ packs.TokenBudget = budget;
 Requests of all runs wait for room in the same way. An evaluation that runs inside a request of another one, and shares its
 budget, does not wait for that request, because it would wait for ever: it is refused when only such requests hold room.
 A request that is refused by the shared budget ends its own run only. The limits can be raised at any time for later
-runs. Cost uses each run's own `Pricing`. Judge requests are in neither budget. Tokens that `ResumeAsync` reads from a
+runs. Cost uses each run's own `Pricing`. Judge requests are in neither budget.
+The report has them apart: `usage.judgeInputTokens`, `usage.judgeOutputTokens` and `usage.judgeCostUsd`. Tokens that `ResumeAsync` reads from a
 journal count toward the limits of the request, not toward the shared budget. To keep the budget elsewhere, implement
 `ITokenBudget`: `ReserveAsync` returns a reservation or null, and the reservation is settled with the real use or
 disposed to give it back.

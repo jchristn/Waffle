@@ -4,6 +4,7 @@ namespace Waffle.Journaling
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Exceptions;
+    using Waffle.Judging;
     using Waffle.Performance;
     using Waffle.Reporting;
 
@@ -22,7 +23,19 @@ namespace Waffle.Journaling
 
         internal long Requests { get; private set; } = 0;
 
-        internal long JudgeRequests { get; private set; } = 0;
+        internal long JudgeRequests
+        {
+            get { return Judge.Requests; }
+        }
+
+        // What the judges used, for trials that were cut off too.
+        internal JudgeMeter Judge { get; } = new JudgeMeter();
+
+        // Requests of trials that were cut off and run again. No trial of the report has them.
+        internal long CutRequests
+        {
+            get { return Math.Max(0, Requests - Finished.Values.Sum(e => (long)e.Result!.Requests) - RepeatedRequests); }
+        }
 
         internal int Resumes { get; private set; } = 0;
 
@@ -84,8 +97,11 @@ namespace Waffle.Journaling
                         break;
                     case RunJournalEntryKindEnum.Trial:
                         if (e.CaseId == null || e.Result == null) throw new WaffleConfigurationException("The journal holds a trial without a case or a result.");
-                        JudgeRequests = Guard.Add(JudgeRequests, e.JudgeRequests ?? 0);
+                        Judge.Add(e);
                         if (e.Result.Status != TrialStatusEnum.NotRun) Finished[Key(e.CaseId, e.Result.Trial)] = e;
+                        break;
+                    case RunJournalEntryKindEnum.Judging:
+                        Judge.Add(e);
                         break;
                     case RunJournalEntryKindEnum.ToolsUnsupported:
                         ToolsUnsupportedReason ??= e.Reason;

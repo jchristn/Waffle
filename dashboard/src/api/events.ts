@@ -9,28 +9,6 @@ export interface ServerEvent {
   data: Record<string, unknown>;
 }
 
-export interface RunProgress {
-  phase: string;
-  totalTrials: number;
-  completedTrials: number;
-  activeTrials: number;
-  errors: number;
-  inputTokens: number;
-  outputTokens: number;
-  requests: number;
-  retries: number;
-  estimatedCostUsd: number | null;
-  /** Requests of the performance step. An older server does not send them. */
-  measurements?: number;
-  totalMeasurements?: number;
-  /** Trials of task packs. An older server does not send them. */
-  packTrials?: number;
-  completedPackTrials?: number;
-  passedPackTrials?: number;
-  elapsedMs: number;
-  message: string | null;
-}
-
 export type LinkState = 'connecting' | 'live' | 'offline';
 
 export interface EventHandlers {

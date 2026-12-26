@@ -19,6 +19,17 @@ namespace Waffle.Server.Core.Responses
         private decimal? _MeasurementCostUsd = null;
         private long? _JudgeInputTokens = null;
         private long? _JudgeOutputTokens = null;
+        private decimal? _JudgeCostUsd = null;
+        private long _PackRequests = 0;
+        private long _PackInputTokens = 0;
+        private long _PackOutputTokens = 0;
+        private decimal? _PackCostUsd = null;
+        private long _EarlierRequests = 0;
+        private long _EarlierInputTokens = 0;
+        private long _EarlierOutputTokens = 0;
+        private decimal? _EarlierCostUsd = null;
+        private long _TotalTokens = 0;
+        private decimal? _TotalCostUsd = null;
         private List<UsageGroup> _ByDimension = new List<UsageGroup>();
         private List<UsageGroup> _ByTemplate = new List<UsageGroup>();
         private List<UsageGroup> _ByPurpose = new List<UsageGroup>();
@@ -119,7 +130,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Input tokens of the judge when stored conversations were judged again, or null in other runs. Minimum 0. Default null.
+        /// Input tokens of the judge, or null when none were measured. They are not among <see cref="InputTokens"/>. Minimum 0. Default null.
         /// </summary>
         public long? JudgeInputTokens
         {
@@ -128,12 +139,111 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Output tokens of the judge when stored conversations were judged again, or null in other runs. Minimum 0. Default null.
+        /// Output tokens of the judge, or null when none were measured. They are not among <see cref="OutputTokens"/>. Minimum 0. Default null.
         /// </summary>
         public long? JudgeOutputTokens
         {
             get { return _JudgeOutputTokens; }
             set { _JudgeOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of the judge in US dollars, or null when it used nothing or its prices are not known. It is not part of <see cref="EstimatedCostUsd"/>. Minimum 0. Default null.
+        /// </summary>
+        public decimal? JudgeCostUsd
+        {
+            get { return _JudgeCostUsd; }
+            set { _JudgeCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Requests of task packs that the subject reported. They are not among <see cref="Requests"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long PackRequests
+        {
+            get { return _PackRequests; }
+            set { _PackRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of task packs. They are not among <see cref="InputTokens"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long PackInputTokens
+        {
+            get { return _PackInputTokens; }
+            set { _PackInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of task packs. They are not among <see cref="OutputTokens"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long PackOutputTokens
+        {
+            get { return _PackOutputTokens; }
+            set { _PackOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of task packs in US dollars, or null when it is not known. Minimum 0. Default null.
+        /// </summary>
+        public decimal? PackCostUsd
+        {
+            get { return _PackCostUsd; }
+            set { _PackCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Requests of parts of the run that were given up because it started over, those to the judge included. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierRequests
+        {
+            get { return _EarlierRequests; }
+            set { _EarlierRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of parts of the run that were given up, those of the judge included. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierInputTokens
+        {
+            get { return _EarlierInputTokens; }
+            set { _EarlierInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of parts of the run that were given up, those of the judge included. Minimum 0. Default 0.
+        /// </summary>
+        public long EarlierOutputTokens
+        {
+            get { return _EarlierOutputTokens; }
+            set { _EarlierOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of parts of the run that were given up in US dollars, or null when it is not known. Minimum 0. Default null.
+        /// </summary>
+        public decimal? EarlierCostUsd
+        {
+            get { return _EarlierCostUsd; }
+            set { _EarlierCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// All tokens of the run, as its record has them. Minimum 0. Default 0.
+        /// </summary>
+        public long TotalTokens
+        {
+            get { return _TotalTokens; }
+            set { _TotalTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of all of it in US dollars, or null when a part of it is not known. Minimum 0. Default null.
+        /// </summary>
+        public decimal? TotalCostUsd
+        {
+            get { return _TotalCostUsd; }
+            set { _TotalCostUsd = Require.Money(value); }
         }
 
         /// <summary>

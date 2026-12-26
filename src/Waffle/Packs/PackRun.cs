@@ -10,6 +10,7 @@ namespace Waffle.Packs
     using Waffle.Exceptions;
     using Waffle.Execution;
     using Waffle.Hosting;
+    using Waffle.Judging;
     using Waffle.Reporting;
     using Waffle.Scoring;
     using Waffle.Subjects;
@@ -47,7 +48,7 @@ namespace Waffle.Packs
 
         internal async Task<PackEvaluation> RunAsync(CancellationToken token)
         {
-            token.ThrowIfCancellationRequested();
+            if (!_Request.ReturnsPartialResult) token.ThrowIfCancellationRequested();
             try
             {
                 ResolvedSettings resolved = RunProfileResolver.Resolve(_Request.Profile, _Request.Settings, RunStepEnum.Packs, null);
@@ -84,6 +85,11 @@ namespace Waffle.Packs
                     catch (OperationCanceledException) when (deadline.IsCancellationRequested && !token.IsCancellationRequested)
                     {
                         // The time ran out while the run waited for its lease.
+                    }
+                    catch (OperationCanceledException) when (_Request.ReturnsPartialResult && token.IsCancellationRequested)
+                    {
+                        // Every trial has ended by now. Those with a result are kept.
+                        lock (_Lock) _Stopped ??= "the evaluation was cancelled";
                     }
                     catch (OperationCanceledException)
                     {
@@ -614,6 +620,13 @@ namespace Waffle.Packs
             _Result.InputTokens = _Budget.InputTokens;
             _Result.OutputTokens = _Budget.OutputTokens;
             _Result.CostUsd = _Budget.CostUsd;
+            JudgeMeter judged = new JudgeMeter();
+            foreach (TaskResult done in units.SelectMany(u => u.Results).Where(r => r != null).Select(r => r!))
+            {
+                judged.Add(done);
+                _Result.TokensEstimated |= done.TokensEstimated;
+            }
+            judged.WriteTo(_Result);
             foreach (TaskPack pack in _Request.Packs)
             {
                 List<PackRunUnit> mine = units.Where(u => u.Pack == pack).ToList();

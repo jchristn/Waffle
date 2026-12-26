@@ -74,6 +74,29 @@ namespace Waffle.Server.Core.Results
             run.PassedPackTrials = done.Count(t => t.Outcome == TaskOutcomeEnum.Passed);
         }
 
+        /// <summary>
+        /// Add what the packs of a run used. The judge has one part for cases and tasks together.
+        /// </summary>
+        /// <param name="run">Run whose judge part holds only that of the cases.</param>
+        /// <param name="packs">Results.</param>
+        internal static void AddUsage(Run run, PackEvaluation packs)
+        {
+            Require.NotNull(run, nameof(run));
+            Require.NotNull(packs, nameof(packs));
+            run.PackRequests = packs.Requests;
+            run.PackInputTokens = packs.InputTokens;
+            run.PackOutputTokens = packs.OutputTokens;
+            run.PackCostUsd = packs.CostUsd;
+            run.TokensEstimated = run.TokensEstimated || packs.TokensEstimated || packs.JudgeTokensEstimated;
+            if (packs.JudgeRequests < 1) return;
+            decimal? cost = null;
+            bool known = RunTotals.Add(ref cost, run.JudgeCostUsd, run.JudgeRequests > 0) && RunTotals.Add(ref cost, packs.JudgeCostUsd, true);
+            run.JudgeCostUsd = known ? cost : null;
+            run.JudgeRequests = RunTotals.Sum(run.JudgeRequests, packs.JudgeRequests);
+            if (packs.JudgeInputTokens != null) run.JudgeInputTokens = RunTotals.Sum(run.JudgeInputTokens ?? 0, packs.JudgeInputTokens.Value);
+            if (packs.JudgeOutputTokens != null) run.JudgeOutputTokens = RunTotals.Sum(run.JudgeOutputTokens ?? 0, packs.JudgeOutputTokens.Value);
+        }
+
         private static string Name(string text)
         {
             return String.IsNullOrWhiteSpace(text) ? "unknown" : Cut(text, 256);

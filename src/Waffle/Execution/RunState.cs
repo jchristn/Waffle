@@ -6,6 +6,7 @@ namespace Waffle.Execution
     using Waffle.Cases;
     using Waffle.Catalog;
     using Waffle.Graders;
+    using Waffle.Judging;
     using Waffle.Reporting;
     using Waffle.Scoring;
 
@@ -15,6 +16,7 @@ namespace Waffle.Execution
     public class RunState
     {
         private readonly object _Lock = new object();
+        private readonly JudgeMeter _Judge = new JudgeMeter();
         private readonly Dictionary<string, TrialResult[]> _Trials = new Dictionary<string, TrialResult[]>(StringComparer.Ordinal);
         private readonly Dictionary<string, TrialTranscript> _Transcripts = new Dictionary<string, TrialTranscript>(StringComparer.Ordinal);
         private readonly Dictionary<string, DimensionProgress> _Dimensions = new Dictionary<string, DimensionProgress>(StringComparer.Ordinal);
@@ -86,6 +88,13 @@ namespace Waffle.Execution
             {
                 lock (_Lock) return _Stopped?.Text;
             }
+        }
+
+        // What the judges used, with what they used before an interruption.
+        internal JudgeMeter Judge
+        {
+            get { return _Judge; }
+            init { _Judge = Guard.NotNull(value); }
         }
 
         // Requests to judges so far. The judges count them, not the trials.
@@ -345,6 +354,9 @@ namespace Waffle.Execution
                     ChecksTotal = _Checks,
                     ChecksPassed = _ChecksPassed,
                     JudgeRequests = JudgeRequests?.Invoke() ?? 0,
+                    JudgeInputTokens = Judge.InputTokens,
+                    JudgeOutputTokens = Judge.OutputTokens,
+                    JudgeCostUsd = Judge.CostUsd,
                     Requests = budget.Requests,
                     Retries = budget.Retries,
                     InputTokens = budget.InputTokens,

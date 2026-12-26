@@ -5,18 +5,17 @@ import { Empty, ErrorState, Loading, Notice } from '../../components/States.tsx'
 import { TotalTiles } from '../../components/RunNotes.tsx';
 import Tile from '../../components/Tile.tsx';
 import Waterfall, { type Bar } from '../../charts/Waterfall.tsx';
-import type { RunProgress } from '../../api/events.ts';
-import type { Run, RunEvent } from '../../api/types.ts';
+import type { Run, RunEvent, RunPhase, RunProgress } from '../../api/types.ts';
 import { readAll } from '../../api/waffle.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useLive } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
-import { formatCompact, formatCurrency, formatDuration, formatList, formatNumber, formatOf, formatPercent, formatRate, formatTime } from '../../i18n/formatters.ts';
+import { formatCompact, formatDuration, formatList, formatNumber, formatOf, formatPercent, formatRate, formatTime } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { runEventText } from '../../utils/messages.ts';
 import { onlyPacks } from '../../utils/runResult.ts';
 import { counted } from './progress.ts';
-import { isReplay, onlyMeasured } from '../../utils/runNumbers.ts';
+import { onlyMeasured, runTotals } from '../../utils/runNumbers.ts';
 import { isActive } from './runActions.tsx';
 import RunResult from './RunResult.tsx';
 
@@ -29,6 +28,21 @@ export function mergeEvents(old: readonly RunEvent[], added: readonly RunEvent[]
   return [...all.values()].sort((a, b) => b.sequence - a.sequence).slice(0, EVENT_LIMIT);
 }
 
+/** One line for each step. A run that was continued has a row for every part in which a step ran: the last says how it stands, and the times add up. */
+export function mergeSteps(rows: readonly RunPhase[]): RunPhase[] {
+  const steps = new Map<string, RunPhase>();
+  for (const x of [...rows].sort((a, b) => (a.startedUtc ?? '').localeCompare(b.startedUtc ?? ''))) {
+    const old = steps.get(x.name);
+    steps.set(x.name, old ? { ...x, durationMs: x.durationMs === null || old.durationMs === null ? null : old.durationMs + x.durationMs, itemCount: Math.max(old.itemCount, x.itemCount), completedCount: Math.max(old.completedCount, x.completedCount) } : x);
+  }
+  return [...steps.values()].sort((a, b) => a.position - b.position);
+}
+
+/** Output tokens of the cases in each second they ran, or null when either is not known. */
+export function rateOf(outputTokens: number, durationMs: number | null): number | null {
+  return durationMs !== null && durationMs > 0 && outputTokens > 0 ? outputTokens / (durationMs / 1000) : null;
+}
+
 /** The settings that ended a step, by their names. */
 function limitText(names: string): string {
   return formatList(names.split(',').map((x) => labelFor('settingName', x.trim())));
@@ -37,9 +51,9 @@ function limitText(names: string): string {
 export function Live({ run }: { run: Run }) {
   const { t, label } = useText();
   const { api, link, epoch } = useSession();
-  const [progress, setProgress] = useState<RunProgress | null>(null);
-  // A run may have been paused for hours before this page opened, so the rate counts from the first report seen.
-  const [from, setFrom] = useState<{ elapsedMs: number; outputTokens: number } | null>(null);
+  const [latest, setLatest] = useState<RunProgress | null>(null);
+  // A run may have been paused for hours before this page opened, so the rate counts from the first report seen, and only while cases run.
+  const [cases, setCases] = useState<{ from: RunProgress; to: RunProgress } | null>(null);
   const [live, setLive] = useState<RunEvent[]>([]);
   const stored = useRemote(useCallback((s: AbortSignal) => { void epoch; return api.runList(run.id, 'events', { maxResults: 200, ordering: 'positionDescending' }, s); }, [api, run.id, epoch]));
   const phases = useRemote(useCallback((s: AbortSignal) => { void epoch; void run.state; return api.runList(run.id, 'phases', { maxResults: 100 }, s); }, [api, run.id, epoch, run.state]), isActive(run) ? 5000 : 0);
@@ -49,8 +63,8 @@ export function Live({ run }: { run: Run }) {
     const last = mine.filter((e) => e.type === 'run.progress').at(-1);
     if (last) {
       const next = last.data as unknown as RunProgress;
-      setProgress(next);
-      setFrom((old) => old ?? { elapsedMs: next.elapsedMs, outputTokens: next.outputTokens });
+      setLatest(next);
+      if (counted(next).step === 'evaluate') setCases((old) => ({ from: old?.from ?? next, to: next }));
     }
     // A step is written when it starts, so the list needs no reload of the page to show it.
     if (mine.some((e) => e.type === 'run.results' && Array.isArray(e.data.kinds) && e.data.kinds.includes('phases'))) reloadPhases();
@@ -59,12 +73,16 @@ export function Live({ run }: { run: Run }) {
   });
   const events = useMemo(() => mergeEvents(stored.data?.objects ?? [], live), [stored.data, live]);
   const active = isActive(run);
-  // The last report of a runner can be older than the end of its run, and then the record is right.
-  const p: Omit<RunProgress, 'message'> = (active ? progress : null) ?? { phase: onlyPacks(run) ? 'packs' : active ? 'running' : 'done', totalTrials: run.trialCount, completedTrials: run.completedTrials, activeTrials: 0, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests + run.measurementRequests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, packTrials: run.packTrials, completedPackTrials: run.completedPackTrials, passedPackTrials: run.passedPackTrials, elapsedMs: run.durationMs ?? (run.startedUtc ? Date.now() - Date.parse(run.startedUtc) : 0) };
+  // The last report of a runner can be older than the end of its run, and then the record is right. The record has the progress for a page that opens now.
+  const p: Omit<RunProgress, 'message'> = (active ? latest ?? run.progress : null) ?? { ...run, phase: onlyPacks(run) ? 'packs' : active ? 'running' : 'done', totalTrials: run.trialCount, activeTrials: 0, errors: run.errorCount, measurements: 0, totalMeasurements: 0, elapsedMs: run.durationMs ?? (run.startedUtc ? Date.now() - Date.parse(run.startedUtc) : 0) };
+  // What the run used so far, in the same parts as at its end.
+  const now: Run = active ? { ...run, inputTokens: p.inputTokens, outputTokens: p.outputTokens, requests: p.requests, estimatedCostUsd: p.estimatedCostUsd, judgeRequests: p.judgeRequests, judgeInputTokens: p.judgeInputTokens, judgeOutputTokens: p.judgeOutputTokens, judgeCostUsd: p.judgeCostUsd } : run;
+  const sent = runTotals(now).requests;
   const measured = !active && onlyMeasured(run);
   const { step, done, total } = measured ? { step: 'performance', done: run.measurementRequests, total: run.measurementRequests } : counted(p);
   const share = total > 0 ? done / total : 0;
-  const rate = progress && from && active ? (p.elapsedMs > from.elapsedMs ? (p.outputTokens - from.outputTokens) / ((p.elapsedMs - from.elapsedMs) / 1000) : null) : !active && run.durationMs && !isReplay(run) && !measured ? p.outputTokens / (run.durationMs / 1000) : null;
+  const steps = useMemo(() => mergeSteps(phases.data?.objects ?? []), [phases.data]);
+  const rate = active ? (cases ? rateOf(cases.to.outputTokens - cases.from.outputTokens, cases.to.elapsedMs - cases.from.elapsedMs) : null) : rateOf(run.outputTokens, steps.find((x) => x.name === 'evaluate')?.durationMs ?? null);
   const phase = active && run.state !== 'running' ? label('status', run.state) : label('phase', active ? p.phase : 'done');
   const waiting = Math.max(0, p.totalTrials - p.completedTrials - p.activeTrials);
   return (
@@ -81,17 +99,16 @@ export function Live({ run }: { run: Run }) {
         {active ? <Tile label={t('live.waiting')} value={formatNumber(waiting)} /> : waiting > 0 && <Tile label={label('status', 'notRun')} value={formatNumber(waiting)} />}
         <Tile label={label('field', 'errorCount')} value={formatNumber(p.errors)} to={`/runs/${run.id}/cases?t.status=error`} />
         <Tile label={label('field', 'retries')} value={formatNumber(p.retries)} />
-        <Tile label={label('field', 'requests')} value={p.requests === 0 && p.outputTokens > 0 ? '-' : formatCompact(p.requests)} note={p.requests === 0 && p.outputTokens > 0 ? t('missing.notRecorded') : undefined} to={`/runs/${run.id}/requests`} />
-        {active ? <Tile label={t('newRun.tokens')} value={formatCompact(p.inputTokens + p.outputTokens)} /> : <TotalTiles run={run} to={`/runs/${run.id}/usage`} />}
+        <Tile label={label('field', 'requests')} value={sent === 0 && p.outputTokens > 0 ? '-' : formatCompact(sent)} note={sent === 0 && p.outputTokens > 0 ? t('missing.notRecorded') : undefined} to={`/runs/${run.id}/requests`} />
+        <TotalTiles run={now} to={`/runs/${run.id}/usage`} />
         <Tile label={t('live.rate')} value={rate === null ? '-' : formatRate(rate)} />
-        {active && <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(p.estimatedCostUsd)} note={p.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />}
         <Tile label={t('live.elapsed')} value={formatDuration(p.elapsedMs)} />
       </div>
       <div className="grid-2">
         <section className="panel">
           <h2>{t('live.phases')}</h2>
-          {phases.error && !phases.data ? <ErrorState error={phases.error} onRetry={phases.reload} /> : !phases.data ? <Loading /> : phases.data.objects.length === 0 ? <Empty title={active ? t('live.noPhases') : t('run.noneOfKind', { title: t('live.phases') })} /> : (
-            <ul className="run-list">{phases.data.objects.map((x) => <li key={x.id}><span><strong>{label('phase', x.name)}</strong> <span className="muted small">{active && x.status === 'running' && x.name === step && total > 0 ? formatOf(done, total) : x.itemCount > 0 && formatOf(x.completedCount, x.itemCount)}{x.limitReached && <>{x.itemCount > 0 && ', '}{t('live.limit', { limit: limitText(x.limitReached) })}</>}</span></span><span className="num small">{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
+          {phases.error && !phases.data ? <ErrorState error={phases.error} onRetry={phases.reload} /> : !phases.data ? <Loading /> : steps.length === 0 ? <Empty title={active ? t('live.noPhases') : t('run.noneOfKind', { title: t('live.phases') })} /> : (
+            <ul className="run-list">{steps.map((x) => <li key={x.id}><span><strong>{label('phase', x.name)}</strong> <span className="muted small">{active && x.status === 'running' && x.name === step && total > 0 ? formatOf(done, total) : x.itemCount > 0 && formatOf(x.completedCount, x.itemCount)}{x.limitReached && <>{x.itemCount > 0 && ', '}{t('live.limit', { limit: limitText(x.limitReached) })}</>}</span></span><span className="num small">{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
           )}
         </section>
         <section className="panel">

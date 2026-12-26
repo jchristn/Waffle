@@ -20,6 +20,8 @@ namespace Waffle.Server.Core.Runners
         private bool _NeedsOffer = true;
         private bool _IsLost = false;
         private long _FirstSequence = 0;
+        private bool _HasRun = false;
+        private bool _Repeats = false;
         private RunnerRunStateEnum? _State = null;
         private RunnerRunCompleted? _Completed = null;
         private RunnerRunRefused? _Refused = null;
@@ -78,6 +80,14 @@ namespace Waffle.Server.Core.Runners
         public long FirstSequence
         {
             get { lock (_Lock) return _FirstSequence; }
+        }
+
+        /// <summary>
+        /// Whether the run had started before under this lease when it last started from the beginning. Default false.
+        /// </summary>
+        internal bool Repeats
+        {
+            get { lock (_Lock) return _Repeats; }
         }
 
         /// <summary>
@@ -210,7 +220,12 @@ namespace Waffle.Server.Core.Runners
                 {
                     _State = state.State;
                     // What came before a start from the beginning does not count.
-                    if (state.State == RunnerRunStateEnum.Running && !state.Continues) _FirstSequence = state.Sequence;
+                    if (state.State == RunnerRunStateEnum.Running && !state.Continues)
+                    {
+                        _FirstSequence = state.Sequence;
+                        _Repeats = _HasRun;
+                    }
+                    if (state.State == RunnerRunStateEnum.Running) _HasRun = true;
                     _NeedsOffer = state.State == RunnerRunStateEnum.WaitingForSecret;
                 }
                 if (message is RunnerRunCompleted completed) _Completed = completed;

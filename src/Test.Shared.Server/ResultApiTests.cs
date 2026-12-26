@@ -297,7 +297,7 @@ namespace Test.Shared.Server
             EnumerationResult<ScorePoint> agency = await ListAsync<ScorePoint>(host.Viewer, "analytics/scores?dimension=agency", ct).ConfigureAwait(false);
             CoreAssert.True(agency.TotalRecords > 0 && agency.Objects.All(s => s.Dimension == "agency"), "scores of a dimension");
             CoreAssert.True((await ListAsync<LatencyGroup>(host.Viewer, "analytics/latency", ct).ConfigureAwait(false)).Objects.All(g => g.Count > 0 && g.MinimumMs <= g.MedianMs && g.MedianMs <= g.MaximumMs), "latency");
-            long requests = (await ListAsync<Run>(host.Viewer, "runs", ct).ConfigureAwait(false)).Objects.Sum(r => r.Requests);
+            long requests = (await ListAsync<Run>(host.Viewer, "runs", ct).ConfigureAwait(false)).Objects.Sum(r => r.Requests + r.MeasurementRequests + r.PackRequests + r.JudgeRequests + r.EarlierRequests);
             foreach (string by in new string[] { "", "?groupBy=model", "?groupBy=day" }) CoreAssert.Equal(requests, (await ListAsync<UsageGroup>(host.Viewer, "analytics/usage" + by, ct).ConfigureAwait(false)).Objects.Sum(g => g.Requests), "requests " + by);
             (await host.Viewer.GetAsync("/api/v1/analytics/usage?groupBy=moon", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "groupBy");
             foreach (decimal?[] price in new decimal?[][] { new decimal?[] { 1.5m, 100 }, new decimal?[] { null, 200 }, new decimal?[] { null, 0 }, new decimal?[] { 0m, 100 } })

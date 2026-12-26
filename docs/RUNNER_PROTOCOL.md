@@ -171,7 +171,8 @@ The runner handles an offer as follows:
 | New run, allowed and free | Stores the run on disk, then `runAccepted` |
 | Same run and epoch as one it holds | The same `runAccepted` again. The run is not started twice. |
 | Same run and epoch, and the state is `waitingForSecret` | `runAccepted`, and the run continues with the key from the offer |
-| Higher epoch of a run it holds | Stops the older lease, deletes its messages and treats the offer as new |
+| Higher epoch of a run it holds | Stops the older lease, deletes its messages and continues after its finished trials |
+| Higher epoch of a run in `keptRuns` | Continues after the finished trials, see [Continuing under a new lease](#continuing-under-a-new-lease) |
 | Lower epoch | `runRefused` with `staleLease` |
 | A lease it finished and delivered | `runRefused` with `alreadyFinished` |
 | No free run | `runRefused` with `atCapacity` and `retryable: true` |
@@ -200,14 +201,15 @@ keeps it until the server acknowledges it.
 A message that was damaged on the runner's disk is replaced by an empty `telemetryBatch` with the same sequence and
 `lost: true`, so there is never a gap. The run then has `telemetryComplete: false`.
 
-`runCompleted` is always the last message of a lease. Once it is acknowledged, the runner deletes the run.
+`runCompleted` is always the last message of a lease. Once it is acknowledged, the runner deletes the messages of the run. When the run
+is not complete, it keeps the journals with the finished trials.
 
 ## Records
 
 A `telemetryBatch` carries records whose content the runner does not interpret. `attempt` and `sequence` together
 identify a record within the run.
 
-- `attempt` starts at 1 and rises each time the runner process starts the run again.
+- `attempt` starts at 1 and rises each time the runner process starts the run again, also under a new lease that continues.
 - A `runState` with `running` says whether the attempt `continues` the one before. If it does not, the records of
   earlier attempts are abandoned: keep them if you like, but leave them out of the results. An attempt can first say that
   it continues and then, in a second `running` with `continues: false`, that it could not. The later one counts, and its
@@ -247,6 +249,19 @@ Each can be repeated without effect. A message for a run or lease that the runne
 `unknownRun`. A cancel that arrives after the run ended changes nothing: the outcome already recorded stands.
 
 If the user pauses or cancels while the runner is away, the server puts the action into `handshakeAck.runs`.
+
+## Continuing under a new lease
+
+A run that was cancelled, failed or reached a limit can be continued. The server then offers it with a higher epoch.
+
+- The runner keeps the journals of such a run and names it in `keptRuns` of the handshake and of every heartbeat. `runCompleted` says the
+  same at once with `canContinue`.
+- The new lease starts with a `runState` `running` whose `continues` is true. Its report and task pack results cover all leases, with
+  everything that was used under them.
+- When the journals are gone, `continues` is false and the run starts over. The server compares `keptRuns` before it offers the run, so
+  that it can say so to the user first.
+- The runner keeps at most 50 runs for 30 days, and no more bytes than it may use for unsent messages. The oldest go first. It deletes a
+  run when it completes, or when `handshakeAck.runs` answers it with `discard`.
 
 ## Losing the link
 
@@ -387,7 +402,7 @@ Answers `handshake`. The link is open only when `accepted` is true.
 | `serverVersion` | string | no | at most 64 characters | Waffle version of the server. |
 | `serverTimeUtc` | timestamp | yes | ISO 8601, UTC | Server clock. Used only to report a clock difference. |
 | `capabilities` | string array | no | at most 64 items of 1 to 64 characters | Optional features of the server. |
-| `runs` | [RunnerRunInstruction](#runnerruninstruction) array | no | at most 1000 items | One entry for every run in `handshake.activeRuns`. |
+| `runs` | [RunnerRunInstruction](#runnerruninstruction) array | no | at most 1000 items | One entry for every run in `handshake.activeRuns`, and `discard` for each one in `keptRuns` that nobody will continue. |
 
 ```json
 {
@@ -659,6 +674,7 @@ The first message on every link.
 | `commands` | string array | no | at most 256 items of 1 to 64 characters | Names of the commands that the owner defined. |
 | `packs` | [RunnerPackRef](#runnerpackref) array | no | at most 256 items | Packs that the owner approved. |
 | `activeRuns` | [RunnerActiveRun](#runneractiverun) array | no | at most 1000 items | Every run whose messages are not all acknowledged. |
+| `keptRuns` | [RunnerKeptRun](#runnerkeptrun) array | no | at most 1000 items | Runs that ended before they were complete and continue under a new lease. |
 | `reconnects` | integer | no | 0 or more; a negative value becomes 0 | Links made since the runner started, less one. |
 | `heartbeatIntervalMs` | integer | no | 1 to 3600000 | Time between heartbeats. |
 
@@ -867,6 +883,7 @@ The last message of a run. Sequenced.
 | `records` | integer | no | 0 or more; a negative value becomes 0 | Records written in this attempt. |
 | `hasReport` | boolean | no | default false | Whether a `report` record was sent in this attempt. |
 | `hasPacks` | boolean | no | default false | Whether a `packs` record was sent in this attempt. |
+| `canContinue` | boolean | no | default false | Whether the runner keeps the finished trials, so that a new lease continues after them. |
 | `telemetryComplete` | boolean | no | default true | Whether every record was sent whole. |
 | `droppedRecords` | integer | no | 0 or more; a negative value becomes 0 | Records that were dropped. |
 | `droppedContent` | integer | no | 0 or more; a negative value becomes 0 | Records whose content was dropped. |
@@ -972,6 +989,7 @@ Shows that the runner is alive.
 | `sequence` | integer | yes | 1 to 9223372036854775807 | Rises by 1 with each heartbeat of a link, from 1. |
 | `sentUtc` | timestamp | yes | ISO 8601, UTC | Runner clock. |
 | `activeRuns` | [RunnerActiveRun](#runneractiverun) array | no | at most 1000 items | Every run whose messages are not all acknowledged, with progress. |
+| `keptRuns` | [RunnerKeptRun](#runnerkeptrun) array | no | at most 1000 items | Runs that ended before they were complete and continue under a new lease. |
 | `roundTripMs` | number | no | 0 or more | Time the last answered heartbeat took. |
 | `reconnects` | integer | no | 0 or more; a negative value becomes 0 | Links made since the runner started, less one. |
 | `freeRuns` | integer | no | 0 to 64 | Runs the runner could accept now. |
@@ -1058,6 +1076,9 @@ A run that the runner holds, finished or not, whose messages are not all acknowl
 | `requests` | integer | no | 0 or more; a negative value becomes 0 | Requests to the subject, retries included. |
 | `retries` | integer | no | 0 or more; a negative value becomes 0 | Requests that were sent again. |
 | `judgeRequests` | integer | no | 0 or more; a negative value becomes 0 | Requests to judges. |
+| `judgeInputTokens` | integer | no | 0 or more; a negative value becomes 0 | Input tokens of judges so far, or null when none were measured. |
+| `judgeOutputTokens` | integer | no | 0 or more; a negative value becomes 0 | Output tokens of judges so far, or null when none were measured. |
+| `judgeCostUsd` | number | no | 0 or more; a negative value becomes 0 | Cost of judges so far in US dollars, or null when it is not known. |
 | `checksTotal` | integer | no | 0 or more; a negative value becomes 0 | Checks of the finished trials. |
 | `checksPassed` | integer | no | 0 or more; a negative value becomes 0 | Checks of the finished trials that passed. |
 | `estimatedCostUsd` | number or null | no | 0 or more; a negative value becomes 0 | Cost in US dollars, or null when no prices are known. |
@@ -1068,6 +1089,13 @@ A run that the runner holds, finished or not, whose messages are not all acknowl
 | `packTrials` | integer | no | 0 or more; a negative value becomes 0 | Trials of task packs planned, or 0 while the packs step has not started. |
 | `completedPackTrials` | integer | no | 0 or more; a negative value becomes 0 | Trials of task packs finished. Work from before a pause or a restart of the runner is included. |
 | `passedPackTrials` | integer | no | 0 or more; a negative value becomes 0 | Trials of task packs that passed. |
+
+### RunnerKeptRun
+
+| Field | Type | Required | Limits | Meaning |
+|---|---|---|---|---|
+| `runId` | string | yes | 1 to 64 letters, digits, _, - | The run. |
+| `leaseEpoch` | integer | yes | 1 or more | Lease under which the trials were made. |
 
 ### RunnerRunInstruction
 
@@ -1138,6 +1166,8 @@ The model that grades judged checks. Only API endpoints can judge.
 | `subject` | [RunnerSubject](#runnersubject) | yes |  | How the judge is reached. |
 | `family` | string | no | at most 64 characters | Model family, or null to detect it. |
 | `kappa` | number | no | -1 to 1 | Measured agreement with people, or null. |
+| `inputPerMillionTokens` | number | no | 0 to 1000000 | Price of the judge for a million input tokens in US dollars, or null when it is not known. |
+| `outputPerMillionTokens` | number | no | 0 to 1000000 | Price of the judge for a million output tokens in US dollars, or null when it is not known. |
 
 ### RunnerRunSettings
 

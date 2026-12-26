@@ -10,6 +10,8 @@ namespace Waffle.Runner.Protocol
         private RunnerSubject _Subject = new RunnerSubject();
         private string? _Family = null;
         private double? _Kappa = null;
+        private decimal? _InputPerMillionTokens = null;
+        private decimal? _OutputPerMillionTokens = null;
 
         /// <summary>
         /// How the judge is reached.
@@ -39,6 +41,26 @@ namespace Waffle.Runner.Protocol
         {
             get { return _Kappa; }
             set { _Kappa = RunnerGuard.Range(value, -1, 1); }
+        }
+
+        /// <summary>
+        /// Price of the judge for a million input tokens in US dollars, or null when it is not known.
+        /// Limits: 0 to 1000000.
+        /// </summary>
+        public decimal? InputPerMillionTokens
+        {
+            get { return _InputPerMillionTokens; }
+            set { _InputPerMillionTokens = RunnerGuard.Range(value, 0m, 1000000m); }
+        }
+
+        /// <summary>
+        /// Price of the judge for a million output tokens in US dollars, or null when it is not known.
+        /// Limits: 0 to 1000000.
+        /// </summary>
+        public decimal? OutputPerMillionTokens
+        {
+            get { return _OutputPerMillionTokens; }
+            set { _OutputPerMillionTokens = RunnerGuard.Range(value, 0m, 1000000m); }
         }
 
         /// <inheritdoc />

@@ -27,11 +27,11 @@ import { labelFor, useText } from '../../i18n/useText.ts';
 import { saveBlob } from '../../utils/save.ts';
 import { trialStatus } from '../../utils/verdict.ts';
 import { sentenceText } from '../../utils/messages.ts';
-import { onlyPacks } from '../../utils/runResult.ts';
+import { noScoreKey, onlyPacks } from '../../utils/runResult.ts';
 import PackResults, { PackTile } from './PackResults.tsx';
 import { ReplayNote, TotalTiles } from '../../components/RunNotes.tsx';
 import TableScroll from '../../components/TableScroll.tsx';
-import { isReplay, onlyMeasured, runTotals } from '../../utils/runNumbers.ts';
+import { onlyMeasured, runTotals } from '../../utils/runNumbers.ts';
 import { useRanParts } from './WhatRan.tsx';
 import PerformanceOverview, { PerformanceNotices } from './PerformanceOverview.tsx';
 import RequestInspector from './RequestInspector.tsx';
@@ -56,7 +56,7 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
       <ReplayNote run={run} />
       {measured && <Notice>{t('run.onlyMeasured')} <Link to={`${base}/performance`}>{t('run.tab.performance')}</Link></Notice>}
       <div className="tiles">
-        {!measured && <><button type="button" className="tile" onClick={onExplain} disabled={run.overallScore === null}><span className="tile-label">{t('run.overall')}</span><span className="tile-value num">{formatPercent(run.overallScore)}</span><span className="tile-note ltr">{run.overallScore === null ? t('run.noScore') : `${formatPercent(run.overallLow)} - ${formatPercent(run.overallHigh)}`}</span></button>
+        {!measured && <><button type="button" className="tile" onClick={onExplain} disabled={run.overallScore === null}><span className="tile-label">{t('run.overall')}</span><span className="tile-value num">{formatPercent(run.overallScore)}</span><span className="tile-note ltr">{run.overallScore === null ? t(noScoreKey(run)) : `${formatPercent(run.overallLow)} - ${formatPercent(run.overallHigh)}`}</span></button>
         {run.packTrials > 0 && <PackTile run={run} />}
         <Tile label={label('field', 'caseCount')} value={formatNumber(run.caseCount)} note={run.notApplicableCount > 0 ? t('newRun.notApplicable', { count: run.notApplicableCount }) : undefined} to={`${base}/cases`} />
         <Tile label={label('field', 'trialCount')} value={formatNumber(run.trialCount)} note={t('run.trialsDone', { count: run.completedTrials, value: formatNumber(run.completedTrials) })} to={`${base}/cases`} />
@@ -103,6 +103,7 @@ function PackOverview({ run, lists }: Props & { lists: readonly SentenceList[] }
         <PackTile run={run} />
         <Tile label={label('field', 'packTrials')} value={formatNumber(run.packTrials)} note={t('run.trialsDone', { count: run.completedPackTrials, value: formatNumber(run.completedPackTrials) })} to={`${base}/tasks`} />
         <Tile label={label('field', 'durationMs')} value={formatDuration(run.durationMs)} to={`${base}/timeline`} />
+        <TotalTiles run={run} to={`${base}/usage`} />
       </div>
       <PackResults run={run} />
       {lists.filter(([, items]) => items.length > 0).map((x) => <Sentences key={x[0]} run={run} list={x} />)}
@@ -373,38 +374,43 @@ export function UsageTab({ run }: Props) {
   if (!data) return <Loading />;
   const tokens = (g: UsageGroup) => g.inputTokens + g.outputTokens;
   const chart = (title: string, group: string, rows: readonly UsageGroup[]) => <BarList title={title} nameHead={label('field', group)} valueHead={t('newRun.tokens')} format={(v) => formatCompact(v)} rows={[...rows].sort((a, b) => tokens(b) - tokens(a)).slice(0, 20).map((g) => ({ key: g.key, name: group === 'template' ? g.key : labelFor(group, g.key), value: tokens(g), detail: t('usage.detail', { requests: formatNumber(g.requests), cost: formatCurrency(g.costUsd) }) }))} />;
-  const replay = isReplay(run);
-  const measured = data.measurementRequests > 0;
   const total = runTotals(data);
-  const source = replay ? t('usage.ofJudge') : label('tokensSource', data.tokensEstimated ? 'estimated' : 'reported');
+  // Every part has tiles of its own, and their sum follows when there are several.
+  const parts = total.parts.length > 0 ? total.parts : [{ part: 'cases', requests: 0, tokens: 0, costUsd: null } as const];
+  const numbers = { cases: [data.inputTokens, data.outputTokens], measurements: [data.measurementInputTokens, data.measurementOutputTokens], packs: [data.packInputTokens, data.packOutputTokens], judge: [data.judgeInputTokens, data.judgeOutputTokens], earlier: [data.earlierInputTokens, data.earlierOutputTokens] } as const;
+  const names = { cases: label('field', 'caseCount'), measurements: t('newRun.measurements'), packs: label('purpose', 'packs'), judge: label('purpose', 'judge'), earlier: label('purpose', 'earlier') };
+  const links = { cases: 'requests?purpose=subject', measurements: 'performance', packs: 'tasks', judge: 'requests?purpose=judge', earlier: undefined };
+  const source = label('tokensSource', data.tokensEstimated ? 'estimated' : 'reported');
+  const price = (cost: number | null, tokens: number, judge: boolean) => (cost !== null ? label('tokensSource', 'estimated') : tokens === 0 ? undefined : judge ? t('usage.judgeNoPrices') : t('newRun.noPrices'));
   return (
     <>
       <ReplayNote run={run} />
-      {measured && <h2>{label('field', 'caseCount')}</h2>}
-      <div className="tiles">
-        <Tile label={label('field', 'inputTokens')} value={formatCompact(replay ? data.judgeInputTokens : data.inputTokens)} note={source} />
-        <Tile label={label('field', 'outputTokens')} value={formatCompact(replay ? data.judgeOutputTokens : data.outputTokens)} note={source} />
-        <Tile label={label('field', 'requests')} value={data.requests === 0 && data.outputTokens > 0 ? '-' : formatNumber(data.requests)} note={data.requests === 0 && data.outputTokens > 0 ? t('missing.notRecorded') : undefined} to={`/runs/${run.id}/requests`} />
-        <Tile label={label('field', 'judgeRequests')} value={formatNumber(data.judgeRequests)} to={`/runs/${run.id}/requests?purpose=judge`} />
-        <Tile label={label('field', 'retries')} value={formatNumber(data.retries)} />
-        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(data.estimatedCostUsd)} note={data.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
-      </div>
-      {measured && (
-        <>
-          <h2>{t('newRun.measurements')}</h2>
-          <div className="tiles" data-testid="measurement-usage">
-            <Tile label={label('field', 'inputTokens')} value={formatCompact(data.measurementInputTokens)} />
-            <Tile label={label('field', 'outputTokens')} value={formatCompact(data.measurementOutputTokens)} />
-            <Tile label={label('field', 'requests')} value={formatNumber(data.measurementRequests)} to={`/runs/${run.id}/performance`} />
-            <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(data.measurementCostUsd)} note={data.measurementCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
-          </div>
+      {parts.map((x) => {
+        const [input, output] = numbers[x.part];
+        const silent = x.tokens === 0 && x.requests > 0;
+        const link = links[x.part];
+        return (
+          <section key={x.part} className="stack-sm">
+            {(parts.length > 1 || x.part !== 'cases') && <h2>{names[x.part]}</h2>}
+            <div className="tiles" data-testid={`${x.part}-usage`}>
+              <Tile label={label('field', 'inputTokens')} value={silent ? '-' : formatCompact(input)} note={silent ? t('missing.notRecorded') : source} />
+              <Tile label={label('field', 'outputTokens')} value={silent ? '-' : formatCompact(output)} note={silent ? t('missing.notRecorded') : source} />
+              <Tile label={label('field', 'requests')} value={x.requests === 0 && x.tokens > 0 ? '-' : formatNumber(x.requests)} note={x.requests === 0 && x.tokens > 0 ? t('missing.notRecorded') : undefined} to={link && `/runs/${run.id}/${link}`} />
+              {x.part === 'cases' && <Tile label={label('field', 'retries')} value={formatNumber(data.retries)} />}
+              <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(x.costUsd)} note={price(x.costUsd, x.tokens, x.part === 'judge')} />
+            </div>
+          </section>
+        );
+      })}
+      {parts.length > 1 && (
+        <section className="stack-sm">
           <h2>{t('usage.together')}</h2>
           <div className="tiles" data-testid="total-usage">
-            <Tile label={t('newRun.tokens')} value={formatCompact(total.tokens)} />
-            <Tile label={label('field', 'requests')} value={formatNumber(data.requests + data.measurementRequests)} />
-            <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(total.costUsd)} note={total.costUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
+            <Tile label={t('newRun.tokens')} value={formatCompact(data.totalTokens)} />
+            <Tile label={label('field', 'requests')} value={formatNumber(total.requests)} />
+            <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(data.totalCostUsd)} note={price(data.totalCostUsd, data.totalTokens, total.unknown.every((p) => p === 'judge'))} />
           </div>
-        </>
+        </section>
       )}
       <div className="grid-2">{chart(t('usage.byDimension'), 'dimension', data.byDimension)}{chart(t('usage.byPurpose'), 'purpose', data.byPurpose)}{chart(t('usage.byTemplate'), 'template', data.byTemplate)}</div>
       <TokenKinds run={run} />

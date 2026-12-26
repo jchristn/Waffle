@@ -1,6 +1,7 @@
 namespace Waffle.Runner.Execution
 {
     using System;
+    using System.Collections.Generic;
     using System.Globalization;
     using System.IO;
     using Waffle.Runner.Protocol;
@@ -93,6 +94,47 @@ namespace Waffle.Runner.Execution
                 while ((read = stream.Read(buffer, 0, buffer.Length)) > 0) if (Array.IndexOf(buffer, (byte)'\n', 0, read) >= 0) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Whether a folder has a journal with at least one whole line.
+        /// </summary>
+        /// <param name="folder">Folder. Not empty. It may be missing.</param>
+        /// <returns>True when it has.</returns>
+        internal static bool Exist(string folder)
+        {
+            foreach (string file in In(folder)) if (HasLine(file)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Copy every journal of a folder to another one.
+        /// </summary>
+        /// <param name="from">Folder with journals. Not empty.</param>
+        /// <param name="to">Folder that exists. Not empty.</param>
+        /// <exception cref="IOException">One could not be copied.</exception>
+        internal static void Copy(string from, string to)
+        {
+            RunnerGuard.Text(to, 4096, nameof(to));
+            foreach (string file in In(from))
+            {
+                using (FileStream source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (FileStream target = RunnerFiles.Create(Path.Combine(to, Path.GetFileName(file)), FileMode.Create))
+                {
+                    source.CopyTo(target);
+                    target.Flush(true);
+                }
+            }
+        }
+
+        private static List<string> In(string folder)
+        {
+            RunnerGuard.Text(folder, 4096, nameof(folder));
+            List<string> ret = new List<string>();
+            if (!Directory.Exists(folder)) return ret;
+            ret.AddRange(Directory.EnumerateFiles(folder, _Trials + "*" + _Suffix));
+            ret.AddRange(Directory.EnumerateFiles(folder, _Packs + "*" + _Suffix));
+            return ret;
         }
 
         // Written at once, so that a crash before the first entry does not bring the old file back.

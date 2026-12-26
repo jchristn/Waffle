@@ -74,10 +74,10 @@ namespace Waffle.Runner.Execution
                     result.Outcome = report.Complete && unmeasured == null ? RunnerRunOutcomeEnum.Completed : RunnerRunOutcomeEnum.Incomplete;
                     result.Reason = report.IncompleteReason ?? unmeasured?.Text;
                 }
-                if (packs.Count > 0 && !token.IsCancellationRequested && RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Packs))
+                if (packs.Count > 0 && RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Packs))
                 {
                     result.Packs = await RunPacksAsync(context, request, packs, result.Report, limiter, journals, token).ConfigureAwait(false);
-                    if (!result.Packs.Complete)
+                    if (!result.Packs.Complete && !token.IsCancellationRequested)
                     {
                         result.Outcome = RunnerRunOutcomeEnum.Incomplete;
                         result.Reason = (result.Reason == null ? "" : result.Reason + " ") + "Task packs: " + (result.Packs.StopReason ?? "not every trial ran") + ".";
@@ -229,6 +229,14 @@ namespace Waffle.Runner.Execution
             return json == null ? "" : JsonNode.Parse(json.Value.GetRawText())?.ToJsonString() ?? "";
         }
 
+        // What a run may use says nothing about the trials that it already has.
+        private static string SettingsOf(RunnerRunSettings given)
+        {
+            JsonObject json = JsonNode.Parse(JsonSerializer.Serialize(given, RunnerJsonContext.Default.RunnerRunSettings))!.AsObject();
+            foreach (string name in new List<string> { "maxTokensTotal", "maxCostUsd", "maxRequests" }) json.Remove(name);
+            return json.ToJsonString();
+        }
+
         private static string TrialKey(string start, string caseId, int trial)
         {
             return start + ":trial:" + caseId + "#" + trial.ToString(CultureInfo.InvariantCulture);
@@ -369,6 +377,7 @@ namespace Waffle.Runner.Execution
             {
                 Family = context.Offer.Judge.Family,
                 Kappa = context.Offer.Judge.Kappa,
+                Pricing = new PricingSettings { InputPerMillionTokens = context.Offer.Judge.InputPerMillionTokens, OutputPerMillionTokens = context.Offer.Judge.OutputPerMillionTokens },
                 SubjectModel = context.Subject.Model,
                 SubjectFamily = ModelFamily.Detect(context.Subject.Model)
             });
@@ -473,22 +482,12 @@ namespace Waffle.Runner.Execution
                 RetryBaseDelayMs = given.RetryBaseDelayMs,
                 RequestsPerMinute = given.RequestsPerMinute
             };
-            if (given.MaxTokensTotal != null || given.MaxCostUsd != null || given.MaxRequests != null)
-            {
-                // The limits hold for the whole run.
-                long? tokens = given.MaxTokensTotal - (report == null ? 0 : report.Usage.InputTokens + report.Usage.OutputTokens);
-                decimal? cost = given.MaxCostUsd - (report?.Usage.EstimatedCostUsd ?? 0);
-                long? requests = given.MaxRequests - (report?.Usage.Requests ?? 0);
-                if (tokens < 1 || cost <= 0 || requests < 1) return new PackEvaluation { Complete = false, StopReason = "a token, cost or request limit of the run was reached" };
-                settings.Limits = new RunLimits { MaxTokens = tokens, MaxCostUsd = cost, MaxRequests = requests };
-            }
-
             using (ISubject subject = Build(context.Subject, context, behavior.SecretValues))
             using (SubjectJudge? judge = BuildJudge(context, limiter, behavior.SecretValues))
             using (RunnerCommandAgent? command = subject is IEpisodeSubject ? null : new RunnerCommandAgent(subject))
             {
                 IEpisodeSubject agent = subject as IEpisodeSubject ?? command!;
-                string identity = String.Join(",", packs.Select(p => p.ContentHash)) + " " + JsonSerializer.Serialize(given, RunnerJsonContext.Default.RunnerRunSettings) + " " + Canonical(context.Offer.Profile);
+                string identity = String.Join(",", packs.Select(p => p.ContentHash)) + " " + SettingsOf(given) + " " + Canonical(context.Offer.Profile);
                 RunnerPackJournal journal = new RunnerPackJournal(journals.PacksPath, identity, context.Secrets);
                 List<TaskResult> finished;
                 try
@@ -501,6 +500,17 @@ namespace Waffle.Runner.Execution
                     journal = new RunnerPackJournal(journals.PacksPath, identity, context.Secrets);
                     finished = new List<TaskResult>();
                     context.StartedOver?.Invoke(false, "The task packs start over, because their journal cannot be used: " + ex.Message);
+                }
+                if (given.MaxTokensTotal != null || given.MaxCostUsd != null || given.MaxRequests != null)
+                {
+                    // The limits hold for the whole run, and the measurements are a part of it.
+                    PerformanceUsage? measured = report?.Performance?.Usage;
+                    long? tokens = given.MaxTokensTotal - (report == null ? 0 : report.Usage.InputTokens + report.Usage.OutputTokens) - (measured == null ? 0 : measured.InputTokens + measured.OutputTokens);
+                    decimal? cost = given.MaxCostUsd - (report?.Usage.EstimatedCostUsd ?? 0) - (measured?.CostUsd ?? 0);
+                    long? requests = given.MaxRequests - (report?.Usage.Requests ?? 0) - (measured?.Requests ?? 0);
+                    // With trials from before, the evaluation sees by itself that nothing is left, and names them.
+                    if (finished.Count < 1 && (tokens < 1 || cost <= 0 || requests < 1)) return new PackEvaluation { Complete = false, StopReason = "a token, cost or request limit of the run was reached" };
+                    settings.Limits = new RunLimits { MaxTokens = tokens < 1 ? 1 : tokens, MaxCostUsd = cost <= 0 ? 0.000000001m : cost, MaxRequests = requests < 1 ? 1 : requests };
                 }
                 string start = journals.PacksStart;
                 foreach (TaskResult done in finished) WritePackTrial(context, start, done);
@@ -517,6 +527,7 @@ namespace Waffle.Runner.Execution
                     TokenBudget = behavior.TokenBudget,
                     Labels = behavior.Labels,
                     Finished = finished,
+                    ReturnsPartialResult = true,
                     // An id of its own, because the evaluation before it has written the record of the run.
                     RunId = context.Offer.RunId + PacksRunSuffix,
                     Telemetry = context.Records == null ? null : Telemetry(context, behavior.SecretValues),

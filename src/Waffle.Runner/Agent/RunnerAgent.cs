@@ -54,6 +54,7 @@ namespace Waffle.Runner.Agent
         private readonly Dictionary<string, RunnerRun> _Runs = new Dictionary<string, RunnerRun>(StringComparer.Ordinal);
         private RunnerCredential _Credential = new RunnerCredential();
         private RunnerFinishedLeases? _Finished = null;
+        private RunnerKeptRuns? _Kept = null;
         private RunnerLink? _Link = null;
         private string _AdvertisedPolicy = "";
         private RunnerLinkStateEnum _LinkState = RunnerLinkStateEnum.Stopped;
@@ -70,6 +71,14 @@ namespace Waffle.Runner.Agent
         #endregion
 
         #region Constructors-and-Factories
+
+        /// <summary>
+        /// Requests of all runs that wait for a place under the limit of this runner. Minimum 0.
+        /// </summary>
+        public int WaitingRequests
+        {
+            get { return _Limiter.Waiting; }
+        }
 
         /// <summary>
         /// Instantiate.
@@ -114,6 +123,7 @@ namespace Waffle.Runner.Agent
                 if (held == null) throw new WaffleConfigurationException("Another runner process uses " + _Options.Folder + ".");
                 _Ledger.StopLeftovers();
                 _Finished = new RunnerFinishedLeases(_Options.Folder);
+                _Kept = new RunnerKeptRuns(_Options.Folder, _Credential.RunnerId);
                 _Link = new RunnerLink(address.Link, _Credential.Secret, _Timings, this, _Secrets, _Log);
                 Clean(ValidateFolder());
                 LoadRuns();
@@ -218,6 +228,7 @@ namespace Waffle.Runner.Agent
                 Commands = policy.Commands.Select(c => c.Name).ToList(),
                 Packs = policy.Packs.Select(p => new RunnerPackRef { Name = p.Name, Sha256 = p.Sha256 }).ToList(),
                 ActiveRuns = Snapshot().Select(r => r.Describe()).Take(1000).ToList(),
+                KeptRuns = KeptRuns(),
                 HeartbeatIntervalMs = (int)Math.Clamp(_Timings.HeartbeatInterval.TotalMilliseconds, 1, 3600000)
             };
         }
@@ -239,7 +250,12 @@ namespace Waffle.Runner.Agent
             foreach (RunnerRunInstruction instruction in ack.Runs)
             {
                 RunnerRun? run = Find(instruction.RunId, instruction.LeaseEpoch);
-                if (run == null) continue;
+                if (run == null)
+                {
+                    // It is complete, deleted or went to another runner, so nobody will ask for it again.
+                    if (instruction.Action == RunnerInstructionEnum.Discard && Find(instruction.RunId) == null) _Kept!.Forget(instruction.RunId);
+                    continue;
+                }
                 if (instruction.Action == RunnerInstructionEnum.Discard)
                 {
                     await DiscardAsync(run).ConfigureAwait(false);
@@ -312,6 +328,7 @@ namespace Waffle.Runner.Agent
             {
                 SentUtc = DateTime.UtcNow,
                 ActiveRuns = runs.Select(r => r.Describe()).Take(1000).ToList(),
+                KeptRuns = KeptRuns(),
                 FreeRuns = _Stopping ? 0 : Math.Clamp(max - runs.Count(r => !r.Finished), 0, 64),
                 SpoolBytes = _Budget.Bytes
             };
@@ -426,6 +443,30 @@ namespace Waffle.Runner.Agent
         private List<RunnerRun> Snapshot()
         {
             lock (_Lock) return _Runs.Values.ToList();
+        }
+
+        private RunnerRun? Find(string runId)
+        {
+            lock (_Lock) return _Runs.GetValueOrDefault(runId);
+        }
+
+        // One whose end was not delivered yet continues in the same way.
+        private List<RunnerKeptRun> KeptRuns()
+        {
+            if (!_Executor.Capabilities.Contains(RunnerCapabilities.Resume)) return new List<RunnerKeptRun>();
+            List<RunnerKeptRun> ret = Snapshot().Where(r => r.Finished && CanContinue(r)).Select(r => new RunnerKeptRun { RunId = r.RunId, LeaseEpoch = r.LeaseEpoch }).ToList();
+            ret.AddRange(_Kept!.List().Where(k => !ret.Exists(r => r.RunId == k.RunId)));
+            return ret.Take(1000).ToList();
+        }
+
+        private bool CanContinue(RunnerRun run)
+        {
+            return !run.File.Completed && run.StopReason != RunnerStopReasonEnum.CredentialRevoked && _Executor.Capabilities.Contains(RunnerCapabilities.Resume) && RunnerJournalFiles.Exist(WorkOf(run.Folder));
+        }
+
+        private static string WorkOf(string folder)
+        {
+            return Path.Combine(folder, "work");
         }
 
         private RunnerRun? Find(string runId, long leaseEpoch)
@@ -629,6 +670,14 @@ namespace Waffle.Runner.Agent
                     Limits = new RunnerPolicyChecker(policy, _Environment).Limits(offer),
                     Seed = offer.Settings.Seed ?? RunnerProfileReader.Seed(RunnerProfileReader.Read(offer)) ?? RandomNumberGenerator.GetInt32(1, Int32.MaxValue)
                 };
+                RunnerKeptFile? kept = _Executor.Capabilities.Contains(RunnerCapabilities.Resume) ? _Kept!.CopyTo(offer.RunId, offer.LeaseEpoch, WorkOf(folder)) : null;
+                if (kept != null)
+                {
+                    file.Attempt = kept.Attempt;
+                    file.EarlierAttempts = kept.Attempt;
+                    file.Seed = kept.Seed;
+                    _Log.Write(RunnerLogLevelEnum.Info, "Run " + offer.RunId + " continues after the trials that finished under an older lease.");
+                }
                 run = new RunnerRun(folder, file, new RunnerSpool(Path.Combine(folder, "spool"), offer.RunId, offer.LeaseEpoch, _Budget, _Secrets));
                 run.Save();
             }
@@ -707,6 +756,8 @@ namespace Waffle.Runner.Agent
 
         private void Remove(RunnerRun run)
         {
+            // First, because the folder is deleted once the lease is on the list.
+            Keep(run);
             _Finished!.Add(run.RunId, run.LeaseEpoch);
             lock (_Lock)
             {
@@ -716,6 +767,21 @@ namespace Waffle.Runner.Agent
             run.Dispose();
             // When that fails the next start tries again, because the lease is on the list of finished ones.
             Clean(run.Folder);
+        }
+
+        private void Keep(RunnerRun run)
+        {
+            if (run.File.Completed) _Kept!.Forget(run.RunId);
+            if (!CanContinue(run)) return;
+            try
+            {
+                RunnerKeptFile file = new RunnerKeptFile { RunnerId = run.File.RunnerId, RunId = run.RunId, LeaseEpoch = run.LeaseEpoch, Attempt = Math.Max(1, run.File.Attempt), Seed = run.File.Seed, KeptUtc = DateTime.UtcNow };
+                _Kept!.Keep(file, WorkOf(run.Folder), _Budget.MaxBytes);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                _Log.Write(RunnerLogLevelEnum.Error, "The finished trials of run " + run.RunId + " could not be kept, so it would start over: " + ex.Message);
+            }
         }
 
         private async Task<bool> DiscardAsync(RunnerRun run)
@@ -763,8 +829,8 @@ namespace Waffle.Runner.Agent
                         RunnerPolicy policy;
                         // The policy can have changed since the run was accepted.
                         RunnerDecision decision = Check(offer, out policy);
-                        if (decision.Allowed && run.File.Attempt >= policy.MaxAttempts)
-                            decision = RunnerDecision.Refuse(RunnerErrorCodes.TooManyRestarts, "The runner stopped " + run.File.Attempt.ToString(CultureInfo.InvariantCulture) + " times during this run, which is its limit.");
+                        if (decision.Allowed && run.File.Attempt - run.File.EarlierAttempts >= policy.MaxAttempts)
+                            decision = RunnerDecision.Refuse(RunnerErrorCodes.TooManyRestarts, "The runner stopped " + (run.File.Attempt - run.File.EarlierAttempts).ToString(CultureInfo.InvariantCulture) + " times during this run, which is its limit.");
                         if (decision.Allowed) decision = await new RunnerPolicyChecker(policy, _Environment).CheckOfferAsync(offer, _Executor.Capabilities, cancel.Token).ConfigureAwait(false);
                         if (!decision.Allowed)
                         {
@@ -805,7 +871,7 @@ namespace Waffle.Runner.Agent
         private RunnerRunContext Context(RunnerRun run, RunnerRunOffer offer, RunnerPolicy policy, RunnerRecordWriter writer)
         {
             RunnerPolicyChecker checker = new RunnerPolicyChecker(policy, _Environment);
-            string work = Path.Combine(run.Folder, "work");
+            string work = WorkOf(run.Folder);
             RunnerFiles.EnsureFolder(work);
             return new RunnerRunContext
             {
@@ -855,6 +921,9 @@ namespace Waffle.Runner.Agent
                     end.DroppedRecords = writer.DroppedRecords;
                     end.DroppedContent = writer.DroppedContent;
                 }
+                run.File.Completed = end.Outcome == RunnerRunOutcomeEnum.Completed;
+                end.CanContinue = CanContinue(run);
+                Save(run);
                 end.DamagedMessages = run.Spool.DamagedMessages;
                 end.TelemetryComplete = end.DroppedRecords == 0 && end.DroppedContent == 0 && end.DamagedMessages == 0;
                 writer?.Dispose();
@@ -866,6 +935,19 @@ namespace Waffle.Runner.Agent
                 _Log.Write(RunnerLogLevelEnum.Info, "Run " + run.RunId + " ended: " + end.Outcome.ToString().ToLowerInvariant() + (end.Reason == null ? "." : ", " + end.Reason));
             }
             _Link?.Wake();
+        }
+
+        // Without it, a complete run is kept for a while and then offered to nobody.
+        private void Save(RunnerRun run)
+        {
+            try
+            {
+                run.Save();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                _Log.Write(RunnerLogLevelEnum.Warning, "The end of run " + run.RunId + " was not noted: " + ex.Message);
+            }
         }
 
         private RunnerRunCompleted Summary(RunnerRun run, RunnerRunResult? result, RunnerStopReasonEnum stop, DateTime started)

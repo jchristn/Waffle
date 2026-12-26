@@ -21,6 +21,7 @@ namespace Waffle.Execution
         private double _RetryDelayMs = 0;
         private long _InputTokens = 0;
         private long _OutputTokens = 0;
+        private decimal? _CostUsd = null;
         private SubjectFailureEnum? _Failure = null;
 
         /// <summary>
@@ -141,6 +142,16 @@ namespace Waffle.Execution
         /// True when the subject answered with neither text nor a tool call. Any value is valid.
         /// </summary>
         public bool EmptyAnswer { get; set; } = false;
+
+        /// <summary>
+        /// Cost in US dollars of a request to the judge whose prices are known, otherwise null. The cost of the subject comes from
+        /// the prices of the run. Default null. Negative values become 0.
+        /// </summary>
+        public decimal? CostUsd
+        {
+            get { return _CostUsd; }
+            set { _CostUsd = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// True when the token counts were estimated.

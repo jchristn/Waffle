@@ -1,5 +1,6 @@
 namespace Waffle.Server.Core.Runs
 {
+    using Waffle.Packs;
     using Waffle.Reporting;
     using Waffle.Server.Core.Enums;
 
@@ -17,6 +18,11 @@ namespace Waffle.Server.Core.Runs
         /// Report, or null when there is none yet. That of a paused or cancelled run holds what had finished.
         /// </summary>
         public EvaluationReport? Report { get; }
+
+        /// <summary>
+        /// Results of task packs that are not in the report, or null.
+        /// </summary>
+        public PackEvaluation? Packs { get; init; }
 
         /// <summary>
         /// Stable code of a failure, or null.

@@ -122,6 +122,13 @@ namespace Waffle.Server.Core.Runners
             if (!RunnerProtocol.IsCompatible(RunnerProtocol.Version, handshake.ProtocolVersion)) return await RefuseAsync(connection, ack, RunnerErrorCodes.VersionMismatch, "The server speaks protocol " + RunnerProtocol.Version + ".", token).ConfigureAwait(false);
 
             foreach (RunnerActiveRun active in handshake.ActiveRuns) ack.Runs.Add(await InstructAsync(runner.Id, active, token).ConfigureAwait(false));
+            foreach (RunnerKeptRun kept in handshake.KeptRuns)
+            {
+                // Nobody can continue a run that is complete, deleted, without its content or on another runner.
+                Run? run = await _Database.Runs.ReadAsync(TenantScope.All, kept.RunId, token).ConfigureAwait(false);
+                bool wanted = run != null && run.RunnerId == runner.Id && run.State != RunStateEnum.Completed && run.ContentExpiredUtc == null;
+                if (!wanted) ack.Runs.Add(new RunnerRunInstruction { RunId = kept.RunId, LeaseEpoch = kept.LeaseEpoch, Action = RunnerInstructionEnum.Discard });
+            }
             ack.Accepted = true;
             RunnerSession session = new RunnerSession(connection, handshake, runner);
             if (!await connection.SendAsync(ack, token).ConfigureAwait(false)) return null;
@@ -180,10 +187,12 @@ namespace Waffle.Server.Core.Runners
             {
                 case RunnerHeartbeat heartbeat:
                     session.Measure(heartbeat.SentUtc);
+                    session.Hold(heartbeat.ActiveRuns, heartbeat.KeptRuns);
                     await session.Connection.SendAsync(new RunnerHeartbeatAck { Sequence = heartbeat.Sequence, ServerTimeUtc = DateTime.UtcNow }, token).ConfigureAwait(false);
                     await BeatAsync(session, heartbeat, token).ConfigureAwait(false);
                     break;
                 case RunnerSequencedMessage sequenced:
+                    if (sequenced is RunnerRunCompleted end) session.Ended(end);
                     await session.Connection.SendAsync(await Leases.StoreAsync(session.Runner.Id, sequenced, session.ClockDifference ?? TimeSpan.Zero, token).ConfigureAwait(false), token).ConfigureAwait(false);
                     break;
                 // An answer on a link that was replaced is older than the handshake of the new one, which says what the runner has.
@@ -397,7 +406,7 @@ namespace Waffle.Server.Core.Runners
             RunProgress ret = counted ? new RunProgress
             {
                 TotalTrials = active.TotalTrials, CompletedTrials = active.CompletedTrials, ActiveTrials = active.ActiveTrials, Errors = active.Errors, InputTokens = active.InputTokens, OutputTokens = active.OutputTokens,
-                Requests = active.Requests, Retries = active.Retries, JudgeRequests = active.JudgeRequests, ChecksTotal = active.ChecksTotal, ChecksPassed = active.ChecksPassed, EstimatedCostUsd = active.EstimatedCostUsd
+                Requests = active.Requests, Retries = active.Retries, JudgeRequests = active.JudgeRequests, JudgeInputTokens = active.JudgeInputTokens, JudgeOutputTokens = active.JudgeOutputTokens, JudgeCostUsd = active.JudgeCostUsd, ChecksTotal = active.ChecksTotal, ChecksPassed = active.ChecksPassed, EstimatedCostUsd = active.EstimatedCostUsd
             } : RunProgress.From(known);
             ret.Phase = active.PackTrials > 0 ? PerformanceStep.PacksName : active.TotalMeasurements > 0 ? PerformanceStep.Name : counted || execution.Run.TrialCount < 1 ? "running" : "planning";
             ret.Measurements = active.Measurements;

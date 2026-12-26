@@ -13,6 +13,7 @@ namespace Waffle.Runner.Agent
         private RunnerRunOffer _Offer = new RunnerRunOffer();
         private RunnerRunLimits _Limits = new RunnerRunLimits();
         private int _Attempt = 0;
+        private int _EarlierAttempts = 0;
 
         /// <summary>
         /// Runner that accepted the run. Another enrollment does not touch it.
@@ -70,6 +71,20 @@ namespace Waffle.Runner.Agent
         /// Default false.
         /// </summary>
         public bool Paused { get; set; } = false;
+
+        /// <summary>
+        /// Attempts of older leases that this one continues. They do not count toward the limit of restarts. Default 0, 0 to 1000000.
+        /// </summary>
+        public int EarlierAttempts
+        {
+            get { return _EarlierAttempts; }
+            set { _EarlierAttempts = RunnerGuard.Range(value, 0, 1000000); }
+        }
+
+        /// <summary>
+        /// Whether the run did all it had to do, so that nothing can continue. Default false.
+        /// </summary>
+        public bool Completed { get; set; } = false;
 
         /// <summary>
         /// Whether an offer holds a key that must not be written to disk.
