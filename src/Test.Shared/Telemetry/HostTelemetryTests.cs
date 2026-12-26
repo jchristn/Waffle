@@ -148,8 +148,36 @@ namespace Test.Shared.Telemetry
             await RunAsync("evaluation", sink, new RunLimits { MaxTokens = 40 }, null, null, null, LimiterScopeEnum.Request, token).ConfigureAwait(false);
             RequestTelemetry request = TelemetryAssert.Final<RequestTelemetry>(sink.Records()).Single();
             CoreAssert.True(request.Status == TelemetryStatusEnum.Canceled && TelemetryAssert.Final<AttemptTelemetry>(sink.Records()).Count == 0, "status " + request.Status);
-            // The record of a request has no field for a reason, so the event has it.
+            CoreAssert.Equal(RequestRefusals.MaxTokens, request.RefusedBy, "refused by");
             CoreAssert.True(Events(sink, TelemetryEventEnum.Limit).Single().Attributes!["refused"].StartsWith("the next request could use ", StringComparison.Ordinal), "reason");
+
+            sink = new MemoryTelemetrySink();
+            await RunAsync("evaluation", sink, null, null, new SharedTokenBudget(40), null, LimiterScopeEnum.Request, token).ConfigureAwait(false);
+            CoreAssert.Equal(RequestRefusals.TokenBudget, TelemetryAssert.Final<RequestTelemetry>(sink.Records()).Single().RefusedBy, "refused by the shared budget");
+
+            sink = new MemoryTelemetrySink();
+            try
+            {
+                await RunAsync("evaluation", sink, null, null, null, new RefusingLimiter(), LimiterScopeEnum.Request, token).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+                // The exception of a host may end the run; the record is what counts here.
+            }
+            List<RequestTelemetry> turnedAway = TelemetryAssert.Final<RequestTelemetry>(sink.Records());
+            CoreAssert.True(turnedAway.Count > 0 && turnedAway.All(q => q.RefusedBy == RequestRefusals.Limiter), "refused by the limiter: " + String.Join(",", turnedAway.Select(q => q.RefusedBy)));
+
+            sink = new MemoryTelemetrySink();
+            await RunAsync("evaluation", sink, null, null, null, null, LimiterScopeEnum.Request, token).ConfigureAwait(false);
+            CoreAssert.True(TelemetryAssert.Final<RequestTelemetry>(sink.Records()).All(q => q.RefusedBy == null && q.Missing!["refusedBy"] == TelemetryMissingEnum.NotApplicable), "a request that was sent");
+        }
+
+        private sealed class RefusingLimiter : IConcurrencyLimiter
+        {
+            public Task<IDisposable> AcquireAsync(ConcurrencyRequest request, CancellationToken token)
+            {
+                throw new InvalidOperationException("No places are given out.");
+            }
         }
 
         private static async Task ReservationsAsync(CancellationToken token)
@@ -203,6 +231,7 @@ namespace Test.Shared.Telemetry
                 MemoryTelemetrySink sink = new MemoryTelemetrySink();
                 await RunAsync("performance", sink, null, null, null, new SharingLimiter(), scope, token).ConfigureAwait(false);
                 CoreAssert.Equal(1, Events(sink, TelemetryEventEnum.Warning).Count(e => e.Message!.StartsWith("The limiter could not keep other work off", StringComparison.Ordinal)), "alone, " + scope);
+                CoreAssert.True(TelemetryAssert.Final<PerformanceSampleTelemetry>(sink.Records()) is { Count: > 0 } samples && samples.All(s => s.Exclusive == false), "samples, " + scope);
 
                 sink = new MemoryTelemetrySink();
                 EvaluationRequest r = Whole(new SharingLimiter(), scope, null);

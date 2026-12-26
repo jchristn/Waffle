@@ -19,7 +19,8 @@ namespace Waffle.Server.Core.Runners
 
     /// <summary>
     /// Leases and the messages runners sent for them. Messages are stored as they came, once and without gaps, before they are
-    /// acknowledged. The results are made from them when the run ends, so neither a lost link nor a restart loses paid work.
+    /// acknowledged. The trace is made from them while the run is running and the results when it ends, so neither a lost link nor
+    /// a restart loses paid work.
     /// </summary>
     public sealed class RunnerLeaseStore
     {
@@ -31,7 +32,9 @@ namespace Waffle.Server.Core.Runners
         private const string _LeaseKind = "runnerLease";
         private const string _MessageKind = "runnerMessage";
         private const string _ClockKind = "runnerClock";
+        private const string _TraceKind = "runnerTrace";
         private const int _MaxText = 2000;
+        private static readonly TimeSpan _ClockStep = TimeSpan.FromMilliseconds(1);
         private const int _MaxValues = 20;
         private readonly IDatabase _Database;
         private readonly EventHub _Events;
@@ -116,12 +119,26 @@ namespace Waffle.Server.Core.Runners
             {
                 if (_Known.TryGetValue(runId, out RunnerLease? known) && known != null && known.Epoch > upTo) return;
                 _Known.Remove(runId);
-                await _Database.ApplyAsync(new WriteBatch().Step(sql => sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0 AND kind IN (@p1, @p2, @p3) AND epoch <= @p4", runId, _LeaseKind, _MessageKind, _ClockKind, upTo)), token).ConfigureAwait(false);
+                await _Database.ApplyAsync(new WriteBatch().Step(sql => sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0 AND kind IN (@p1, @p2, @p3, @p4) AND epoch <= @p5", runId, _LeaseKind, _MessageKind, _ClockKind, _TraceKind, upTo)), token).ConfigureAwait(false);
             }
             finally
             {
                 _Loading.Release();
             }
+        }
+
+        /// <summary>
+        /// Forget a run that was deleted, and its lease with it.
+        /// </summary>
+        /// <param name="runId">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        internal async Task ForgetAsync(string runId, CancellationToken token)
+        {
+            Require.NotBlank(runId, nameof(runId));
+            await _Loading.WaitAsync(token).ConfigureAwait(false);
+            _Known.Remove(runId);
+            _Loading.Release();
         }
 
         /// <summary>
@@ -173,8 +190,10 @@ namespace Waffle.Server.Core.Runners
                     // Rows are read by creation time. A time made from the number keeps the order, whatever the clock does.
                     RunJournalEntry entry = new RunJournalEntry { CreatedUtc = lease.OpenedUtc.AddMicroseconds(message.Sequence), TenantId = run.TenantId, RunId = run.Id, Epoch = lease.Epoch, Kind = _MessageKind, EntryKey = Number(lease.Epoch) + "-" + message.Sequence.ToString("D12", CultureInfo.InvariantCulture), Document = RunnerProtocol.Serialize(message) };
                     List<RunJournalEntry> entries = new List<RunJournalEntry> { entry };
-                    // The trace is read after the end, perhaps after a restart, and needs the clocks as they were.
-                    if (message is RunnerRunCompleted) entries.Add(new RunJournalEntry { CreatedUtc = entry.CreatedUtc, TenantId = run.TenantId, RunId = run.Id, Epoch = lease.Epoch, Kind = _ClockKind, EntryKey = Number(lease.Epoch), Document = JsonSerializer.Serialize(clockDifference.Ticks) });
+                    // The trace can be read again after a restart, and needs the clocks as they were at each message.
+                    TimeSpan? before = lease.ClockAt(message.Sequence);
+                    bool moved = before == null || (clockDifference - before.Value).Duration() >= _ClockStep;
+                    if (moved) entries.Add(new RunJournalEntry { CreatedUtc = entry.CreatedUtc, TenantId = run.TenantId, RunId = run.Id, Epoch = lease.Epoch, Kind = _ClockKind, EntryKey = entry.EntryKey, Document = JsonSerializer.Serialize(clockDifference.Ticks) });
                     List<RunEvent> events = Events(run, lease, message);
                     try
                     {
@@ -186,9 +205,11 @@ namespace Waffle.Server.Core.Runners
                         if (await _Database.Runs.ReadAsync(TenantScope.All, run.Id, token).ConfigureAwait(false) == null) return Reject(ret);
                         throw;
                     }
-                    if (message is RunnerRunCompleted) lease.ClockDifference = clockDifference;
+                    if (moved) lease.SetClock(message.Sequence, clockDifference);
                     lease.Apply(message);
                     foreach (RunEvent item in events) _Events.Publish("run.event", run.TenantId, run.Id, item);
+                    // Nobody waits for the end of a run that was cancelled while its runner was away.
+                    if (message is RunnerRunCompleted && lease.Execution == null && run.State == Enums.RunStateEnum.Cancelled) await DropAsync(run.Id, lease.Epoch, token).ConfigureAwait(false);
                 }
                 ret.Accepted = true;
                 ret.Sequence = lease.LastSequence;
@@ -201,22 +222,22 @@ namespace Waffle.Server.Core.Runners
         }
 
         /// <summary>
-        /// Read the messages of a lease.
+        /// Read some of the stored messages of a lease.
         /// </summary>
         /// <param name="lease">Lease.</param>
-        /// <param name="visit">Called with each message in order, one after the other.</param>
+        /// <param name="after">Number of the message before the first to read, 0 or more.</param>
+        /// <param name="max">Most messages to read, 1 to 1000. Messages can be large.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>Task.</returns>
-        internal async Task ReadAsync(RunnerLease lease, Func<RunnerSequencedMessage, Task> visit, CancellationToken token)
+        /// <returns>Messages in order. None when there are no more.</returns>
+        internal async Task<List<RunnerSequencedMessage>> ReadAsync(RunnerLease lease, long after, int max, CancellationToken token)
         {
             Require.NotNull(lease, nameof(lease));
-            Require.NotNull(visit, nameof(visit));
+            Require.Range(after, 0, Int64.MaxValue, nameof(after));
+            Require.Range(max, 1, EnumerationQuery.MaxPageSize, nameof(max));
             string prefix = Number(lease.Epoch) + "-";
-            // Messages can be large, so pages are small.
-            await PagesAsync(lease.TenantId, lease.RunId, 50, async entry =>
-            {
-                if (entry.Kind == _MessageKind && entry.EntryKey.StartsWith(prefix, StringComparison.Ordinal)) await visit((RunnerSequencedMessage)RunnerProtocol.Deserialize(entry.Document)).ConfigureAwait(false);
-            }, token).ConfigureAwait(false);
+            RunJournalEntryFilter filter = new RunJournalEntryFilter { ParentId = lease.RunId, Kinds = new List<string> { _MessageKind }, CreatedAfterUtc = lease.OpenedUtc.AddMicroseconds(after + 1), MaxResults = max, Ordering = Enums.EnumerationOrderEnum.CreatedAscending };
+            EnumerationResult<RunJournalEntry> page = await _Database.RunJournal.EnumerateAsync(TenantScope.For(lease.TenantId), filter, true, token).ConfigureAwait(false);
+            return page.Objects.Where(e => e.EntryKey.StartsWith(prefix, StringComparison.Ordinal)).Select(e => (RunnerSequencedMessage)RunnerProtocol.Deserialize(e.Document)).ToList();
         }
 
         private static string Number(int epoch)
@@ -236,7 +257,7 @@ namespace Waffle.Server.Core.Runners
         {
             List<RunEvent> ret = new List<RunEvent>();
             if (message is RunnerRunStateMessage state)
-                Add("state", "info", new RunMessage(RunMessageCodes.RunnerState, "The runner reports: " + ServerJson.EnumText(state.State) + (state.Message == null ? "." : ". " + state.Message)) { Parameters = Values("state", ServerJson.EnumText(state.State), state.Message) });
+                Add("state", "info", new RunMessage(RunMessageCodes.RunnerState, "The runner reports: " + ServerJson.EnumText(state.State) + (state.Message == null || !run.CaptureContent ? "." : ". " + state.Message)) { Parameters = Values("state", ServerJson.EnumText(state.State), state.Message) });
             if (message is RunnerRunCompleted completed && completed.Outcome != RunnerRunOutcomeEnum.Completed)
                 Add(completed.Outcome == RunnerRunOutcomeEnum.Failed ? "error" : "limit", "warning", new RunMessage(RunMessageCodes.RunnerRunEnded, (run.CaptureContent ? completed.Reason : null) ?? "The run is " + ServerJson.EnumText(completed.Outcome) + ".") { Parameters = Values("outcome", ServerJson.EnumText(completed.Outcome), completed.Reason) });
             if (message is RunnerTelemetryBatch batch)
@@ -304,6 +325,38 @@ namespace Waffle.Server.Core.Runners
             return text.Length > _MaxText ? text.Substring(0, _MaxText) : text;
         }
 
+        /// <summary>
+        /// Read how far the trace of a lease is stored.
+        /// </summary>
+        /// <param name="lease">Lease.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Mark. It is at 0 when nothing is stored.</returns>
+        internal async Task<RunnerTraceMark> ReadMarkAsync(RunnerLease lease, CancellationToken token)
+        {
+            Require.NotNull(lease, nameof(lease));
+            RunJournalEntryFilter filter = new RunJournalEntryFilter { ParentId = lease.RunId, Kinds = new List<string> { _TraceKind }, MaxResults = 1000 };
+            EnumerationResult<RunJournalEntry> page = await _Database.RunJournal.EnumerateAsync(TenantScope.For(lease.TenantId), filter, true, token).ConfigureAwait(false);
+            RunJournalEntry? entry = page.Objects.Find(e => e.Epoch == lease.Epoch);
+            return entry == null ? new RunnerTraceMark() : JsonSerializer.Deserialize<RunnerTraceMark>(entry.Document) ?? new RunnerTraceMark();
+        }
+
+        /// <summary>
+        /// Note how far the trace of a lease is stored.
+        /// </summary>
+        /// <param name="execution">Execution that holds the run. When another one took over, nothing is written.</param>
+        /// <param name="lease">Lease.</param>
+        /// <param name="mark">Mark.</param>
+        /// <returns>Task.</returns>
+        internal static async Task WriteMarkAsync(RunExecution execution, RunnerLease lease, RunnerTraceMark mark)
+        {
+            Require.NotNull(execution, nameof(execution));
+            Require.NotNull(lease, nameof(lease));
+            Require.NotNull(mark, nameof(mark));
+            RunJournalEntry entry = new RunJournalEntry { CreatedUtc = lease.OpenedUtc, TenantId = lease.TenantId, RunId = lease.RunId, Epoch = lease.Epoch, Kind = _TraceKind, EntryKey = Number(lease.Epoch), Document = JsonSerializer.Serialize(mark) };
+            WriteBatch batch = new WriteBatch().Step(sql => sql.ExecuteAsync("DELETE FROM run_journal WHERE run_id = @p0 AND kind = @p1 AND epoch = @p2", lease.RunId, _TraceKind, lease.Epoch)).AddNew(new List<RunJournalEntry> { entry });
+            await execution.WriteAsync(batch, new List<string>()).ConfigureAwait(false);
+        }
+
         private static string? Text(JsonElement item, string name)
         {
             return item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
@@ -314,7 +367,7 @@ namespace Waffle.Server.Core.Runners
             RunnerLease? ret = null;
             List<RunnerSequencedMessage> messages = new List<RunnerSequencedMessage>();
             string prefix = "";
-            TimeSpan clock = TimeSpan.Zero;
+            SortedDictionary<long, TimeSpan> clocks = new SortedDictionary<long, TimeSpan>();
             await PagesAsync(run.TenantId, run.Id, 200, entry =>
             {
                 if (entry.Kind == _LeaseKind && (ret == null || entry.Epoch > ret.Epoch))
@@ -322,8 +375,9 @@ namespace Waffle.Server.Core.Runners
                     ret = new RunnerLease(run.Id, run.TenantId, JsonSerializer.Deserialize<string>(entry.Document)!, entry.Epoch, entry.CreatedUtc);
                     prefix = entry.EntryKey + "-";
                     messages.Clear();
+                    clocks.Clear();
                 }
-                else if (entry.Kind == _ClockKind && ret != null && entry.Epoch == ret.Epoch) clock = TimeSpan.FromTicks(JsonSerializer.Deserialize<long>(entry.Document));
+                else if (entry.Kind == _ClockKind && ret != null && entry.EntryKey.StartsWith(prefix, StringComparison.Ordinal)) clocks[Int64.Parse(entry.EntryKey.AsSpan(prefix.Length), CultureInfo.InvariantCulture)] = TimeSpan.FromTicks(JsonSerializer.Deserialize<long>(entry.Document));
                 else if (entry.Kind == _MessageKind && ret != null && entry.EntryKey.StartsWith(prefix, StringComparison.Ordinal))
                 {
                     RunnerSequencedMessage message = (RunnerSequencedMessage)RunnerProtocol.Deserialize(entry.Document);
@@ -333,14 +387,14 @@ namespace Waffle.Server.Core.Runners
                 }
                 return Task.CompletedTask;
             }, token).ConfigureAwait(false);
-            if (ret != null) ret.ClockDifference = clock;
+            foreach (KeyValuePair<long, TimeSpan> clock in clocks) ret!.SetClock(clock.Key, clock.Value);
             foreach (RunnerSequencedMessage message in messages.OrderBy(m => m.Sequence)) ret!.Apply(message);
             return ret;
         }
 
         private async Task PagesAsync(string tenantId, string runId, int size, Func<RunJournalEntry, Task> visit, CancellationToken token)
         {
-            RunJournalEntryFilter filter = new RunJournalEntryFilter { ParentId = runId, MaxResults = size, Ordering = Enums.EnumerationOrderEnum.CreatedAscending };
+            RunJournalEntryFilter filter = new RunJournalEntryFilter { ParentId = runId, Kinds = new List<string> { _LeaseKind, _MessageKind, _ClockKind }, MaxResults = size, Ordering = Enums.EnumerationOrderEnum.CreatedAscending };
             do
             {
                 EnumerationResult<RunJournalEntry> page = await _Database.RunJournal.EnumerateAsync(TenantScope.For(tenantId), filter, true, token).ConfigureAwait(false);

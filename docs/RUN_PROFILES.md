@@ -84,6 +84,7 @@ model until the profile is valid. `schemas/waffle-run-profile-1.0.schema.json` g
 | TUI | The cases, then `performance`. It leaves packs out, with a warning. |
 | `waffle perf` | `performance` only. |
 | `waffle pack run` | `packs` only. |
+| Server and runners | The cases, then `performance`. Packs run when the run names some. `steps` of the request chooses between the cases and `performance`. |
 
 A step runs when the profile has it and does not set `enabled` to `false`. The two extra steps start after the cases are
 scored. They never change a score, the configuration hash or an exit code: a failed task, a failed measurement or a step
@@ -100,6 +101,7 @@ scores, and only the other steps run.
 - `--max-cost-usd`, `--max-tokens-total` and `--max-requests` apply to each step separately: with a limit of 5 dollars, the
   cases, the measurements and the packs may each use 5. `--max-context` also applies to the measurements. The other
   options of the run, such as `--trials` and `--concurrency`, are for the cases only. Set those of the steps in the profile.
+- On the server and on runners, the limits of a run hold for the cases and the measurements together.
 - `--dry-run` lists what each step would do.
 
 In the library, `RunAsync` runs a step when the profile turns it on and the request has `Performance` or `Packs`.

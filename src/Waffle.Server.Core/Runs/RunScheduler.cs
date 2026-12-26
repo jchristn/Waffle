@@ -157,6 +157,7 @@ namespace Waffle.Server.Core.Runs
                 HasPacks = request?.PackIds?.Count > 0,
                 PackHashes = await PackHashesAsync(run.TenantId, request?.PackIds, token).ConfigureAwait(false),
                 HasProfile = request?.Profile != null,
+                HasPerformance = PerformanceStep.IsOn(ProfileOf(request)) && run.Source != RunSourceEnum.Replay && run.SubjectAccess != ServerJson.EnumText(SubjectAccessEnum.Harness),
                 HasSuites = request?.SuiteIds?.Count > 0,
                 RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count),
                 Executor = run.Executor,
@@ -440,7 +441,7 @@ namespace Waffle.Server.Core.Runs
                 if (state == RunStateEnum.Completed) batch.DeleteChildren<RunJournalEntry>(run.Id);
                 BatchOutcomeEnum result = await _Reports.StoreAsync(stored, outcome.Report, json, false, batch).ConfigureAwait(false);
                 if (result != BatchOutcomeEnum.Applied) return;
-                _Events.Publish("run.results", run.TenantId, run.Id, new Dictionary<string, object> { { "id", run.Id }, { "kinds", new List<string> { "dimensions", "subdimensions", "cases", "trials", "checks", "report" } } });
+                _Events.Publish("run.results", run.TenantId, run.Id, new Dictionary<string, object> { { "id", run.Id }, { "kinds", new List<string> { "dimensions", "subdimensions", "cases", "trials", "checks", "performance", "report" } } });
             }
             else
             {

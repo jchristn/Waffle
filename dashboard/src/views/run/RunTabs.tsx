@@ -26,8 +26,10 @@ import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, 
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { saveBlob } from '../../utils/save.ts';
 import { sentenceText } from '../../utils/messages.ts';
+import PerformanceOverview, { PerformanceNotices } from './PerformanceOverview.tsx';
 import RequestInspector from './RequestInspector.tsx';
 import RunTable from './RunTable.tsx';
+import { isActive } from './runActions.tsx';
 
 interface Props { run: Run }
 
@@ -153,7 +155,7 @@ export function Requests({ run }: Props) {
     <>
       <RunTable
         runId={run.id} kind="requests" record="ModelRequest" title={t('run.tab.requests')} name={(r) => r.servedModel ?? r.requestedModel ?? r.id} onOpen={setOpen}
-        specs={['startOffsetMs=position', 'purpose', '!requestedModel', 'status', 'durationMs=duration', 'attempts', 'inputTokens=tokens', 'outputTokens', 'tokensSource', 'finishReason', 'costUsd=cost', '-errorClass', '-cachedInputTokens', '-reasoningTokens', '-endpointHost', '-streamed', '-messageCount', '-toolDefinitionCount']}
+        specs={['startOffsetMs=position', 'purpose', '!requestedModel', 'status', 'durationMs=duration', 'attempts', 'inputTokens=tokens', 'outputTokens', 'tokensSource', 'finishReason', 'costUsd=cost', '-refusedBy', '-errorClass', '-cachedInputTokens', '-reasoningTokens', '-endpointHost', '-streamed', '-messageCount', '-toolDefinitionCount']}
         filters={[choiceFilter('purpose', 'purpose', ['subject', 'judge', 'performance', 'workspace']), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled']), textFilter('requestedModel'), textFilter('finishReason'), textFilter('errorClass'), textFilter('trialId')]}
       />
       <RunTable
@@ -212,13 +214,16 @@ function ComputedDiff({ change }: { change: FileChange }) {
 export function Performance({ run }: Props) {
   const { t, label } = useText();
   const { api } = useSession();
-  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.runList(run.id, 'performance/samples', q, s), 5000), [api, run.id]));
-  const summary = useRemote(useCallback((s: AbortSignal) => api.runList(run.id, 'performance', { maxResults: 1000 }, s), [api, run.id]));
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => { void run.updatedUtc; return readAll((q) => api.runList(run.id, 'performance/samples', q, s), 5000); }, [api, run.id, run.updatedUtc]));
+  const summary = useRemote(useCallback((s: AbortSignal) => { void run.updatedUtc; return api.runList(run.id, 'performance', { maxResults: 1000 }, s); }, [api, run.id, run.updatedUtc]));
+  const overview = useRemote(useCallback((s: AbortSignal) => { void run.updatedUtc; return api.runPerformance(run.id, s); }, [api, run.id, run.updatedUtc]));
   const [probe, setProbe] = useState('');
   const samples = useMemo(() => data?.objects.filter((x) => !x.warmup && x.status === 'succeeded') ?? [], [data]);
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
-  if (!data) return <Loading />;
-  if (data.total === 0) return <Empty title={t('performance.none')} icon="gauge">{t('performance.noneHelp')}</Empty>;
+  if (overview.error && !overview.data) return <ErrorState error={overview.error} onRetry={overview.reload} />;
+  if (!data || !overview.data) return <Loading />;
+  const found = overview.data.measured ? overview.data : null;
+  if (data.total === 0) return found ? <><PerformanceNotices found={found} /><PerformanceOverview found={found} /></> : <Empty title={t('performance.none')} icon="gauge">{isActive(run) ? t('performance.later') : t('performance.noneHelp')}</Empty>;
   const probes = [...new Set(data.objects.map((x) => x.probe))];
   const shown = probe === '' ? (probes.find((p) => p === 'latency') ?? probes[0]!) : probe;
   const of = samples.filter((x) => x.probe === shown);
@@ -232,6 +237,7 @@ export function Performance({ run }: Props) {
   const bins = histogram(first.length > 0 ? first : total);
   return (
     <>
+      {found && <PerformanceNotices found={found} />}
       <div className="segmented" role="group" aria-label={label('field', 'probe')}>{probes.map((p) => <button key={p} type="button" aria-pressed={p === shown} onClick={() => setProbe(p)}>{label('probe', p)}</button>)}</div>
       <div className="tiles">
         <Tile label={label('field', 'sampleCount')} value={formatNumber(of.length)} />
@@ -245,9 +251,9 @@ export function Performance({ run }: Props) {
         {scaling.length > 0 && <LineChart title={t('performance.byInput')} note={t('performance.medians')} xName={label('field', 'targetInputTokens')} formatX={(v) => t('performance.tokens', { value: formatNumber(v) })} formatXAxis={(v) => formatCompact(v)} formatY={(v) => formatDuration(v)} series={[{ name: label('field', 'firstOutputMs'), points: by(scaling, (s) => s.targetInputTokens, (s) => s.firstOutputMs) }, { name: label('field', 'totalMs'), points: by(scaling, (s) => s.targetInputTokens, (s) => s.totalMs) }]} />}
         {parallel.length > 0 && <LineChart title={t('performance.byConcurrency')} note={t('performance.medians')} xName={label('field', 'concurrency')} formatX={(v) => t('performance.parallel', { value: formatNumber(v) })} formatXAxis={(v) => formatNumber(v)} formatY={(v) => formatRate(v)} series={[{ name: label('field', 'outputTokensPerSecond'), points: by(parallel, (s) => s.concurrency, (s) => s.outputTokensPerSecond) }]} />}
       </div>
-      <Notice>{t('performance.noTimeouts')}</Notice>
+      {found && <PerformanceOverview found={found} />}
       {summary.data && summary.data.totalRecords > 0 && <RunTable runId={run.id} kind="performance" record="PerformanceSummary" title={t('performance.summary')} name={(x) => x.metric} filters={[choiceFilter('probe', 'probe', probes)]} columns={performanceColumns()} />}
-      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} specs={['!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-error']} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled'])]} />
+      <RunTable runId={run.id} kind="performance/samples" record="PerformanceSample" prefix="s." title={t('performance.samples')} name={(x) => labelFor('probe', x.probe)} specs={['!probe', 'workload', 'warmup', 'concurrency', 'targetInputTokens', 'firstOutputMs', 'totalMs=duration', 'outputTokensPerSecond', 'tokensSource', 'status', '-inputTokens', '-outputTokens', '-headersMs', '-firstByteMs', '-lastOutputMs', '-endToEndTokensPerSecond', '-exclusive', '-error']} filters={[choiceFilter('probe', 'probe', probes), yesNoFilter('warmup'), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled'])]} />
     </>
   );
 }

@@ -162,7 +162,7 @@ namespace Waffle.Server
             Reports = new ReportStore(Database, Content, Contents);
             Results = new ResultService(Database, Reports, Audit);
             Analysis = new AnalysisService(Database, Reports, changes);
-            Runners = new RunnerService(Database, changes, RunnerHub);
+            Runners = new RunnerService(Database, changes, RunnerHub, Audit, new LoginLimiter(current.Security));
             Jobs = new JobService(Database, Events, Metrics, Logging);
             Jobs.Register(new RetentionJob(Database, Content, current.Retention, Logging));
             Jobs.Register(new ImportJob(Database, Content, Reports, Events));

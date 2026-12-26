@@ -31,6 +31,7 @@ namespace Waffle.Graders.Checkers
         /// <returns>Numbers.</returns>
         public static List<string> Numbers(string text, bool skipListMarkers)
         {
+            ArgumentNullException.ThrowIfNull(text);
             List<string> ret = new List<string>();
             foreach (string line in ResponseText.Lines(text))
             {

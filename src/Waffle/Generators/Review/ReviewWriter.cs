@@ -81,7 +81,7 @@ namespace Waffle.Generators.Review
         public static string Reply(bool json, string verdict, IReadOnlyList<ReviewSeed> findings)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(verdict);
-            ArgumentNullException.ThrowIfNull(findings);
+            Guard.NoNulls(findings, nameof(findings));
             foreach (ReviewSeed f in findings)
                 if (f.Item.Locations == null || f.Item.Locations.Count < 1) throw new ArgumentException("Finding '" + f.Item.Id + "' has no location.", nameof(findings));
             return json ? Json(verdict, findings) : Prose(verdict, findings);

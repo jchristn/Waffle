@@ -1,5 +1,6 @@
 namespace Waffle.Generators.Code
 {
+    using System;
     using System.Collections.Generic;
 
     /// <summary>
@@ -52,6 +53,7 @@ namespace Waffle.Generators.Code
         /// <returns>Accepted answers.</returns>
         public static string[] Accepted(string category)
         {
+            ArgumentNullException.ThrowIfNull(category);
             return new string[] { category, category.Replace('-', ' ') };
         }
     }

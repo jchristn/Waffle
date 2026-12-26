@@ -98,6 +98,8 @@ namespace Waffle.Hosting
         /// <exception cref="ArgumentOutOfRangeException">A limit is negative.</exception>
         public SharedTokenBudget(long? maxTokens, decimal? maxCostUsd = null)
         {
+            Guard.Range(maxTokens, 0L, Int64.MaxValue, nameof(maxTokens));
+            if (maxCostUsd != null) ArgumentOutOfRangeException.ThrowIfNegative(maxCostUsd.Value, nameof(maxCostUsd));
             MaxTokens = maxTokens;
             MaxCostUsd = maxCostUsd;
         }
@@ -113,9 +115,9 @@ namespace Waffle.Hosting
             lock (_Lock)
             {
                 if (_MaxTokens != null && (decimal)_Input + _Output + _ReservedTokens + tokens > _MaxTokens.Value) return Task.FromResult<ITokenReservation?>(null);
-                if (_MaxCostUsd != null && _Cost + _ReservedCost + (held.CostUsd ?? 0) > _MaxCostUsd.Value) return Task.FromResult<ITokenReservation?>(null);
+                if (_MaxCostUsd != null && Guard.Add(Guard.Add(_Cost, _ReservedCost), held.CostUsd ?? 0) > _MaxCostUsd.Value) return Task.FromResult<ITokenReservation?>(null);
                 _ReservedTokens += tokens;
-                _ReservedCost += held.CostUsd ?? 0;
+                _ReservedCost = Guard.Add(_ReservedCost, held.CostUsd ?? 0);
             }
             return Task.FromResult<ITokenReservation?>(new SharedTokenReservation(this, held));
         }
@@ -125,10 +127,10 @@ namespace Waffle.Hosting
             lock (_Lock)
             {
                 _ReservedTokens -= (decimal)held.InputTokens + held.OutputTokens;
-                _ReservedCost -= held.CostUsd ?? 0;
-                _Input += input;
-                _Output += output;
-                _Cost += cost ?? 0;
+                _ReservedCost = Math.Max(0, _ReservedCost - (held.CostUsd ?? 0));
+                _Input = Guard.Add(_Input, input);
+                _Output = Guard.Add(_Output, output);
+                _Cost = Guard.Add(_Cost, cost ?? 0);
             }
         }
     }

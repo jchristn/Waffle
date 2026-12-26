@@ -31,7 +31,7 @@ namespace Waffle.Subjects.Api.Streaming
             _Id ??= ApiJson.GetString(data, "id");
             _Model ??= ApiJson.GetString(data, "model");
             JsonElement usage = ApiJson.Get(data, "usage");
-            if (usage.ValueKind == JsonValueKind.Object) _Usage = JsonNode.Parse(usage.GetRawText());
+            if (usage.ValueKind == JsonValueKind.Object) _Usage = JsonText.Node(usage);
             JsonElement choices = ApiJson.Get(data, "choices");
             if (choices.ValueKind != JsonValueKind.Array) return StreamPartEnum.None;
             StreamPartEnum ret = StreamPartEnum.None;

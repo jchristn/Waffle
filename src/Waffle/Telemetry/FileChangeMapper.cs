@@ -23,6 +23,8 @@ namespace Waffle.Telemetry
         /// <returns>Records, ready to write.</returns>
         public static List<FileChangeTelemetry> From(IReadOnlyDictionary<string, byte[]>? before, IReadOnlyDictionary<string, byte[]>? after)
         {
+            if (before != null) Guard.NoNullValues(before, nameof(before));
+            if (after != null) Guard.NoNullValues(after, nameof(after));
             Dictionary<string, byte[]> old = (before ?? new Dictionary<string, byte[]>()).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
             Dictionary<string, byte[]> now = (after ?? new Dictionary<string, byte[]>()).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
             List<FileChangeTelemetry> ret = new List<FileChangeTelemetry>();
@@ -47,6 +49,8 @@ namespace Waffle.Telemetry
         /// <returns>Records, ready to write.</returns>
         public static List<FileChangeTelemetry> FromText(IReadOnlyDictionary<string, string>? before, IReadOnlyDictionary<string, string>? after)
         {
+            if (before != null) Guard.NoNullValues(before, nameof(before));
+            if (after != null) Guard.NoNullValues(after, nameof(after));
             return From(before?.ToDictionary(p => p.Key, p => Encoding.UTF8.GetBytes(p.Value ?? ""), StringComparer.Ordinal), after?.ToDictionary(p => p.Key, p => Encoding.UTF8.GetBytes(p.Value ?? ""), StringComparer.Ordinal));
         }
 

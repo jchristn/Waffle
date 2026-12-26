@@ -141,6 +141,7 @@ numbers have a decimal point and no separators. A newer version may add codes.
 | `stepSkipped` | Warning: a step did not run because the run had stopped. Parameters `step` and `reason` (`canceled`, `runTimeLimit` or `budgetReached`). |
 | `stepStopped` | Warning: a step was stopped before it ended. Parameter `step`. |
 | `stepFailed` | Warning: a step failed. Parameters `step` and `error`. |
+| `stepIncomplete` | Warning: a step has results, but not all of them. Parameters `step` and `error`. |
 | `telemetryIncomplete` | Warning: telemetry was lost. Parameters `records` and `contents`, the records without their content. |
 
 ## Markdown

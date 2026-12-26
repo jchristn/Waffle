@@ -101,6 +101,11 @@ namespace Test.Shared.Server
                 }),
                 Case("Redaction", "Headers, queries and bodies lose their secrets and keep the rest", () =>
                 {
+                    foreach (string prefix in new string[] { "wfs_", "wfe_", "wfr_", "secret_" })
+                    {
+                        string secret = Tokens.New(prefix);
+                        CoreAssert.True(!Redactor.Text("before " + secret + " after").Contains(secret, StringComparison.Ordinal), prefix);
+                    }
                     Dictionary<string, string> headers = Redactor.Headers(new Dictionary<string, string> { { "Authorization", "Bearer x" }, { "X-Api-Key", "x" }, { "x-secret-key", "x" }, { "Cookie", "x" }, { "accept", "y" } });
                     CoreAssert.Equal("[redacted] [redacted] [redacted] [redacted] y", headers["authorization"] + " " + headers["x-api-key"] + " " + headers["x-secret-key"] + " " + headers["cookie"] + " " + headers["Accept"], "headers");
                     CoreAssert.Equal("/a?token=[redacted]&b=1&continuationToken=z", Redactor.Url("/a?token=x&b=1&continuationToken=z"), "query");

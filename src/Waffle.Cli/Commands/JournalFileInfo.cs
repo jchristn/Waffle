@@ -36,7 +36,7 @@ namespace Waffle.Cli.Commands
         /// Instantiate.
         /// </summary>
         /// <param name="path">Full path. Not blank.</param>
-        /// <param name="writtenUtc">Time of the last write.</param>
+        /// <param name="writtenUtc">Time of the last write. Any value is valid.</param>
         /// <param name="bytes">Size. Values below 0 count as 0.</param>
         /// <param name="model">Model, or null when it is not known.</param>
         /// <param name="keepReason">Why the file must stay, or null. Not blank.</param>

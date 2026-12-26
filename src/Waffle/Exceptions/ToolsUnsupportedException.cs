@@ -17,7 +17,7 @@ namespace Waffle.Exceptions
         /// Instantiate.
         /// </summary>
         /// <param name="message">Message.</param>
-        /// <param name="statusCode">HTTP status code, or null.</param>
+        /// <param name="statusCode">HTTP status code, or null. Any value is valid.</param>
         public ToolsUnsupportedException(string message, int? statusCode = null) : base(message, statusCode, false, null)
         {
         }
@@ -25,7 +25,7 @@ namespace Waffle.Exceptions
         /// <summary>
         /// True when a provider error body says the model does not support tool calling.
         /// </summary>
-        /// <param name="statusCode">HTTP status code.</param>
+        /// <param name="statusCode">HTTP status code. Any value is valid.</param>
         /// <param name="body">Response body.</param>
         /// <returns>True when the error is a tool-support refusal.</returns>
         public static bool Matches(int statusCode, string? body)

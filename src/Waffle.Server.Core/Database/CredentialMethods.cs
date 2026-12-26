@@ -20,6 +20,7 @@ namespace Waffle.Server.Core.Database
 
         public Task TouchAsync(string id, DateTime utc, CancellationToken token = default)
         {
+            utc = Require.Utc(utc);
             Require.NotBlank(id, nameof(id));
             return Database.WriteAsync(sql => sql.ExecuteAsync("UPDATE credentials SET last_used_utc = @p0 WHERE id = @p1", utc, id), token);
         }

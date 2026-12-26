@@ -36,6 +36,7 @@ namespace Waffle.Graders
         /// <returns>JSON text, or null.</returns>
         public static string? ExtractJson(string text, bool allowFence, out string? problem)
         {
+            ArgumentNullException.ThrowIfNull(text);
             problem = null;
             string t = (text ?? "").Trim();
             if (t.StartsWith("```", StringComparison.Ordinal) || t.StartsWith("~~~", StringComparison.Ordinal))
@@ -78,7 +79,7 @@ namespace Waffle.Graders
                 {
                     try
                     {
-                        doc = JsonDocument.Parse(json);
+                        doc = JsonText.Parse(json);
                     }
                     catch (JsonException ex)
                     {
@@ -94,7 +95,7 @@ namespace Waffle.Graders
                 List<SchemaViolation> violations;
                 try
                 {
-                    using (JsonDocument schema = JsonDocument.Parse(context.Spec.SchemaJson))
+                    using (JsonDocument schema = JsonText.Parse(context.Spec.SchemaJson))
                     {
                         violations = JsonSchemaValidator.Validate(schema.RootElement, doc.RootElement);
                     }

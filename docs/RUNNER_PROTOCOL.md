@@ -80,6 +80,9 @@ A failed answer has another status, and its body is:
 | `code` | string | yes | 1 to 64 characters | Error code. |
 | `message` | string | no | cut at 1024 characters | Detail for people. |
 
+A server should limit how often one address can try. Waffle answers 429 with `tooManyAttempts` and a `Retry-After` header
+after `security.loginMaxPerMinute` attempts (default 60) in a minute.
+
 The server must accept a token once, store only a hash of the credential and show the credential only in this answer.
 
 ```json
@@ -118,7 +121,7 @@ If a second link arrives for the same runner, the server keeps the new one and c
 | `harness` | At least one harness is allowed. |
 | `command` | At least one command is defined. |
 | `packs` | The runner runs approved task packs. |
-| `performance` | The runner takes performance measurements. |
+| `performance` | The runner takes performance measurements. A server gives it no run with a `performance` step without this. |
 | `profiles` | The runner applies run profiles. |
 | `suites` | The runner accepts suite files with an offer. |
 | `judge` | The runner grades judged checks. |
@@ -213,7 +216,7 @@ identify a record within the run.
   the last one that did not continue belong together.
 - The kind `report` holds the final report in the format of [REPORT_FORMAT.md](REPORT_FORMAT.md). The last attempt's
   report counts. Its `runId` is the one of the offer.
-- The kind `packs` holds the results of the task packs, a `PackEvaluation` as `waffle pack run --json` writes it. The last
+- The kind `packs` holds the results of the task packs, a `PackEvaluation` as `waffle pack run --output` writes it. The last
   attempt's counts.
 
 | Kind | Data |
@@ -305,7 +308,10 @@ No decision depends on the two clocks agreeing. The runner reports a difference 
 - A key by reference goes over `http` to another computer only when the owner allowed that host with its port.
 - A profile obeys the limits at every scope: concurrency, telemetry level and content capture are lowered in the steps,
   dimensions, templates, packs and tasks too. A profile that names a judge is refused with `invalidConfiguration`,
-  because an offer carries one judge without a name. A `performance` step is left out, with a `notice` event.
+  because an offer carries one judge without a name.
+- A `performance` step runs after the cases when the profile has it and does not turn it off. The limits of the offer hold
+  for the cases and the measurements together, and a pause waits for the measurements that have begun. A step that could
+  not finish gives the outcome `incomplete`, and the report has the scores and what was measured.
 - The server can ask for less than the local limits allow, never more.
 
 ## Error codes
@@ -324,6 +330,7 @@ answers. Treat an unknown code like `internalError`.
 | `credentialInvalid` | The credential is missing, unknown, expired or belongs to another runner. |
 | `credentialRevoked` | The credential was revoked. The runner cancels its runs. |
 | `tokenInvalid` | The enrollment token is unknown, used or expired. |
+| `tooManyAttempts` | Too many attempts to enroll came from one address. Wait and try again. |
 | `atCapacity` | The runner has no free run. |
 | `stopping` | The runner is shutting down. |
 | `staleLease` | The lease epoch is older than the current one. |

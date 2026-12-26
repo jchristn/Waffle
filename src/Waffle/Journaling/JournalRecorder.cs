@@ -8,6 +8,7 @@ namespace Waffle.Journaling
     using System.Threading.Tasks;
     using Waffle.Exceptions;
     using Waffle.Execution;
+    using Waffle.Performance;
     using Waffle.Reporting;
 
     /// <summary>
@@ -84,6 +85,12 @@ namespace Waffle.Journaling
         internal Task EndedAsync(string? reason, bool byErrors)
         {
             return AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Ended, Reason = reason, EndedByErrors = byErrors ? true : null });
+        }
+
+        internal Task PerformanceAsync(PerformanceResult result)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+            return AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Performance, Performance = result });
         }
 
         private async Task AppendAsync(RunJournalEntry entry)

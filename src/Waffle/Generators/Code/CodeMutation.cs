@@ -1,5 +1,6 @@
 namespace Waffle.Generators.Code
 {
+    using System;
     /// <summary>
     /// One planted change a function shape supports: a key and the bug category it belongs to.
     /// </summary>
@@ -40,6 +41,8 @@ namespace Waffle.Generators.Code
         /// <param name="category">Category.</param>
         public CodeMutation(string key, string category)
         {
+            ArgumentNullException.ThrowIfNull(key);
+            ArgumentNullException.ThrowIfNull(category);
             Key = key;
             Category = category;
         }

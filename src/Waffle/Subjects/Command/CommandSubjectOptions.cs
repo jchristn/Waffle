@@ -1,5 +1,6 @@
 namespace Waffle.Subjects.Command
 {
+    using System;
     using System.Collections.Generic;
 
     /// <summary>
@@ -12,6 +13,8 @@ namespace Waffle.Subjects.Command
         private string _Model = "";
         private int _TimeoutSeconds = 300;
         private Dictionary<string, string> _Environment = new Dictionary<string, string>();
+        private CommandInputModeEnum _InputMode = CommandInputModeEnum.Stdin;
+        private CommandOutputModeEnum _OutputMode = CommandOutputModeEnum.Text;
 
         /// <summary>
         /// Executable path or name on PATH. Required.
@@ -34,12 +37,22 @@ namespace Waffle.Subjects.Command
         /// <summary>
         /// How the prompt is passed. Default Stdin.
         /// </summary>
-        public CommandInputModeEnum InputMode { get; set; } = CommandInputModeEnum.Stdin;
+        /// <exception cref="Waffle.Exceptions.WaffleConfigurationException">Not a known value.</exception>
+        public CommandInputModeEnum InputMode
+        {
+            get { return _InputMode; }
+            set { _InputMode = Guard.Known(value); }
+        }
 
         /// <summary>
         /// How the response is read. Default Text.
         /// </summary>
-        public CommandOutputModeEnum OutputMode { get; set; } = CommandOutputModeEnum.Text;
+        /// <exception cref="Waffle.Exceptions.WaffleConfigurationException">Not a known value.</exception>
+        public CommandOutputModeEnum OutputMode
+        {
+            get { return _OutputMode; }
+            set { _OutputMode = Guard.Known(value); }
+        }
 
         /// <summary>
         /// Dotted path into the JSON output, for example choices.0.message.content.

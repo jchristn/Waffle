@@ -25,8 +25,8 @@ namespace Waffle.Graders
         public static ReviewOutcome Match(ReviewReply reply, IReadOnlyList<SeededItem> items, IReadOnlyList<SeededItem> unrelated, ReviewSpec spec)
         {
             ArgumentNullException.ThrowIfNull(reply);
-            ArgumentNullException.ThrowIfNull(items);
-            ArgumentNullException.ThrowIfNull(unrelated);
+            Guard.NoNulls(items, nameof(items));
+            Guard.NoNulls(unrelated, nameof(unrelated));
             ArgumentNullException.ThrowIfNull(spec);
 
             int m = reply.Findings.Count;

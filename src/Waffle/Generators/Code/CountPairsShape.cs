@@ -52,6 +52,8 @@ namespace Waffle.Generators.Code
         /// <inheritdoc />
         public CodeFunction Write(CodeLanguageEnum language, string name, string? mutation)
         {
+            ArgumentNullException.ThrowIfNull(name);
+            Guard.Defined(language, nameof(language));
             CodeFunction f = new CodeFunction { Name = name, Language = language };
             string left = mutation == "var" ? "values[i] + values[i]" : "values[i] + values[j]";
             if (language == CodeLanguageEnum.Python)

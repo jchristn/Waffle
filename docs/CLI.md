@@ -16,23 +16,51 @@ options are checked against the ranges listed below; a value out of range exits 
 
 ## Contents
 
-1. [Commands](#commands)
-2. [Exit codes](#exit-codes)
-3. [run](#run)
-4. [check](#check)
-5. [list](#list)
-6. [validate](#validate)
-7. [compare](#compare)
-8. [report](#report)
-9. [replay](#replay)
-10. [judge calibrate](#judge-calibrate)
-11. [view and tui](#view-and-tui)
-12. [profile](#profile)
-13. [resume](#resume)
-14. [journal](#journal)
-15. [run-profile](#run-profile)
-16. [Files and environment variables](#files-and-environment-variables)
-17. [Examples](#examples)
+1. [Install](#install)
+2. [Commands](#commands)
+3. [Exit codes](#exit-codes)
+4. [run](#run)
+5. [check](#check)
+6. [list](#list)
+7. [validate](#validate)
+8. [compare](#compare)
+9. [report](#report)
+10. [replay](#replay)
+11. [judge calibrate](#judge-calibrate)
+12. [view and tui](#view-and-tui)
+13. [profile](#profile)
+14. [resume](#resume)
+15. [journal](#journal)
+16. [run-profile](#run-profile)
+17. [Files and environment variables](#files-and-environment-variables)
+18. [Examples](#examples)
+
+## Install
+
+The tool is installed from a clone of the repository:
+
+```bash
+./scripts/macos/install.sh       # macOS
+./scripts/linux/install.sh       # Linux
+./scripts/wsl2/install.sh        # WSL 2 (scripts/wsl on WSL 1)
+scripts\windows\install.bat      # Windows (cmd or PowerShell)
+```
+
+`scripts/` has one folder per platform (`macos/`, `linux/`, `windows/`, `wsl/` for WSL 1 and `wsl2/` for WSL 2), each
+with the same three scripts. A script refuses to run on the wrong platform.
+
+| Script | What it does |
+|---|---|
+| `install` | Builds the `Waffle.Eval.Cli` package from the checkout and installs it with `dotnet tool install -g`. Fails if `waffle` is already installed. |
+| `reinstall` | Uninstalls `waffle` when it is installed, rebuilds it and installs it again. Run it after pulling changes. |
+| `uninstall` | Uninstalls `waffle`. Settings, saved models and results are left in place. |
+
+`install` and `reinstall` take an optional framework, `net10.0` (the default) or `net8.0`, and need that .NET SDK. They
+refuse while `waffle` is running. The tool lands in `~/.dotnet/tools` (`%USERPROFILE%\.dotnet\tools` on Windows).
+When that folder is not on your PATH, the script adds it: on macOS, Linux and WSL it appends a marked block to your
+shell profile (`~/.zprofile` for zsh on macOS, `~/.zshrc` for zsh on Linux, `~/.bash_profile` or `~/.bashrc` for bash,
+`~/.profile` otherwise; fish users get the command to run), and on Windows it adds the folder to your user PATH. Open a
+new terminal afterwards. The WSL scripts ignore the Windows PATH, so the Linux `dotnet` inside the distribution is used.
 
 ## Commands
 
@@ -175,6 +203,8 @@ These options are shared by `run`, `check` and `profile save`.
 | `--judge-provider openai\|anthropic\|gemini` | `openai` | Judge API wire format. |
 | `--judge-endpoint <url>` | provider default | Judge base URL. |
 | `--judge-api-key-env <NAME>` | `WAFFLE_JUDGE_API_KEY` when set | Environment variable holding the judge key. |
+| `--judge-votes <n>` | 1 | Votes for each judged check, an odd number from 1 to 15. See [Votes](JUDGING.md#votes). |
+| `--judge-vote-policy majority\|unanimous` | `majority` | How the votes decide. |
 | `--judge-family <family>` | detected | Override the judge's model family (used for the same-family warning). |
 | `--judge-calibration <file>` | none | A calibration result written by `waffle judge calibrate --output`; its kappa is recorded in the report. |
 
@@ -387,10 +417,11 @@ option you give replaces the stored one. Limits, time limits, concurrency, retri
 changes the result (model, seed, trials, sampling, suites, the run profile, the Waffle version) is refused, and the
 message names the difference.
 
-The [performance and packs steps](RUN_PROFILES.md#which-steps-run) of a run profile are not in the journal. They run after
-the remaining trials, from their start, each time a run is resumed. So a run that was stopped during such a step can be
-resumed too: it sends no case again and repeats the steps. A run that errors ended has already run them, and
-`--retry-errors` runs them once more. The limits of a step count from zero again.
+The [performance and packs steps](RUN_PROFILES.md#which-steps-run) of a run profile run after the remaining trials. A run that
+was stopped during such a step can be resumed too, and sends no case again. A complete performance result is in the journal and is
+not measured again. A measurement that was stopped starts over, and what it had used counts toward its limits. The packs step
+is not in the journal: it runs from its start each time, and its limits count from zero again. `--retry-errors` runs both
+steps once more.
 
 Journals never keep the permission to run commands. When the first run had `--allow-commands`, `waffle resume` exits with
 2 and asks you to give it again. The commands are printed before anything runs.

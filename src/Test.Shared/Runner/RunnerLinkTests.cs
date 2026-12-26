@@ -31,6 +31,7 @@ namespace Test.Shared.Runner
         {
             return new TestSuiteDescriptor(_Suite, "Runner link", new List<TestCaseDescriptor>
             {
+                new TestCaseDescriptor(_Suite, "Full", "Messages that wait on a stuck link are limited", FullAsync),
                 new TestCaseDescriptor(_Suite, "Heartbeats", "The handshake comes first, then numbered heartbeats with a round trip", HeartbeatsAsync),
                 new TestCaseDescriptor(_Suite, "SilentServer", "No answer to the handshake counts as a drop and is tried again", SilentServerAsync),
                 new TestCaseDescriptor(_Suite, "Versions", "Another major version is refused, another minor version is not", VersionsAsync),
@@ -72,6 +73,27 @@ namespace Test.Shared.Runner
                 CoreAssert.True(beats[0].RoundTripMs == null && beats[3].RoundTripMs is double ms && ms >= 0 && ms < 5000, "round trip");
                 CoreAssert.True(s.Link.RoundTripMs != null, "round trip of the link");
                 CoreAssert.Equal(0, s.Server.Violations.Count, "violations");
+            }
+        }
+
+        private static async Task FullAsync(CancellationToken ct)
+        {
+            using (LinkSession s = new LinkSession(new FakeRunnerServer()))
+            {
+                await Connected(s).ConfigureAwait(false);
+                int taken = 0;
+                int done = 0;
+                // Nothing is sent while the handler works, as on a link that is stuck.
+                s.Handler.OnConnected = () =>
+                {
+                    for (int i = 0; i < 1500; i++) if (s.Link.Post(new RunnerErrorMessage { Code = "x", Message = "m" })) taken++;
+                    Volatile.Write(ref done, 1);
+                };
+                s.Link.Restart("test");
+                await RunnerFixture.UntilAsync(() => Volatile.Read(ref done) == 1, "a new link").ConfigureAwait(false);
+                CoreAssert.Equal(1000, taken, "messages that wait");
+                await RunnerFixture.UntilAsync(() => s.Server.Messages.OfType<RunnerErrorMessage>().Count() == 1000, "they are sent").ConfigureAwait(false);
+                CoreAssert.True(s.Link.Post(new RunnerErrorMessage { Code = "x", Message = "last" }), "there is room again");
             }
         }
 

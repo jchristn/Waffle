@@ -28,6 +28,10 @@ namespace Test.Shared.Server.Support
         private int _Count = 0;
         private int _JudgeCount = 0;
         private int _DelayMs = 0;
+        private int _Measured = 0;
+        private int _MostMeasured = 0;
+        private int _Measuring = 0;
+        private int _ProbeDelayMs = 0;
 
         /// <summary>Endpoint.</summary>
         public string Endpoint
@@ -54,6 +58,28 @@ namespace Test.Shared.Server.Support
         public int Count
         {
             get { return Volatile.Read(ref _Count); }
+        }
+
+        /// <summary>Requests of performance probes. They are in Count too.</summary>
+        public int Measured
+        {
+            get { return Volatile.Read(ref _Measured); }
+        }
+
+        /// <summary>Most probe requests answered at the same time.</summary>
+        public int MostMeasured
+        {
+            get { return Volatile.Read(ref _MostMeasured); }
+        }
+
+        /// <summary>Whether requests of performance probes fail, with an error text that quotes the prompt. Default false.</summary>
+        public bool ProbesBroken { get; set; } = false;
+
+        /// <summary>Milliseconds each answer to a performance probe takes, besides DelayMs. Default 0. Not negative.</summary>
+        public int ProbeDelayMs
+        {
+            get { return _ProbeDelayMs; }
+            set { _ProbeDelayMs = value < 0 ? throw new ArgumentOutOfRangeException(nameof(value)) : value; }
         }
 
         /// <summary>Whether every request fails. Default false.</summary>
@@ -94,6 +120,24 @@ namespace Test.Shared.Server.Support
             _Oracle.Dispose();
         }
 
+        private StubReply Probe(StubRequest stub)
+        {
+            int measuring = Interlocked.Increment(ref _Measuring);
+            try
+            {
+                Interlocked.Increment(ref _Measured);
+                int most = Volatile.Read(ref _MostMeasured);
+                while (measuring > most) most = Interlocked.CompareExchange(ref _MostMeasured, measuring, most) == most ? measuring : Volatile.Read(ref _MostMeasured);
+                if (ProbeDelayMs > 0) Thread.Sleep(ProbeDelayMs);
+                if (ProbesBroken) return new StubReply { StatusCode = 400, RawBody = "{\"error\":{\"message\":\"cannot answer your secret prompt\"}}" };
+                return new StubReply { Content = "Once upon a time a traveller walked along a river.", Usage = new TokenUsage { InputTokens = 200, OutputTokens = 12 }, ServedModel = "served" };
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _Measuring);
+            }
+        }
+
         private StubReply Answer(StubRequest stub)
         {
             int active = Interlocked.Increment(ref _Active);
@@ -112,6 +156,7 @@ namespace Test.Shared.Server.Support
                 }
                 Interlocked.Increment(ref _Count);
                 Seen.Enqueue(stub.RawBody);
+                if (stub.LastUserText.Contains("The list above is filler.", StringComparison.Ordinal)) return Probe(stub);
                 if (FailsSome && SHA256.HashData(Encoding.UTF8.GetBytes(stub.LastUserText))[0] % 5 == 0) return new StubReply { StatusCode = 500, RawBody = "{\"error\":{\"message\":\"broken\"}}" };
                 SubjectRequest request = new SubjectRequest { System = stub.System, Messages = stub.Messages, Tools = stub.Tools };
                 SubjectResponse reply = _Oracle.Model.Respond(request, _Oracle.Find(request));

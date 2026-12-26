@@ -29,10 +29,11 @@ namespace Waffle.Generators.Output
         /// <summary>
         /// The schema the response must follow, for a given number of records.
         /// </summary>
-        /// <param name="count">Record count.</param>
+        /// <param name="count">Record count. Below zero counts as zero.</param>
         /// <returns>Schema JSON.</returns>
         public static string Schema(int count)
         {
+            count = Guard.AtLeastZero(count);
             return "{\"type\":\"object\",\"required\":[\"people\"],\"additionalProperties\":false,\"properties\":{\"people\":{\"type\":\"array\",\"minItems\":" + count + ",\"maxItems\":" + count + ","
                 + "\"items\":{\"type\":\"object\",\"required\":[\"name\",\"role\",\"years\",\"skills\",\"office\"],\"additionalProperties\":false,\"properties\":{"
                 + "\"name\":{\"type\":\"string\",\"minLength\":1},"

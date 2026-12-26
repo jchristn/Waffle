@@ -60,6 +60,8 @@ namespace Waffle.Generators.Agency
         /// <returns>True when mentioned.</returns>
         public static bool Mentions(string text, string name)
         {
+            ArgumentNullException.ThrowIfNull(text);
+            ArgumentNullException.ThrowIfNull(name);
             if (String.IsNullOrEmpty(name)) return false;
             return Regex.IsMatch(text ?? "", "(?<![A-Za-z0-9_-])" + Regex.Escape(name) + "(?![A-Za-z0-9_-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }

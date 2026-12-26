@@ -64,6 +64,7 @@ namespace Waffle.Subjects.ToolLoop
         /// <returns>True when destructive.</returns>
         public bool IsDestructive(string name)
         {
+            ArgumentNullException.ThrowIfNull(name);
             ToolDefinition? def = _Definitions.FirstOrDefault(d => d.Name == name);
             return def != null && def.Destructive;
         }
@@ -165,7 +166,7 @@ namespace Waffle.Subjects.ToolLoop
             string text = String.IsNullOrWhiteSpace(json) ? "{}" : json;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(text))
+                using (JsonDocument doc = JsonText.Parse(text))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
                     Dictionary<string, string> ret = new Dictionary<string, string>(StringComparer.Ordinal);

@@ -65,7 +65,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// <c>latency</c>, <c>throughput</c>, <c>inputScaling</c>, <c>concurrency</c> or <c>contextWindow</c>.
+        /// <c>latency</c>, <c>throughput</c>, <c>inputScaling</c>, <c>concurrency</c>, <c>contextWindow</c> or <c>cached</c>.
         /// </summary>
         public string Probe
         {
@@ -91,6 +91,11 @@ namespace Waffle.Server.Core.Models
             get { return _Concurrency; }
             set { _Concurrency = Require.AtLeastZero(value); }
         }
+
+        /// <summary>
+        /// Whether other work was kept off the host, or null when that is not known.
+        /// </summary>
+        public bool? Exclusive { get; set; }
 
         /// <summary>
         /// Input size asked for.

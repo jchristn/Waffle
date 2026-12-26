@@ -61,10 +61,10 @@ namespace Waffle.Telemetry
                 Turns = testCase.Sessions.Sum(s => s.Turns.Count),
                 Checks = testCase.Graders.Sum(g => g.Checks.Count),
                 Graders = testCase.Graders.Select(g => g.Type).ToList(),
-                TrialsPlanned = reason == null ? trials : 0,
+                TrialsPlanned = reason == null ? Guard.AtLeastZero(trials) : 0,
                 PromptBytes = prompts.Sum(p => RequestMapper.Bytes(p)),
                 PromptTokens = tokens,
-                GeneratorMs = generatorMs,
+                GeneratorMs = Guard.AtLeastZero(generatorMs),
                 PromptHash = Hash(prompts),
                 ReferenceHash = Hash(references),
                 Status = reason == null ? TelemetryStatusEnum.Ok : TelemetryStatusEnum.Skipped
@@ -84,9 +84,10 @@ namespace Waffle.Telemetry
         public static SessionTelemetry From(SessionScript session, int index, IEnumerable<string>? tools)
         {
             ArgumentNullException.ThrowIfNull(session);
+            if (tools != null) tools = Guard.NoNulls(tools, nameof(tools));
             SessionTelemetry r = new SessionTelemetry
             {
-                Index = index,
+                Index = Guard.AtLeastZero(index),
                 Turns = session.Turns.Count,
                 ToolsOffered = (tools ?? Enumerable.Empty<string>()).ToList(),
                 Resumed = false,
@@ -105,7 +106,7 @@ namespace Waffle.Telemetry
         /// <returns>Record.</returns>
         public static TurnTelemetry Turn(string? user, int index)
         {
-            return new TurnTelemetry { Index = index, UserText = user ?? "", InputBytes = RequestMapper.Bytes(user), IterationLimitReached = false };
+            return new TurnTelemetry { Index = Guard.AtLeastZero(index), UserText = user ?? "", InputBytes = RequestMapper.Bytes(user), IterationLimitReached = false };
         }
 
         /// <summary>

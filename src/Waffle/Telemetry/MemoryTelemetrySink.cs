@@ -47,7 +47,7 @@ namespace Waffle.Telemetry
         /// <inheritdoc />
         public Task WriteAsync(IReadOnlyList<TelemetryRecord> records, CancellationToken token)
         {
-            ArgumentNullException.ThrowIfNull(records);
+            Guard.NoNulls(records, nameof(records));
             token.ThrowIfCancellationRequested();
             lock (_Lock)
             {

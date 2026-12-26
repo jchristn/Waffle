@@ -40,6 +40,7 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "Versions", "Major versions must match", VersionsAsync),
                 new TestCaseDescriptor(_Suite, "UnknownFields", "Unknown fields are ignored", UnknownFieldsAsync),
                 new TestCaseDescriptor(_Suite, "Setters", "Setters refuse null and values out of range and clamp measurements", SettersAsync),
+                new TestCaseDescriptor(_Suite, "AssemblerLimit", "Parts that wait for others are limited together, and finished records give their room back", AssemblerLimitAsync),
                 new TestCaseDescriptor(_Suite, "Assembler", "Large records are split and joined in any order, with damage and size limits", AssemblerAsync)
             });
         }
@@ -296,6 +297,36 @@ namespace Test.Shared.Runner
         private static RunnerRecord Record(string json)
         {
             using (JsonDocument doc = JsonDocument.Parse(json)) return new RunnerRecord { Attempt = 2, Sequence = 9, Kind = "trial", Data = doc.RootElement.Clone() };
+        }
+
+        private static RunnerRecord Part(long sequence, int index, int count, int size)
+        {
+            return new RunnerRecord { Attempt = 1, Sequence = sequence, Kind = "trial", Chunk = new RunnerRecordChunk { Index = index, Count = count, Content = new string('A', size) } };
+        }
+
+        private static Task AssemblerLimitAsync(CancellationToken ct)
+        {
+            CoreAssert.Throws<ArgumentOutOfRangeException>(() => new RunnerRecordAssembler(1024, 1023), "limit");
+            RunnerRecordAssembler a = new RunnerRecordAssembler(1024 * 1024, 10000);
+            CoreAssert.True(a.Add(Part(1, 0, 2, 4000)) == null && a.Add(Part(2, 0, 2, 4000)) == null, "two wait");
+            CoreAssert.Equal(RunnerErrorCodes.MessageTooLarge, CoreAssert.Throws<RunnerProtocolException>(() => a.Add(Part(3, 0, 2, 4000)), "a third is too much").Code, "code");
+            CoreAssert.Equal(2, a.Pending, "it is not kept");
+            // The same part again takes no more room.
+            for (int i = 0; i < 10; i++) a.Add(Part(1, 0, 2, 4000));
+            CoreAssert.Equal(RunnerErrorCodes.InvalidMessage, CoreAssert.Throws<RunnerProtocolException>(() => a.Add(Part(1, 0, 3, 10)), "another count").Code, "code");
+            CoreAssert.Equal(1, a.Pending, "a record that contradicts itself is forgotten");
+            CoreAssert.True(a.Add(Part(4, 0, 2, 4000)) == null, "its room is free again");
+            CoreAssert.Equal(RunnerErrorCodes.MessageTooLarge, CoreAssert.Throws<RunnerProtocolException>(() => a.Add(Part(5, 0, 100000, 1)), "places alone take room").Code, "code");
+            RunnerRecordAssembler many = new RunnerRecordAssembler(1024 * 1024, 10000);
+            string json = "{\"text\":\"" + String.Concat(Enumerable.Range(0, 1500).Select(i => (char)('a' + i * 7919 % 26))) + "\"}";
+            for (int i = 0; i < 100; i++)
+            {
+                RunnerRecord? whole = null;
+                RunnerRecord record = new RunnerRecord { Attempt = 1, Sequence = i + 1, Kind = "trial", Data = JsonDocument.Parse(json).RootElement.Clone() };
+                foreach (RunnerRecord part in RunnerRecordAssembler.Split(record, 1024)) whole = many.Add(part);
+                CoreAssert.Equal(json, whole!.Data!.Value.GetRawText(), "record " + i);
+            }
+            return Task.CompletedTask;
         }
 
         private static Task AssemblerAsync(CancellationToken ct)

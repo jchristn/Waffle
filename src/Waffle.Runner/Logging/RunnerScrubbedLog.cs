@@ -26,6 +26,7 @@ namespace Waffle.Runner.Logging
         /// <inheritdoc />
         public void Write(RunnerLogLevelEnum level, string message)
         {
+            RunnerGuard.NotNull(message, nameof(message));
             _Inner?.Write(RunnerGuard.Defined(level, nameof(level)), _Secrets.Scrub(message));
         }
     }

@@ -1,5 +1,6 @@
 namespace Waffle.Cases
 {
+    using System;
     using System.Collections.Generic;
 
     /// <summary>
@@ -19,6 +20,7 @@ namespace Waffle.Cases
         private List<GraderSpec> _Graders = new List<GraderSpec>();
         private int? _ToolIterations = null;
         private Dictionary<string, string> _Hints = new Dictionary<string, string>();
+        private CaseKindEnum _Kind = CaseKindEnum.Standard;
 
         /// <summary>
         /// Case id, for example instructions.capacity/20/v2. Unique within a run.
@@ -59,7 +61,12 @@ namespace Waffle.Cases
         /// <summary>
         /// Trap, control or standard.
         /// </summary>
-        public CaseKindEnum Kind { get; set; } = CaseKindEnum.Standard;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public CaseKindEnum Kind
+        {
+            get { return _Kind; }
+            set { _Kind = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Capabilities the case needs.

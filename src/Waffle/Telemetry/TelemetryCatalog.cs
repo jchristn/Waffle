@@ -216,6 +216,7 @@ namespace Waffle.Telemetry
             Add(TelemetryRecordKindEnum.Request, "attempts", TelemetryFieldTypeEnum.Integer, "attempts", TelemetryLevelEnum.Standard, TelemetryOriginEnum.Derived, TelemetrySensitivityEnum.Normal, "Attempts made.");
             Add(TelemetryRecordKindEnum.Request, "retries", TelemetryFieldTypeEnum.Integer, "attempts", TelemetryLevelEnum.Standard, TelemetryOriginEnum.Derived, TelemetrySensitivityEnum.Normal, "Attempts that were repeated after a failure.");
             Add(TelemetryRecordKindEnum.Request, "finishReason", TelemetryFieldTypeEnum.Text, "", TelemetryLevelEnum.Standard, TelemetryOriginEnum.Reported, TelemetrySensitivityEnum.Normal, "Finish reason of the last attempt.");
+            Add(TelemetryRecordKindEnum.Request, "refusedBy", TelemetryFieldTypeEnum.Text, "", TelemetryLevelEnum.Standard, TelemetryOriginEnum.Measured, TelemetrySensitivityEnum.Normal, "What kept the request from being sent: maxTokens, maxCostUsd, maxRequests, tokenBudget or limiter.");
             Add(TelemetryRecordKindEnum.Request, "requestBody", TelemetryFieldTypeEnum.Text, "", TelemetryLevelEnum.Full, TelemetryOriginEnum.Configured, TelemetrySensitivityEnum.Content, "Request body. Attempts that sent the same body refer to this one.");
             AddUsage(TelemetryRecordKindEnum.Request);
 
@@ -390,6 +391,7 @@ namespace Waffle.Telemetry
             Add(TelemetryRecordKindEnum.PerformanceSample, "actualInputTokens", TelemetryFieldTypeEnum.Integer, "tokens", TelemetryLevelEnum.Summary, TelemetryOriginEnum.Reported, TelemetrySensitivityEnum.Normal, "Input size sent.");
             Add(TelemetryRecordKindEnum.PerformanceSample, "targetOutputTokens", TelemetryFieldTypeEnum.Integer, "tokens", TelemetryLevelEnum.Summary, TelemetryOriginEnum.Configured, TelemetrySensitivityEnum.Normal, "Output size asked for.");
             Add(TelemetryRecordKindEnum.PerformanceSample, "concurrency", TelemetryFieldTypeEnum.Integer, "requests", TelemetryLevelEnum.Summary, TelemetryOriginEnum.Configured, TelemetrySensitivityEnum.Normal, "Requests sent at the same time.");
+            Add(TelemetryRecordKindEnum.PerformanceSample, "exclusive", TelemetryFieldTypeEnum.Boolean, "", TelemetryLevelEnum.Summary, TelemetryOriginEnum.Reported, TelemetrySensitivityEnum.Normal, "Whether the concurrency limiter kept other work off the host. False when it was asked to and could not.");
 
             _Kinds.Add(TelemetryRecordKindEnum.Event, new TelemetryKind(TelemetryRecordKindEnum.Event, TelemetryLevelEnum.Summary, "Something that happened at a point in time."));
             Add(TelemetryRecordKindEnum.Event, "eventType", TelemetryFieldTypeEnum.Text, "", TelemetryLevelEnum.Summary, TelemetryOriginEnum.Measured, TelemetrySensitivityEnum.Normal, "What happened.", Enum.GetNames<TelemetryEventEnum>());

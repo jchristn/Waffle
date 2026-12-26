@@ -88,6 +88,7 @@ export class WaffleApi {
   pinRun(key: string, pinned: boolean): Promise<T.Run> { return this.http.json(pinned ? 'POST' : 'DELETE', `${V1}/runs/${id(key)}/pin`); }
   runList<K extends keyof RunLists>(key: string, kind: K, query?: Query, signal?: AbortSignal): Promise<T.Page<RunLists[K]>> { return this.http.get(`${V1}/runs/${id(key)}/${kind}`, query, signal); }
   runReport(key: string, signal?: AbortSignal): Promise<Record<string, unknown>> { return this.http.get(`${V1}/runs/${id(key)}/report`, undefined, signal); }
+  runPerformance(key: string, signal?: AbortSignal): Promise<T.RunPerformance> { return this.http.get(`${V1}/runs/${id(key)}/performance/overview`, undefined, signal); }
   runUsage(key: string, signal?: AbortSignal): Promise<T.RunUsage> { return this.http.get(`${V1}/runs/${id(key)}/usage`, undefined, signal); }
   case(key: string, signal?: AbortSignal): Promise<T.RunCase> { return this.http.get(`${V1}/cases/${id(key)}`, undefined, signal); }
   trial(key: string, signal?: AbortSignal): Promise<T.Trial> { return this.http.get(`${V1}/trials/${id(key)}`, undefined, signal); }

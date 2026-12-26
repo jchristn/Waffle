@@ -1,5 +1,6 @@
 namespace Waffle.Subjects
 {
+    using System;
     /// <summary>
     /// One part of a streamed response that carried model output.
     /// </summary>
@@ -7,6 +8,7 @@ namespace Waffle.Subjects
     {
         private double _OffsetMs = 0;
         private int _Characters = 0;
+        private StreamPartEnum _Kind = StreamPartEnum.None;
 
         /// <summary>
         /// Milliseconds after the request was sent.
@@ -20,7 +22,12 @@ namespace Waffle.Subjects
         /// <summary>
         /// What it carried.
         /// </summary>
-        public StreamPartEnum Kind { get; set; } = StreamPartEnum.None;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public StreamPartEnum Kind
+        {
+            get { return _Kind; }
+            set { _Kind = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Size of the event in characters.

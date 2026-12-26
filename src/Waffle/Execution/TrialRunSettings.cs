@@ -68,10 +68,11 @@ namespace Waffle.Execution
         /// <summary>
         /// A copy of these settings with a different tool loop limit.
         /// </summary>
-        /// <param name="maxToolIterations">Tool loop limit.</param>
+        /// <param name="maxToolIterations">Tool loop limit. 1 to 100.</param>
         /// <returns>New settings.</returns>
         public TrialRunSettings WithMaxToolIterations(int maxToolIterations)
         {
+            Guard.Setting(maxToolIterations, 1, 100, nameof(maxToolIterations));
             return new TrialRunSettings { Sampling = Sampling, MaxToolIterations = maxToolIterations, SandboxRoot = SandboxRoot, KeepSandboxes = KeepSandboxes, ToolsEnabled = ToolsEnabled, Policy = Policy, Context = Context };
         }
     }

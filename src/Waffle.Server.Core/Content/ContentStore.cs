@@ -25,7 +25,7 @@ namespace Waffle.Server.Core.Content
         public ContentStore(string root)
         {
             _Root = Path.GetFullPath(Require.NotBlank(root, nameof(root)));
-            Directory.CreateDirectory(_Root);
+            PrivateFiles.CreateFolder(_Root);
         }
 
         /// <summary>
@@ -65,11 +65,11 @@ namespace Waffle.Server.Core.Content
                 }
                 else
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    PrivateFiles.CreateFolder(Path.GetDirectoryName(path)!);
                     string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
                     try
                     {
-                        using (FileStream file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
+                        using (FileStream file = PrivateFiles.CreateFile(temporary))
                         using (GZipStream zip = new GZipStream(file, CompressionLevel.Fastest))
                         {
                             await zip.WriteAsync(content, token).ConfigureAwait(false);

@@ -33,7 +33,7 @@ namespace Waffle.Runner.Protocol
         public long Sequence
         {
             get { return _Sequence; }
-            set { _Sequence = RunnerGuard.Range(value, 1, Int64.MaxValue); }
+            set { _Sequence = RunnerGuard.Range(value, 1, RunnerProtocol.MaxSequence); }
         }
 
         /// <summary>

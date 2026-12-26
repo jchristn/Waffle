@@ -29,11 +29,19 @@ alpha and may contain breaking changes.
 - `ContextWindowDiscovery` and `ValidateSuiteSourceAsync` are public, and `SubjectException` takes both a cause and a retry delay.
 - The terminal user interface saves suite files, profiles and settings in one step, so a crash during a save no longer leaves a part of the file.
 - `waffle journal list` and `waffle journal delete` show and remove old journals of unfinished runs, with a dry run and a confirmation. Nothing is deleted automatically.
-- The command line tool checks its settings and public parameters for null and range.
+- Every setting and every argument of a public method is checked for null, range, time and enum value, in the library, the runner, the server and the tool. Values with a harmless meaning are clamped; others throw.
+- Telemetry records why a request was refused and whether a performance sample had the host to itself.
+- Fixed: damaged JSON from models, harnesses and files could end a run with an unexpected exception.
+- Fixed: a pattern that takes too long ended the grading. Its check is now left ungraded with a warning.
+- Fixed: extreme or negative token counts could defeat a token budget.
 - Warnings, findings and stop reasons of a report have stable codes with their values (`messages`), beside the English sentence. A reached limit also says what the next request could have used.
 - A step that the host leaves out gives the host's own reason in the report (`stepLeftOut`).
 - The server runs evaluations and task packs on connected runners: one-time enrollment, a WebSocket link, leases that survive disconnects, delivery without duplicates, and full traces placed on the server's clock.
 - Added a Docker stack with Prometheus, Grafana, Tempo and Loki, metrics, traces and logs from the server, and release archives with task packs.
+- Added guides for running the server (`docs/SERVER.md`), its security (`docs/SECURITY.md`) and using the library in an application (`docs/EMBEDDING.md`). Tests compare the documents with the commands, options, settings and files of the repository.
+- Fixed: `waffle validate` rejected a suite whose cases have the same prompt and differ only in a scripted tool result.
+- Runs on the server and on runners can measure performance, after the cases or alone (`steps`), with a plan, overview, statistics and samples in REST, MCP and the dashboard. The limits of a server run cover cases and measurements together.
+- Runs on a runner show their trace while they run. Attempts to enroll a runner are limited by address and are in the audit log.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

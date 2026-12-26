@@ -534,8 +534,8 @@ namespace Waffle.Packs
             long input = episode.Usage?.InputTokens ?? RequestGateway.EstimateTokens(prepared.Prompt) + RequestGateway.EstimateTokens(prepared.System);
             long output = episode.Usage?.OutputTokens ?? RequestGateway.EstimateTokens(episode.FinalMessage);
             usage.TokensEstimated |= episode.Usage == null;
-            usage.InputTokens += input;
-            usage.OutputTokens += output;
+            usage.InputTokens = Guard.Add(usage.InputTokens, input);
+            usage.OutputTokens = Guard.Add(usage.OutputTokens, output);
             room.Settle(input, output);
             if (_Budget.Exceeded) StopAtBudget();
         }

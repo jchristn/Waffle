@@ -30,6 +30,7 @@ namespace Waffle.Generators.Code
         public static ComplexityProgram Random(SeededRandom random, CodeLanguageEnum language)
         {
             ArgumentNullException.ThrowIfNull(random);
+            Guard.Defined(language, nameof(language));
             return Build(random, language, random.Next(ShapeCount));
         }
 
@@ -38,11 +39,13 @@ namespace Waffle.Generators.Code
         /// </summary>
         /// <param name="random">Seeded random.</param>
         /// <param name="lang">Language.</param>
-        /// <param name="shape">Shape index, 0 to ShapeCount - 1.</param>
+        /// <param name="shape">Shape index, 0 to ShapeCount - 1. Clamped.</param>
         /// <returns>Function.</returns>
         public static ComplexityProgram Build(SeededRandom random, CodeLanguageEnum lang, int shape)
         {
             ArgumentNullException.ThrowIfNull(random);
+            Guard.Defined(lang, nameof(lang));
+            shape = Math.Clamp(shape, 0, ShapeCount - 1);
             string name = CodeText.Identifier(lang, random.Pick(_Names));
             bool py = lang == CodeLanguageEnum.Python;
             ComplexityProgram p = new ComplexityProgram { Language = lang };

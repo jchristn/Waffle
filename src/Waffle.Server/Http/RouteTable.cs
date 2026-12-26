@@ -524,6 +524,10 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(PerformanceSummaryFilter), ResponseType = typeof(EnumerationResult<PerformanceSummary>)
             },
+            new ApiRoute("Results", "GET", "/api/v1/runs/{id}/performance/overview", RoleEnum.Viewer, 200, "Read what the performance step found: completeness, suggested timeouts, context size and workloads.", new List<string> { "notFound", "contentExpired" })
+            {
+                ResponseType = typeof(RunPerformance)
+            },
             new ApiRoute("Results", "GET", "/api/v1/runs/{id}/performance/samples", RoleEnum.Viewer, 200, "List performance samples.", new List<string> { "notFound" })
             {
                 QueryType = typeof(PerformanceSampleFilter), ResponseType = typeof(EnumerationResult<PerformanceSample>)
@@ -816,7 +820,7 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(RunnerEnrollmentRequest), ResponseType = typeof(RunnerEnrollmentResponse)
             },
-            new ApiRoute("Runners", "POST", "/api/v1/runner-enrollments/redeem", null, 201, "Exchange a one-time token for the credential of a new runner. waffle runner enroll does this.", new List<string> { "validationFailed", "tokenInvalid", "versionMismatch", "conflict" })
+            new ApiRoute("Runners", "POST", "/api/v1/runner-enrollments/redeem", null, 201, "Exchange a one-time token for the credential of a new runner. waffle runner enroll does this.", new List<string> { "validationFailed", "tokenInvalid", "versionMismatch", "conflict", "tooManyAttempts" })
             {
                 BodyType = typeof(RunnerRedeemRequest), ResponseType = typeof(RunnerRedeemResponse)
             },

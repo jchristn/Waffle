@@ -84,7 +84,7 @@ namespace Waffle.Performance
                 return;
             }
             to.RequestsPerSecond = good.Count / (duration / 1000.0);
-            to.TotalOutputTokensPerSecond = good.Sum(s => s.OutputTokens ?? 0) / (duration / 1000.0);
+            to.TotalOutputTokensPerSecond = good.Sum(s => (double)(s.OutputTokens ?? 0)) / (duration / 1000.0);
             to.TokensEstimated = good.Any(s => s.OutputTokensSource == TokenCountSourceEnum.Estimated);
         }
 

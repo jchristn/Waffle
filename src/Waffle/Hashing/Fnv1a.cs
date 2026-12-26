@@ -45,14 +45,15 @@ namespace Waffle.Hashing
         /// Combine a seed with any number of string parts into a 64-bit hash. Parts are separated so that ("ab","c")
         /// and ("a","bc") differ.
         /// </summary>
-        /// <param name="seed">Seed.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
         /// <param name="parts">Parts.</param>
         /// <returns>Hash.</returns>
-        public static ulong Combine(long seed, params string[] parts)
+        public static ulong Combine(long seed, params string?[] parts)
         {
+            ArgumentNullException.ThrowIfNull(parts);
             StringBuilder sb = new StringBuilder();
             sb.Append(seed.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            foreach (string part in parts)
+            foreach (string? part in parts)
             {
                 sb.Append('\u001f');
                 sb.Append(part);

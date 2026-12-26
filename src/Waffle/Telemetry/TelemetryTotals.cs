@@ -161,7 +161,7 @@ namespace Waffle.Telemetry
 
         private static long? Sum(long? total, long? more)
         {
-            return more == null ? total : (total ?? 0) + more;
+            return more == null ? total : Guard.Add(total ?? 0, more.Value);
         }
     }
 }

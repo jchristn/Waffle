@@ -53,6 +53,7 @@ namespace Waffle.Runner.Spool
         private long _Sequence = 0;
         private long _DroppedRecords = 0;
         private long _DroppedContent = 0;
+        private long _LastLost = 0;
         private bool _Disposed = false;
 
         /// <summary>
@@ -295,7 +296,16 @@ namespace Waffle.Runner.Spool
             }
             catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is RunnerProtocolException)
             {
-                lock (_Lock) _DroppedRecords += records.Count;
+                lock (_Lock)
+                {
+                    // Parts of one record can be in several batches. It is lost once.
+                    foreach (RunnerRecord record in records)
+                    {
+                        if (record.Sequence <= _LastLost) continue;
+                        _LastLost = record.Sequence;
+                        _DroppedRecords++;
+                    }
+                }
                 _Log.Write(RunnerLogLevelEnum.Error, "Records were lost: " + ex.Message);
             }
             lock (_Lock) _Waiting.ExceptWith(keys);

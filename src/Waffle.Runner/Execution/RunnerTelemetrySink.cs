@@ -64,7 +64,7 @@ namespace Waffle.Runner.Execution
         }
 
         /// <summary>
-        /// Remove the fields that the catalog marks as content, and say so in the list of missing fields.
+        /// Remove the fields that the catalog marks as content and the texts of errors and events, and say so in the list of missing fields.
         /// </summary>
         /// <param name="kind">Kind of the record.</param>
         /// <param name="json">Record. Not null.</param>
@@ -79,7 +79,9 @@ namespace Waffle.Runner.Execution
             bool changed = false;
             foreach (TelemetryField field in TelemetryCatalog.Fields(kind))
             {
-                if (field.Sensitivity != TelemetrySensitivityEnum.Content || !record.ContainsKey(field.Name)) continue;
+                // An error or an event can repeat what an endpoint, a harness or a judge said, and that can quote a prompt.
+                bool quotes = field.Name == "error" || (kind == TelemetryRecordKindEnum.Event && field.Name == "message");
+                if ((field.Sensitivity != TelemetrySensitivityEnum.Content && !quotes) || !record.ContainsKey(field.Name)) continue;
                 bool had = record[field.Name] != null;
                 record.Remove(field.Name);
                 changed = true;

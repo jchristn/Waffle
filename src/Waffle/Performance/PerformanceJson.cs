@@ -32,7 +32,7 @@ namespace Waffle.Performance
             PerformanceResult? result;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
+                using (JsonDocument doc = JsonText.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
                 {
                     JsonElement version;
                     if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("workloads", out _)
@@ -47,7 +47,7 @@ namespace Waffle.Performance
             {
                 throw new ReportFormatException("The performance result is not valid JSON: " + ex.Message, ex);
             }
-            catch (ArgumentException ex)
+            catch (Exception ex) when (ex is ArgumentException || ex is WaffleConfigurationException)
             {
                 throw new ReportFormatException("The performance result holds an invalid value: " + ex.Message, ex);
             }

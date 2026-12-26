@@ -43,6 +43,11 @@ namespace Waffle.Server.Core.Runs
         public bool HasProfile { get; set; } = false;
 
         /// <summary>
+        /// Whether the run measures the performance of its subject. Default false.
+        /// </summary>
+        public bool HasPerformance { get; set; } = false;
+
+        /// <summary>
         /// Whether the run has suites of its own. Default false.
         /// </summary>
         public bool HasSuites { get; set; } = false;

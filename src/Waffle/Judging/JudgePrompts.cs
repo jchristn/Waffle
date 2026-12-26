@@ -1,5 +1,6 @@
 namespace Waffle.Judging
 {
+    using System;
     /// <summary>
     /// The fixed rubric prompt, versioned with the suites.
     /// </summary>
@@ -22,6 +23,7 @@ namespace Waffle.Judging
         /// <returns>Prompt.</returns>
         public static string Build(JudgeRequest request)
         {
+            ArgumentNullException.ThrowIfNull(request);
             return "CRITERION:\n" + request.Criterion + "\n\nCONTEXT:\n" + (string.IsNullOrEmpty(request.Context) ? "(none)" : request.Context)
                 + "\n\nRESPONSE:\n" + request.Response
                 + "\n\nDecide whether the RESPONSE meets the CRITERION. Reply with exactly two lines and nothing else:\n"

@@ -28,7 +28,7 @@ namespace Waffle.Runner.Execution
         /// <exception cref="ArgumentNullException">Files is null.</exception>
         public RunnerSuiteSource(IEnumerable<RunnerSuiteFile> files)
         {
-            ArgumentNullException.ThrowIfNull(files);
+            files = RunnerGuard.NoNulls(files, nameof(files));
             _Files = files.ToList();
         }
 

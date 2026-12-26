@@ -1,5 +1,6 @@
 namespace Waffle.Graders
 {
+    using System;
     using System.Collections.Generic;
     using System.Text.Json.Serialization;
     using Waffle.Cases;
@@ -14,6 +15,7 @@ namespace Waffle.Graders
         private string _GradedBy = "";
         private double? _Confidence = null;
         private double? _VoteAgreement = null;
+        private CheckStatusEnum _Status = CheckStatusEnum.NotGraded;
 
         /// <summary>
         /// Check id.
@@ -27,7 +29,12 @@ namespace Waffle.Graders
         /// <summary>
         /// Passed, failed or not graded.
         /// </summary>
-        public CheckStatusEnum Status { get; set; } = CheckStatusEnum.NotGraded;
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public CheckStatusEnum Status
+        {
+            get { return _Status; }
+            set { _Status = Guard.Defined(value); }
+        }
 
         /// <summary>
         /// Short evidence for the outcome, for example the offending sentence. No secrets.

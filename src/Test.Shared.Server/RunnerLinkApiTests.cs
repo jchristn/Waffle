@@ -55,6 +55,9 @@ namespace Test.Shared.Server
             suite.Add("Trace", "The trace of the attempts that count is stored, without content when it is not wanted", TraceAsync);
             suite.Add("Clocks", "Times of a runner with a wrong clock are placed on the server's clock", ClocksAsync);
             suite.Add("Packs", "Packs are offered by the hash runners use, and their results are stored", PacksAsync);
+            suite.Add("RevokedMeanwhile", "A revocation is never taken back by a link that opens, reports or ends at the same time", RevokedMeanwhileAsync);
+            suite.Add("Dead", "A link that dies while it opens leaves nothing behind", DeadAsync);
+            suite.Add("Log", "What a runner reports is one line in the log, without secrets and not longer than needed", LogAsync);
             suite.Add("Revoked", "Revoking a runner tells it, closes its link and fails its run", RevokedAsync);
             return suite.Build();
         }
@@ -64,25 +67,25 @@ namespace Test.Shared.Server
             return new ServerOptions { RunnerLink = new RunnerLinkSettings { Away = TimeSpan.FromSeconds(1.5), Handshake = TimeSpan.FromSeconds(1), Recheck = TimeSpan.FromSeconds(0.3), Cancel = TimeSpan.FromSeconds(5), Request = TimeSpan.FromSeconds(10) } };
         }
 
-        private static async Task<RunnerCredential> EnrollAsync(ServerHost host, CancellationToken ct)
+        internal static async Task<RunnerCredential> EnrollAsync(ServerHost host, CancellationToken ct)
         {
             return await RunnerApiTests.EnrollAsync(host, await RunnerApiTests.TokenAsync(host, "raw " + Guid.NewGuid().ToString("N"), ct).ConfigureAwait(false), ct).ConfigureAwait(false);
         }
 
-        private static async Task<Run> CreateAsync(ServerHost host, string runnerId, CancellationToken ct, object? settings = null)
+        internal static async Task<Run> CreateAsync(ServerHost host, string runnerId, CancellationToken ct, object? settings = null)
         {
             string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "raw " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m", runnerOnly = true, inputPricePerMillionTokens = 1.5, outputPricePerMillionTokens = 2.5 }, ct).ConfigureAwait(false);
             return (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty" }, runnerId, settings = settings ?? new { trials = 1, variants = 1 } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
         }
 
-        private static async Task<RunnerRunOffer> TakeAsync(RawRunner link, CancellationToken ct)
+        internal static async Task<RunnerRunOffer> TakeAsync(RawRunner link, CancellationToken ct)
         {
             RunnerRunOffer offer = await link.ReceiveAsync<RunnerRunOffer>(ct).ConfigureAwait(false);
             await link.SendAsync(new RunnerRunAccepted { CorrelationId = offer.CorrelationId, RunId = offer.RunId, LeaseEpoch = offer.LeaseEpoch }, ct).ConfigureAwait(false);
             return offer;
         }
 
-        private static RunnerTelemetryBatch Batch(RunnerRunOffer offer, long sequence, params RunnerRecord[] records)
+        internal static RunnerTelemetryBatch Batch(RunnerRunOffer offer, long sequence, params RunnerRecord[] records)
         {
             return new RunnerTelemetryBatch { RunId = offer.RunId, LeaseEpoch = offer.LeaseEpoch, Sequence = sequence, DeliveryId = offer.RunId + ":" + offer.LeaseEpoch + ":" + sequence, Records = records.ToList() };
         }
@@ -111,7 +114,7 @@ namespace Test.Shared.Server
                     Sent(1, "event", new { @event = "retry", code = "requestRetried", message = "said secret-text", parameters = new { @case = "a.b#1", trial = "2", attempt = "1", maxRetries = "3", errorClass = "timeout", error = "secret-text " + new string('x', 5000) } }),
                     Sent(2, "event", new { @event = "retry", code = "requestRetried", message = "m", parameters = new { @case = "a.b#1", trial = "-1", errorClass = "<b>made up</b>", attempt = 4 } }),
                     Sent(3, "event", new { @event = "notice", code = "fromTheFuture", message = "note", parameters = new { x = "y" } }),
-                    Sent(4, "event", new { @event = "notice", code = "performanceLeftOut", message = "left out", parameters = many }),
+                    Sent(4, "event", new { @event = "notice", code = "packTrialRepeats", message = "left out", parameters = many }),
                     Sent(5, "event", new { code = 5, message = new { }, parameters = "none" }),
                     Sent(6, "trial", new { caseId = "a.b#1", trial = 1, result = new { error = "secret-text" } }),
                     Sent(7, "trial", new { trial = "one", result = new { error = "secret-text" } })), ct).ConfigureAwait(false);
@@ -124,13 +127,13 @@ namespace Test.Shared.Server
                 await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Failed, ct).ConfigureAwait(false);
                 ApiReply reply = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/events?maxResults=100&ordering=createdAscending", ct).ConfigureAwait(false)).Expect(200);
                 List<RunEvent> events = reply.As<EnumerationResult<RunEvent>>().Objects.OrderBy(e => e.Sequence).ToList();
-                CoreAssert.Equal("requestRetried,requestRetried,,performanceLeftOut,,trialFailed,trialFailed,recordsLost,runnerRunEnded", String.Join(",", events.Where(e => e.Code != "runnerState").Select(e => e.Code)), "codes");
+                CoreAssert.Equal("requestRetried,requestRetried,,packTrialRepeats,,trialFailed,trialFailed,recordsLost,runnerRunEnded", String.Join(",", events.Where(e => e.Code != "runnerState").Select(e => e.Code)), "codes");
                 CoreAssert.True(events.All(e => e.Code == null || RunMessageCodes.All.Contains(e.Code)), "only codes of the contract");
                 RunEvent first = events.First(e => e.Code == "requestRetried");
                 CoreAssert.True(first.Parameters["case"] == "a.b#1" && first.Parameters["trial"] == "2" && first.Parameters["maxRetries"] == "3" && first.Parameters["errorClass"] == "timeout" && first.CaseId != null && first.TrialId != null, "values of a retry");
                 RunEvent second = events.Last(e => e.Code == "requestRetried");
                 CoreAssert.True(second.Parameters["errorClass"] == "unknown" && !second.Parameters.ContainsKey("attempt") && second.TrialId == null, "values that make no sense");
-                CoreAssert.Equal(20, events.Single(e => e.Code == "performanceLeftOut").Parameters.Count, "the number of values is limited");
+                CoreAssert.Equal(20, events.Single(e => e.Code == "packTrialRepeats").Parameters.Count, "the number of values is limited");
                 CoreAssert.True(events.Where(e => e.Code == null).All(e => e.Parameters.Count == 0), "an unknown code brings no values");
                 CoreAssert.Equal("failed", events.Single(e => e.Code == "runnerRunEnded").Parameters["outcome"], "outcome");
                 if (content) CoreAssert.True(first.Parameters["error"].Length == 2000 && events.Count(e => e.Parameters.ContainsKey("error")) == 4, "errors are kept, and cut");
@@ -138,18 +141,18 @@ namespace Test.Shared.Server
             }
         }
 
-        private static RunnerRunCompleted End(RunnerRunOffer offer, long sequence, int attempt = 1, RunnerRunOutcomeEnum outcome = RunnerRunOutcomeEnum.Completed)
+        internal static RunnerRunCompleted End(RunnerRunOffer offer, long sequence, int attempt = 1, RunnerRunOutcomeEnum outcome = RunnerRunOutcomeEnum.Completed)
         {
             return new RunnerRunCompleted { RunId = offer.RunId, LeaseEpoch = offer.LeaseEpoch, Sequence = sequence, DeliveryId = offer.RunId + ":" + offer.LeaseEpoch + ":" + sequence, Outcome = outcome, Attempt = attempt, HasReport = true, StartedUtc = DateTime.UtcNow, FinishedUtc = DateTime.UtcNow };
         }
 
-        private static async Task<RunnerRecord> ReportAsync(Func<Task<byte[]>> make, int attempt)
+        internal static async Task<RunnerRecord> ReportAsync(Func<Task<byte[]>> make, int attempt)
         {
             using JsonDocument document = JsonDocument.Parse(await make().ConfigureAwait(false));
             return new RunnerRecord { Attempt = attempt, Sequence = 100, Kind = "report", Data = document.RootElement.Clone() };
         }
 
-        private static async Task<RunnerTelemetryAck> DeliverAsync(RawRunner link, RunnerMessage message, CancellationToken ct)
+        internal static async Task<RunnerTelemetryAck> DeliverAsync(RawRunner link, RunnerMessage message, CancellationToken ct)
         {
             await link.SendAsync(message, ct).ConfigureAwait(false);
             return await link.ReceiveAsync<RunnerTelemetryAck>(ct).ConfigureAwait(false);
@@ -380,7 +383,7 @@ namespace Test.Shared.Server
             CoreAssert.True(action == RunnerInstructionEnum.Discard, "a run whose results are stored may go: " + action);
         }
 
-        private static RunnerRunStateMessage State(RunnerRunOffer offer, long sequence, RunnerRunStateEnum state)
+        internal static RunnerRunStateMessage State(RunnerRunOffer offer, long sequence, RunnerRunStateEnum state)
         {
             return new RunnerRunStateMessage { RunId = offer.RunId, LeaseEpoch = offer.LeaseEpoch, Sequence = sequence, DeliveryId = offer.RunId + ":" + offer.LeaseEpoch + ":" + sequence, State = state, Attempt = 1, AtUtc = DateTime.UtcNow };
         }
@@ -445,7 +448,7 @@ namespace Test.Shared.Server
             }
         }
 
-        private static async Task<List<RunnerRecord>> TraceRecordsAsync(int attempt)
+        internal static async Task<List<RunnerRecord>> TraceRecordsAsync(int attempt)
         {
             MemoryTelemetrySink sink = new MemoryTelemetrySink();
             await TelemetryScript.RunAsync(new TelemetryOptions { Level = TelemetryLevelEnum.Full, CaptureContent = true, Transcripts = TranscriptRetentionEnum.All }, sink, note: TracingExecutor.Note).ConfigureAwait(false);
@@ -568,6 +571,104 @@ namespace Test.Shared.Server
             CoreAssert.True(done.Complete && row.PackId == pack && row.PackName == "Pack" && row.Task == "t1" && row.TrialNumber == 1 && row.Outcome == "passed" && row.Score == 1 && row.DurationMs == 25 && row.Reason == "good", "row: " + row.Outcome + " " + row.PackId);
         }
 
+        private static RunnerHandshake Shake(RunnerCredential made)
+        {
+            return new RunnerHandshake { RunnerId = made.RunnerId, ProtocolVersion = RunnerProtocol.Version, WaffleVersion = "0.2.0" };
+        }
+
+        private static async Task<Runner> StoredAsync(ServerHost host, string id, CancellationToken ct)
+        {
+            return (await host.Server.Services.Database.Runners.ReadAsync(Waffle.Server.Core.Database.TenantScope.All, id, ct).ConfigureAwait(false))!;
+        }
+
+        private static async Task RevokedMeanwhileAsync(ServerHost host, CancellationToken ct)
+        {
+            RunnerHub hub = host.Server.Services.RunnerHub;
+            RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
+            // The credential was good when it was checked, and is revoked before the link is stored.
+            FakeRunnerConnection late = new FakeRunnerConnection(async m =>
+            {
+                if (m is RunnerHandshakeAck) (await host.Admin.PostAsync("/api/v1/runners/" + made.RunnerId + "/revoke", null, ct).ConfigureAwait(false)).Expect(200);
+            });
+            CoreAssert.True(await hub.ConnectAsync(late, Shake(made), made.Secret, "0.2.0", ct).ConfigureAwait(false) == null, "no session");
+            CoreAssert.True(late.Sent.Last() is RunnerCredentialRevoked && hub.Find(made.RunnerId) == null, "the runner is told");
+            CoreAssert.Equal(RunnerStateEnum.Revoked, (await StoredAsync(host, made.RunnerId, ct).ConfigureAwait(false)).State, "after a link that opened");
+
+            Waffle.Server.ServerServices services = host.Server.Services;
+            Waffle.Server.Core.Database.IDatabase slow = PausingDatabase.Around(services.Database);
+            RunnerHub other = new RunnerHub(slow, services.RunnerHub.Leases, services.Events, services.Logging, services.RunnerHub.Times);
+            Waffle.Server.Core.Services.RunnerService service = new Waffle.Server.Core.Services.RunnerService(services.Database, new Waffle.Server.Core.Services.ChangeLog(services.Audit, services.Events), other, services.Audit, new Waffle.Server.Core.Security.LoginLimiter(new Waffle.Server.Core.Settings.SecuritySettings()));
+            Waffle.Server.Core.Services.Caller caller = (await services.Auth.AuthenticateAsync(name => name.Equals("authorization", StringComparison.OrdinalIgnoreCase) ? "Bearer " + host.Admin.Token : null, new Waffle.Server.Core.Services.RequestInfo(), ct).ConfigureAwait(false))!;
+            foreach (string what in new string[] { "heartbeat", "disconnect" })
+            {
+                RunnerCredential busy = await EnrollAsync(host, ct).ConfigureAwait(false);
+                RunnerSession session = (await other.ConnectAsync(new FakeRunnerConnection(), Shake(busy), busy.Secret, "0.2.0", ct).ConfigureAwait(false))!;
+                Task revoking = Task.CompletedTask;
+                bool held = false;
+                // The row was read as online. The revocation gets half a second to come between, and has to wait for its turn.
+                PausingDatabase.HoldNext(slow, "Runners", async () =>
+                {
+                    held = true;
+                    revoking = Task.Run(() => service.RevokeAsync(caller, busy.RunnerId, ct), ct);
+                    await Task.WhenAny(revoking, Task.Delay(500, ct)).ConfigureAwait(false);
+                });
+                if (what == "heartbeat") await other.ReceiveAsync(session, new RunnerHeartbeat { Sequence = 1, SentUtc = DateTime.UtcNow, ActiveRuns = new List<RunnerActiveRun> { new RunnerActiveRun { RunId = "run_x", LeaseEpoch = 1 } } }, ct).ConfigureAwait(false);
+                else await other.DisconnectAsync(session).ConfigureAwait(false);
+                await revoking.ConfigureAwait(false);
+                Runner after = await StoredAsync(host, busy.RunnerId, ct).ConfigureAwait(false);
+                CoreAssert.True(held && after.State == RunnerStateEnum.Revoked && after.RevokedUtc != null, "after a " + what + ": " + held + " " + after.State);
+            }
+        }
+
+        private static async Task DeadAsync(ServerHost host, CancellationToken ct)
+        {
+            RunnerHub hub = host.Server.Services.RunnerHub;
+            RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
+            FakeRunnerConnection first = new FakeRunnerConnection();
+            RunnerSession old = (await hub.ConnectAsync(first, Shake(made), made.Secret, "0.2.0", ct).ConfigureAwait(false))!;
+            CoreAssert.True(hub.Find(made.RunnerId) == old, "the first link");
+            using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            FakeRunnerConnection dying = new FakeRunnerConnection(m => source.CancelAsync());
+            bool ended = false;
+            try
+            {
+                await hub.ConnectAsync(dying, Shake(made), made.Secret, "0.2.0", source.Token).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is OperationCanceledException || e is Waffle.Server.Core.Errors.ServerException)
+            {
+                ended = true;
+            }
+            CoreAssert.True(ended && hub.Find(made.RunnerId) == null, "no dead link stays");
+            CoreAssert.Equal(RunnerProtocol.CloseReplaced, first.Closed.Single(), "the link it replaced is closed all the same");
+            CoreAssert.Equal(RunnerStateEnum.Offline, (await StoredAsync(host, made.RunnerId, ct).ConfigureAwait(false)).State, "state");
+            CoreAssert.True(await hub.ConnectAsync(new FakeRunnerConnection(), Shake(made), made.Secret, "0.2.0", ct).ConfigureAwait(false) != null, "the next link works");
+            CoreAssert.Equal(RunnerStateEnum.Online, (await StoredAsync(host, made.RunnerId, ct).ConfigureAwait(false)).State, "state");
+        }
+
+        private static async Task LogAsync(ServerHost host, CancellationToken ct)
+        {
+            string folder = System.IO.Path.Combine(host.Folder, "runner-log");
+            System.IO.Directory.CreateDirectory(folder);
+            RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
+            Waffle.Server.ServerServices services = host.Server.Services;
+            SyslogLogging.LoggingModule logging = new SyslogLogging.LoggingModule();
+            await using (logging.ConfigureAwait(false))
+            {
+                logging.Settings.EnableConsole = false;
+                logging.Settings.LogFilename = System.IO.Path.Combine(folder, "log.txt");
+                logging.Settings.FileLogging = SyslogLogging.FileLoggingMode.SingleLogFile;
+                RunnerHub hub = new RunnerHub(services.Database, services.RunnerHub.Leases, services.Events, logging, services.RunnerHub.Times);
+                RunnerSession session = (await hub.ConnectAsync(new FakeRunnerConnection(), Shake(made), made.Secret, "0.2.0", ct).ConfigureAwait(false))!;
+                await hub.ReceiveAsync(session, new RunnerErrorMessage { Code = "x\ny", Message = "first\r\nforged line\u2028 Bearer " + made.Secret + " " + made.Secret + new string('z', 5000) + "END" }, ct).ConfigureAwait(false);
+                await hub.DisconnectAsync(session).ConfigureAwait(false);
+            }
+            string[] lines = System.IO.Directory.GetFiles(folder).SelectMany(f => System.IO.File.ReadAllLines(f)).Where(l => l.Length > 0).ToArray();
+            string line = lines.Single(l => l.Contains("reports", StringComparison.Ordinal));
+            CoreAssert.True(line.Contains("x y: first  forged line", StringComparison.Ordinal) && !lines.Any(l => l.StartsWith("forged", StringComparison.Ordinal)), "one line: " + line);
+            CoreAssert.True(!String.Concat(lines).Contains(made.Secret, StringComparison.Ordinal), "no credential");
+            CoreAssert.True(line.Length < 1300 && !line.Contains("END", StringComparison.Ordinal), "length: " + line.Length);
+        }
+
         private static async Task RevokedAsync(ServerHost host, CancellationToken ct)
         {
             RunnerCredential made = await EnrollAsync(host, ct).ConfigureAwait(false);
@@ -584,7 +685,9 @@ namespace Test.Shared.Server
             RunnerCredential quiet = await EnrollAsync(host, ct).ConfigureAwait(false);
             using RawRunner second = await RawRunner.ConnectAsync(host, quiet, ct).ConfigureAwait(false);
             await second.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);
-            Runner stored = (await host.Server.Services.Database.Runners.ReadAsync(Waffle.Server.Core.Database.TenantScope.All, quiet.RunnerId, ct).ConfigureAwait(false))!;
+            // The server stores the link after it answered. This test writes past the hub, so it must not write at the same time.
+            Runner stored = await StoredAsync(host, quiet.RunnerId, ct).ConfigureAwait(false);
+            for (; stored.State != RunnerStateEnum.Online; stored = await StoredAsync(host, quiet.RunnerId, ct).ConfigureAwait(false)) await Task.Delay(10, ct).ConfigureAwait(false);
             stored.State = RunnerStateEnum.Revoked;
             await host.Server.Services.Database.Runners.UpdateAsync(stored, ct).ConfigureAwait(false);
             await second.ReceiveAsync<RunnerCredentialRevoked>(ct).ConfigureAwait(false);

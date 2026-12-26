@@ -27,9 +27,9 @@ namespace Waffle.Subjects.Api.Streaming
             _ModelVersion = ApiJson.GetString(data, "modelVersion") ?? _ModelVersion;
             _ResponseId ??= ApiJson.GetString(data, "responseId");
             JsonElement usage = ApiJson.Get(data, "usageMetadata");
-            if (usage.ValueKind == JsonValueKind.Object) _Usage = JsonNode.Parse(usage.GetRawText());
+            if (usage.ValueKind == JsonValueKind.Object) _Usage = JsonText.Node(usage);
             JsonElement feedback = ApiJson.Get(data, "promptFeedback");
-            if (feedback.ValueKind == JsonValueKind.Object) _PromptFeedback = JsonNode.Parse(feedback.GetRawText());
+            if (feedback.ValueKind == JsonValueKind.Object) _PromptFeedback = JsonText.Node(feedback);
             JsonElement candidates = ApiJson.Get(data, "candidates");
             if (candidates.ValueKind != JsonValueKind.Array) return StreamPartEnum.None;
             StreamPartEnum ret = StreamPartEnum.None;
@@ -42,7 +42,7 @@ namespace Waffle.Subjects.Api.Streaming
                 if (parts.ValueKind != JsonValueKind.Array) continue;
                 foreach (JsonElement part in parts.EnumerateArray())
                 {
-                    _Parts.Add(JsonNode.Parse(part.GetRawText()));
+                    _Parts.Add(JsonText.Node(part));
                     if (ApiJson.Get(part, "functionCall").ValueKind == JsonValueKind.Object) ret = StreamPartEnum.ToolCall;
                     else if (!String.IsNullOrEmpty(ApiJson.GetString(part, "text"))) ret = ApiJson.Get(part, "thought").ValueKind == JsonValueKind.True ? StreamPartEnum.Reasoning : StreamPartEnum.Text;
                 }

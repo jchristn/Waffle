@@ -57,6 +57,9 @@ namespace Waffle.Generators.Code
         public static string Prompt(CodeFunction f, string call, string expected, string actual)
         {
             ArgumentNullException.ThrowIfNull(f);
+            ArgumentNullException.ThrowIfNull(call);
+            ArgumentNullException.ThrowIfNull(expected);
+            ArgumentNullException.ThrowIfNull(actual);
             return "A test of this " + CodeText.LanguageName(f.Language) + " function fails.\n\n" + CodeText.Fence(f.Language, f.Numbered()) +
                 "\n\nTest: `" + call + "` should return " + expected + ", but it returns " + actual + ".\n\n" +
                 "Either exactly one line of the function has a bug, or the function is correct and the test expects the wrong value. Decide which.\n" +

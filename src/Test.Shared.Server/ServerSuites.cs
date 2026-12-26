@@ -19,7 +19,7 @@ namespace Test.Shared.Server
         {
             get
             {
-                List<TestSuiteDescriptor> ret = new List<TestSuiteDescriptor> { SecurityTests.Suite(), SettingsTests.Suite(), PartsTests.Suite(), ServerGuardTests.Suite(), CodeListTests.Suite(), TelemetryTests.Suite(), GrafanaTests.Suite(), DocumentTests.Suite() };
+                List<TestSuiteDescriptor> ret = new List<TestSuiteDescriptor> { SecurityTests.Suite(), SettingsTests.Suite(), PartsTests.Suite(), ServerGuardTests.Suite(), CodeListTests.Suite(), TelemetryTests.Suite(), GrafanaTests.Suite(), DocumentTests.Suite(), SettingsDocumentTests.Suite() };
                 foreach (TestDatabaseEnum kind in new TestDatabaseEnum[] { TestDatabaseEnum.Sqlite, TestDatabaseEnum.Postgresql })
                 {
                     ret.Add(DatabaseTests.Suite(kind));
@@ -28,6 +28,7 @@ namespace Test.Shared.Server
                     ret.Add(ResourceApiTests.Suite(kind));
                     ret.Add(RunApiTests.Suite(kind));
                     ret.Add(ExecutorApiTests.Suite(kind));
+                    ret.Add(PerformanceApiTests.Suite(kind));
                     ret.Add(ResultApiTests.Suite(kind));
                     ret.Add(EventApiTests.Suite(kind));
                     ret.Add(McpToolTests.Suite(kind));
@@ -36,6 +37,9 @@ namespace Test.Shared.Server
                     ret.Add(RunnerApiTests.Suite(kind));
                     ret.Add(RunnerLinkApiTests.Suite(kind));
                     ret.Add(RunnerRunApiTests.Suite(kind));
+                    ret.Add(RunnerTraceApiTests.Suite(kind));
+                    ret.Add(RunnerPackApiTests.Suite(kind));
+                    ret.Add(RunnerOfferApiTests.Suite(kind));
                 }
                 return ret;
             }

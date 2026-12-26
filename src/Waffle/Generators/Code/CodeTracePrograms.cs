@@ -22,6 +22,8 @@ namespace Waffle.Generators.Code
             "loopMod", "digits", "slice", "counts", "calls", "pairs", "rotate", "filter"
         };
 
+        private const int _MaxLoop = 10000;
+
         private static readonly IReadOnlyList<string> _Accumulators = new List<string> { "total", "acc", "score", "tally", "result", "value", "level", "points" };
         private static readonly IReadOnlyList<string> _Counters = new List<string> { "count", "hits", "matches", "found", "pairs", "seen" };
         private static readonly IReadOnlyList<string> _Lists = new List<string> { "items", "queue", "ring", "cards", "slots", "seats" };
@@ -50,6 +52,7 @@ namespace Waffle.Generators.Code
         public static CodeSnippet Random(SeededRandom random, CodeLanguageEnum language)
         {
             ArgumentNullException.ThrowIfNull(random);
+            Guard.Defined(language, nameof(language));
             for (int attempt = 0; attempt < 500; attempt++)
             {
                 CodeSnippet? s = RandomShape(random, language, random.Next(Shapes.Count));
@@ -63,11 +66,13 @@ namespace Waffle.Generators.Code
         /// </summary>
         /// <param name="random">Seeded random.</param>
         /// <param name="language">Language.</param>
-        /// <param name="shape">Index into Shapes.</param>
+        /// <param name="shape">Index into Shapes. Clamped.</param>
         /// <returns>Program or null.</returns>
         public static CodeSnippet? RandomShape(SeededRandom random, CodeLanguageEnum language, int shape)
         {
             ArgumentNullException.ThrowIfNull(random);
+            Guard.Defined(language, nameof(language));
+            shape = Math.Clamp(shape, 0, Shapes.Count - 1);
             switch (shape)
             {
                 case 0:
@@ -138,16 +143,20 @@ namespace Waffle.Generators.Code
         /// </summary>
         /// <param name="lang">Language.</param>
         /// <param name="v">Accumulator name.</param>
-        /// <param name="start">Initial value.</param>
-        /// <param name="a">First i.</param>
-        /// <param name="b">End bound (exclusive).</param>
-        /// <param name="m">Modulus.</param>
-        /// <param name="r">Remainder that takes the first branch.</param>
-        /// <param name="k">Constant of the else branch.</param>
-        /// <param name="mul">Multiplier of i.</param>
+        /// <param name="start">Initial value. Any value is valid.</param>
+        /// <param name="a">First i. Any value is valid.</param>
+        /// <param name="b">End bound (exclusive). From the first i to 10,000 above it.</param>
+        /// <param name="m">Modulus. At least 1.</param>
+        /// <param name="r">Remainder that takes the first branch. Any value is valid.</param>
+        /// <param name="k">Constant of the else branch. Any value is valid.</param>
+        /// <param name="mul">Multiplier of i. Any value is valid.</param>
         /// <returns>Program.</returns>
         public static CodeSnippet LoopMod(CodeLanguageEnum lang, string v, int start, int a, int b, int m, int r, int k, int mul)
         {
+            ArgumentNullException.ThrowIfNull(v);
+            Guard.Defined(lang, nameof(lang));
+            Guard.Range(b, a, a + (long)_MaxLoop, nameof(b));
+            ArgumentOutOfRangeException.ThrowIfLessThan(m, 1);
             string term = mul == 1 ? "i" : "i * " + mul;
             CodeSnippet s = New("loopMod", lang);
             if (lang == CodeLanguageEnum.Python)
@@ -184,12 +193,17 @@ namespace Waffle.Generators.Code
         /// </summary>
         /// <param name="lang">Language.</param>
         /// <param name="acc">Accumulator name.</param>
-        /// <param name="n">Starting number.</param>
-        /// <param name="b">Base.</param>
+        /// <param name="n">Starting number. At least 0.</param>
+        /// <param name="b">Base. At least 2.</param>
         /// <param name="mode">0 sum, 1 max, 2 reverse.</param>
         /// <returns>Program, or null when the reverse would exceed safe integers.</returns>
         public static CodeSnippet? Digits(CodeLanguageEnum lang, string acc, long n, int b, int mode)
         {
+            ArgumentNullException.ThrowIfNull(acc);
+            Guard.Defined(lang, nameof(lang));
+            ArgumentOutOfRangeException.ThrowIfNegative(n);
+            ArgumentOutOfRangeException.ThrowIfLessThan(b, 2);
+            Guard.Range(mode, 0, 2, nameof(mode));
             CodeSnippet s = New("digits", lang);
             bool py = lang == CodeLanguageEnum.Python;
             s.Lines.Add(py ? "n = " + n : "let n = " + n + ";");
@@ -231,6 +245,10 @@ namespace Waffle.Generators.Code
         public static CodeSnippet Slice(CodeLanguageEnum lang, string word, int a, int b, int c, bool vowels)
         {
             ArgumentNullException.ThrowIfNull(word);
+            Guard.Defined(lang, nameof(lang));
+            Guard.Range(b, 0, word.Length, nameof(b));
+            Guard.Range(a, 0, b, nameof(a));
+            Guard.Range(c, 0, word.Length, nameof(c));
             CodeSnippet s = New("slice", lang);
             if (lang == CodeLanguageEnum.Python)
             {
@@ -266,12 +284,14 @@ namespace Waffle.Generators.Code
         /// followed by count * k + the number of distinct letters. The misreading counts the top letter once more.
         /// </summary>
         /// <param name="lang">Language.</param>
-        /// <param name="text">Lowercase letters.</param>
-        /// <param name="k">Multiplier.</param>
+        /// <param name="text">Lowercase letters. Not empty.</param>
+        /// <param name="k">Multiplier. Any value is valid.</param>
         /// <returns>Program.</returns>
         public static CodeSnippet Counts(CodeLanguageEnum lang, string text, int k)
         {
             ArgumentNullException.ThrowIfNull(text);
+            Guard.Defined(lang, nameof(lang));
+            if (text.Length < 1) throw new ArgumentException("Letters are needed.", nameof(text));
             CodeSnippet s = New("counts", lang);
             if (lang == CodeLanguageEnum.Python)
             {
@@ -323,14 +343,19 @@ namespace Waffle.Generators.Code
         /// <param name="lang">Language.</param>
         /// <param name="f">Name of the affine function.</param>
         /// <param name="g">Name of the halving function.</param>
-        /// <param name="a">Multiplier of f.</param>
-        /// <param name="b">Offset of f.</param>
-        /// <param name="c">Offset g adds to odd numbers.</param>
-        /// <param name="n">Argument.</param>
+        /// <param name="a">Multiplier of f. Any value is valid.</param>
+        /// <param name="b">Offset of f. Any value is valid.</param>
+        /// <param name="c">Offset g adds to odd numbers. Any value is valid.</param>
+        /// <param name="n">Argument. Below the largest int.</param>
         /// <param name="form">0: f(g(n)) - g(f(n)); 1: g(g(n)) + f(n); 2: f(g(n) + g(n + 1)).</param>
         /// <returns>Program.</returns>
         public static CodeSnippet Calls(CodeLanguageEnum lang, string f, string g, int a, int b, int c, int n, int form)
         {
+            ArgumentNullException.ThrowIfNull(f);
+            ArgumentNullException.ThrowIfNull(g);
+            Guard.Defined(lang, nameof(lang));
+            Guard.Range(n, Int32.MinValue, Int32.MaxValue - 1, nameof(n));
+            Guard.Range(form, 0, 2, nameof(form));
             CodeSnippet s = New("calls", lang);
             string expr = form == 0 ? f + "(" + g + "(" + n + ")) - " + g + "(" + f + "(" + n + "))"
                 : form == 1 ? g + "(" + g + "(" + n + ")) + " + f + "(" + n + ")"
@@ -371,13 +396,17 @@ namespace Waffle.Generators.Code
         /// </summary>
         /// <param name="lang">Language.</param>
         /// <param name="v">Counter name.</param>
-        /// <param name="n">Bound.</param>
-        /// <param name="m">Modulus.</param>
-        /// <param name="r">Remainder.</param>
+        /// <param name="n">Bound. 0 to 10,000.</param>
+        /// <param name="m">Modulus. At least 1.</param>
+        /// <param name="r">Remainder. Any value is valid.</param>
         /// <param name="sum">True for i + j, false for i * j.</param>
         /// <returns>Program.</returns>
         public static CodeSnippet Pairs(CodeLanguageEnum lang, string v, int n, int m, int r, bool sum)
         {
+            ArgumentNullException.ThrowIfNull(v);
+            Guard.Defined(lang, nameof(lang));
+            Guard.Range(n, 0, _MaxLoop, nameof(n));
+            ArgumentOutOfRangeException.ThrowIfLessThan(m, 1);
             CodeSnippet s = New("pairs", lang);
             string op = sum ? "+" : "*";
             if (lang == CodeLanguageEnum.Python)
@@ -424,13 +453,18 @@ namespace Waffle.Generators.Code
         /// </summary>
         /// <param name="lang">Language.</param>
         /// <param name="v">List name.</param>
-        /// <param name="items">Distinct items.</param>
-        /// <param name="k">Rotations.</param>
-        /// <param name="p">Index read after rotating.</param>
+        /// <param name="items">Distinct items. At least one.</param>
+        /// <param name="k">Rotations. 0 to 10,000.</param>
+        /// <param name="p">Index read after rotating. From 0 to below the number of items.</param>
         /// <returns>Program.</returns>
         public static CodeSnippet Rotate(CodeLanguageEnum lang, string v, List<long> items, int k, int p)
         {
+            ArgumentNullException.ThrowIfNull(v);
             ArgumentNullException.ThrowIfNull(items);
+            Guard.Defined(lang, nameof(lang));
+            if (items.Count < 1) throw new ArgumentException("Items are needed.", nameof(items));
+            Guard.Range(k, 0, _MaxLoop, nameof(k));
+            Guard.Range(p, 0, items.Count - 1, nameof(p));
             CodeSnippet s = New("rotate", lang);
             if (lang == CodeLanguageEnum.Python)
             {
@@ -463,13 +497,15 @@ namespace Waffle.Generators.Code
         /// </summary>
         /// <param name="lang">Language.</param>
         /// <param name="nums">Positive numbers.</param>
-        /// <param name="d">Divisor.</param>
-        /// <param name="t">Threshold.</param>
+        /// <param name="d">Divisor. At least 1.</param>
+        /// <param name="t">Threshold. Any value is valid.</param>
         /// <param name="useOr">True for or, false for and.</param>
         /// <returns>Program.</returns>
         public static CodeSnippet Filter(CodeLanguageEnum lang, List<long> nums, int d, int t, bool useOr)
         {
             ArgumentNullException.ThrowIfNull(nums);
+            Guard.Defined(lang, nameof(lang));
+            ArgumentOutOfRangeException.ThrowIfLessThan(d, 1);
             CodeSnippet s = New("filter", lang);
             if (lang == CodeLanguageEnum.Python)
             {

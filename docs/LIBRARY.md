@@ -1,7 +1,9 @@
 # Library
 
-The `Waffle.Eval` package is the library behind the `waffle` CLI and terminal UI. It has the same capabilities: plan,
-run, compare, replay, validate suites and calibrate a judge. It targets net8.0 and net10.0, is AOT compatible and
+The `Waffle.Eval` package is the library behind the `waffle` tool and the server. It can plan, run, resume, compare and
+replay evaluations, validate suites, calibrate a judge, measure [performance](PERFORMANCE.md#library) and run
+[task packs](PACKS.md#in-code). To add it to an application that has its own HTTP client, limits or storage, start with
+[EMBEDDING.md](EMBEDDING.md). It targets net8.0 and net10.0, is AOT compatible and
 trimmable, and writes nothing to the console.
 
 ```bash
@@ -151,14 +153,16 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `Telemetry`, `TelemetrySink` | null | What to record and where the records go (`ITelemetrySink`). Without a sink nothing is recorded. See [Telemetry](TELEMETRY.md#use-from-net). |
 | `Performance` | null | `PerformanceRequest` for the `performance` step of the profile. Its subject, prices, labels and limiter default to those of the run. |
 | `Packs` | null | `PackStepRequest` for the `packs` step: packs, tasks, agent, workspaces, `Limits` in place of those of the profile, and `AllowCommands`, which is false by default. |
+| `LimitsCoverSteps` | false | Whether `MaxTokensTotal`, `MaxCostUsd` and `MaxRequests` hold for the whole run: the steps then get what the cases left over, and a step with nothing left does not run. Otherwise each step has limits of its own. |
 | `SkippedSteps` | empty | Reasons, by step, when your application leaves out a step that the profile turns on. The report gives the reason in a warning. |
 | `RunId`, `Labels` | drawn, empty | An id of your own, and names and values for the report. |
 | `Scoring` | defaults | Scoring thresholds such as `BootstrapResamples` and `CapacityThreshold`. See [SCORING.md](SCORING.md). |
 
 The `performance` and `packs` steps run after the cases are scored, and only when the profile turns them on. Their results are in
 `report.Performance` and `report.Packs` and never change a score. If a step fails or is canceled, the report keeps the results
-of the cases and has a warning. A journal does not hold the steps: `ResumeAsync` runs them from their start, after the
-remaining trials.
+of the cases and has a warning. A journal keeps the result of a complete `performance` step, so `ResumeAsync` does not
+measure again, unless it repeats trials that ended with an error. A measurement that was stopped starts over, and what it had
+used still counts toward the limits. The `packs` step always runs from its start, after the remaining trials.
 
 ## Planning
 

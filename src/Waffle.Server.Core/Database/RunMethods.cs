@@ -94,6 +94,7 @@ namespace Waffle.Server.Core.Database
 
         public Task<List<Run>> ReadContentExpiredAsync(DateTime utc, CancellationToken token = default)
         {
+            utc = Require.Utc(utc);
             SqlConditions conditions = new SqlConditions();
             conditions.Equal("pinned", false);
             conditions.Raw("content_expired_utc IS NULL");
@@ -106,6 +107,7 @@ namespace Waffle.Server.Core.Database
 
         public Task<long> DeleteTelemetryAsync(DateTime utc, CancellationToken token = default)
         {
+            utc = Require.Utc(utc);
             return Database.WriteAsync(async sql =>
             {
                 long ret = 0;
@@ -125,6 +127,7 @@ namespace Waffle.Server.Core.Database
         /// <inheritdoc />
         public Task<bool> ExpireContentAsync(string id, DateTime utc, CancellationToken token = default)
         {
+            utc = Require.Utc(utc);
             Require.NotBlank(id, nameof(id));
             SqlConditions conditions = new SqlConditions();
             string time = conditions.Add(utc);

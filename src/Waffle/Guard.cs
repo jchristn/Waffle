@@ -3,6 +3,7 @@ namespace Waffle
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.Linq;
     using System.Runtime.CompilerServices;
     using Waffle.Exceptions;
 
@@ -32,6 +33,18 @@ namespace Waffle
             return value;
         }
 
+        internal static double Range(double value, double min, double max, [CallerMemberName] string name = "")
+        {
+            // Written so that NaN fails.
+            if (!(value >= min && value <= max)) throw OutOfRange(name, value, min, max);
+            return value;
+        }
+
+        internal static TimeSpan AtLeastZero(TimeSpan value)
+        {
+            return value < TimeSpan.Zero ? TimeSpan.Zero : value;
+        }
+
         internal static int? Range(int? value, int min, int max, [CallerMemberName] string name = "")
         {
             if (value != null && (value.Value < min || value.Value > max)) throw OutOfRange(name, value.Value, min, max);
@@ -49,6 +62,21 @@ namespace Waffle
             if (value == null) throw new ArgumentNullException(name);
             foreach (T item in value) if (item == null) throw new ArgumentException(name + " must not contain null.", name);
             return value;
+        }
+
+        // Returns a copy of a lazy sequence, so that it is read once.
+        internal static IReadOnlyCollection<T> NoNulls<T>(IEnumerable<T>? value, string name) where T : class
+        {
+            if (value == null) throw new ArgumentNullException(name);
+            IReadOnlyCollection<T> ret = value as IReadOnlyCollection<T> ?? value.ToList();
+            foreach (T item in ret) if (item == null) throw new ArgumentException(name + " must not contain null.", name);
+            return ret;
+        }
+
+        internal static void NoNullValues<T>(IEnumerable<KeyValuePair<string, T>>? value, string name) where T : class
+        {
+            if (value == null) throw new ArgumentNullException(name);
+            foreach (KeyValuePair<string, T> item in value) if (item.Value == null) throw new ArgumentException(name + " must not contain null (key '" + item.Key + "').", name);
         }
 
         internal static int AtLeastZero(int value)
@@ -85,6 +113,22 @@ namespace Waffle
         internal static decimal? AtLeastZero(decimal? value)
         {
             return value == null ? null : Math.Max(value.Value, 0m);
+        }
+
+        // Sums of counts from outside stop at the largest value and never become negative.
+        internal static long Add(long a, long b)
+        {
+            return a > 0 && b > Int64.MaxValue - a ? Int64.MaxValue : a < 0 && b < Int64.MinValue - a ? Int64.MinValue : a + b;
+        }
+
+        internal static long? Add(long? a, long? b)
+        {
+            return a == null || b == null ? null : Add(a.Value, b.Value);
+        }
+
+        internal static decimal Add(decimal a, decimal b)
+        {
+            return a > 0 && b > Decimal.MaxValue - a ? Decimal.MaxValue : a < 0 && b < Decimal.MinValue - a ? Decimal.MinValue : a + b;
         }
 
         internal static double Fraction(double value)

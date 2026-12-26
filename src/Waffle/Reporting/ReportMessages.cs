@@ -181,6 +181,11 @@ namespace Waffle.Reporting
             return new ReportMessage(ReportMessageCodes.StepFailed, "The " + step + " step failed: " + error).With("step", step).With("error", error);
         }
 
+        internal static ReportMessage StepIncomplete(string step, string error)
+        {
+            return new ReportMessage(ReportMessageCodes.StepIncomplete, "The " + step + " step is incomplete: " + error).With("step", step).With("error", error);
+        }
+
         internal static ReportMessage TelemetryIncomplete(long records, long contents)
         {
             return new ReportMessage(ReportMessageCodes.TelemetryIncomplete, "Telemetry is incomplete: " + records.ToString(CultureInfo.InvariantCulture) + " record(s) lost, " + contents.ToString(CultureInfo.InvariantCulture) + " record(s) without their content. Scores are not affected.")

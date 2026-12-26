@@ -12,12 +12,13 @@ namespace Waffle.Scoring
         /// </summary>
         /// <param name="successes">Successes, 0 to trials.</param>
         /// <param name="trials">Trials; 0 gives a null interval.</param>
-        /// <param name="z">Normal quantile. Default 1.959964 (95%).</param>
+        /// <param name="z">Normal quantile. Default 1.959964 (95%), 0 to 100.</param>
         /// <returns>Interval.</returns>
         /// <exception cref="ArgumentOutOfRangeException">Successes outside 0..trials.</exception>
         public static ScoreInterval Compute(int successes, int trials, double z = 1.959964)
         {
             if (trials < 0 || successes < 0 || successes > trials) throw new ArgumentOutOfRangeException(nameof(successes), "Successes " + successes + " must be within 0.." + trials + ".");
+            Guard.Range(z, 0, 100, nameof(z));
             if (trials == 0) return new ScoreInterval();
             return FromProportion(successes / (double)trials, trials, z);
         }
@@ -27,13 +28,14 @@ namespace Waffle.Scoring
         /// </summary>
         /// <param name="proportion">Observed proportion, clamped to 0..1.</param>
         /// <param name="trials">Number of items; 0 gives a null interval.</param>
-        /// <param name="z">Normal quantile. Default 1.959964 (95%).</param>
+        /// <param name="z">Normal quantile. Default 1.959964 (95%), 0 to 100.</param>
         /// <returns>Interval.</returns>
         public static ScoreInterval FromProportion(double proportion, int trials, double z = 1.959964)
         {
+            Guard.Range(z, 0, 100, nameof(z));
             if (trials <= 0) return new ScoreInterval();
             double n = trials;
-            double p = Math.Max(0, Math.Min(1, proportion));
+            double p = Guard.Fraction(proportion);
             double z2 = z * z;
             double denom = 1 + z2 / n;
             double center = (p + z2 / (2 * n)) / denom;

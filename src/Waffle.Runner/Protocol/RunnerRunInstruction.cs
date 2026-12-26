@@ -38,13 +38,13 @@ namespace Waffle.Runner.Protocol
 
         /// <summary>
         /// Highest sequence number the server stored without a gap. Acts as an acknowledgement.
-        /// Limits: 0 or more; a negative value becomes 0.
+        /// Maximum RunnerProtocol.MaxSequence. A negative value becomes 0.
         /// Default 0.
         /// </summary>
         public long LastSequence
         {
             get { return _LastSequence; }
-            set { _LastSequence = RunnerGuard.Count(value); }
+            set { _LastSequence = RunnerGuard.Range(RunnerGuard.Count(value), 0, RunnerProtocol.MaxSequence); }
         }
 
         /// <summary>

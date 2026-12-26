@@ -130,7 +130,7 @@ namespace Waffle.Judging
         /// <returns>The verdict, or null when failed votes leave it open.</returns>
         public static bool? Decide(IReadOnlyList<JudgeVote> votes, string policy)
         {
-            ArgumentNullException.ThrowIfNull(votes);
+            Guard.NoNulls(votes, nameof(votes));
             ArgumentNullException.ThrowIfNull(policy);
             int passed = votes.Count(v => v.Passed == true);
             int failed = votes.Count(v => v.Passed == false);
@@ -150,7 +150,7 @@ namespace Waffle.Judging
         /// <returns>0.5 to 1, or null when no vote gave a verdict.</returns>
         public static double? Agreement(IReadOnlyList<JudgeVote> votes)
         {
-            ArgumentNullException.ThrowIfNull(votes);
+            Guard.NoNulls(votes, nameof(votes));
             int passed = votes.Count(v => v.Passed == true);
             int failed = votes.Count(v => v.Passed == false);
             return passed + failed == 0 ? null : Math.Max(passed, failed) / (double)(passed + failed);

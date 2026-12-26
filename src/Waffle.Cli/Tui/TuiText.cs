@@ -138,7 +138,7 @@ namespace Waffle.Cli.Tui
         /// <summary>
         /// Format a UTC time for lists.
         /// </summary>
-        /// <param name="utc">Time.</param>
+        /// <param name="utc">Time. Any value is valid.</param>
         /// <returns>yyyy-MM-dd HH:mm.</returns>
         public static string Date(DateTime utc)
         {

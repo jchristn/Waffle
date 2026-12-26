@@ -535,7 +535,7 @@ Batches carry a run id, executor epoch and sequence number. Repeating a batch ha
 | Model requests, overall and per endpoint host | 16 and 4 |
 | Maximum telemetry level | `full` |
 | Full content retention | 30 days |
-| Telemetry rows retention | 180 days |
+| Telemetry rows retention | 90 days |
 | Scores and reports retention | kept until deleted |
 | Request history retention | 30 days |
 | Content storage limit | 20 GB, with a warning at 80% |
@@ -927,7 +927,8 @@ Exit: `Test.Consumer` supplies its own handler and limiter; a stopped run resume
 - [x] Performance section in the evaluation report.
 - [x] `waffle run` and `waffle resume` run the performance and packs steps of a profile.
 - [x] Source guards for null and range checks cover the server and the command line tool, including public method parameters.
-- [ ] The same sweep over public method parameters in `Waffle` and `Waffle.Runner`.
+- [x] The same sweep over public method parameters in `Waffle` and `Waffle.Runner`, and hostile input tests for everything read from outside.
+- [x] Telemetry fields for a refused request and for a performance sample without exclusive use.
 - [ ] Check context discovery against real vLLM, Ollama and llama.cpp servers.
 
 Exit: measured delays match the stub within tolerance, and streaming and non-streaming responses are equal after assembly.
@@ -937,7 +938,8 @@ Exit: measured delays match the stub within tolerance, and streaming and non-str
 - [x] Catalog, records, sinks, spool, redaction and trace file.
 - [x] Records in every subject, tool loop, harness, grader, judge and scoring step.
 - [x] OpenTelemetry spans and metrics; `waffle trace`.
-- [ ] Set retention defaults. Measured with short stub replies: 0.45 KB per trial at `summary`, 2.5 at `standard`, 2.6 at `full`; the time cost was below the noise on a busy machine, so repeat it on a quiet one.
+- [x] Retention defaults: content 30 days, telemetry rows 90 days. Measured in the database with short stub replies: 3 to 8 KB per trial at `summary`, 13 to 22 KB at `standard` and `full`. One thorough run a day (8,196 trials) keeps about 10 to 14 GB for 90 days.
+- [ ] Repeat the measurement of the time overhead of telemetry on a quiet machine.
 
 Exit: one run emits every applicable catalog field, canary keys appear nowhere and scores match a run with telemetry off.
 
@@ -963,7 +965,8 @@ At this point Armada can replace its battery grading.
 - [x] Host, settings, SQLite and PostgreSQL drivers, identity, audit and request history.
 - [x] Catalog, subjects, secrets, runs, built-in executor, ingest, reports, comparison, import, export and retention.
 - [x] Task packs of server runs. They run on runners only, because the server never runs pack commands.
-- [ ] Performance measurements on the server and on runners.
+- [x] Performance measurements on the server and on runners, in REST, MCP and the dashboard. Tested with stub models only.
+- [ ] Live progress of measurements on a runner, and codes for the reasons of skipped measurements, which are English only.
 - [x] REST, OpenAPI and WebSocket events.
 - [x] Live telemetry of runs. A resumed run keeps its earlier records and places new ones later on the timeline.
 - [x] Stable codes for run events, plans, warnings and findings, with a list of every code in the contract; the dashboard shows them in every language.
@@ -977,9 +980,10 @@ Exit: Newman completes the "Start here" flow, and an MCP client plans, starts an
 
 - [x] Protocol, enrollment, policy, spool, leases and reconnect, tested with a fake server.
 - [x] The same against the real server: enrollment, link, leases, reconnect, delivery without duplicates, packs and profiles. The events of a runner have the same codes as those of the server.
-- [ ] Show the trace of a runner's run while it runs. Today the trace appears when the run ends; events and progress are live.
-- [ ] Limit the attempts to redeem an enrollment token.
-- [ ] End-to-end tests of a pack run with a disconnect, and of a harness with a pack.
+- [x] Show the trace of a runner's run while it runs.
+- [x] Limit the attempts to redeem an enrollment token.
+- [x] End-to-end tests of a pack run with a broken link, a server restart and a runner restart, and of a harness with a pack.
+- [ ] Decide whether trials of pack tasks stay in the list of trials after the run. They are there while it runs; afterwards only the task results are.
 - [x] API, harness and command execution.
 - [x] Pack execution, run profiles, and resuming a run after the runner restarts.
 - [x] Telemetry from runs and packs on a runner. Every record that starts also ends, checked in the runner's tests.
@@ -1006,7 +1010,10 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Trial Armada branch against the packed package. Local branch `trial/waffle-0.2.0`, never pushed. The relevant Armada suites pass before (397) and after (440), and no Waffle code had to be copied or changed.
 - [x] Library changes the trial asked for: check the token budget before sending; limiter leases for a whole run; a "workspace unavailable" outcome; verdict readers and output schemas registered by the host for packs; a small core `IWorkspace` with optional parts; explicit meaning of cached and reasoning tokens; grading text and building prompts without a workspace; request context for subjects; public context discovery.
 - [ ] Decide after 0.2.0: a checker that sees every trial of a case, and dimensions defined by the host. Both change scoring.
-- [ ] Documentation, simulated user session and agreed fixes.
+- [x] Documentation of everything merged so far, compared with the code by tests.
+- [ ] Sentences for performance on the server, live traces of runners, the enrollment limit and the PostgreSQL switch in CI.
+- [ ] Simulated user session and agreed fixes.
+- [ ] Show which stored keys still use the old master key after a rotation.
 - [ ] With Joel's approval: NuGet packages, container images, tag and release.
 
 Exit: all four end results at the top of this plan have their proof.

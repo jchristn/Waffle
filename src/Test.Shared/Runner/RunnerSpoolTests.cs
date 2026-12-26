@@ -2,6 +2,7 @@ namespace Test.Shared.Runner
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.Globalization;
     using System.IO;
     using System.Linq;
@@ -35,8 +36,11 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "Numbering", "Messages are numbered from 1 and read back unchanged after a reopen", NumberingAsync),
                 new TestCaseDescriptor(_Suite, "TornTail", "A last line cut at any byte is removed and numbering continues", TornTailAsync),
                 new TestCaseDescriptor(_Suite, "Damage", "A damaged line in the middle becomes an empty batch marked lost", DamageAsync),
+                new TestCaseDescriptor(_Suite, "DamagedName", "A file with an impossible number in its name is left alone and costs no time", DamagedNameAsync),
                 new TestCaseDescriptor(_Suite, "Acknowledge", "Acknowledged messages are forgotten, files are deleted and numbering survives", AcknowledgeAsync),
                 new TestCaseDescriptor(_Suite, "AcknowledgementFile", "A missing or damaged acknowledgement file only causes messages to be sent again", AcknowledgementFileAsync),
+                new TestCaseDescriptor(_Suite, "AcknowledgementLost", "An acknowledgement that cannot be noted loses nothing and damages nothing", AcknowledgementLostAsync),
+                new TestCaseDescriptor(_Suite, "LostParts", "A large record that cannot be written counts as one", LostPartsAsync),
                 new TestCaseDescriptor(_Suite, "Synchronize", "Numbering continues after messages that only the server still has", SynchronizeAsync),
                 new TestCaseDescriptor(_Suite, "End", "Nothing follows the end of a run, also after a reopen", EndAsync),
                 new TestCaseDescriptor(_Suite, "WriteFailure", "A failed write throws, leaves the spool intact and later writes continue", WriteFailureAsync),
@@ -246,6 +250,30 @@ namespace Test.Shared.Runner
             });
         }
 
+        private static Task DamagedNameAsync(CancellationToken ct)
+        {
+            return InFolderAsync(folder =>
+            {
+                using (RunnerSpool spool = Open(folder, null, 500)) for (int i = 1; i <= 10; i++) spool.Append(State(i));
+                string last = Files(folder).OrderBy(f => f, StringComparer.Ordinal).Last();
+                byte[] content = File.ReadAllBytes(last);
+                string far = Path.Combine(folder, "spool-" + RunnerProtocol.MaxSequence.ToString(CultureInfo.InvariantCulture) + ".log");
+                File.Move(last, far);
+                long before;
+                Stopwatch watch = Stopwatch.StartNew();
+                using (RunnerSpool spool = Open(folder, null, 500))
+                {
+                    before = spool.LastSequence;
+                    CoreAssert.True(before > 0 && before < 10 && spool.DamagedMessages == 1, "last " + before + ", damaged " + spool.DamagedMessages);
+                    CoreAssert.Equal(before + 1, spool.Append(State(11)), "numbering continues");
+                }
+                CoreAssert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "time " + watch.Elapsed);
+                CoreAssert.True(File.ReadAllBytes(far).SequenceEqual(content), "the file is unchanged");
+                using (RunnerSpool spool = Open(folder, null, 500)) CoreAssert.Equal(before + 1, spool.LastSequence, "after a reopen");
+                return Task.CompletedTask;
+            });
+        }
+
         private static Task AcknowledgeAsync(CancellationToken ct)
         {
             return InFolderAsync(folder =>
@@ -269,6 +297,65 @@ namespace Test.Shared.Runner
                 {
                     CoreAssert.Equal("5 5", spool.LastSequence + " " + spool.AcknowledgedSequence, "after a reopen");
                     CoreAssert.Equal(6L, spool.Append(State(6)), "next");
+                }
+                return Task.CompletedTask;
+            });
+        }
+
+        private static Task AcknowledgementLostAsync(CancellationToken ct)
+        {
+            return InFolderAsync(folder =>
+            {
+                // A folder in the place of the file makes every write of it fail, on every system.
+                string note = Path.Combine(folder, "acknowledged");
+                using (RunnerSpool spool = Open(folder, null, 1))
+                {
+                    for (int i = 1; i <= 4; i++) spool.Append(State(i));
+                    Directory.CreateDirectory(note);
+                    File.WriteAllText(Path.Combine(note, "x"), "");
+                    CoreAssert.True(spool.Acknowledge(3), "the server has them, whatever the disk does");
+                    CoreAssert.Equal("3 4", spool.AcknowledgedSequence + " " + spool.LastSequence, "in memory");
+                    CoreAssert.Equal(4, Files(folder).Count, "without the note, the files stay");
+                }
+                Directory.Delete(note, true);
+                using (RunnerSpool spool = Open(folder, null, 1))
+                {
+                    CoreAssert.Equal(0L, spool.DamagedMessages, "nothing is taken for damaged");
+                    CoreAssert.Equal("1@1,2@2,3@3,4@4", Attempts(spool), "they are only sent again");
+                    CoreAssert.True(spool.Acknowledge(4), "the next one is noted");
+                    CoreAssert.Equal(1, Files(folder).Count, "and the files go");
+                }
+                return Task.CompletedTask;
+            });
+        }
+
+        private static Task LostPartsAsync(CancellationToken ct)
+        {
+            // Windows has no permission bits, and the superuser ignores them.
+            if (OperatingSystem.IsWindows() || Environment.UserName == "root") return Task.CompletedTask;
+            return InFolderAsync(folder =>
+            {
+                if (OperatingSystem.IsWindows()) return Task.CompletedTask;
+                RunnerSpoolBudget budget = new RunnerSpoolBudget(100000000);
+                using (RunnerSpool spool = Open(folder, budget, 1))
+                using (RunnerRecordWriter writer = new RunnerRecordWriter(spool, budget, new RunnerSecrets(), new MemoryRunnerLog(), 1, true, TimeSpan.FromHours(1), () => { }))
+                {
+                    byte[] noise = new byte[3000000];
+                    for (int i = 0; i < noise.Length; i += 32) System.Security.Cryptography.SHA256.HashData(BitConverter.GetBytes(i)).AsSpan(0, Math.Min(32, noise.Length - i)).CopyTo(noise.AsSpan(i));
+                    spool.Append(State(1));
+                    writer.Write("trial", "{\"n\":1}", null);
+                    writer.Write("trial", "{\"text\":\"" + Convert.ToBase64String(noise) + "\"}", null);
+                    writer.Write("trial", "{\"n\":3}", null);
+                    File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+                    try
+                    {
+                        writer.Flush();
+                    }
+                    finally
+                    {
+                        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                    }
+                    CoreAssert.Equal("3 3", writer.Records + " " + writer.DroppedRecords, "records and dropped ones");
                 }
                 return Task.CompletedTask;
             });

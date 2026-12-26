@@ -19,6 +19,7 @@ namespace Waffle.Generators.Code
         /// <returns>Python or JavaScript.</returns>
         public static string LanguageName(CodeLanguageEnum language)
         {
+            Guard.Defined(language, nameof(language));
             return language == CodeLanguageEnum.Python ? "Python" : "JavaScript";
         }
 
@@ -29,6 +30,7 @@ namespace Waffle.Generators.Code
         /// <returns>python or javascript.</returns>
         public static string FenceTag(CodeLanguageEnum language)
         {
+            Guard.Defined(language, nameof(language));
             return language == CodeLanguageEnum.Python ? "python" : "javascript";
         }
 
@@ -40,6 +42,8 @@ namespace Waffle.Generators.Code
         /// <returns>Fenced block.</returns>
         public static string Fence(CodeLanguageEnum language, string code)
         {
+            ArgumentNullException.ThrowIfNull(code);
+            Guard.Defined(language, nameof(language));
             return "```" + FenceTag(language) + "\n" + code + "```";
         }
 
@@ -64,6 +68,7 @@ namespace Waffle.Generators.Code
         public static string Identifier(CodeLanguageEnum language, string snake)
         {
             ArgumentNullException.ThrowIfNull(snake);
+            Guard.Defined(language, nameof(language));
             if (language == CodeLanguageEnum.Python) return snake;
             string[] parts = snake.Split('_', StringSplitOptions.RemoveEmptyEntries);
             StringBuilder sb = new StringBuilder(parts[0]);
@@ -75,10 +80,12 @@ namespace Waffle.Generators.Code
         /// Indentation for a nesting depth: four spaces per level in Python, two in JavaScript.
         /// </summary>
         /// <param name="language">Language.</param>
-        /// <param name="depth">Depth.</param>
+        /// <param name="depth">Depth. Clamped to 0 to 1000.</param>
         /// <returns>Spaces.</returns>
         public static string Indent(CodeLanguageEnum language, int depth)
         {
+            Guard.Defined(language, nameof(language));
+            depth = Math.Clamp(depth, 0, 1000);
             return new string(' ', depth * (language == CodeLanguageEnum.Python ? 4 : 2));
         }
 
@@ -89,13 +96,14 @@ namespace Waffle.Generators.Code
         /// <returns>Literal.</returns>
         public static string List(IEnumerable<long> values)
         {
+            ArgumentNullException.ThrowIfNull(values);
             return "[" + String.Join(", ", values.Select(v => v.ToString(CultureInfo.InvariantCulture))) + "]";
         }
 
         /// <summary>
         /// Invariant integer text.
         /// </summary>
-        /// <param name="value">Value.</param>
+        /// <param name="value">Value. Any value is valid.</param>
         /// <returns>Text.</returns>
         public static string I(long value)
         {
@@ -105,11 +113,13 @@ namespace Waffle.Generators.Code
         /// <summary>
         /// Floor division as Python's // and JavaScript's Math.floor(a / b) compute it.
         /// </summary>
-        /// <param name="a">Dividend.</param>
+        /// <param name="a">Dividend. Not the lowest value when the divisor is -1.</param>
         /// <param name="b">Divisor, not zero.</param>
         /// <returns>Quotient rounded toward negative infinity.</returns>
         public static long FloorDiv(long a, long b)
         {
+            ArgumentOutOfRangeException.ThrowIfZero(b);
+            if (b == -1) return a == Int64.MinValue ? throw new ArgumentOutOfRangeException(nameof(a), a, "The quotient does not fit.") : -a;
             long q = a / b;
             if ((a % b != 0) && ((a < 0) != (b < 0))) q--;
             return q;

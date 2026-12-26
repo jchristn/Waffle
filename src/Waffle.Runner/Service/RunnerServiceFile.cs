@@ -38,6 +38,7 @@ namespace Waffle.Runner.Service
         public static string PathFor(RunnerServiceKindEnum kind, RunnerServiceOptions options)
         {
             ArgumentNullException.ThrowIfNull(options);
+            RunnerGuard.Defined(kind, nameof(kind));
             options.Validate(kind);
             switch (kind)
             {
@@ -57,6 +58,7 @@ namespace Waffle.Runner.Service
         public static string Render(RunnerServiceKindEnum kind, RunnerServiceOptions options)
         {
             ArgumentNullException.ThrowIfNull(options);
+            RunnerGuard.Defined(kind, nameof(kind));
             options.Validate(kind);
             switch (kind)
             {

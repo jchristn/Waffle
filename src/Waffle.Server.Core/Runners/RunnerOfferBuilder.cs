@@ -3,6 +3,7 @@ namespace Waffle.Server.Core.Runners
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Configuration;
@@ -54,7 +55,7 @@ namespace Waffle.Server.Core.Runners
                 LeaseEpoch = Require.Range(epoch, 1, Int32.MaxValue, nameof(epoch)),
                 Subject = await SubjectAsync(subject, subjects, token).ConfigureAwait(false),
                 Settings = Settings(execution, subject),
-                Profile = execution.Request?.Profile,
+                Profile = PerformanceStep.IsOn(execution.Profile) ? JsonDocument.Parse(RunProfileJson.Serialize(PerformanceStep.ForRunner(execution.Profile, execution.Settings)!, false)).RootElement.Clone() : execution.Request?.Profile,
                 Packs = packs.ToList(),
                 TelemetryLevel = Enum.TryParse(run.TelemetryLevel, true, out RunnerTelemetryLevelEnum level) ? level : RunnerTelemetryLevelEnum.Standard,
                 CaptureContent = run.CaptureContent

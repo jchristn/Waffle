@@ -42,6 +42,7 @@ namespace Waffle.Journaling
         /// <exception cref="Waffle.Exceptions.WaffleConfigurationException">The entries are not the journal of one run.</exception>
         public RunJournalSummary(IReadOnlyList<RunJournalEntry> entries)
         {
+            Guard.NoNulls(entries, nameof(entries));
             JournalHistory history = new JournalHistory(entries);
             Plan = history.Plan;
             FinishedTrials = history.Finished.Count;

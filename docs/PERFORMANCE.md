@@ -205,6 +205,17 @@ from.
 waffle perf --model m --run-profile nightly.json
 ```
 
+The options that most often need a value of their own:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--repetitions <n>` | 5 | Measured requests for each workload, sent by each simultaneous client. |
+| `--warmup <n>` | 1 | Requests sent before measuring starts, not counted. |
+| `--input-tokens <n,n,...>` | 4000,32000 | Prompt sizes. |
+| `--output-tokens <n>` | 256 | Output to ask for. |
+| `--concurrency-levels <n,n,...>` | 1,2,4 | Numbers of simultaneous clients in the `concurrency` probe. |
+| `--step-timeout <seconds>` | none | Longest time for the whole measurement. A result cut short is incomplete. |
+
 `waffle run` with this profile measures too, after its cases. See [Which steps run](RUN_PROFILES.md#which-steps-run).
 
 A `concurrency` in the profile's `defaults` does not apply here, because it would change what a single request measures.
@@ -241,5 +252,30 @@ string json = PerformanceJson.Serialize(result);
   URL are never written.
 - `TelemetrySink` receives a record of every sample, request and attempt. The command writes them with `--trace <file>`. See
   [Telemetry](TELEMETRY.md).
-- `EvaluationRequest.Performance` runs the same measurements after the cases of an evaluation.
+- `EvaluationRequest.Performance` runs the same measurements after the cases of an evaluation. `Progress` receives their
+  progress there.
+- `MaxConcurrency` is the most simultaneous requests your application allows. Workloads that need more are skipped, and the
+  result says so.
+- `PerformanceContent.Remove` takes error texts and bodies out of a result, and `RemoveBodies` only the bodies.
 - `PerformanceMath` and `TimeoutAdvisor` can be used alone.
+
+## On a server or a runner
+
+A run of the server measures too, when its profile turns the `performance` step on or the request names it:
+`"steps": ["behavior", "performance"]`. With `["performance"]` alone, the run has no cases and no scores. `POST
+/api/v1/runs/plan` shows what the step would send, with its cost. A harness is not measured, and the plan says so.
+
+- The limits of the run hold for the cases and the measurements together. The usage of the measurements is listed apart.
+- The server's own limits on requests at the same time also hold. A concurrency level above them is skipped with a reason
+  and not measured at a lower level.
+- A pause or cancel on the server stops the measurement at once, and a runner finishes the requests it has begun. After a
+  stop on the server, a restart of the server or a crash of the runner, the measurement starts over, so its numbers come
+  from one stretch of time. No case is sent again. What was used before counts against the limits.
+- When a limit is reached or requests keep failing, the run is `incomplete`. Its scores are final, what was measured can be
+  read, and the run can be continued.
+- A runner must have the capability `performance`. One without it gets no such run, and the server answers `noExecutor`
+  with the reason `performanceUnsupported`.
+
+Results are at `/api/v1/runs/{id}/performance` (statistics), `/performance/samples` and `/performance/overview` (completeness,
+usage, timeouts, context and cache), in the MCP tool `waffle_get_performance`, on the Performance tab of a run,
+and in its report. They stay until the run is deleted.

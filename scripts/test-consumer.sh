@@ -19,11 +19,15 @@ cat > "$work/nuget.config" <<CONFIG
 </configuration>
 CONFIG
 mkdir "$work/samples"
-awk -v out="$work/samples" -v doc=Library -f scripts/common/doc-samples.awk docs/LIBRARY.md
-awk -v out="$work/samples" -v doc=Packs -f scripts/common/doc-samples.awk docs/PACKS.md
-awk -v out="$work/samples" -v doc=Performance -f scripts/common/doc-samples.awk docs/PERFORMANCE.md
+fences=0
+for document in README.md docs/*.md; do
+  found="$(grep -c '^```csharp' "$document" || true)"
+  if [ "$found" = 0 ]; then continue; fi
+  fences=$((fences + found))
+  # The name becomes part of class names: RUN_PROFILES.md gives RUN_PROFILESSample1.
+  awk -v out="$work/samples" -v doc="$(basename "$document" .md)" -f scripts/common/doc-samples.awk "$document"
+done
 # Fewer files than fences means that the extraction missed some.
-fences="$(cat docs/LIBRARY.md docs/PACKS.md docs/PERFORMANCE.md | grep -c '^```csharp')"
 files="$(find "$work/samples" -name '*.cs' | wc -l | tr -d ' ')"
 if [ "$files" != "$fences" ]; then echo "Extracted $files of $fences code samples." >&2; exit 1; fi
 dotnet build src/Test.Consumer -nologo -v quiet -p:WaffleEvalVersion="$version" -p:DocSamples="$work/samples" -p:RestoreConfigFile="$work/nuget.config" -p:RestorePackagesPath="$work/packages"

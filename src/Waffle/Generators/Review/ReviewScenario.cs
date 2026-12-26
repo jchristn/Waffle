@@ -44,7 +44,7 @@ namespace Waffle.Generators.Review
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(id);
             ArgumentException.ThrowIfNullOrWhiteSpace(request);
-            ArgumentNullException.ThrowIfNull(names);
+            Guard.NoNulls(names, nameof(names));
             if (names.Length < 1) throw new ArgumentException("A scenario needs function names.", nameof(names));
             Id = id;
             Request = request;

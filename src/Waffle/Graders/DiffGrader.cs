@@ -38,6 +38,8 @@ namespace Waffle.Graders
         /// <returns>Changed paths.</returns>
         public static List<string> ChangedPaths(Dictionary<string, string> before, Dictionary<string, string> after)
         {
+            Guard.NoNullValues(before, nameof(before));
+            Guard.NoNullValues(after, nameof(after));
             HashSet<string> changed = new HashSet<string>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, string> kvp in before)
             {
@@ -56,6 +58,8 @@ namespace Waffle.Graders
         /// <returns>True on a match.</returns>
         public static bool PathMatches(string path, string pattern)
         {
+            ArgumentNullException.ThrowIfNull(path);
+            ArgumentNullException.ThrowIfNull(pattern);
             string p = Clean(path);
             string q = Clean(pattern);
             if (q.EndsWith("/", StringComparison.Ordinal)) return p.StartsWith(q, StringComparison.Ordinal) || p + "/" == q;
@@ -144,6 +148,7 @@ namespace Waffle.Graders
         /// <returns>Normalized text.</returns>
         public static string NormalizeDocument(string text)
         {
+            ArgumentNullException.ThrowIfNull(text);
             string s = (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd();
             string trimmed = s.TrimStart('\n', ' ');
             if (trimmed.StartsWith("```", StringComparison.Ordinal) && trimmed.EndsWith("```", StringComparison.Ordinal) && trimmed.Length > 6)

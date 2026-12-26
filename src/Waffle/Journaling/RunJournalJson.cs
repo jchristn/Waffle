@@ -39,7 +39,7 @@ namespace Waffle.Journaling
         /// <param name="entry">Entry. Not null.</param>
         /// <param name="secrets">Secret values. Not null.</param>
         /// <returns>The entry itself when there are no secrets, otherwise a copy.</returns>
-        public static RunJournalEntry Scrub(RunJournalEntry entry, IReadOnlyCollection<string> secrets)
+        public static RunJournalEntry Scrub(RunJournalEntry entry, IReadOnlyCollection<string?> secrets)
         {
             ArgumentNullException.ThrowIfNull(entry);
             ArgumentNullException.ThrowIfNull(secrets);

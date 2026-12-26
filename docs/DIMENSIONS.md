@@ -95,7 +95,7 @@ language check and every preserved-token check.
 
 The capacity curve is reported on `instructions.capacity` separately from the score: compliance at each rule count
 (share of rule checks passed across trials) and the knee, the first rule count where compliance drops below
-`--capacity-threshold` (default 0.9). Forgetter(10) scores 1.0 at 5 and 10 rules, 0.5 at 20 and 0.25 at 40, so its
+`ScoringSettings.CapacityThreshold` (default 0.9, set only from code). Forgetter(10) scores 1.0 at 5 and 10 rules, 0.5 at 20 and 0.25 at 40, so its
 knee is 20.
 
 ## context

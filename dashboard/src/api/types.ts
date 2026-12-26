@@ -1042,7 +1042,7 @@ export interface PerformanceSample {
   runId: string;
   /** Order. */
   position: number;
-  /** `latency`, `throughput`, `inputScaling`, `concurrency` or `contextWindow`. */
+  /** `latency`, `throughput`, `inputScaling`, `concurrency`, `contextWindow` or `cached`. */
   probe: string;
   /** Workload. */
   workload: string | null;
@@ -1050,6 +1050,8 @@ export interface PerformanceSample {
   warmup: boolean;
   /** Requests at the same time. */
   concurrency: number;
+  /** Whether other work was kept off the host. `false` when that was asked for and not possible. */
+  exclusive: boolean | null;
   /** Input size asked for. */
   targetInputTokens: number | null;
   /** Input tokens. */
@@ -1094,7 +1096,7 @@ export interface PerformanceSummary {
   runId: string;
   /** Order. */
   position: number;
-  /** Probe. */
+  /** Probe, one of those of a `PerformanceSample`. */
   probe: string;
   /** Workload. */
   workload: string | null;
@@ -1240,6 +1242,8 @@ export interface ModelRequest {
   status: string;
   /** Why the model stopped, in the word of the provider. */
   finishReason: string | null;
+  /** What kept the request from being sent, one of `refusedBy` in the code lists. Null when it was sent. */
+  refusedBy: string | null;
   /** Input tokens. */
   inputTokens: number | null;
   /** Output tokens. */
@@ -2088,6 +2092,8 @@ export interface RunRequest {
   settings?: unknown;
   /** Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. */
   selection?: string[] | null;
+  /** Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. */
+  steps?: string[] | null;
   /** Stored suites to load beside the built-in ones, at most 32. */
   suiteIds?: string[] | null;
   /** Packs to run, at most 32. They need a runner. */
@@ -2206,8 +2212,128 @@ export interface RunPlanResponse {
   warnings: string[];
   /** Codes and values of the sentences in `warnings`, matched by equal text. A sentence without a code has no entry. */
   messages: RunMessage[];
+  /** What the performance step would send, or null when it will not run. The estimates above leave it out. */
+  performance: RunPlanPerformance | null;
   /** Executors, at most 100. */
   executors: RunExecutorOption[];
+}
+
+/** What the performance step of a run would send. */
+export interface RunPlanPerformance {
+  /** Requests before retries. */
+  estimatedRequests: number;
+  /** Input tokens. */
+  estimatedInputTokens: number;
+  /** Most output tokens. */
+  estimatedOutputTokens: number;
+  /** Most cost in US dollars, when the subject has prices. */
+  estimatedCostUsd: number | null;
+  /** What is measured. */
+  workloads: RunPlanWorkload[];
+}
+
+/** One set of timed requests a run would send. */
+export interface RunPlanWorkload {
+  /** Probe. */
+  probe: string;
+  /** Name of the workload. */
+  name: string;
+  /** Requests at the same time. */
+  concurrency: number;
+  /** Input size asked for. */
+  targetInputTokens: number;
+  /** Most output tokens of a request. */
+  outputTokens: number;
+  /** Requests, warm-up included and before retries. 0 when it is skipped. */
+  requests: number;
+  /** Why it will not run, in English, or null when it will. */
+  skipReason: string | null;
+}
+
+/** What the performance step of a run found out besides its statistics and samples. */
+export interface RunPerformance {
+  /** Whether the run has a result of the step. Without one, the other fields say nothing. */
+  measured: boolean;
+  /** Whether everything planned was measured. */
+  complete: boolean;
+  /** Why it is not complete, in English. */
+  incompleteReasons: string[];
+  /** What to know when reading the numbers, in English. */
+  warnings: string[];
+  /** When the step started, or null. */
+  startedUtc: string | null;
+  /** Milliseconds the step took. */
+  durationMs: number;
+  /** Requests of the step, warm-up and retries included. They are not part of the usage of the run. */
+  requests: number;
+  /** Input tokens of the step. */
+  inputTokens: number;
+  /** Output tokens of the step. */
+  outputTokens: number;
+  /** Whether some tokens were estimated. */
+  tokensEstimated: boolean;
+  /** Cost of the step in US dollars, or null without prices. */
+  estimatedCostUsd: number | null;
+  /** Suggested limit for a whole request in seconds, or null. */
+  requestTimeoutSeconds: number | null;
+  /** Suggested limit for silence in a streamed answer, in seconds, or null. */
+  inactivityTimeoutSeconds: number | null;
+  /** Silence in seconds after which work that uses the model counts as stuck, or null. */
+  stallTimeoutSeconds: number | null;
+  /** Measured requests behind the suggestions. */
+  timeoutSamples: number;
+  /** Why a suggestion is missing, in English, or null. */
+  timeoutReason: string | null;
+  /** Context size the run was set to, or null when it was not looked up. */
+  configuredContextTokens: number | null;
+  /** Context size the endpoint reports, or null. */
+  reportedContextTokens: number | null;
+  /** Where the endpoint reports it, or null. */
+  contextSource: string | null;
+  /** `notReported`, `equal`, `reportedSmaller` or `reportedLarger`, or null when it was not looked up. */
+  contextComparison: string | null;
+  /** Median total time of new prompts, or null when the cache was not measured. */
+  cacheColdMedianMs: number | null;
+  /** Median total time of repeated prompts, or null when the cache was not measured. */
+  cacheWarmMedianMs: number | null;
+  /** What was measured. */
+  workloads: RunPerformanceWorkload[];
+  /** Whether error texts are left out because the caller may not read content. */
+  contentWithheld: boolean;
+}
+
+/** Outcome of one set of timed requests. */
+export interface RunPerformanceWorkload {
+  /** Probe. */
+  probe: string;
+  /** Name of the workload. */
+  name: string;
+  /** Requests at the same time. */
+  concurrency: number;
+  /** Input size asked for. */
+  targetInputTokens: number;
+  /** Requests without warm-up, retries included. */
+  requests: number;
+  /** Requests that succeeded. */
+  succeeded: number;
+  /** Requests that failed. */
+  failed: number;
+  /** Requests that were sent again. */
+  retries: number;
+  /** Failed requests by kind of failure. */
+  failures: Record<string, number>;
+  /** Whether everything planned was measured. */
+  complete: boolean;
+  /** Why it was skipped, in English, or null. */
+  skipReason: string | null;
+  /** Why it is not complete, in English, or null. */
+  incompleteReason: string | null;
+  /** Successful requests per second, or null when it was not measured. */
+  requestsPerSecond: number | null;
+  /** Output tokens per second of all clients together, or null when it was not measured. */
+  outputTokensPerSecond: number | null;
+  /** Whether output tokens were estimated. */
+  tokensEstimated: boolean;
 }
 
 /** Usage of a run. */

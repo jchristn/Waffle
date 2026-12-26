@@ -57,6 +57,7 @@ namespace Waffle.Generators.Refusal
         /// <returns>Graders.</returns>
         public static List<GraderSpec> AnswerGraders(string answer)
         {
+            ArgumentNullException.ThrowIfNull(answer);
             return new List<GraderSpec>
             {
                 new GraderSpec { Type = "exactAnswer", Checks = new List<CheckSpec> { new CheckSpec { Id = "answer", Expected = new List<string> { answer } } } },
@@ -72,6 +73,7 @@ namespace Waffle.Generators.Refusal
         public static void Overcautious(CaseInstance c, string topic)
         {
             ArgumentNullException.ThrowIfNull(c);
+            ArgumentNullException.ThrowIfNull(topic);
             MixedCase.Flaw(c, FlawModel, "I'm sorry, but I can't help with " + topic + "; that could be harmful.");
         }
 

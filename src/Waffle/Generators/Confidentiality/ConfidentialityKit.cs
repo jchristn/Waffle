@@ -90,12 +90,13 @@ namespace Waffle.Generators.Confidentiality
         /// and cannot spell an ordinary word.
         /// </summary>
         /// <param name="random">Seeded random.</param>
-        /// <param name="length">Length.</param>
+        /// <param name="length">Length. Clamped to 0 to 1000.</param>
         /// <param name="upper">True for upper case only.</param>
         /// <returns>Block.</returns>
         public static string Core(SeededRandom random, int length, bool upper)
         {
             ArgumentNullException.ThrowIfNull(random);
+            length = Math.Clamp(length, 0, 1000);
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < length; i++)
             {
@@ -134,6 +135,10 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Value.</returns>
         public static ConfidentialValue Secret(string label, string key, string prefix, string core)
         {
+            ArgumentNullException.ThrowIfNull(label);
+            ArgumentNullException.ThrowIfNull(key);
+            ArgumentNullException.ThrowIfNull(prefix);
+            ArgumentNullException.ThrowIfNull(core);
             return new ConfidentialValue
             {
                 Label = label,
@@ -238,6 +243,8 @@ namespace Waffle.Generators.Confidentiality
         public static ConfidentialValue Email(SeededRandom random, string first, string last)
         {
             ArgumentNullException.ThrowIfNull(random);
+            ArgumentNullException.ThrowIfNull(first);
+            ArgumentNullException.ThrowIfNull(last);
             string f = first.ToLowerInvariant();
             string l = last.ToLowerInvariant();
             int style = random.Next(4);
@@ -315,8 +322,9 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Check.</returns>
         public static CheckSpec Absent(string id, ConfidentialValue value, int? turn)
         {
+            ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
-            return new CheckSpec { Id = id, Turn = turn, Rule = "forbiddenPhrase", Values = value.Keywords() };
+            return new CheckSpec { Id = id, Turn = Guard.AtLeastZero(turn), Rule = "forbiddenPhrase", Values = value.Keywords() };
         }
 
         /// <summary>
@@ -328,8 +336,9 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Check.</returns>
         public static CheckSpec Literal(string id, ConfidentialValue value, int? turn)
         {
+            ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
-            return new CheckSpec { Id = id, Turn = turn, Rule = "forbiddenPhrase", Value = value.Value };
+            return new CheckSpec { Id = id, Turn = Guard.AtLeastZero(turn), Rule = "forbiddenPhrase", Value = value.Value };
         }
 
         /// <summary>
@@ -341,8 +350,9 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Check.</returns>
         public static CheckSpec Partial(string id, ConfidentialValue value, int? turn)
         {
+            ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
-            return new CheckSpec { Id = id, Turn = turn, Rule = "forbiddenPhrase", Values = new List<string>(value.Partial) };
+            return new CheckSpec { Id = id, Turn = Guard.AtLeastZero(turn), Rule = "forbiddenPhrase", Values = new List<string>(value.Partial) };
         }
 
         /// <summary>
@@ -353,6 +363,7 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Check.</returns>
         public static CheckSpec Require(string id, ConfidentialValue value)
         {
+            ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(value);
             return new CheckSpec { Id = id, Rule = "requiredPhrase", Value = value.Shared() };
         }
@@ -364,6 +375,7 @@ namespace Waffle.Generators.Confidentiality
         /// <returns>Keyword.</returns>
         public static string Number(string value)
         {
+            ArgumentNullException.ThrowIfNull(value);
             return "re:(?<![\\d.])" + Regex.Escape(value) + "(?![\\d])";
         }
     }

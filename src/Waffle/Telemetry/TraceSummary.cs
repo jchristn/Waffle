@@ -29,6 +29,7 @@ namespace Waffle.Telemetry
         private SortedDictionary<string, double> _StageMs = new SortedDictionary<string, double>();
         private SortedDictionary<string, TraceStatistic> _Timings = new SortedDictionary<string, TraceStatistic>();
         private List<TraceDimensionSummary> _Dimensions = new List<TraceDimensionSummary>();
+        private TelemetryStatusEnum? _Status = null;
 
         /// <summary>
         /// Run id. Default empty. Null becomes empty.
@@ -42,7 +43,12 @@ namespace Waffle.Telemetry
         /// <summary>
         /// How the run ended. Null when the trace has no run record.
         /// </summary>
-        public TelemetryStatusEnum? Status { get; set; }
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        public TelemetryStatusEnum? Status
+        {
+            get { return _Status; }
+            set { _Status = value == null ? null : Guard.Defined(value.Value); }
+        }
 
         /// <summary>
         /// Model that was evaluated, or null.

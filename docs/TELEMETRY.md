@@ -29,7 +29,7 @@ waffle trace export run.trace.jsonl.gz --below "case:<caseId>" --output case.jso
 waffle trace check run.trace.jsonl.gz                        # does every record fit into the tree?
 ```
 
-`summary` and `list` can also be filtered with `--status`, `--dimension`, `--case`, `--trial` and `--below`, and `--format` gives JSON or CSV.
+`list` prints at most 50 records; `--limit` sets another number. `summary` and `list` can also be filtered with `--status`, `--dimension`, `--case`, `--trial` and `--below`, and `--format` gives JSON or CSV.
 An export is a trace again.
 
 `waffle run`, `waffle resume`, `waffle perf` and `waffle pack run` write one with `--trace <file>`:
@@ -161,6 +161,25 @@ content and then whole records.
 
 The run record says whether everything arrived (`telemetryComplete`) and what was lost. A sink that fails is tried again and
 then adds a warning to the run. It never stops a run and never changes a score.
+
+## Size and retention
+
+A trace file holds about 0.45 KB per trial at `summary`, 2.5 KB at `standard` and 2.6 KB at `full`, compressed. The server
+stores rows instead. A run of 189 trials added this much to its database per trial, reports and scores included:
+
+| Level | SQLite | PostgreSQL |
+|---|---|---|
+| `summary` | 3 to 4 KB | 7 to 8 KB |
+| `standard` | 14 KB | 19 to 20 KB |
+| `full` | 13 KB | 14 to 22 KB |
+
+Both were measured with a stub model whose answers are short. Long prompts and answers add to `full`, and to failed trials
+at `standard`.
+
+The server deletes telemetry rows after `retention.telemetryDays`, 90 by default, and captured content after
+`retention.contentDays`, 30 by default, or earlier when content reaches its size limit. At the sizes above, a thorough run
+of 8,196 trials at `standard` every day keeps about 10 to 14 GB with 90 days. Raise the value for smaller or fewer
+runs. Pinned runs keep both. Scores, checks and performance results stay until the run is deleted.
 
 ## OpenTelemetry
 
@@ -487,6 +506,7 @@ One logical request. Its attempts are its children. Recorded from level `standar
 | `attempts` | integer | attempts | standard | derived | normal | Attempts made. |
 | `retries` | integer | attempts | standard | derived | normal | Attempts that were repeated after a failure. |
 | `finishReason` | text |  | standard | reported | normal | Finish reason of the last attempt. |
+| `refusedBy` | text |  | standard | measured | normal | What kept the request from being sent: maxTokens, maxCostUsd, maxRequests, tokenBudget or limiter. |
 | `requestBody` | text |  | full | configured | content | Request body. Attempts that sent the same body refer to this one. |
 | `inputTokens` | integer | tokens | summary | reported | normal | Input tokens. |
 | `outputTokens` | integer | tokens | summary | reported | normal | Output tokens. |
@@ -784,6 +804,7 @@ One measured request of a performance probe. It has every field of an attempt. R
 | `actualInputTokens` | integer | tokens | summary | reported | normal | Input size sent. |
 | `targetOutputTokens` | integer | tokens | summary | configured | normal | Output size asked for. |
 | `concurrency` | integer | requests | summary | configured | normal | Requests sent at the same time. |
+| `exclusive` | boolean |  | summary | reported | normal | Whether the concurrency limiter kept other work off the host. False when it was asked to and could not. |
 
 ### Event
 

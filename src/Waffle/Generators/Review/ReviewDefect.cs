@@ -44,7 +44,7 @@ namespace Waffle.Generators.Review
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(id);
             ArgumentException.ThrowIfNullOrWhiteSpace(description);
-            ArgumentNullException.ThrowIfNull(keywords);
+            Guard.NoNulls(keywords, nameof(keywords));
             if (keywords.Length < 1) throw new ArgumentException("A defect needs keywords.", nameof(keywords));
             Id = id;
             Description = description;

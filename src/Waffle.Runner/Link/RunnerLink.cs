@@ -22,6 +22,7 @@ namespace Waffle.Runner.Link
     public class RunnerLink
     {
         private const int _MaxUnreadable = 10;
+        private const int _MaxControl = 1000;
         private readonly Uri _Address;
         private readonly string _Credential;
         private readonly RunnerTimings _Timings;
@@ -68,6 +69,11 @@ namespace Waffle.Runner.Link
         /// <exception cref="ArgumentException">An argument is null or not valid.</exception>
         public RunnerLink(Uri address, string credential, RunnerTimings timings, IRunnerLinkHandler handler, RunnerSecrets secrets, IRunnerLog log)
         {
+            ArgumentNullException.ThrowIfNull(credential);
+            ArgumentNullException.ThrowIfNull(timings);
+            ArgumentNullException.ThrowIfNull(handler);
+            ArgumentNullException.ThrowIfNull(secrets);
+            ArgumentNullException.ThrowIfNull(log);
             _Address = RunnerGuard.NotNull(address, nameof(address));
             if (!address.IsAbsoluteUri || address.Scheme != "ws" && address.Scheme != "wss") throw new ArgumentException("The address must be an absolute ws or wss URL.", nameof(address));
             _Credential = RunnerGuard.Credential(credential, nameof(credential));
@@ -110,8 +116,8 @@ namespace Waffle.Runner.Link
         }
 
         /// <summary>
-        /// Send a message that is not sequenced. It is dropped when no link is open: the other side asks again, or no longer
-        /// needs it.
+        /// Send a message that is not sequenced. It is dropped when no link is open, or when 1000 wait because the link is
+        /// stuck: the other side asks again, or no longer needs it.
         /// </summary>
         /// <param name="message">Message. Not null.</param>
         /// <returns>Whether a link took it.</returns>
@@ -254,7 +260,7 @@ namespace Waffle.Runner.Link
             using (CancellationTokenSource session = CancellationTokenSource.CreateLinkedTokenSource(token))
             using (SemaphoreSlim wake = new SemaphoreSlim(1, Int32.MaxValue))
             {
-                Channel<RunnerMessage> control = Channel.CreateUnbounded<RunnerMessage>();
+                Channel<RunnerMessage> control = Channel.CreateBounded<RunnerMessage>(new BoundedChannelOptions(_MaxControl) { FullMode = BoundedChannelFullMode.Wait });
                 lock (_Lock)
                 {
                     _Control = control;

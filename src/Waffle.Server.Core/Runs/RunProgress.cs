@@ -18,9 +18,11 @@ namespace Waffle.Server.Core.Runs
         private long _Retries = 0;
         private decimal? _EstimatedCostUsd = null;
         private double _ElapsedMs = 0;
+        private long _Measurements = 0;
+        private long _TotalMeasurements = 0;
 
         /// <summary>
-        /// <c>planning</c>, <c>running</c>, <c>judging</c>, <c>scoring</c> or <c>done</c>. Default <c>running</c>.
+        /// <c>planning</c>, <c>running</c>, <c>judging</c>, <c>scoring</c>, <c>performance</c> or <c>done</c>. Default <c>running</c>.
         /// </summary>
         public string Phase
         {
@@ -107,6 +109,24 @@ namespace Waffle.Server.Core.Runs
         {
             get { return _EstimatedCostUsd; }
             set { _EstimatedCostUsd = value < 0 ? 0 : value; }
+        }
+
+        /// <summary>
+        /// Timed requests of the performance step that ended. Minimum 0. Default 0.
+        /// </summary>
+        public long Measurements
+        {
+            get { return _Measurements; }
+            set { _Measurements = Math.Max(value, 0); }
+        }
+
+        /// <summary>
+        /// Planned requests of the performance step, or 0 when it has not started. Minimum 0. Default 0.
+        /// </summary>
+        public long TotalMeasurements
+        {
+            get { return _TotalMeasurements; }
+            set { _TotalMeasurements = Math.Max(value, 0); }
         }
 
         /// <summary>

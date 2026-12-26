@@ -25,7 +25,7 @@ namespace Waffle.Server.Core
             "profileCreated", "profileUpdated", "profileDeleted", "suiteCreated", "suiteUpdated", "suiteDeleted", "packCreated", "packUpdated", "packDeleted",
             "baselineCreated", "baselineUpdated", "baselineDeleted", "comparisonCreated", "comparisonUpdated", "comparisonDeleted",
             "runCreated", "runUpdated", "runDeleted", "runPinned", "runUnpinned", "runPaused", "runResumed", "runCancelled",
-            "importStarted", "exportStarted", "exportDownloaded", "runnerEnrollmentCreated", "runnerEnrolled", "runnerRevoked"
+            "importStarted", "exportStarted", "exportDownloaded", "runnerEnrollmentCreated", "runnerEnrolled", "runnerEnrollFailed", "runnerEnrollLimited", "runnerRevoked"
         };
 
         /// <summary>
@@ -50,6 +50,11 @@ namespace Waffle.Server.Core
         /// Values of <c>stopReason</c> of a trial.
         /// </summary>
         public static IReadOnlyList<string> StopReasons { get; } = TrialStopReasons.All;
+
+        /// <summary>
+        /// Values of <c>refusedBy</c> of a request.
+        /// </summary>
+        public static IReadOnlyList<string> Refusals { get; } = RequestRefusals.All;
 
         /// <summary>
         /// Values of <c>finishReason</c> that the supported providers use. A provider can add others at any time.
@@ -86,6 +91,7 @@ namespace Waffle.Server.Core
             { "errorClass", ErrorClasses },
             { "missingReason", MissingReasons },
             { "stopReason", StopReasons },
+            { "refusedBy", Refusals },
             { "finishReason", FinishReasons },
             { "settingOrigin", SettingOrigins.All },
             { "reportMessage", ReportMessageCodes.All },

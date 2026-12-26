@@ -39,6 +39,7 @@ namespace Waffle.Configuration
         /// <returns>Settings, or null.</returns>
         public RunSettings? Find(SettingScopeEnum scope, string? name)
         {
+            Guard.Defined(scope, nameof(scope));
             Dictionary<string, RunSettings>? named;
             RunSettings? settings;
             return name != null && Scopes.TryGetValue(scope, out named) && named != null && named.TryGetValue(name, out settings) ? settings : null;

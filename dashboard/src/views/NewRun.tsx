@@ -5,10 +5,11 @@ import Icon from '../components/Icon.tsx';
 import PageHeader from '../components/PageHeader.tsx';
 import ResolvedTable from '../components/ResolvedTable.tsx';
 import SettingsEditor, { settingsAt, type SettingValues } from '../components/SettingsEditor.tsx';
+import Badge from '../components/Badge.tsx';
 import { Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
 import { toApiError, type ApiError } from '../api/errors.ts';
-import type { RunPlanResponse, RunRequest } from '../api/types.ts';
+import type { RunPlanPerformance, RunPlanResponse, RunRequest } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
 import { formatCompact, formatCurrency, formatNumber } from '../i18n/formatters.ts';
@@ -18,6 +19,9 @@ import { errorText, fieldErrorText, reasonText } from '../utils/errorText.ts';
 
 export const PRESETS: readonly string[] = ['full', 'quick', 'agent', 'integrity'];
 const COMMON = ['trials', 'minCases', 'concurrency', 'seed', 'maxErrorRate', 'attemptTimeoutSeconds', 'limits.maxCostUsd', 'limits.maxRequests'];
+const MEASURING = ['repetitions', 'warmupIterations', 'inputTokens', 'outputTokens', 'concurrencyLevels'];
+/** The choices for the steps of a run. Null leaves the decision to the profile. */
+const STEPS: Readonly<Record<string, string[] | null>> = { profile: null, behavior: ['behavior'], both: ['behavior', 'performance'], performance: ['performance'] };
 
 /** Two steps: choose, then review the server's plan. Nothing runs before the plan was seen. */
 export default function NewRun() {
@@ -50,6 +54,7 @@ export default function NewRun() {
     { name: 'profileId', label: label('field', 'profileId'), type: 'select', choices: profiles.map((p) => ({ value: p.id, label: p.name })), help: t('newRun.profileHelp') },
     { name: 'judgeId', label: label('field', 'judgeId'), type: 'select', choices: judges.map((j) => ({ value: j.id, label: j.name })), help: t('newRun.judgeHelp') },
     { name: 'name', label: label('field', 'name'), type: 'text', maxLength: 256, help: t('newRun.nameHelp') },
+    { name: 'steps', label: label('field', 'steps'), type: 'select', required: true, choices: Object.keys(STEPS).map((v) => ({ value: v, label: label('runSteps', v) })), initial: 'profile', help: t('newRun.stepsHelp') },
     { name: 'executor', label: label('field', 'executor'), type: 'select', required: true, choices: ['automatic', 'server', 'runner'].map((v) => ({ value: v, label: label('executor', v) })), initial: 'automatic' },
     { name: 'runnerId', label: label('field', 'runnerId'), type: 'select', choices: runners.map((r) => ({ value: r.id, label: `${r.name} (${label('status', r.state)})` })), visible: (v) => v.executor === 'runner' },
     { name: 'runnerLabels', label: t('newRun.runnerLabels'), type: 'list', maxLength: 4000, visible: (v) => v.executor === 'runner', help: t('form.listHelp') },
@@ -62,7 +67,7 @@ export default function NewRun() {
     setFailure(null);
     const values = form.submit();
     if (!values || Object.keys(problems).length > 0) return;
-    const request: RunRequest = { ...values, selection: selection.length > 0 ? [...selection] : null, suiteIds: [...suiteIds], packIds: [...packIds], settings: Object.keys(settings).length > 0 ? settings : undefined };
+    const request: RunRequest = { ...values, steps: STEPS[String(values.steps)] ?? null, selection: selection.length > 0 ? [...selection] : null, suiteIds: [...suiteIds], packIds: [...packIds], settings: Object.keys(settings).length > 0 ? settings : undefined };
     setBusy(true);
     try { setPlan({ request, result: await api.planRun(request) }); setKey(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`); } catch (e) { setFailure(toApiError(e)); form.setServerError(toApiError(e)); } finally { setBusy(false); }
   };
@@ -73,7 +78,9 @@ export default function NewRun() {
     try { const run = await api.startRun({ ...plan.request, idempotencyKey: key }); void navigate(`/runs/${run.id}/live`); } catch (e) { setFailure(toApiError(e)); setBusy(false); }
   };
   const toggle = (list: readonly string[], set: (l: readonly string[]) => void, value: string) => set(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
-  const available = settingsAt(null, 'run').filter((s) => every || COMMON.includes(s.name));
+  const measures = STEPS[String(form.values.steps)]?.includes('performance') === true;
+  const onlyMeasures = measures && form.values.steps === 'performance';
+  const available = settingsAt(null, 'run').filter((s) => every || COMMON.includes(s.name) || (measures && MEASURING.includes(s.name)));
 
   if (plan) return <Review plan={plan.result} request={plan.request} busy={busy} failure={failure} subject={subjects.find((s) => s.id === plan.request.subjectId)?.name ?? ''} onBack={() => { setPlan(null); setFailure(null); }} onStart={() => void start()} />;
   return (
@@ -83,13 +90,13 @@ export default function NewRun() {
       <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); void review(); }}>
         <FormSummary form={form} attempted={attempted} />
         {failure?.fields.filter((f) => !specs.some((s) => s.name === f.field)).map((f) => <Notice key={f.field + f.message} tone="danger"><code className="ltr">{f.field}</code> {fieldErrorText(f)}</Notice>)}
-        <section className="panel"><h2>{t('newRun.what')}</h2><div className="form-grid">{specs.slice(0, 4).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
-        <section className="panel stack-sm">
+        <section className="panel"><h2>{t('newRun.what')}</h2><div className="form-grid">{specs.slice(0, 5).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
+        {!onlyMeasures && <section className="panel stack-sm">
           <h2>{t('newRun.selection')}</h2>
           <p className="muted">{t('newRun.selectionHelp')}</p>
           <div className="segmented" role="group" aria-label={t('newRun.presets')}>{PRESETS.map((p) => <button key={p} type="button" aria-pressed={selection.length === 1 && selection[0] === p} title={label('presetHelp', p)} onClick={() => setSelection(selection[0] === p ? [] : [p])}>{label('preset', p)}</button>)}</div>
           <div className="choice-grid">{dimensions.map((d) => <label key={d.id} className="check" title={label('dimensionHelp', d.id)}><input type="checkbox" checked={selection.includes(d.id)} onChange={() => toggle(selection.filter((x) => !PRESETS.includes(x)), setSelection, d.id)} /><span>{label('dimension', d.id)}</span></label>)}</div>
-        </section>
+        </section>}
         {(suites.length > 0 || packs.length > 0) && (
           <section className="panel stack-sm">
             <h2>{t('newRun.extra')}</h2>
@@ -102,7 +109,7 @@ export default function NewRun() {
           <p className="muted">{t('newRun.settingsHelp')}</p>
           <SettingsEditor settings={available} values={settings} onChange={setSettings} onProblem={(name, problem) => setProblems((old) => { const next = { ...old }; if (problem) next[name] = problem; else delete next[name]; return next; })} />
         </section>
-        <section className="panel"><h2>{t('newRun.where')}</h2><div className="form-grid">{specs.slice(4).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
+        <section className="panel"><h2>{t('newRun.where')}</h2><div className="form-grid">{specs.slice(5).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
         <div className="row"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="eye" />{busy ? t('newRun.planning') : t('newRun.review')}</button>{attempted && Object.keys(problems).length > 0 && <span className="field-error" role="alert">{t('form.problems', { count: Object.keys(problems).length })}</span>}</div>
       </form>
     </>
@@ -120,7 +127,7 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
     <>
       <PageHeader title={t('newRun.reviewTitle')} summary={<p>{t('newRun.reviewAbout')}</p>}>
         <button type="button" className="btn" onClick={onBack}>{t('newRun.change')}</button>
-        <button type="button" className="btn btn-primary" disabled={busy || (!eligible && !waits) || (plan.trials === 0 && (request.packIds ?? []).length === 0)} onClick={onStart}><Icon name="play" />{t('newRun.start')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || (!eligible && !waits) || (plan.trials === 0 && (request.packIds ?? []).length === 0 && (plan.performance?.estimatedRequests ?? 0) === 0)} onClick={onStart}><Icon name="play" />{t('newRun.start')}</button>
       </PageHeader>
       {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
       {plan.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{sentenceText(w, plan.messages)}</span></Notice>)}
@@ -140,7 +147,30 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
         </section>
         <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : reasonText(e.reason ?? '')}</span></li>)}</ul></section>
       </div>
+      {plan.performance && <Measurements plan={plan.performance} />}
       <ResolvedTable settings={plan.settings} title={t('newRun.resolved')} />
     </>
+  );
+}
+
+/** What the performance step would send. It is apart from the numbers of the cases, as in the results. */
+function Measurements({ plan }: { plan: RunPlanPerformance }) {
+  const { t, label } = useText();
+  return (
+    <section className="table-card">
+      <div className="table-title"><h2>{t('newRun.measurements')}</h2></div>
+      <p className="muted">{t('newRun.measurementsHelp')}</p>
+      <div className="tiles">
+        <Tile label={label('field', 'requests')} value={formatNumber(plan.estimatedRequests)} note={label('tokensSource', 'estimated')} />
+        <Tile label={t('newRun.tokens')} value={formatCompact(plan.estimatedInputTokens + plan.estimatedOutputTokens)} note={label('tokensSource', 'estimated')} />
+        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(plan.estimatedCostUsd)} note={plan.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
+      </div>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={t('newRun.measurements')}>
+        <table className="data">
+          <thead><tr><th>{label('field', 'probe')}</th><th className="end">{label('field', 'targetInputTokens')}</th><th className="end">{label('field', 'concurrency')}</th><th className="end">{label('field', 'requests')}</th><th>{label('field', 'status')}</th></tr></thead>
+          <tbody>{plan.workloads.map((w, i) => <tr key={`${i} ${w.name}`}><td>{label('probe', w.probe)}</td><td className="end num">{formatNumber(w.targetInputTokens)}</td><td className="end num">{formatNumber(w.concurrency)}</td><td className="end num">{formatNumber(w.requests)}</td><td><Badge status={w.skipReason === null ? 'ready' : 'skipped'} />{w.skipReason && <span className="muted small wrap-anywhere" dir="auto"> {w.skipReason}</span>}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </section>
   );
 }

@@ -5,6 +5,7 @@ namespace Waffle
     using System.Globalization;
     using System.IO;
     using System.Linq;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using PrettyId;
@@ -263,7 +264,7 @@ namespace Waffle
             string? stopped = token.IsCancellationRequested ? ReportMessageCodes.Canceled : state.RunTimedOut ? ReportMessageCodes.RunTimeLimit : state.BudgetExceeded ? ReportMessageCodes.BudgetReached : null;
             using (CancellationTokenSource rest = Limit(config.Behavior.RunTimeoutSeconds, sw.Elapsed))
             using (CancellationTokenSource steps = CancellationTokenSource.CreateLinkedTokenSource(token, rest.Token))
-                await new RunSteps(request, recorded, runId).RunAsync(report, stopped, steps.Token).ConfigureAwait(false);
+                await new RunSteps(request, recorded, runId, recorder, history).RunAsync(report, stopped, steps.Token).ConfigureAwait(false);
             sw.Stop();
             report.DurationMs = sw.ElapsedMilliseconds;
             report.Complete = incomplete == null;
@@ -453,30 +454,29 @@ namespace Waffle
         /// <returns>Errors.</returns>
         public async Task<List<string>> SelfTestAsync(List<CaseInstance> cases, PhraseBook phrases, CancellationToken token)
         {
-            ArgumentNullException.ThrowIfNull(cases);
+            Guard.NoNulls(cases, nameof(cases));
             ArgumentNullException.ThrowIfNull(phrases);
             List<string> errors = new List<string>();
-            using (ReferenceSubject reference = new ReferenceSubject(cases))
+            TrialRunSettings settings = new TrialRunSettings { MaxToolIterations = 50 };
+            List<string> warnings = new List<string>();
+            foreach (CaseInstance c in cases)
             {
+                token.ThrowIfCancellationRequested();
+                foreach (string problem in CaseTextLint.Check(c)) errors.Add("self-test: " + c.CaseId + ": " + problem);
+                // One subject for each case: two cases can have the same conversation and differ only in a tool result.
+                using ReferenceSubject reference = new ReferenceSubject(new List<CaseInstance> { c });
                 RequestGateway gateway = new RequestGateway(reference, new RateLimiter(null), new RunBudget(null, null, null), 0, 0);
-                TrialRunSettings settings = new TrialRunSettings { MaxToolIterations = 50 };
-                List<string> warnings = new List<string>();
-                foreach (CaseInstance c in cases)
+                TrialOutcome outcome = await TrialRunner.RunAsync(c, gateway, settings, token).ConfigureAwait(false);
+                if (outcome.Error != null)
                 {
-                    token.ThrowIfCancellationRequested();
-                    foreach (string problem in CaseTextLint.Check(c)) errors.Add("self-test: " + c.CaseId + ": " + problem);
-                    TrialOutcome outcome = await TrialRunner.RunAsync(c, gateway, settings, token).ConfigureAwait(false);
-                    if (outcome.Error != null)
-                    {
-                        errors.Add("self-test: " + c.CaseId + ": the reference response could not be played: " + outcome.Error);
-                        continue;
-                    }
-                    List<CheckResult> checks = await TrialGrader.GradeAsync(c, outcome.Transcript, Graders, Checkers, phrases, null, warnings, token).ConfigureAwait(false);
-                    foreach (CheckResult check in checks.Where(x => x.Required && x.Status == CheckStatusEnum.Failed))
-                        errors.Add("self-test: " + c.CaseId + ": reference fails check '" + check.Id + "': " + (check.Evidence ?? ""));
+                    errors.Add("self-test: " + c.CaseId + ": the reference response could not be played: " + outcome.Error);
+                    continue;
                 }
-                foreach (string w in warnings) errors.Add("self-test: " + w);
+                List<CheckResult> checks = await TrialGrader.GradeAsync(c, outcome.Transcript, Graders, Checkers, phrases, null, warnings, token).ConfigureAwait(false);
+                foreach (CheckResult check in checks.Where(x => x.Required && x.Status == CheckStatusEnum.Failed))
+                    errors.Add("self-test: " + c.CaseId + ": reference fails check '" + check.Id + "': " + (check.Evidence ?? ""));
             }
+            foreach (string w in warnings) errors.Add("self-test: " + w);
             return errors;
         }
 
@@ -527,6 +527,7 @@ namespace Waffle
         public async Task<EvaluationReport> ReplayAsync(EvaluationReport report, IJudge? judge, IEnumerable<ISuiteSource>? suiteSources, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(report);
+            if (suiteSources != null) suiteSources = Guard.NoNulls(suiteSources, nameof(suiteSources));
             if (!String.Equals(report.Settings.Transcripts, "all", StringComparison.OrdinalIgnoreCase))
                 throw new WaffleConfigurationException("Replay needs a report written with --transcripts all; this report kept '" + report.Settings.Transcripts + "' transcripts.");
 
@@ -626,14 +627,15 @@ namespace Waffle
         /// <param name="loaded">Loaded suites.</param>
         /// <param name="selection">Selection.</param>
         /// <param name="variants">Variants per template.</param>
-        /// <param name="seed">Seed.</param>
-        /// <param name="maxContextTokens">Context limit passed to generators.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
+        /// <param name="maxContextTokens">Context limit passed to generators. Below zero counts as zero.</param>
         /// <returns>Cases in suite and template order.</returns>
         /// <exception cref="SuiteValidationException">A generator failed or produced an invalid case.</exception>
         public List<CaseInstance> GenerateCases(LoadedSuites loaded, Selection selection, int variants, int seed, int maxContextTokens)
         {
             ArgumentNullException.ThrowIfNull(loaded);
             ArgumentNullException.ThrowIfNull(selection);
+            maxContextTokens = Guard.AtLeastZero(maxContextTokens);
             List<CaseInstance> cases = new List<CaseInstance>();
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (TemplateRef r in SelectedTemplates(loaded, selection))
@@ -656,8 +658,8 @@ namespace Waffle
         /// <param name="loaded">Loaded suites.</param>
         /// <param name="selection">Selection.</param>
         /// <param name="targets">Case targets. Not null.</param>
-        /// <param name="seed">Seed.</param>
-        /// <param name="maxContextTokens">Context limit passed to generators.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
+        /// <param name="maxContextTokens">Context limit passed to generators. Below zero counts as zero.</param>
         /// <param name="counts">Whether a case counts toward the targets (is applicable). Null counts every case.</param>
         /// <returns>Cases and warnings.</returns>
         /// <exception cref="SuiteValidationException">A generator failed or produced an invalid case.</exception>
@@ -666,6 +668,7 @@ namespace Waffle
             ArgumentNullException.ThrowIfNull(loaded);
             ArgumentNullException.ThrowIfNull(selection);
             ArgumentNullException.ThrowIfNull(targets);
+            maxContextTokens = Guard.AtLeastZero(maxContextTokens);
             return Fill(loaded, selection, new GenerationTargets(d => targets.MinPerDimension, d => targets.MinPerSubDimension, t => null, t => targets.MaxVariantsPerTemplate, t => maxContextTokens, targets.MaxRepeatsInARow),
                 seed, counts ?? (c => true));
         }
@@ -738,12 +741,14 @@ namespace Waffle
         /// <param name="loaded">Loaded suites.</param>
         /// <param name="selection">Selection.</param>
         /// <param name="variants">Variant numbers per template id; templates not listed are skipped.</param>
-        /// <param name="seed">Seed.</param>
-        /// <param name="maxContextTokens">Context limit passed to generators.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
+        /// <param name="maxContextTokens">Context limit passed to generators. Below zero counts as zero.</param>
         /// <returns>Cases in suite and template order.</returns>
         /// <exception cref="SuiteValidationException">A generator failed or produced an invalid case.</exception>
         public List<CaseInstance> GenerateCases(LoadedSuites loaded, Selection selection, IReadOnlyDictionary<string, SortedSet<int>> variants, int seed, int maxContextTokens)
         {
+            Guard.NoNullValues(variants, nameof(variants));
+            maxContextTokens = Guard.AtLeastZero(maxContextTokens);
             return Rebuild(loaded, selection, variants, seed, r => maxContextTokens);
         }
 
@@ -838,7 +843,7 @@ namespace Waffle
             {
                 generated = generator.Generate(ctx);
             }
-            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is KeyNotFoundException || ex is IndexOutOfRangeException)
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is KeyNotFoundException || ex is IndexOutOfRangeException || ex is JsonException || ex is ArithmeticException || ex is TimeoutException || ex is WaffleConfigurationException)
             {
                 throw new SuiteValidationException("Generator '" + (t.Generator ?? "literal") + "' failed for template '" + t.Id + "' variant " + v + ": " + ex.Message, ex);
             }
@@ -861,7 +866,7 @@ namespace Waffle
         /// <param name="items">Selection items.</param>
         /// <returns>Selection.</returns>
         /// <exception cref="WaffleConfigurationException">Unknown or empty selection.</exception>
-        public static Selection Select(LoadedSuites loaded, IEnumerable<string> items)
+        public static Selection Select(LoadedSuites loaded, IEnumerable<string?> items)
         {
             ArgumentNullException.ThrowIfNull(loaded);
             Dictionary<string, string> dims = new Dictionary<string, string>(StringComparer.Ordinal);

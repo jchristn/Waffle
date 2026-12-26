@@ -3,6 +3,7 @@ namespace Waffle.Server.Core.Services
     using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Performance;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
@@ -97,6 +98,21 @@ namespace Waffle.Server.Core.Services
             byte[] ret = await _Reports.ReadAsync(run, caller.CanReadContent, caller.CanReadContent, token).ConfigureAwait(false);
             if (caller.CanReadContent) await _Audit.RecordAsync(caller, "contentRead", "report", runId, tenantId: run.TenantId, token: token).ConfigureAwait(false);
             return ret;
+        }
+
+        /// <summary>Read what the performance step of a run found out.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="runId">Run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Overview. <c>Measured</c> is false when the run has no result of the step.</returns>
+        public async Task<RunPerformance> PerformanceAsync(Caller caller, string runId, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(runId, nameof(runId));
+            Run run = await RunAsync(caller, runId, token).ConfigureAwait(false);
+            if (run.ReportPayloadId == null) return new RunPerformance();
+            PerformanceResult? result = ReportStore.Parse(await _Reports.ReadAsync(run, false, caller.CanReadContent, token).ConfigureAwait(false)).Performance;
+            return result == null ? new RunPerformance() : PerformanceRows.Overview(result, caller.CanReadContent);
         }
 
         /// <summary>Read the usage of a run.</summary>

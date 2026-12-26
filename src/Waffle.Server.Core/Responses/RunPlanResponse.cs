@@ -113,6 +113,11 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
+        /// What the performance step would send, or null when it does not run. The other estimates leave it out.
+        /// </summary>
+        public RunPlanPerformance? Performance { get; set; }
+
+        /// <summary>
         /// Warnings.
         /// </summary>
         public List<string> Warnings

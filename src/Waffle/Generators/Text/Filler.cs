@@ -48,11 +48,12 @@ namespace Waffle.Generators.Text
         /// Generate at least the given number of characters of filler, ending at a sentence boundary.
         /// </summary>
         /// <param name="random">Seeded random.</param>
-        /// <param name="chars">Minimum length.</param>
+        /// <param name="chars">Minimum length. Below zero counts as zero.</param>
         /// <returns>Filler text, paragraphs separated by blank lines.</returns>
         public static string Generate(SeededRandom random, int chars)
         {
             ArgumentNullException.ThrowIfNull(random);
+            chars = Math.Clamp(chars, 0, Int32.MaxValue / 2);
             StringBuilder sb = new StringBuilder(chars + 200);
             int inParagraph = 0;
             while (sb.Length < chars)
@@ -101,7 +102,7 @@ namespace Waffle.Generators.Text
         {
             ArgumentNullException.ThrowIfNull(text);
             ArgumentNullException.ThrowIfNull(sentence);
-            int at = Boundary(text, position);
+            int at = Boundary(text, Math.Clamp(position, 0, text.Length));
             offset = at;
             if (at >= text.Length)
             {

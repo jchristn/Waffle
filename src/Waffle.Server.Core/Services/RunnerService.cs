@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Services
 {
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Server.Core.Database;
@@ -26,6 +27,8 @@ namespace Waffle.Server.Core.Services
         private readonly IDatabase _Database;
         private readonly ChangeLog _Changes;
         private readonly RunnerHub _Hub;
+        private readonly AuditService _Audit;
+        private readonly LoginLimiter _Limiter;
 
         /// <summary>
         /// Instantiate.
@@ -33,11 +36,15 @@ namespace Waffle.Server.Core.Services
         /// <param name="database">Database.</param>
         /// <param name="changes">Change log.</param>
         /// <param name="hub">Connected runners.</param>
-        public RunnerService(IDatabase database, ChangeLog changes, RunnerHub hub)
+        /// <param name="audit">Audit log.</param>
+        /// <param name="limiter">Counts attempts to redeem a token by address. It has its own counts, so enrollments and sign-ins do not block each other.</param>
+        public RunnerService(IDatabase database, ChangeLog changes, RunnerHub hub, AuditService audit, LoginLimiter limiter)
         {
             _Database = Require.NotNull(database, nameof(database));
             _Changes = Require.NotNull(changes, nameof(changes));
             _Hub = Require.NotNull(hub, nameof(hub));
+            _Audit = Require.NotNull(audit, nameof(audit));
+            _Limiter = Require.NotNull(limiter, nameof(limiter));
         }
 
         /// <summary>List runners.</summary>
@@ -120,17 +127,19 @@ namespace Waffle.Server.Core.Services
         /// <param name="info">Where the request came from.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Runner id and the credential, which is shown only here.</returns>
-        /// <exception cref="ServerException"><c>validationFailed</c>, <c>versionMismatch</c>, <c>tokenInvalid</c> or <c>conflict</c>.</exception>
+        /// <exception cref="ServerException"><c>validationFailed</c>, <c>versionMismatch</c>, <c>tokenInvalid</c>, <c>conflict</c> or <c>tooManyAttempts</c>.</exception>
         public async Task<RunnerRedeemResponse> RedeemAsync(RunnerRedeemRequest request, RequestInfo info, CancellationToken token = default)
         {
             Require.NotNull(request, nameof(request));
             Require.NotNull(info, nameof(info));
+            // Before anything else, because nobody has to sign in for this.
+            await LimitAsync(info, token).ConfigureAwait(false);
             string secret = Input.Text(request.Token, "token", true)!;
             string version = Input.Text(request.ProtocolVersion, "protocolVersion", true)!;
             List<string> labels = Input.Texts(request.Labels, new List<string>(), "labels", 64);
             if (!RunnerProtocol.IsCompatible(RunnerProtocol.Version, version)) throw new ServerException(ErrorCodes.VersionMismatch, "The server speaks protocol " + RunnerProtocol.Version + ". Install a Waffle version that matches the server.");
             RunnerEnrollment? enrollment = await _Database.RunnerEnrollments.ReadByTokenHashAsync(Tokens.Hash(secret), token).ConfigureAwait(false);
-            if (enrollment == null || enrollment.UsedUtc != null || enrollment.ExpiresUtc <= Require.Now()) throw Unusable();
+            if (enrollment == null || enrollment.UsedUtc != null || enrollment.ExpiresUtc <= Require.Now()) throw await UnusableAsync(enrollment, info, token).ConfigureAwait(false);
             string credential = Tokens.New(RunnerCredentialPrefix);
             Runner runner = new Runner
             {
@@ -143,7 +152,7 @@ namespace Waffle.Server.Core.Services
                 Platform = ((request.Platform ?? "") + " " + (request.Architecture ?? "")).Trim(),
                 CredentialHash = Tokens.Hash(credential)
             };
-            if (!await _Database.RunnerEnrollments.RedeemAsync(enrollment.Id, runner, Require.Now(), token).ConfigureAwait(false)) throw Unusable();
+            if (!await _Database.RunnerEnrollments.RedeemAsync(enrollment.Id, runner, Require.Now(), token).ConfigureAwait(false)) throw await UnusableAsync(enrollment, info, token).ConfigureAwait(false);
             await _Database.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = runner.TenantId, RunnerId = runner.Id, EventType = "enrolled", Message = runner.Version }, token).ConfigureAwait(false);
             await _Changes.RecordAsync(info, "runner", "enrolled", runner.Id, runner.TenantId, token).ConfigureAwait(false);
             return new RunnerRedeemResponse { RunnerId = runner.Id, Name = runner.Name, Credential = credential };
@@ -158,20 +167,37 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            // The caller may only revoke what the caller can see.
             Runner ret = await ReadAsync(caller, id, token).ConfigureAwait(false);
-            if (ret.State == RunnerStateEnum.Revoked) throw ServerException.InvalidState(ServerJson.EnumText(ret.State), "The runner was revoked before.");
-            ret.State = RunnerStateEnum.Revoked;
-            ret.RevokedUtc = Require.Now();
-            ret.UpdatedUtc = ret.RevokedUtc.Value;
-            if (!await _Database.Runners.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("runner", id);
+            string before = ServerJson.EnumText(RunnerStateEnum.Revoked);
+            ret = await _Hub.ChangeAsync(id, runner =>
+            {
+                if (runner.State == RunnerStateEnum.Revoked) throw ServerException.InvalidState(before, "The runner was revoked before.");
+                runner.State = RunnerStateEnum.Revoked;
+                runner.RevokedUtc = Require.Now();
+                return true;
+            }, token).ConfigureAwait(false) ?? throw ServerException.NotFound("runner", id);
             await _Database.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = ret.TenantId, RunnerId = id, EventType = "revoked" }, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "runner", "revoked", id, ret.TenantId, token).ConfigureAwait(false);
             await _Hub.RevokeAsync(id).ConfigureAwait(false);
             return ret;
         }
 
-        private static ServerException Unusable()
+        private async Task LimitAsync(RequestInfo info, CancellationToken token)
         {
+            // There is no account to count for, only the address, which is the one behind a trusted proxy.
+            int? wait = _Limiter.Begin("", info.SourceIp ?? "");
+            if (wait == null) return;
+            string seconds = wait.Value.ToString(CultureInfo.InvariantCulture);
+            await _Audit.RecordAsync(info, "runnerEnrollLimited", "denied", null, "too many attempts", token: token).ConfigureAwait(false);
+            throw new ServerException(ErrorCodes.TooManyAttempts, "Too many attempts to enroll a runner came from this address. Try again in " + seconds + " seconds.", null, wait).With("retryAfterSeconds", seconds);
+        }
+
+        private async Task<ServerException> UnusableAsync(RunnerEnrollment? enrollment, RequestInfo info, CancellationToken token)
+        {
+            // The log says why. The answer does not, and neither has the token.
+            string reason = enrollment == null ? "unknown token" : enrollment.UsedUtc == null && enrollment.ExpiresUtc <= Require.Now() ? "expired token" : "used token";
+            await _Audit.RecordAsync(info, "runnerEnrollFailed", "failure", enrollment?.Name, reason, enrollment?.TenantId, token: token).ConfigureAwait(false);
             return new ServerException(ErrorCodes.TokenInvalid, "The enrollment token is unknown, was used before or has expired. Create a new one.");
         }
     }

@@ -1,0 +1,96 @@
+import Badge from '../../components/Badge.tsx';
+import { Notice } from '../../components/States.tsx';
+import Tile from '../../components/Tile.tsx';
+import type { RunPerformance, RunPerformanceWorkload } from '../../api/types.ts';
+import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatRate } from '../../i18n/formatters.ts';
+import { useText } from '../../i18n/useText.ts';
+
+const seconds = (value: number | null): string => formatDuration(value === null ? null : value * 1000);
+const tokens = (value: number | null): string => (value === null ? '-' : formatNumber(value));
+
+/** What to know before reading the numbers. */
+export function PerformanceNotices({ found }: { found: RunPerformance }) {
+  const { t } = useText();
+  return (
+    <>
+      {!found.complete && <Notice tone="warning"><strong>{t('performance.incomplete')}</strong>{found.incompleteReasons.map((r) => <span key={r} className="wrap-anywhere" dir="auto"> {r}</span>)}</Notice>}
+      {found.warnings.map((w) => <Notice key={w} tone="warning"><span className="wrap-anywhere" dir="auto">{w}</span></Notice>)}
+    </>
+  );
+}
+
+/** What the performance step found out besides its samples: whether it is whole, what it used, timeouts, context and cache. */
+export default function PerformanceOverview({ found }: { found: RunPerformance }) {
+  const { t, label } = useText();
+  const smaller = found.contextComparison === 'reportedSmaller';
+  const cached = found.cacheColdMedianMs !== null || found.cacheWarmMedianMs !== null;
+  return (
+    <>
+      <section aria-labelledby="perf-timeouts" className="stack-sm">
+        <h2 id="perf-timeouts">{t('performance.timeouts')}</h2>
+        <div className="tiles">
+          <Tile label={label('field', 'requestTimeoutSeconds')} value={seconds(found.requestTimeoutSeconds)} />
+          <Tile label={label('field', 'inactivityTimeoutSeconds')} value={seconds(found.inactivityTimeoutSeconds)} />
+          <Tile label={label('field', 'stallTimeoutSeconds')} value={seconds(found.stallTimeoutSeconds)} />
+          <Tile label={label('field', 'timeoutSamples')} value={formatNumber(found.timeoutSamples)} />
+        </div>
+        {found.timeoutReason && <p className="muted small wrap-anywhere" dir="auto">{found.timeoutReason}</p>}
+      </section>
+      {(found.contextComparison !== null || cached) && (
+        <div className="tiles">
+          {found.contextComparison !== null && <Tile label={label('field', 'configuredContextTokens')} value={tokens(found.configuredContextTokens)} />}
+          {found.contextComparison !== null && <Tile label={label('field', 'reportedContextTokens')} value={tokens(found.reportedContextTokens)} note={smaller ? <Badge tone="warn" text={label('contextComparison', found.contextComparison)} /> : label('contextComparison', found.contextComparison)} />}
+          {cached && <Tile label={label('field', 'cacheColdMedianMs')} value={formatDuration(found.cacheColdMedianMs)} />}
+          {cached && <Tile label={label('field', 'cacheWarmMedianMs')} value={formatDuration(found.cacheWarmMedianMs)} />}
+        </div>
+      )}
+      <section aria-labelledby="perf-usage" className="stack-sm">
+        <h2 id="perf-usage">{t('performance.usage')}</h2>
+        <p className="muted">{t('performance.usageHelp')}</p>
+        <div className="tiles">
+          <Tile label={label('field', 'requests')} value={formatNumber(found.requests)} />
+          <Tile label={t('newRun.tokens')} value={formatCompact(found.inputTokens + found.outputTokens)} note={found.tokensEstimated ? label('tokensSource', 'estimated') : undefined} />
+          <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(found.estimatedCostUsd)} note={found.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
+          <Tile label={label('field', 'durationMs')} value={formatDuration(found.durationMs)} />
+        </div>
+      </section>
+      {found.workloads.length > 0 && <Workloads list={found.workloads} />}
+    </>
+  );
+}
+
+function Workloads({ list }: { list: readonly RunPerformanceWorkload[] }) {
+  const { t, label } = useText();
+  return (
+    <section className="table-card">
+      <div className="table-title"><h2>{t('performance.workloads')}</h2></div>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={t('performance.workloads')}>
+        <table className="data">
+          <thead><tr><th>{label('field', 'probe')}</th><th className="end">{label('field', 'targetInputTokens')}</th><th className="end">{label('field', 'concurrency')}</th><th className="end">{label('field', 'succeeded')}</th><th className="end">{label('field', 'requestsPerSecond')}</th><th className="end">{label('field', 'outputTokensPerSecond')}</th><th>{label('field', 'status')}</th></tr></thead>
+          <tbody>{list.map((w, i) => <Workload key={`${i} ${w.name}`} w={w} />)}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Workload({ w }: { w: RunPerformanceWorkload }) {
+  const { label } = useText();
+  const failures = Object.entries(w.failures);
+  const reason = w.skipReason ?? w.incompleteReason;
+  return (
+    <tr>
+      <td>{label('probe', w.probe)}</td>
+      <td className="end num">{formatNumber(w.targetInputTokens)}</td>
+      <td className="end num">{formatNumber(w.concurrency)}</td>
+      <td className="end num">{formatOf(w.succeeded, w.requests)}</td>
+      <td className="end num">{w.requestsPerSecond === null ? '-' : formatNumber(w.requestsPerSecond)}</td>
+      <td className="end num">{w.outputTokensPerSecond === null ? '-' : formatRate(w.outputTokensPerSecond)}</td>
+      <td>
+        <Badge status={w.skipReason !== null ? 'skipped' : w.complete ? 'completed' : 'incomplete'} />
+        {reason && <span className="muted small wrap-anywhere" dir="auto"> {reason}</span>}
+        {failures.map(([kind, count]) => <div key={kind} className="muted small">{label('errorClass', kind)}: {formatNumber(count)}</div>)}
+      </td>
+    </tr>
+  );
+}

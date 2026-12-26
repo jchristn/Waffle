@@ -28,6 +28,7 @@ namespace Waffle.Execution
         /// <param name="cases">Cases. Not null.</param>
         public ReferenceSubject(IEnumerable<CaseInstance> cases)
         {
+            cases = Guard.NoNulls(cases, nameof(cases));
             _Oracle = new ReferenceOracle(cases);
         }
 

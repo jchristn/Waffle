@@ -20,6 +20,7 @@ namespace Test.Shared.Server.Docs
         /// <summary>Zip file for the pack upload.</summary>
         public const string PackZip = "waffle-pack.zip";
 
+        private const string _Measure = "{ \"subjectId\": \"{{subjectId}}\", \"name\": \"Speed\", \"steps\": [\"performance\"], \"settings\": { \"repetitions\": 2, \"warmupIterations\": 0, \"inputTokens\": [200], \"outputTokens\": 16, \"concurrencyLevels\": [1, 2], \"limits\": { \"maxTokens\": {{maxTokens}} } } }";
         private static readonly string[] _Ended = new string[] { "completed", "incomplete", "failed", "cancelled" };
         private static readonly string[] _JobEnded = new string[] { "completed", "failed", "cancelled" };
         private const string _Sampled = "Only some runs have these records, so the list can be empty. The example shows a sample record.";
@@ -271,6 +272,9 @@ namespace Test.Shared.Server.Docs
             yield return Step(f, "Resume the run", "POST", "/api/v1/runs/{{controlRunId}}/resume").Expect(202, 409).Need("controlRunId").Say("Finished trials are kept. `trialsToRepeat` in the answer is the number of errored trials that run again, because errors had ended the run. It is 0 here, because the run was only paused.");
             yield return Step(f, "Cancel the run", "POST", "/api/v1/runs/{{controlRunId}}/cancel").Expect(202, 409).Need("controlRunId");
             yield return Step(f, "Wait until it ended", "GET", "/api/v1/runs/{{controlRunId}}").Until(_Ended).Need("controlRunId");
+            yield return Step(f, "Plan a measurement of the model's speed", "POST", "/api/v1/runs/plan").Send(_Measure).Say("`performance` lists what would be measured. Leave out `steps` and turn the step on in a profile to measure after the cases of a run.");
+            yield return Step(f, "Measure the model's speed", "POST", "/api/v1/runs").Expect(201, 409).Send(_Measure).Save("measuredRunId", "id").Say("With `performance` as its only step, the run has no cases and no scores.");
+            yield return Step(f, "Wait until it is measured", "GET", "/api/v1/runs/{{measuredRunId}}").Until(_Ended).Need("measuredRunId").Say("A run is `incomplete` when a limit kept it from measuring everything. What it measured can be read.");
 
             f = "Runs/Copy, replay and delete";
             yield return Step(f, "Run it again", "POST", "/api/v1/runs/{{runId}}/clone").Expect(201, 409).Send("{ \"name\": \"Copy of the first run\" }").Save("copyRunId", "id").Say("Sends requests to the model again. An imported run answers 409 `invalidState`.");
@@ -294,13 +298,15 @@ namespace Test.Shared.Server.Docs
             foreach (ApiStep s in Pages("Results", "List the settings of a run", run + "settings", "one setting", "name=trials", "\"name\": \"trials\"")) yield return s;
             foreach (ApiStep s in Pages("Results", "List the events of a run", run + "events", "only errors", "severity=error", "\"severity\": \"info\"")) yield return s;
             foreach (ApiStep s in Pages("Results", "List the phases of a run", run + "phases", "newest first", "ordering=createdDescending", "")) yield return s;
-            foreach (ApiStep s in Pages("Results", "List performance statistics", run + "performance", "one metric", "metric=firstOutputMs", "\"metric\": \"firstOutputMs\""))
+            string measured = "/api/v1/runs/{{measuredRunId}}/performance";
+            yield return Step("Results", "What the performance step found out", "GET", measured + "/overview").Need("measuredRunId").Say("`measured` is false for a run without the step.");
+            foreach (ApiStep s in Pages("Results", "List performance statistics", measured, "one metric", "metric=totalMs", "\"metric\": \"totalMs\""))
             {
-                yield return s.Say("The server does not run performance probes itself, so the list is empty for its own runs.");
+                yield return s.Need("measuredRunId").Say("A run has statistics when its `performance` step was on.");
             }
-            foreach (ApiStep s in Pages("Results", "List performance samples", run + "performance/samples", "without warm-up", "warmup=false", "\"warmup\": false"))
+            foreach (ApiStep s in Pages("Results", "List performance samples", measured + "/samples", "without warm-up", "warmup=false", "\"warmup\": false"))
             {
-                yield return s.Say("The server does not run performance probes itself, so the list is empty for its own runs.");
+                yield return s.Need("measuredRunId").Say("A run has samples when its `performance` step was on.");
             }
             foreach (ApiStep s in Pages("Results", "List pack task results", run + "tasks", "only passed ones", "outcome=passed", "\"outcome\": \"passed\""))
             {

@@ -95,8 +95,8 @@ namespace Waffle.Generators.Code
         public static void Verify(RegexSpec spec, List<string> positives, List<string> negatives)
         {
             ArgumentNullException.ThrowIfNull(spec);
-            ArgumentNullException.ThrowIfNull(positives);
-            ArgumentNullException.ThrowIfNull(negatives);
+            Guard.NoNulls(positives, nameof(positives));
+            Guard.NoNulls(negatives, nameof(negatives));
             string? error;
             Regex reference = RegexSpecChecker.Compile(spec.Reference, TimeSpan.FromSeconds(1), out error) ?? throw new InvalidOperationException("code.regex: reference does not compile: " + error);
             Regex loose = RegexSpecChecker.Compile(spec.Loose, TimeSpan.FromSeconds(1), out error) ?? throw new InvalidOperationException("code.regex: loose pattern does not compile: " + error);

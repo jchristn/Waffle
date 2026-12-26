@@ -144,6 +144,25 @@ namespace Waffle.Server.Core.Database
         }
 
         /// <summary>
+        /// Delete the telemetry of a run that was stored since a time, with its content uses. Cases stay, because an attempt that
+        /// follows has the same ones.
+        /// </summary>
+        /// <param name="runId">Run.</param>
+        /// <param name="sinceUtc">Rows created before this time stay.</param>
+        /// <returns>This batch.</returns>
+        internal WriteBatch DeleteTelemetry(string runId, DateTime sinceUtc)
+        {
+            Require.NotBlank(runId, nameof(runId));
+            DateTime since = Require.Utc(sinceUtc);
+            foreach (string table in new string[] { "trial_sessions", "turns", "tool_calls", "workspace_commands", "file_changes", "harness_events", "checks", "judge_votes", "request_attempts", "model_requests", "performance_samples", "run_phases", "trials" })
+            {
+                _Steps.Add(sql => sql.ExecuteAsync("DELETE FROM payload_references WHERE run_id = @p0 AND owner_id IN (SELECT id FROM " + table + " WHERE run_id = @p0 AND created_utc >= @p1)", runId, since));
+                _Steps.Add(sql => sql.ExecuteAsync("DELETE FROM " + table + " WHERE run_id = @p0 AND created_utc >= @p1", runId, since));
+            }
+            return this;
+        }
+
+        /// <summary>
         /// Replace the fields of a run that its execution fills in. Fields that users and the scheduler change meanwhile,
         /// such as the name and the state, stay as they are.
         /// </summary>

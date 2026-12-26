@@ -83,6 +83,8 @@ namespace Waffle.Subjects.Harness
         /// <returns>Parsed output.</returns>
         public override HarnessOutput ParseOutput(string standardOutput, string standardError)
         {
+            ArgumentNullException.ThrowIfNull(standardOutput);
+            ArgumentNullException.ThrowIfNull(standardError);
             HarnessOutput ret = new HarnessOutput();
             string? last = null;
             string? model = null;
@@ -95,7 +97,7 @@ namespace Waffle.Subjects.Harness
                 if (!line.StartsWith("{", StringComparison.Ordinal)) continue;
                 try
                 {
-                    using (JsonDocument doc = JsonDocument.Parse(line))
+                    using (JsonDocument doc = JsonText.Parse(line))
                     {
                         JsonElement root = doc.RootElement;
                         if (root.ValueKind != JsonValueKind.Object) continue;
@@ -107,8 +109,8 @@ namespace Waffle.Subjects.Harness
                         JsonElement usage = ApiJson.Get(message, "usage");
                         if (usage.ValueKind == JsonValueKind.Object)
                         {
-                            input += ApiJson.GetLong(usage, "input") + ApiJson.GetLong(usage, "cacheRead") + ApiJson.GetLong(usage, "cacheWrite");
-                            output += ApiJson.GetLong(usage, "output");
+                            foreach (string count in new string[] { "input", "cacheRead", "cacheWrite" }) input = Guard.Add(input, Guard.AtLeastZero(ApiJson.GetLong(usage, count)));
+                            output = Guard.Add(output, Guard.AtLeastZero(ApiJson.GetLong(usage, "output")));
                         }
                         string text = TextOf(ApiJson.Get(message, "content"));
                         if (text.Trim().Length > 0) last = text;

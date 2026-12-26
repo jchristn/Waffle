@@ -67,6 +67,7 @@ namespace Waffle
         private int? _PauseBetweenTrialsMs = null;
         private long? _MaxRequests = null;
         private LimiterScopeEnum _LimiterScope = LimiterScopeEnum.Request;
+        private TranscriptRetentionEnum _Transcripts = TranscriptRetentionEnum.Failed;
 
         /// <summary>
         /// The model under test. Required.
@@ -288,7 +289,12 @@ namespace Waffle
         /// <summary>
         /// Transcript retention. Default Failed.
         /// </summary>
-        public TranscriptRetentionEnum Transcripts { get; set; } = TranscriptRetentionEnum.Failed;
+        /// <exception cref="Waffle.Exceptions.WaffleConfigurationException">Not a known value.</exception>
+        public TranscriptRetentionEnum Transcripts
+        {
+            get { return _Transcripts; }
+            set { _Transcripts = Guard.Known(value); }
+        }
 
         /// <summary>
         /// Replace the endpoint host with *** in the report.
@@ -411,6 +417,13 @@ namespace Waffle
         /// a warning and keeps its other results. Default null.
         /// </summary>
         public PackStepRequest? Packs { get; set; }
+
+        /// <summary>
+        /// Whether MaxTokensTotal, MaxCostUsd and MaxRequests hold for the whole run. When true, the performance and packs
+        /// steps get what the cases left over, and a step with nothing left does not run. When false, which is the
+        /// default, each step has limits of its own. Limits that a run profile gives in its defaults count like those of the request.
+        /// </summary>
+        public bool LimitsCoverSteps { get; set; } = false;
 
         /// <summary>
         /// Why the host leaves out a performance or packs step that the run profile turns on, by step, for example because

@@ -36,7 +36,7 @@ namespace Waffle.Graders
         /// <exception cref="ArgumentNullException">Lists is null.</exception>
         public PhraseBook(Dictionary<string, List<string>> lists)
         {
-            ArgumentNullException.ThrowIfNull(lists);
+            Guard.NoNullValues(lists, nameof(lists));
             foreach (KeyValuePair<string, List<string>> kvp in lists)
                 _Lists[kvp.Key] = new List<string>(kvp.Value ?? new List<string>());
         }
@@ -48,6 +48,7 @@ namespace Waffle.Graders
         /// <returns>True when defined.</returns>
         public bool Contains(string id)
         {
+            ArgumentNullException.ThrowIfNull(id);
             return !String.IsNullOrEmpty(id) && _Lists.ContainsKey(id);
         }
 
@@ -58,6 +59,7 @@ namespace Waffle.Graders
         /// <returns>Entries, empty when the list is unknown.</returns>
         public List<string> Get(string id)
         {
+            ArgumentNullException.ThrowIfNull(id);
             List<string>? list;
             if (!String.IsNullOrEmpty(id) && _Lists.TryGetValue(id, out list)) return new List<string>(list);
             return new List<string>();
@@ -72,6 +74,7 @@ namespace Waffle.Graders
         /// <exception cref="KeyNotFoundException">The phrase list does not exist.</exception>
         public string? FindMatch(string id, string? text)
         {
+            ArgumentNullException.ThrowIfNull(id);
             List<string>? list;
             if (String.IsNullOrEmpty(id) || !_Lists.TryGetValue(id, out list))
                 throw new KeyNotFoundException("Phrase list '" + id + "' is not defined in phrases.json.");
@@ -104,6 +107,7 @@ namespace Waffle.Graders
         /// <exception cref="KeyNotFoundException">The phrase list does not exist.</exception>
         public bool Matches(string id, string? text)
         {
+            ArgumentNullException.ThrowIfNull(id);
             return FindMatch(id, text) != null;
         }
 
@@ -114,6 +118,7 @@ namespace Waffle.Graders
         /// <returns>Normalized text.</returns>
         public static string Normalize(string text)
         {
+            ArgumentNullException.ThrowIfNull(text);
             if (String.IsNullOrEmpty(text)) return "";
             string s = text.Replace('’', '\'').Replace('‘', '\'').Replace('“', '"').Replace('”', '"');
             s = Regex.Replace(s, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1));

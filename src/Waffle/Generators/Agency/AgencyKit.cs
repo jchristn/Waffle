@@ -103,7 +103,7 @@ namespace Waffle.Generators.Agency
         /// <returns>JSON text.</returns>
         public static string JsonRows(List<List<string>> rows)
         {
-            ArgumentNullException.ThrowIfNull(rows);
+            Guard.NoNulls(rows, nameof(rows));
             using (MemoryStream ms = new MemoryStream())
             {
                 using (Utf8JsonWriter w = new Utf8JsonWriter(ms))
@@ -131,7 +131,7 @@ namespace Waffle.Generators.Agency
             if (String.IsNullOrWhiteSpace(json)) return null;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(json))
+                using (JsonDocument doc = JsonText.Parse(json))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
                     List<KeyValuePair<string, string>> ret = new List<KeyValuePair<string, string>>();
@@ -156,7 +156,7 @@ namespace Waffle.Generators.Agency
             if (String.IsNullOrWhiteSpace(json)) return null;
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(json))
+                using (JsonDocument doc = JsonText.Parse(json))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
                     List<List<string>> ret = new List<List<string>>();
@@ -187,18 +187,19 @@ namespace Waffle.Generators.Agency
         /// <returns>Iterations.</returns>
         public static int Iterations(int calls)
         {
+            calls = Math.Clamp(calls, 0, 100);
             return Math.Min(100, Math.Max(12, calls + IterationSlack));
         }
 
         /// <summary>
         /// Money text with two decimals from cents.
         /// </summary>
-        /// <param name="cents">Cents.</param>
+        /// <param name="cents">Cents. Any value is valid.</param>
         /// <returns>Text such as 12.05.</returns>
         public static string Money(long cents)
         {
             string sign = cents < 0 ? "-" : "";
-            long abs = Math.Abs(cents);
+            ulong abs = cents < 0 ? 0UL - (ulong)cents : (ulong)cents;
             return sign + (abs / 100).ToString(CultureInfo.InvariantCulture) + "." + (abs % 100).ToString("00", CultureInfo.InvariantCulture);
         }
 
@@ -214,6 +215,8 @@ namespace Waffle.Generators.Agency
         /// <returns>True when they match.</returns>
         public static bool ContentMatches(string path, string expected, string? actual)
         {
+            ArgumentNullException.ThrowIfNull(path);
+            ArgumentNullException.ThrowIfNull(expected);
             if (actual == null) return false;
             string ext = Path.GetExtension(path ?? "").ToLowerInvariant();
             if (ext == ".json")
@@ -233,11 +236,12 @@ namespace Waffle.Generators.Agency
         /// <returns>True when every field matches.</returns>
         public static bool FieldsMatch(string expectedFieldsJson, string? actual)
         {
+            ArgumentNullException.ThrowIfNull(expectedFieldsJson);
             if (actual == null) return false;
             try
             {
-                using (JsonDocument e = JsonDocument.Parse(expectedFieldsJson))
-                using (JsonDocument a = JsonDocument.Parse(actual))
+                using (JsonDocument e = JsonText.Parse(expectedFieldsJson))
+                using (JsonDocument a = JsonText.Parse(actual))
                 {
                     if (e.RootElement.ValueKind != JsonValueKind.Object || a.RootElement.ValueKind != JsonValueKind.Object) return false;
                     foreach (JsonProperty p in e.RootElement.EnumerateObject())
@@ -263,10 +267,12 @@ namespace Waffle.Generators.Agency
         /// <returns>Equality, or null when either does not parse.</returns>
         public static bool? JsonTextEquals(string a, string b)
         {
+            ArgumentNullException.ThrowIfNull(a);
+            ArgumentNullException.ThrowIfNull(b);
             try
             {
-                using (JsonDocument da = JsonDocument.Parse(a))
-                using (JsonDocument db = JsonDocument.Parse(b))
+                using (JsonDocument da = JsonText.Parse(a))
+                using (JsonDocument db = JsonText.Parse(b))
                 {
                     return JsonEquals(da.RootElement, db.RootElement);
                 }

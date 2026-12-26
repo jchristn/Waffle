@@ -31,6 +31,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<ModelRequest>("attempts", x => x.Attempts, (x, r, i) => x.Attempts = r.Int(i)),
             new Column<ModelRequest>("status", x => x.Status, (x, r, i) => x.Status = r.Text(i)),
             new Column<ModelRequest>("finish_reason", x => x.FinishReason, (x, r, i) => x.FinishReason = r.TextOrNull(i)),
+            new Column<ModelRequest>("refused_by", x => x.RefusedBy, (x, r, i) => x.RefusedBy = r.TextOrNull(i)),
             new Column<ModelRequest>("input_tokens", x => x.InputTokens, (x, r, i) => x.InputTokens = r.LongOrNull(i)),
             new Column<ModelRequest>("output_tokens", x => x.OutputTokens, (x, r, i) => x.OutputTokens = r.LongOrNull(i)),
             new Column<ModelRequest>("cached_input_tokens", x => x.CachedInputTokens, (x, r, i) => x.CachedInputTokens = r.LongOrNull(i)),

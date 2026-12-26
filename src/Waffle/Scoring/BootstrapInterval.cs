@@ -54,11 +54,12 @@ namespace Waffle.Scoring
         /// Linear-interpolated percentile of sorted values.
         /// </summary>
         /// <param name="sorted">Sorted values, at least one.</param>
-        /// <param name="q">Quantile 0..1.</param>
+        /// <param name="q">Quantile 0..1. Clamped.</param>
         /// <returns>Value.</returns>
         public static double Percentile(List<double> sorted, double q)
         {
             ArgumentNullException.ThrowIfNull(sorted);
+            q = Guard.Fraction(q);
             if (sorted.Count == 0) throw new ArgumentException("No values.", nameof(sorted));
             double pos = q * (sorted.Count - 1);
             int lo = (int)Math.Floor(pos);

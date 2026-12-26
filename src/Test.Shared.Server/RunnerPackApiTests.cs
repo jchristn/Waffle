@@ -1,0 +1,194 @@
+namespace Test.Shared.Server
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.IO;
+    using System.Linq;
+    using System.Net;
+    using System.Net.Sockets;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Test.Shared.Core;
+    using Test.Shared.Packs;
+    using Test.Shared.Runner;
+    using Test.Shared.Server.Support;
+    using Test.Shared.Subjects;
+    using Touchstone.Core;
+    using Waffle.Runner.Policy;
+    using Waffle.Runner.Protocol;
+    using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Requests;
+    using Waffle.Server.Core.Responses;
+
+    /// <summary>
+    /// Pack runs on the real runner agent while links break and either side restarts.
+    /// </summary>
+    public static class RunnerPackApiTests
+    {
+        private static readonly string[] _Tasks = new string[] { "a", "b", "c", "d" };
+
+        /// <summary>
+        /// Suite.
+        /// </summary>
+        /// <param name="kind">Database.</param>
+        /// <returns>Suite.</returns>
+        public static TestSuiteDescriptor Suite(TestDatabaseEnum kind)
+        {
+            ApiSuite suite = new ApiSuite("ServerRunnerPack", "Packs on a runner", kind) { Options = RunnerLinkApiTests.Options };
+            suite.Add("Link", "A pack run whose link breaks in the middle does every task once", (host, ct) => TroubleAsync(host, "link", ct));
+            suite.Add("RunnerRestart", "A pack run whose runner restarts repeats only what was cut off", (host, ct) => TroubleAsync(host, "runner", ct));
+            suite.Add("ServerRestart", "A pack run whose server restarts does every task once", (host, ct) => ServerRestartAsync(kind, ct));
+            suite.Add("Harness", "A harness of the runner works on a pack, with and without content", HarnessAsync);
+            return suite.Build();
+        }
+
+        private static async Task ServerRestartAsync(TestDatabaseEnum kind, CancellationToken ct)
+        {
+            using TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            string port = ((IPEndPoint)listener.LocalEndpoint).Port.ToString(CultureInfo.InvariantCulture);
+            listener.Stop();
+            // A fixed port, so that the running agent finds the server again by itself.
+            await using ServerHost host = await ServerHost.StartAsync(kind, new Dictionary<string, string> { { "WAFFLE_REST_PORT", port } }, RunnerLinkApiTests.Options(), ct).ConfigureAwait(false);
+            await TroubleAsync(host, "server", ct).ConfigureAwait(false);
+        }
+
+        private static async Task<List<T>> ListAsync<T>(ServerHost host, Run run, string list, CancellationToken ct) where T : class
+        {
+            return (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/" + list + "?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<T>>().Objects;
+        }
+
+        private static async Task<string> UploadAsync(ServerHost host, string folder, string hash, CancellationToken ct)
+        {
+            List<object> files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => (object)new { path = Path.GetRelativePath(folder, f).Replace('\\', '/'), content = Convert.ToBase64String(File.ReadAllBytes(f)), encoding = "base64" }).ToList();
+            return await SampleWorld.IdAsync(host.Admin, "packs", new { name = "pack " + hash.Substring(0, 6) + " " + Guid.NewGuid().ToString("N"), files }, ct).ConfigureAwait(false);
+        }
+
+        private static async Task<Run> StartAsync(ServerHost host, string subject, string runner, string pack, bool content, CancellationToken ct)
+        {
+            return (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "output" }, runnerId = runner, packIds = new string[] { pack }, settings = new { trials = 2, variants = 1, maxRetries = 0, telemetryLevel = "full", captureContent = content } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+        }
+
+        private static async Task<List<Trial>> PackTrialsAsync(ServerHost host, Run run, CancellationToken ct)
+        {
+            return (await ListAsync<Trial>(host, run, "trials", ct).ConfigureAwait(false)).Where(t => t.Dimension != "output").ToList();
+        }
+
+        private static string Outcomes(IEnumerable<TaskResult> tasks)
+        {
+            return String.Join(" ", tasks.OrderBy(t => t.Task, StringComparer.Ordinal).ThenBy(t => t.TrialNumber).Select(t => t.Task + t.TrialNumber + t.Outcome));
+        }
+
+        private static async Task TroubleAsync(ServerHost host, string trouble, CancellationToken ct)
+        {
+            // Without a shell there is no command to run.
+            if (!PackBuilder.HasShell) return;
+            string root = RunnerFixture.TempFolder();
+            string folder = Path.Combine(root, "pack");
+            Directory.CreateDirectory(root);
+            string log = Path.Combine(root, "work.log");
+            PackBuilder builder = new PackBuilder();
+            foreach (string id in _Tasks) builder.Task(id, "{'type':'command','commands':[" + PackBuilder.Sh("grep -q done value.txt") + "]}");
+            string hash = builder.Save(folder);
+            // Writes a line when it begins a task and when it is through, so that repeated work can be counted. Task d is never solved.
+            string script = "read x; for t in a b c d; do case \"$x\" in *\"Do $t.\"*) echo begin $t >> '" + log + "'; sleep 0.3; [ $t = d ] || echo done > value.txt; echo end $t >> '" + log + "';; esac; done; echo ready";
+            Func<string, int> lines = start => File.Exists(log) ? File.ReadAllLines(log).Count(l => l.StartsWith(start, StringComparison.Ordinal)) : 0;
+            try
+            {
+                await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "packs " + trouble, null, ct, p =>
+                {
+                    p.Commands = new List<RunnerCommandRule> { new RunnerCommandRule { Name = "worker", Executable = "sh", Arguments = new List<string> { "-c", script } } };
+                    p.Packs = new List<RunnerPackRule> { new RunnerPackRule { Name = "mine", Path = folder, Sha256 = hash } };
+                }).ConfigureAwait(false);
+                string pack = await UploadAsync(host, folder, hash, ct).ConfigureAwait(false);
+                string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "worker " + trouble, access = "command", command = "worker" }, ct).ConfigureAwait(false);
+                Run run = await StartAsync(host, subject, machine.Id, pack, true, ct).ConfigureAwait(false);
+                // Seen by the server while the run is running, so these are finished for the runner too.
+                int finished = 0;
+                for (int i = 0; i < 1200 && finished < 2; i++)
+                {
+                    await Task.Delay(25, ct).ConfigureAwait(false);
+                    finished = (await PackTrialsAsync(host, run, ct).ConfigureAwait(false)).Count(t => t.Status == "graded");
+                }
+                CoreAssert.True(finished >= 2, "tasks are done");
+                CoreAssert.True(lines("end") < 8, "the trouble comes in the middle");
+                int cut = 0;
+                if (trouble == "link")
+                {
+                    using RawRunner other = await machine.IntrudeAsync(ct).ConfigureAwait(false);
+                    await other.ReceiveAsync<RunnerHandshakeAck>(ct).ConfigureAwait(false);
+                }
+                else if (trouble == "server")
+                {
+                    await host.RestartAsync(ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    await machine.DisconnectAsync().ConfigureAwait(false);
+                    cut = lines("begin") - finished;
+                    CoreAssert.True(lines("end") < 8, "the runner stopped in the middle");
+                    await machine.ConnectAsync(ct).ConfigureAwait(false);
+                }
+
+                Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                List<TaskResult> tasks = await ListAsync<TaskResult>(host, run, "tasks", ct).ConfigureAwait(false);
+                CoreAssert.Equal("a1passed a2passed b1passed b2passed c1passed c2passed d1failed d2failed", Outcomes(tasks), "tasks");
+                CoreAssert.True(tasks.All(t => t.PackId == pack), "the pack is the uploaded one");
+                CoreAssert.True(done.Complete && done.TelemetryComplete && done.DroppedRecords == 0, "whole: " + done.Complete + " " + done.TelemetryComplete + " " + done.DroppedRecords);
+                // A trial that was not graded yet is done again as a whole.
+                CoreAssert.True(lines("begin") >= 8 && lines("begin") <= 8 + cut, "work that was done is not done again: " + lines("begin") + " with " + cut + " cut off and " + finished + " finished");
+
+                // The report replaces the rows of the trials, and the results of tasks are in their own list. The trace of the tasks stays.
+                List<WorkspaceCommand> commands = await ListAsync<WorkspaceCommand>(host, run, "commands", ct).ConfigureAwait(false);
+                CoreAssert.Equal("8 8", commands.Count + " " + commands.Select(c => c.TrialId).Distinct().Count(), "one grading command for each trial of a task");
+                List<RunPhase> phases = await ListAsync<RunPhase>(host, run, "phases", ct).ConfigureAwait(false);
+                CoreAssert.True(phases.Any(p => p.Name == "packs" && p.Status == "completed") && phases.All(p => p.Status != "running"), "phases: " + String.Join(",", phases.Select(p => p.Name + " " + p.Status)));
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+
+        private static async Task HarnessAsync(ServerHost host, CancellationToken ct)
+        {
+            if (!PackBuilder.HasShell) return;
+            string root = RunnerFixture.TempFolder();
+            string folder = Path.Combine(root, "pack");
+            // The fake harness writes the prompt to a file in its folder. The second task asks for something else.
+            string hash = new PackBuilder().Task("a", "{'type':'command','commands':[" + PackBuilder.Sh("grep -q Do.a fake-output.txt") + "]}").Task("b", "{'type':'command','commands':[" + PackBuilder.Sh("grep -q Do.a fake-output.txt") + "]}").Save(folder);
+            try
+            {
+                await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "harness", null, ct, p =>
+                {
+                    p.Harnesses = new List<RunnerHarnessRule> { new RunnerHarnessRule { Name = "fake", ExecutablePath = FakeHarnessPaths.Dll(), Arguments = new List<string> { "--behavior", "write-file" } } };
+                    p.Packs = new List<RunnerPackRule> { new RunnerPackRule { Name = "mine", Path = folder, Sha256 = hash } };
+                }).ConfigureAwait(false);
+                string pack = await UploadAsync(host, folder, hash, ct).ConfigureAwait(false);
+                string subject = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "fake harness", access = "harness", harness = "fake", model = "m" }, ct).ConfigureAwait(false);
+                foreach (bool content in new bool[] { true, false })
+                {
+                    Run run = await StartAsync(host, subject, machine.Id, pack, content, ct).ConfigureAwait(false);
+                    Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+                    List<TaskResult> tasks = await ListAsync<TaskResult>(host, run, "tasks", ct).ConfigureAwait(false);
+                    CoreAssert.Equal("a1passed a2passed b1failed b2failed", Outcomes(tasks), "tasks");
+                    CoreAssert.True(done.TelemetryComplete && done.DroppedRecords == 0, "whole");
+                    List<FileChange> changes = await ListAsync<FileChange>(host, run, "file-changes", ct).ConfigureAwait(false);
+                    CoreAssert.True(changes.Count(c => c.Path == "fake-output.txt") >= 4, "what the harness wrote: " + String.Join(",", changes.Select(c => c.Path)));
+                    CoreAssert.True((await ListAsync<WorkspaceCommand>(host, run, "commands", ct).ConfigureAwait(false)).Count >= 4, "commands of the graders");
+                }
+
+                // A harness that the owner did not allow.
+                string unknown = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "other harness", access = "harness", harness = "codex", model = "m" }, ct).ConfigureAwait(false);
+                ApiReply reply = await host.Admin.PostAsync("/api/v1/runs", new { subjectId = unknown, selection = new string[] { "output" }, runnerId = machine.Id, packIds = new string[] { pack } }, ct).ConfigureAwait(false);
+                CoreAssert.Equal("harnessNotAllowed", (string?)reply.Fails(409, "noExecutor").Parameters["reason"], "reason");
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+    }
+}

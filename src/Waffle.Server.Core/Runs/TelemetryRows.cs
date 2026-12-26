@@ -148,7 +148,10 @@ namespace Waffle.Server.Core.Runs
         {
             Require.NotNull(batch, nameof(batch));
             foreach (string trial in _Clear) batch.DeleteTrace(trial);
-            batch.Save(_Phases.Values.ToList()).Save(_CaseRows.Values.ToList()).Save(_TrialRows.Values.ToList()).Save(_Sessions.Values.ToList()).Save(_Turns.Values.ToList())
+            batch.Save(_Phases.Values.ToList());
+            if (_IsContinued) batch.AddNew(_CaseRows.Values.ToList());
+            else batch.Save(_CaseRows.Values.ToList());
+            batch.Save(_TrialRows.Values.ToList()).Save(_Sessions.Values.ToList()).Save(_Turns.Values.ToList())
                 .Save(_Requests.Values.ToList()).Save(_Attempts.Values.ToList()).Save(_Calls.Values.ToList()).Save(_Commands.Values.ToList()).Save(_Files.Values.ToList())
                 .Save(_HarnessEvents.Values.ToList()).Save(_Checks.Values.ToList()).Save(_Votes.Values.ToList()).Save(_Samples.Values.ToList());
         }
@@ -251,8 +254,8 @@ namespace Waffle.Server.Core.Runs
         {
             if (String.IsNullOrWhiteSpace(r.CaseId)) return;
             if (!_Cases.TryGetValue(r.CaseId, out CaseTelemetry? known)) _Cases[r.CaseId] = known = r;
-            // The report replaces the row. Until then it names the case, and it is written once so that a resumed run keeps scores.
-            if (!ReferenceEquals(known, r) || _IsContinued) return;
+            // The report replaces the row. Until then it names the case. It is written once, so that a resumed run keeps scores.
+            if (!ReferenceEquals(known, r)) return;
             string id = ResultIds.Case(_Run.Id, r.CaseId);
             _CaseRows[id] = new RunCase
             {
@@ -371,7 +374,7 @@ namespace Waffle.Server.Core.Runs
             {
                 Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, TrialId = trialId, TurnId = inTurn ? Row(Ids.Turn, parent!) : null, Purpose = Name(r.Purpose ?? RequestPurposeEnum.Subject), Provider = r.Provider,
                 RequestedModel = r.RequestedModel, ServedModel = r.ServedModel, EndpointHost = r.EndpointHost, StreamingMode = NameOrNull(r.StreamingMode), MessageCount = Int(r.Messages), ToolDefinitionCount = Int(r.ToolDefinitions), ToolDefinitionBytes = r.ToolDefinitionBytes ?? 0,
-                EstimatedInputTokens = r.EstimatedInputTokens, Sampling = Sampling(r), StartOffsetMs = Offset(r), DurationMs = Finite(r.DurationMs), Attempts = Int(r.Attempts), Status = Success(r), FinishReason = r.FinishReason,
+                EstimatedInputTokens = r.EstimatedInputTokens, Sampling = Sampling(r), StartOffsetMs = Offset(r), DurationMs = Finite(r.DurationMs), Attempts = Int(r.Attempts), Status = Success(r), FinishReason = r.FinishReason, RefusedBy = r.RefusedBy,
                 InputTokens = r.InputTokens, OutputTokens = r.OutputTokens, CachedInputTokens = r.CachedInputTokens, CacheWriteTokens = r.CacheWriteTokens, ReasoningTokens = r.ReasoningTokens, TokensSource = Source(r, r.OutputTokens), CostUsd = r.CostUsd,
                 Streamed = state.Streamed.GetValueOrDefault(r.Id), ErrorClass = failed ? last?.ErrorClass ?? "unknown" : null, ResponsePayloadId = last?.ResponsePayloadId, Missing = Missing(r)
             };
@@ -509,7 +512,7 @@ namespace Waffle.Server.Core.Runs
             string id = Row(Ids.PerformanceSample, r.Id);
             _Samples[id] = new PerformanceSample
             {
-                Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, Position = state.Place("sample", r.Id), Probe = String.IsNullOrWhiteSpace(r.Probe) ? "unknown" : r.Probe, Workload = r.Workload, Warmup = r.Warmup ?? false, Concurrency = Int(r.Concurrency ?? 1), TargetInputTokens = IntOrNull(r.TargetInputTokens),
+                Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, Position = state.Place("sample", r.Id), Probe = PerformanceRows.Probe(r.Probe), Workload = r.Workload, Warmup = r.Warmup ?? false, Concurrency = Int(r.Concurrency ?? 1), Exclusive = r.Exclusive, TargetInputTokens = IntOrNull(r.TargetInputTokens),
                 InputTokens = r.InputTokens ?? r.ActualInputTokens, OutputTokens = r.OutputTokens, TokensSource = Source(r, r.OutputTokens), HeadersMs = Finite(r.HeadersMs), FirstByteMs = Finite(r.FirstByteMs), FirstOutputMs = Finite(r.FirstOutputMs), LastOutputMs = Finite(r.LastOutputMs), TotalMs = Finite(r.TotalMs),
                 OutputTokensPerSecond = Finite(r.OutputTokensPerSecond), EndToEndTokensPerSecond = Finite(r.EndToEndTokensPerSecond), Status = Success(r), Error = Content(r.Error), Missing = Missing(r)
             };

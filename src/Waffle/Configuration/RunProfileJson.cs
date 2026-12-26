@@ -34,6 +34,7 @@ namespace Waffle.Configuration
         /// <exception cref="WaffleConfigurationException">The JSON is invalid. The message lists every problem.</exception>
         public static RunProfile Parse(string json)
         {
+            ArgumentNullException.ThrowIfNull(json);
             List<string> problems = new List<string>();
             RunProfile? profile = TryParse(json, problems);
             if (problems.Count > 0 || profile == null) throw new WaffleConfigurationException("The run profile is invalid: " + String.Join("; ", problems));
@@ -56,7 +57,7 @@ namespace Waffle.Configuration
             }
             try
             {
-                using (JsonDocument doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 16 }))
+                using (JsonDocument doc = JsonText.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 16 }))
                 {
                     if (doc.RootElement.ValueKind != JsonValueKind.Object)
                     {
@@ -82,6 +83,7 @@ namespace Waffle.Configuration
         /// <exception cref="WaffleConfigurationException">The file is missing or invalid.</exception>
         public static async Task<RunProfile> ReadFileAsync(string path, CancellationToken token)
         {
+            ArgumentNullException.ThrowIfNull(path);
             if (String.IsNullOrWhiteSpace(path) || !File.Exists(path)) throw new WaffleConfigurationException("Run profile '" + path + "' does not exist.");
             return Parse(await File.ReadAllTextAsync(path, Encoding.UTF8, token).ConfigureAwait(false));
         }
@@ -187,6 +189,7 @@ namespace Waffle.Configuration
         public static string? ScopeProperty(RunStepEnum step, SettingScopeEnum scope)
         {
             Guard.Defined(step, nameof(step));
+            Guard.Defined(scope, nameof(scope));
             foreach (KeyValuePair<string, SettingScopeEnum> n in _ScopeNames[step]) if (n.Value == scope) return n.Key;
             return null;
         }

@@ -41,6 +41,7 @@ namespace Test.Shared
                 UserTestingLibTests.Suite(),
                 SourceGuardTests.Suite(),
                 TestHostTests.Suite(),
+                HostileInputTests.Suite(),
                 CompatTests.Suite(),
                 GuardTests.Suite(),
                 RunProfileTests.Suite(),

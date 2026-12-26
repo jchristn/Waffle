@@ -21,16 +21,16 @@ namespace Waffle.Catalog
         /// <param name="templateSubDimension">Template id to sub-dimension id.</param>
         /// <returns>Selection.</returns>
         /// <exception cref="WaffleConfigurationException">An item is unknown or the selection is empty; the message lists valid names.</exception>
-        public static Selection Parse(IEnumerable<string> items, IEnumerable<string> templates, IDictionary<string, string> templateDimension, IDictionary<string, string> templateSubDimension)
+        public static Selection Parse(IEnumerable<string?> items, IEnumerable<string> templates, IDictionary<string, string> templateDimension, IDictionary<string, string> templateSubDimension)
         {
             ArgumentNullException.ThrowIfNull(items);
-            ArgumentNullException.ThrowIfNull(templates);
-            ArgumentNullException.ThrowIfNull(templateDimension);
-            ArgumentNullException.ThrowIfNull(templateSubDimension);
+            templates = Guard.NoNulls(templates, nameof(templates));
+            Guard.NoNullValues(templateDimension, nameof(templateDimension));
+            Guard.NoNullValues(templateSubDimension, nameof(templateSubDimension));
 
             List<string> allTemplates = templates.ToList();
             List<string> tokens = new List<string>();
-            foreach (string item in items)
+            foreach (string? item in items)
             {
                 if (item == null) continue;
                 foreach (string part in item.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries))

@@ -68,6 +68,7 @@ namespace Waffle.Graders
         public CheckResult Evaluate(CheckSpec spec, string text, PhraseBook phrases)
         {
             ArgumentNullException.ThrowIfNull(spec);
+            ArgumentNullException.ThrowIfNull(text);
             ArgumentNullException.ThrowIfNull(phrases);
             text = text ?? "";
             string rule = spec.Rule ?? "";
@@ -245,7 +246,7 @@ namespace Waffle.Graders
                             return R(spec, false, "response does not start with JSON: " + ResponseText.Quote(First(t, 40)));
                         try
                         {
-                            using (JsonDocument doc = JsonDocument.Parse(t))
+                            using (JsonDocument doc = JsonText.Parse(t))
                             {
                                 return R(spec, true, "JSON only");
                             }

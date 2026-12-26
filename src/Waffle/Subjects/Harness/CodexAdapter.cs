@@ -87,6 +87,8 @@ namespace Waffle.Subjects.Harness
         /// <returns>Parsed output.</returns>
         public override HarnessOutput ParseOutput(string standardOutput, string standardError)
         {
+            ArgumentNullException.ThrowIfNull(standardOutput);
+            ArgumentNullException.ThrowIfNull(standardError);
             HarnessOutput ret = new HarnessOutput();
             string? last = null;
             long input = 0;
@@ -100,7 +102,7 @@ namespace Waffle.Subjects.Harness
                 if (!line.StartsWith("{", StringComparison.Ordinal)) continue;
                 try
                 {
-                    using (JsonDocument doc = JsonDocument.Parse(line))
+                    using (JsonDocument doc = JsonText.Parse(line))
                     {
                         JsonElement root = doc.RootElement;
                         string? type = ApiJson.GetString(root, "type");
@@ -112,10 +114,10 @@ namespace Waffle.Subjects.Harness
                             TokenUsage? u = ReadUsage(root);
                             if (u != null)
                             {
-                                input += u.InputTokens;
-                                output += u.OutputTokens;
-                                if (u.CachedInputTokens != null) cached = (cached ?? 0) + u.CachedInputTokens;
-                                if (u.ReasoningTokens != null) reasoning = (reasoning ?? 0) + u.ReasoningTokens;
+                                input = Guard.Add(input, u.InputTokens);
+                                output = Guard.Add(output, u.OutputTokens);
+                                if (u.CachedInputTokens != null) cached = Guard.Add(cached ?? 0, u.CachedInputTokens.Value);
+                                if (u.ReasoningTokens != null) reasoning = Guard.Add(reasoning ?? 0, u.ReasoningTokens.Value);
                                 sawUsage = true;
                             }
                         }

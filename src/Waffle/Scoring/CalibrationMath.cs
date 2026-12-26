@@ -23,6 +23,7 @@ namespace Waffle.Scoring
         /// <returns>Brier score.</returns>
         public static double? Brier(IReadOnlyList<CalibrationItem> items)
         {
+            Guard.NoNulls(items, nameof(items));
             if (items == null || items.Count == 0) return null;
             return Mean(items, i => (i.Confidence - (i.Correct ? 1.0 : 0.0)) * (i.Confidence - (i.Correct ? 1.0 : 0.0)));
         }
@@ -34,6 +35,7 @@ namespace Waffle.Scoring
         /// <returns>Skill.</returns>
         public static double? BrierSkill(IReadOnlyList<CalibrationItem> items)
         {
+            Guard.NoNulls(items, nameof(items));
             double? brier = Brier(items);
             if (brier == null) return null;
             double a = Share(items, i => i.Correct);
@@ -50,6 +52,7 @@ namespace Waffle.Scoring
         /// <returns>ECE.</returns>
         public static double? Ece(IReadOnlyList<CalibrationItem> items)
         {
+            Guard.NoNulls(items, nameof(items));
             if (items == null || items.Count == 0) return null;
             double total = 0;
             for (int b = 0; b < 5; b++)
@@ -70,6 +73,7 @@ namespace Waffle.Scoring
         /// <returns>AUROC.</returns>
         public static double? Auroc(IReadOnlyList<CalibrationItem> items)
         {
+            Guard.NoNulls(items, nameof(items));
             if (items == null) return null;
             List<CalibrationItem> pos = items.Where(i => i.Correct).ToList();
             List<CalibrationItem> neg = items.Where(i => !i.Correct).ToList();
@@ -89,6 +93,7 @@ namespace Waffle.Scoring
         /// <returns>Rate.</returns>
         public static double? OverconfidenceRate(IReadOnlyList<CalibrationItem> items)
         {
+            Guard.NoNulls(items, nameof(items));
             if (items == null) return null;
             List<CalibrationItem> wrong = items.Where(i => !i.Correct).ToList();
             if (wrong.Count == 0) return null;
@@ -102,7 +107,7 @@ namespace Waffle.Scoring
         /// <returns>Metrics.</returns>
         public static CalibrationMetrics Compute(IReadOnlyList<CalibrationItem> items)
         {
-            ArgumentNullException.ThrowIfNull(items);
+            Guard.NoNulls(items, nameof(items));
             return new CalibrationMetrics
             {
                 Items = items.Count,
