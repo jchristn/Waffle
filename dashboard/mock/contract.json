@@ -431,6 +431,15 @@
     "refused",
     "runnerFailed"
    ]
+  },
+  "toolCalling": {
+   "open": false,
+   "values": [
+    "works",
+    "notCalled",
+    "refused",
+    "off"
+   ]
   }
  },
  "records": {
@@ -6110,13 +6119,49 @@
      "name": "reply",
      "type": "string",
      "nullable": true,
-     "text": "First 200 characters of the reply."
+     "text": "First 1,000 characters of the reply, in which the subject introduces itself."
     },
     {
      "name": "durationMs",
      "type": "number",
      "nullable": false,
-     "text": "Duration."
+     "text": "Time to the complete reply in milliseconds, or to the failure."
+    },
+    {
+     "name": "firstOutputMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time to the first output in milliseconds, or null when the reply was not streamed."
+    },
+    {
+     "name": "outputTokensPerSecond",
+     "type": "number",
+     "nullable": true,
+     "text": "Output tokens per second after the first output, or null when it could not be measured."
+    },
+    {
+     "name": "inputTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Input tokens the endpoint reported, or null."
+    },
+    {
+     "name": "outputTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Output tokens the endpoint reported, with those for reasoning, or null."
+    },
+    {
+     "name": "reasoningTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Reasoning tokens the endpoint reported, or null."
+    },
+    {
+     "name": "toolCalling",
+     "type": "string",
+     "nullable": true,
+     "text": "What the test found out about tool calls: a value of `toolCalling`, or null when it is not known."
     },
     {
      "name": "warnings",

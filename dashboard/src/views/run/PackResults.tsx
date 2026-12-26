@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorState, Loading } from '../../components/States.tsx';
 import Tile from '../../components/Tile.tsx';
-import TableScroll from '../../components/TableScroll.tsx';
+import LocalTable from '../../components/LocalTable.tsx';
 import type { Run, TaskResult } from '../../api/types.ts';
 import { readAll } from '../../api/waffle.ts';
 import { useSession } from '../../context/SessionContext.tsx';
@@ -47,12 +47,15 @@ export default function PackResults({ run }: { run: Run }) {
     <section className="table-card">
       <div className="table-title"><h2>{t('packs.results')}</h2><Link className="btn btn-small" to={`/runs/${run.id}/tasks`}>{t('packs.openTasks')}</Link></div>
       {packs.length === 0 ? <p className="muted table-note">{t('packs.none')}</p> : (
-        <TableScroll label={t('packs.results')}>
-          <table className="data">
-            <thead><tr><th>{label('field', 'packName')}</th><th className="end">{label('field', 'taskCount')}</th><th className="end">{label('field', 'trials')}</th>{OUTCOMES.map((o) => <th key={o} className="end">{label('status', o)}</th>)}</tr></thead>
-            <tbody>{packs.map((p, i) => <tr key={`${i} ${p.name}`}><td className="wrap-anywhere"><bdi>{p.name}</bdi></td><td className="end num">{formatNumber(p.tasks)}</td><td className="end num">{formatNumber(p.trials)}</td>{OUTCOMES.map((o) => <td key={o} className="end num">{formatNumber(p.outcomes[o])}</td>)}</tr>)}</tbody>
-          </table>
-        </TableScroll>
+        <LocalTable
+          id="packResults" label={t('packs.results')} rows={packs} rowId={(p, i) => `${i} ${p.name}`}
+          columns={[
+            { key: 'name', label: label('field', 'packName'), pinned: true, render: (p) => <bdi className="wrap-anywhere">{p.name}</bdi> },
+            { key: 'tasks', label: label('field', 'taskCount'), numeric: true, render: (p) => formatNumber(p.tasks) },
+            { key: 'trials', label: label('field', 'trials'), numeric: true, render: (p) => formatNumber(p.trials) },
+            ...OUTCOMES.map((o) => ({ key: o, label: label('status', o), numeric: true, render: (p: (typeof packs)[number]) => formatNumber(p.outcomes[o]) })),
+          ]}
+        />
       )}
       <p className="muted small table-note">{t('packs.help')}</p>
     </section>

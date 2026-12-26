@@ -83,7 +83,7 @@ export function useCover(scroller: RefObject<HTMLDivElement | null>, enabled = t
     if (table) observer?.observe(table);
     if (scroller.current) observer?.observe(scroller.current);
     // Only for the keyboard: a table that moves between press and release of a mouse button would lose the click.
-    // What gets the focus must not stay under the fixed column. Its own menu never moves the table, because a scroll closes a menu.
+    // What gets the focus must not stay under the fixed column. Its own menu never moves the table.
     const box = scroller.current;
     const reveal = (e: FocusEvent) => {
       const fixed = enabled ? box?.querySelector('thead .cell-actions') : null;

@@ -12,9 +12,11 @@ export default function PageHeader({ page, title, summary, crumbs, children }: {
   useEffect(() => { document.title = t('common.pageTitle', { page: heading }); }, [t, heading]);
   return (
     <header className="page-head">
-      <div>
-        {crumbs && <nav className="crumbs" aria-label={t('common.breadcrumbs')}>{crumbs.map((c) => <span key={c.to}><Link to={c.to}><bdi>{c.label}</bdi></Link> <span aria-hidden="true">/</span></span>)}</nav>}
-        <h1 className="wrap-anywhere"><bdi>{heading}</bdi></h1>
+      <div className="page-names">
+        <div className="page-path">
+          {crumbs && <nav className="crumbs" aria-label={t('common.breadcrumbs')}>{crumbs.map((c) => <span key={c.to}><Link to={c.to}><bdi>{c.label}</bdi></Link> <span aria-hidden="true">/</span></span>)}</nav>}
+          <h1 title={heading}><bdi>{heading}</bdi></h1>
+        </div>
         <div className="muted">{summary ?? (page && <p>{t(`about.${page}`)}</p>)}</div>
       </div>
       {children && <div className="page-actions">{children}</div>}

@@ -10,7 +10,7 @@ import Badge from '../components/Badge.tsx';
 import ForeignTenant from '../components/ForeignTenant.tsx';
 import { Empty, ErrorState, Loading, Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
-import TableScroll from '../components/TableScroll.tsx';
+import LocalTable from '../components/LocalTable.tsx';
 import { toApiError, type ApiError } from '../api/errors.ts';
 import type { Run, RunMessage, RunPlanPacks, RunPlanPerformance, RunPlanResponse, RunRequest } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
@@ -230,7 +230,14 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
       <div className="grid-2">
         {plan.dimensions.length > 0 && <section className="table-card">
           <div className="table-title"><h2>{t('nav.quality')}</h2></div>
-          <TableScroll label={t('nav.quality')}><table className="data"><thead><tr><th>{label('field', 'dimension')}</th><th className="end">{label('field', 'cases')}</th><th className="end">{label('field', 'trials')}</th></tr></thead><tbody>{plan.dimensions.map((d) => <tr key={d.dimension}><td>{label('dimension', d.dimension)}</td><td className="end num">{formatNumber(d.applicableCases)}{d.cases > d.applicableCases && <span className="muted"> / {formatNumber(d.cases)}</span>}</td><td className="end num">{formatNumber(d.trials)}</td></tr>)}</tbody></table></TableScroll>
+          <LocalTable
+            id="planDimensions" label={t('nav.quality')} rows={plan.dimensions} rowId={(d) => d.dimension}
+            columns={[
+              { key: 'dimension', label: label('field', 'dimension'), pinned: true, render: (d) => label('dimension', d.dimension) },
+              { key: 'cases', label: label('field', 'cases'), numeric: true, render: (d) => <>{formatNumber(d.applicableCases)}{d.cases > d.applicableCases && <span className="muted"> / {formatNumber(d.cases)}</span>}</> },
+              { key: 'trials', label: label('field', 'trials'), numeric: true, render: (d) => formatNumber(d.trials) },
+            ]}
+          />
         </section>}
         {plan.packs && <PackPlan plan={plan.packs} />}
         <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : reasonText(e.reason ?? '')}</span>{!e.eligible && e.remedy && <span className="small">{t('newRun.runnerRemedy')} <code className="ltr wrap-anywhere">{e.remedy}</code></span>}</li>)}</ul></section>
@@ -247,12 +254,14 @@ function PackPlan({ plan }: { plan: RunPlanPacks }) {
   return (
     <section className="table-card">
       <div className="table-title"><h2>{t('nav.packs')}</h2></div>
-      <TableScroll label={t('nav.packs')}>
-        <table className="data">
-          <thead><tr><th>{label('field', 'packName')}</th><th className="end">{label('field', 'taskCount')}</th><th className="end">{label('field', 'trials')}</th></tr></thead>
-          <tbody>{plan.packs.map((p) => <tr key={p.packId}><td className="wrap-anywhere"><bdi>{p.name}</bdi></td><td className="end num">{formatNumber(p.tasks)}</td><td className="end num">{formatNumber(p.trials)}</td></tr>)}</tbody>
-        </table>
-      </TableScroll>
+      <LocalTable
+        id="planPacks" label={t('nav.packs')} rows={plan.packs} rowId={(p) => p.packId}
+        columns={[
+          { key: 'name', label: label('field', 'packName'), pinned: true, render: (p) => <bdi className="wrap-anywhere">{p.name}</bdi> },
+          { key: 'tasks', label: label('field', 'taskCount'), numeric: true, render: (p) => formatNumber(p.tasks) },
+          { key: 'trials', label: label('field', 'trials'), numeric: true, render: (p) => formatNumber(p.trials) },
+        ]}
+      />
       <p className="muted small table-note">{t('newRun.packUsage')}</p>
     </section>
   );
@@ -270,12 +279,16 @@ function Measurements({ plan, messages }: { plan: RunPlanPerformance; messages: 
         <Tile label={t('newRun.tokens')} value={formatCompact(plan.estimatedInputTokens + plan.estimatedOutputTokens)} note={label('tokensSource', 'estimated')} />
         <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(plan.estimatedCostUsd)} note={plan.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
       </div>
-      <TableScroll label={t('newRun.measurements')}>
-        <table className="data">
-          <thead><tr><th>{label('field', 'probe')}</th><th className="end">{label('field', 'targetInputTokens')}</th><th className="end">{label('field', 'concurrency')}</th><th className="end">{label('field', 'requests')}</th><th>{label('field', 'status')}</th></tr></thead>
-          <tbody>{plan.workloads.map((w, i) => <tr key={`${i} ${w.name}`}><td>{label('probe', w.probe)}</td><td className="end num">{formatNumber(w.targetInputTokens)}</td><td className="end num">{formatNumber(w.concurrency)}</td><td className="end num">{formatNumber(w.requests)}</td><td><Badge status={w.skipReason === null ? 'ready' : 'skipped'} />{w.skipReason && <span className="muted small wrap-anywhere" dir="auto"> {sentenceText(w.skipReason, messages)}</span>}</td></tr>)}</tbody>
-        </table>
-      </TableScroll>
+      <LocalTable
+        id="planWorkloads" label={t('newRun.measurements')} rows={plan.workloads} rowId={(w, i) => `${i} ${w.name}`}
+        columns={[
+          { key: 'probe', label: label('field', 'probe'), pinned: true, render: (w) => label('probe', w.probe) },
+          { key: 'targetInputTokens', label: label('field', 'targetInputTokens'), numeric: true, render: (w) => formatNumber(w.targetInputTokens) },
+          { key: 'concurrency', label: label('field', 'concurrency'), numeric: true, render: (w) => formatNumber(w.concurrency) },
+          { key: 'requests', label: label('field', 'requests'), numeric: true, render: (w) => formatNumber(w.requests) },
+          { key: 'status', label: label('field', 'status'), render: (w) => <><Badge status={w.skipReason === null ? 'ready' : 'skipped'} />{w.skipReason && <span className="muted small wrap-anywhere" dir="auto"> {sentenceText(w.skipReason, messages)}</span>}</> },
+        ]}
+      />
     </section>
   );
 }

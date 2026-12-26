@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import Icon from '../components/Icon.tsx';
-import TableScroll from '../components/TableScroll.tsx';
+import LocalTable from '../components/LocalTable.tsx';
 import { useText } from '../i18n/useText.ts';
 
 export interface LegendItem { name: string; color: string; shape?: 'line' | 'box' }
@@ -21,9 +21,10 @@ export default function ChartFrame({ title, note, legend = [], table, children, 
         <ul className="legend">{legend.map((l) => <li key={l.name}><span className={l.shape === 'line' ? 'key-line' : 'key-box'} style={{ background: l.color }} aria-hidden="true" />{l.name}</li>)}</ul>
       )}
       {none ? <p className="chart-none muted">{t('chart.noData')}</p> : asTable ? (
-        <TableScroll className="chart-table" label={title}>
-          <table className="data"><thead><tr>{table.head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{table.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="num">{c}</td>)}</tr>)}</tbody></table>
-        </TableScroll>
+        <LocalTable
+          className="chart-table" label={title} rows={table.rows} rowId={(_, i) => String(i)} pageSize={100} asCards={false}
+          columns={table.head.map((h, i) => ({ key: `${i} ${h}`, label: h, pinned: i === 0, render: (r: readonly string[]) => <span className="num">{r[i]}</span> }))}
+        />
       ) : children}
     </figure>
   );

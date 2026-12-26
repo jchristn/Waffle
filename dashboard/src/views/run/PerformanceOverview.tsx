@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Badge from '../../components/Badge.tsx';
 import { Notice } from '../../components/States.tsx';
 import Tile from '../../components/Tile.tsx';
-import TableScroll from '../../components/TableScroll.tsx';
+import LocalTable from '../../components/LocalTable.tsx';
 import type { RunMessage, RunPerformance, RunPerformanceWorkload } from '../../api/types.ts';
 import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatRate } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
@@ -76,33 +76,31 @@ function Workloads({ list, messages }: { list: readonly RunPerformanceWorkload[]
   return (
     <section className="table-card">
       <div className="table-title"><h2>{t('performance.workloads')}</h2></div>
-      <TableScroll label={t('performance.workloads')}>
-        <table className="data">
-          <thead><tr><th>{label('field', 'probe')}</th><th className="end">{label('field', 'targetInputTokens')}</th><th className="end">{label('field', 'concurrency')}</th><th className="end">{label('field', 'succeeded')}</th><th className="end">{label('field', 'requestsPerSecond')}</th><th className="end">{label('field', 'outputTokensPerSecond')}</th><th>{label('field', 'status')}</th></tr></thead>
-          <tbody>{list.map((w, i) => <Workload key={`${i} ${w.name}`} w={w} messages={messages} />)}</tbody>
-        </table>
-      </TableScroll>
+      <LocalTable
+        id="workloads" label={t('performance.workloads')} rows={list} rowId={(w, i) => `${i} ${w.name}`}
+        columns={[
+          { key: 'probe', label: label('field', 'probe'), pinned: true, render: (w) => label('probe', w.probe) },
+          { key: 'targetInputTokens', label: label('field', 'targetInputTokens'), numeric: true, render: (w) => formatNumber(w.targetInputTokens) },
+          { key: 'concurrency', label: label('field', 'concurrency'), numeric: true, render: (w) => formatNumber(w.concurrency) },
+          { key: 'succeeded', label: label('field', 'succeeded'), numeric: true, render: (w) => formatOf(w.succeeded, w.requests) },
+          { key: 'requestsPerSecond', label: label('field', 'requestsPerSecond'), numeric: true, render: (w) => (w.requestsPerSecond === null ? '-' : formatNumber(w.requestsPerSecond)) },
+          { key: 'outputTokensPerSecond', label: label('field', 'outputTokensPerSecond'), numeric: true, render: (w) => (w.outputTokensPerSecond === null ? '-' : formatRate(w.outputTokensPerSecond)) },
+          { key: 'status', label: label('field', 'status'), render: (w) => <WorkloadState w={w} messages={messages} /> },
+        ]}
+      />
     </section>
   );
 }
 
-function Workload({ w, messages }: { w: RunPerformanceWorkload; messages: readonly RunMessage[] }) {
+function WorkloadState({ w, messages }: { w: RunPerformanceWorkload; messages: readonly RunMessage[] }) {
   const { label } = useText();
   const failures = Object.entries(w.failures);
   const reason = w.skipReason ?? w.incompleteReason;
   return (
-    <tr>
-      <td>{label('probe', w.probe)}</td>
-      <td className="end num">{formatNumber(w.targetInputTokens)}</td>
-      <td className="end num">{formatNumber(w.concurrency)}</td>
-      <td className="end num">{formatOf(w.succeeded, w.requests)}</td>
-      <td className="end num">{w.requestsPerSecond === null ? '-' : formatNumber(w.requestsPerSecond)}</td>
-      <td className="end num">{w.outputTokensPerSecond === null ? '-' : formatRate(w.outputTokensPerSecond)}</td>
-      <td>
-        <Badge status={w.skipReason !== null ? 'skipped' : w.complete ? 'completed' : 'incomplete'} />
-        {reason && <span className="muted small wrap-anywhere" dir="auto"> {sentenceText(reason, messages)}</span>}
-        {failures.map(([kind, count]) => <div key={kind} className="muted small">{label('errorClass', kind)}: {formatNumber(count)}</div>)}
-      </td>
-    </tr>
+    <>
+      <Badge status={w.skipReason !== null ? 'skipped' : w.complete ? 'completed' : 'incomplete'} />
+      {reason && <span className="muted small wrap-anywhere" dir="auto"> {sentenceText(reason, messages)}</span>}
+      {failures.map(([kind, count]) => <div key={kind} className="muted small">{label('errorClass', kind)}: {formatNumber(count)}</div>)}
+    </>
   );
 }

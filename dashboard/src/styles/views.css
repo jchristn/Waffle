@@ -50,7 +50,25 @@ details[open] > summary { margin-bottom: 10px; }
 .service-list li { display: grid; gap: 1px; justify-items: start; }
 .service-list a { display: inline-flex; gap: 5px; align-items: center; font-weight: 600; }
 .split { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
-.explorer { grid-template-columns: 340px minmax(0, 1fr); }
+.search-select { position: relative; display: grid; gap: 4px; min-width: 0; }
+.search-select-label { font-size: var(--fs-sm); font-weight: 600; }
+.search-select-button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); text-align: start; }
+.search-select-value, .search-select-option { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.search-select-value { flex: 1; }
+.search-select-value code, .search-select-option code { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.search-select-more { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-select-list { position: absolute; z-index: 30; top: calc(100% + 4px); inset-inline: 0; display: grid; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow); }
+.search-select-list > [role="listbox"] { max-height: min(460px, 55vh); overflow-y: auto; }
+.search-select-group { padding: 8px 8px 3px; font-size: var(--fs-xs); font-weight: 650; color: var(--text-muted); }
+.search-select-option { padding: 6px 8px; border-radius: 4px; font-size: var(--fs-sm); cursor: pointer; }
+.search-select-option:hover, .search-select-option[aria-selected="true"] { background: var(--surface-alt); }
+.search-select-option[aria-selected="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.response-facts { gap: 6px 22px; }
+.copy-list { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.copy-list dl { margin: 0; }
+.copy-list dl > div { display: grid; grid-template-columns: minmax(120px, 240px) minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 3px 10px; border-top: 1px solid var(--border); font: var(--fs-xs) / 1.5 var(--mono); }
+.copy-list dt { color: var(--text-muted); overflow-wrap: anywhere; }
+.copy-list dd { margin: 0; }
 .side-list { display: grid; gap: 3px; max-height: 76vh; overflow-y: auto; padding: 10px; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .side-list .nav-item { width: 100%; text-align: start; }
 .side-list .nav-item > span:first-child:not(.method) { flex: 1; min-width: 0; }
@@ -69,7 +87,10 @@ input.setting-search { width: min(100%, 360px); }
 .with-unit > select:nth-child(2) { flex: none; width: auto; max-width: 45%; }
 .sticky-actions { position: sticky; bottom: 0; z-index: 2; padding: 10px 0; background: var(--bg); }
 .filter-row { align-items: flex-end; gap: 10px 16px; }
-.filter-row .filter { min-width: 150px; }
+.filter-row .filter { min-width: 150px; align-self: flex-end; }
+.filter-row .segmented { align-self: flex-end; }
+.filter-row .segmented button { min-height: 28px; }
+.filter-row .filter select { min-height: 30px !important; }
 
 /* Explorers */
 .method { display: inline-block; min-width: 54px; padding: 1px 6px; border-radius: 4px; font: 650 0.68rem / 1.6 var(--mono); text-align: center; background: var(--info-soft); color: var(--info); flex: none; }
@@ -130,7 +151,7 @@ button.tile { text-align: start; }
 button.tile:hover:not(:disabled) { border-color: var(--accent); }
 
 @media (max-width: 1100px) { .trial-split { grid-template-columns: minmax(0, 1fr); } .messages { max-height: 520px; } }
-@media (max-width: 860px) { .split, .explorer { grid-template-columns: minmax(0, 1fr); } .side-list { max-height: 260px; } }
+@media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } .side-list { max-height: 260px; } }
 @media (max-width: 560px) { .record > div { grid-template-columns: minmax(0, 1fr); } .login { padding: 10px; } .login-card { padding: 20px 16px; } .wf-row { grid-template-columns: 38% minmax(0, 1fr); } }
 .setup-steps { display: grid; gap: 16px; padding: 0; list-style: none; counter-reset: step; }
 .setup-steps li { display: grid; gap: 8px; min-width: 0; counter-increment: step; }

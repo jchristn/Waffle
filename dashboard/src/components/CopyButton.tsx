@@ -20,17 +20,17 @@ async function copy(value: string): Promise<boolean> {
   }
 }
 
-/** Copies the exact value and shows a check mark for a moment. */
-export default function CopyButton({ value, name }: { value: string; name?: string }) {
+/** Copies the exact value and shows a check mark for a moment. With `text` it is a button with these words. */
+export default function CopyButton({ value, name, text: words }: { value: string; name?: string; text?: string }) {
   const { t } = useText();
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const text = done ? t('common.copied') : name ? t('common.copyNamed', { name }) : t('common.copy');
+  const text = done ? t('common.copied') : words ? words : name ? t('common.copyNamed', { name }) : t('common.copy');
   return (
     <button
       type="button"
-      className="icon-btn icon-btn-sm"
+      className={words ? 'btn btn-small' : 'icon-btn icon-btn-sm'}
       aria-label={text}
       title={text}
       onClick={() => {
@@ -41,7 +41,7 @@ export default function CopyButton({ value, name }: { value: string; name?: stri
         });
       }}
     >
-      <Icon name={done ? 'check' : 'copy'} size={13} />
+      <Icon name={done ? 'check' : 'copy'} size={13} />{words && text}
     </button>
   );
 }

@@ -180,7 +180,7 @@ namespace Waffle.Server.Http
             {
                 // No body.
             },
-            new ApiRoute("Subjects", "POST", "/api/v1/subjects/{id}/test", RoleEnum.TenantAdministrator, 200, "Send one short request to the subject. A subject that does not answer still gives 200 with succeeded: false.", new List<string> { "notFound" })
+            new ApiRoute("Subjects", "POST", "/api/v1/subjects/{id}/test", RoleEnum.TenantAdministrator, 200, "Ask the subject to introduce itself and to call a tool, and measure its answer. A subject that does not answer still gives 200 with succeeded: false.", new List<string> { "notFound" })
             {
                 ResponseType = typeof(SubjectTestResponse)
             },

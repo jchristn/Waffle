@@ -62,14 +62,15 @@ test('in Arabic the texts are translated, and keys and values keep their order',
 test('the API explorer has translated groups in order and describes an operation once', async ({ page }) => {
   await signIn(page, { locale: 'de' });
   await go(page, '/api-explorer');
-  const groups = page.locator('.side-list details > summary');
+  await page.locator('.search-select-button').click();
+  const groups = page.locator('.search-select-group');
   await expect(groups).toHaveText(['System', 'Sitzungen', 'Identität', 'Subjekte', 'Katalog', 'Läufe', 'Ergebnisse', 'Ablaufdaten', 'Analyse', 'Übertragung', 'Runner', 'Verlauf']);
   // The translated name of a group finds its operations.
-  await page.locator('.side-list input').fill('ergebnisse report');
-  await page.locator('.side-list button').filter({ hasText: '/runs/{id}/report' }).click();
+  await page.locator('.search-select-list input').fill('ergebnisse report');
+  await page.getByRole('listbox').getByRole('option').filter({ hasText: '/runs/{id}/report' }).click();
   const title = page.getByRole('heading', { name: 'The Waffle report.' });
   await expect(title).toHaveAttribute('lang', 'en');
   await expect(page.locator('#main p[lang=en]').first()).toHaveText('Callers who may not read content get it without transcripts and evidence. Needs the role viewer.');
-  expect((await page.locator('#main').innerText()).split('The Waffle report.')).toHaveLength(2);
+  expect((await page.getByRole('region', { name: 'Anfrage' }).innerText()).split('The Waffle report.')).toHaveLength(2);
   expect(await accessibility(page)).toEqual([]);
 });

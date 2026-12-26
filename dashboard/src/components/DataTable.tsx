@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import ActionMenu, { type Action } from './ActionMenu.tsx';
 import Icon, { type IconName } from './Icon.tsx';
+import TableBar from './TableBar.tsx';
 import { Empty, ErrorState, Loading, Notice } from './States.tsx';
-import { PAGE_SIZES, pageQuery, type Query } from '../api/query.ts';
+import { pageQuery, type Query } from '../api/query.ts';
 import type { Page } from '../api/types.ts';
 import { errorText } from '../utils/errorText.ts';
 import { fromWire, toWire, validateField } from '../utils/validate.ts';
+import { useColumns } from '../hooks/useColumns.ts';
 import { useCover } from '../hooks/useCover.ts';
 import { useNarrow } from '../hooks/useNarrow.ts';
 import { useRemote } from '../hooks/useRemote.ts';
-import { isStringList, useStored } from '../hooks/useStored.ts';
 import { useTableState } from '../hooks/useTableState.ts';
 import { formatNumber } from '../i18n/formatters.ts';
 import i18next from '../i18n/index.ts';
@@ -21,7 +22,7 @@ export interface Column<T> {
   render: (row: T) => ReactNode;
   /** Name of the server's sort field. Without it the column cannot be sorted. */
   sort?: string;
-  /** Always shown, and left out of the column picker. */
+  /** Always shown, and cannot be hidden. */
   pinned?: boolean;
   hidden?: boolean;
   numeric?: boolean;
@@ -167,11 +168,9 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   }, [load, page, size, sort, filterKey, version]);
   const { data, error, loading, reload } = useRemote(fetchPage, refreshMs);
 
-  const [saved, setSaved] = useStored<string[] | null>(`waffle.table.${id}.columns`, null, (v): v is string[] | null => v === null || isStringList(v));
-  const [picking, setPicking] = useState(false);
+  const choices = useColumns(id, columns);
+  const visible = choices.visible;
   const [showFilters, setShowFilters] = useState(false);
-  const isShown = (c: Column<T>) => c.pinned === true || (saved ? saved.includes(c.key) : !c.hidden);
-  const visible = columns.filter(isShown);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setSelected(new Set()), [page, size, sort, filterKey]);
 
@@ -201,42 +200,15 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   const toggle = (key: string) => setSelected((old) => { const next = new Set(old); if (!next.delete(key)) next.add(key); return next; });
   const open = (e: MouseEvent, row: T) => { if (!(e.target instanceof Element && e.target.closest(INTERACTIVE)) && !window.getSelection()?.toString()) onOpen?.(row); };
   const span = visible.length + (bulk ? 1 : 0) + (actions ? 1 : 0);
-  const pager = (name: IconName, label: string, target: number, disabled: boolean) => (
-    <button type="button" className="icon-btn icon-btn-sm" aria-label={label} title={label} disabled={disabled} onClick={() => state.setPage(target)}><Icon name={name} /></button>
-  );
 
   return (
     <section className="table-card" aria-label={title}>
       {(title || tools) && <div className="table-title">{title && <h2>{title}</h2>}<div className="row">{tools}</div></div>}
-      <div className="table-bar">
-        <div className="row-tight">
-          {pager('first', t('table.first'), 1, page <= 1)}
-          {pager('prev', t('table.previous'), page - 1, page <= 1)}
-          <PageJump page={Math.min(page, pages)} pages={pages} onJump={state.setPage} />
-          {pager('next', t('table.next'), page + 1, page >= pages)}
-          {pager('last', t('table.last'), pages, page >= pages)}
-        </div>
-        <span className="table-count" aria-live="polite">
-          {data && (total === 0 ? t('table.none') : t('table.range', { from: formatNumber((page - 1) * size + 1), to: formatNumber(Math.min(total, page * size)), count: total, total: formatNumber(total) }))}
-        </span>
-        <div className="row-tight table-bar-end">
-          <label className="row-tight small"><span className="hide-small muted">{t('table.perPage')}</span>
-            <select className="size-select" aria-label={t('table.perPage')} value={size} onChange={(e) => state.setSize(Number(e.target.value))}>{PAGE_SIZES.map((s) => <option key={s} value={s}>{formatNumber(s)}</option>)}</select>
-          </label>
-          {filters.length > 0 && <button type="button" className="btn btn-small filter-toggle" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}><Icon name="search" size={13} />{t('table.filters')}{active > 0 ? ` (${formatNumber(active)})` : ''}</button>}
-          <button type="button" className="btn btn-small" aria-expanded={picking} aria-label={t('table.columns')} title={t('table.columns')} onClick={() => setPicking((v) => !v)}><Icon name="columns" size={13} /><span className="hide-small">{t('table.columns')}</span></button>
-          <button type="button" className="icon-btn icon-btn-sm" onClick={reload} aria-label={t('common.refresh')} title={t('common.refresh')}><Icon name="refresh" size={14} /></button>
-        </div>
-      </div>
-      {picking && (
-        <fieldset className="column-picker">
-          <legend>{t('table.chooseColumns')}</legend>
-          {columns.filter((c) => !c.pinned).map((c) => (
-            <label key={c.key} className="check"><input type="checkbox" checked={isShown(c)} onChange={(e) => setSaved(columns.filter((x) => (x.key === c.key ? e.target.checked : isShown(x)) && !x.pinned).map((x) => x.key))} /><span>{c.label}</span></label>
-          ))}
-          <button type="button" className="btn btn-small" onClick={() => setSaved(null)}>{t('table.defaultColumns')}</button>
-        </fieldset>
-      )}
+      <TableBar
+        page={page} size={size} total={data ? total : null} onPage={state.setPage} onSize={state.setSize} choices={choices}
+        before={filters.length > 0 && <button type="button" className="btn btn-small filter-toggle" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}><Icon name="search" size={13} />{t('table.filters')}{active > 0 ? ` (${formatNumber(active)})` : ''}</button>}
+        after={<button type="button" className="icon-btn icon-btn-sm" onClick={reload} aria-label={t('common.refresh')} title={t('common.refresh')}><Icon name="refresh" size={14} /></button>}
+      />
       {filters.length > 0 && (
         <div className={showFilters ? 'filters filters-open' : 'filters'}>
           {filters.map((f) => <FilterInput key={f.name} filter={f} value={state.filters[f.name] ?? ''} onChange={(v) => state.setFilter(f.name, v)} />)}
@@ -315,19 +287,4 @@ export default function DataTable<T>(props: DataTableProps<T>) {
 /** Rows open with a click. This button gives the keyboard the same thing. */
 function PrimaryCell({ children, onOpen }: { children: ReactNode; onOpen: () => void }) {
   return typeof children === 'string' || typeof children === 'number' ? <button type="button" className="btn btn-link" onClick={onOpen}><bdi>{children}</bdi></button> : <>{children}</>;
-}
-
-function PageJump({ page, pages, onJump }: { page: number; pages: number; onJump: (page: number) => void }) {
-  const { t } = useText();
-  const [draft, setDraft] = useState(String(page));
-  useEffect(() => setDraft(String(page)), [page]);
-  const problem = validateField(draft, { type: 'number', required: true, integer: true, min: 1, max: pages });
-  const go = () => { if (problem) setDraft(String(page)); else if (Number(draft) !== page) onJump(Number(draft)); };
-  return (
-    <span className="row-tight small">
-      <span className="hide-small">{t('table.page')}</span>
-      <input className="page-input" inputMode="numeric" aria-label={t('table.goToPage')} aria-invalid={problem ? true : undefined} title={problem ?? t('table.goToPage')} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={go} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} />
-      <span className="nowrap">{t('table.ofPages', { count: pages, total: formatNumber(pages) })}</span>
-    </span>
-  );
 }

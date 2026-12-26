@@ -15,6 +15,7 @@ namespace Test.Shared.Runner
     using Test.Shared.Subjects;
     using Waffle;
     using Waffle.Reporting;
+    using Waffle.Cases;
     using Waffle.Runner.Execution;
     using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
@@ -46,6 +47,7 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "Suites", "Suites sent with the offer are used, and bad ones fail the run", SuitesAsync),
                 new TestCaseDescriptor(_Suite, "BadSettings", "An unknown dimension fails the run with a reason", BadSettingsAsync),
                 new TestCaseDescriptor(_Suite, "SubjectRequests", "Subject tests and model lists work with the real executor", SubjectRequestsAsync),
+                new TestCaseDescriptor(_Suite, "SubjectProbe", "A connection test measures the reply and tells whether tool calls work", SubjectProbeAsync),
                 new TestCaseDescriptor(_Suite, "Leftovers", "Processes that a crash left behind are stopped, and others are not", LeftoversAsync),
                 new TestCaseDescriptor(_Suite, "LeftoversAtStart", "A starting runner stops what a crashed one left behind", LeftoversAtStartAsync)
             });
@@ -312,6 +314,34 @@ namespace Test.Shared.Runner
                 CoreAssert.Equal("Failed invalidConfiguration", end.Outcome + " " + end.Code, "end");
                 CoreAssert.True((end.Reason ?? "").Contains("no-such-dimension", StringComparison.Ordinal), "reason: " + end.Reason);
             }
+        }
+
+        private static async Task SubjectProbeAsync(CancellationToken ct)
+        {
+            using (StubModelServer model = new StubModelServer(r => r.Tools.Count < 1 ? StubReply.Text("  I am a stub.  ")
+                : r.Model == "refuses" ? new StubReply { StatusCode = 400, RawBody = "{\"error\":{\"message\":\"no tools\"}}" }
+                : r.Model == "breaks" ? new StubReply { StatusCode = 401 }
+                : r.Model == "ignores" ? StubReply.Text("It is noon.")
+                : new StubReply { ToolCalls = new List<ToolCall> { new ToolCall { Id = "1", Name = "get_time", ArgumentsJson = "{}" } } }))
+            {
+                foreach (KeyValuePair<string, string?> item in new Dictionary<string, string?> { { "calls", ToolCallings.Works }, { "ignores", ToolCallings.NotCalled }, { "refuses", ToolCallings.Refused }, { "breaks", null } })
+                {
+                    SubjectProbeResult found = await ProbeAsync(model, item.Key, true, ct).ConfigureAwait(false);
+                    CoreAssert.Equal(item.Value, found.ToolCalling, item.Key);
+                    CoreAssert.True(found.Problem == null && found.Reply == "I am a stub." && found.DurationMs > 0, item.Key + ": " + found.Problem + " " + found.Reply);
+                }
+                int before = model.Requests.Count;
+                CoreAssert.Equal(ToolCallings.Off, (await ProbeAsync(model, "calls", false, ct).ConfigureAwait(false)).ToolCalling, "tools are off");
+                CoreAssert.Equal(before + 1, model.Requests.Count, "nothing is asked about tools that are off");
+            }
+            SubjectProbeResult odd = new SubjectProbeResult { DurationMs = Double.NaN, FirstOutputMs = -1, OutputTokensPerSecond = Double.PositiveInfinity, InputTokens = -5 };
+            CoreAssert.True(odd.DurationMs == 0 && odd.FirstOutputMs == 0 && odd.OutputTokensPerSecond == null && odd.InputTokens == 0, "values out of range");
+        }
+
+        private static async Task<SubjectProbeResult> ProbeAsync(StubModelServer server, string model, bool tools, CancellationToken ct)
+        {
+            SubjectSpec spec = new SubjectSpec { Access = "api", Provider = "openai", Endpoint = server.OpenAiEndpoint.ToString(), Model = model, EnableTools = tools };
+            using (ISubject subject = SubjectFactory.Create(spec, name => null, null).Subject!) return await SubjectProbe.RunAsync(subject, tools, ct).ConfigureAwait(false);
         }
 
         private static async Task SubjectRequestsAsync(CancellationToken ct)

@@ -105,7 +105,10 @@ Things that hold on every page:
   is, such as "High confidence", is never green.
 - Up to a width of 600 pixels, rows are cards with the name of each value, so no number stands behind the edge. In wider
   tables, a number or time that would be seen only in part, at an edge or beside the fixed menu column, is hidden until the table is scrolled.
-  A new wide table outside `DataTable` goes into `TableScroll`, which does this too.
+  A new table uses `DataTable` when the server pages it, and `LocalTable` when the page already has its rows. Both have the
+  same bar (`TableBar`) with pages, page size and a **Columns** button, which opens a menu to show or hide columns. The
+  choice is kept in the browser for each table. A column that names the row cannot be hidden.
+- A page whose code is still loading shows that at once. The code of the other pages is read in the background after sign-in.
 - Chosen columns, page size, colors and language are kept in the browser. So is the tenant that a system administrator
   chose, for each person, until that tenant is gone. On a phone the tenant is in a line below the top bar.
 - With "All tenants", lists have a column for the tenant, and every form that creates something asks for one.

@@ -32,7 +32,12 @@
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
 .page-head p { color: var(--text-muted); max-width: 72ch; }
 .page-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.crumbs { display: flex; flex-wrap: wrap; gap: 6px; font-size: var(--fs-xs); color: var(--text-muted); margin-bottom: 2px; }
+.page-names { flex: 1 1 420px; min-width: 0; }
+.page-path { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
+.page-path h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crumbs { display: flex; flex: 0 1 auto; gap: 6px; min-width: 40px; overflow: hidden; color: var(--text-muted); }
+.crumbs a { display: inline-block; padding-block: 4px; }
+.crumbs > span { overflow: hidden; text-overflow: ellipsis; min-width: 24px; }
 .language { width: auto !important; max-width: 160px; }
 .tenant-strip { display: none; }
 .scrim { display: none; }

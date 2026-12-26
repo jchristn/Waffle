@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import CodeViewer, { JsonViewer } from '../components/CodeViewer.tsx';
+import CopyButton from '../components/CopyButton.tsx';
 import Icon from '../components/Icon.tsx';
 import PageHeader from '../components/PageHeader.tsx';
-import { Empty, ErrorState, Loading, Notice } from '../components/States.tsx';
+import SearchSelect from '../components/SearchSelect.tsx';
+import { ErrorState, Loading, Notice } from '../components/States.tsx';
 import { isAbort, toApiError, type ApiError } from '../api/errors.ts';
 import { McpClient, type McpTool } from '../api/mcp.ts';
 import { useSession } from '../context/SessionContext.tsx';
@@ -28,25 +30,24 @@ export default function McpExplorer() {
   const { api } = useSession();
   const client = useMemo(() => new McpClient(api.http), [api]);
   const { data, error, reload } = useRemote(useCallback(async (s: AbortSignal) => { const server = await client.connect(s); return { server, tools: await client.tools(s) }; }, [client]));
-  const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState('');
   const address = `${window.location.origin}/mcp`;
   const tool = data?.tools.find((x) => x.name === chosen);
-  const found = data?.tools.filter((x) => `${x.name} ${x.description}`.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   return (
     <>
       <PageHeader page="mcpExplorer" />
       <details className="panel"><summary>{t('mcp.connect')}</summary><p className="muted">{t('mcp.connectHelp')}</p><CodeViewer title={CONFIGURATION_FILE} pretty={false} text={JSON.stringify({ mcpServers: { waffle: { type: 'http', url: address, headers: { Authorization: 'Bearer ${WAFFLE_KEY}' } } } }, null, 2)} /></details>
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading label={t('mcp.connecting')} /> : (
-        <div className="split explorer">
-          <nav className="panel side-list" aria-label={t('mcp.tools')}>
+        <>
+          <section className="panel stack-sm">
+            <SearchSelect
+              label={t('mcp.tools')} placeholder={t('mcp.choose')} value={chosen} onPick={setChosen}
+              options={data.tools.map((x) => ({ key: x.name, text: `${x.name} ${x.description}`, show: <><code className="ltr">{x.name}</code><span className="muted small search-select-more" lang="en" dir="auto">{x.description}</span></> }))}
+            />
             <p className="small muted ltr">{data.server.name} {data.server.version}</p>
-            <input type="search" aria-label={t('table.search')} placeholder={t('table.search')} maxLength={200} value={search} onChange={(e) => setSearch(e.target.value)} />
-            {found.length === 0 && <p className="muted small">{t('table.noMatches')}</p>}
-            {found.map((x) => <button key={x.name} type="button" className="nav-item" aria-current={x.name === chosen ? 'page' : undefined} onClick={() => setChosen(x.name)}><span className="wrap-anywhere ltr">{x.name}</span></button>)}
-          </nav>
-          {tool ? <Tool key={tool.name} tool={tool} client={client} /> : <Empty title={t('mcp.choose')} icon="plug">{t('about.mcpExplorer')}</Empty>}
-        </div>
+          </section>
+          {tool && <Tool key={tool.name} tool={tool} client={client} />}
+        </>
       )}
     </>
   );
@@ -73,7 +74,7 @@ function Tool({ tool, client }: { tool: McpTool; client: McpClient }) {
   const content = (answer?.result as { content?: { type?: string; text?: string }[]; isError?: boolean } | null) ?? {};
   const texts = Array.isArray(content.content) ? content.content.filter((c) => c.type === 'text' && typeof c.text === 'string').map((c) => c.text!) : [];
   return (
-    <div className="stack">
+    <>
       <section className="panel stack-sm">
         <h2 className="ltr">{tool.name}</h2>
         <p lang="en" dir="auto">{tool.description}</p>
@@ -84,7 +85,7 @@ function Tool({ tool, client }: { tool: McpTool; client: McpClient }) {
         <details><summary>{t('mcp.schema')}</summary><JsonViewer value={tool.inputSchema} title={t('mcp.schema')} /></details>
       </section>
       {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
-      {answer && <section className="panel stack-sm"><div className="row spread"><h2>{t('explorer.response')}</h2><span className="small">{formatDuration(answer.ms)}</span></div>{content.isError && <Notice tone="danger">{t('mcp.toolError')}</Notice>}{texts.map((x, i) => <CodeViewer key={i} text={x} />)}<details open={texts.length === 0 || undefined}><summary>JSON</summary><JsonViewer value={answer.result} title="JSON" /></details></section>}
-    </div>
+      {answer && <section className="panel stack-sm"><div className="row spread"><h2>{t('explorer.response')}</h2><span className="row-tight small">{formatDuration(answer.ms)}<CopyButton value={JSON.stringify(answer.result, null, 2)} text={t('explorer.copyResponse')} /></span></div>{content.isError && <Notice tone="danger">{t('mcp.toolError')}</Notice>}{texts.map((x, i) => <CodeViewer key={i} text={x} />)}<details open={texts.length === 0 || undefined}><summary>JSON</summary><JsonViewer value={answer.result} title="JSON" /></details></section>}
+    </>
   );
 }

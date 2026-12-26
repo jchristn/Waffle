@@ -36,6 +36,7 @@ namespace Waffle.Server.Core.Services
         private readonly IDatabase _Database;
         private readonly SecretProtector _Protector;
         private readonly EndpointGuard _Guard;
+        private readonly ConnectionCheck _Connection;
         private readonly IHttpTransport _Transport;
         private readonly ChangeLog _Changes;
         private readonly RunnerHub _Hub;
@@ -54,6 +55,7 @@ namespace Waffle.Server.Core.Services
             _Database = Require.NotNull(database, nameof(database));
             _Protector = Require.NotNull(protector, nameof(protector));
             _Guard = Require.NotNull(guard, nameof(guard));
+            _Connection = new ConnectionCheck(guard);
             _Transport = Require.NotNull(transport, nameof(transport));
             _Changes = Require.NotNull(changes, nameof(changes));
             _Hub = Require.NotNull(hub, nameof(hub));
@@ -229,7 +231,7 @@ namespace Waffle.Server.Core.Services
             await _Changes.RecordAsync(caller, "subject", "deleted", id, subject.Name, subject.TenantId, token).ConfigureAwait(false);
         }
 
-        /// <summary>Send one short request to a subject and store the outcome.</summary>
+        /// <summary>Ask a subject to introduce itself and to call a tool, and store the outcome.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="id">Subject.</param>
         /// <param name="token">Cancellation token.</param>
@@ -300,6 +302,11 @@ namespace Waffle.Server.Core.Services
             if (subject.RunnerOnly || subject.Access != SubjectAccessEnum.Api) return await AskModelsAsync(subject, key, token).ConfigureAwait(false);
             SubjectSpec spec = await BuildSpecAsync(subject, token).ConfigureAwait(false);
             if (key != null) spec.ApiKey = key;
+            // Somebody is waiting for the list, and an address that swallows connections would keep them for the whole limit of a request.
+            if (Uri.TryCreate(subject.Endpoint, UriKind.Absolute, out Uri? address) && await _Connection.IsSilentAsync(address, token).ConfigureAwait(false))
+            {
+                throw new ServerException(ErrorCodes.EndpointFailed, "Nothing answered at this address within " + _Connection.Limit.TotalSeconds + " seconds.").With("reason", ModelListProblems.Unreachable);
+            }
             try
             {
                 return await ModelDiscovery.ListAsync(spec, name => null, token).ConfigureAwait(false);
@@ -614,7 +621,14 @@ namespace Waffle.Server.Core.Services
                 RunnerSubjectTestResult found = await _Hub.AskAsync<RunnerSubjectTestResult>(session, new RunnerSubjectTestRequest { Subject = await RunnerOfferBuilder.SubjectAsync(subject, this, token).ConfigureAwait(false) }, token).ConfigureAwait(false);
                 ret.DurationMs = found.DurationMs;
                 ret.ServedModel = found.ServedModel;
-                ret.Reply = found.Reply != null && found.Reply.Length > 200 ? found.Reply.Substring(0, 200) : found.Reply;
+                ret.Reply = Start(found.Reply);
+                ret.FirstOutputMs = found.FirstOutputMs;
+                ret.OutputTokensPerSecond = found.OutputTokensPerSecond;
+                ret.InputTokens = found.InputTokens;
+                ret.OutputTokens = found.OutputTokens;
+                ret.ReasoningTokens = found.ReasoningTokens;
+                // A runner of a later version may know more values.
+                ret.ToolCalling = found.ToolCalling != null && ToolCallings.All.Contains(found.ToolCalling) ? found.ToolCalling : null;
                 // A runner of an earlier version calls an empty reply a success.
                 bool empty = found.Success && String.IsNullOrWhiteSpace(found.Reply);
                 ret.Succeeded = found.Success && !empty;
@@ -648,6 +662,7 @@ namespace Waffle.Server.Core.Services
             }
             if (subject.Endpoint != null && Uri.TryCreate(subject.Endpoint, UriKind.Absolute, out Uri? uri) && uri.IsLoopback) ret.Warnings.Add("This address points to the computer or container that runs the server, not to your own computer.");
             Stopwatch watch = Stopwatch.StartNew();
+            double? duration = null;
             SubjectSpec? spec = null;
             using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(token);
             limit.CancelAfter(TimeSpan.FromSeconds(Math.Min(subject.TimeoutSeconds, 60)));
@@ -658,14 +673,18 @@ namespace Waffle.Server.Core.Services
                 using ISubject client = built.Subject ?? throw new WaffleConfigurationException("The subject could not be built.");
                 // The factory warns about keys on a command line, but this key came from the store.
                 ret.Warnings.AddRange(built.Warnings.Where(w => !w.Contains("--api-key", StringComparison.Ordinal)));
-                Waffle.Subjects.SubjectRequest request = new Waffle.Subjects.SubjectRequest();
-                request.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = "Reply with the word ready." });
-                SubjectResponse response = await client.SendAsync(request, limit.Token).ConfigureAwait(false);
-                string? empty = EmptyReply.Explain(response);
-                ret.Succeeded = empty == null;
-                ret.ServedModel = response.ServedModel;
-                ret.Reply = response.Content.Length > 200 ? response.Content.Substring(0, 200) : response.Content;
-                if (empty != null) Fail(ret, RunnerErrorCodes.EmptyReply, empty);
+                SubjectProbeResult found = await SubjectProbe.RunAsync(client, subject.EnableTools, limit.Token).ConfigureAwait(false);
+                duration = found.DurationMs;
+                ret.Succeeded = found.Problem == null;
+                ret.ServedModel = found.ServedModel;
+                ret.Reply = Start(found.Reply);
+                ret.FirstOutputMs = found.FirstOutputMs;
+                ret.OutputTokensPerSecond = found.OutputTokensPerSecond;
+                ret.InputTokens = found.InputTokens;
+                ret.OutputTokens = found.OutputTokens;
+                ret.ReasoningTokens = found.ReasoningTokens;
+                ret.ToolCalling = found.ToolCalling;
+                if (found.Problem != null) Fail(ret, RunnerErrorCodes.EmptyReply, found.Problem);
                 else ret.Message = "The subject answered.";
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
@@ -686,8 +705,13 @@ namespace Waffle.Server.Core.Services
             {
                 Fail(ret, ErrorCodes.SubjectInvalid, spec == null ? e.Message : Clean(e.Message, spec));
             }
-            ret.DurationMs = Math.Round(watch.Elapsed.TotalMilliseconds, 3);
+            ret.DurationMs = duration ?? Math.Round(watch.Elapsed.TotalMilliseconds, 3);
             return ret;
+        }
+
+        private static string? Start(string? reply)
+        {
+            return reply != null && reply.Length > 1000 ? reply.Substring(0, 1000) : reply;
         }
 
         private static void Fail(SubjectTestResponse response, string code, string message)

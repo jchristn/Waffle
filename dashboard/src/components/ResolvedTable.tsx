@@ -5,7 +5,7 @@ import { formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { originText, settingText } from './SettingsEditor.tsx';
 import UnlistedOption from './UnlistedOption.tsx';
-import TableScroll from './TableScroll.tsx';
+import LocalTable from './LocalTable.tsx';
 
 /** Settings with their final value and where each came from. */
 export default function ResolvedTable({ settings, title, running }: { title: string; /** Steps that run. The settings of the others are folded. Without it, all are shown. */ running?: readonly string[]; settings: readonly (Omit<ResolvedSetting, 'affectsResults'> & { affectsResults: boolean | null })[] }) {
@@ -30,23 +30,16 @@ export default function ResolvedTable({ settings, title, running }: { title: str
           <select className="language" aria-label={label('field', 'step')} value={step} onChange={(e) => setStep(e.target.value)}><option value="">{t('table.any')}</option><UnlistedOption value={step} listed={steps} text={label('step', step)} />{steps.map((s) => <option key={s} value={s}>{label('step', s)}</option>)}</select>
         </div>
       </div>
-      <TableScroll className="table-windowed" label={title}>
-        <table className="data">
-          <thead><tr>{['step', 'name', 'value', 'origin', 'affectsResults'].map((h) => <th key={h} scope="col">{label('field', h)}</th>)}</tr></thead>
-          <tbody>
-            {rows.map((s, i) => (
-              <tr key={i}>
-                <td>{label('step', s.step)}{s.scope && <div className="muted small ltr">{s.scope}</div>}</td>
-                <td title={label('settingHelp', s.name)}>{label('settingName', s.name)}</td>
-                <td className="num"><span dir="auto">{s.value === null ? <span className="muted">{t('setting.unset')}</span> : known(s.name)?.type === 'boolean' || known(s.name)?.choices ? label('choice', s.value) : settingText(known(s.name), s.value, s.unit)}</span></td>
-                <td>{originText(s)}</td>
-                <td>{s.affectsResults === null ? <span className="muted">-</span> : t(s.affectsResults ? 'common.yes' : 'common.no')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroll>
-      {rows.length === 0 && <p className="chart-none muted">{t('table.none')}</p>}
+      <LocalTable
+        id="resolved" className="table-windowed" label={title} rows={rows} rowId={(s) => `${s.step} ${s.name} ${s.scope ?? ''}`} pageSize={100} empty={t('table.none')} asCards={false}
+        columns={[
+          { key: 'step', label: label('field', 'step'), render: (s) => <>{label('step', s.step)}{s.scope && <div className="muted small ltr">{s.scope}</div>}</> },
+          { key: 'name', label: label('field', 'name'), pinned: true, hint: (s) => label('settingHelp', s.name), render: (s) => label('settingName', s.name) },
+          { key: 'value', label: label('field', 'value'), render: (s) => <span className="num" dir="auto">{s.value === null ? <span className="muted">{t('setting.unset')}</span> : known(s.name)?.type === 'boolean' || known(s.name)?.choices ? label('choice', s.value) : settingText(known(s.name), s.value, s.unit)}</span> },
+          { key: 'origin', label: label('field', 'origin'), render: (s) => originText(s) },
+          { key: 'affectsResults', label: label('field', 'affectsResults'), render: (s) => (s.affectsResults === null ? <span className="muted">-</span> : t(s.affectsResults ? 'common.yes' : 'common.no')) },
+        ]}
+      />
     </section>
   );
 }

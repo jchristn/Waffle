@@ -62,6 +62,9 @@ test('a new user reaches a first run without changing the password', async ({ pa
   await page.locator('input[name="key"]').fill('sk-test');
   await wizard.getByRole('button', { name: 'Save endpoint' }).click();
   await wizard.getByRole('button', { name: 'Test connection' }).click();
+  await expect(wizard.locator('.test-facts')).toContainText('Tool calling');
+  await expect(wizard.locator('.test-facts')).toContainText('Works');
+  await expect(wizard.locator('blockquote')).toContainText('a language model');
   await wizard.getByRole('button', { name: 'Continue' }).click();
   await wizard.getByRole('button', { name: 'Start the run' }).click();
   await expect(page).toHaveURL(/\/runs\/[^/]+\/live$/);
@@ -576,7 +579,8 @@ test('a viewer cannot delete or export runs', async ({ page }) => {
 test('the MCP explorer lists tools, checks arguments and calls one', async ({ page }) => {
   await signIn(page);
   await go(page, '/mcp-explorer');
-  await page.locator('.side-list .nav-item').first().click();
+  await page.getByRole('button', { name: /^Tools/ }).click();
+  await page.getByRole('listbox').getByRole('option').first().click();
   await page.locator('#mcp-args').fill('[1]');
   await page.getByRole('button', { name: 'Call' }).click();
   await expect(page.locator('#mcp-args')).toHaveAttribute('aria-invalid', 'true');
@@ -588,10 +592,31 @@ test('the MCP explorer lists tools, checks arguments and calls one', async ({ pa
 test('the API explorer sends a call and never stores a secret', async ({ page }) => {
   await signIn(page);
   await go(page, '/api-explorer');
-  await page.locator('.side-list input').fill('auth/me');
-  await page.locator('.side-list button').filter({ hasText: '/auth/me' }).first().click();
+  await page.getByRole('button', { name: /^Operation/ }).click();
+  await page.keyboard.type('auth/me');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Request' })).toContainText('/api/v1/auth/me');
   await page.locator('#main button[type=submit]').first().click();
   await expect(page.locator('#main')).toContainText('admin@waffle');
+  // One column: the operation, its request and the answer, each as wide as the page.
+  const boxes = [await page.locator('.search-select').boundingBox(), await page.getByRole('region', { name: 'Request' }).boundingBox(), await page.getByRole('region', { name: 'Response', exact: true }).boundingBox()].map((b) => b!);
+  expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height);
+  expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[1]!.y + boxes[1]!.height);
+  const wide = (await page.locator('.page').boundingBox())!.width;
+  for (const b of boxes.slice(1)) expect(Math.abs(b.width - wide)).toBeLessThan(2);
+  // Everything in the answer can be copied.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const answer = page.getByRole('region', { name: 'Response', exact: true });
+  const copied = async (name: string) => { await answer.getByRole('button', { name, exact: true }).click(); return page.evaluate(() => navigator.clipboard.readText()); };
+  expect(await copied('Copy Status')).toBe('200');
+  expect(await copied('Copy Body')).toContain('admin@waffle');
+  expect(await copied('Copy content-type')).toContain('application/json');
+  expect(await copied('Copy Response headers')).toContain('content-type: ');
+  const whole = await copied('Copy whole response');
+  expect(whole).toMatch(/^HTTP 200\n/);
+  expect(whole).toContain('admin@waffle');
+  await expect(answer.getByRole('button', { name: /^Copy (Duration|Size)$/ })).toHaveCount(2);
   const stored = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k !== 'waffle.token').map(([, v]) => v).join(' '));
   const token = await page.evaluate(() => localStorage.getItem('waffle.token'));
   expect(stored).not.toContain(token!);

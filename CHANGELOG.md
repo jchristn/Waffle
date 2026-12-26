@@ -108,7 +108,12 @@ alpha and may contain breaking changes.
 - Fixed: a user name, password or key inside an endpoint URL was written to the report and the recorded command line.
 - Property setters now check their values. `EvaluationRequest` and the settings below it throw `WaffleConfigurationException` when a value is assigned, where 0.1.0 threw when the run started. Null collections and text in other types become empty.
 - Added `ollama` as an API style beside `openai`, `anthropic` and `gemini`, for `--provider`, `--judge-provider`, saved subjects, the terminal user interface, the server, runners and the dashboard. It needs no key, uses `http://127.0.0.1:11434/v1` by default, and adds `/v1` to an address without a path. Subjects that reach Ollama with `openai` work as before.
-- The setup wizard and the model form of the dashboard list the models of an endpoint before it is saved (`POST /api/v1/subjects/models`), and the terminal user interface does so for models and judges. When there is no list, the error `endpointFailed` says why in `reason`. `ServerInfo.inContainer` tells whether the server runs in a container.
+- The setup wizard and the model form of the dashboard list the models of an endpoint before it is saved (`POST /api/v1/subjects/models`), and the terminal user interface does so for models and judges. When there is no list, the error `endpointFailed` says why in `reason`. `ServerInfo.inContainer` tells whether the server runs in a container. An address where nothing answers is reported after 4 seconds.
+- The connection test of the server and of runners asks the model to introduce itself, measures how fast it answers, and tells whether tool calls work (`SubjectTestResponse`).
+- Every table of the dashboard has pages and a **Columns** button in its bar, which opens a menu to show or hide columns. The tables of comparisons, plans, resolved settings and charts had neither.
+- The API and MCP explorers have one column over the whole width: a dropdown with a search, the request and the response. Every part of a response can be copied.
+- A click on the menu answers at once when the code of a page is slow to load. Nothing happened before until it was there.
+- The path and the title of a page stand on one line, and the time range of the analytics is level with its filters.
 - Fixed: a model endpoint that did not answer made the dashboard say that the connection to the Waffle server was lost.
 
 ## 0.1.0 (alpha, 2026-12-25)

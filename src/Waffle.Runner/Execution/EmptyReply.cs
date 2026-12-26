@@ -12,7 +12,7 @@ namespace Waffle.Runner.Execution
         /// <summary>
         /// Output tokens a connection test allows, enough for a model that reasons before it answers.
         /// </summary>
-        public const int TestMaxTokens = 2048;
+        public const int TestMaxTokens = 4096;
 
         /// <summary>
         /// What is wrong with an empty reply.

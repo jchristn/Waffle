@@ -923,7 +923,13 @@ Answers `subjectTest` with the same `correlationId`.
 | `remedy` | string | no | cut at 1024 characters | Command on the runner that would allow the work, or null. |
 | `servedModel` | string | no | at most 256 characters | Model name the endpoint reported. |
 | `durationMs` | integer | no | 0 or more; a negative value becomes 0 | Time taken. |
-| `reply` | string | no | cut at 256 characters | Start of the reply. |
+| `reply` | string | no | cut at 1000 characters | Start of the reply, in which the subject introduces itself. |
+| `firstOutputMs` | number | no | 0 or more; a negative value becomes 0 | Time to the first output in milliseconds, when the reply was streamed. |
+| `outputTokensPerSecond` | number | no | 0 or more; a negative value becomes 0 | Output tokens per second after the first output. |
+| `inputTokens` | integer | no | 0 or more; a negative value becomes 0 | Input tokens the endpoint reported. |
+| `outputTokens` | integer | no | 0 or more; a negative value becomes 0 | Output tokens the endpoint reported, with those for reasoning. |
+| `reasoningTokens` | integer | no | 0 or more; a negative value becomes 0 | Reasoning tokens the endpoint reported. |
+| `toolCalling` | string | no | at most 64 characters | What the test found out about tool calls: `works`, `notCalled`, `refused` or `off`. |
 
 ```json
 {
@@ -932,7 +938,12 @@ Answers `subjectTest` with the same `correlationId`.
   "success": true,
   "servedModel": "gpt-example-2026",
   "durationMs": 640,
-  "reply": "ready"
+  "reply": "I am gpt-example, a language model. I explain code and summarize texts.",
+  "firstOutputMs": 210,
+  "outputTokensPerSecond": 48.8,
+  "inputTokens": 38,
+  "outputTokens": 22,
+  "toolCalling": "works"
 }
 ```
 

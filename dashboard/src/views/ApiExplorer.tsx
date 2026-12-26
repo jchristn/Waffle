@@ -4,7 +4,8 @@ import CodeViewer from '../components/CodeViewer.tsx';
 import CopyButton from '../components/CopyButton.tsx';
 import Icon from '../components/Icon.tsx';
 import PageHeader from '../components/PageHeader.tsx';
-import { Empty, ErrorState, Loading, Notice } from '../components/States.tsx';
+import SearchSelect, { type SearchOption } from '../components/SearchSelect.tsx';
+import { ErrorState, Loading, Notice } from '../components/States.tsx';
 import { isAbort, toApiError, type ApiError } from '../api/errors.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
@@ -20,7 +21,10 @@ import { parsePairs, validateField, type FieldRules } from '../utils/validate.ts
 const HISTORY = 12;
 const SHOWN = 2_000_000;
 interface Past { key: string; values: Record<string, string>; at: string; status: number }
-interface Answer { status: number; durationMs: number; size: number; headers: string; body: string }
+interface Answer { status: number; durationMs: number; size: number; headers: readonly (readonly [string, string])[]; body: string }
+/** Key of an entry for a call that was made before. */
+const PAST = 'past ';
+const LANGUAGES = { curl: 'curl', fetch: 'fetch', csharp: 'C#' } as const;
 
 const isHistory = (v: unknown): v is Past[] => Array.isArray(v) && v.every((x: unknown) => x !== null && typeof x === 'object' && typeof (x as Past).key === 'string' && typeof (x as Past).values === 'object' && typeof (x as Past).status === 'number');
 /** Bodies and values with secrets stay out of the browser's storage. */
@@ -38,28 +42,32 @@ export default function ApiExplorer() {
   const { api } = useSession();
   const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => api.openApi(s), [api]));
   const operations = useMemo(() => readOperations(data), [data]);
-  const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState('');
   const [draft, setDraft] = useState<{ key: string; values: Record<string, string>; n: number } | null>(null);
   const [history, setHistory] = useStored<Past[]>('waffle.explorer.history', [], isHistory);
   const groupText = (tag: string) => (tag === '' ? t('explorer.other') : label('apiGroup', tag));
-  const words = search.toLowerCase().split(/\s+/).filter((w) => w !== '');
-  const found = operations.filter((o) => words.every((w) => `${o.method} ${o.path} ${o.summary} ${o.tag} ${groupText(o.tag)}`.toLowerCase().includes(w)));
-  const tags = groupNames(data, found);
+  const entry = (method: string, path: string, more: string) => <><span className={`method method-${method.toLowerCase()}`}>{method}</span><code className="ltr">{path}</code><span className="muted small search-select-more" dir="auto">{more}</span></>;
+  const options: SearchOption[] = [
+    ...groupNames(data, operations).flatMap((tag) => operations.filter((o) => o.tag === tag).map((o) => ({ key: o.key, group: groupText(tag), text: `${o.method} ${o.path} ${o.summary} ${o.tag}`, show: entry(o.method, o.path, o.summary) }))),
+    ...history.flatMap((h, i) => { const o = operations.find((x) => x.key === h.key); return o ? [{ key: `${PAST}${i}`, group: t('explorer.history'), text: h.key, show: entry(o.method, o.path, `${h.status}, ${formatTime(h.at)}`) }] : []; }),
+  ];
+  const pick = (key: string) => {
+    const past = key.startsWith(PAST) ? history[Number(key.slice(PAST.length))] : undefined;
+    setChosen(past?.key ?? key);
+    setDraft(past ? { key: past.key, values: past.values, n: Date.now() } : null);
+  };
   const op = operations.find((o) => o.key === chosen);
   return (
     <>
       <PageHeader page="apiExplorer"><a className="btn" href="/openapi.json" target="_blank" rel="noreferrer"><Icon name="external" />openapi.json</a></PageHeader>
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : (
-        <div className="split explorer">
-          <nav className="panel side-list" aria-label={t('explorer.operations')}>
-            <input type="search" aria-label={t('table.search')} placeholder={t('table.search')} value={search} maxLength={200} onChange={(e) => setSearch(e.target.value)} />
-            {found.length === 0 && <p className="muted small">{t('table.noMatches')}</p>}
-            {tags.map((tag) => <details key={tag} open={words.length > 0 || op?.tag === tag || undefined}><summary>{groupText(tag)}</summary>{found.filter((o) => o.tag === tag).map((o) => <button key={o.key} type="button" className="nav-item" aria-current={o.key === chosen ? 'page' : undefined} onClick={() => { setChosen(o.key); setDraft(null); }}><span className={`method method-${o.method.toLowerCase()}`}>{o.method}</span><span className="wrap-anywhere ltr small">{o.path.replace('/api/v1', '')}</span></button>)}</details>)}
-            {history.length > 0 && <details><summary>{t('explorer.history')}</summary>{history.map((h, i) => <button key={i} type="button" className="nav-item" onClick={() => { setChosen(h.key); setDraft({ key: h.key, values: h.values, n: i + Date.now() }); }}><span className="wrap-anywhere ltr small">{h.key.replace('/api/v1', '')}</span><span className="muted small nowrap">{h.status} {formatTime(h.at)}</span></button>)}<button type="button" className="btn btn-small" onClick={() => setHistory([])}>{t('explorer.clearHistory')}</button></details>}
-          </nav>
-          {op ? <Operation key={`${op.key} ${draft?.n ?? ''}`} op={op} initial={draft?.values ?? {}} onSent={(p) => setHistory([p, ...history].slice(0, HISTORY))} /> : <Empty title={t('explorer.choose')} icon="api">{t('about.apiExplorer')}</Empty>}
-        </div>
+        <>
+          <section className="panel stack-sm">
+            <SearchSelect label={t('explorer.operation')} placeholder={t('explorer.choose')} options={options} value={chosen} onPick={pick} />
+            {history.length > 0 && <div className="row"><button type="button" className="btn btn-small btn-ghost" onClick={() => setHistory([])}>{t('explorer.clearHistory')}</button></div>}
+          </section>
+          {op && <Operation key={`${op.key} ${draft?.n ?? ''}`} op={op} initial={draft?.values ?? {}} onSent={(p) => setHistory([p, ...history].slice(0, HISTORY))} />}
+        </>
       )}
     </>
   );
@@ -74,7 +82,7 @@ function Operation({ op, initial, onSent }: { op: ApiOperation; initial: Record<
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<'body' | 'headers' | 'curl' | 'fetch' | 'csharp'>('body');
+  const [language, setLanguage] = useState<keyof typeof LANGUAGES>('curl');
   const control = useRef<AbortController | null>(null);
   const set = (name: string, v: string) => setValues((old) => ({ ...old, [name]: v }));
   const json = op.bodyType?.includes('json') ?? false;
@@ -98,18 +106,18 @@ function Operation({ op, initial, onSent }: { op: ApiOperation; initial: Record<
     try {
       const response = await api.http.raw({ method: op.method, path, headers: extra, body: call.body.trim() === '' || op.method === 'GET' ? undefined : call.body, signal: control.current.signal });
       const blob = await response.blob();
-      setAnswer({ status: response.status, durationMs: performance.now() - start, size: blob.size, headers: [...response.headers].map(([k, v]) => `${k}: ${v}`).join('\n'), body: await blob.slice(0, SHOWN).text() });
-      setTab('body');
+      setAnswer({ status: response.status, durationMs: performance.now() - start, size: blob.size, headers: [...response.headers], body: await blob.slice(0, SHOWN).text() });
       onSent({ key: op.key, values: isSensitive(op) ? {} : { ...values, headers: '' }, at: new Date().toISOString(), status: response.status });
     } catch (e) { if (!isAbort(e)) setFailure(toApiError(e)); } finally { setBusy(false); }
   };
   const details = detailsOf(op);
   const show = (name: string) => (tried ? problems[name] : undefined);
   return (
-    <div className="stack">
-      <section className="panel stack-sm">
+    <>
+      <section className="panel stack-sm" aria-labelledby="explorer-request">
+        <h2 id="explorer-request">{t('request.tab.request')}</h2>
         <div className="row"><span className={`method method-${op.method.toLowerCase()}`}>{op.method}</span><code className="ltr wrap-anywhere">{op.path}</code></div>
-        {op.summary && <h2 lang="en" dir="ltr">{op.summary}</h2>}
+        {op.summary && <h3 lang="en" dir="ltr">{op.summary}</h3>}
         {details && <p lang="en" dir="ltr">{details}</p>}
         <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); void send(); }}>
           {op.parameters.length > 0 && <div className="form-grid">{op.parameters.map((p) => {
@@ -131,16 +139,41 @@ function Operation({ op, initial, onSent }: { op: ApiOperation; initial: Record<
           <div className="row"><code className="ltr wrap-anywhere resolved-url">{call.url}</code><CopyButton value={call.url} name={t('explorer.address')} /></div>
           <div className="row"><button type="submit" className={op.method === 'DELETE' ? 'btn btn-danger' : 'btn btn-primary'} disabled={busy}><Icon name="play" />{busy ? t('explorer.sending') : t('explorer.send')}</button>{busy && <button type="button" className="btn" onClick={() => control.current?.abort()}>{t('common.cancel')}</button>}<span className="muted small">{t('explorer.realNote')}</span></div>
         </form>
+        <details>
+          <summary>{t('explorer.asCode')}</summary>
+          <div className="stack-sm">
+            <div className="segmented" role="group" aria-label={t('explorer.asCode')}>{(Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]).map((x) => <button key={x} type="button" aria-pressed={language === x} onClick={() => setLanguage(x)}>{LANGUAGES[x]}</button>)}</div>
+            <CodeViewer key={language} title={LANGUAGES[language]} text={snippet(language, call)} pretty={false} />
+          </div>
+        </details>
+        {op.responses.length > 0 && <details><summary>{t('explorer.documented')}</summary><ul className="plain">{op.responses.map((r) => <li key={r.status} className="row"><Tag mono>{r.status}</Tag><span lang="en" dir="ltr">{r.description}</span></li>)}</ul></details>}
       </section>
       {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
-      <section className="panel stack-sm" aria-live="polite">
-        <div className="row spread"><h2>{t('explorer.response')}</h2>{answer && <span className="row small"><Badge tone={answer.status < 400 ? 'good' : 'bad'} text={String(answer.status)} /><span>{formatDuration(answer.durationMs)}</span><span>{formatBytes(answer.size)}</span></span>}</div>
-        <div className="tabs" role="tablist" aria-label={t('explorer.response')}>{(['body', 'headers', 'curl', 'fetch', 'csharp'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{x === 'body' || x === 'headers' ? t(`explorer.tab.${x}`) : { curl: 'curl', fetch: 'fetch', csharp: 'C#' }[x]}</button>)}</div>
-        {tab === 'body' && (answer ? answer.body === '' ? <p className="muted">{t('history.noBody')}</p> : <CodeViewer title={t('explorer.tab.body')} text={answer.body} truncatedFrom={answer.size > SHOWN ? answer.size : null} maxHeight={560} /> : <p className="muted">{t('explorer.notSent')}</p>)}
-        {tab === 'headers' && (answer ? <CodeViewer title={t('explorer.tab.headers')} text={answer.headers} pretty={false} /> : <p className="muted">{t('explorer.notSent')}</p>)}
-        {tab !== 'body' && tab !== 'headers' && <CodeViewer key={tab} title={tab} text={snippet(tab, call)} pretty={false} />}
-      </section>
-      {op.responses.length > 0 && <details className="panel"><summary>{t('explorer.documented')}</summary><ul className="plain">{op.responses.map((r) => <li key={r.status} className="row"><Tag mono>{r.status}</Tag><span lang="en" dir="ltr">{r.description}</span></li>)}</ul></details>}
-    </div>
+      <Response answer={answer} />
+    </>
+  );
+}
+
+/** The answer, one part below the other. Everything in it can be copied. */
+function Response({ answer }: { answer: Answer | null }) {
+  const { t, label } = useText();
+  const headers = answer?.headers.map(([k, v]) => `${k}: ${v}`).join('\n') ?? '';
+  const facts = answer ? [
+    { name: label('field', 'status'), value: String(answer.status), show: <Badge tone={answer.status < 400 ? 'good' : 'bad'} text={String(answer.status)} /> },
+    { name: label('field', 'durationMs'), value: formatDuration(answer.durationMs), show: formatDuration(answer.durationMs) },
+    { name: label('field', 'sizeBytes'), value: String(answer.size), show: formatBytes(answer.size) },
+  ] : [];
+  return (
+    <section className="panel stack-sm" aria-labelledby="explorer-response">
+      <div className="row spread"><h2 id="explorer-response">{t('explorer.response')}</h2>{answer && <CopyButton value={`HTTP ${answer.status}\n${headers}\n\n${answer.body}`} text={t('explorer.copyResponse')} />}</div>
+      <div aria-live="polite">{!answer ? <p className="muted">{t('explorer.notSent')}</p> : <div className="row response-facts">{facts.map((f) => <span key={f.name} className="row-tight"><span className="muted small">{f.name}</span>{f.show}<CopyButton value={f.value} name={f.name} /></span>)}</div>}</div>
+      {answer && (answer.body === '' ? <p className="muted">{t('history.noBody')}</p> : <CodeViewer title={t('explorer.tab.body')} text={answer.body} truncatedFrom={answer.size > SHOWN ? answer.size : null} maxHeight={640} />)}
+      {answer && (
+        <section className="copy-list" aria-label={label('field', 'responseHeaders')}>
+          <div className="code-head"><span>{label('field', 'responseHeaders')}</span><CopyButton value={headers} name={label('field', 'responseHeaders')} /></div>
+          <dl>{answer.headers.map(([k, v]) => <div key={k}><dt className="ltr">{k}</dt><dd className="ltr wrap-anywhere">{v}</dd><CopyButton value={v} name={k} /></div>)}</dl>
+        </section>
+      )}
+    </section>
   );
 }

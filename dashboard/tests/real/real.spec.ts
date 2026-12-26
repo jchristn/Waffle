@@ -284,7 +284,8 @@ test('settings and the API explorer have words for everything the server sends',
   // A text without a translation is marked as English.
   await expect(page.locator('.setting-grid [lang=en]')).toHaveCount(0);
   await page.goto('/api-explorer');
-  const groups = page.locator('.side-list details > summary');
+  await page.locator('.search-select-button').click();
+  const groups = page.locator('.search-select-group');
   await expect(groups.first()).toBeVisible();
   const names = await groups.allInnerTexts();
   expect(names.length).toBeGreaterThan(10);

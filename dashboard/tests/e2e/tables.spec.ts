@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { COMPARISON, go, signIn } from './support.ts';
+import { COMPARISON, accessibility, go, signIn } from './support.ts';
 
 /** Pages with a table whose rows have a menu, and the tables of a comparison. */
 const TABLES = ['/runs', '/runs/run_1008/cases', '/runs/run_1008/cases?t.status=graded', '/runs/run_1008/requests', '/runs/run_1008/tools', '/runs/run_1008/overview', '/jobs', '/baselines', '/subjects', '/judges', '/profiles', '/suites', '/packs', '/runners', '/credentials', '/users', '/tenants', '/audit', '/request-history', '/telemetry/requests', '/telemetry/checks', '/compare', COMPARISON];
@@ -202,5 +202,67 @@ test.describe('a table that is scrolled sideways', () => {
     await expect(page.getByRole('cell', { name: (await cell.innerText()).trim(), exact: true }).first()).toBeAttached();
     await box.evaluate((x) => { x.scrollLeft = 0; });
     await expect.poll(async () => (await cutAtEdges(page)).needless).toEqual([]);
+  });
+});
+
+test.describe('the columns of every table', () => {
+  test('are chosen in a menu that opens from the bar, and the choice stays', async ({ page }) => {
+    await signIn(page);
+    await go(page, '/runs');
+    const button = page.locator('#main .table-bar').getByRole('button', { name: /^Columns/ });
+    const menu = page.getByRole('menu', { name: 'Choose columns' });
+    const heads = page.locator('#main table.data thead th');
+    await expect(menu).toHaveCount(0);
+    const top = (await page.locator('#main table.data').boundingBox())!.y;
+    await button.click();
+    await expect(menu).toBeVisible();
+    // It lies above the page and moves nothing.
+    expect((await page.locator('#main table.data').boundingBox())!.y).toBe(top);
+    await expect(menu.getByRole('menuitemcheckbox', { name: /^Name/ })).toHaveAttribute('aria-disabled', 'true');
+    const before = await heads.count();
+    await menu.getByRole('menuitemcheckbox', { name: 'Score', exact: true }).click();
+    await expect(menu).toBeVisible();
+    await expect(heads).toHaveCount(before - 1);
+    await expect(heads.filter({ hasText: /^Score/ })).toHaveCount(0);
+    expect(await accessibility(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await page.reload();
+    await expect(heads).toHaveCount(before - 1);
+    await button.click();
+    await menu.getByRole('menuitem', { name: 'Default columns' }).click();
+    await expect(heads).toHaveCount(before);
+    await page.mouse.click(5, 5);
+    await expect(menu).toHaveCount(0);
+  });
+
+  for (const route of new Set([...TABLES, '/runs/run_1008/performance', '/runs/run_1008/settings', '/analytics/quality', '/analytics/performance', '/analytics/errors', '/telemetry', '/users', '/credentials', '/audit', '/secrets', '/tenants', '/request-history'])) {
+    test(`can be chosen at ${route}`, async ({ page }) => {
+      await signIn(page);
+      await go(page, route);
+      // Charts have a table behind a button.
+      for (const show of await page.locator('#main .chart-head').getByRole('button', { name: 'Show table' }).all()) await show.click({ timeout: 2000 }).catch(() => undefined);
+      const tables = await page.locator('#main table.data').count();
+      const bars = page.locator('#main .table-bar').getByRole('button', { name: /^Columns/ });
+      // A table without rows has the bar and no table.
+      expect(await bars.count()).toBeGreaterThanOrEqual(tables);
+      const lone = await page.locator('#main table.data').evaluateAll((all) => all.filter((x) => !x.closest('.table-scroll')?.previousElementSibling && !x.closest('.table-card, .chart, .modal')?.querySelector('.table-bar')).length);
+      expect(lone).toBe(0);
+    });
+  }
+
+  test('also those of a comparison and a chart, where the last column stays', async ({ page }) => {
+    await signIn(page);
+    await go(page, COMPARISON);
+    const card = page.getByRole('region', { name: 'Difference by dimension' }).first();
+    await card.getByRole('button', { name: /^Columns/ }).click();
+    const menu = page.getByRole('menu', { name: 'Choose columns' });
+    // Each click takes one entry out of the ones that can still be hidden or are still shown.
+    const shown = menu.locator('[role=menuitemcheckbox][aria-checked=true]:not([aria-disabled])');
+    for (let left = await shown.count(); left > 0; left--) await shown.first().click();
+    await expect(shown).toHaveCount(0);
+    await expect(card.locator('thead th')).toHaveCount(1);
+    await expect(card.locator('tbody tr').first()).toBeVisible();
   });
 });

@@ -4,6 +4,7 @@ namespace Waffle.Server.Core
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Reporting;
+    using Waffle.Runner.Execution;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Runs;
     using Waffle.Server.Core.Services;
@@ -110,7 +111,8 @@ namespace Waffle.Server.Core
             { "healthStatus", HealthStatuses },
             { "healthCheck", HealthChecks },
             { "healthResult", HealthResults },
-            { "modelListProblem", ModelListProblems.All }
+            { "modelListProblem", ModelListProblems.All },
+            { "toolCalling", ToolCallings.All }
         };
 
         private static List<string> Names<T>() where T : struct, Enum

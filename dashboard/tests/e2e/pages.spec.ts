@@ -267,3 +267,47 @@ test.describe('menu', () => {
     await expect(page.locator('#main')).toBeFocused();
   });
 });
+
+test('a click on the menu answers at once, also when the code of a page is slow', async ({ page }) => {
+  let release = () => undefined as void;
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(/\/assets\/Suites-[^/]+\.js$/, async (r) => { await held; await r.continue(); });
+  await signIn(page);
+  await go(page, '/subjects');
+  await page.locator('aside nav').getByRole('link', { name: 'Tests' }).click();
+  await expect(page.locator('aside nav').getByRole('link', { name: 'Tests' })).toHaveAttribute('aria-current', 'page', { timeout: 1000 });
+  await expect(page.locator('#main h1')).toHaveCount(0, { timeout: 1000 });
+  await expect(page.locator('#main .state')).toBeVisible();
+  release();
+  await expect(page.locator('#main h1')).toHaveText('Suites');
+});
+
+test('the code of the other pages is there before a click', async ({ page }) => {
+  await signIn(page);
+  const read = page.waitForResponse(/\/assets\/Suites-[^/]+\.js$/);
+  await go(page, '/home');
+  expect((await read).ok()).toBe(true);
+});
+
+test('the path and the title of a page stand on one line', async ({ page }) => {
+  await signIn(page);
+  for (const width of [1400, 390]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const route of ['/runs/run_1008', '/runs/run_1008/overview']) {
+      await go(page, route);
+      const path = (await page.locator('.crumbs').boundingBox())!, title = (await page.locator('#main h1').boundingBox())!;
+      expect(title.x).toBeGreaterThanOrEqual(path.x + path.width);
+      expect(Math.max(path.y, title.y)).toBeLessThan(Math.min(path.y + path.height, title.y + title.height));
+      expect(await page.locator('#main h1').evaluate((h) => h.getClientRects().length * Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)))).toBe(1);
+    }
+  }
+});
+
+test('the time range of the analytics stands level with its filters', async ({ page }) => {
+  await signIn(page);
+  for (const route of ['/analytics/quality', '/analytics/performance', '/analytics/usage', '/analytics/errors']) {
+    await go(page, route);
+    const range = (await page.locator('.filter-row .segmented').boundingBox())!, first = (await page.locator('.filter-row select').first().boundingBox())!;
+    expect([Math.round(range.y - first.y), Math.round(range.height - first.height)], route).toEqual([0, 0]);
+  }
+});

@@ -5,10 +5,12 @@ namespace Test.Shared.Server
     using System.IO;
     using System.Linq;
     using System.Net;
+    using System.Net.Sockets;
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
+    using Test.Shared.Packs;
     using Test.Shared.Server.Support;
     using Test.Shared.Telemetry;
     using Touchstone.Core;
@@ -40,6 +42,7 @@ namespace Test.Shared.Server
             {
                 ServerSuites.Case(_Suite, "Addresses", "Every form of a dangerous address is refused and others are not", Addresses),
                 ServerSuites.Case(_Suite, "Names", "One dangerous address of a name is enough to refuse it", NamesAsync),
+                ServerSuites.Case(_Suite, "SilentAddress", "An address that swallows connections is noticed early, and every other problem is left to the request", SilentAddressAsync),
                 ServerSuites.Case(_Suite, "Content", "Content is stored once per tenant, comes back unchanged and is checked", ContentAsync),
                 ServerSuites.Case(_Suite, "ContentConcurrency", "Many writers of the same content do not disturb each other", ContentConcurrencyAsync),
                 ServerSuites.Case(_Suite, "Hub", "The event hub keeps order and tells a slow client that it lost events", Hub),
@@ -61,6 +64,29 @@ namespace Test.Shared.Server
             };
             foreach (KeyValuePair<string, string?> item in expected) CoreAssert.Equal(item.Value, EndpointGuard.Refusal(IPAddress.Parse(item.Key)), item.Key);
             return Task.CompletedTask;
+        }
+
+        private static async Task SilentAddressAsync(CancellationToken ct)
+        {
+            EndpointGuard guard = new EndpointGuard(new SecuritySettings());
+            Uri uri = new Uri("http://10.0.0.5:11434/v1");
+            TimeSpan limit = TimeSpan.FromMilliseconds(50);
+            int port = 0;
+            CoreAssert.True(await new ConnectionCheck(guard, limit, (addresses, p, token) => { port = p; return Task.Delay(Timeout.Infinite, token); }).IsSilentAsync(uri, ct).ConfigureAwait(false), "an address that swallows connections");
+            CoreAssert.Equal(11434, port, "port");
+            CoreAssert.True(!await new ConnectionCheck(guard, limit, (addresses, p, token) => Task.CompletedTask).IsSilentAsync(uri, ct).ConfigureAwait(false), "an address that accepts");
+            CoreAssert.True(!await new ConnectionCheck(guard, ConnectionCheck.MaxLimit, (addresses, p, token) => throw new SocketException((int)SocketError.ConnectionRefused)).IsSilentAsync(uri, ct).ConfigureAwait(false), "an address that refuses");
+            CoreAssert.True(!await new ConnectionCheck(guard, limit, (addresses, p, token) => throw new InvalidOperationException("A blocked address was called.")).IsSilentAsync(new Uri("http://169.254.169.254/"), ct).ConfigureAwait(false), "a blocked address is not called");
+            using (CancellationTokenSource stop = new CancellationTokenSource())
+            {
+                ConnectionCheck check = new ConnectionCheck(guard, ConnectionCheck.MaxLimit, (addresses, p, token) => { stop.Cancel(); return Task.Delay(Timeout.Infinite, token); });
+                await PackAssert.ThrowsAsync<OperationCanceledException>(() => check.IsSilentAsync(uri, stop.Token), "a caller who gives up").ConfigureAwait(false);
+            }
+            CoreAssert.Equal(TimeSpan.FromSeconds(4), new ConnectionCheck(guard).Limit, "default limit");
+            foreach (TimeSpan wrong in new[] { TimeSpan.Zero, TimeSpan.FromSeconds(-1), TimeSpan.FromSeconds(16) })
+            {
+                CoreAssert.Throws<ArgumentOutOfRangeException>(() => new ConnectionCheck(guard, wrong), "a limit of " + wrong);
+            }
         }
 
         private static async Task NamesAsync(CancellationToken ct)

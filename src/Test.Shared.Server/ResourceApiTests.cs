@@ -249,6 +249,8 @@ namespace Test.Shared.Server
             SubjectTestResponse good = (await host.Admin.PostAsync("/api/v1/subjects/" + id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>();
             CoreAssert.True(good.Succeeded && good.Reply == "ready" && good.ErrorCode == null && good.DurationMs > 0 && good.Warnings.Count == 1 && good.Warnings[0].Contains("container", StringComparison.Ordinal), "good test: " + good.Message);
             CoreAssert.Equal("Bearer " + _Key, stub.Requests.Last().Headers["authorization"], "the stored key is used");
+            CoreAssert.True(good.ToolCalling == "notCalled" && good.OutputTokens > 0 && good.InputTokens > 0, "measurements: " + good.ToolCalling + " " + good.InputTokens + " " + good.OutputTokens);
+            CoreAssert.Equal(2, stub.Requests.Count, "one request for the introduction and one for a tool");
             Subject stored = (await host.Viewer.GetAsync("/api/v1/subjects/" + id, ct).ConfigureAwait(false)).Expect(200).As<Subject>();
             CoreAssert.True(stored.LastTestSucceeded == true && stored.LastTestUtc != null, "the outcome is stored");
 

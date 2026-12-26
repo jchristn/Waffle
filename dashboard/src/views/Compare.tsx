@@ -13,7 +13,7 @@ import PageHeader from '../components/PageHeader.tsx';
 import { RecordFields } from '../components/RecordInspector.tsx';
 import { ErrorState, Loading, Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
-import TableScroll from '../components/TableScroll.tsx';
+import LocalTable from '../components/LocalTable.tsx';
 import ScorePlot from '../charts/ScorePlot.tsx';
 import { toApiError } from '../api/errors.ts';
 import type { Comparison, ExportFormat } from '../api/types.ts';
@@ -22,7 +22,6 @@ import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote } from '../hooks/useRemote.ts';
-import { useNarrow } from '../hooks/useNarrow.ts';
 import { splitTenant, useTenantField, useTenantNames } from '../hooks/useTenantField.ts';
 import { formatNumber, formatPercent, NO_VALUE, percentInput } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
@@ -186,32 +185,24 @@ function ComparisonPage({ id }: { id: string }) {
 
 function Differences({ title, rows, tolerance, group, onChanged }: { title: string; rows: readonly Difference[]; tolerance: number; group?: string; onChanged?: (id: string) => void }) {
   const { t, label } = useText();
-  const cards = useNarrow();
-  const role = cards ? 'cell' : undefined;
-  const heads = [t('compare.baseline'), t('compare.candidate'), t('compare.difference'), t('compare.interval'), t('compare.matched'), t('compare.changedCases'), t('compare.p')];
-  const cell = (i: number) => ({ role, 'data-label': cards ? heads[i] : undefined, className: 'end num' });
+  const nameOf = (d: Difference) => (group ? label(group, d.id) : d.id);
   return (
     <section className="table-card" aria-label={title}>
       <div className="table-title"><h2>{title}</h2><span className="muted small">{t('compare.points')}</span></div>
-      <TableScroll label={title}>
-        <table className={cards ? 'data cards' : 'data'} role={cards ? 'table' : undefined}>
-          <thead><tr><th scope="col">{label('field', group ?? 'subDimension')}</th>{heads.map((h) => <th key={h} scope="col" className="end">{h}</th>)}<th scope="col">{label('field', 'result')}</th></tr></thead>
-          <tbody role={cards ? 'rowgroup' : undefined}>{rows.map((d) => {
-            const name = group ? label(group, d.id) : d.id;
-            return (
-              <tr key={d.id} role={cards ? 'row' : undefined}>
-                <td role={role} className="cell-main">{group ? name : <span className="ltr">{name}</span>}</td>
-                <td {...cell(0)}>{formatPercent(d.baseline)}</td><td {...cell(1)}>{formatPercent(d.candidate)}</td><td {...cell(2)}><span className="ltr">{pointsText(d.delta)}</span></td>
-                <td {...cell(3)}><span className="ltr">{d.low === null || d.high === null ? NO_VALUE : `${pointsText(d.low)} ... ${pointsText(d.high)}`}</span></td>
-                <td {...cell(4)}>{formatNumber(d.matchedCases)}</td>
-                <td {...cell(5)}>{onChanged && d.discordant > 0 ? <button type="button" className="btn-number" aria-label={t('compare.showChanged', { count: d.discordant, value: formatNumber(d.discordant), name })} onClick={() => onChanged(d.id)}>{formatNumber(d.discordant)}</button> : formatNumber(d.discordant)}</td>
-                <td {...cell(6)}><span className="ltr">{chanceText(d.signTestP)}</span></td>
-                <td role={role} data-label={cards ? label('field', 'result') : undefined}><Badge status={verdictOf(d, tolerance)} />{d.significant && <span className="muted small"> {t('compare.significant')}</span>}</td>
-              </tr>
-            );
-          })}</tbody>
-        </table>
-      </TableScroll>
+      <LocalTable
+        id={`differences.${group ?? 'subDimension'}`} label={title} rows={rows} rowId={(d) => d.id}
+        columns={[
+          { key: 'name', label: label('field', group ?? 'subDimension'), pinned: true, render: (d) => (group ? nameOf(d) : <span className="ltr">{d.id}</span>) },
+          { key: 'baseline', label: t('compare.baseline'), numeric: true, render: (d) => formatPercent(d.baseline) },
+          { key: 'candidate', label: t('compare.candidate'), numeric: true, render: (d) => formatPercent(d.candidate) },
+          { key: 'difference', label: t('compare.difference'), numeric: true, render: (d) => <span className="ltr">{pointsText(d.delta)}</span> },
+          { key: 'interval', label: t('compare.interval'), numeric: true, render: (d) => <span className="ltr">{d.low === null || d.high === null ? NO_VALUE : `${pointsText(d.low)} ... ${pointsText(d.high)}`}</span> },
+          { key: 'matched', label: t('compare.matched'), numeric: true, render: (d) => formatNumber(d.matchedCases) },
+          { key: 'changed', label: t('compare.changedCases'), numeric: true, render: (d) => (onChanged && d.discordant > 0 ? <button type="button" className="btn-number" aria-label={t('compare.showChanged', { count: d.discordant, value: formatNumber(d.discordant), name: nameOf(d) })} onClick={() => onChanged(d.id)}>{formatNumber(d.discordant)}</button> : formatNumber(d.discordant)) },
+          { key: 'chance', label: t('compare.p'), numeric: true, render: (d) => <span className="ltr">{chanceText(d.signTestP)}</span> },
+          { key: 'result', label: label('field', 'result'), render: (d) => <><Badge status={verdictOf(d, tolerance)} />{d.significant && <span className="muted small"> {t('compare.significant')}</span>}</> },
+        ]}
+      />
     </section>
   );
 }

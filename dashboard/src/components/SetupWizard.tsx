@@ -202,6 +202,18 @@ function EndpointFacts({ subject }: { subject: Subject }) {
   );
 }
 
+/** What a connection test measured. Values that an endpoint does not report are left out. */
+function TestFacts({ result }: { result: SubjectTestResponse }) {
+  const { label } = useText();
+  const names = (['durationMs', 'firstOutputMs', 'outputTokensPerSecond', 'inputTokens', 'outputTokens', 'reasoningTokens'] as const).filter((n) => result[n] !== null && result[n] !== undefined);
+  return (
+    <dl className="test-facts">
+      {names.map((n) => <div key={n}><dt>{label('field', n)}</dt><dd><FieldValue name={n} value={result[n]} /></dd></div>)}
+      {result.toolCalling && <div><dt>{label('field', 'toolCalling')}</dt><dd>{label('toolCalling', result.toolCalling)}</dd></div>}
+    </dl>
+  );
+}
+
 /** Outcome of a connection test, with the model's reply as plain text. */
 export function TestResult({ result }: { result: SubjectTestResponse }) {
   const { t, label } = useText();
@@ -210,6 +222,8 @@ export function TestResult({ result }: { result: SubjectTestResponse }) {
       <Notice tone={result.succeeded ? 'success' : 'danger'}>
         {result.succeeded ? t('subject.testOk', { model: result.servedModel ?? '', time: formatDuration(result.durationMs) }) : <>{label('error', result.errorCode)}. <span dir="auto">{result.message}</span></>}
       </Notice>
+      {result.succeeded && <TestFacts result={result} />}
+      {result.reply && <p className="muted small">{t('subject.testReply')}</p>}
       {result.reply && <blockquote className="reply" dir="auto">{result.reply}</blockquote>}
       {result.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{w}</span></Notice>)}
     </div>

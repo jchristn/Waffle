@@ -229,7 +229,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/subjects/{id}` | viewer |  | 200 `Subject` | `notFound` | Read a subject. |
 | PUT | `/api/v1/subjects/{id}` | tenantAdministrator | `SubjectRequest` | 200 `Subject` | `validationFailed`, `notFound`, `conflict`, `endpointBlocked` | Change a subject. Absent and null fields keep their value; an empty string clears optional text. |
 | DELETE | `/api/v1/subjects/{id}` | tenantAdministrator |  | 204 | `notFound`, `inUse` | Delete a subject. |
-| POST | `/api/v1/subjects/{id}/test` | tenantAdministrator |  | 200 `SubjectTestResponse` | `notFound` | Send one short request to the subject. A subject that does not answer still gives 200 with `succeeded: false`. |
+| POST | `/api/v1/subjects/{id}/test` | tenantAdministrator |  | 200 `SubjectTestResponse` | `notFound` | Ask the subject to introduce itself and to call a tool, and measure its answer. A subject that does not answer still gives 200 with `succeeded: false`. |
 | GET | `/api/v1/subjects/{id}/models` | tenantAdministrator | query `EnumerationQuery` | 200 `EnumerationResult<ModelInfo>` | `notFound`, `subjectInvalid`, `endpointBlocked`, `endpointFailed` | Models the endpoint offers. |
 | GET | `/api/v1/judges` | viewer | query `JudgeFilter` | 200 `EnumerationResult<Judge>` |  | List judges. |
 | POST | `/api/v1/judges` | tenantAdministrator | `JudgeRequestBody` | 201 `Judge` | `validationFailed`, `conflict` | Create a judge. |
@@ -434,6 +434,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `healthCheck` | closed | `database`, `server` |
 | `healthResult` | closed | `ok`, `databaseUnavailable`, `shuttingDown` |
 | `modelListProblem` | closed | `unreachable`, `timedOut`, `unauthorized`, `notOffered`, `refused`, `runnerFailed` |
+| `toolCalling` | closed | `works`, `notCalled`, `refused`, `off` |
 
 - `errorClass` is a field of `Trial`, `ModelRequest`, `RequestAttempt` and `ErrorGroup`, and a parameter of the events `requestRetried` and `trialFailed`.
 - `missingReason` lists the values in the map `missing` of `Trial`, `PerformanceSample`, `ModelRequest` and `RequestAttempt`. The names in that map are fields of the record.
@@ -446,6 +447,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 - `eventCode` codes appear in run events. `runResumedRepeating` has the parameter `trials`. `requestRetried` has `case`, `trial`, `attempt`, `maxRetries`, `errorClass` and `error`. `trialFailed` has `case`, `trial`, `errorClass` and `error`. `runnerState` has `state` and `error`, a note of the runner. `runnerRunEnded` has `outcome` and `error`. `runnerRevoked` has `runner`. `packTrialRepeats` has `pack`, `task` and `error`. `error` is left out when the run keeps no content.
 - `healthResult` lists the values in the map `checks` of `HealthResponse`, whose names are in `healthCheck`.
 - `modelListProblem` lists the values of `reason` when an endpoint gives no list of models. `notOffered`: it answers, but has no list, so the name must be typed. `refused`: it answered with another error. `runnerFailed`: the runner that asked it reported the failure in `message`.
+- `toolCalling` lists the values of `toolCalling` in `SubjectTestResponse`. `works`: the model called the tool it was asked to call. `notCalled`: the endpoint accepted the tool, but the model did not call it. `refused`: the endpoint refused a request with a tool. `off`: tools are turned off for the subject.
 
 ## Records
 
@@ -1823,8 +1825,14 @@ Result of a connection test.
 | `message` | string | no | What happened. |
 | `errorCode` | string | yes | Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, `emptyReply`, or a code of the runner protocol when a runner tested it. |
 | `servedModel` | string | yes | Model that answered. |
-| `reply` | string | yes | First 200 characters of the reply. |
-| `durationMs` | number | no | Duration. |
+| `reply` | string | yes | First 1,000 characters of the reply, in which the subject introduces itself. |
+| `durationMs` | number | no | Time to the complete reply in milliseconds, or to the failure. |
+| `firstOutputMs` | number | yes | Time to the first output in milliseconds, or null when the reply was not streamed. |
+| `outputTokensPerSecond` | number | yes | Output tokens per second after the first output, or null when it could not be measured. |
+| `inputTokens` | integer | yes | Input tokens the endpoint reported, or null. |
+| `outputTokens` | integer | yes | Output tokens the endpoint reported, with those for reasoning, or null. |
+| `reasoningTokens` | integer | yes | Reasoning tokens the endpoint reported, or null. |
+| `toolCalling` | string | yes | What the test found out about tool calls: a value of `toolCalling`, or null when it is not known. |
 | `warnings` | string[] | no | Warnings, such as an address that points to the server itself. |
 
 ### ModelInfo

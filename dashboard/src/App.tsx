@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes, useNavigate } from 'react-router-dom';
 import Layout from './components/Layout.tsx';
 import RequireRole from './components/RequireRole.tsx';
@@ -11,8 +11,17 @@ import { ThemeProvider } from './context/ThemeContext.tsx';
 import type { Role } from './api/types.ts';
 import Login from './views/Login.tsx';
 
-type View = LazyExoticComponent<ComponentType>;
-const page = (load: () => Promise<{ default: ComponentType }>): View => lazy(load);
+/** A page whose code is read when it is first needed, or before that by `load`. */
+interface View { Show: ComponentType; load: () => Promise<void> }
+
+function page(read: () => Promise<{ default: ComponentType }>): View {
+  let ready: ComponentType | null = null;
+  const load = () => read().then((m) => { ready = m.default; return m; });
+  const Later = lazy(load);
+  // A page that is there already is drawn at once, without the sign for loading.
+  const Show = () => { const [Page] = useState<ComponentType>(() => ready ?? Later); return <Page />; };
+  return { Show, load: () => load().then(() => undefined) };
+}
 
 const PAGES: readonly (readonly [string, View, Role])[] = [
   ['/home', page(() => import('./views/Home.tsx')), 'viewer'],
@@ -47,6 +56,16 @@ const PAGES: readonly (readonly [string, View, Role])[] = [
   ['/credentials', page(() => import('./views/Credentials.tsx')), 'tenantAdministrator'],
   ['/audit', page(() => import('./views/Audit.tsx')), 'tenantAdministrator'],
 ];
+/** After this pause the code of the other pages is read, so that a slow connection does not hold up a click. */
+const QUIET_MS = 1500;
+
+async function loadAhead(stopped: () => boolean): Promise<void> {
+  for (const [, view] of PAGES) {
+    if (stopped() || !navigator.onLine) return;
+    try { await view.load(); } catch { return; }
+  }
+}
+
 const NotFound = page(() => import('./views/NotFound.tsx'));
 
 function Pages() {
@@ -59,6 +78,13 @@ function Pages() {
     void navigate('/home', { replace: true });
     setShown(person);
   }, [shown, person, navigate]);
+  const signedIn = identity !== null && !restoreError;
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    let stop = false;
+    const timer = setTimeout(() => void loadAhead(() => stop), QUIET_MS);
+    return () => { stop = true; clearTimeout(timer); };
+  }, [signedIn]);
   if (restoring || shown !== person) return <main className="login"><Loading /></main>;
   if (!identity || restoreError) return <Login />;
   return (
@@ -69,8 +95,9 @@ function Pages() {
         <Route element={<Layout />}>
           <Route path="/" element={<Navigate to="/home" replace />} />
           <Route path="/login" element={<Navigate to="/home" replace />} />
-          {PAGES.map(([path, View, role]) => <Route key={path} path={path} element={<RequireRole role={role}><Suspense fallback={<Loading />}><View /></Suspense></RequireRole>} />)}
-          <Route path="*" element={<Suspense fallback={<Loading />}><NotFound /></Suspense>} />
+          {/* With a boundary of its own, a page that is not there yet shows at once that it loads. The page before would stay otherwise, as if the click did nothing. */}
+          {PAGES.map(([path, { Show }, role]) => <Route key={path} path={path} element={<RequireRole role={role}><Suspense key={path} fallback={<Loading />}><Show /></Suspense></RequireRole>} />)}
+          <Route path="*" element={<Suspense key="*" fallback={<Loading />}><NotFound.Show /></Suspense>} />
         </Route>
       </Routes>
     </>

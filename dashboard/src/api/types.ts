@@ -2043,10 +2043,22 @@ export interface SubjectTestResponse {
   errorCode: string | null;
   /** Model that answered. */
   servedModel: string | null;
-  /** First 200 characters of the reply. */
+  /** First 1,000 characters of the reply, in which the subject introduces itself. */
   reply: string | null;
-  /** Duration. */
+  /** Time to the complete reply in milliseconds, or to the failure. */
   durationMs: number;
+  /** Time to the first output in milliseconds, or null when the reply was not streamed. */
+  firstOutputMs: number | null;
+  /** Output tokens per second after the first output, or null when it could not be measured. */
+  outputTokensPerSecond: number | null;
+  /** Input tokens the endpoint reported, or null. */
+  inputTokens: number | null;
+  /** Output tokens the endpoint reported, with those for reasoning, or null. */
+  outputTokens: number | null;
+  /** Reasoning tokens the endpoint reported, or null. */
+  reasoningTokens: number | null;
+  /** What the test found out about tool calls: a value of `toolCalling`, or null when it is not known. */
+  toolCalling: string | null;
   /** Warnings, such as an address that points to the server itself. */
   warnings: string[];
 }

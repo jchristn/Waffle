@@ -1,13 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon.tsx';
-import TableScroll from '../../components/TableScroll.tsx';
-import { useNarrow } from '../../hooks/useNarrow.ts';
+import LocalTable from '../../components/LocalTable.tsx';
 import { formatNumber, formatPercent } from '../../i18n/formatters.ts';
 import { dimensionText, useText } from '../../i18n/useText.ts';
 import { pointsText, type ChangedCase } from './report.ts';
-
-const STEP = 100;
 
 /** The page with both replies to a case. */
 export const caseAddress = (comparisonId: string, caseId: string): string => `/compare/${comparisonId}/case?key=${encodeURIComponent(caseId)}`;
@@ -18,10 +15,7 @@ export const caseAddress = (comparisonId: string, caseId: string): string => `/c
  */
 export default function ChangedCases({ comparisonId, cases, only, asked, onClear }: { comparisonId: string; cases: readonly ChangedCase[]; only: string; asked: number; onClear: () => void }) {
   const { t, label } = useText();
-  const cards = useNarrow();
-  const [most, setMost] = useState(STEP);
   const head = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { setMost(STEP); }, [only]);
   useEffect(() => { if (asked > 0) { head.current?.focus({ preventScroll: true }); head.current?.scrollIntoView?.({ block: 'start' }); } }, [asked]);
   const rows = cases.filter((c) => only === '' || c.dimension === only || c.subDimension === only).sort((a, b) => Math.abs(b.candidate - b.baseline) - Math.abs(a.candidate - a.baseline) || a.caseId.localeCompare(b.caseId));
   const worse = rows.filter((c) => c.candidate < c.baseline).length;
@@ -35,29 +29,17 @@ export default function ChangedCases({ comparisonId, cases, only, asked, onClear
         </div>
       </div>
       <p className="table-note muted small">{t('compare.changedHelp')}</p>
-      {rows.length === 0 ? <p className="chart-none muted">{t('compare.changedNone')}</p> : (
-        <TableScroll label={t('compare.changedCases')}>
-          <table className={cards ? 'data cards' : 'data'} role={cards ? 'table' : undefined}>
-            <thead><tr><th scope="col">{label('field', 'caseKey')}</th><th scope="col">{label('field', 'subDimension')}</th><th scope="col">{label('field', 'kind')}</th>{[t('compare.baseline'), t('compare.candidate'), t('compare.difference')].map((h) => <th key={h} scope="col" className="end">{h}</th>)}</tr></thead>
-            <tbody role={cards ? 'rowgroup' : undefined}>
-              {rows.slice(0, most).map((c) => {
-                const cell = (name: string) => ({ role: cards ? 'cell' : undefined, 'data-label': cards ? name : undefined });
-                return (
-                  <tr key={c.caseId} role={cards ? 'row' : undefined}>
-                    <td role={cards ? 'cell' : undefined} className="cell-main"><Link to={caseAddress(comparisonId, c.caseId)}><code className="ltr wrap-anywhere">{c.caseId}</code></Link></td>
-                    <td {...cell(label('field', 'subDimension'))}><span className="ltr">{c.subDimension}</span></td>
-                    <td {...cell(label('field', 'kind'))}>{label('kind', c.kind)}</td>
-                    <td className="end num" {...cell(t('compare.baseline'))}>{formatPercent(c.baseline)}</td>
-                    <td className="end num" {...cell(t('compare.candidate'))}>{formatPercent(c.candidate)}</td>
-                    <td className="end num" {...cell(t('compare.difference'))}><span className="ltr">{pointsText(c.candidate - c.baseline)}</span></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </TableScroll>
-      )}
-      {rows.length > most && <div className="table-bar"><button type="button" className="btn btn-small" onClick={() => setMost((n) => n + STEP)}>{t('compare.showMore', { count: rows.length - most, value: formatNumber(rows.length - most) })}</button></div>}
+      <LocalTable
+        key={only} id="changedCases" label={t('compare.changedCases')} rows={rows} rowId={(c) => c.caseId} pageSize={100} empty={t('compare.changedNone')}
+        columns={[
+          { key: 'case', label: label('field', 'caseKey'), pinned: true, render: (c) => <Link to={caseAddress(comparisonId, c.caseId)}><code className="ltr wrap-anywhere">{c.caseId}</code></Link> },
+          { key: 'subDimension', label: label('field', 'subDimension'), render: (c) => <span className="ltr">{c.subDimension}</span> },
+          { key: 'kind', label: label('field', 'kind'), render: (c) => label('kind', c.kind) },
+          { key: 'baseline', label: t('compare.baseline'), numeric: true, render: (c) => formatPercent(c.baseline) },
+          { key: 'candidate', label: t('compare.candidate'), numeric: true, render: (c) => formatPercent(c.candidate) },
+          { key: 'difference', label: t('compare.difference'), numeric: true, render: (c) => <span className="ltr">{pointsText(c.candidate - c.baseline)}</span> },
+        ]}
+      />
     </section>
   );
 }
