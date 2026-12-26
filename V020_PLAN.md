@@ -1014,7 +1014,9 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Documentation of everything merged so far, compared with the code by tests.
 - [ ] Sentences for performance on the server, live traces of runners, the enrollment limit and the PostgreSQL switch in CI.
 - [x] Simulated user session, part 1 (everything but the dashboard): 35 findings, all fixed.
-- [ ] Simulated user session, part 2 (dashboard): 37 findings. Joel decides which are fixed.
+- [ ] Simulated user session, part 2 (dashboard): 37 findings, all to be fixed (decided 2026-12-25).
+  - Model time leaves out the time a request waits inside Waffle, and is shown in its parts.
+  - Names and descriptions of settings are translated into all 12 languages.
 - [x] Show which stored keys still use the old master key after a rotation.
 - [ ] With Joel's approval: NuGet packages, container images, tag and release.
 
