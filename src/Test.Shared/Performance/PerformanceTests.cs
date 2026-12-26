@@ -14,6 +14,7 @@ namespace Test.Shared.Performance
     using Waffle.Hosting;
     using Waffle.Performance;
     using Waffle.Reporting;
+    using Waffle.Runner.Execution;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
 
@@ -758,7 +759,7 @@ namespace Test.Shared.Performance
             }
         }
 
-        private static async Task<PerformanceResult> BesideAsync(int levels, bool busy, LimiterScopeEnum scope, CancellationToken token)
+        private static async Task<PerformanceResult> BesideAsync(int levels, bool busy, LimiterScopeEnum scope, CancellationToken token, string? group = null, string? otherGroup = null)
         {
             HostConcurrencyLimiter limiter = new HostConcurrencyLimiter(8, 8);
             MeasuredSubject subject = new MeasuredSubject(async (n, r, t) =>
@@ -769,17 +770,17 @@ namespace Test.Shared.Performance
             subject.Info.Endpoint = "http://model.test/v1";
             PerformanceRequest ask = Ask(subject, 0, 4, PerformanceProbes.Concurrency);
             ask.Settings!.ConcurrencyLevels = new List<int> { levels };
-            ask.Limiter = limiter;
+            ask.Limiter = group == null ? limiter : new RunnerGatedLimiter(new RunnerPauseGate(), limiter, "run_mine", group);
             ask.LimiterScope = scope;
             using (CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(token))
             {
-                IDisposable? first = busy ? await limiter.AcquireAsync(new ConcurrencyRequest { Host = "model.test:80" }, token).ConfigureAwait(false) : null;
+                IDisposable? first = busy ? await limiter.AcquireAsync(new ConcurrencyRequest { Host = "model.test:80", RunId = "run_other", Group = otherGroup }, token).ConfigureAwait(false) : null;
                 Task other = !busy ? Task.CompletedTask : Task.Run(async () =>
                 {
                     // Another run with one request after the other, each of 40 ms.
                     while (!stop.IsCancellationRequested)
                     {
-                        Task<IDisposable> next = limiter.AcquireAsync(new ConcurrencyRequest { Host = "model.test:80" }, token);
+                        Task<IDisposable> next = limiter.AcquireAsync(new ConcurrencyRequest { Host = "model.test:80", RunId = "run_other", Group = otherGroup }, token);
                         await Task.Delay(40, token).ConfigureAwait(false);
                         first?.Dispose();
                         first = await next.ConfigureAwait(false);
@@ -810,6 +811,22 @@ namespace Test.Shared.Performance
             CoreAssert.Equal("0", r.Messages!.Single(m => m.Code == ReportMessageCodes.MeasurementShared).Parameters["workloads"], "the wait is told all the same");
             r = await BesideAsync(1, true, LimiterScopeEnum.Run, token).ConfigureAwait(false);
             CoreAssert.True(r.Workloads[0].RequestsPerSecond > 0 && r.Messages!.Any(m => m.Code == ReportMessageCodes.MeasurementShared), "one place for the whole measurement");
+
+            // A run is only named to one of the same group. All others get the same words, so that they learn nothing.
+            foreach (LimiterScopeEnum scope in new LimiterScopeEnum[] { LimiterScopeEnum.Request, LimiterScopeEnum.Run })
+            {
+                foreach (string?[] groups in new string?[][] { new string?[] { "t1", "t1" }, new string?[] { "t1", "t2" }, new string?[] { "t1", null }, new string?[] { null, "t1" }, new string?[] { null, null } })
+                {
+                    r = await BesideAsync(1, true, scope, token, groups[0], groups[1]).ConfigureAwait(false);
+                    warning = r.Messages!.Single(m => m.Code == ReportMessageCodes.MeasurementShared);
+                    bool same = groups[0] != null && groups[0] == groups[1];
+                    string what = scope + " " + groups[0] + " beside " + groups[1];
+                    CoreAssert.Equal(same ? "run_other" : null, warning.Parameters.GetValueOrDefault("runs"), what);
+                    CoreAssert.Equal(same ? "runs,waitMs,workloads" : "waitMs,workloads", String.Join(",", warning.Parameters.Keys.Order(StringComparer.Ordinal)), "parameters, " + what);
+                    CoreAssert.Equal(same, warning.Text.Contains("The other work included run_other.", StringComparison.Ordinal), "text, " + what);
+                    CoreAssert.Equal(same, String.Join(" ", r.Warnings.Concat(r.IncompleteReasons).Concat(r.Messages!.SelectMany(m => m.Parameters.Values)).Concat(r.Workloads.SelectMany(w => w.Missing.Values))).Contains("run_other", StringComparison.Ordinal), "the whole result, " + what);
+                }
+            }
 
             foreach (int clients in new int[] { 1, 3 })
             {

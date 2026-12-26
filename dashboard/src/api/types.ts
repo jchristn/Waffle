@@ -541,6 +541,10 @@ export interface Run {
   judgeInputTokens: number | null;
   /** Output tokens of the judge when stored conversations were judged again, or null in other runs. */
   judgeOutputTokens: number | null;
+  /** All tokens of the run: input and output of the cases, of the performance step, and of the judge when stored conversations were judged again. */
+  totalTokens: number;
+  /** Estimated cost of everything the run did in US dollars, or null when a part of it is not known. */
+  totalCostUsd: number | null;
   /** Token limit for the run. */
   maxTokens: number | null;
   /** Cost limit for the run in US dollars. */
@@ -2337,10 +2341,20 @@ export interface RunPerformance {
   cacheColdMedianMs: number | null;
   /** Median total time of repeated prompts, or null when the cache was not measured. */
   cacheWarmMedianMs: number | null;
+  /** Runs of the same tenant that used the host during the measurement and made it wait, at most 10, with their present names. Runs that were deleted are left out. Empty when there were none, and when the other work belongs to another tenant: nothing tells that. */
+  sharedRuns: RunReference[];
   /** What was measured. */
   workloads: RunPerformanceWorkload[];
   /** Whether error texts are left out because the caller may not read content. */
   contentWithheld: boolean;
+}
+
+/** Another run, by id and name. */
+export interface RunReference {
+  /** Id of the run. */
+  id: string;
+  /** Name of the run as it is now. */
+  name: string;
 }
 
 /** Outcome of one set of timed requests. */

@@ -116,13 +116,13 @@ export function Cases({ run }: Props) {
       {!trials ? (
         <RunTable
           runId={run.id} kind="cases" record="RunCase" title={label('field', 'caseCount')} name={(c) => c.caseKey} onOpen={setOpen}
-          specs={['!caseKey=name', 'dimension', 'subDimension', 'kind', 'status', 'score=score', 'passAll', 'trialCount', 'errorCount', 'durationMs=duration', '-parameters', '-template', '-variant', '-inputTokens=tokens', '-outputTokens', '-reason']}
+          specs={['!caseKey=name', 'dimension', 'subDimension', 'kind', 'status', 'score=score', 'passAll', 'trialCount', 'errorCount', 'durationMs=duration', '-parameters', '-template', '-variant', '-inputTokens', '-outputTokens=tokens', '-reason']}
           filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), textFilter('template'), choiceFilter('kind', 'kind', ['trap', 'control', 'standard']), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), numberFilter('minScore', 0, 1), numberFilter('maxScore', 0, 1), yesNoFilter('passAll')]}
         />
       ) : (
         <RunTable
           runId={run.id} kind="trials" record="Trial" prefix="t." title={label('field', 'trialCount')} name={(x) => `${x.caseKey} #${x.trialNumber}`} onOpen={openTrial}
-          specs={['!caseKey', 'trialNumber', 'dimension', 'status', 'score=score', 'checksPassed', 'checksTotal', 'durationMs=duration', 'errorClass', 'inputTokens=tokens', '-outputTokens', '-totalMs', 'modelMs', '-queueMs', '-requestWaitMs', '-retryWaitMs', '-firstOutputWaitMs', '-generatingMs', '-toolMs', '-gradingMs', '-retries', '-stopReason', '-error']}
+          specs={['!caseKey', 'trialNumber', 'dimension', 'status', 'score=score', 'checksPassed', 'checksTotal', 'durationMs=duration', 'errorClass', 'inputTokens', 'outputTokens=tokens', '-totalMs', 'modelMs', '-queueMs', '-requestWaitMs', '-retryWaitMs', '-firstOutputWaitMs', '-generatingMs', '-toolMs', '-gradingMs', '-retries', '-stopReason', '-error']}
           filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), textFilter('errorClass'), numberFilter('minScore', 0, 1), numberFilter('maxScore', 0, 1), yesNoFilter('hasTranscript')]}
         />
       )}
@@ -160,7 +160,7 @@ export function Requests({ run }: Props) {
     <>
       <RunTable
         runId={run.id} kind="requests" record="ModelRequest" title={t('run.tab.requests')} name={(r) => r.servedModel ?? r.requestedModel ?? r.id} onOpen={setOpen}
-        specs={['startOffsetMs=position', 'purpose', '!requestedModel', 'status', 'durationMs=duration', 'attempts', 'inputTokens=tokens', 'outputTokens', 'tokensSource', 'finishReason', 'costUsd=cost', '-refusedBy', '-errorClass', '-cachedInputTokens', '-reasoningTokens', '-endpointHost', '-streamed', '-messageCount', '-toolDefinitionCount']}
+        specs={['startOffsetMs=position', 'purpose', '!requestedModel', 'status', 'durationMs=duration', 'attempts', 'inputTokens', 'outputTokens=tokens', 'tokensSource', 'finishReason', 'costUsd=cost', '-refusedBy', '-errorClass', '-cachedInputTokens', '-reasoningTokens', '-endpointHost', '-streamed', '-messageCount', '-toolDefinitionCount']}
         filters={[choiceFilter('purpose', 'purpose', ['subject', 'judge', 'performance', 'workspace']), choiceFilter('status', 'status', ['succeeded', 'failed', 'cancelled']), textFilter('requestedModel'), textFilter('finishReason'), textFilter('errorClass'), textFilter('trialId')]}
       />
       <RunTable

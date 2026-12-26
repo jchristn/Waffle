@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RUN_SETTINGS } from '../src/config/runSettings.ts';
+import { runTotals } from '../src/utils/runNumbers.ts';
 import { record, type Row } from './contract.ts';
 
 
@@ -37,7 +38,7 @@ export class Store {
   constructor(now = Date.now()) { this.now = now; seedAccounts(this); seedConfiguration(this); seedRuns(this); seedSystem(this); }
 
   all(kind: string): Row[] { let t = this.tables.get(kind); if (!t) { t = []; this.tables.set(kind, t); } return t; }
-  add(kind: string, values: Record<string, unknown>): Row { const row = record(kind, { ...values, id: values.id ?? this.id(kind) }, new Date(this.now).toISOString()); this.all(kind).push(row); return row; }
+  add(kind: string, values: Record<string, unknown>): Row { const row = record(kind, { ...values, id: values.id ?? this.id(kind) }, new Date(this.now).toISOString()); if (kind === 'Run') { const all = runTotals(row as unknown as Parameters<typeof runTotals>[0]); Object.assign(row, { totalTokens: all.tokens, totalCostUsd: all.costUsd }); } this.all(kind).push(row); return row; }
   id(kind: string): string { this.counter += 1; return `${PREFIX[kind] ?? kind.replace(/[a-z]/g, '').toLowerCase()}_${String(this.counter).padStart(6, '0')}`; }
   find(kind: string, id: unknown): Row | undefined { return this.all(kind).find((r) => r.id === id); }
   put(tenantId: string, text: string, createdUtc: string, type = 'text/plain; charset=utf-8', sensitivity = 'content'): string {
@@ -312,7 +313,7 @@ export function measured(startedUtc: string, complete: boolean): Record<string, 
   const workload = (probe: string, name: string, concurrency: number, size: number, extra: Record<string, unknown> = {}) => ({ probe, name, concurrency, targetInputTokens: size, requests: 5, succeeded: 5, failed: 0, retries: 0, failures: {}, complete: true, skipReason: null, incompleteReason: null, requestsPerSecond: 0.6 * concurrency, outputTokensPerSecond: 70 * Math.sqrt(concurrency), tokensEstimated: false, ...extra });
   return {
     measured: true, complete, incompleteReasons: complete ? [] : ['parallel-16: stopped after 3 failed iterations in a row: Too many requests'], warnings: [], messages: complete ? [TOO_MANY] : [TOO_MANY, { code: 'workloadFailuresInARow', text: 'parallel-16: stopped after 3 failed iterations in a row: Too many requests', parameters: { workload: 'parallel-16', failures: '3', error: 'Too many requests' } }, { code: 'workloadFailuresInARow', text: 'stopped after 3 failed iterations in a row: Too many requests', parameters: { failures: '3', error: 'Too many requests' } }], startedUtc, durationMs: 41200, requests: 42, inputTokens: 262000, outputTokens: 5376, tokensEstimated: false, estimatedCostUsd: 0.41,
-    requestTimeoutSeconds: 60, inactivityTimeoutSeconds: 30, stallTimeoutSeconds: 120, timeoutSamples: 30, timeoutReason: null, configuredContextTokens: 32768, reportedContextTokens: 16384, contextSource: 'models', contextComparison: 'reportedSmaller', cacheColdMedianMs: 2310, cacheWarmMedianMs: 840, contentWithheld: false,
+    requestTimeoutSeconds: 60, inactivityTimeoutSeconds: 30, stallTimeoutSeconds: 120, timeoutSamples: 30, timeoutReason: null, configuredContextTokens: 32768, reportedContextTokens: 16384, contextSource: 'models', contextComparison: 'reportedSmaller', cacheColdMedianMs: 2310, cacheWarmMedianMs: 840, contentWithheld: false, sharedRuns: [],
     workloads: [workload('latency', 'short', 1, 200), workload('inputScaling', '8k', 1, 8000), workload('concurrency', 'parallel-4', 4, 500), workload('concurrency', 'parallel-16', 16, 500, complete ? {} : { succeeded: 2, failed: 3, failures: { httpStatus: 3 }, complete: false, incompleteReason: 'stopped after 3 failed iterations in a row: Too many requests' }), workload('concurrency', 'parallel-64', 64, 500, { requests: 0, succeeded: 0, complete: false, requestsPerSecond: null, outputTokensPerSecond: null, skipReason: 'needs 64 simultaneous requests, and 16 are allowed' })],
   };
 }

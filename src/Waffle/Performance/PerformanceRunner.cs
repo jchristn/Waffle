@@ -52,6 +52,7 @@ namespace Waffle.Performance
         private bool _AnySuccess = false;
         private int _NotAlone = 0;
         private double _HeldMs = 0;
+        private readonly SortedSet<string> _Others = new SortedSet<string>(StringComparer.Ordinal);
         private int _HeldWorkloads = 0;
         private bool _Answered = false;
         private int _UnreachableInARow = 0;
@@ -109,7 +110,7 @@ namespace Waffle.Performance
                 Task<IDisposable> place = _Gate.OpenAsync(Place(true), _Linked.Token);
                 bool free = place.IsCompleted;
                 lease = NoteExclusive(await place.ConfigureAwait(false));
-                if (!free) NoteHeld(null, Now() - asked);
+                if (!free) NoteHeld(null, Now() - asked, lease);
             }
             catch (OperationCanceledException) when (Stopped())
             {
@@ -157,7 +158,7 @@ namespace Waffle.Performance
             ResultWriter.Conclude(result, _Stop, _Request.TimeoutSuggestions, _Messages);
             if (!_Subject.Capabilities.SamplingSeed && _Plan.Workloads.Any(w => w.Settings.Values.SamplingSeed != null)) result.Warnings.Add(RunConfiguration.SeedWarning(_Subject.Info.Model));
             if (Volatile.Read(ref _NotAlone) == 1) result.Warnings.Add(Note(PerformanceMessages.NotAlone()));
-            if (_HeldMs >= _SharedMs || _HeldWorkloads > 0) result.Warnings.Add(Note(PerformanceMessages.Shared(_HeldMs, _HeldWorkloads)));
+            if (_HeldMs >= _SharedMs || _HeldWorkloads > 0) result.Warnings.Add(Note(PerformanceMessages.Shared(_HeldMs, _HeldWorkloads, _Others)));
             result.Messages = PerformanceMessages.Of(result, _Messages);
             return result;
         }
@@ -245,14 +246,16 @@ namespace Waffle.Performance
             // A place that is free is given at once.
             bool free = place.IsCompleted;
             IDisposable lease = await place.ConfigureAwait(false);
-            if (!free && _Gate == null) NoteHeld(state, Now() - asked);
+            if (!free && _Gate == null) NoteHeld(state, Now() - asked, lease);
             return exclusive && _Gate == null ? NoteExclusive(lease) : lease;
         }
 
-        private void NoteHeld(WorkloadState? state, double milliseconds)
+        private void NoteHeld(WorkloadState? state, double milliseconds, IDisposable lease)
         {
+            IReadOnlyList<string> others = (lease as ISharedLease)?.WaitedFor ?? Array.Empty<string>();
             lock (_Lock)
             {
+                foreach (string id in others) _Others.Add(id);
                 _HeldMs += Guard.AtLeastZero(milliseconds);
                 if (state != null && state.Began) state.HeldMs += milliseconds;
             }

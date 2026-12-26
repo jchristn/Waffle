@@ -64,6 +64,9 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<Run>("measurement_cost_usd", x => x.MeasurementCostUsd, (x, r, i) => x.MeasurementCostUsd = r.MoneyOrNull(i)),
             new Column<Run>("judge_input_tokens", x => x.JudgeInputTokens, (x, r, i) => x.JudgeInputTokens = r.LongOrNull(i)),
             new Column<Run>("judge_output_tokens", x => x.JudgeOutputTokens, (x, r, i) => x.JudgeOutputTokens = r.LongOrNull(i)),
+            // Written for sorting. The record computes them from its parts.
+            new Column<Run>("total_tokens", x => x.TotalTokens, (x, r, i) => { }),
+            new Column<Run>("total_cost_usd", x => x.TotalCostUsd, (x, r, i) => { }),
             new Column<Run>("max_tokens", x => x.MaxTokens, (x, r, i) => x.MaxTokens = r.LongOrNull(i)),
             new Column<Run>("max_cost_usd", x => x.MaxCostUsd, (x, r, i) => x.MaxCostUsd = r.MoneyOrNull(i)),
             new Column<Run>("max_requests", x => x.MaxRequests, (x, r, i) => x.MaxRequests = r.LongOrNull(i)),
@@ -106,8 +109,8 @@ namespace Waffle.Server.Core.Database.Tables
                 { SortKeyEnum.Name, new SortColumn("name", SortKindEnum.Text, false) },
                 { SortKeyEnum.Score, new SortColumn("overall_score", SortKindEnum.Number, true) },
                 { SortKeyEnum.Duration, new SortColumn("duration_ms", SortKindEnum.Number, true) },
-                { SortKeyEnum.Tokens, new SortColumn("output_tokens", SortKindEnum.Number, false) },
-                { SortKeyEnum.Cost, new SortColumn("estimated_cost_usd", SortKindEnum.Money, true) },
+                { SortKeyEnum.Tokens, new SortColumn("total_tokens", SortKindEnum.Number, false) },
+                { SortKeyEnum.Cost, new SortColumn("total_cost_usd", SortKindEnum.Money, true) },
                 { SortKeyEnum.Started, new SortColumn("started_utc", SortKindEnum.Time, true) }
             },
             DefaultOrder = EnumerationOrderEnum.CreatedDescending

@@ -39,6 +39,7 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "Budget", "A limit of the run counts for cases and measurements together", BudgetAsync),
                 new TestCaseDescriptor(_Suite, "Content", "Without content capture nothing the endpoint said leaves the runner", ContentAsync),
                 new TestCaseDescriptor(_Suite, "Resume", "A run that crashed while it measured sends no case again and measures from the start", ResumeAsync),
+                new TestCaseDescriptor(_Suite, "Shared", "A measurement names another run of the runner only when the server says that both belong together", SharedAsync),
                 new TestCaseDescriptor(_Suite, "Limiter", "The limiter gives back every place, also when it is refused or cancelled", LimiterAsync)
             });
         }
@@ -93,6 +94,35 @@ namespace Test.Shared.Runner
                 CoreAssert.True(!f.Server.Records("r1").Last(r => r.Kind == "report").Data!.Value.GetRawText().Contains("The list above is filler.", StringComparison.Ordinal), "the report has no prompts of probes");
                 CoreAssert.Equal(Scores(Report(f, "plain")), Scores(report), "hash and scores");
                 f.NoViolations();
+            }
+        }
+
+        private static async Task SharedAsync(CancellationToken ct)
+        {
+            foreach (string?[] groups in new string?[][] { new string?[] { "t1", "t1" }, new string?[] { "t1", "t2" }, new string?[] { null, null }, new string?[] { "t1", null } })
+            {
+                using (StubModelServer model = new StubModelServer(r => new StubReply { Content = "4", DelayMs = Probe(r) ? 5 : 150 }))
+                using (RunnerFixture f = new RunnerFixture { Executor = null })
+                {
+                    f.Policy(p => p.MaxRuns = 2);
+                    await f.StartAsync().ConfigureAwait(false);
+                    RunnerRunOffer other = Offer("run_other", model, null);
+                    other.Settings.Variants = 3;
+                    other.Settings.Concurrency = 2;
+                    other.Group = groups[1];
+                    await f.SendAsync(other).ConfigureAwait(false);
+                    await RunnerFixture.UntilAsync(() => model.Requests.Count > 0, "the other run sends").ConfigureAwait(false);
+                    RunnerRunOffer mine = Offer("run_mine", model, Profile(3, false));
+                    mine.Group = groups[0];
+                    await f.SendAsync(mine).ConfigureAwait(false);
+                    await f.EndAsync("run_mine").ConfigureAwait(false);
+                    await f.EndAsync("run_other").ConfigureAwait(false);
+                    bool same = groups[0] != null && groups[0] == groups[1];
+                    ReportMessage warning = Report(f, "run_mine").Performance!.Messages!.Single(m => m.Code == ReportMessageCodes.MeasurementShared);
+                    CoreAssert.Equal(same ? "run_other" : null, warning.Parameters.GetValueOrDefault("runs"), groups[0] + " beside " + groups[1]);
+                    CoreAssert.Equal(same, f.Server.Records("run_mine").Any(r => r.Data?.GetRawText().Contains("run_other", StringComparison.Ordinal) == true), "everything that was sent, " + groups[0] + " beside " + groups[1]);
+                    f.NoViolations();
+                }
             }
         }
 

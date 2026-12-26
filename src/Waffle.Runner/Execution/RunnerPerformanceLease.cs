@@ -1,6 +1,7 @@
 namespace Waffle.Runner.Execution
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading;
     using Waffle.Hosting;
     using Waffle.Runner.Protocol;
@@ -8,7 +9,7 @@ namespace Waffle.Runner.Execution
     /// <summary>
     /// Place of one measurement, at the limiter and at the pause gate. Thread safe.
     /// </summary>
-    internal sealed class RunnerPerformanceLease : IConcurrencyLease
+    internal sealed class RunnerPerformanceLease : ISharedLease
     {
         private readonly IDisposable _Place;
         private readonly IDisposable _Lease;
@@ -18,6 +19,12 @@ namespace Waffle.Runner.Execution
         public bool? Exclusive
         {
             get { return (_Lease as IConcurrencyLease)?.Exclusive; }
+        }
+
+        /// <inheritdoc />
+        public IReadOnlyList<string> WaitedFor
+        {
+            get { return (_Lease as ISharedLease)?.WaitedFor ?? Array.Empty<string>(); }
         }
 
         /// <summary>

@@ -482,6 +482,41 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
+        /// All tokens of the run: input and output of the cases, of the performance step, and of the judge when stored conversations
+        /// were judged again. Lists sort by it. Minimum 0.
+        /// </summary>
+        public long TotalTokens
+        {
+            get { return Sum(CaseTokens, _MeasurementInputTokens, _MeasurementOutputTokens); }
+        }
+
+        /// <summary>
+        /// Estimated cost of everything the run did in US dollars, or null when a part of it is not known. Lists sort by it. Minimum 0.
+        /// </summary>
+        public decimal? TotalCostUsd
+        {
+            get
+            {
+                if (_EstimatedCostUsd == null && CaseTokens > 0) return null;
+                if (_MeasurementCostUsd == null && _MeasurementRequests > 0) return null;
+                return _EstimatedCostUsd == null && _MeasurementCostUsd == null ? null : (_EstimatedCostUsd ?? 0) + (_MeasurementCostUsd ?? 0);
+            }
+        }
+
+        private long CaseTokens
+        {
+            get { return Sum(_InputTokens, _OutputTokens, _JudgeInputTokens ?? 0, _JudgeOutputTokens ?? 0); }
+        }
+
+        // Counts of an import can be anything up to the largest number.
+        private static long Sum(params long[] parts)
+        {
+            long ret = 0;
+            foreach (long part in parts) ret = part > Int64.MaxValue - ret ? Int64.MaxValue : ret + part;
+            return ret;
+        }
+
+        /// <summary>
         /// Token limit for the run.
         /// </summary>
         public long? MaxTokens

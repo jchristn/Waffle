@@ -9,6 +9,7 @@ namespace Waffle.Hosting
     public class ConcurrencyRequest
     {
         private string _Host = "";
+        private string? _Group = null;
         private RequestPurposeEnum _Purpose = RequestPurposeEnum.Subject;
         private LimiterScopeEnum _Scope = LimiterScopeEnum.Request;
         private IReadOnlyDictionary<string, string> _Labels = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -36,6 +37,18 @@ namespace Waffle.Hosting
         /// Run id, or null.
         /// </summary>
         public string? RunId { get; set; }
+
+        /// <summary>
+        /// Whose work this is, such as the tenant of a server. Runs of one group may be told each other's ids, see
+        /// <see cref="ISharedLease"/>. Runs of different groups, or of none, are never told anything about each other.
+        /// Null, or not blank. Default null.
+        /// </summary>
+        /// <exception cref="ArgumentException">The value is empty or blank.</exception>
+        public string? Group
+        {
+            get { return _Group; }
+            set { _Group = value == null ? null : Guard.NotBlank(value); }
+        }
 
         /// <summary>
         /// True to run alone on the host, for measurements that other traffic would distort. A limiter without exclusive

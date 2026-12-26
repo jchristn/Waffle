@@ -1840,6 +1840,18 @@
      "text": "Output tokens of the judge when stored conversations were judged again, or null in other runs."
     },
     {
+     "name": "totalTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "All tokens of the run: input and output of the cases, of the performance step, and of the judge when stored conversations were judged again."
+    },
+    {
+     "name": "totalCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of everything the run did in US dollars, or null when a part of it is not known."
+    },
+    {
      "name": "maxTokens",
      "type": "integer",
      "nullable": true,
@@ -6773,6 +6785,12 @@
      "text": "Median total time of repeated prompts, or null when the cache was not measured."
     },
     {
+     "name": "sharedRuns",
+     "type": "RunReference[]",
+     "nullable": false,
+     "text": "Runs of the same tenant that used the host during the measurement and made it wait, at most 10, with their present names. Runs that were deleted are left out. Empty when there were none, and when the other work belongs to another tenant: nothing tells that."
+    },
+    {
      "name": "workloads",
      "type": "RunPerformanceWorkload[]",
      "nullable": false,
@@ -6783,6 +6801,23 @@
      "type": "boolean",
      "nullable": false,
      "text": "Whether error texts are left out because the caller may not read content."
+    }
+   ]
+  },
+  "RunReference": {
+   "about": "Another run, by id and name.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Id of the run."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Name of the run as it is now."
     }
    ]
   },

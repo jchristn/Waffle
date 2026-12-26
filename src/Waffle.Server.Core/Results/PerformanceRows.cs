@@ -4,6 +4,7 @@ namespace Waffle.Server.Core.Results
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Performance;
+    using Waffle.Reporting;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
     using PerformanceSample = Waffle.Server.Core.Models.PerformanceSample;
@@ -113,6 +114,19 @@ namespace Waffle.Server.Core.Results
                     Complete = w.Complete, SkipReason = w.SkipReason, IncompleteReason = w.IncompleteReason, RequestsPerSecond = Finite(w.RequestsPerSecond), OutputTokensPerSecond = Finite(w.TotalOutputTokensPerSecond), TokensEstimated = w.TokensEstimated
                 }).ToList()
             };
+        }
+
+        /// <summary>
+        /// Ids of the runs that a result says it waited for.
+        /// </summary>
+        /// <param name="result">Result. Not null.</param>
+        /// <returns>Ids, at most 10.</returns>
+        /// <exception cref="ArgumentNullException">result is null.</exception>
+        public static List<string> SharedRuns(PerformanceResult result)
+        {
+            Require.NotNull(result, nameof(result));
+            string? named = result.Messages?.Where(m => m.Code == ReportMessageCodes.MeasurementShared).Select(m => m.Parameters.GetValueOrDefault("runs")).FirstOrDefault(r => r != null);
+            return named == null ? new List<string>() : named.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(id => id.Length <= 64).Distinct(StringComparer.Ordinal).Take(10).ToList();
         }
 
         private static IEnumerable<string?> Sentences(PerformanceResult result)

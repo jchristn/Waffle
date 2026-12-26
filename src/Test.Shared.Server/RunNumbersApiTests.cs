@@ -39,6 +39,7 @@ namespace Test.Shared.Server
             suite.Add("Blocked", "A run says why it cannot be judged again, and the request is refused with the same reason", BlockedAsync);
             suite.Add("Measured", "Tokens and cost of a measurement stand beside those of the cases and are in the sums once", MeasuredAsync);
             suite.Add("Prices", "A run whose cases have a known cost and whose measurement has none is not counted as priced", PricesAsync);
+            suite.Add("Sorting", "Runs are sorted by all their tokens and their whole cost, page by page", SortingAsync);
             suite.Add("Errors", "Cases whose trials all failed have the state error", ErrorsAsync);
             suite.Add("Counted", "Only a run that ended early has trials that are missing", CountedAsync);
             suite.Add("Command", "The plan of a command leaves out what a command cannot run", CommandAsync);
@@ -194,6 +195,56 @@ namespace Test.Shared.Server
             UsageGroup sum = await UsageAsync(host, name, "model", ct).ConfigureAwait(false);
             CoreAssert.Equal("4 1 2 5 3 40", sum.Runs + " " + sum.PricedRuns + " " + sum.UnpricedRuns + " " + sum.CostUsd!.Value.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " " + sum.MeasurementCostUsd!.Value.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " " + sum.InputTokens, "runs, priced, unpriced, cost, cost of measurements, tokens");
             CoreAssert.True(new Run { MeasurementRequests = -1, MeasurementInputTokens = -1, MeasurementOutputTokens = -1, MeasurementCostUsd = -1, JudgeInputTokens = -1, JudgeOutputTokens = -1 }.MeasurementCostUsd == 0, "values below zero");
+        }
+
+        private static async Task SortingAsync(ServerHost host, CancellationToken ct)
+        {
+            string name = "sorting-" + Guid.NewGuid().ToString("N");
+            IDatabase db = host.Server.Services.Database;
+            // Each has another place when only the output tokens, or only the cost of the cases, are looked at.
+            List<Run> made = new List<Run>
+            {
+                new Run { Name = "input", InputTokens = 900, OutputTokens = 1, EstimatedCostUsd = 0.5m },
+                new Run { Name = "output", InputTokens = 1, OutputTokens = 300, EstimatedCostUsd = 3 },
+                new Run { Name = "measured", InputTokens = 1, OutputTokens = 2, EstimatedCostUsd = 0.1m, MeasurementRequests = 5, MeasurementInputTokens = 5000, MeasurementOutputTokens = 100, MeasurementCostUsd = 9 },
+                new Run { Name = "judged", JudgeInputTokens = 400, JudgeOutputTokens = 40, EstimatedCostUsd = 0.000001m },
+                new Run { Name = "only", MeasurementRequests = 1, MeasurementInputTokens = 600, MeasurementCostUsd = 1 },
+                new Run { Name = "unpriced", InputTokens = 50, OutputTokens = 5, EstimatedCostUsd = 7, MeasurementRequests = 1 },
+                new Run { Name = "nothing" }
+            };
+            foreach (Run run in made)
+            {
+                run.TenantId = host.Admin.TenantId;
+                run.State = RunStateEnum.Completed;
+                run.Model = name;
+                await db.Runs.CreateAsync(run, ct).ConfigureAwait(false);
+            }
+            Dictionary<string, string> expected = new Dictionary<string, string> { { "tokens", "nothing,unpriced,output,judged,only,input,measured" }, { "cost", "judged,input,only,output,measured" } };
+            foreach (KeyValuePair<string, string> sort in expected)
+            {
+                foreach (string direction in new string[] { "Ascending", "Descending" })
+                {
+                    List<Run> found = new List<Run>();
+                    string? next = null;
+                    do
+                    {
+                        EnumerationResult<Run> page = (await host.Viewer.GetAsync("/api/v1/runs?model=" + name + "&maxResults=2&ordering=" + sort.Key + direction + (next == null ? "" : "&continuationToken=" + Uri.EscapeDataString(next)), ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>();
+                        found.AddRange(page.Objects);
+                        next = page.ContinuationToken;
+                    }
+                    while (next != null && found.Count < 20);
+                    CoreAssert.Equal(made.Count, found.Select(r => r.Id).Distinct().Count(), "every run once by " + sort.Key + direction);
+                    // Runs without a known cost come first, or last when the order is reversed.
+                    if (direction == "Descending") found.Reverse();
+                    if (sort.Key == "cost") CoreAssert.True(found.Take(2).All(r => r.TotalCostUsd == null), "unknown costs, " + direction);
+                    CoreAssert.Equal(sort.Value, String.Join(",", found.Skip(sort.Key == "cost" ? 2 : 0).Select(r => r.Name)), sort.Key + direction);
+                }
+            }
+
+            Run changed = (await host.Viewer.GetAsync("/api/v1/runs?model=" + name + "&ordering=tokensAscending&maxResults=1", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().Objects.Single();
+            CoreAssert.True(changed.TotalTokens == 0 && changed.TotalCostUsd == null, "a run that used nothing");
+            CoreAssert.Equal(Int64.MaxValue, new Run { InputTokens = Int64.MaxValue, OutputTokens = 5 }.TotalTokens, "a sum that is too large");
+            CoreAssert.Equal("10.5", new Run { InputTokens = 1, EstimatedCostUsd = 1.5m, MeasurementRequests = 1, MeasurementCostUsd = 9 }.TotalCostUsd!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), "cost of both parts");
         }
 
         private static async Task ErrorsAsync(ServerHost host, CancellationToken ct)

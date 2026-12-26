@@ -188,7 +188,7 @@ namespace Waffle.Server.Core.Runs
             RunEventWriter events = new RunEventWriter(execution, _Logging);
             using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(token);
             RunJournalStore journal = new RunJournalStore(execution, run.CaptureContent, () => Stop(stop));
-            request.Limiter = new PausingLimiter(gate, _Limiter);
+            request.Limiter = new PausingLimiter(gate, _Limiter, run.Id, run.TenantId);
             using CancellationTokenRegistration pause = execution.PauseRequested.Register(() =>
             {
                 events.Add("pause", "info", new RunMessage(RunMessageCodes.PauseRequested, "No new trials start. Active trials are finished."));

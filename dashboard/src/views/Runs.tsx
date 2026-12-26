@@ -11,7 +11,7 @@ import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { formatCompact, formatCurrency, formatOf, formatPercent } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
-import { onlyMeasured } from '../utils/runNumbers.ts';
+import { onlyMeasured, runTotals } from '../utils/runNumbers.ts';
 import { useRunActions } from './run/runActions.tsx';
 
 export const RUN_STATES: readonly RunState[] = ['queued', 'waitingForRunner', 'running', 'pausing', 'paused', 'cancelling', 'completed', 'incomplete', 'failed', 'cancelled'];
@@ -28,11 +28,11 @@ export default function Runs() {
   const { actions, dialogs, exportRuns } = useRunActions(reload);
   const admin = can('tenantAdministrator');
   const start = admin && <Link className="btn btn-primary" to="/runs/new"><Icon name="plus" />{t('nav.newRun')}</Link>;
-  let columns = columnsFor<Run>('!name=name', 'state', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'inputTokens=tokens', '-outputTokens', 'estimatedCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
-  // Measurements are counted apart from the cases, so a run that only measured would seem to cost nothing.
-  const more = (value: ReactNode, extra: string | null) => (extra === null ? value : <>{value} <span className="muted small" title={t('newRun.measurements')}>+ {extra}</span></>);
-  columns = withCell(columns, 'inputTokens', (r) => more(formatCompact(r.inputTokens), r.measurementInputTokens > 0 ? formatCompact(r.measurementInputTokens) : null));
-  columns = withCell(columns, 'estimatedCostUsd', (r) => more(formatCurrency(r.estimatedCostUsd), r.measurementCostUsd ? formatCurrency(r.measurementCostUsd) : null));
+  let columns = columnsFor<Run>('!name=name', 'state', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'totalTokens=tokens', '-inputTokens', '-outputTokens', 'totalCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
+  // The totals are what the list sorts by. The part of measurements is named, because the pages of the run show it apart.
+  const withPart = (total: ReactNode, part: string | null) => (part === null ? total : <span className="with-part">{total}<br /><span className="muted small">{t('usage.ofMeasurements', { value: part })}</span></span>);
+  columns = withCell(columns, 'totalTokens', (r) => { const { tokens, measuredTokens } = runTotals(r); return withPart(formatCompact(tokens), measuredTokens > 0 && measuredTokens < tokens ? formatCompact(measuredTokens) : null); }, { label: t('newRun.tokens'), numeric: true });
+  columns = withCell(columns, 'totalCostUsd', (r) => { const { costUsd, measuredCostUsd } = runTotals(r); return withPart(formatCurrency(costUsd), costUsd !== null && measuredCostUsd && measuredCostUsd < costUsd ? formatCurrency(measuredCostUsd) : null); }, { numeric: true });
   columns = withCell(columns, 'overallScore', (r) => <ScoreCell run={r} />);
   columns = withCell(columns, 'completedTrials', (r) => (onlyMeasured(r) ? '-' : formatOf(r.completedTrials, r.trialCount)), { label: t('run.trials'), numeric: true });
   return (

@@ -2,6 +2,7 @@ namespace Waffle.Hosting
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
 
@@ -14,7 +15,9 @@ namespace Waffle.Hosting
     public sealed class HostConcurrencyLimiter : IConcurrencyLimiter
     {
         private readonly object _Lock = new object();
+        private const int _MaxNamed = 10;
         private readonly LinkedList<ConcurrencyWaiter> _Waiters = new LinkedList<ConcurrencyWaiter>();
+        private readonly HashSet<ConcurrencyWaiter> _Holders = new HashSet<ConcurrencyWaiter>();
         private readonly Dictionary<string, int> _ActiveByHost = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _ExclusiveHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private int _MaxOverall;
@@ -95,14 +98,29 @@ namespace Waffle.Hosting
         {
             ArgumentNullException.ThrowIfNull(request);
             token.ThrowIfCancellationRequested();
-            ConcurrencyWaiter waiter = new ConcurrencyWaiter(request.Host ?? "", request.Exclusive);
-            lock (_Lock) _Waiters.AddLast(waiter);
+            ConcurrencyWaiter waiter = new ConcurrencyWaiter(request);
+            lock (_Lock)
+            {
+                waiter.WaitedFor = Others(waiter);
+                _Waiters.AddLast(waiter);
+            }
             Serve();
+            bool atOnce = waiter.Signal.Task.IsCompleted;
             using (token.Register(() => Abandon(waiter, token)))
             {
                 await waiter.Signal.Task.ConfigureAwait(false);
             }
-            return new ConcurrencyLease(() => Release(waiter), waiter.Exclusive);
+            return new ConcurrencyLease(() => Release(waiter), waiter.Exclusive) { WaitedFor = atOnce ? Array.Empty<string>() : waiter.WaitedFor };
+        }
+
+        // Runs on the host that may be named to the waiter. Nothing is said about the work of other groups, not even that it is there.
+        private IReadOnlyList<string> Others(ConcurrencyWaiter waiter)
+        {
+            if (waiter.Group == null) return Array.Empty<string>();
+            return _Holders.Concat(_Waiters)
+                .Where(o => String.Equals(o.Group, waiter.Group, StringComparison.Ordinal) && String.Equals(o.Host, waiter.Host, StringComparison.OrdinalIgnoreCase))
+                .Select(o => o.RunId).OfType<string>().Where(id => id.Length > 0 && !String.Equals(id, waiter.RunId, StringComparison.Ordinal))
+                .Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).Take(_MaxNamed).ToList();
         }
 
         private void Abandon(ConcurrencyWaiter waiter, CancellationToken token)
@@ -120,6 +138,7 @@ namespace Waffle.Hosting
             lock (_Lock)
             {
                 _Active--;
+                _Holders.Remove(waiter);
                 int left = _ActiveByHost[waiter.Host] - 1;
                 if (left > 0) _ActiveByHost[waiter.Host] = left;
                 else _ActiveByHost.Remove(waiter.Host);
@@ -146,6 +165,7 @@ namespace Waffle.Hosting
                     {
                         _Waiters.Remove(node);
                         _Active++;
+                        _Holders.Add(w);
                         _ActiveByHost[w.Host] = onHost + 1;
                         if (w.Exclusive) _ExclusiveHosts.Add(w.Host);
                         granted.Add(w);

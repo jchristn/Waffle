@@ -1,3 +1,5 @@
+import { Fragment } from 'react';
+import { Link } from 'react-router-dom';
 import Badge from '../../components/Badge.tsx';
 import { Notice } from '../../components/States.tsx';
 import Tile from '../../components/Tile.tsx';
@@ -15,9 +17,16 @@ export function PerformanceNotices({ found }: { found: RunPerformance }) {
   return (
     <>
       {!found.complete && <Notice tone="warning"><strong>{t('performance.incomplete')}</strong>{found.incompleteReasons.map((r) => <span key={r} className="wrap-anywhere" dir="auto"> {sentenceText(r, found.messages)}</span>)}</Notice>}
-      {found.warnings.map((w) => <Notice key={w} tone="warning"><span className="wrap-anywhere" dir="auto">{sentenceText(w, found.messages)}</span></Notice>)}
+      {found.warnings.map((w) => <Notice key={w} tone="warning"><span className="wrap-anywhere" dir="auto">{sentenceText(w, found.messages)}</span>{found.messages.some((m) => m.code === 'measurementShared' && m.text === w) && <SharedRuns runs={found.sharedRuns} />}</Notice>)}
     </>
   );
+}
+
+/** Links to the runs that used the host at the same time. The server lists only those of the same tenant. */
+function SharedRuns({ runs }: { runs: RunPerformance['sharedRuns'] }) {
+  const { t } = useText();
+  if (runs.length === 0) return null;
+  return <> {t('performance.sharedRuns')} {runs.map((r, i) => <Fragment key={r.id}>{i > 0 && ', '}<Link className="wrap-anywhere" dir="auto" to={`/runs/${r.id}`}>{r.name || r.id}</Link></Fragment>)}</>;
 }
 
 /** What the performance step found out besides its samples: whether it is whole, what it used, timeouts, context and cache. */

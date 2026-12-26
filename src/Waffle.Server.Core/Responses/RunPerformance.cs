@@ -25,6 +25,7 @@ namespace Waffle.Server.Core.Responses
         private int? _ReportedContextTokens = null;
         private double? _CacheColdMedianMs = null;
         private double? _CacheWarmMedianMs = null;
+        private List<RunReference> _SharedRuns = new List<RunReference>();
         private List<RunPerformanceWorkload> _Workloads = new List<RunPerformanceWorkload>();
 
         /// <summary>
@@ -214,6 +215,16 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _Workloads; }
             set { _Workloads = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Runs of the same tenant that used the host during the measurement and made it wait. Runs that were deleted are left out.
+        /// Empty when there were none, and when the other work belongs to another tenant, which is never told. Never null.
+        /// </summary>
+        public List<RunReference> SharedRuns
+        {
+            get { return _SharedRuns; }
+            set { _SharedRuns = Require.NoNulls(value); }
         }
 
         /// <summary>

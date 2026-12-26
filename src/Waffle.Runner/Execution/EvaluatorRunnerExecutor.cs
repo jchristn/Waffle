@@ -65,7 +65,7 @@ namespace Waffle.Runner.Execution
                 bool measures = request.Profile != null && request.Profile.Steps.ContainsKey(RunStepEnum.Performance) && RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Performance);
                 if (measures) Measure(context, request);
                 RunnerJournalFiles journals = new RunnerJournalFiles(context.WorkFolder);
-                RunnerGatedLimiter limiter = new RunnerGatedLimiter(context.Gate, context.Limiter, context.Offer.RunId);
+                RunnerGatedLimiter limiter = new RunnerGatedLimiter(context.Gate, context.Limiter, context.Offer.RunId, context.Offer.Group);
                 if (packs.Count < 1 || measures || RunnerProfileReader.Enabled(request.Profile, RunStepEnum.Behavior))
                 {
                     EvaluationReport report = await EvaluateAsync(context, request, limiter, journals, token).ConfigureAwait(false);

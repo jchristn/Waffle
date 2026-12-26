@@ -221,6 +221,11 @@ promise this grants a normal lease and says so: its lease implements `IConcurren
 `Exclusive`, for example `new ConcurrencyLease(release, false)`. The measurement then has a warning, which telemetry records
 as a `Warning` event. `HostConcurrencyLimiter` always honors it.
 
+`ConcurrencyRequest.Group` says whose work a request is, for example a customer of your service. `HostConcurrencyLimiter`
+returns leases that implement `ISharedLease`. Its `WaitedFor` lists the `RunId` of up to 10 runs that the lease waited for on
+the same host, but only those with the same group. A performance measurement names them in its warning
+`measurementShared`. Without a group nothing is named, and nobody learns that there was work of another group.
+
 ### Budgets
 
 `MaxTokensTotal`, `MaxCostUsd` and `limits` in a run profile are checked before a request is sent. A request goes out only
