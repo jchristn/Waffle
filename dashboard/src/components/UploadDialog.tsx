@@ -2,16 +2,19 @@ import { useMemo, useState } from 'react';
 import { Field, FormSummary, useForm, type FieldSpec } from './Form.tsx';
 import Modal from './Modal.tsx';
 import { toApiError } from '../api/errors.ts';
+import { splitTenant, useTenantField } from '../hooks/useTenantField.ts';
 import { formatBytes } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 
 /** Choose a file, check it, name it and send it. */
-export default function UploadDialog({ title, help, accept, maxBytes, withDescription, onSend, onClose }: { title: string; help: string; accept: string; maxBytes: number; withDescription: boolean; onSend: (file: File, name: string, description: string) => Promise<void>; onClose: () => void }) {
+export default function UploadDialog({ title, help, accept, maxBytes, withDescription, onSend, onClose }: { title: string; help: string; accept: string; maxBytes: number; withDescription: boolean; onSend: (file: File, name: string, description: string, tenantId: string | null) => Promise<void>; onClose: () => void }) {
   const { t, label } = useText();
+  const tenantField = useTenantField();
   const specs = useMemo<FieldSpec[]>(() => [
+    ...(tenantField ? [tenantField] : []),
     { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128 },
     { name: 'description', label: label('field', 'description'), type: 'textarea', maxLength: 1024, visible: () => withDescription },
-  ], [label, withDescription]);
+  ], [label, withDescription, tenantField]);
   const form = useForm(specs);
   const [file, setFile] = useState<File | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -23,7 +26,7 @@ export default function UploadDialog({ title, help, accept, maxBytes, withDescri
     const values = form.submit();
     if (!values || !file || problem) return;
     setBusy(true);
-    try { await onSend(file, String(values.name), String(values.description ?? '')); } catch (e) { form.setServerError(toApiError(e)); setBusy(false); }
+    try { await onSend(file, String(values.name), String(values.description ?? ''), splitTenant(values).tenantId); } catch (e) { form.setServerError(toApiError(e)); setBusy(false); }
   };
   return (
     <Modal title={title} size="small" onClose={onClose} footer={<><button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button><button type="submit" form="upload-form" className="btn btn-primary" disabled={busy}>{busy ? t('upload.sending') : t('upload.send')}</button></>}>

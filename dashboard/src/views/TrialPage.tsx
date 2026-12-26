@@ -145,6 +145,7 @@ function LazyDiff({ change }: { change: FileChange }) {
 export function Conversation({ records, selected, turn, onSelect }: { records: TrialRecords; selected: string | null; turn: string | null; onSelect: (id: string) => void }) {
   const { t, label } = useText();
   const box = useRef<HTMLDivElement>(null);
+  const readable = useSession().identity?.canReadContent !== false;
   const [transcript, setTranscript] = useState<string | null>(null);
   useEffect(() => {
     const target = box.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(selected ?? '')}"]`) ?? box.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(turn ?? '')}"]`);
@@ -160,7 +161,7 @@ export function Conversation({ records, selected, turn, onSelect }: { records: T
           {sessions.map((s, n) => (
             <div key={s?.id ?? 'all'} className="stack-sm">
               {sessions.length > 1 && <h3>{t('trial.session', { number: formatNumber(n + 1) })}</h3>}
-              {s?.transcriptPayloadId && <button type="button" className="btn btn-small" onClick={() => setTranscript((v) => (v === s.transcriptPayloadId ? null : s.transcriptPayloadId))}>{t('trial.transcript')}</button>}
+              {readable && s?.transcriptPayloadId && <button type="button" className="btn btn-small" onClick={() => setTranscript((v) => (v === s.transcriptPayloadId ? null : s.transcriptPayloadId))}>{t('trial.transcript')}</button>}
               {s?.transcriptPayloadId && transcript === s.transcriptPayloadId && <PayloadContent id={transcript} title={t('trial.transcript')} maxHeight={320} />}
               {records.turns.filter((x) => s === null || x.sessionId === s.id).sort((a, b) => a.turnIndex - b.turnIndex).map((x) => (
                 <div key={x.id} data-id={x.id} className={x.id === turn ? 'turn turn-active' : 'turn'}>
@@ -178,7 +179,7 @@ export function Conversation({ records, selected, turn, onSelect }: { records: T
           ))}
         </div>
       )}
-      <p className="muted small">{label('fieldHelp', 'transcriptPayloadId')}</p>
+      <p className="muted small">{readable ? label('fieldHelp', 'transcriptPayloadId') : t('missing.withheld')}</p>
     </section>
   );
 }

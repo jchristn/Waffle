@@ -7,9 +7,15 @@ namespace Waffle.Server.Core.Models
     /// </summary>
     public class AuditEvent : IEntity
     {
+        /// <summary>
+        /// Longest name that is kept.
+        /// </summary>
+        public const int MaxNameLength = 256;
+
         private string _Id = Ids.New(Ids.AuditEvent);
         private string _EventType = "";
         private string _Outcome = "";
+        private string? _ResourceName = null;
         private int? _StatusCode = null;
         private DateTime _CreatedUtc = Require.Now();
 
@@ -79,6 +85,15 @@ namespace Waffle.Server.Core.Models
         /// Record.
         /// </summary>
         public string? ResourceId { get; set; }
+
+        /// <summary>
+        /// Name of the record when the event happened, or null. At most <see cref="MaxNameLength"/> characters, longer names are cut.
+        /// </summary>
+        public string? ResourceName
+        {
+            get { return _ResourceName; }
+            set { _ResourceName = String.IsNullOrWhiteSpace(value) ? null : value.Length > MaxNameLength ? value.Substring(0, MaxNameLength) : value; }
+        }
 
         /// <summary>
         /// Explanation.

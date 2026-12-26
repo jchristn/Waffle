@@ -14,7 +14,7 @@ const DAY = 86400000;
 
 export default function Credentials() {
   const { t, label } = useText();
-  const { can, identity } = useSession();
+  const { can, identity, tenantId } = useSession();
   const users = useChoices('users');
   const emailOf = (id: string) => users.find((u) => u.id === id)?.email ?? id;
   const [created, setCreated] = useState<CredentialCreatedResponse | null>(null);
@@ -26,7 +26,7 @@ export default function Credentials() {
         filters={[searchFilter(), { name: 'userId', label: label('field', 'userId'), type: 'select', choices: users.map((u) => ({ value: u.id, label: u.email })) }, choiceFilter('role', 'role', ROLES), yesNoFilter('active')]}
         fields={(row) => [
           { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128 },
-          { name: 'userId', label: label('field', 'userId'), type: 'select', choices: users.map((u) => ({ value: u.id, label: u.email })), help: t('credential.ownerHelp'), visible: () => row === null },
+          { name: 'userId', label: label('field', 'userId'), type: 'select', choices: users.map((u) => ({ value: u.id, label: u.email, tenantId: u.tenantId })), help: t('credential.ownerHelp'), visible: () => row === null, requiredWhen: (v) => (typeof v.tenantId === 'string' ? v.tenantId : tenantId) !== '' && (v.tenantId || tenantId) !== identity?.tenant.id },
           { name: 'role', label: label('field', 'role'), type: 'select', required: true, choices: options('role', ROLES.filter((r) => can(r))), initial: 'viewer' },
           { name: 'days', label: t('credential.days'), type: 'number', integer: true, min: 1, max: 3650, help: t('credential.daysHelp') },
           { name: 'active', label: label('field', 'active'), type: 'checkbox', initial: true },

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { choiceFilter, columnsFor, withCell } from '../components/columns.tsx';
+import { choiceFilter, columnsFor, withCell, withTenant } from '../components/columns.tsx';
 import DataTable from '../components/DataTable.tsx';
 import Icon from '../components/Icon.tsx';
 import PageHeader from '../components/PageHeader.tsx';
@@ -9,6 +9,7 @@ import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { downloadExport } from '../hooks/useExports.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
+import { useTenantNames } from '../hooks/useTenantField.ts';
 import { formatNumber, formatOf } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 
@@ -17,6 +18,7 @@ export default function Jobs() {
   const { api, can } = useSession();
   const { notifyError } = useFeedback();
   const [view, setView] = useState<Job | null>(null);
+  const tenantNames = useTenantNames();
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((n) => n + 1);
   useLiveReload(['job.updated'], reload);
@@ -30,7 +32,7 @@ export default function Jobs() {
       <PageHeader page="jobs" />
       <DataTable
         id="jobs" version={version} defaultSort="-createdUtc" load={useCallback((q, s) => api.list('jobs', q, s), [api])} rowId={(j) => j.id} rowName={(j) => label('kind', j.kind)} onOpen={setView}
-        columns={withCell(withCell(columnsFor<Job>('createdUtc=created', 'kind', 'state', 'progressDone', 'fileName', 'errorMessage', '-attempts', '-runId', '-startedUtc', '-completedUtc'), 'progressDone', (j) => (j.progressTotal ? formatOf(j.progressDone, j.progressTotal) : formatNumber(j.progressDone)), { label: t('job.progress') }), 'fileName', file)}
+        columns={withTenant(withCell(withCell(columnsFor<Job>('createdUtc=created', 'kind', 'state', 'progressDone', 'fileName', 'errorMessage', '-attempts', '-runId', '-startedUtc', '-completedUtc'), 'progressDone', (j) => (j.progressTotal ? formatOf(j.progressDone, j.progressTotal) : formatNumber(j.progressDone)), { label: t('job.progress') }), 'fileName', file), tenantNames)}
         filters={[choiceFilter('kind', 'kind', ['import', 'export']), choiceFilter('state', 'status', ['queued', 'running', 'completed', 'failed', 'cancelled'])]}
         actions={(j) => [
           { label: t('common.view'), icon: 'eye', onSelect: () => setView(j) },

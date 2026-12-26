@@ -16,7 +16,7 @@ WAFFLE_API_URL=http://host:port npm run dev        # another server
 npm run dev:mock                                   # no server needed: starts the mock API and the dashboard
 ```
 
-A new server has the account `admin@waffle` with the password `password`. The sign-in page shows it. Changing the password is
+A new server has the account `admin@waffle` with the password `password`. The sign-in page shows it while it works. Changing the password is
 never required: it is the first step of the setup wizard and can be skipped like every other step.
 
 ## Pages
@@ -76,15 +76,19 @@ Things that hold on every page:
   profiles keep the ratio, so 72.5% is `minOverallScore=0.725` in a link.
 - Green marks what passed or works. A trial is "Passed" when every required check passed and "Failed" otherwise. How sure a score
   is, such as "High confidence", is never green.
-- Up to a width of 600 pixels, rows are cards with the name of each value, so no number stands behind the edge. In wider tables, a number that would stand
-  partly under the fixed menu column is hidden until the table is scrolled.
-- Chosen columns, page size, colors and language are kept in the browser.
+- Up to a width of 600 pixels, rows are cards with the name of each value, so no number stands behind the edge. In wider
+  tables, a number that would stand partly under the fixed menu column is hidden until the table is scrolled.
+- Chosen columns, page size, colors and language are kept in the browser. So is the tenant that a system administrator
+  chose, for each person, until that tenant is gone. On a phone the tenant is in a line below the top bar.
+- With "All tenants", lists have a column for the tenant, and every form that creates something asks for one.
+- What failed to load while the server was away loads again when it is back.
 - A value that does not exist is shown as `-` with its reason: not recorded, not applicable, or hidden from the role.
 - Text from models is only ever shown as text. Characters that hide or reorder text are shown as codes such as `<U+202E>`.
 - Scores are the values stored by the server. "Explain this score" shows each level of the calculation down to one check.
 - Changes arrive over the event socket. After a lost connection the page asks for what it missed.
 
-`public/config.json` lists links to other services for the home page. Only `http` and `https` addresses are used. Replace the file
+`public/config.json` lists links to other services for the home page. It is empty, and the Compose stack puts in those of its
+monitoring. Only `http` and `https` addresses are used. Replace the file
 in a deployment, no build is needed.
 
 ## Structure

@@ -27,6 +27,11 @@ namespace Waffle.Server.Core.Database.Postgresql
             return exception is PostgresException e && e.SqlState == PostgresErrorCodes.UniqueViolation;
         }
 
+        internal override string UniqueIndex(DbException exception)
+        {
+            return exception is PostgresException e ? e.ConstraintName ?? "" : "";
+        }
+
         internal override bool IsForeignKeyViolation(DbException exception)
         {
             return exception is PostgresException e && e.SqlState == PostgresErrorCodes.ForeignKeyViolation;

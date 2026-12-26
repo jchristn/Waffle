@@ -80,6 +80,12 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
+        /// Whether the value of this request had white space or line ends around it, which the server left out. Only in the answer to the request that sent
+        /// the value. Default false.
+        /// </summary>
+        public bool ValueTrimmed { get; set; } = false;
+
+        /// <summary>
         /// Last change.
         /// </summary>
         public DateTime UpdatedUtc

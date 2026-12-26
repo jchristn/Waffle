@@ -660,6 +660,12 @@
      "text": "Record."
     },
     {
+     "name": "resourceName",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of the record when the event happened, for a user the email address. It is still there after the record was deleted."
+    },
+    {
      "name": "reason",
      "type": "string",
      "nullable": true,
@@ -735,6 +741,12 @@
      "type": "SecretKeyState",
      "nullable": false,
      "text": "Which master key encrypted the value: the `current` one, the `previous` one, the built-in `development` key, or one that is `missing`, so that the value cannot be read. Only `current` needs nothing. For the others, store the secret again."
+    },
+    {
+     "name": "valueTrimmed",
+     "type": "boolean",
+     "nullable": false,
+     "text": "True only in the answer to a request that sent a value with white space or line ends around it. The server left them out."
     },
     {
      "name": "updatedUtc",
@@ -829,7 +841,19 @@
      "name": "headers",
      "type": "map of string",
      "nullable": false,
-     "text": "Extra request headers that are not secret."
+     "text": "Extra request headers with a readable value. Viewers get `[redacted]` in place of values that seem to be keys."
+    },
+    {
+     "name": "headerSecrets",
+     "type": "map of string",
+     "nullable": false,
+     "text": "Extra request headers that take their value from a stored secret: the id of the secret by header name."
+    },
+    {
+     "name": "headerWarnings",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Names of the headers whose readable value seems to be a key, by the name of the header or by the value. Store it as a secret and name it in `headerSecrets`."
     },
     {
      "name": "timeoutSeconds",
@@ -5225,6 +5249,17 @@
     }
    ]
   },
+  "SignInOptions": {
+   "about": "What a sign-in page may show to somebody who is not signed in.",
+   "fields": [
+    {
+     "name": "defaultSignIn",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the address and password of a new server, `admin@waffle` and `password`, still work."
+    }
+   ]
+  },
   "LoginResponse": {
    "about": "A new session.",
    "fields": [
@@ -5453,7 +5488,7 @@
      "name": "value",
      "type": "string",
      "nullable": true,
-     "text": "Value. Required to create. Omit it in an update to keep the stored value. At most 65536 characters."
+     "text": "Value. Required to create. Omit it in an update to keep the stored value. At most 65536 characters. White space and line ends around it are left out, and `valueTrimmed` in the answer says so."
     }
    ]
   },
@@ -5524,7 +5559,13 @@
      "name": "headers",
      "type": "map of string",
      "nullable": true,
-     "text": "Extra headers, at most 32. Headers that carry keys are refused; use a secret."
+     "text": "Extra headers with a readable value, at most 32 together with `headerSecrets`. Headers that carry keys, such as `Authorization`, are refused; name them in `headerSecrets`."
+    },
+    {
+     "name": "headerSecrets",
+     "type": "map of string",
+     "nullable": true,
+     "text": "Extra headers that take their value from a stored secret of the same tenant: the id of the secret by header name. The value is sent as it is stored, so a secret for `Authorization` starts with a word such as `Bearer`. An empty map removes all."
     },
     {
      "name": "timeoutSeconds",
@@ -7835,7 +7876,7 @@
      "name": "code",
      "type": "string",
      "nullable": false,
-     "text": "Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown` or `notFound`."
+     "text": "Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, or `incorrect` for a wrong current password."
     },
     {
      "name": "message",
@@ -8634,6 +8675,16 @@
    "query": null,
    "status": 202,
    "response": "HealthResponse",
+   "errors": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/auth/options",
+   "role": "anonymous",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "SignInOptions",
    "errors": []
   },
   {

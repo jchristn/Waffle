@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { RUN_SETTINGS, type RunSettingInfo, type ScopeName, type StepName } from '../config/runSettings.ts';
 import type { ResolvedSetting } from '../api/types.ts';
 import { fromWire, toWire, validateField, type FieldRules } from '../utils/validate.ts';
-import { formatNumber, formatPercent, percentLabel } from '../i18n/formatters.ts';
+import { formatNumber, formatPercent, formatSetting, percentLabel } from '../i18n/formatters.ts';
 import i18next from '../i18n/index.ts';
 import { labelFor, useText } from '../i18n/useText.ts';
 import { readPath, writePath } from './Form.tsx';
@@ -19,9 +19,10 @@ export function settingRules(s: RunSettingInfo): FieldRules {
   return s.choices ? { type: 'select', options: s.choices } : { type: 'text', maxLength: 256 };
 }
 
-/** A value of a resolved setting as people read it. */
-export function settingText(info: RunSettingInfo | undefined, value: string): string {
-  return info?.percent && Number.isFinite(Number(value)) ? formatPercent(Number(value), 3) : value;
+/** A value of a setting as people read it: a ratio in percent, and any other number with its unit when one is given. */
+export function settingText(info: RunSettingInfo | undefined, value: string, unit?: string | null): string {
+  if (info?.percent && Number.isFinite(Number(value))) return formatPercent(Number(value), 3);
+  return unit ? formatSetting(value, unit) : value;
 }
 
 /** The settings that can be given at a place in a profile. A null step means the run-level defaults. */
@@ -125,7 +126,7 @@ function SettingInput({ info, value, resolved, readOnly, onChange, onProblem, cl
         {!readOnly && text !== '' && <button type="button" className="icon-btn" aria-label={clearText} title={clearText} onClick={() => { edit(''); setDraft(null); }}><Icon name="close" size={13} /></button>}
       </div>
       <p id={`${id}-h`} className="field-help">{label('settingHelp', info.name)} {range}{!info.affectsResults && <> {t('setting.noEffect')}</>}</p>
-      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span className="ltr">{resolved.value === null ? t('setting.unset') : settingText(info, resolved.value)}</span> <span className="tag">{originText(resolved)}</span></p>}
+      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span dir="auto">{resolved.value === null ? t('setting.unset') : rules.type === 'select' ? choice(resolved.value) : settingText(info, resolved.value, info.unit)}</span> <span className="tag">{originText(resolved)}</span></p>}
       {problem && <p className="field-error" role="alert"><Icon name="alert" size={12} />{problem}</p>}
     </div>
   );

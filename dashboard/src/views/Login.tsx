@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Field, FormSummary, useForm, type FieldSpec } from '../components/Form.tsx';
 import Icon from '../components/Icon.tsx';
 import LanguageSelector from '../components/LanguageSelector.tsx';
@@ -6,16 +6,19 @@ import { ErrorState, Notice } from '../components/States.tsx';
 import { toApiError } from '../api/errors.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useRemote } from '../hooks/useRemote.ts';
 import { useText } from '../i18n/useText.ts';
 
-/** What a new server accepts. Shown on purpose: nothing requires changing it. */
+/** What a new server accepts. Shown on purpose while it works: nothing requires changing it. */
 const DEFAULT_EMAIL = 'admin@waffle';
 const DEFAULT_PASSWORD = 'password';
 
 export default function Login() {
   const { t, label } = useText();
-  const { signIn, expired, restoreError, retryRestore } = useSession();
+  const { api, signIn, expired, restoreError, retryRestore } = useSession();
   const { theme, toggle } = useTheme();
+  // A server that cannot tell shows nothing: an offer that does not work is worse than none.
+  const { data: options } = useRemote(useCallback((signal: AbortSignal) => api.signInOptions(signal), [api]));
   const [busy, setBusy] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [needTenant, setNeedTenant] = useState(false);
@@ -49,13 +52,13 @@ export default function Login() {
             <FormSummary form={form} attempted={attempted} />
             {specs.map((s) => <Field key={s.name} spec={s} form={form} />)}
             <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t('login.signingIn') : t('login.signIn')}</button>
-            <div className="login-default" data-testid="default-sign-in">
+            {options?.defaultSignIn && <div className="login-default" data-testid="default-sign-in">
               <div className="small muted">{t('login.default')}</div>
               <div className="row spread">
                 <code className="ltr">{DEFAULT_EMAIL} / {DEFAULT_PASSWORD}</code>
                 <button type="button" className="btn btn-small" onClick={() => { form.set('email', DEFAULT_EMAIL); form.set('password', DEFAULT_PASSWORD); }}>{t('login.fill')}</button>
               </div>
-            </div>
+            </div>}
           </form>
         )}
         <div className="login-foot">

@@ -307,10 +307,18 @@ namespace Waffle.Server.Core.Database
             return ret;
         }
 
+        private static ServerException Taken(string index, DbException exception)
+        {
+            const string text = "Another record already has this name or key. Capital and small letters count as the same.";
+            ServerException ret = new ServerException(ErrorCodes.Conflict, text, null, null, exception);
+            string? field = index.Contains("_name", StringComparison.Ordinal) ? "name" : index.Contains("email", StringComparison.Ordinal) ? "email" : null;
+            return field == null ? ret : ret.Field(field, "duplicate", text);
+        }
+
         private Exception Translate(DbException exception, CancellationToken token)
         {
             if (token.IsCancellationRequested) return new OperationCanceledException("The database call was cancelled.", exception, token);
-            if (Dialect.IsUniqueViolation(exception)) return new ServerException(ErrorCodes.Conflict, "Another record already has this name or key. Capital and small letters count as the same.", null, null, exception);
+            if (Dialect.IsUniqueViolation(exception)) return Taken(Dialect.UniqueIndex(exception), exception);
             if (Dialect.IsForeignKeyViolation(exception)) return new ServerException(ErrorCodes.Conflict, "A record this one refers to does not exist.", null, null, exception);
             if (Dialect.IsUnavailable(exception)) return new ServerException(ErrorCodes.DatabaseUnavailable, "The database cannot be reached.", null, 5, exception);
             return new InvalidOperationException("The database refused a statement: " + exception.Message, exception);

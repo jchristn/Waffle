@@ -47,7 +47,7 @@ namespace Waffle.Server.Routes
                 services.ApplySettings();
                 if (changed.Count > 0)
                 {
-                    await services.Audit.RecordAsync(call.Caller, "settingsChanged", "settings", null, string.Join(", ", changed)).ConfigureAwait(false);
+                    await services.Audit.RecordAsync(call.Caller, "settingsChanged", "settings", null, null, string.Join(", ", changed)).ConfigureAwait(false);
                     services.Events.Publish("settings.updated", null, null, new Dictionary<string, List<string>> { { "names", changed } }, Core.Enums.RoleEnum.SystemAdministrator);
                 }
                 return services.Settings.Describe();
@@ -59,6 +59,7 @@ namespace Waffle.Server.Routes
                 return new HealthResponse { Status = "restarting" };
             });
 
+            map.Bind("GET /api/v1/auth/options", call => services.Auth.OptionsAsync(call.Token));
             map.Bind("POST /api/v1/auth/login", call => services.Auth.LoginAsync(call.Read<LoginRequest>(), call.Info, call.Token));
             map.BindEmpty("POST /api/v1/auth/logout", call => services.Auth.LogoutAsync(call.Caller, call.Token));
             map.Bind("GET /api/v1/auth/me", call => Task.FromResult(AuthService.Describe(call.Caller)));

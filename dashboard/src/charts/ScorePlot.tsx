@@ -13,7 +13,7 @@ const pct = (v: number) => `${Math.min(100, Math.max(0, v * 100))}%`;
 /** Scores from 0 to 100% with their 95% intervals. One entry per run, so the same plot compares runs. */
 export default function ScorePlot({ title, note, rows, series, slots }: { title: string; note?: string; rows: readonly ScoreRow[]; series?: readonly string[]; /** Color slots of the series, when another chart of the page shows the same ones. */ slots?: readonly number[] }) {
   const { t, label } = useText();
-  const text = (e: ScoreEntry | null | undefined) => (e && e.score !== null ? `${formatPercent(e.score)} (${formatPercent(e.low, 0)} - ${formatPercent(e.high, 0)})` : NO_VALUE);
+  const text = (e: ScoreEntry | null | undefined) => (e && e.score !== null ? `${formatPercent(e.score)} (${formatPercent(e.low)} - ${formatPercent(e.high)})` : NO_VALUE);
   const names = series ?? [t('chart.score')];
   const color = (i: number) => seriesColor(slots?.[i] ?? i);
   return (

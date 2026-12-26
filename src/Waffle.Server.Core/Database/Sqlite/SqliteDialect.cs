@@ -27,6 +27,12 @@ namespace Waffle.Server.Core.Database.Sqlite
             return exception is SqliteException e && (e.SqliteExtendedErrorCode == 2067 || e.SqliteExtendedErrorCode == 1555);
         }
 
+        internal override string UniqueIndex(DbException exception)
+        {
+            // An index with an expression is named, such as index 'ux_tenants_name'. Others are told by their columns.
+            return exception.Message;
+        }
+
         internal override bool IsForeignKeyViolation(DbException exception)
         {
             return exception is SqliteException e && e.SqliteExtendedErrorCode == 787;

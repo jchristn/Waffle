@@ -70,6 +70,14 @@ namespace Test.Shared.Server
             return await SampleWorld.IdAsync(host.Admin, "subjects", new { name = name + " " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = model.Endpoint, model = modelName, secretId = secret }, ct).ConfigureAwait(false);
         }
 
+        /// <summary>Let the endpoint want a second key, and give it to a subject through a stored secret.</summary>
+        internal static async Task TeamKeyAsync(ServerHost host, ModelHost model, string subject, CancellationToken ct)
+        {
+            model.WantsTeamKey = true;
+            string secret = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "team " + Guid.NewGuid().ToString("N"), value = ModelHost.TeamKey }, ct).ConfigureAwait(false);
+            (await host.Admin.PutAsync("/api/v1/subjects/" + subject, new { headerSecrets = new Dictionary<string, string> { { "X-Team-Key", secret } } }, ct).ConfigureAwait(false)).Expect(200);
+        }
+
         internal static Dictionary<string, object> Settings(int variants = 2, int concurrency = 4)
         {
             return new Dictionary<string, object> { { "seed", FlawRunner.Seed }, { "trials", 1 }, { "variants", variants }, { "maxRetries", 0 }, { "retryBaseDelayMs", 0 }, { "maxContextTokens", 200000 }, { "concurrency", concurrency } };
@@ -159,10 +167,15 @@ namespace Test.Shared.Server
         private static async Task SecretAsync(ServerHost host, CancellationToken ct)
         {
             using ModelHost model = await HostAsync(ct).ConfigureAwait(false);
-            Run run = await WaitAsync(host, (await StartAsync(host, await SubjectAsync(host, model, ct).ConfigureAwait(false), Settings(1), ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
-            CoreAssert.True(model.Count > 0, "the endpoint accepted the key");
+            string subject = await SubjectAsync(host, model, ct).ConfigureAwait(false);
+            await TeamKeyAsync(host, model, subject, ct).ConfigureAwait(false);
+            Run run = await WaitAsync(host, (await StartAsync(host, subject, Settings(1), ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            CoreAssert.True(model.Count > 0, "the endpoint accepted both keys");
             foreach (string path in new string[] { "", "/report", "/events", "/settings", "/trials", "/turns", "/requests", "/attempts", "/phases", "/checks" })
-                CoreAssert.True(!(await host.Admin.GetAsync("/api/v1/runs/" + run.Id + path, ct).ConfigureAwait(false)).Expect(200).Text.Contains(ModelHost.Key, StringComparison.Ordinal), "key in " + path);
+            {
+                string text = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + path, ct).ConfigureAwait(false)).Expect(200).Text;
+                CoreAssert.True(!text.Contains(ModelHost.Key, StringComparison.Ordinal) && !text.Contains(ModelHost.TeamKey, StringComparison.Ordinal), "key in " + path);
+            }
         }
 
         private static async Task PauseAsync(ServerHost host, CancellationToken ct)

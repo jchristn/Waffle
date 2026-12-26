@@ -36,7 +36,7 @@ export default function ResolvedTable({ settings, title, running }: { title: str
               <tr key={i}>
                 <td>{label('step', s.step)}{s.scope && <div className="muted small ltr">{s.scope}</div>}</td>
                 <td title={label('settingHelp', s.name)}>{label('settingName', s.name)}</td>
-                <td className="num"><span className="ltr">{s.value === null ? <span className="muted">{t('setting.unset')}</span> : known(s.name)?.type === 'boolean' || known(s.name)?.choices ? label('choice', s.value) : settingText(known(s.name), s.value)}</span>{s.value && s.unit ? <span className="muted small"> {label('settingUnit', s.unit)}</span> : null}</td>
+                <td className="num"><span dir="auto">{s.value === null ? <span className="muted">{t('setting.unset')}</span> : known(s.name)?.type === 'boolean' || known(s.name)?.choices ? label('choice', s.value) : settingText(known(s.name), s.value, s.unit)}</span></td>
                 <td>{originText(s)}</td>
                 <td>{s.affectsResults === null ? <span className="muted">-</span> : t(s.affectsResults ? 'common.yes' : 'common.no')}</td>
               </tr>

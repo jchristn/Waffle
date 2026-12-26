@@ -37,12 +37,13 @@ namespace Waffle.Server.Core.Services
         /// <param name="eventType">Event.</param>
         /// <param name="resourceType">Kind of record.</param>
         /// <param name="resourceId">Record.</param>
+        /// <param name="resourceName">Name of the record at this moment, or null. It stays readable after the record is deleted. Never a secret value.</param>
         /// <param name="reason">Explanation.</param>
         /// <param name="outcome"><c>success</c>, <c>failure</c> or <c>denied</c>.</param>
         /// <param name="tenantId">Tenant of the record. Null uses the tenant of the caller.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        public Task RecordAsync(Caller caller, string eventType, string? resourceType = null, string? resourceId = null, string? reason = null, string outcome = "success", string? tenantId = null, CancellationToken token = default)
+        public Task RecordAsync(Caller caller, string eventType, string? resourceType = null, string? resourceId = null, string? resourceName = null, string? reason = null, string outcome = "success", string? tenantId = null, CancellationToken token = default)
         {
             Require.NotNull(eventType, nameof(eventType));
             Require.NotNull(outcome, nameof(outcome));
@@ -54,6 +55,7 @@ namespace Waffle.Server.Core.Services
             item.Principal = caller.Principal;
             item.ResourceType = resourceType;
             item.ResourceId = resourceId;
+            item.ResourceName = resourceName;
             return SaveAsync(item, caller.User.Email, token);
         }
 
@@ -67,9 +69,12 @@ namespace Waffle.Server.Core.Services
         /// <param name="reason">Explanation.</param>
         /// <param name="tenantId">Tenant, when it is known.</param>
         /// <param name="userId">User, when it is known.</param>
+        /// <param name="resourceType">Kind of record, or null.</param>
+        /// <param name="resourceId">Record, or null.</param>
+        /// <param name="resourceName">Name of the record at this moment, or null. Never a secret value.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        public Task RecordAsync(RequestInfo request, string eventType, string outcome, string? principal, string? reason, string? tenantId = null, string? userId = null, CancellationToken token = default)
+        public Task RecordAsync(RequestInfo request, string eventType, string outcome, string? principal, string? reason, string? tenantId = null, string? userId = null, string? resourceType = null, string? resourceId = null, string? resourceName = null, CancellationToken token = default)
         {
             Require.NotNull(eventType, nameof(eventType));
             Require.NotNull(outcome, nameof(outcome));
@@ -78,6 +83,9 @@ namespace Waffle.Server.Core.Services
             item.TenantId = tenantId;
             item.UserId = userId;
             item.Principal = principal;
+            item.ResourceType = resourceType;
+            item.ResourceId = resourceId;
+            item.ResourceName = resourceName;
             // What somebody typed as an address may be a password. Only the address of a known user goes to the log.
             return SaveAsync(item, userId == null ? null : principal, token);
         }

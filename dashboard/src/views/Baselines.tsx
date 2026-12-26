@@ -18,7 +18,7 @@ export default function Baselines() {
       filters={[searchFilter(), { name: 'subjectId', label: label('field', 'subjectId'), type: 'select', choices: subjects.map((s) => ({ value: s.id, label: s.name })) }]}
       fields={() => [
         { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128 },
-        { name: 'runId', label: label('field', 'runId'), type: 'select', required: true, choices: runs.filter((r) => r.overallScore !== null).map((r) => ({ value: r.id, label: r.name })), help: t('baseline.runHelp') },
+        { name: 'runId', label: label('field', 'runId'), type: 'select', required: true, choices: runs.filter((r) => r.overallScore !== null).map((r) => ({ value: r.id, label: r.name, tenantId: r.tenantId })), help: t('baseline.runHelp') },
         { name: 'description', label: label('field', 'description'), type: 'textarea', maxLength: 1024 },
       ]}
       toRequest={(v) => v as BaselineRequest}

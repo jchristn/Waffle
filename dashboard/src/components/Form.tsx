@@ -5,9 +5,17 @@ import type { ApiError } from '../api/errors.ts';
 import { errorText, fieldErrorText } from '../utils/errorText.ts';
 import { fromWire, toWire, validateField, type FieldRules, type FieldValue } from '../utils/validate.ts';
 import { percentLabel } from '../i18n/formatters.ts';
+import { looksPadded } from '../utils/headers.ts';
+import HeaderSecrets from './HeaderSecrets.tsx';
 import { useText } from '../i18n/useText.ts';
 
-export interface Option { value: string; label: string; disabled?: boolean }
+export interface Option {
+  value: string;
+  label: string;
+  disabled?: boolean;
+  /** Tenant of the record behind the choice. A form that asks for a tenant offers only the records of that one. */
+  tenantId?: string | null;
+}
 
 export interface FieldSpec extends Omit<FieldRules, 'options'> {
   /** Property name in the request, with dots for nested objects. */
@@ -23,6 +31,12 @@ export interface FieldSpec extends Omit<FieldRules, 'options'> {
   autoComplete?: string;
   rows?: number;
   readOnly?: boolean;
+  /** Required only with these other values. */
+  requiredWhen?: (values: FormValues) => boolean;
+  /** A problem that does not stop anybody from saving, such as a key where everybody can read it. */
+  warning?: (values: FormValues) => string | null;
+  /** The server leaves out white space around the value, as for a pasted key. The field says so. Never for a password. */
+  trimmed?: boolean;
 }
 
 export type FormValues = Record<string, FieldValue>;
@@ -40,10 +54,20 @@ export interface FormState {
   setServerError: (error: ApiError | null) => void;
   reset: (source?: Record<string, unknown>) => void;
   dirty: boolean;
+  /** Names of the fields on screen, to tell whether a problem of the server can be shown at one. */
+  places: ReadonlySet<string>;
 }
 
-function rulesOf(spec: FieldSpec): FieldRules {
-  return { ...spec, options: spec.choices?.map((c) => c.value) };
+/** The choices of a field. In a form with a tenant, records of other tenants are left out. */
+export function choicesOf(spec: FieldSpec, values: FormValues): readonly Option[] | undefined {
+  if (!('tenantId' in values)) return spec.choices;
+  return spec.choices?.filter((c) => c.tenantId === undefined || c.tenantId === null || c.tenantId === values.tenantId);
+}
+
+const isRequired = (spec: FieldSpec, values: FormValues): boolean => spec.required === true || spec.requiredWhen?.(values) === true;
+
+function rulesOf(spec: FieldSpec, values: FormValues = {}): FieldRules {
+  return { ...spec, required: isRequired(spec, values), options: choicesOf(spec, values)?.map((c) => c.value) };
 }
 
 export function readPath(source: Record<string, unknown> | undefined, path: string): unknown {
@@ -79,7 +103,7 @@ export function useForm(specs: readonly FieldSpec[], source?: Record<string, unk
     const found: Record<string, string> = {};
     for (const s of specs) {
       if (s.readOnly || (s.visible && !s.visible(values))) continue;
-      const problem = validateField(values[s.name] ?? s.initial ?? '', rulesOf(s));
+      const problem = validateField(values[s.name] ?? s.initial ?? '', rulesOf(s, values));
       if (problem) found[s.name] = problem;
     }
     return found;
@@ -97,9 +121,14 @@ export function useForm(specs: readonly FieldSpec[], source?: Record<string, unk
   }, [errors, all, touched, serverError, specs]);
 
   const set = useCallback((name: string, value: FieldValue) => {
-    setValues((old) => ({ ...old, [name]: value }));
+    setValues((old) => {
+      const next = { ...old, [name]: value };
+      // Another tenant has other records, so choices that belong to the old one are taken back.
+      if (name === 'tenantId') for (const s of specs) if (s.type === 'select' && s.choices && next[s.name] && !choicesOf(s, next)?.some((c) => c.value === next[s.name])) next[s.name] = '';
+      return next;
+    });
     setServerError(null);
-  }, []);
+  }, [specs]);
   const touch = useCallback((name: string) => setTouched((old) => (old.has(name) ? old : new Set(old).add(name))), []);
   const submit = useCallback(() => {
     setAll(true);
@@ -120,7 +149,8 @@ export function useForm(specs: readonly FieldSpec[], source?: Record<string, unk
     setServerError(null);
   }, [specs]);
   const dirty = useMemo(() => Object.keys(values).some((k) => values[k] !== start[k]), [values, start]);
-  return { values, errors, shown, set, touch, submit, serverError, setServerError, reset, dirty };
+  const places = useMemo(() => new Set(specs.filter((s) => !s.visible || s.visible(values)).map((s) => s.name)), [specs, values]);
+  return { places, values, errors, shown, set, touch, submit, serverError, setServerError, reset, dirty };
 }
 
 /** One labelled control with help and its problem below it. */
@@ -128,15 +158,18 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
   const { t } = useText();
   const id = useId();
   const [reveal, setReveal] = useState(false);
+  // An input of one line drops pasted line ends by itself, so they are noticed while pasting.
+  const [padded, setPadded] = useState(false);
   if (spec.visible && !spec.visible(form.values)) return null;
   const value = form.values[spec.name] ?? spec.initial ?? '';
   const problem = form.shown[spec.name];
   const describedBy = [spec.help && `${id}-help`, problem && `${id}-error`].filter(Boolean).join(' ') || undefined;
   const common = {
-    id, name: spec.name, 'aria-invalid': problem ? true : undefined, 'aria-describedby': describedBy, 'aria-required': spec.required || undefined,
+    id, name: spec.name, 'aria-invalid': problem ? true : undefined, 'aria-describedby': describedBy, 'aria-required': isRequired(spec, form.values) || undefined,
     readOnly: spec.readOnly, placeholder: spec.placeholder, onBlur: () => form.touch(spec.name),
   };
   const text = typeof value === 'string' ? value : '';
+  const warning = spec.warning?.(form.values) ?? null;
 
   if (spec.type === 'checkbox') {
     return (
@@ -147,12 +180,19 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
       </div>
     );
   }
+  const choices = choicesOf(spec, form.values);
+  const required = isRequired(spec, form.values);
+  if (spec.type === 'headerSecrets') {
+    return (
+      <HeaderSecrets id={id} label={spec.label} help={spec.help} problem={problem} value={text} choices={choices ?? []} onChange={(v) => form.set(spec.name, v)} onLeave={() => form.touch(spec.name)}>{extra}</HeaderSecrets>
+    );
+  }
   let control: ReactNode;
   if (spec.type === 'select') {
     control = (
-      <select id={id} name={spec.name} aria-invalid={common['aria-invalid']} aria-describedby={describedBy} value={text} disabled={spec.readOnly} onBlur={common.onBlur} onChange={(e) => form.set(spec.name, e.target.value)}>
-        {(!spec.required || text === '') && <option value="">{t('form.choose')}</option>}
-        {spec.choices?.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
+      <select id={id} name={spec.name} aria-invalid={common['aria-invalid']} aria-describedby={describedBy} aria-required={required || undefined} value={text} disabled={spec.readOnly} onBlur={common.onBlur} onChange={(e) => form.set(spec.name, e.target.value)}>
+        {(!required || text === '') && <option value="">{form.values.tenantId === '' && spec.choices?.some((c) => c.tenantId) ? t('form.tenantFirst') : t('form.choose')}</option>}
+        {choices?.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
       </select>
     );
   } else if (['textarea', 'json', 'list', 'pairs'].includes(spec.type)) {
@@ -160,7 +200,7 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
   } else if (spec.type === 'password') {
     control = (
       <div className="with-button">
-        <input {...common} type={reveal ? 'text' : 'password'} dir="ltr" autoComplete={spec.autoComplete ?? 'off'} value={text} onChange={(e) => form.set(spec.name, e.target.value)} />
+        <input {...common} type={reveal ? 'text' : 'password'} dir="ltr" autoComplete={spec.autoComplete ?? 'off'} value={text} onPaste={(e) => { if (spec.trimmed && looksPadded(e.clipboardData.getData('text'))) setPadded(true); }} onChange={(e) => { form.set(spec.name, e.target.value); if (e.target.value === '') setPadded(false); }} />
         <button type="button" className="icon-btn" aria-pressed={reveal} aria-label={reveal ? t('form.hide') : t('form.reveal')} title={reveal ? t('form.hide') : t('form.reveal')} onClick={() => setReveal((v) => !v)}><Icon name="eye" /></button>
       </div>
     );
@@ -175,9 +215,11 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
   }
   return (
     <div className="field">
-      <label htmlFor={id}>{spec.type === 'percent' ? percentLabel(spec.label) : spec.label}{spec.required ? <span className="required" title={t('form.required')} aria-hidden="true"> *</span> : null}</label>
+      <label htmlFor={id}>{spec.type === 'percent' ? percentLabel(spec.label) : spec.label}{required ? <span className="required" title={t('form.required')} aria-hidden="true"> *</span> : null}</label>
       {control}
       {spec.help && <p id={`${id}-help`} className="field-help">{spec.help}</p>}
+      {spec.warning && <div role="status">{warning && <Notice tone="warning">{warning}</Notice>}</div>}
+      {spec.trimmed && <p className="field-help" role="status">{text.trim() !== '' && (padded || looksPadded(text)) ? t('form.trimmed') : ''}</p>}
       {problem && <p id={`${id}-error`} className="field-error"><Icon name="alert" size={12} />{problem}</p>}
       {extra}
     </div>
@@ -188,6 +230,9 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
 export function FormSummary({ form, attempted }: { form: FormState; attempted: boolean }) {
   const { t } = useText();
   const count = Object.keys(form.errors).length;
+  // Problems that stand at their fields need no second text here.
+  const fields = form.serverError?.fields ?? [];
+  if (fields.length > 0 && Object.keys(form.shown).length > 0 && fields.every((f) => form.places.has(f.field))) return <Notice tone="danger">{t('form.problems', { count: fields.length })}</Notice>;
   if (form.serverError) return <Notice tone="danger">{errorText(form.serverError)}</Notice>;
   if (attempted && count > 0) return <Notice tone="danger">{t('form.problems', { count })}</Notice>;
   return null;

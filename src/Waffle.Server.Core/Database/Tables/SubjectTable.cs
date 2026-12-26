@@ -21,6 +21,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<Subject>("secret_id", x => x.SecretId, (x, r, i) => x.SecretId = r.TextOrNull(i)),
             new Column<Subject>("key_reference", x => x.KeyReference, (x, r, i) => x.KeyReference = r.TextOrNull(i)),
             new Column<Subject>("headers", x => x.Headers, (x, r, i) => x.Headers = r.Map(i)),
+            new Column<Subject>("header_secrets", x => x.HeaderSecrets, (x, r, i) => x.HeaderSecrets = r.Map(i)),
             new Column<Subject>("timeout_seconds", x => x.TimeoutSeconds, (x, r, i) => x.TimeoutSeconds = r.Int(i)),
             new Column<Subject>("enable_tools", x => x.EnableTools, (x, r, i) => x.EnableTools = r.Flag(i)),
             new Column<Subject>("harness", x => x.Harness, (x, r, i) => x.Harness = r.TextOrNull(i)),

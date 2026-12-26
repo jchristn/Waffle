@@ -98,7 +98,7 @@ namespace Test.Shared.Server
             (await Named(host, host.Viewer, "audit-4").PostAsync("/api/v1/secrets", new { name = "x", value = "y" }, ct).ConfigureAwait(false)).Fails(403, "accessDenied");
             await LineAsync(path, "[Audit] accessDenied denied user=" + host.Viewer.UserId, ct).ConfigureAwait(false);
             RequestInfo forged = new RequestInfo { Method = "GET", Path = "/", SourceIp = "1.2.3.4\n[Audit] loginSucceeded", RequestId = "audit-5" };
-            await host.Server.Services.Audit.RecordAsync(forged, "loginFailed", "failure", "a\" user=usr_x\r\n2026 [Audit] forged\u2028", "r", null, "usr_1\nx", ct).ConfigureAwait(false);
+            await host.Server.Services.Audit.RecordAsync(forged, "loginFailed", "failure", "a\" user=usr_x\r\n2026 [Audit] forged\u2028", "r", null, "usr_1\nx", token: ct).ConfigureAwait(false);
             string kept = await LineAsync(path, "request=audit-5", ct).ConfigureAwait(false);
             CoreAssert.True(kept.Contains("user=usr_1_x email=\"a' user=usr_x  2026 [Audit] forged \"", StringComparison.Ordinal) && kept.Contains("address=1.2.3.4__Audit__loginSucceeded ", StringComparison.Ordinal), "one line, and the fields stay apart: " + kept);
             string all = String.Join("\n", Lines(path));

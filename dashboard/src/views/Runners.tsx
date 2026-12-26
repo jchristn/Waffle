@@ -1,19 +1,24 @@
 import { useCallback, useState } from 'react';
 import Badge from '../components/Badge.tsx';
-import { choiceFilter, columnsFor, searchFilter, withCell } from '../components/columns.tsx';
+import { choiceFilter, columnsFor, searchFilter, withCell, withTenant } from '../components/columns.tsx';
 import DataTable from '../components/DataTable.tsx';
 import Icon from '../components/Icon.tsx';
 import Modal from '../components/Modal.tsx';
 import PageHeader from '../components/PageHeader.tsx';
 import RecordInspector, { RecordFields } from '../components/RecordInspector.tsx';
+import RunnerSetup from '../components/RunnerSetup.tsx';
 import { ResourceForm } from '../components/ResourcePage.tsx';
 import type { Runner, RunnerEnrollment, RunnerEvent } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
+import { useRemote } from '../hooks/useRemote.ts';
+import { splitTenant, useTenantField, useTenantNames } from '../hooks/useTenantField.ts';
 import { formatList, formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
-import { OneTimeSecret } from './Credentials.tsx';
+
+/** A connected runner reports every few seconds, which gives no event. */
+const REFRESH_MS = 15000;
 
 /** Runs in these states are lost when their runner goes. */
 const WORKING = ['running', 'pausing', 'cancelling'] as const;
@@ -29,6 +34,9 @@ export default function Runners() {
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   useLiveReload(['runner.updated'], reload);
   const admin = can('tenantAdministrator');
+  const tenantField = useTenantField();
+  const tenantNames = useTenantNames();
+  const { data: info } = useRemote(useCallback((s: AbortSignal) => (admin ? api.serverInfo(s) : Promise.resolve(null)), [api, admin]));
   const enroll = admin && <button type="button" className="btn btn-primary" onClick={() => setEnrolling(true)}><Icon name="plus" />{t('runner.enroll')}</button>;
   const revoke = async (r: Runner) => {
     let body = t('runner.revokeBody');
@@ -49,8 +57,8 @@ export default function Runners() {
     <>
       <PageHeader page="runners">{enroll}</PageHeader>
       <DataTable
-        id="runners" version={version} defaultSort="-createdUtc" load={useCallback((q, s) => api.list('runners', q, s), [api])} rowId={(r) => r.id} rowName={(r) => r.name} onOpen={setView}
-        columns={columnsFor<Runner>('!name=name', 'state', 'activeRuns', '-maxRuns', 'labels', 'capabilities', 'version', 'platform', 'lastSeenUtc', '-connectedUtc', 'createdUtc=created')}
+        id="runners" version={version} refreshMs={REFRESH_MS} defaultSort="-createdUtc" load={useCallback((q, s) => api.list('runners', q, s), [api])} rowId={(r) => r.id} rowName={(r) => r.name} onOpen={setView}
+        columns={withTenant(columnsFor<Runner>('!name=name', 'state', 'activeRuns', '-maxRuns', 'labels', 'capabilities', 'version', 'platform', 'lastSeenUtc', '-connectedUtc', 'createdUtc=created'), tenantNames)}
         filters={[searchFilter(), choiceFilter('state', 'status', ['online', 'offline', 'revoked'])]}
         actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => setView(r) }, ...(admin ? [r.state === 'revoked' ? { label: t('common.delete'), icon: 'close' as const, danger: true, onSelect: () => void remove(r) } : { label: t('runner.revoke'), icon: 'close' as const, danger: true, onSelect: () => void revoke(r) }] : [])]}
         empty={{ title: t('resource.none', { page: t('nav.runners') }), body: t('about.runners'), action: enroll, icon: 'server' }}
@@ -60,14 +68,15 @@ export default function Runners() {
         <ResourceForm
           title={t('runner.enroll')} source={null} action={t('runner.createToken')} onClose={() => setEnrolling(false)}
           specs={[
+            ...(tenantField ? [tenantField] : []),
             { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128 },
             { name: 'expiresMinutes', label: t('runner.minutes'), type: 'number', integer: true, required: true, min: 1, max: 1440, initial: '60' },
             { name: 'labels', label: label('field', 'labels'), type: 'list', maxLength: 4000, help: t('form.listHelp') },
           ]}
-          onSave={async (v) => { const r = await api.enrollRunner(v); setEnrolling(false); setToken(r.token); }}
+          onSave={async (v) => { const { tenantId, rest } = splitTenant(v); const r = await api.enrollRunner(rest, tenantId); setEnrolling(false); setToken(r.token); }}
         />
       )}
-      {token && <OneTimeSecret title={t('runner.token')} rows={[[t('runner.token'), token], [t('runner.command'), `waffle runner enroll --server ${window.location.origin} --token ${token}`]]} onClose={() => { setToken(null); reload(); }} />}
+      {token && <RunnerSetup token={token} version={info?.version ?? null} onClose={() => { setToken(null); reload(); }} />}
       {view && <Modal title={view.name} size="large" onClose={() => setView(null)}><RecordFields kind="Runner" record={view} /><Events id={view.id} /></Modal>}
     </>
   );

@@ -94,6 +94,7 @@ namespace Test.Shared.Server
             using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
             await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "scores", null, ct).ConfigureAwait(false);
             string subject = await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false);
+            await ExecutorApiTests.TeamKeyAsync(host, model, subject, ct).ConfigureAwait(false);
             Run server = await ExecutorApiTests.WaitAsync(host, (await ExecutorApiTests.StartAsync(host, subject, ExecutorApiTests.Settings(), ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             Run run = await ExecutorApiTests.WaitAsync(host, (await StartAsync(host, subject, machine.Id, ct, ExecutorApiTests.Settings()).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             EvaluationReport one = await ExecutorApiTests.ReportAsync(host, server.Id, ct).ConfigureAwait(false);
@@ -103,7 +104,10 @@ namespace Test.Shared.Server
             CoreAssert.True(run.ExecutorName == "scores" && run.RunnerId == machine.Id && server.ExecutorName == "Server" && two.RunId == run.Id, "executor: " + run.ExecutorName);
             CoreAssert.Equal((long)two.Cases.Count, (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/cases", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunCase>>().TotalRecords, "cases");
             foreach (string path in new string[] { "", "/report", "/events?maxResults=1000", "/turns?maxResults=1000" })
-                CoreAssert.True(!(await host.Admin.GetAsync("/api/v1/runs/" + run.Id + path, ct).ConfigureAwait(false)).Expect(200).Text.Contains(ModelHost.Key, StringComparison.Ordinal), "key in " + path);
+            {
+                string text = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + path, ct).ConfigureAwait(false)).Expect(200).Text;
+                CoreAssert.True(!text.Contains(ModelHost.Key, StringComparison.Ordinal) && !text.Contains(ModelHost.TeamKey, StringComparison.Ordinal), "key in " + path);
+            }
             CoreAssert.Equal(0L, await ExecutorApiTests.JournalAsync(host, run.Id, ct).ConfigureAwait(false), "journal");
         }
 

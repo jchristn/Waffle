@@ -111,14 +111,14 @@ namespace Waffle.Server.Core.Services
             string secret = Tokens.New(Tokens.EnrollmentPrefix);
             RunnerEnrollment enrollment = new RunnerEnrollment
             {
-                TenantId = caller.WriteTenantId,
+                TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false),
                 Name = Input.Text(request.Name, "name", true)!,
                 Labels = Input.Texts(request.Labels, new List<string>(), "labels"),
                 TokenHash = Tokens.Hash(secret),
                 ExpiresUtc = Require.Now().AddMinutes(request.ExpiresMinutes ?? 60)
             };
             await _Database.RunnerEnrollments.CreateAsync(enrollment, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "runnerEnrollment", "created", enrollment.Id, enrollment.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "runnerEnrollment", "created", enrollment.Id, enrollment.Name, enrollment.TenantId, token).ConfigureAwait(false);
             return new RunnerEnrollmentResponse { Enrollment = enrollment, Token = secret };
         }
 
@@ -154,7 +154,7 @@ namespace Waffle.Server.Core.Services
             };
             if (!await _Database.RunnerEnrollments.RedeemAsync(enrollment.Id, runner, Require.Now(), token).ConfigureAwait(false)) throw await UnusableAsync(enrollment, info, token).ConfigureAwait(false);
             await _Database.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = runner.TenantId, RunnerId = runner.Id, EventType = "enrolled", Message = runner.Version }, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(info, "runner", "enrolled", runner.Id, runner.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(info, "runner", "enrolled", runner.Id, runner.Name, runner.TenantId, token).ConfigureAwait(false);
             return new RunnerRedeemResponse { RunnerId = runner.Id, Name = runner.Name, Credential = credential };
         }
 
@@ -178,7 +178,7 @@ namespace Waffle.Server.Core.Services
                 return true;
             }, token).ConfigureAwait(false) ?? throw ServerException.NotFound("runner", id);
             await _Database.RunnerEvents.CreateAsync(new RunnerEvent { TenantId = ret.TenantId, RunnerId = id, EventType = "revoked" }, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "runner", "revoked", id, ret.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "runner", "revoked", id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             await _Hub.RevokeAsync(id).ConfigureAwait(false);
             return ret;
         }
@@ -197,7 +197,7 @@ namespace Waffle.Server.Core.Services
             // Revoking says what happens to its runs. Deleting must not be a way around that.
             if (runner.State != RunnerStateEnum.Revoked) throw ServerException.InvalidState(ServerJson.EnumText(runner.State), "Only a revoked runner can be deleted. Revoke it first.");
             if (!await _Database.Runners.DeleteAsync(TenantScope.For(runner.TenantId), id, token).ConfigureAwait(false)) throw ServerException.NotFound("runner", id);
-            await _Changes.RecordAsync(caller, "runner", "deleted", id, runner.TenantId, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "runner", "deleted", id, runner.Name, runner.TenantId, token).ConfigureAwait(false);
         }
 
         private async Task LimitAsync(RequestInfo info, CancellationToken token)

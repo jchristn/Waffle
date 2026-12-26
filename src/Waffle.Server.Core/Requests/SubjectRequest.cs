@@ -19,6 +19,7 @@ namespace Waffle.Server.Core.Requests
         private string? _SecretId = null;
         private string? _KeyReference = null;
         private Dictionary<string, string>? _Headers = null;
+        private Dictionary<string, string>? _HeaderSecrets = null;
         private int? _TimeoutSeconds = null;
         private string? _Harness = null;
         private string? _Command = null;
@@ -117,12 +118,22 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Extra headers, at most 32. Headers that carry keys are refused; use a secret.
+        /// Extra headers with a readable value, at most 32 together with <c>headerSecrets</c>. Headers that carry keys, such as <c>Authorization</c>, are refused; name them in <c>headerSecrets</c>.
         /// </summary>
         public Dictionary<string, string>? Headers
         {
             get { return _Headers; }
             set { _Headers = Require.NoNullsIfGiven(value); }
+        }
+
+        /// <summary>
+        /// Extra headers that take their value from a stored secret of the same tenant: the id of the secret by header name. The value is sent as it is
+        /// stored, so a secret for <c>Authorization</c> starts with a word such as <c>Bearer</c>.
+        /// </summary>
+        public Dictionary<string, string>? HeaderSecrets
+        {
+            get { return _HeaderSecrets; }
+            set { _HeaderSecrets = Require.NoNullsIfGiven(value); }
         }
 
         /// <summary>
