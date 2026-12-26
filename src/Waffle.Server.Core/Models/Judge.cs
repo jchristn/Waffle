@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Models
 {
     using System;
+    using Waffle.Judging;
 
     /// <summary>
     /// A subject used to grade rubric checks.
@@ -12,8 +13,8 @@ namespace Waffle.Server.Core.Models
         private string _Name = "";
         private string _SubjectId = "";
         private double? _Kappa = null;
-        private int _MaxTokens = 1024;
-        private int _MaxRetries = 2;
+        private int _MaxTokens = JudgeOptions.DefaultMaxTokens;
+        private int _MaxRetries = JudgeOptions.DefaultMaxRetries;
         private DateTime _UpdatedUtc = Require.Now();
         private DateTime _CreatedUtc = Require.Now();
 
@@ -64,16 +65,16 @@ namespace Waffle.Server.Core.Models
         public string? Family { get; set; }
 
         /// <summary>
-        /// Agreement with human labels, when it was measured.
+        /// Agreement with human labels, when it was measured. Minimum -1, maximum 1.
         /// </summary>
         public double? Kappa
         {
             get { return _Kappa; }
-            set { _Kappa = Require.Fraction(value); }
+            set { _Kappa = Require.Range(value, -1d, 1d); }
         }
 
         /// <summary>
-        /// Token limit of one judge reply. Minimum 16, maximum 100000. Default 1024.
+        /// Token limit of one judge reply. Minimum 16, maximum 100000. Default 4096.
         /// </summary>
         public int MaxTokens
         {
@@ -82,7 +83,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Retries for a reply that cannot be read. Minimum 0, maximum 20. Default 2.
+        /// Retries for a reply that cannot be read. Minimum 0, maximum 20. Default 3.
         /// </summary>
         public int MaxRetries
         {

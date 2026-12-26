@@ -48,7 +48,7 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Largest drop that is not a regression. Default 0.05.
+        /// Largest drop that is not a regression. Default 0.02, as in <c>waffle compare</c>.
         /// </summary>
         public double? Tolerance
         {

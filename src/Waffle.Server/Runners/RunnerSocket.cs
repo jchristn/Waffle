@@ -8,6 +8,7 @@ namespace Waffle.Server.Runners
     using Waffle.Server.Core;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Runners;
+    using Waffle.Server.Core.Security;
     using WatsonWebserver.Core;
     using WatsonWebserver.Core.WebSockets;
 
@@ -60,6 +61,7 @@ namespace Waffle.Server.Runners
                 session = await _Services.RunnerHub.ConnectAsync(connection, handshake, credential, _Version, source.Token).ConfigureAwait(false);
                 if (session == null)
                 {
+                    _Services.Logging.Debug("[Runners] a link from " + LogText.Word(http.Request.Source.IpAddress) + " is refused: runner=" + LogText.Word(handshake.RunnerId));
                     await connection.CloseAsync((int)WebSocketCloseStatus.PolicyViolation, "handshake refused").ConfigureAwait(false);
                     return;
                 }

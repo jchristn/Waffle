@@ -33,6 +33,7 @@ namespace Waffle.Server.Core.Runs
         private IReadOnlyDictionary<string, RunJudge> _NamedJudges = new Dictionary<string, RunJudge>();
         private IReadOnlyList<ISuiteSource> _Suites = new List<ISuiteSource>();
         private RunProgress? _Held = null;
+        private RunProgress? _Latest = null;
         private bool _ProgressEnded = false;
 
         /// <summary>
@@ -237,6 +238,7 @@ namespace Waffle.Server.Core.Runs
             lock (_Lock)
             {
                 if (_ProgressEnded) return;
+                _Latest = progress;
                 TimeSpan since = _LastProgress == 0 ? _ProgressInterval : Stopwatch.GetElapsedTime(_LastProgress);
                 if (progress.Phase == "done" || (since >= _ProgressInterval && _Held == null))
                 {
@@ -247,6 +249,14 @@ namespace Waffle.Server.Core.Runs
                 _Held = progress;
                 if (!waiting) _ = ReleaseAsync(_ProgressInterval - since);
             }
+        }
+
+        /// <summary>
+        /// The newest progress of this attempt, announced or not, or null before the first one.
+        /// </summary>
+        internal RunProgress? Latest
+        {
+            get { lock (_Lock) return _Latest; }
         }
 
         /// <summary>

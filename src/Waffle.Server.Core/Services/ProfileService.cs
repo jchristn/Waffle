@@ -94,7 +94,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             if (request.Document == null) throw ServerException.Invalid("document", "required", "`document` is required.");
-            RunProfile profile = Parse(request.Document.Value);
+            RunProfile profile = Parse(request.Document.Value, "document");
             string name = Input.Text(request.Name ?? profile.Name, "name", true)!;
             if (name.Length > 128) throw ServerException.Invalid("name", "tooLong", "`name` may have at most 128 characters.");
             Profile ret = new Profile { TenantId = caller.WriteTenantId, Name = name, Description = Input.KeepOptional(request.Description, profile.Description) };
@@ -118,7 +118,7 @@ namespace Waffle.Server.Core.Services
             Profile ret = await OwnAsync(caller, id, token).ConfigureAwait(false);
             ret.Name = Input.Keep(request.Name, ret.Name, "name");
             ret.Description = Input.KeepOptional(request.Description, ret.Description);
-            if (request.Document != null) Describe(ret, RunProfileJson.Serialize(Parse(request.Document.Value), false));
+            if (request.Document != null) Describe(ret, RunProfileJson.Serialize(Parse(request.Document.Value, "document"), false));
             ret.UpdatedUtc = Require.Now();
             if (!await _Database.Profiles.UpdateAsync(ret, token).ConfigureAwait(false)) throw ServerException.NotFound("profile", id);
             await _Changes.RecordAsync(caller, "profile", "updated", ret.Id, ret.TenantId, token).ConfigureAwait(false);
@@ -162,7 +162,7 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(request, nameof(request));
-            RunProfile? profile = await FindAsync(caller, request.ProfileId, request.Document, token).ConfigureAwait(false);
+            RunProfile? profile = await FindAsync(caller, request.ProfileId, request.Document, "document", token).ConfigureAwait(false);
             RunSettings? settings = ParseSettings(request.Settings);
             bool scoped = request.Dimension != null || request.SubDimension != null || request.Template != null;
             List<SettingScopeRef>? scopes = scoped ? RunProfileResolver.CaseScopes(request.Dimension ?? "", request.SubDimension ?? "", request.Template ?? "") : null;
@@ -211,14 +211,16 @@ namespace Waffle.Server.Core.Services
         /// <param name="caller">Caller.</param>
         /// <param name="id">Stored profile, or null.</param>
         /// <param name="document">Document, or null.</param>
+        /// <param name="field">Name of the field that holds the document, for errors. Not blank.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Profile, or null when neither is given.</returns>
-        public async Task<RunProfile?> FindAsync(Caller caller, string? id, JsonElement? document, CancellationToken token = default)
+        public async Task<RunProfile?> FindAsync(Caller caller, string? id, JsonElement? document, string field, CancellationToken token = default)
         {
             Require.NotNull(caller, nameof(caller));
+            Require.NotBlank(field, nameof(field));
             if (id != null && document != null) throw ServerException.Invalid("profileId", "invalid", "Send either a stored profile or a document.");
-            if (document != null) return Parse(document.Value);
-            return id == null ? null : Parse((await ReadAsync(caller, id, token).ConfigureAwait(false)).Document ?? throw new InvalidOperationException("The profile " + id + " has no document."));
+            if (document != null) return Parse(document.Value, field);
+            return id == null ? null : Parse((await ReadAsync(caller, id, token).ConfigureAwait(false)).Document ?? throw new InvalidOperationException("The profile " + id + " has no document."), "profileId");
         }
 
         /// <summary>
@@ -231,22 +233,37 @@ namespace Waffle.Server.Core.Services
         {
             if (settings == null || settings.Value.ValueKind == JsonValueKind.Null || settings.Value.ValueKind == JsonValueKind.Undefined) return null;
             JsonObject document = new JsonObject { ["schemaVersion"] = "1.0", ["name"] = "settings", ["defaults"] = JsonNode.Parse(settings.Value.GetRawText()) };
-            return Parse(document.ToJsonString(), "settings").Defaults;
+            return Parse(document.ToJsonString(), "$.defaults", "settings").Defaults;
         }
 
-        private static RunProfile Parse(JsonElement document)
+        private static RunProfile Parse(JsonElement document, string field)
         {
-            return Parse(document.GetRawText(), "document");
+            return Parse(document.GetRawText(), "$", field);
         }
 
-        private static RunProfile Parse(string json, string field)
+        private static RunProfile Parse(string json, string root, string field)
         {
             List<string> problems = new List<string>();
             RunProfile? ret = RunProfileJson.TryParse(json, problems);
             if (ret != null && problems.Count < 1) return ret;
-            ServerException error = new ServerException(ErrorCodes.ProfileInvalid, "The run settings are not valid: " + String.Join(" ", problems.Take(3)));
-            foreach (string problem in problems.Take(100)) error.Field(field, "invalid", problem);
+            // The parser names places in its document. The caller knows them by the fields that they sent.
+            List<string> named = problems.Select(p => p.StartsWith(root, StringComparison.Ordinal) ? field + p.Substring(root.Length) : field + ": " + p).ToList();
+            ServerException error = new ServerException(ErrorCodes.ProfileInvalid, "The run settings are not valid: " + String.Join(" ", named.Take(3)));
+            foreach (string problem in named.Take(100)) error.Field(Place(problem), problem.Contains(": unknown ", StringComparison.Ordinal) ? "unknown" : "invalid", problem);
             throw error;
+        }
+
+        private static string Place(string problem)
+        {
+            // A name in brackets may hold a colon.
+            bool quoted = false;
+            for (int i = 0; i < problem.Length; i++)
+            {
+                if (String.CompareOrdinal(problem, i, "['", 0, 2) == 0) quoted = true;
+                else if (String.CompareOrdinal(problem, i, "']", 0, 2) == 0) quoted = false;
+                else if (problem[i] == ':' && !quoted) return problem.Substring(0, i);
+            }
+            return problem;
         }
 
         private static int Count(RunProfile profile)

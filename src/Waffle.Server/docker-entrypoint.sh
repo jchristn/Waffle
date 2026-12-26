@@ -5,6 +5,7 @@ set -eu
 # Nobody else reads the database, the settings or stored content.
 umask 077
 settings="${WAFFLE_SETTINGS:-/app/data/waffle.json}"
+export WAFFLE_SETTINGS="$settings"
 if [ ! -e "$settings" ]; then
   cp /app/factory/waffle.json "$settings.new"
   mv "$settings.new" "$settings"

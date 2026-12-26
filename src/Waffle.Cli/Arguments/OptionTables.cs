@@ -2,7 +2,10 @@ namespace Waffle.Cli.Arguments
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
+    using Waffle.Catalog;
+    using Waffle.Comparison;
     using Waffle.Telemetry;
 
     /// <summary>
@@ -73,7 +76,7 @@ namespace Waffle.Cli.Arguments
             list.AddRange(new List<OptionDefinition>
             {
                 OptionDefinition.Flag("--keep-sandboxes", "Keep harness sandboxes for inspection."),
-                OptionDefinition.Str("--dimensions", "<list>", "Comma-separated dimensions, sub-dimensions, presets; -name excludes.", "quick", null, true),
+                OptionDefinition.Str("--dimensions", "<list>", "Comma-separated dimensions, sub-dimensions, presets; -name excludes.", DimensionCatalog.DefaultSelection, null, true),
                 OptionDefinition.Str("--run-profile", "<file or name>", "Settings file, see 'waffle run-profile list'. Options given here replace its run and step values; its values for a dimension, sub-dimension or template still apply."),
                 OptionDefinition.Str("--pack", "<pack or pack/task>", "Pack for the packs step of the run profile, repeatable.", "the packs that step has settings for", null, true),
                 OptionDefinition.Flag("--allow-commands", "Let the packs run their commands on this computer. The commands and the content hash are printed first."),
@@ -275,7 +278,7 @@ namespace Waffle.Cli.Arguments
             {
                 OptionDefinition.Str("--baseline", "<a.json>", "Baseline report.", "required"),
                 OptionDefinition.Str("--candidate", "<b.json>", "Candidate report.", "required"),
-                OptionDefinition.Num("--tolerance", OptionKindEnum.Double, "<0..1>", "Drops smaller than this are never a regression.", 0, 1, "0.02"),
+                OptionDefinition.Num("--tolerance", OptionKindEnum.Double, "<0..1>", "Drops smaller than this are never a regression.", 0, 1, ComparisonOptions.DefaultTolerance.ToString(CultureInfo.InvariantCulture)),
                 OptionDefinition.Num("--resamples", OptionKindEnum.Int, "<n>", "Paired bootstrap resamples.", 100, 1000000, "2000"),
                 OptionDefinition.Num("--seed", OptionKindEnum.Int, "<n>", "Bootstrap seed.", Int32.MinValue, Int32.MaxValue, "1234"),
                 OptionDefinition.Flag("--allow-partial", "Compare matched cases when the case sets differ."),

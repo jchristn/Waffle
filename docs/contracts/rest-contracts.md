@@ -7,7 +7,7 @@ The interface of `Waffle.Server`. The dashboard, the Postman collection and the 
 | Topic | Rule |
 |---|---|
 | Base | `http://127.0.0.1:8840`. Routes start with `/api/v1`, except `/health`, `/ready`, `/metrics` and `/openapi.json`. |
-| Format | JSON in UTF-8 with camel case names. Null fields are present in responses. Unknown fields in a request are ignored, except in `RunRequest` and `RunCloneRequest`: there they answer 400 `invalidJson` with the path, because a misspelled name would start a larger run than intended. |
+| Format | JSON in UTF-8 with camel case names. Null fields are present in responses. A field that does not exist, a value of the wrong type and an unknown value of an enumeration answer 400 `validationFailed`, with the name of every such field as you wrote it, because a misspelled name would otherwise change nothing without a word. Two kinds of extra fields are left out instead: `tenantId`, and in a `PUT` the fields of the record that the route returns, so you can read a record, change it and send all of it back. |
 | Time | UTC in ISO 8601, for example `2026-12-25T09:30:00.123456Z`. |
 | Enumerations | Camel case text, such as `waitingForRunner`. |
 | Scores and shares | Numbers from 0 to 1. |
@@ -71,7 +71,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | Status | Code | Meaning |
 |---|---|---|
 | 400 | `validationFailed` | A field is missing or invalid. See `fields`. |
-| 400 | `invalidJson` | The body is not valid JSON for the request. |
+| 400 | `invalidJson` | The body is not JSON, or not a JSON object. |
 | 400 | `invalidContinuationToken` | The token does not belong to this list. |
 | 401 | `notAuthenticated` | No credentials, or they are not valid, expired or revoked. |
 | 403 | `accessDenied` | The role is too low. `parameters.requiredRole` names the role needed. |
@@ -92,7 +92,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 400 | `subjectInvalid` | The subject cannot be used as it is stored. |
 | 502 | `endpointFailed` | The endpoint did not answer or refused. |
 | 400 | `uploadInvalid` | A file path, size, encoding or the archive is not allowed. |
-| 400 | `profileInvalid` | The profile document is not valid. See `fields`. |
+| 400 | `profileInvalid` | The profile document or the run settings are not valid. `fields` names each place as you sent it, such as `settings.trials`. |
 | 400 | `selectionInvalid` | A selected dimension, group or template does not exist. |
 | 400 | `comparisonInvalid` | The two runs cannot be compared. |
 | 400 | `reportInvalid` | The file is not a Waffle report. |
@@ -165,6 +165,7 @@ Every other message is an event:
 | `phase` | string | `planning`, `running`, `judging`, `scoring`, `performance` or `done`. A run that is paused or cancelled never sends `scoring` or `done`: `run.stateChanged` says that it stopped. |
 | `totalTrials`, `completedTrials`, `activeTrials`, `errors` | integer | Trials. A resumed run counts those that finished before. |
 | `inputTokens`, `outputTokens`, `requests`, `retries` | integer | Usage so far, also from before a pause. `retries` rises at once, the others when a trial ends. |
+| `judgeRequests`, `checksTotal`, `checksPassed` | integer | Requests to judges, and checks of the trials that ended. |
 | `estimatedCostUsd` | number or null | Cost so far. |
 | `measurements`, `totalMeasurements` | integer | Requests of the performance step that are done, and all it plans. 0 before that step. A runner does not report them while it works. |
 | `elapsedMs` | number | Time since the run first started, including pauses. |
@@ -408,6 +409,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | `Role` | `systemAdministrator`, `tenantAdministrator`, `viewer` |
 | `SubjectAccess` | `api`, `harness`, `command` |
 | `RunnerState` | `offline`, `online`, `revoked` |
+| `SecretKeyState` | `current`, `previous`, `development`, `missing` |
 | `RunState` | `queued`, `waitingForRunner`, `running`, `pausing`, `paused`, `cancelling`, `completed`, `incomplete`, `failed`, `cancelled` |
 | `RunSource` | `server`, `import`, `replay` |
 | `JobState` | `queued`, `running`, `completed`, `failed`, `cancelled` |
@@ -452,7 +454,7 @@ An isolated customer or team. Every other record belongs to one.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `ten_`. |
-| `name` | string | no | Display name, unique on the server. |
+| `name` | string | no | Display name, unique on the server. Capital and small letters count as the same. |
 | `active` | boolean | no | Whether its users and credentials can sign in. |
 | `protected` | boolean | no | Whether it is protected from deletion. |
 | `allowViewerContent` | boolean | no | Whether viewers may read captured prompts, replies and tool output. |
@@ -536,9 +538,10 @@ An encrypted value, usually an endpoint key. The value is never returned.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `sec_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `last4` | string | yes | Last four characters of the value, when it is at least 12 characters long. |
+| `keyState` | SecretKeyState | no | Which master key encrypted the value: the `current` one, the `previous` one, the built-in `development` key, or one that is `missing`, so that the value cannot be read. Only `current` needs nothing. For the others, store the secret again. |
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
@@ -552,7 +555,7 @@ A model endpoint, harness or command that can be evaluated.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `sub_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `access` | `SubjectAccess` | no | How it is reached. |
 | `provider` | string | yes | `openai`, `anthropic` or `gemini`. For `api` access. |
@@ -588,7 +591,7 @@ A subject used to grade rubric checks.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `jdg_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `subjectId` | string | no | Subject that answers judge requests. |
 | `family` | string | yes | Model family. Null derives it from the model name. |
@@ -610,7 +613,7 @@ A stored run profile. Built-in profiles are visible to every tenant and cannot b
 | `id` | string | no | Record id, prefix `prf_`. |
 | `tenantId` | string | yes | Tenant. Null for built-in records. |
 | `builtIn` | boolean | no | Whether it ships with Waffle. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `hash` | string | no | SHA-256 of the document. |
 | `document` | JSON | yes | The run profile document, schema version 1.0. Empty in lists. |
@@ -628,7 +631,7 @@ A set of case templates. Built-in suites are visible to every tenant and cannot 
 | `id` | string | no | Record id, prefix `sui_`. |
 | `tenantId` | string | yes | Tenant. Null for built-in records. |
 | `builtIn` | boolean | no | Whether it ships with Waffle. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `hash` | string | no | SHA-256 over all files. |
 | `fileCount` | integer | no | Files. |
@@ -668,7 +671,7 @@ A task pack. The server stores packs and never runs their commands.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `pck_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `version` | string | yes | Version from the pack. |
 | `language` | string | yes | Toolchain or language from the pack. |
@@ -708,7 +711,7 @@ A computer that runs work for the server.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `rnr_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `labels` | string[] | no | Labels used to choose a runner. |
 | `state` | `RunnerState` | no | Link state. |
 | `version` | string | yes | Waffle version. |
@@ -795,7 +798,7 @@ One evaluation, started here or imported.
 | `dimensionCount` | integer | no | Dimensions. |
 | `caseCount` | integer | no | Cases. |
 | `trialCount` | integer | no | Trials planned or stored. |
-| `completedTrials` | integer | no | Trials finished. |
+| `completedTrials` | integer | no | Trials finished. This and the other counters are live while the run is in progress, also after it was continued. For a run on a runner they are as old as its last heartbeat. |
 | `errorCount` | integer | no | Trials that ended in an error. |
 | `notApplicableCount` | integer | no | Cases that did not apply. |
 | `checksTotal` | integer | no | Checks. |
@@ -1471,7 +1474,7 @@ A run that others are compared with.
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `bas_`. |
 | `tenantId` | string | no | Tenant. |
-| `name` | string | no | Display name, unique within the tenant. |
+| `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `runId` | string | no | Run. |
 | `subjectId` | string | yes | Subject of the run. |
@@ -1721,8 +1724,8 @@ Judge to create or change.
 | `subjectId` | string | yes | Subject of the same tenant with `api` access. Required to create. At most 64 characters. |
 | `family` | string | yes | Model family. At most 64 characters. |
 | `kappa` | number | yes | Agreement with human labels. |
-| `maxTokens` | integer | yes | Token limit of one reply. 16 to 100000. |
-| `maxRetries` | integer | yes | Retries for a reply that cannot be read. 0 to 20. |
+| `maxTokens` | integer | yes | Token limit of one reply. 16 to 100000. Default 4096. |
+| `maxRetries` | integer | yes | Retries for a reply that cannot be read. 0 to 20. Default 3. |
 | `active` | boolean | yes | Whether it can be used in new runs. |
 
 ### DimensionInfo
@@ -1911,7 +1914,7 @@ Run to plan or start.
 | `profileId` | string | yes | Profile. Default: built-in limits and defaults only. At most 64 characters. |
 | `profile` | JSON | yes | Run profile document, instead of `profileId`. |
 | `settings` | JSON | yes | Explicit run settings, for example `{ "trials": 5, "limits": { "maxCostUsd": 2 } }`. A `telemetryLevel` above the setting `runs.telemetryLevel` is refused with `validationFailed`. |
-| `selection` | string[] | yes | Dimensions, groups or templates. Default: the profile's selection, otherwise `all`. |
+| `selection` | string[] | yes | Dimensions, groups or templates. Default: the profile's selection, otherwise `quick`, as in `waffle run`. `all` runs every dimension. An empty list is refused. |
 | `steps` | string[] | yes | Steps to run: `behavior` (the cases), `performance` or both. Default: the cases, and the performance step when the profile turns it on. Not empty. Task packs run when `packIds` names some. `performance` needs a subject with `api` or `command` access. |
 | `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
 | `packIds` | string[] | yes | Packs to run, at most 32. They need a runner. |
@@ -2164,7 +2167,7 @@ Comparison to create or rename.
 | `baselineRunId` | string | yes | Run compared with. Required to create unless `baselineId` is given. At most 64 characters. |
 | `baselineId` | string | yes | Baseline, instead of `baselineRunId`. At most 64 characters. |
 | `candidateRunId` | string | yes | Run under test. Required to create. At most 64 characters. |
-| `tolerance` | number | yes | Largest drop that is not a regression. Default 0.05. |
+| `tolerance` | number | yes | Largest drop that is not a regression. Default 0.02. |
 
 ### ScorePoint
 

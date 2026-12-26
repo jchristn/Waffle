@@ -698,7 +698,14 @@ The first message on every link.
       "acknowledgedSequence": 40,
       "totalTrials": 180,
       "completedTrials": 96,
+      "activeTrials": 4,
       "errors": 0,
+      "requests": 121,
+      "retries": 1,
+      "judgeRequests": 6,
+      "checksTotal": 310,
+      "checksPassed": 287,
+      "estimatedCostUsd": 0.42,
       "inputTokens": 48211,
       "outputTokens": 9120
     }
@@ -978,7 +985,14 @@ Shows that the runner is alive.
       "acknowledgedSequence": 40,
       "totalTrials": 180,
       "completedTrials": 96,
+      "activeTrials": 4,
       "errors": 0,
+      "requests": 121,
+      "retries": 1,
+      "judgeRequests": 6,
+      "checksTotal": 310,
+      "checksPassed": 287,
+      "estimatedCostUsd": 0.42,
       "inputTokens": 48211,
       "outputTokens": 9120
     }
@@ -1026,9 +1040,16 @@ A run that the runner holds, finished or not, whose messages are not all acknowl
 | `acknowledgedSequence` | integer | no | 0 or more; a negative value becomes 0 | Highest sequence number the server acknowledged. |
 | `totalTrials` | integer | no | 0 or more; a negative value becomes 0 | Trials planned, or 0 before planning. |
 | `completedTrials` | integer | no | 0 or more; a negative value becomes 0 | Trials finished. |
+| `activeTrials` | integer | no | 0 or more; a negative value becomes 0 | Trials under way. |
 | `errors` | integer | no | 0 or more; a negative value becomes 0 | Trials that ended in an error. |
-| `inputTokens` | integer | no | 0 or more; a negative value becomes 0 | Input tokens used in this attempt. |
-| `outputTokens` | integer | no | 0 or more; a negative value becomes 0 | Output tokens used in this attempt. |
+| `requests` | integer | no | 0 or more; a negative value becomes 0 | Requests to the subject, retries included. |
+| `retries` | integer | no | 0 or more; a negative value becomes 0 | Requests that were sent again. |
+| `judgeRequests` | integer | no | 0 or more; a negative value becomes 0 | Requests to judges. |
+| `checksTotal` | integer | no | 0 or more; a negative value becomes 0 | Checks of the finished trials. |
+| `checksPassed` | integer | no | 0 or more; a negative value becomes 0 | Checks of the finished trials that passed. |
+| `estimatedCostUsd` | number or null | no | 0 or more; a negative value becomes 0 | Cost in US dollars, or null when no prices are known. |
+| `inputTokens` | integer | no | 0 or more; a negative value becomes 0 | Input tokens used. Work from before a pause or a restart of the runner is included. |
+| `outputTokens` | integer | no | 0 or more; a negative value becomes 0 | Output tokens used. Work from before a pause or a restart of the runner is included. |
 
 ### RunnerRunInstruction
 

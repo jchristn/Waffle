@@ -17,6 +17,13 @@ namespace Waffle.Runner.Protocol
         private int _TotalTrials = 0;
         private int _CompletedTrials = 0;
         private int _Errors = 0;
+        private int _ActiveTrials = 0;
+        private long _Requests = 0;
+        private long _Retries = 0;
+        private long _JudgeRequests = 0;
+        private long _ChecksTotal = 0;
+        private long _ChecksPassed = 0;
+        private decimal? _EstimatedCostUsd = null;
         private long _InputTokens = 0;
         private long _OutputTokens = 0;
 
@@ -145,6 +152,69 @@ namespace Waffle.Runner.Protocol
         {
             get { return _OutputTokens; }
             set { _OutputTokens = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Trials under way. Default 0, clamped to 0 or more.
+        /// </summary>
+        public int ActiveTrials
+        {
+            get { return _ActiveTrials; }
+            set { _ActiveTrials = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Requests to the subject, retries included. Default 0, clamped to 0 or more.
+        /// </summary>
+        public long Requests
+        {
+            get { return _Requests; }
+            set { _Requests = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Requests that were sent again. Default 0, clamped to 0 or more.
+        /// </summary>
+        public long Retries
+        {
+            get { return _Retries; }
+            set { _Retries = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Requests to judges. Default 0, clamped to 0 or more.
+        /// </summary>
+        public long JudgeRequests
+        {
+            get { return _JudgeRequests; }
+            set { _JudgeRequests = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Checks of the finished trials. Default 0, clamped to 0 or more.
+        /// </summary>
+        public long ChecksTotal
+        {
+            get { return _ChecksTotal; }
+            set { _ChecksTotal = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Checks of the finished trials that passed. Default 0, clamped to 0 or more.
+        /// </summary>
+        public long ChecksPassed
+        {
+            get { return _ChecksPassed; }
+            set { _ChecksPassed = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Cost in US dollars, or null when no prices are known. Default null, a negative value becomes 0.
+        /// </summary>
+        public decimal? EstimatedCostUsd
+        {
+            get { return _EstimatedCostUsd; }
+            set { _EstimatedCostUsd = value < 0 ? 0 : value; }
         }
 
         /// <inheritdoc />

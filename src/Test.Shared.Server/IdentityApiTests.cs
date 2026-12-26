@@ -4,6 +4,7 @@ namespace Test.Shared.Server
     using System.Collections.Generic;
     using System.Linq;
     using System.Text.Json;
+    using System.Text.Json.Nodes;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -89,7 +90,20 @@ namespace Test.Shared.Server
             foreach (string path in new string[] { "/api/v1/runners/", "/api/v1/runs/", "/api/v1/runs//trials", "/api/v1/runs/%20", "/api/v1/runs/%20/trials", "/api/v1/users/", "/api/v1/runs/r/trials/" }) (await host.System.GetAsync(path, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "id");
             (await host.System.DeleteAsync("/api/v1/users/", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "id");
             (await host.System.PostAsync("/api/v1/runs//cancel", null, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "id");
-            foreach (string bad in new string[] { "{", "[]", "null", "5", "{\"email\":5}", "{\"role\":\"king\"}", "{\"active\":\"yes\"}" }) (await host.Admin.PostAsync("/api/v1/users", bad, ct).ConfigureAwait(false)).Fails(400, "invalidJson");
+            foreach (string bad in new string[] { "{", "[]", "null", "5", "{\"email\":}", "{} x" }) (await host.Admin.PostAsync("/api/v1/users", bad, ct).ConfigureAwait(false)).Fails(400, "invalidJson");
+            foreach (KeyValuePair<string, string> bad in new Dictionary<string, string> { { "email", "{\"email\":5}" }, { "role", "{\"role\":\"king\"}" }, { "active", "{\"active\":\"yes\"}" }, { "emial", "{\"emial\":\"a@b\"}" }, { "Role", "{\"Role\":1}" } })
+                (await host.Admin.PostAsync("/api/v1/users", bad.Value, ct).ConfigureAwait(false)).Fails(400, "validationFailed", bad.Key);
+            ErrorResponse several = (await host.Admin.PostAsync("/api/v1/users", "{\"email\":5,\"role\":\"king\",\"frstName\":\"x\"}", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "email");
+            CoreAssert.Equal("email role frstName", String.Join(" ", several.Fields.Select(f => f.Field)), "every bad field is named");
+            CoreAssert.True(several.Fields[1].Message.Contains("viewer", StringComparison.Ordinal) && several.Fields[2].Code == "unknown" && several.Fields[2].Message.Contains("`firstName`", StringComparison.Ordinal), "what is possible: " + several.Message);
+            (await host.Admin.PostAsync("/api/v1/users/enumerate", new { emial = "x" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "emial");
+            (await host.Admin.PostAsync("/api/v1/exports", new { format = "pdf" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "format");
+            // A client may send back all of what it read.
+            JsonObject whole = JsonNode.Parse((await host.Admin.GetAsync("/api/v1/users/" + host.Viewer.UserId, ct).ConfigureAwait(false)).Expect(200).Text)!.AsObject();
+            whole["firstName"] = "whole record";
+            CoreAssert.Equal("whole record", (await host.Admin.PutAsync("/api/v1/users/" + host.Viewer.UserId, whole.ToJsonString(), ct).ConfigureAwait(false)).Expect(200).As<User>().FirstName, "read, change, send");
+            whole["frstName"] = "x";
+            (await host.Admin.PutAsync("/api/v1/users/" + host.Viewer.UserId, whole.ToJsonString(), ct).ConfigureAwait(false)).Fails(400, "validationFailed", "frstName");
             (await host.Admin.GetAsync("/api/v1/users?emial=x", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "emial");
             ErrorResponse many = (await host.Admin.GetAsync("/api/v1/users?maxResults=x&active=maybe&createdAfterUtc=yesterday&ordering=up", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "maxResults");
             CoreAssert.Equal(4, many.Fields.Count, "every bad parameter is named");
@@ -207,8 +221,11 @@ namespace Test.Shared.Server
 
         private static async Task UsersAsync(ServerHost host, CancellationToken ct)
         {
-            User user = (await host.Admin.PostAsync("/api/v1/users", new { email = " New@Example.com", password = ServerHost.Password, firstName = "N", tenantId = host.OtherAdmin.TenantId, passwordHash = "x", @protected = true }, ct).ConfigureAwait(false)).Expect(201).As<User>();
-            CoreAssert.True(user.Email == "new@example.com" && user.TenantId == host.Admin.TenantId && user.Role == Waffle.Server.Core.Enums.RoleEnum.Viewer && !user.Protected, "a tenant or flag in the body is ignored");
+            User user = (await host.Admin.PostAsync("/api/v1/users", new { email = " New@Example.com", password = ServerHost.Password, firstName = "N", tenantId = host.OtherAdmin.TenantId }, ct).ConfigureAwait(false)).Expect(201).As<User>();
+            CoreAssert.True(user.Email == "new@example.com" && user.TenantId == host.Admin.TenantId && user.Role == Waffle.Server.Core.Enums.RoleEnum.Viewer && !user.Protected, "a tenant in the body is ignored");
+            ErrorResponse flags = (await host.Admin.PostAsync("/api/v1/users", new { email = "flag@a", password = ServerHost.Password, passwordHash = "x", @protected = true }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "passwordHash");
+            CoreAssert.Equal("passwordHash protected", String.Join(" ", flags.Fields.Select(f => f.Field)), "a caller cannot set what only the server sets");
+            CoreAssert.True(!(await host.Admin.PutAsync("/api/v1/users/" + user.Id, new { @protected = true, tenantId = host.OtherAdmin.TenantId }, ct).ConfigureAwait(false)).Expect(200).As<User>().Protected, "in a record that comes back it is left out");
             foreach (string bad in new string[] { "x", "a@", "@b", "a@b@c", "a b@c", "a@b,c@d" }) (await host.Admin.PostAsync("/api/v1/users", new { email = bad, password = ServerHost.Password }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "email");
             (await host.Admin.PostAsync("/api/v1/users", new { email = "p@a", password = "1234567" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "password");
             (await host.Admin.PostAsync("/api/v1/users", new { email = "new@example.com", password = ServerHost.Password }, ct).ConfigureAwait(false)).Fails(409, "conflict");
@@ -331,6 +348,16 @@ namespace Test.Shared.Server
             (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { "runs.maxActive", "0" } } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "runs.maxActive");
             (await host.System.PutAsync("/api/v1/settings", new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "values");
             (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { "rest.port", "5" } } }, ct).ConfigureAwait(false)).Fails(409, "settingOverridden");
+            // Each of these would keep the server from starting again, so none is saved, and the good value beside it is not either.
+            foreach (KeyValuePair<string, string> bad in new Dictionary<string, string> { { "rest.hostname", "0.0.0.0" }, { "logging.filename", host.Folder }, { "logging.syslogHost", "nothing.invalid" } })
+            {
+                ApiReply refused = await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { bad.Key, bad.Value }, { "retention.jobDays", "12" } } }, ct).ConfigureAwait(false);
+                refused.Fails(400, "validationFailed", bad.Key);
+                CoreAssert.True(refused.Text.Contains(bad.Value, StringComparison.Ordinal), "the value is named: " + refused.Text);
+            }
+            SettingsResponse kept = (await host.System.GetAsync("/api/v1/settings", ct).ConfigureAwait(false)).Expect(200).As<SettingsResponse>();
+            CoreAssert.True(!kept.RestartRequired && kept.Settings.First(s => s.Name == "retention.jobDays").Value != "12", "nothing was saved");
+            await host.RestartAsync(ct).ConfigureAwait(false);
             string key = "0123456789abcdef0123456789abcdef";
             ApiReply saved = (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { "security.previousMasterKey", key } } }, ct).ConfigureAwait(false)).Expect(200);
             CoreAssert.True(!saved.Text.Contains(key, StringComparison.Ordinal), "a key is never returned");

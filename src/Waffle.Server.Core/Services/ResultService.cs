@@ -10,6 +10,7 @@ namespace Waffle.Server.Core.Services
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Results;
+    using Waffle.Server.Core.Runs;
 
     /// <summary>
     /// Reads results and traces of runs. Text that may be private is left out for callers who may not read content.
@@ -19,6 +20,7 @@ namespace Waffle.Server.Core.Services
         private readonly IDatabase _Database;
         private readonly ReportStore _Reports;
         private readonly AuditService _Audit;
+        private readonly RunScheduler _Scheduler;
 
         /// <summary>
         /// Instantiate.
@@ -26,11 +28,13 @@ namespace Waffle.Server.Core.Services
         /// <param name="database">Database.</param>
         /// <param name="reports">Report store.</param>
         /// <param name="audit">Audit log.</param>
-        public ResultService(IDatabase database, ReportStore reports, AuditService audit)
+        /// <param name="scheduler">Knows the counters of runs in progress.</param>
+        public ResultService(IDatabase database, ReportStore reports, AuditService audit, RunScheduler scheduler)
         {
             _Database = Require.NotNull(database, nameof(database));
             _Reports = Require.NotNull(reports, nameof(reports));
             _Audit = Require.NotNull(audit, nameof(audit));
+            _Scheduler = Require.NotNull(scheduler, nameof(scheduler));
         }
 
         /// <summary>List records of a run.</summary>
@@ -124,7 +128,7 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(runId, nameof(runId));
-            Run run = await RunAsync(caller, runId, token).ConfigureAwait(false);
+            Run run = _Scheduler.CountLive(await RunAsync(caller, runId, token).ConfigureAwait(false));
             RunUsage ret = await _Database.Analytics.RunUsageAsync(runId, token).ConfigureAwait(false);
             ret.InputTokens = run.InputTokens;
             ret.OutputTokens = run.OutputTokens;

@@ -14,8 +14,8 @@ export default function Judges() {
     { name: 'subjectId', label: label('field', 'subjectId'), type: 'select', required: true, choices: subjects.filter((s) => s.access === 'api').map((s) => ({ value: s.id, label: s.name })), help: t('judge.subjectHelp') },
     { name: 'family', label: label('field', 'family'), type: 'text', maxLength: 64, help: t('judge.familyHelp') },
     { name: 'kappa', label: label('field', 'kappa'), type: 'number', min: -1, max: 1, help: t('judge.kappaHelp') },
-    { name: 'maxTokens', label: label('field', 'maxTokens'), type: 'number', integer: true, required: true, min: 16, max: 100000, initial: '1024' },
-    { name: 'maxRetries', label: label('field', 'maxRetries'), type: 'number', integer: true, required: true, min: 0, max: 20, initial: '2' },
+    { name: 'maxTokens', label: label('field', 'maxTokens'), type: 'number', integer: true, required: true, min: 16, max: 100000, initial: '4096' },
+    { name: 'maxRetries', label: label('field', 'maxRetries'), type: 'number', integer: true, required: true, min: 0, max: 20, initial: '3' },
     { name: 'description', label: label('field', 'description'), type: 'textarea', maxLength: 1024 },
     { name: 'active', label: label('field', 'active'), type: 'checkbox', initial: true },
   ];

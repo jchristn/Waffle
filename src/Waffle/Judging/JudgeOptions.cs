@@ -7,9 +7,19 @@ namespace Waffle.Judging
     /// </summary>
     public class JudgeOptions
     {
+        /// <summary>
+        /// Default of <see cref="MaxRetries"/>, also of the judges that a server stores.
+        /// </summary>
+        public const int DefaultMaxRetries = 3;
+
+        /// <summary>
+        /// Default of <see cref="MaxTokens"/>, also of the judges that a server stores.
+        /// </summary>
+        public const int DefaultMaxTokens = 4096;
+
         private double? _Kappa = null;
-        private int _MaxRetries = 3;
-        private int _MaxTokens = 4096;
+        private int _MaxRetries = DefaultMaxRetries;
+        private int _MaxTokens = DefaultMaxTokens;
 
         /// <summary>
         /// Model family override; null detects it from the model name.
@@ -37,13 +47,13 @@ namespace Waffle.Judging
         }
 
         /// <summary>
-        /// Retries for transient errors and unparseable verdicts, 0 to 10. Default 3.
-        /// Minimum 0, maximum 10.
+        /// Retries for transient errors and unparseable verdicts, 0 to 20. Default 3.
+        /// Minimum 0, maximum 20.
         /// </summary>
         public int MaxRetries
         {
             get { return _MaxRetries; }
-            set { _MaxRetries = Guard.Setting(value, 0, 10); }
+            set { _MaxRetries = Guard.Setting(value, 0, 20); }
         }
 
         /// <summary>

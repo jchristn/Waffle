@@ -259,6 +259,15 @@ namespace Waffle.Server.Core.Database
         Task InitializeAsync(CancellationToken token = default);
 
         /// <summary>
+        /// Check that <see cref="InitializeAsync"/> can succeed: that the database can be opened, is not newer than this
+        /// server and takes missing tables. Changes nothing.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="InvalidOperationException">The database cannot be used. The message tells why.</exception>
+        Task CheckAsync(CancellationToken token = default);
+
+        /// <summary>
         /// Check that the database answers.
         /// </summary>
         /// <param name="token">Cancellation token.</param>

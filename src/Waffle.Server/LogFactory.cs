@@ -11,7 +11,7 @@ namespace Waffle.Server
     public static class LogFactory
     {
         /// <summary>
-        /// Create the log.
+        /// Create the log for the console and syslog. <see cref="DailyLogFile"/> adds a file.
         /// </summary>
         /// <param name="settings">Settings.</param>
         /// <returns>Log. The caller disposes it.</returns>
@@ -27,14 +27,6 @@ namespace Waffle.Server
             ret.Settings.EnableColors = false;
             ret.Settings.UseUtcTime = true;
             ret.Settings.MinimumSeverity = Level(settings.Level);
-            if (settings.Filename != null)
-            {
-                string? folder = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(settings.Filename));
-                if (folder != null) System.IO.Directory.CreateDirectory(folder);
-                ret.Settings.LogFilename = settings.Filename;
-                ret.Settings.FileLogging = FileLoggingMode.FileWithDate;
-                ret.Settings.LogRetentionDays = settings.RetentionDays;
-            }
             return ret;
         }
 

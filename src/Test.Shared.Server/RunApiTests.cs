@@ -4,12 +4,16 @@ namespace Test.Shared.Server
     using System.Collections.Generic;
     using System.Linq;
     using System.Text.Json;
+    using System.Text.Json.Nodes;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
     using Test.Shared.Server.Support;
     using Touchstone.Core;
+    using Waffle.Catalog;
+    using Waffle.Configuration;
     using Waffle.Server;
+    using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
@@ -89,6 +93,16 @@ namespace Test.Shared.Server
             throw new InvalidOperationException("The executor never got the run.");
         }
 
+        private static string Names(RunPlanResponse plan)
+        {
+            return String.Join(",", plan.Dimensions.Select(d => d.Dimension).OrderBy(n => n, StringComparer.Ordinal));
+        }
+
+        private static string Quick()
+        {
+            return String.Join(",", DimensionCatalog.GetPreset(DimensionCatalog.DefaultSelection)!.OrderBy(n => n, StringComparer.Ordinal));
+        }
+
         private static async Task PlanAsync(ServerHost host, CancellationToken ct)
         {
             string subject = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
@@ -100,11 +114,23 @@ namespace Test.Shared.Server
             foreach (string path in new string[] { "/api/v1/runs/plan", "/api/v1/runs" })
             {
                 ApiReply refused = await host.Admin.PostAsync(path, new { subjectId = subject, dimensions = new string[] { "ambiguity" } }, ct).ConfigureAwait(false);
-                refused.Fails(400, "invalidJson");
+                refused.Fails(400, "validationFailed", "dimensions");
                 CoreAssert.True(refused.Text.Contains("dimensions", StringComparison.Ordinal), "the unknown field is named: " + refused.Text);
             }
             RunPlanResponse all = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
-            CoreAssert.True(all.Dimensions.Count > 15, "no selection means everything: " + all.Dimensions.Count);
+            CoreAssert.Equal(Quick(), Names(all), "no selection means quick, as in waffle run");
+            string trials = RunSettingCatalog.Find("trials")!.DefaultText!;
+            CoreAssert.True(all.Settings.Any(s => s.Name == "trials" && s.Value == trials) && all.Trials == all.ApplicableCases * Int32.Parse(trials, System.Globalization.CultureInfo.InvariantCulture), "trials without a setting: " + all.Trials + " of " + all.ApplicableCases + " cases");
+            RunPlanResponse every = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = new string[] { "all" } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+            CoreAssert.True(every.Dimensions.Count > 15, "all is still there: " + every.Dimensions.Count);
+            RunPlanResponse quick = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = (string[]?)null }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+            CoreAssert.Equal(Quick(), Names(quick), "null is the same as leaving it out");
+            foreach (string path in new string[] { "/api/v1/runs/plan", "/api/v1/runs" })
+                (await host.Admin.PostAsync(path, new { subjectId = subject, selection = Array.Empty<string>() }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "selection");
+            object chosen = new { schemaVersion = "1.0", name = "p", selection = new string[] { "agency" } };
+            CoreAssert.Equal("agency", Names((await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, profile = chosen }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>()), "the profile's selection wins over the default");
+            CoreAssert.Equal("ambiguity", Names((await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, profile = chosen, selection = new string[] { "ambiguity" } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>()), "the request's selection wins over the profile");
+            CoreAssert.Equal(Quick(), Names((await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, profile = new { schemaVersion = "1.0", name = "p" } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>()), "a profile without a selection");
             string suite = await SampleWorld.IdAsync(host.Admin, "suites", new { name = "plan", files = new object[] { new { path = "a.json", content = SampleWorld.SuiteDocument } } }, ct).ConfigureAwait(false);
             CoreAssert.Equal(1, (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, suiteIds = new string[] { suite }, selection = new string[] { "ambiguity.mine" }, settings = new { variants = 1 } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>().Cases, "a template of a stored suite");
             CoreAssert.Equal(0L, (await host.Admin.GetAsync("/api/v1/runs", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().TotalRecords, "a plan stores no run");
@@ -125,8 +151,13 @@ namespace Test.Shared.Server
             }
             (await host.Admin.PostAsync("/api/v1/runs", new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "subjectId");
             (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "nonsense" } }, ct).ConfigureAwait(false)).Fails(400, "selectionInvalid", "selection");
-            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { trials = 0 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid");
-            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { nonsense = 1 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { trials = 0 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid", "settings.trials");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { sed = 1 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid", "settings.sed");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, settings = new { limits = new { maxToken = 1 } } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid", "settings.limits.maxToken");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, profile = new { schemaVersion = "1.0", name = "p", defaults = new { sed = 1 } } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid", "profile.defaults.sed");
+            (await host.Admin.PostAsync("/api/v1/profiles/resolve", new { settings = new { sed = 1 } }, ct).ConfigureAwait(false)).Fails(400, "profileInvalid", "settings.sed");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, labels = new { team = 5 } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "labels.team");
+            (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new object[] { "ambiguity", 5 } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "selection[1]");
             (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, profileId = "prf_nothing" }, ct).ConfigureAwait(false)).Fails(404, "notFound");
             (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, idempotencyKey = new string('k', 200) }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "idempotencyKey");
             await host.Admin.PutAsync("/api/v1/subjects/" + subject, new { active = false }, ct).ConfigureAwait(false);
@@ -287,6 +318,18 @@ namespace Test.Shared.Server
             (await host.Admin.PostAsync("/api/v1/runs/" + imported + "/clone", new { }, ct).ConfigureAwait(false)).Fails(409, "invalidState");
             (await host.Admin.PostAsync("/api/v1/runs/" + imported + "/resume", null, ct).ConfigureAwait(false)).Fails(409, "invalidState");
             await WaitAsync(host.Admin, clone.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            // A server before 0.2.0 stored no selection in the request and `all` in the run. Its clone must not shrink to quick.
+            Run old = (await host.Admin.PostAsync("/api/v1/runs", new { name = "old", subjectId = subject, selection = new string[] { "ambiguity", "agency" } }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            old = await WaitAsync(host.Admin, old.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            Run stored = (await host.Server.Services.Database.Runs.ReadAsync(TenantScope.For(host.Admin.TenantId), old.Id, ct).ConfigureAwait(false))!;
+            CoreAssert.Equal("ambiguity,agency", String.Join(",", stored.RequestDocument!.Value.GetProperty("selection").EnumerateArray().Select(e => e.GetString())), "the stored request says what runs");
+            JsonObject document = JsonNode.Parse(stored.RequestDocument.Value.GetRawText())!.AsObject();
+            document.Remove("selection");
+            stored.RequestDocument = ServerJson.ToElement(document);
+            await host.Server.Services.Database.Runs.UpdateAsync(stored, ct).ConfigureAwait(false);
+            Run again = (await host.Admin.PostAsync("/api/v1/runs/" + old.Id + "/clone", new { name = "old again" }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            CoreAssert.Equal("ambiguity,agency", String.Join(",", again.Selection), "the clone of an old run keeps its selection");
+            await WaitAsync(host.Admin, again.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
         }
 
         private static async Task ReplayAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)

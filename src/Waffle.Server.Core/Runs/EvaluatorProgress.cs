@@ -40,6 +40,8 @@ namespace Waffle.Server.Core.Runs
             if (last && _Stopping()) return;
             lock (_Lock)
             {
+                // Trials that end together report in any order. An older snapshot must not take a trial back.
+                if (value.Phase == _Last.Phase && value.Requests <= _Last.Requests && value.CompletedTrials < _Last.CompletedTrials) return;
                 _Last = value;
                 // Retries of earlier attempts of the run. Nothing runs yet when the first snapshot is taken.
                 if (value.Phase == EvaluationPhaseEnum.Running) _RetriesBefore ??= value.Retries;
@@ -107,7 +109,10 @@ namespace Waffle.Server.Core.Runs
                 TotalTrials = planning && _Last.TotalTrials < 1 ? run.TrialCount : _Last.TotalTrials,
                 CompletedTrials = _Last.CompletedTrials,
                 ActiveTrials = _Active,
-                Errors = _Last.Errors,
+                Errors = planning ? run.ErrorCount : _Last.Errors,
+                ChecksTotal = planning ? run.ChecksTotal : _Last.ChecksTotal,
+                ChecksPassed = planning ? run.ChecksPassed : _Last.ChecksPassed,
+                JudgeRequests = planning ? run.JudgeRequests : _Last.JudgeRequests,
                 InputTokens = planning ? run.InputTokens : _Last.InputTokens,
                 OutputTokens = planning ? run.OutputTokens : _Last.OutputTokens,
                 Requests = planning ? run.Requests : _Last.Requests,

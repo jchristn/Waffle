@@ -4,6 +4,7 @@ namespace Waffle.Server
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Globalization;
+    using System.IO;
     using System.Linq;
     using System.Net;
     using System.Net.Sockets;
@@ -12,6 +13,7 @@ namespace Waffle.Server
     using System.Threading.Tasks;
     using Waffle.Runner.Protocol;
     using Waffle.Server.Core;
+    using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Security;
     using Waffle.Server.Core.Settings;
     using Waffle.Server.Events;
@@ -78,6 +80,7 @@ namespace Waffle.Server
             {
                 string host = Services.Settings.Current.Rest.Hostname;
                 if (host == "0.0.0.0" || host == "*" || host == "+" || host == "::") host = "127.0.0.1";
+                if (host.Contains(':', StringComparison.Ordinal)) host = "[" + host.Trim('[', ']') + "]";
                 return "http://" + host + ":" + _Port.ToString(CultureInfo.InvariantCulture);
             }
         }
@@ -100,10 +103,11 @@ namespace Waffle.Server
             Require.NotNull(settings, nameof(settings));
             ServerOptions parts = options ?? new ServerOptions();
             Services = new ServerServices(settings, parts);
+            settings.StartCheck = (next, changed, token) => StartChecks.CheckAsync(next, changed, _Port, token);
             _Dispatcher = new ApiDispatcher(Services, _Stopping.Token);
             _EventSocket = new EventSocket(Services, parts, ApiDispatcher.Info, _Stopping.Token);
-            _Mcp = new McpEndpoint(this, _Dispatcher.Translate);
-            string version = typeof(WaffleServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
+            _Mcp = new McpEndpoint(this, _Dispatcher.Translate, _Dispatcher.LogRefusal);
+            string version = ReadVersion();
             int plus = version.IndexOf('+', StringComparison.Ordinal);
             Version = plus < 0 ? version : version.Substring(0, plus);
             _RunnerSocket = new RunnerSocket(Services, Version, _Stopping.Token);
@@ -126,7 +130,14 @@ namespace Waffle.Server
             // First, so that nothing that happens during the start is missed.
             _Telemetry = new ServerTelemetry(Services);
             Services.Metrics.StartCounts(Services.Jobs.Kinds);
-            await Services.Database.InitializeAsync(token).ConfigureAwait(false);
+            try
+            {
+                await Services.Database.InitializeAsync(token).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is ServerException || e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException(StartChecks.Database(Services.Settings.Current.Database, e).Message, e);
+            }
             if (await Services.Auth.SeedAsync(token).ConfigureAwait(false)) Services.Logging.Warn("[Server] created the administrator admin@waffle with its default password. Change it before others can reach this server.");
             await Services.StartAsync(token).ConfigureAwait(false);
             Register();
@@ -197,11 +208,31 @@ namespace Waffle.Server
 
         internal static void CheckKeys(string hostname, bool developmentKey)
         {
+            string? problem = KeyProblem(hostname, developmentKey);
+            if (problem != null) throw new InvalidOperationException(problem);
+        }
+
+        /// <summary>
+        /// Why the server must not listen on an address.
+        /// </summary>
+        /// <param name="hostname">Address.</param>
+        /// <param name="developmentKey">Whether the server uses the development key.</param>
+        /// <returns>Problem, or null when there is none.</returns>
+        internal static string? KeyProblem(string hostname, bool developmentKey)
+        {
+            Require.NotNull(hostname, nameof(hostname));
             bool loopback = hostname == "localhost" || (IPAddress.TryParse(hostname, out IPAddress? address) && IPAddress.IsLoopback(address));
-            if (developmentKey && !loopback)
-            {
-                throw new InvalidOperationException("The server uses the built-in development key, which anyone can read, so it does not listen on " + hostname + ". Set `security.masterKey` or WAFFLE_SECURITY_MASTER_KEY to your own random text of at least 32 characters, or listen on 127.0.0.1.");
-            }
+            if (!developmentKey || loopback) return null;
+            return "The server uses the built-in development key, which anyone can read, so it does not listen on " + hostname + ", which `rest.hostname` sets. Set `security.masterKey` or WAFFLE_SECURITY_MASTER_KEY to your own random text of at least 32 characters, or listen on 127.0.0.1.";
+        }
+
+        /// <summary>
+        /// Version of the build, with its commit after a plus when it is known.
+        /// </summary>
+        /// <returns>Version.</returns>
+        internal static string ReadVersion()
+        {
+            return typeof(WaffleServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
         }
 
         private static int FreePort()
@@ -237,6 +268,11 @@ namespace Waffle.Server
                 catch (Exception e) when (rest.Port == 0 && attempt < 5 && (e is SocketException || e is HttpListenerException))
                 {
                     listener.Dispose();
+                }
+                catch (Exception e) when (e is SocketException || e is HttpListenerException)
+                {
+                    listener.Dispose();
+                    throw new InvalidOperationException(StartChecks.Listen(rest, e).Message, e);
                 }
             }
         }

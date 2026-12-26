@@ -250,7 +250,14 @@ namespace Waffle.Runner.Agent
                     AcknowledgedSequence = Spool.AcknowledgedSequence,
                     TotalTrials = _Progress.TotalTrials,
                     CompletedTrials = _Progress.CompletedTrials,
+                    ActiveTrials = _Progress.ActiveTrials,
                     Errors = _Progress.Errors,
+                    Requests = _Progress.Requests,
+                    Retries = _Progress.Retries,
+                    JudgeRequests = _Progress.JudgeRequests,
+                    ChecksTotal = _Progress.ChecksTotal,
+                    ChecksPassed = _Progress.ChecksPassed,
+                    EstimatedCostUsd = _Progress.EstimatedCostUsd,
                     InputTokens = _Progress.InputTokens,
                     OutputTokens = _Progress.OutputTokens
                 };

@@ -178,7 +178,7 @@ namespace Waffle.Server.Core.Database
                 await sql.ExecuteAsync(MigrationTable).ConfigureAwait(false);
                 List<int> applied = await sql.QueryAsync("SELECT version FROM schema_migrations ORDER BY version", Array.Empty<object?>(), r => r.Int(0)).ConfigureAwait(false);
                 int known = Migrations.Max(m => m.Version);
-                if (applied.Count > 0 && applied.Max() > known) throw new InvalidOperationException("The database has schema version " + applied.Max() + ", but this server knows only version " + known + ". Use a newer server.");
+                CheckVersion(applied, known);
                 foreach (Migration migration in Migrations.OrderBy(m => m.Version).Where(m => !applied.Contains(m.Version)))
                 {
                     foreach (string statement in migration.Statements) await sql.ExecuteAsync(statement).ConfigureAwait(false);
@@ -189,11 +189,24 @@ namespace Waffle.Server.Core.Database
             }, token).ConfigureAwait(false);
         }
 
+        public Task CheckAsync(CancellationToken token = default)
+        {
+            return ReadAsync(async sql =>
+            {
+                int known = Migrations.Max(m => m.Version);
+                List<int> applied = new List<int>();
+                if (await HasMigrationsAsync(sql).ConfigureAwait(false)) applied = await sql.QueryAsync("SELECT version FROM schema_migrations ORDER BY version", Array.Empty<object?>(), r => r.Int(0)).ConfigureAwait(false);
+                CheckVersion(applied, known);
+                if (applied.Count < Migrations.Count && !await CanCreateAsync(sql).ConfigureAwait(false)) throw new InvalidOperationException("The user may not create tables in the database.");
+                return true;
+            }, token);
+        }
+
         public async Task<bool> PingAsync(CancellationToken token = default)
         {
             try
             {
-                return await ReadAsync(sql => sql.ScalarAsync("SELECT 1", Array.Empty<object?>()), token).ConfigureAwait(false) == 1;
+                return IsPresent() && await ReadAsync(sql => sql.ScalarAsync("SELECT 1", Array.Empty<object?>()), token).ConfigureAwait(false) == 1;
             }
             catch (ServerException e) when (e.Code == ErrorCodes.DatabaseUnavailable)
             {
@@ -255,6 +268,15 @@ namespace Waffle.Server.Core.Database
             }
         }
 
+        /// <summary>
+        /// Whether the storage is still there, for a database whose open connections would not notice that it is gone.
+        /// </summary>
+        /// <returns>True when it is there.</returns>
+        protected virtual bool IsPresent()
+        {
+            return true;
+        }
+
         protected abstract Task<long> SizeAsync(SqlSession sql);
 
         protected abstract Task<DbConnection> OpenAsync(CancellationToken token);
@@ -263,9 +285,18 @@ namespace Waffle.Server.Core.Database
 
         protected abstract Task LockSchemaAsync(SqlSession sql);
 
+        protected abstract Task<bool> HasMigrationsAsync(SqlSession sql);
+
+        protected abstract Task<bool> CanCreateAsync(SqlSession sql);
+
         protected abstract Task EnterWriteAsync(CancellationToken token);
 
         protected abstract void ExitWrite();
+
+        private static void CheckVersion(List<int> applied, int known)
+        {
+            if (applied.Count > 0 && applied.Max() > known) throw new InvalidOperationException("The database has schema version " + applied.Max() + ", but this server knows only version " + known + ". Use a newer server.");
+        }
 
         private static async Task<IReadOnlyDictionary<string, long>> CountAsync<T>(SqlSession sql, string table, IEnumerable<T> states) where T : struct, Enum
         {
@@ -279,7 +310,7 @@ namespace Waffle.Server.Core.Database
         private Exception Translate(DbException exception, CancellationToken token)
         {
             if (token.IsCancellationRequested) return new OperationCanceledException("The database call was cancelled.", exception, token);
-            if (Dialect.IsUniqueViolation(exception)) return new ServerException(ErrorCodes.Conflict, "Another record already has this name or key.", null, null, exception);
+            if (Dialect.IsUniqueViolation(exception)) return new ServerException(ErrorCodes.Conflict, "Another record already has this name or key. Capital and small letters count as the same.", null, null, exception);
             if (Dialect.IsForeignKeyViolation(exception)) return new ServerException(ErrorCodes.Conflict, "A record this one refers to does not exist.", null, null, exception);
             if (Dialect.IsUnavailable(exception)) return new ServerException(ErrorCodes.DatabaseUnavailable, "The database cannot be reached.", null, 5, exception);
             return new InvalidOperationException("The database refused a statement: " + exception.Message, exception);

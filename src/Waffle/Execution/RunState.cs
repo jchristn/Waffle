@@ -24,6 +24,8 @@ namespace Waffle.Execution
         private int _Active = 0;
         private int _Errors = 0;
         private int _Graded = 0;
+        private long _Checks = 0;
+        private long _ChecksPassed = 0;
         private string? _ToolsUnsupportedReason = null;
         private readonly List<CaseInstance> _Cases;
         private string? _LastError = null;
@@ -86,6 +88,9 @@ namespace Waffle.Execution
             }
         }
 
+        // Requests to judges so far. The judges count them, not the trials.
+        internal Func<long>? JudgeRequests { get; set; } = null;
+
         internal ReportMessage? Stopped
         {
             get
@@ -145,6 +150,7 @@ namespace Waffle.Execution
                 _Total -= arr.Length;
                 foreach (TrialResult r in arr)
                 {
+                    CountChecks(r, -1);
                     if (r.Status != TrialStatusEnum.NotRun)
                     {
                         _Completed--;
@@ -249,7 +255,9 @@ namespace Waffle.Execution
                 TrialResult[]? arr;
                 if (!_Trials.TryGetValue(testCase.CaseId, out arr)) return;
                 if (result.Trial < 1 || result.Trial > arr.Length) return;
+                CountChecks(arr[result.Trial - 1], -1);
                 arr[result.Trial - 1] = result;
+                CountChecks(result, 1);
                 DimensionProgress dp = _Dimensions[testCase.Dimension];
                 if (result.Status != TrialStatusEnum.NotRun)
                 {
@@ -334,6 +342,9 @@ namespace Waffle.Execution
                     CompletedTrials = _Completed,
                     ActiveTrials = _Active,
                     Errors = _Errors,
+                    ChecksTotal = _Checks,
+                    ChecksPassed = _ChecksPassed,
+                    JudgeRequests = JudgeRequests?.Invoke() ?? 0,
                     Requests = budget.Requests,
                     Retries = budget.Retries,
                     InputTokens = budget.InputTokens,
@@ -348,6 +359,12 @@ namespace Waffle.Execution
                 }
                 return p;
             }
+        }
+
+        private void CountChecks(TrialResult result, int sign)
+        {
+            _Checks += sign * result.Checks.Count;
+            _ChecksPassed += sign * result.Checks.Count(c => c.Status == CheckStatusEnum.Passed);
         }
 
         private static Func<CaseInstance, int> Always(int trials)

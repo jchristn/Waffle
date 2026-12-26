@@ -6,6 +6,7 @@ namespace Waffle.Server.Mcp
     using System.Threading;
     using System.Threading.Tasks;
     using Voltaic.Mcp;
+    using Waffle.Reporting;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Requests;
 
@@ -14,7 +15,7 @@ namespace Waffle.Server.Mcp
     /// </summary>
     internal static class McpResourceTable
     {
-        private const string _Schema = "waffle-report-1.0.schema.json";
+        private const string _FirstVersion = "1.0";
 
         /// <summary>
         /// Every resource, without its text.
@@ -23,7 +24,8 @@ namespace Waffle.Server.Mcp
         {
             new McpResource { Uri = "waffle://catalog/dimensions", Name = "dimensions", Title = "Dimensions", Description = "What every dimension measures, its selection groups and its number of templates.", MimeType = "application/json" },
             new McpResource { Uri = "waffle://catalog/telemetry", Name = "telemetry", Title = "Telemetry fields", Description = "Every recorded field with its type, unit, description and whether it may hold private text.", MimeType = "application/json" },
-            new McpResource { Uri = "waffle://schemas/report", Name = "report-schema", Title = "Report schema", Description = "JSON schema of a Waffle report, version 1.0.", MimeType = "application/schema+json" }
+            new McpResource { Uri = "waffle://schemas/report", Name = "report-schema", Title = "Report schema", Description = "JSON schema of the reports this server writes, version " + EvaluationReport.CurrentSchemaVersion + ".", MimeType = "application/schema+json" },
+            new McpResource { Uri = "waffle://schemas/report/" + _FirstVersion, Name = "report-schema-" + _FirstVersion, Title = "Report schema " + _FirstVersion, Description = "JSON schema of older reports, version " + _FirstVersion + ". They can still be imported.", MimeType = "application/schema+json" }
         };
 
         /// <summary>
@@ -45,14 +47,19 @@ namespace Waffle.Server.Mcp
                 case "waffle://catalog/telemetry":
                     return ServerJson.Serialize(services.Catalog.ListTelemetryFields(new TelemetryFieldFilter { MaxResults = EnumerationQuery.MaxPageSize }).Objects);
                 case "waffle://schemas/report":
-                    using (Stream stream = typeof(McpResourceTable).Assembly.GetManifestResourceStream(_Schema) ?? throw new InvalidOperationException("The report schema is missing."))
-                    using (StreamReader reader = new StreamReader(stream))
-                    {
-                        return await reader.ReadToEndAsync(token).ConfigureAwait(false);
-                    }
+                    return await SchemaAsync(EvaluationReport.CurrentSchemaVersion, token).ConfigureAwait(false);
+                case "waffle://schemas/report/" + _FirstVersion:
+                    return await SchemaAsync(_FirstVersion, token).ConfigureAwait(false);
                 default:
                     throw new ArgumentException("There is no resource " + uri + ".", nameof(uri));
             }
+        }
+
+        private static async Task<string> SchemaAsync(string version, CancellationToken token)
+        {
+            using Stream stream = typeof(McpResourceTable).Assembly.GetManifestResourceStream("waffle-report-" + version + ".schema.json") ?? throw new InvalidOperationException("The report schema " + version + " is missing.");
+            using StreamReader reader = new StreamReader(stream);
+            return await reader.ReadToEndAsync(token).ConfigureAwait(false);
         }
     }
 }

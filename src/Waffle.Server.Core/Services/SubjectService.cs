@@ -63,11 +63,13 @@ namespace Waffle.Server.Core.Services
         /// <param name="filter">Filter.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page.</returns>
-        public Task<EnumerationResult<Secret>> ListSecretsAsync(Caller caller, SecretFilter filter, CancellationToken token = default)
+        public async Task<EnumerationResult<Secret>> ListSecretsAsync(Caller caller, SecretFilter filter, CancellationToken token = default)
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(filter, nameof(filter));
-            return _Database.Secrets.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
+            EnumerationResult<Secret> ret = await _Database.Secrets.EnumerateAsync(caller.Scope, filter, false, token).ConfigureAwait(false);
+            foreach (Secret secret in ret.Objects) secret.KeyState = _Protector.StateOf(secret.KeyId);
+            return ret;
         }
 
         /// <summary>Read a secret, without its value.</summary>
@@ -79,7 +81,9 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
-            return await _Database.Secrets.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("secret", id);
+            Secret ret = await _Database.Secrets.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("secret", id);
+            ret.KeyState = _Protector.StateOf(ret.KeyId);
+            return ret;
         }
 
         /// <summary>Store a secret.</summary>
@@ -407,6 +411,7 @@ namespace Waffle.Server.Core.Services
         {
             secret.ValueEncrypted = _Protector.Protect(value, secret.TenantId, secret.Id);
             secret.KeyId = _Protector.KeyId;
+            secret.KeyState = _Protector.StateOf(secret.KeyId);
             secret.Last4 = value.Length >= 12 ? value.Substring(value.Length - 4) : null;
         }
 

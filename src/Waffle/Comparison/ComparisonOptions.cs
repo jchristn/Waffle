@@ -7,7 +7,13 @@ namespace Waffle.Comparison
     /// </summary>
     public class ComparisonOptions
     {
-        private double _Tolerance = 0.02;
+        /// <summary>
+        /// Default of <see cref="Tolerance"/>. The command line, the server and the MCP tools use it too, so that the same two
+        /// reports get the same verdict everywhere.
+        /// </summary>
+        public const double DefaultTolerance = 0.02;
+
+        private double _Tolerance = DefaultTolerance;
         private int _MinMatchedCases = 5;
         private double _Alpha = 0.05;
         private int _BootstrapResamples = 2000;

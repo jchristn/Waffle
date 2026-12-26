@@ -2,6 +2,7 @@ namespace Waffle.Server.Core.Models
 {
     using System;
     using System.Text.Json.Serialization;
+    using Waffle.Server.Core.Enums;
 
     /// <summary>
     /// An encrypted value, usually an endpoint key. The value is never returned.
@@ -12,6 +13,7 @@ namespace Waffle.Server.Core.Models
         private string _TenantId = "";
         private string _Name = "";
         private string _ValueEncrypted = "";
+        private SecretKeyStateEnum _KeyState = SecretKeyStateEnum.Current;
         private DateTime _UpdatedUtc = Require.Now();
         private DateTime _CreatedUtc = Require.Now();
 
@@ -67,6 +69,15 @@ namespace Waffle.Server.Core.Models
         /// </summary>
         [JsonIgnore]
         public string? KeyId { get; set; }
+
+        /// <summary>
+        /// Which master key encrypted the value. The server works it out for each answer and does not store it. Default current.
+        /// </summary>
+        public SecretKeyStateEnum KeyState
+        {
+            get { return _KeyState; }
+            set { _KeyState = Require.Defined(value); }
+        }
 
         /// <summary>
         /// Last change.
