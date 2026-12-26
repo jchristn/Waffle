@@ -176,11 +176,12 @@ namespace Test.Shared.Cli
         private static async Task FullDiskAsync(CancellationToken token)
         {
             // Blocks of 512 or 1024 bytes: the limit stops the journal early or late in the run. The report goes to a pipe.
+            // On Linux, .NET maps its code through a large file, which the limit would stop at the start of the program.
             foreach (int blocks in new int[] { 16, 40 })
             {
                 string dir = CliHarness.TempDir();
                 using (StubModelServer server = Slow(0))
-                using (Process p = Start(dir, server, "trap '' XFSZ; ulimit -f " + blocks + ";", ""))
+                using (Process p = Start(dir, server, "export DOTNET_EnableWriteXorExecute=0; trap '' XFSZ; ulimit -f " + blocks + ";", ""))
                 {
                     Task<string> said = p.StandardError.ReadToEndAsync(token);
                     Task<string> output = p.StandardOutput.ReadToEndAsync(token);

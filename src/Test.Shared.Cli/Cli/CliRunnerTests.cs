@@ -389,6 +389,7 @@ namespace Test.Shared.Cli
                     await RunnerFixture.UntilAsync(() => f.Server.Messages.OfType<RunnerHeartbeat>().Any(), "the process connects").ConfigureAwait(false);
                     await f.SendAsync(offer).ConfigureAwait(false);
                     await RunnerFixture.UntilAsync(() => f.Server.Records("r1").Count > 0, "a trial").ConfigureAwait(false);
+                    await RunnerFixture.UntilAsync(() => File.Exists(Path.Combine(f.Folder, "processes.json")), "the first command").ConfigureAwait(false);
                     using (Process kill = Process.Start("kill", "-TERM " + p.Id)) await kill.WaitForExitAsync(ct).ConfigureAwait(false);
                     using (CancellationTokenSource limit = new CancellationTokenSource(TimeSpan.FromSeconds(30))) await p.WaitForExitAsync(limit.Token).ConfigureAwait(false);
                     CliHarness.Assert(p.ExitCode == 0, "exit code " + p.ExitCode);
