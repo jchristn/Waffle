@@ -42,7 +42,7 @@ namespace Test.Shared.Telemetry
             {
                 new TestCaseDescriptor(_Suite, "Size", "The trace of real cases stays within its size limits at every level", SizeAsync),
                 new TestCaseDescriptor(_Suite, "Overhead", "Full recording adds little to the time of a trial", t => SteadyAsync(OverheadAsync, t)),
-                new TestCaseDescriptor(_Suite, "Runs", "Whole runs take little longer at every level and stay within the size limits", t => SteadyAsync(RunsAsync, t))
+                new TestCaseDescriptor(_Suite, "Runs", "Whole runs take little longer at every level and stay within the size limits", RunsAsync)
             });
         }
 
@@ -161,7 +161,25 @@ namespace Test.Shared.Telemetry
 
         // Whole evaluations against a server that takes 20 ms. One trial at a time, so that the time from one finished trial to
         // the next is everything a trial costs.
+        // The levels run one after the other, so another program can slow down some of them and not the rest. That only ever adds
+        // time, so the best of several rounds counts for each level. Recording that really is slow is so in every round.
         private static async Task RunsAsync(CancellationToken token)
+        {
+            Dictionary<string, double> best = new Dictionary<string, double>();
+            for (int i = 0; ; i++)
+            {
+                foreach (KeyValuePair<string, double> found in await RunsOnceAsync(i, token).ConfigureAwait(false))
+                {
+                    best[found.Key] = best.TryGetValue(found.Key, out double before) ? Math.Min(before, found.Value) : found.Value;
+                }
+                string? slow = best.Where(b => b.Value > best["Off"] * 1.25 + 5).Select(b => "a request took " + b.Value + " ms at " + b.Key + " and " + best["Off"] + " ms without").FirstOrDefault();
+                if (slow == null) return;
+                NotSlow(i < 5, slow + ", each the best of " + (i + 1) + " rounds");
+            }
+        }
+
+        // The median time of a request at each level.
+        private static async Task<Dictionary<string, double>> RunsOnceAsync(int first, CancellationToken token)
         {
             int rounds = _Report == null ? 1 : 6;
             string[] modes = { "Off", "Summary", "Standard", "Full" };
@@ -174,7 +192,7 @@ namespace Test.Shared.Telemetry
                 {
                     for (int m = 0; m < modes.Length; m++)
                     {
-                        string mode = modes[(m + i) % modes.Length];
+                        string mode = modes[(m + i + first) % modes.Length];
                         await TelemetryAssert.InFolderAsync(async folder =>
                         {
                             string path = Path.Combine(folder, "a" + JsonLinesTelemetrySink.Extension);
@@ -210,9 +228,9 @@ namespace Test.Shared.Telemetry
             {
                 double t = Median(times[mode]);
                 Note("whole runs, 20 ms model, " + mode + ": " + times[mode].Count + " trials, median " + Text(t) + " ms per request (" + Text((t - off) / off * 100) + "% above off, " + Text((t - summary) / summary * 100) + "% above summary), " + Text(sizes[mode] / 1024) + " KB per trial");
-                NotSlow(t <= off * 1.25 + 5, "a request took " + t + " ms at " + mode + " and " + off + " ms without");
                 CoreAssert.True(sizes[mode] < (mode == "Full" ? 50000 : 15000), mode + " takes " + sizes[mode] + " bytes per trial");
             }
+            return modes.ToDictionary(m => m, m => Median(times[m]));
         }
 
         private static async Task<List<CaseInstance>> CasesAsync(bool thorough, CancellationToken token)
