@@ -116,6 +116,17 @@ namespace Waffle.Server.Core.Results
             return _Checks.TryGetValue(Key(Require.NotBlank(trialId, nameof(trialId)), checkKey ?? ""), out Queue<Check>? queue) && queue.Count > 0 ? queue.Dequeue() : null;
         }
 
+        /// <summary>
+        /// The stored checks of a trial that were not taken yet, in their order.
+        /// </summary>
+        /// <param name="trialId">Trial.</param>
+        /// <returns>Checks, possibly none.</returns>
+        internal IReadOnlyList<Check> ChecksOf(string trialId)
+        {
+            string start = Key(Require.NotBlank(trialId, nameof(trialId)), "");
+            return _Checks.Where(c => c.Key.StartsWith(start, StringComparison.Ordinal)).SelectMany(c => c.Value).OrderBy(c => c.Position).ToList();
+        }
+
         private static string Key(string trialId, string checkKey)
         {
             return trialId + "|" + checkKey;

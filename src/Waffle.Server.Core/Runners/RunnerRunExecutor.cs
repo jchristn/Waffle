@@ -326,7 +326,16 @@ namespace Waffle.Server.Core.Runners
                 Pack? pack = await _Database.Packs.ReadAsync(TenantScope.For(run.TenantId), id).ConfigureAwait(false);
                 if (pack != null) ids["sha256:" + await _Catalog.RunnerHashAsync(pack).ConfigureAwait(false)] = pack.Id;
             }
-            await execution.WriteAsync(new WriteBatch().DeleteChildren<TaskResult>(run.Id).Add(PackRows.From(run, packs, ids)), new List<string> { "tasks" }).ConfigureAwait(false);
+            HashSet<string> trials = new HashSet<string>(StringComparer.Ordinal);
+            TrialFilter filter = new TrialFilter { ParentId = run.Id, MaxResults = EnumerationQuery.MaxPageSize };
+            do
+            {
+                EnumerationResult<Trial> page = await _Database.Trials.EnumerateAsync(TenantScope.For(run.TenantId), filter, true).ConfigureAwait(false);
+                trials.UnionWith(page.Objects.Where(PackRows.IsTask).Select(t => t.Id));
+                filter.ContinuationToken = page.ContinuationToken;
+            }
+            while (filter.ContinuationToken != null);
+            await execution.WriteAsync(new WriteBatch().DeleteChildren<TaskResult>(run.Id).Add(PackRows.From(run, packs, ids, trials)), new List<string> { "tasks" }).ConfigureAwait(false);
         }
     }
 }
