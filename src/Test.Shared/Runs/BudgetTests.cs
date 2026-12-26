@@ -37,7 +37,7 @@ namespace Test.Shared.Runs
             return new TestSuiteDescriptor(_Suite, "Budgets checked before sending", new List<TestCaseDescriptor>
             {
                 Case("NeverPassed", "A run whose requests keep to their maximum never passes its limit", NeverPassedAsync),
-                Case("InFlight", "Requests in flight count, and finish when the next one is refused", InFlightAsync),
+                Case("InFlight", "Requests in flight count, and the next one waits until they give room back", InFlightAsync),
                 Case("RequestsInFlight", "Reaching the request limit does not cancel requests in flight", RequestsInFlightAsync),
                 Case("ExactFit", "A limit that fits every request exactly lets the run complete", ExactFitAsync),
                 Case("Underestimated", "A request that uses more than reserved is counted in full and stops the run", UnderestimatedAsync),
@@ -60,7 +60,8 @@ namespace Test.Shared.Runs
 
         private static TestCaseDescriptor Case(string id, string name, Func<CancellationToken, Task> body)
         {
-            return new TestCaseDescriptor(_Suite, id, name, body);
+            // A request that waits for ever must be a failure, not a test program that never ends.
+            return new TestCaseDescriptor(_Suite, id, name, t => body(t).WaitAsync(TimeSpan.FromSeconds(60), t));
         }
 
         private static RecordingSubject Uses(long input, long output, int delayMs = 0)
@@ -122,9 +123,8 @@ namespace Test.Shared.Runs
             CoreAssert.True(!run.IsCompleted, "the run waits for what is in flight");
             open.SetResult(true);
             EvaluationReport report = await run.ConfigureAwait(false);
-            CoreAssert.Equal("2,24", s.Received.Count + "," + Total(report), "both finished and count");
-            CoreAssert.Equal(2, report.Cases.SelectMany(c => c.Trials).Count(t => t.Status == TrialStatusEnum.Graded), "both are graded");
-            CoreAssert.True(!report.Complete && report.IncompleteReason!.Contains("in flight", StringComparison.Ordinal), report.IncompleteReason ?? "complete");
+            CoreAssert.True(report.Complete, report.IncompleteReason ?? "");
+            CoreAssert.Equal("30,360", s.Received.Count + "," + Total(report), "all of them fit after each other");
         }
 
         private static async Task RequestsInFlightAsync(CancellationToken token)
@@ -230,8 +230,11 @@ namespace Test.Shared.Runs
             CoreAssert.True(!b.Exceeded && b.InFlight == 0, "nothing tripped");
 
             b = new RunBudget(null, 0.01m, new PricingSettings { InputPerMillionTokens = 1000 });
-            CoreAssert.True(await b.ReserveAsync(10, 5, false, token).ConfigureAwait(false) != null && await b.ReserveAsync(1, 5, false, token).ConfigureAwait(false) == null, "cost in flight counts");
-            CoreAssert.True(b.Describe().Contains("besides $0.01 in flight", StringComparison.Ordinal), b.Describe());
+            BudgetReservation? all = await b.ReserveAsync(10, 5, false, token).ConfigureAwait(false);
+            Task<BudgetReservation?> next = b.ReserveAsync(1, 5, false, token);
+            CoreAssert.True(all != null && !next.IsCompleted && !b.Exceeded, "cost in flight counts, and the next request waits for it");
+            all!.Settle(10, 0);
+            CoreAssert.True(await next.ConfigureAwait(false) == null && b.Exceeded, "nothing came back");
 
             // A tiny spend is not shown as nothing.
             b = new RunBudget(null, 0.01m, new PricingSettings { InputPerMillionTokens = 0.01m });
@@ -303,21 +306,26 @@ namespace Test.Shared.Runs
             ask.InputTokens = 1;
             ask.OutputTokens = 1;
             CoreAssert.True(a != null && b.ReservedTokens == 60 && b.ReservedCostUsd == 0.6m && b.CostUsd == 0, "reserved");
-            CoreAssert.True(await b.ReserveAsync(ask, token).ConfigureAwait(false) == null, "the cost would be 1.2");
+            Task<ITokenReservation?> dear = b.ReserveAsync(ask, token);
+            CoreAssert.True(!dear.IsCompleted, "the cost would be 1.2, so it waits");
             ask.CostUsd = null;
-            ITokenReservation? free = await b.ReserveAsync(ask, token).ConfigureAwait(false);
-            CoreAssert.True(free != null && b.ReservedTokens == 62, "without a cost only tokens count");
-            free!.Dispose();
-            free.Settle(9, 9, 9);
+            Task<ITokenReservation?> behind = b.ReserveAsync(ask, token);
+            CoreAssert.True(!behind.IsCompleted && b.ReservedTokens == 60, "nobody overtakes");
             a!.Settle(30, 5, 0.25m);
             a.Settle(30, 5, 0.25m);
             a.Dispose();
+            ITokenReservation? second = await dear.ConfigureAwait(false);
+            ITokenReservation? free = await behind.ConfigureAwait(false);
+            CoreAssert.True(second != null && free != null && b.ReservedTokens == 4 && b.ReservedCostUsd == 0.6m, "both have room now, and without a cost only tokens count");
+            second!.Dispose();
+            free!.Dispose();
+            free.Settle(9, 9, 9);
             CoreAssert.True(b.ReservedTokens == 0 && b.ReservedCostUsd == 0 && b.InputTokens == 30 && b.OutputTokens == 5 && b.CostUsd == 0.25m, "settled once, although the request object changed");
             ask.InputTokens = 65;
             ask.OutputTokens = 1;
             CoreAssert.True(await b.ReserveAsync(ask, token).ConfigureAwait(false) == null, "35 + 66");
             b.MaxTokens = 101;
-            CoreAssert.True(await b.ReserveAsync(ask, token).ConfigureAwait(false) != null, "a refusal is not final: the limit was raised");
+            using (ITokenReservation? raised = await b.ReserveAsync(ask, token).ConfigureAwait(false)) CoreAssert.True(raised != null, "a refusal is not final: the limit was raised");
             b.MaxTokens = 0;
             b.MaxCostUsd = null;
             CoreAssert.True(b.MaxTokens == 0 && b.MaxCostUsd == null && await b.ReserveAsync(new TokenBudgetRequest { OutputTokens = 1 }, token).ConfigureAwait(false) == null, "lowered below the use");

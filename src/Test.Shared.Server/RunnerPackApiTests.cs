@@ -64,7 +64,12 @@ namespace Test.Shared.Server
         private static async Task<string> UploadAsync(ServerHost host, string folder, string hash, CancellationToken ct)
         {
             List<object> files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => (object)new { path = Path.GetRelativePath(folder, f).Replace('\\', '/'), content = Convert.ToBase64String(File.ReadAllBytes(f)), encoding = "base64" }).ToList();
-            return await SampleWorld.IdAsync(host.Admin, "packs", new { name = "pack " + hash.Substring(0, 6) + " " + Guid.NewGuid().ToString("N"), files }, ct).ConfigureAwait(false);
+            // Finder leaves such files in a folder. They are no part of a pack, on a disk or uploaded.
+            files.Add(new { path = ".DS_Store", content = Convert.ToBase64String(new byte[] { 1 }), encoding = "base64" });
+            string id = await SampleWorld.IdAsync(host.Admin, "packs", new { name = "pack " + hash.Substring(0, 6) + " " + Guid.NewGuid().ToString("N"), files }, ct).ConfigureAwait(false);
+            Pack pack = (await host.Admin.GetAsync("/api/v1/packs/" + id, ct).ConfigureAwait(false)).Expect(200).As<Pack>();
+            CoreAssert.Equal(hash, pack.Hash, "the hash that a runner approves");
+            return id;
         }
 
         private static async Task<Run> StartAsync(ServerHost host, string subject, string runner, string pack, bool content, CancellationToken ct)
@@ -208,7 +213,13 @@ namespace Test.Shared.Server
                 // A harness that the owner did not allow.
                 string unknown = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "other harness", access = "harness", harness = "codex", model = "m" }, ct).ConfigureAwait(false);
                 ApiReply reply = await host.Admin.PostAsync("/api/v1/runs", new { subjectId = unknown, selection = new string[] { "output" }, runnerId = machine.Id, packIds = new string[] { pack } }, ct).ConfigureAwait(false);
-                CoreAssert.Equal("harnessNotAllowed", (string?)reply.Fails(409, "noExecutor").Parameters["reason"], "reason");
+                ErrorResponse refusal = reply.Fails(409, "noExecutor");
+                CoreAssert.Equal("harnessNotAllowed|waffle runner allow harness codex|" + (string?)refusal.Parameters["runner"], (string?)refusal.Parameters["reason"] + "|" + (string?)refusal.Parameters["remedy"] + "|" + (string?)refusal.Parameters["runner"], "reason and remedy");
+                CoreAssert.True(refusal.Message.EndsWith("waffle runner allow harness codex", StringComparison.Ordinal), refusal.Message);
+                string evil = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "evil", access = "command", command = "x; rm -rf ~" }, ct).ConfigureAwait(false);
+                reply = await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = evil, selection = new string[] { "output" }, runnerId = machine.Id }, ct).ConfigureAwait(false);
+                RunExecutorOption option = reply.Expect(200).As<RunPlanResponse>().Executors.Single(o => o.Executor == "runner");
+                CoreAssert.Equal("commandNotAllowed|waffle runner allow command <name> --command <file>", option.Reason + "|" + option.Remedy, "a name cannot add a command");
             }
             finally
             {

@@ -266,6 +266,12 @@ namespace Test.Shared.Runs
             RecordingSubject s = new RecordingSubject();
             EvaluationReport report = await RunFixture.RunAsync(RunFixture.Request(s, "\"behavior\":{\"enabled\":false}"), token).ConfigureAwait(false);
             CoreAssert.True(s.Received.Count == 0 && report.Cases.Count == 0 && report.Overall.Score == null && report.Warnings.Any(w => w.Contains("turned off", StringComparison.Ordinal)), String.Join(" / ", report.Warnings));
+
+            // A run that only measures has no cases on purpose. Without its own switch, the empty selection is still worth a warning.
+            EvaluationPlan plan = await SuiteValidationTests.Evaluator().PlanAsync(RunFixture.Request(new RecordingSubject(), "\"behavior\":{\"enabled\":false},\"performance\":{}"), token).ConfigureAwait(false);
+            CoreAssert.True(plan.Cases.Count == 0 && (plan.Messages == null || !plan.Messages.Any(m => m.Code == ReportMessageCodes.NothingEnabled)), "only a measurement");
+            foreach (string steps in new[] { "\"behavior\":{\"enabled\":false},\"performance\":{\"enabled\":false}", "\"behavior\":{\"dimensions\":{\"code\":{\"enabled\":false},\"writing\":{\"enabled\":false}}},\"performance\":{}" })
+                CoreAssert.True((await SuiteValidationTests.Evaluator().PlanAsync(RunFixture.Request(new RecordingSubject(), steps), token).ConfigureAwait(false)).Messages!.Any(m => m.Code == ReportMessageCodes.NothingEnabled), steps);
         }
 
         private static async Task SamplingPerScopeAsync(CancellationToken token)

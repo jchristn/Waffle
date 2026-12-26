@@ -266,8 +266,9 @@ The server marks a run `waitingForRunner` when its runner has been away for 60 m
 another runner by itself, because that could repeat paid work. If a user moves the run, the server raises the epoch and
 answers the old runner with `discard`.
 
-`credentialRevoked` cancels the runner's runs, because their results could no longer be delivered. Other refusals leave
-them running.
+`credentialRevoked`, as a message, as the code of a refused handshake or as close status 4001, cancels the runner's runs, because
+their results could no longer be delivered. The runner then ends and does not connect again. Other refusals leave the runs
+running, and the runner tries again. That includes HTTP status 401 at connecting, which a proxy can send as well.
 
 No decision depends on the two clocks agreeing. The runner reports a difference of more than 5 minutes in its log.
 
@@ -329,7 +330,7 @@ answers. Treat an unknown code like `internalError`.
 | `handshakeTimeout` | No handshake or answer came within 15 seconds. |
 | `versionMismatch` | The major protocol versions differ. |
 | `credentialInvalid` | The credential is missing, unknown, expired or belongs to another runner. |
-| `credentialRevoked` | The credential was revoked. The runner cancels its runs. |
+| `credentialRevoked` | The credential was revoked. The runner cancels its runs and ends. |
 | `tokenInvalid` | The enrollment token is unknown, used or expired. |
 | `tooManyAttempts` | Too many attempts to enroll came from one address. Wait and try again. |
 | `atCapacity` | The runner has no free run. |
@@ -348,6 +349,7 @@ answers. Treat an unknown code like `internalError`.
 | `policyUnreadable` | The local policy file cannot be read, so nothing is allowed. |
 | `invalidConfiguration` | The subject or the run settings are invalid. |
 | `subjectFailed` | The model or endpoint returned an error. |
+| `emptyReply` | The model answered a connection test with an empty reply. |
 | `timeout` | The work took longer than its limit. |
 | `timeLimit` | The run reached the longest run time that the owner allows. |
 | `tooManyRestarts` | The runner restarted too often while the run was active. |
@@ -707,7 +709,9 @@ The first message on every link.
       "checksPassed": 287,
       "estimatedCostUsd": 0.42,
       "inputTokens": 48211,
-      "outputTokens": 9120
+      "outputTokens": 9120,
+      "measurements": 0,
+      "totalMeasurements": 0
     }
   ],
   "reconnects": 1,
@@ -994,7 +998,9 @@ Shows that the runner is alive.
       "checksPassed": 287,
       "estimatedCostUsd": 0.42,
       "inputTokens": 48211,
-      "outputTokens": 9120
+      "outputTokens": 9120,
+      "measurements": 0,
+      "totalMeasurements": 0
     }
   ],
   "roundTripMs": 18.4,
@@ -1050,6 +1056,8 @@ A run that the runner holds, finished or not, whose messages are not all acknowl
 | `estimatedCostUsd` | number or null | no | 0 or more; a negative value becomes 0 | Cost in US dollars, or null when no prices are known. |
 | `inputTokens` | integer | no | 0 or more; a negative value becomes 0 | Input tokens used. Work from before a pause or a restart of the runner is included. |
 | `outputTokens` | integer | no | 0 or more; a negative value becomes 0 | Output tokens used. Work from before a pause or a restart of the runner is included. |
+| `measurements` | integer | no | 0 or more; a negative value becomes 0 | Performance measurements finished, warm-up included. |
+| `totalMeasurements` | integer | no | 0 or more; a negative value becomes 0 | Performance measurements planned, or 0 while the performance step has not started. |
 
 ### RunnerRunInstruction
 

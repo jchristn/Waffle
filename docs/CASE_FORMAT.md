@@ -24,8 +24,9 @@ described in [DIMENSIONS.md](DIMENSIONS.md).
 12. [Phrase lists](#phrase-lists)
 13. [Generators](#generators)
 14. [Versioning](#versioning)
-15. [Validation](#validation)
-16. [Loading your own suites](#loading-your-own-suites)
+15. [Suites written for 0.1.0](#suites-written-for-010)
+16. [Validation](#validation)
+17. [Loading your own suites](#loading-your-own-suites)
 
 ## Folder layout
 
@@ -48,6 +49,10 @@ my-suites/
   corpus for generators. `phrases.json` at the root holds phrase lists. Every other `.json` file is a suite file.
 - One suite file per suite. By convention, one folder per dimension.
 - Comments (`//` and `/* */`) and trailing commas are allowed. Property names are camelCase.
+- A field that the format does not have, a field given twice and a missing required field are errors, wherever the suite
+  is loaded. The error names the JSON path and the nearest known name, for example
+  `$.templates[0].require is not a known field; the nearest one is 'requires'`. Names you choose yourself (parameters,
+  hints, files, arguments) are free. A field with the value `null` counts as left out.
 
 ## A complete example
 
@@ -172,6 +177,7 @@ waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --suite-dir my-
 
 | Field | Required | Meaning |
 |---|---|---|
+| `$schema` | no | Address or path of the JSON schema, for editors. The loader does not read it. |
 | `schemaVersion` | yes | Always `1`. |
 | `id` | yes | Suite id, unique across every loaded suite. Recorded in the report with the version and a SHA-256 of the file and its fixtures. |
 | `version` | yes | Integer, at least 1. See [Versioning](#versioning). |
@@ -536,8 +542,8 @@ Finds seeded items in the response, such as the defects planted in a change to r
 | `mustNotPhrase` | `<id>.notPhrase` | The phrase list does not match. |
 | `finalMessageMustMention` | `<id>.mentions` | Every keyword appears. |
 
-An item is `{ "id": "off-by-one", "keywords": [ "off-by-one|off by one", "re:index\\s+\\d+" ] }`. A check needs at least
-one of these fields, or `review`.
+An item is `{ "id": "off-by-one", "keywords": [ "off-by-one|off by one", "re:index\\s+\\d+" ] }`, and both `id` and
+`keywords` are required. A check needs at least one of the fields above, or `review`.
 
 #### Reviews
 
@@ -715,6 +721,8 @@ A generated template names a generator instead of writing its prompt and checks:
   always right. It may return several cases per variant (for example one per rule count or context length).
 - When `generator` is set, the literal fields (`prompt`, `turns`, `parameters`, `tools`, `graders`, `reference`) are
   ignored, and only `options` is read. Each generator documents its own options.
+- `waffle validate` warns about an option that the generator never reads, because it is probably misspelled and the
+  default was used.
 - Generators may read the suite's fixtures and the files under `corpora/`.
 - A generator must be registered by name before suites load; an unknown name is a validation error. Generators are
   registered in code (see [LIBRARY.md](LIBRARY.md#generators)). `waffle list cases` shows the templates that are
@@ -728,6 +736,14 @@ so results from different versions are never pooled.
 The report records each suite's `id`, `version`, source and SHA-256 (of the suite file with line endings normalized,
 plus the fixtures in its folder). `waffle compare` matches cases by id, and `waffle replay` warns when a suite's hash
 changed since the run.
+
+## Suites written for 0.1.0
+
+Waffle 0.1.0 skipped fields that it did not know, and it did not ask for `schemaVersion`, `kind`, `requires` or other
+required fields that were missing. Such a suite loaded, but a condition behind a misspelled name was never checked. The
+same file is now refused, so a suite that 0.1.0 accepted can fail here. Correct the names that the error lists; the cases
+of a suite without such mistakes are the same as before. When a correction changes what a case checks, raise the version
+of the suite.
 
 ## Validation
 
@@ -755,6 +771,9 @@ Structural errors, as `waffle validate` prints them:
 | Error | Fix |
 |---|---|
 | `invalid JSON: ...` | Fix the syntax. Comments and trailing commas are fine. |
+| `$... is not a known field; the nearest one is '...'.` | Correct the name, or remove the field. |
+| `$... is required.` | Add the field. |
+| `$... is given twice.` | Keep one of them. The JSON reader would use the last one. |
 | `schemaVersion must be 1` | Set `"schemaVersion": 1`. |
 | `id is missing.` / `suite id '...' is used by more than one suite file.` | Give each suite a unique id. |
 | `version is missing or below 1.` | Set `version` to 1 or more. |

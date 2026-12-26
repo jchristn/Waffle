@@ -2,6 +2,7 @@ namespace Waffle.Performance
 {
     using System;
     using Waffle.Execution;
+    using Waffle.Reporting;
 
     /// <summary>
     /// Progress of a running workload. The runner's lock guards it.
@@ -11,7 +12,7 @@ namespace Waffle.Performance
         private int _Finished = 0;
         private int _Interrupted = 0;
         private int _FailuresInARow = 0;
-        private volatile string? _StopReason = null;
+        private volatile ReportMessage? _Stopped = null;
 
         internal PlannedWorkload Plan { get; }
 
@@ -38,10 +39,13 @@ namespace Waffle.Performance
             set { _FailuresInARow = Guard.AtLeastZero(value); }
         }
 
-        internal string? StopReason
+        /// <summary>
+        /// Why the workload stopped, or null.
+        /// </summary>
+        internal ReportMessage? Stopped
         {
-            get { return _StopReason; }
-            set { _StopReason = value; }
+            get { return _Stopped; }
+            set { _Stopped = value; }
         }
 
         // The lease that all requests of the workload share, or null when each takes its own.

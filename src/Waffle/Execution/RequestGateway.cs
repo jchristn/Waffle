@@ -28,6 +28,8 @@ namespace Waffle.Execution
         private readonly SeededRandom _Jitter = new SeededRandom((ulong)DateTime.UtcNow.Ticks);
         private string? _ServedModel = null;
         private int _TokensEstimated = 0;
+        private long _Answers = 0;
+        private long _EmptyAnswers = 0;
 
         /// <summary>
         /// Called on every retry with a message (no secrets).
@@ -78,6 +80,17 @@ namespace Waffle.Execution
         public bool TokensEstimated
         {
             get { return Volatile.Read(ref _TokensEstimated) == 1; }
+        }
+
+        // Answers of the subject, and how many of them had neither text nor a tool call.
+        internal long Answers
+        {
+            get { return Interlocked.Read(ref _Answers); }
+        }
+
+        internal long EmptyAnswers
+        {
+            get { return Interlocked.Read(ref _EmptyAnswers); }
         }
 
         /// <summary>
@@ -134,6 +147,7 @@ namespace Waffle.Execution
             return RequestAsync(reserve, t => _Subject.SendAsync(request, t), (response, m) =>
             {
                 m.Exchange = response.Exchange;
+                m.EmptyAnswer = response.IsEmpty;
                 m.FinishReason = response.FinishReason;
                 m.ServedModel = response.ServedModel;
                 if (response.Usage != null)
@@ -182,6 +196,7 @@ namespace Waffle.Execution
             return RequestAsync(reserve, t => EpisodeRecorder.RunAsync(subject, request, t), (result, m) =>
             {
                 m.ServedModel = result.ServedModel;
+                m.EmptyAnswer = String.IsNullOrWhiteSpace(result.FinalMessage) && (result.ToolCalls ?? 0) < 1;
                 if (result.Usage != null)
                 {
                     m.InputTokens = result.Usage.InputTokens;
@@ -254,7 +269,7 @@ namespace Waffle.Execution
                 bool retry = false;
                 TimeSpan delay = TimeSpan.Zero;
                 using (IDisposable? place = await AdmitAsync(m, request, counters, policy, token).ConfigureAwait(false))
-                using (BudgetReservation? room = await reserve(token).ConfigureAwait(false))
+                using (BudgetReservation? room = await RoomAsync(reserve, m, counters, token).ConfigureAwait(false))
                 {
                     if (room == null)
                     {
@@ -269,7 +284,7 @@ namespace Waffle.Execution
                         long start = Stopwatch.GetTimestamp();
                         try
                         {
-                            result = await AttemptLimit.RunAsync(send, _Subject.Capabilities, policy?.AttemptTimeoutSeconds, token).ConfigureAwait(false);
+                            using (new BudgetFlow(room)) result = await AttemptLimit.RunAsync(send, _Subject.Capabilities, policy?.AttemptTimeoutSeconds, token).ConfigureAwait(false);
                             read(result, m);
                             room.Settle(m.InputTokens, m.OutputTokens);
                         }
@@ -306,6 +321,7 @@ namespace Waffle.Execution
                 {
                     counters.InputTokens = Guard.Add(counters.InputTokens, m.InputTokens);
                     counters.OutputTokens = Guard.Add(counters.OutputTokens, m.OutputTokens);
+                    NoteAnswers(1, m.EmptyAnswer ? 1 : 0);
                     if (m.TokensEstimated)
                     {
                         counters.Estimated = true;
@@ -358,9 +374,32 @@ namespace Waffle.Execution
             }
         }
 
+        // Waiting for room in a budget is not the time of the subject, and it ends when nothing new may be sent. The request
+        // keeps its place meanwhile: the requests it waits for have theirs, so they never wait for it.
+        private async Task<BudgetReservation?> RoomAsync(Func<CancellationToken, Task<BudgetReservation?>> reserve, AttemptMeasurement m, TrialCounters counters, CancellationToken token)
+        {
+            long asked = Stopwatch.GetTimestamp();
+            counters.Clock?.Pause();
+            try
+            {
+                using (CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(token, Stopping)) return await reserve(wait.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                counters.Clock?.Resume();
+                m.LimiterWaitMs += Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
+            }
+        }
+
         internal void NoteServedModel(string model)
         {
             lock (_Lock) _ServedModel ??= model;
+        }
+
+        internal void NoteAnswers(long answers, long empty)
+        {
+            Interlocked.Add(ref _Answers, Guard.AtLeastZero(answers));
+            Interlocked.Add(ref _EmptyAnswers, Guard.AtLeastZero(empty));
         }
 
         internal void NoteEstimated()

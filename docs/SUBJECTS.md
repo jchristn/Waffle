@@ -286,7 +286,8 @@ Saved profiles (`waffle profile save`) store environment variable names only. A 
 - Error messages from API subjects have the key and header values replaced by `***` before they are reported.
 - Prompts and file contents reach harnesses and commands through stdin or files, never through a shell-interpreted
   argument. The `arg` input mode passes the prompt as one literal argument, without a shell.
-- `--redact-endpoint` also replaces the endpoint host with `***`, for reports meant to be shared.
+- `--redact-endpoint` also replaces the endpoint host with `***` and leaves out the name of the computer, for reports meant to be
+  shared.
 
 ## Capabilities and NotApplicable
 

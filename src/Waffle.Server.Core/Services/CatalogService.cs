@@ -417,7 +417,8 @@ namespace Waffle.Server.Core.Services
         }
 
         /// <summary>
-        /// The content hash by which runners know a pack.
+        /// The content hash by which runners know a pack, from the stored files. It equals Pack.Hash, but a record that an
+        /// earlier version wrote can hold another one, and a wrong hash must never look approved.
         /// </summary>
         /// <param name="pack">Pack.</param>
         /// <param name="token">Cancellation token.</param>
@@ -633,6 +634,7 @@ namespace Waffle.Server.Core.Services
 
         private static void Describe(Pack pack, FileSet files, SuiteInspection found)
         {
+            // The hash that waffle pack and a runner show for the same files, because people approve a pack by it.
             pack.Hash = found.Hash ?? files.Hash;
             pack.FileCount = files.Files.Count;
             pack.SizeBytes = files.SizeBytes;

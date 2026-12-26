@@ -138,6 +138,11 @@ namespace Waffle.Execution
         }
 
         /// <summary>
+        /// True when the subject answered with neither text nor a tool call. Any value is valid.
+        /// </summary>
+        public bool EmptyAnswer { get; set; } = false;
+
+        /// <summary>
         /// True when the token counts were estimated.
         /// </summary>
         public bool TokensEstimated { get; set; } = false;

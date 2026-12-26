@@ -138,7 +138,7 @@ namespace Waffle.Runner.Policy
             }
             catch (WaffleConfigurationException ex)
             {
-                return RunnerDecision.Refuse(RunnerErrorCodes.PackChanged, ex.Message, "waffle runner allow pack <folder>");
+                return RunnerDecision.Refuse(RunnerErrorCodes.PackChanged, ex.Message, RunnerRemedy.Pack());
             }
             return RunnerDecision.Allow;
         }
@@ -182,7 +182,7 @@ namespace Waffle.Runner.Policy
 
         private static RunnerDecision NotApproved(RunnerPackRef pack)
         {
-            return RunnerDecision.Refuse(RunnerErrorCodes.PackNotAllowed, "Pack '" + pack.Name + "' with this content is not approved on this runner.", "waffle runner allow pack <folder>");
+            return RunnerDecision.Refuse(RunnerErrorCodes.PackNotAllowed, "Pack '" + pack.Name + "' with this content is not approved on this runner.", RunnerRemedy.Pack());
         }
 
         private static int Wanted(RunnerRunOffer offer)
@@ -206,17 +206,11 @@ namespace Waffle.Runner.Policy
             return new RunnerResolvedSubject(RunnerDecision.Refuse(code, reason, remedy), null);
         }
 
-        private static string Argument(string value, string placeholder)
-        {
-            // The text came from the server and may be pasted into a shell, so only harmless characters are repeated.
-            return value.All(c => Char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_' || c == '.' || c == ':') && !value.StartsWith('-') ? value : placeholder;
-        }
-
         private RunnerResolvedSubject Harness(RunnerSubject subject)
         {
             string name = subject.Harness ?? "";
             RunnerHarnessRule? rule = _Policy.FindHarness(name);
-            if (rule == null) return Refused(RunnerErrorCodes.HarnessNotAllowed, "Harness '" + name + "' is not allowed on this runner.", "waffle runner allow harness " + Argument(name, "<name>"));
+            if (rule == null) return Refused(RunnerErrorCodes.HarnessNotAllowed, "Harness '" + name + "' is not allowed on this runner.", RunnerRemedy.Harness(name));
             string model = subject.Model ?? "";
             if (model.StartsWith('-')) return Refused(RunnerErrorCodes.InvalidConfiguration, "A model name must not start with a dash.", null);
             foreach (string pair in rule.Environment)
@@ -244,7 +238,7 @@ namespace Waffle.Runner.Policy
         {
             string name = subject.Command ?? "";
             RunnerCommandRule? rule = _Policy.FindCommand(name);
-            if (rule == null) return Refused(RunnerErrorCodes.CommandNotAllowed, "No command '" + name + "' is defined on this runner.", "waffle runner allow command " + Argument(name, "<name>") + " --command <file>");
+            if (rule == null) return Refused(RunnerErrorCodes.CommandNotAllowed, "No command '" + name + "' is defined on this runner.", RunnerRemedy.Command(name));
             return new RunnerResolvedSubject(RunnerDecision.Allow, new SubjectSpec
             {
                 Access = "command",
@@ -288,7 +282,7 @@ namespace Waffle.Runner.Policy
             if (credentials || endpoint.UserInfo.Length > 0) return Refused(RunnerErrorCodes.InvalidConfiguration, "The endpoint must not contain a user name or password.", null);
             string host = endpoint.Host + (endpoint.IsDefaultPort ? "" : ":" + endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if (!RunnerHostPattern.Matches(endpoint, _Policy.Endpoints))
-                return Refused(RunnerErrorCodes.EndpointNotAllowed, "The endpoint host " + host + " is not allowed on this runner.", "waffle runner allow endpoint " + host);
+                return Refused(RunnerErrorCodes.EndpointNotAllowed, "The endpoint host " + host + " is not allowed on this runner.", RunnerRemedy.Endpoint(host));
             IPAddress? address;
             if (IPAddress.TryParse(endpoint.Host.Trim('[', ']'), out address) && RunnerHttpTransport.IsBlocked(address))
                 return Refused(RunnerErrorCodes.EndpointNotAllowed, "Link-local and metadata addresses are never allowed.", null);
@@ -330,10 +324,10 @@ namespace Waffle.Runner.Policy
         {
             RunnerKeyRule? rule = _Policy.FindKey(variable);
             if (rule == null || !RunnerHostPattern.Matches(endpoint, rule.Hosts))
-                return RunnerDecision.Refuse(RunnerErrorCodes.KeyNotAllowed, "The key " + variable + " may not be sent to " + host + ".", "waffle runner allow key " + variable + " --host " + host);
+                return RunnerDecision.Refuse(RunnerErrorCodes.KeyNotAllowed, "The key " + variable + " may not be sent to " + host + ".", RunnerRemedy.Key(variable, host));
             string withPort = endpoint.Host + ":" + endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (endpoint.Scheme != Uri.UriSchemeHttps && !endpoint.IsLoopback && (endpoint.Port == 443 || !rule.Hosts.Contains(withPort, StringComparer.OrdinalIgnoreCase)))
-                return RunnerDecision.Refuse(RunnerErrorCodes.KeyNotAllowed, "The key " + variable + " would cross the network unencrypted to " + withPort + ". Use https, or allow this host with its port.", "waffle runner allow key " + variable + " --host " + withPort);
+                return RunnerDecision.Refuse(RunnerErrorCodes.KeyNotAllowed, "The key " + variable + " would cross the network unencrypted to " + withPort + ". Use https, or allow this host with its port.", RunnerRemedy.Key(variable, withPort));
             return HasValue(variable, "The key " + variable + " has no value on this runner. Set it in the environment or in keys.env.");
         }
 

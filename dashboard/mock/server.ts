@@ -168,11 +168,12 @@ function plan(c: Call): Record<string, unknown> {
   const input = applicable * trials * 620, output = applicable * trials * 210;
   const cost = subject.inputPricePerMillionTokens === null ? null : (input * Number(subject.inputPricePerMillionTokens) + output * Number(subject.outputPricePerMillionTokens)) / 1e6;
   const runner = store.all('Runner').find((r) => r.state === 'online');
+  const measures = planPerformance(steps, c.body, subject) as { workloads: { skipReason: string | null; concurrency: number }[] } | null;
   return {
-    selection: chosen.length === 0 ? ['full'] : chosen, settings: resolved(runLevel, 'request'), performance: planPerformance(steps, c.body, subject), dimensions: (cased ? names : []).map((dimension) => ({ dimension, cases: minCases, applicableCases: dimension === 'tools' && subject.enableTools === false ? 0 : minCases, trials: minCases * trials })),
+    selection: chosen.length === 0 ? ['full'] : chosen, settings: resolved(runLevel, 'request'), performance: measures, dimensions: (cased ? names : []).map((dimension) => ({ dimension, cases: minCases, applicableCases: dimension === 'tools' && subject.enableTools === false ? 0 : minCases, trials: minCases * trials })),
     cases, applicableCases: applicable, trials: applicable * trials, estimatedRequests: Math.round(applicable * trials * 1.3), estimatedInputTokens: input, estimatedOutputTokens: output, estimatedCostUsd: cost,
-    warnings: c.body.judgeId || !cased ? [] : [NO_JUDGE], messages: c.body.judgeId || !cased ? [] : [{ text: NO_JUDGE, code: 'noJudge', parameters: {} }],
-    executors: [{ executor: 'server', runnerId: null, name: 'server', eligible: subject.runnerOnly !== true, reason: subject.runnerOnly ? 'The subject is only reachable from a runner.' : null }, ...(runner ? [{ executor: 'runner', runnerId: runner.id, name: runner.name, eligible: true, reason: null }] : [])],
+    warnings: c.body.judgeId || !cased ? [] : [NO_JUDGE], messages: [...(c.body.judgeId || !cased ? [] : [{ text: NO_JUDGE, code: 'noJudge', parameters: {} }]), ...(measures?.workloads ?? []).flatMap((w) => (w.skipReason === null ? [] : [{ text: w.skipReason, code: 'workloadAboveConcurrency', parameters: { needed: String(w.concurrency), limit: '16' } }]))],
+    executors: [{ executor: 'server', runnerId: null, name: 'server', eligible: subject.runnerOnly !== true, reason: subject.runnerOnly ? 'runnerRequired' : null, remedy: null }, ...(runner ? [{ executor: 'runner', runnerId: runner.id, name: runner.name, eligible: true, reason: null, remedy: null }] : []), ...(subject.access === 'harness' ? [{ executor: 'runner', runnerId: null, name: 'laptop', eligible: false, reason: 'harnessNotAllowed', remedy: `waffle runner allow harness ${String(subject.harness ?? 'claude-code')}` }] : [])],
   };
 }
 

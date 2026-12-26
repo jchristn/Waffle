@@ -60,7 +60,7 @@ namespace Waffle.Server.Core.Catalog
                 }
                 if (ret.ItemCount < 1) ret.Errors.Add("The pack has no tasks.");
                 // The same as `waffle pack show` prints and as runners compare with their policy.
-                if (ret.Errors.Count < 1) ret.Hash = RunnerPackFiles.Sha256(TaskPackLoader.FromFiles(files.Files));
+                ret.Hash = RunnerPackFiles.Sha256(TaskPackLoader.FromFiles(files.Files));
             }
             catch (JsonException e)
             {

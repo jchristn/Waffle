@@ -2,6 +2,7 @@ namespace Test.Shared.Docs
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Text.RegularExpressions;
@@ -10,6 +11,7 @@ namespace Test.Shared.Docs
     using Test.Shared.Core;
     using Touchstone.Core;
     using Waffle;
+    using Waffle.Catalog;
     using Waffle.Suites;
 
     /// <summary>
@@ -39,6 +41,7 @@ namespace Test.Shared.Docs
                 new TestCaseDescriptor(_Suite, "Complete", "Every command and option of the tool is in a document", ct => CompleteAsync(root!), null, skip),
                 new TestCaseDescriptor(_Suite, "Usage", "The usage line of a command lists the same values as its options", ct => UsageAsync()),
                 new TestCaseDescriptor(_Suite, "SuiteExample", "The complete example of CASE_FORMAT.md is a valid suite folder", ct => SuiteExampleAsync(root!, ct), null, skip),
+                new TestCaseDescriptor(_Suite, "Counts", "TUI.md counts the dimensions and templates that there are", ct => CountsAsync(root!, ct), null, skip),
                 new TestCaseDescriptor(_Suite, "Detects", "Each check notices a mistake", ct => DetectsAsync(root!), null, skip)
             });
         }
@@ -124,6 +127,16 @@ namespace Test.Shared.Docs
             SuiteValidationResult result = await new WaffleEvaluator().ValidateSuiteSourceAsync(source, token).ConfigureAwait(false);
             None(result.Errors);
             CoreAssert.Equal(2, result.Templates, "templates");
+        }
+
+        private static async Task CountsAsync(string root, CancellationToken token)
+        {
+            string text = await File.ReadAllTextAsync(Path.Combine(root, "docs", "TUI.md"), token).ConfigureAwait(false);
+            SuiteValidationResult found = await new WaffleEvaluator().ValidateSuitesAsync(null, token).ConfigureAwait(false);
+            List<string> dimensions = Regex.Matches(text, "(\\d+) (?:behavioral )?dimensions").Select(m => m.Groups[1].Value).Distinct().ToList();
+            CoreAssert.Equal(DimensionCatalog.Dimensions.Count.ToString(CultureInfo.InvariantCulture), String.Join(",", dimensions), "dimensions");
+            List<string> templates = Regex.Matches(text, "All dimensions \\((\\d+) templates\\)").Select(m => m.Groups[1].Value).ToList();
+            CoreAssert.Equal(found.Templates.ToString(CultureInfo.InvariantCulture), String.Join(",", templates), "templates");
         }
 
         private static Task DetectsAsync(string root)

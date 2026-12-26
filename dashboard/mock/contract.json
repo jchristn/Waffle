@@ -296,8 +296,22 @@
     "stepFailed",
     "stepIncomplete",
     "telemetryIncomplete",
+    "emptyAnswers",
+    "budgetTight",
+    "measurementCanceled",
+    "measurementTimeLimit",
+    "measurementNothingSucceeded",
+    "endpointNotReached",
+    "workloadAboveMaxContext",
+    "workloadAboveEndpointContext",
+    "workloadAboveConcurrency",
+    "workloadFailuresInARow",
+    "workloadIterationsMissing",
+    "workloadNoSuccess",
+    "workloadsAllSkipped",
     "compareUnmatched",
     "compareSeeds",
+    "compareTooFewCases",
     "compareSettings",
     "compareSuiteVersion",
     "compareSuiteContent"
@@ -1204,7 +1218,7 @@
      "name": "hash",
      "type": "string",
      "nullable": false,
-     "text": "SHA-256 over all files. Runners approve packs by this hash."
+     "text": "Content hash of the pack, 64 hexadecimal digits: the one that `waffle pack validate` shows after `sha256:`. Runners approve packs by it."
     },
     {
      "name": "fileCount",
@@ -5459,7 +5473,7 @@
      "name": "errorCode",
      "type": "string",
      "nullable": true,
-     "text": "Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, or a code of the runner protocol when a runner tested it."
+     "text": "Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, `emptyReply`, or a code of the runner protocol when a runner tested it."
     },
     {
      "name": "servedModel",
@@ -6259,6 +6273,12 @@
      "type": "string",
      "nullable": true,
      "text": "Why not."
+    },
+    {
+     "name": "remedy",
+     "type": "string",
+     "nullable": true,
+     "text": "Command that allows the work, to run on the computer of the runner, or null when no command does."
     }
    ]
   },
@@ -6511,6 +6531,12 @@
      "type": "string[]",
      "nullable": false,
      "text": "What to know when reading the numbers, in English."
+    },
+    {
+     "name": "messages",
+     "type": "RunMessage[]",
+     "nullable": false,
+     "text": "Codes and values of the sentences in incompleteReasons, warnings, timeoutReason and the reasons of the workloads, found by their text."
     },
     {
      "name": "startedUtc",
@@ -7153,7 +7179,7 @@
      "name": "name",
      "type": "string",
      "nullable": true,
-     "text": "Runner name. Required. At most 128 characters."
+     "text": "Runner name. Required. At most 128 characters. It wins over a name that the runner sends when it enrolls."
     },
     {
      "name": "labels",

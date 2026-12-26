@@ -52,6 +52,10 @@ namespace Waffle.Journaling
             get { return Finished.Values.Count(Repeatable); }
         }
 
+        internal long Answers { get; private set; } = 0;
+
+        internal long EmptyAnswers { get; private set; } = 0;
+
         internal bool TokensEstimated { get; private set; } = false;
 
         internal string? ServedModel { get; private set; }
@@ -73,6 +77,8 @@ namespace Waffle.Journaling
                         Requests++;
                         InputTokens = Guard.Add(InputTokens, e.InputTokens ?? 0);
                         OutputTokens = Guard.Add(OutputTokens, e.OutputTokens ?? 0);
+                        if (e.EmptyAnswer != null) Answers++;
+                        if (e.EmptyAnswer == true) EmptyAnswers++;
                         TokensEstimated |= e.TokensEstimated == true;
                         ServedModel ??= e.ServedModel;
                         break;

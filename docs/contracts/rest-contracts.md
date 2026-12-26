@@ -109,7 +109,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 409 | `pinned` | The run is pinned. |
 | 409 | `idempotencyMismatch` | The key was used with a different request. |
 | 409 | `settingOverridden` | The environment sets this value. |
-| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported` or `performanceUnsupported`. A runner that is `offline` or `atCapacity` is waited for. |
+| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported` or `performanceUnsupported`. A runner that is `offline` or `atCapacity` is waited for. When a command on the runner would allow the work, `parameters.remedy` has it and `parameters.runner` names the runner. |
 | 410 | `contentExpired` | Retention deleted the content. |
 
 ## Events
@@ -430,7 +430,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `refusedBy` | closed | `maxTokens`, `maxCostUsd`, `maxRequests`, `tokenBudget`, `limiter` |
 | `finishReason` | open | `stop`, `length`, `tool_calls`, `content_filter`, `function_call`, `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`, `OTHER` |
 | `settingOrigin` | closed | `default`, `run`, `step`, `dimension`, `subDimension`, `template`, `probe`, `pack`, `task`, `request`, `drawn`, `server`, `report` |
-| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `compareUnmatched`, `compareSeeds`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent` |
+| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `emptyAnswers`, `budgetTight`, `measurementCanceled`, `measurementTimeLimit`, `measurementNothingSucceeded`, `endpointNotReached`, `workloadAboveMaxContext`, `workloadAboveEndpointContext`, `workloadAboveConcurrency`, `workloadFailuresInARow`, `workloadIterationsMissing`, `workloadNoSuccess`, `workloadsAllSkipped`, `compareUnmatched`, `compareSeeds`, `compareTooFewCases`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent` |
 | `planMessage` | closed | `noJudge`, `subjectJudgesItself`, `packTasksLeftOut`, `contentStorageFull` |
 | `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `recordsLost`, `packTrialRepeats` |
 | `healthStatus` | closed | `healthy`, `ready`, `notReady`, `restarting` |
@@ -675,7 +675,7 @@ A task pack. The server stores packs and never runs their commands.
 | `description` | string | yes | Description. |
 | `version` | string | yes | Version from the pack. |
 | `language` | string | yes | Toolchain or language from the pack. |
-| `hash` | string | no | SHA-256 over all files. Runners approve packs by this hash. |
+| `hash` | string | no | Content hash of the pack, 64 hexadecimal digits: the one that `waffle pack validate` shows after `sha256:`. Runners approve packs by it. |
 | `fileCount` | integer | no | Files. |
 | `sizeBytes` | integer | no | Total size. |
 | `taskCount` | integer | no | Tasks. |
@@ -1699,7 +1699,7 @@ Result of a connection test.
 |---|---|---|---|
 | `succeeded` | boolean | no | Whether the subject answered. |
 | `message` | string | no | What happened. |
-| `errorCode` | string | yes | Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, or a code of the runner protocol when a runner tested it. |
+| `errorCode` | string | yes | Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, `emptyReply`, or a code of the runner protocol when a runner tested it. |
 | `servedModel` | string | yes | Model that answered. |
 | `reply` | string | yes | First 200 characters of the reply. |
 | `durationMs` | number | no | Duration. |
@@ -1975,6 +1975,7 @@ An executor and whether it can do the run.
 | `name` | string | no | Name. |
 | `eligible` | boolean | no | Whether it can run it now. |
 | `reason` | string | yes | Why not. |
+| `remedy` | string | yes | Command that allows the work, to run on the computer of the runner, or null when no command does. |
 
 ### RunMessage
 
@@ -2054,6 +2055,7 @@ What the performance step of a run found out besides its statistics and samples.
 | `complete` | boolean | no | Whether everything planned was measured. |
 | `incompleteReasons` | string[] | no | Why it is not complete, in English. |
 | `warnings` | string[] | no | What to know when reading the numbers, in English. |
+| `messages` | RunMessage[] | no | Codes and values of the sentences in incompleteReasons, warnings, timeoutReason and the reasons of the workloads, found by their text. |
 | `startedUtc` | time | yes | When the step started, or null. |
 | `durationMs` | number | no | Milliseconds the step took. |
 | `requests` | integer | no | Requests of the step, warm-up and retries included. They are not part of the usage of the run. |
@@ -2230,7 +2232,7 @@ Runner to enroll.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
-| `name` | string | yes | Runner name. Required. At most 128 characters. |
+| `name` | string | yes | Runner name. Required. At most 128 characters. It wins over a name that the runner sends when it enrolls. |
 | `labels` | string[] | yes | Labels, at most 32. |
 | `expiresMinutes` | integer | yes | Lifetime of the token. Default 60. 1 to 1440. |
 

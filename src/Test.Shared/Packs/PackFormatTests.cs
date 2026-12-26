@@ -154,6 +154,8 @@ namespace Test.Shared.Packs
             Dictionary<string, byte[]> marked = new Dictionary<string, byte[]>(new PackBuilder().Task("t", "{'type':'command','commands':[{'executable':'x'}]}").Files);
             marked[TaskPack.ManifestFileName] = Encoding.UTF8.GetBytes("\ufeff// a comment\n" + new PackBuilder().Task("t", "{'type':'command','commands':[{'executable':'x'}]}").Manifest());
             CoreAssert.True(TaskPackLoader.FromFiles(marked).IsValid, "a byte order mark and comments are fine");
+            Dictionary<string, byte[]> cluttered = new Dictionary<string, byte[]>(marked) { [".DS_Store"] = new byte[] { 1 }, ["a/Thumbs.db"] = new byte[] { 2 } };
+            CoreAssert.Equal(TaskPackLoader.FromFiles(marked).ContentHash, TaskPackLoader.FromFiles(cluttered).ContentHash, "files of a file manager do not change the hash");
             return Task.CompletedTask;
         }
 

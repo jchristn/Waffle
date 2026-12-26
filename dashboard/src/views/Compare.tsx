@@ -22,7 +22,7 @@ import { useText } from '../i18n/useText.ts';
 import { sentenceText } from '../utils/messages.ts';
 
 /** One row of the library's comparison report. */
-export interface Difference { id: string; baseline: number | null; candidate: number | null; delta: number | null; low: number | null; high: number | null; matchedCases: number; discordant: number; signTestP: number | null; significant: boolean; regression: boolean; improvement: boolean }
+export interface Difference { id: string; baseline: number | null; candidate: number | null; delta: number | null; low: number | null; high: number | null; matchedCases: number; discordant: number; signTestP: number | null; significant: boolean; regression: boolean; improvement: boolean; tooFewCases?: boolean }
 interface Report { baselineModel?: string; candidateModel?: string; dimensions?: Difference[]; subDimensions?: Difference[]; unmatchedCases?: string[]; messages?: RunMessage[] }
 
 /** Points, not percent of a percent: 0.8 to 0.9 is +10 points. */
@@ -147,7 +147,7 @@ function Differences({ title, rows, group }: { title: string; rows: readonly Dif
               <td className="end num">{formatPercent(d.baseline)}</td><td className="end num">{formatPercent(d.candidate)}</td><td className="end num"><span className="ltr">{pointsText(d.delta)}</span></td>
               <td className="end num nowrap"><span className="ltr">{d.low === null || d.high === null ? NO_VALUE : `${pointsText(d.low)} ... ${pointsText(d.high)}`}</span></td>
               <td className="end num">{formatNumber(d.matchedCases)}</td><td className="end num">{formatNumber(d.discordant)}</td><td className="end num"><span className="ltr">{chanceText(d.signTestP)}</span></td>
-              <td><Badge status={d.regression ? 'regressed' : d.improvement ? 'improved' : 'noChange'} />{d.significant && <span className="muted small"> {t('compare.significant')}</span>}</td>
+              <td><Badge status={d.regression ? 'regressed' : d.improvement ? 'improved' : d.tooFewCases ? 'tooFewCases' : 'noChange'} />{d.significant && <span className="muted small"> {t('compare.significant')}</span>}</td>
             </tr>
           ))}</tbody>
         </table>

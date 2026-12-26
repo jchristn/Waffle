@@ -114,6 +114,9 @@ namespace Waffle.Generators
             set { _Corpora = value ?? new Dictionary<string, string>(); }
         }
 
+        // Names of the options that the generator asked for.
+        internal HashSet<string> OptionsRead { get; } = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary>
         /// Create a case with the ids, kind and requirements of the template filled in.
         /// </summary>
@@ -141,6 +144,7 @@ namespace Waffle.Generators
         public int GetInt(string name, int defaultValue)
         {
             ArgumentNullException.ThrowIfNull(name);
+            OptionsRead.Add(name);
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.Number) return Whole(name, el);
             return defaultValue;
@@ -156,6 +160,7 @@ namespace Waffle.Generators
         {
             ArgumentNullException.ThrowIfNull(name);
             ArgumentNullException.ThrowIfNull(defaultValue);
+            OptionsRead.Add(name);
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.String) return el.GetString() ?? defaultValue;
             return defaultValue;
@@ -170,6 +175,7 @@ namespace Waffle.Generators
         public bool GetBool(string name, bool defaultValue)
         {
             ArgumentNullException.ThrowIfNull(name);
+            OptionsRead.Add(name);
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el))
             {
@@ -189,6 +195,7 @@ namespace Waffle.Generators
         {
             ArgumentNullException.ThrowIfNull(name);
             ArgumentNullException.ThrowIfNull(defaultValue);
+            OptionsRead.Add(name);
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.Array)
                 return el.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Number).Select(e => Whole(name, e)).ToList();
@@ -205,6 +212,7 @@ namespace Waffle.Generators
         {
             ArgumentNullException.ThrowIfNull(name);
             Guard.NoNulls(defaultValue, nameof(defaultValue));
+            OptionsRead.Add(name);
             JsonElement el;
             if (Template.Options != null && Template.Options.TryGetValue(name, out el) && el.ValueKind == JsonValueKind.Array)
                 return el.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString() ?? "").ToList();

@@ -95,6 +95,7 @@ namespace Test.Shared.Cli
                 {
                     CliRunResult r = await run(new string[] { "enroll", "--server", server.Url, "--token", _Token, "--name", "office", "--labels", "gpu, office,gpu" }).ConfigureAwait(false);
                     CliHarness.ExpectExit(r, 0);
+                    CliHarness.Assert(!(r.Stdout + r.Stderr).Contains("--name", StringComparison.Ordinal), "the server gave no other name: " + r.Stdout + r.Stderr);
                     CliHarness.Assert(r.Stdout.Contains("rnr_7", StringComparison.Ordinal) && !(r.Stdout + r.Stderr).Contains(FakeRunnerServer.Credential, StringComparison.Ordinal) && !(r.Stdout + r.Stderr).Contains(_Token, StringComparison.Ordinal), "output: " + r.Stdout + r.Stderr);
                     CliHarness.Assert(bodies[0].Contains("\"labels\":[\"gpu\",\"office\"]", StringComparison.Ordinal), bodies[0]);
                     CliHarness.Assert(new RunnerPolicyStore(Path.Combine(dir, "runner")).Load().Labels.Count == 2, "labels are kept");
@@ -108,6 +109,15 @@ namespace Test.Shared.Cli
                         CliHarness.Assert(r.ExitCode == 1 && r.Stderr.Contains("running", StringComparison.Ordinal) && bodies.Count == 1, "while the runner runs: " + r.Stderr);
                     }
                     CliHarness.ExpectExit(await run(new string[] { "enroll", "--server", server.Url, "--replace" }).ConfigureAwait(false), 0);
+
+                    // The name that was given on the server wins, and the tool says so.
+                    server.Enroll = b => new KeyValuePair<int, string>(200, "{\"runnerId\":\"rnr_8\",\"name\":\"given on the server\",\"credential\":\"" + FakeRunnerServer.Credential + "\"}");
+                    foreach (string name in new string[] { "mine", "given on the server" })
+                    {
+                        r = await run(new string[] { "enroll", "--server", server.Url, "--replace", "--name", name }).ConfigureAwait(false);
+                        CliHarness.ExpectExit(r, 0);
+                        CliHarness.Assert(r.Stdout.Contains("given on the server", StringComparison.Ordinal) && (r.Stdout + r.Stderr).Contains("--name is not used", StringComparison.Ordinal) == (name == "mine"), name + ": " + r.Stdout + r.Stderr);
+                    }
                     CliHarness.Assert(bodies[1].Contains(_Token, StringComparison.Ordinal), "the token came from WAFFLE_RUNNER_TOKEN");
                     server.Enroll = b => new KeyValuePair<int, string>(410, "{\"code\":\"tokenInvalid\",\"message\":\"expired\"}");
                     r = await run(new string[] { "enroll", "--server", server.Url, "--replace" }).ConfigureAwait(false);

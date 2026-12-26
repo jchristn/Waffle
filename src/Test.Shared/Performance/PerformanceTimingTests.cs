@@ -10,6 +10,7 @@ namespace Test.Shared.Performance
     using Touchstone.Core;
     using Waffle.Configuration;
     using Waffle.Performance;
+    using Waffle.Reporting;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
 
@@ -45,7 +46,7 @@ namespace Test.Shared.Performance
             cases.Add(new TestCaseDescriptor(_Suite, "RateLimited", "HTTP 429 is counted as a failure and retried", RateLimitedAsync));
             cases.Add(new TestCaseDescriptor(_Suite, "Timeouts", "Attempt, first output and idle timeouts end the request they describe", TimeoutsAsync));
             cases.Add(new TestCaseDescriptor(_Suite, "CancelInFlight", "Canceling in the middle of a stream returns at once with the samples so far", CancelInFlightAsync));
-            cases.Add(new TestCaseDescriptor(_Suite, "Unreachable", "A closed port stops the measurement after three iterations", UnreachableAsync));
+            cases.Add(new TestCaseDescriptor(_Suite, "Unreachable", "A closed port stops the measurement after three attempts", UnreachableAsync));
             return new TestSuiteDescriptor(_Suite, "Performance over loopback with scripted delays", cases);
         }
 
@@ -267,7 +268,7 @@ namespace Test.Shared.Performance
             {
                 PerformanceRequest ask = new PerformanceRequest { Subject = subject, Settings = new RunSettings { MaxRetries = 1, RetryBaseDelayMs = 0 } };
                 PerformanceResult r = await RunAsync(ask, token).ConfigureAwait(false);
-                CoreAssert.True(!r.Complete && r.Samples.Count == 6 && r.Samples.All(s => s.Failure == SubjectFailureEnum.Connection && s.HeadersMs == null), "samples " + r.Samples.Count);
+                CoreAssert.True(!r.Complete && r.Samples.Count == 3 && r.Messages!.Any(m => m.Code == ReportMessageCodes.EndpointNotReached) && r.Samples.All(s => s.Failure == SubjectFailureEnum.Connection && s.HeadersMs == null), "samples " + r.Samples.Count);
                 CoreAssert.True(r.ContextWindow!.Reason!.StartsWith("the endpoint could not be reached", StringComparison.Ordinal), "context reason: " + r.ContextWindow.Reason);
             }
         }

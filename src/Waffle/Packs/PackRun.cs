@@ -336,14 +336,14 @@ namespace Waffle.Packs
                             EpisodeResult episode;
                             using (IDisposable? lease = await PlaceAsync(unit, run).ConfigureAwait(false))
                             {
-                                limiterWaitMs = Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
                                 using BudgetReservation? room = await StartAsync(prepared, run).ConfigureAwait(false);
+                                limiterWaitMs = Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
                                 if (room == null) return null;
                                 usage.Attempts++;
                                 // Waiting for a place and for the rate limit is not the subject's time.
                                 clock.Resume();
                                 watch.Start();
-                                episode = await SessionAsync(unit, prepared, workspace, context, attempt, rateWaitMs, limiterWaitMs, clock.Token, run).ConfigureAwait(false);
+                                using (new BudgetFlow(room)) episode = await SessionAsync(unit, prepared, workspace, context, attempt, rateWaitMs, limiterWaitMs, clock.Token, run).ConfigureAwait(false);
                                 usage.SubjectMs += watch.ElapsedMilliseconds;
                                 Count(usage, prepared, episode, room);
                             }

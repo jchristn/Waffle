@@ -306,8 +306,6 @@ namespace Waffle
             MessageLog warnings = new MessageLog();
             warnings.Take(config.Warnings);
             warnings.Take(generation.Warnings);
-            plan.Warnings.AddRange(warnings);
-            plan.Messages = MessageLog.For(plan.Warnings, warnings.Messages);
             plan.Settings = config.Rows;
             plan.Dimensions = config.Selection.Dimensions;
             plan.Suites = loaded.Infos;
@@ -343,6 +341,9 @@ namespace Waffle
                 plan.EstimatedOutputTokens += output * trials;
             }
             plan.EstimatedCostUsd = RunBudget.Cost(plan.EstimatedInputTokens, plan.EstimatedOutputTokens, request.Pricing.InputPerMillionTokens, request.Pricing.OutputPerMillionTokens);
+            foreach (ReportMessage tight in BudgetOutlook.Warnings(config.Caps(), plan.EstimatedRequests, Guard.Add(plan.EstimatedInputTokens, plan.EstimatedOutputTokens), plan.EstimatedCostUsd)) MessageLog.Add(warnings, tight);
+            plan.Warnings.AddRange(warnings);
+            plan.Messages = MessageLog.For(plan.Warnings, warnings.Messages);
             return plan;
         }
 
@@ -434,6 +435,7 @@ namespace Waffle
                 CaseGeneration generation = GenerateCases(loaded, all, CaseTargets.ForDepth("thorough"), 1234, Int32.MaxValue, null);
                 cases = generation.Cases;
                 result.Warnings.AddRange(generation.Warnings);
+                result.Warnings.AddRange(UnreadOptions(loaded, targets));
             }
             catch (SuiteValidationException ex)
             {
@@ -772,6 +774,29 @@ namespace Waffle
             return cases;
         }
 
+        // An option that a generator never asks for is probably misspelled, and the case then uses the default. A generator that
+        // reads the options in its own way asks for none, so nothing can be said about it.
+        private List<string> UnreadOptions(LoadedSuites loaded, List<LoadedSuite> targets)
+        {
+            List<string> ret = new List<string>();
+            foreach (LoadedSuite suite in targets)
+            {
+                foreach (CaseTemplate t in suite.Suite.Templates.Where(t => !String.IsNullOrEmpty(t.Generator) && t.Options != null && t.Options.Count > 0))
+                {
+                    HashSet<string> read = new HashSet<string>(StringComparer.Ordinal);
+                    for (int v = 0; v < 3; v++) GenerateVariant(loaded, new TemplateRef(suite, t), v, 1234, Int32.MaxValue, new HashSet<string>(StringComparer.Ordinal), read);
+                    if (read.Count < 1) continue;
+                    foreach (string name in t.Options!.Keys.Where(k => !read.Contains(k)))
+                    {
+                        List<string> known = read.OrderBy(k => k, StringComparer.Ordinal).ToList();
+                        string? nearest = NearestName.Find(name, known);
+                        ret.Add("template '" + t.Id + "': generator '" + t.Generator + "' does not read the option '" + name + "'; " + (nearest != null ? "the nearest one is '" + nearest + "'" : "it reads " + String.Join(", ", known)) + ".");
+                    }
+                }
+            }
+            return ret;
+        }
+
         private CaseGeneration Generate(LoadedSuites loaded, RunConfiguration config, EvaluationRequest request, int seed)
         {
             Subjects.SubjectCapabilities? caps = request.Subject?.Capabilities;
@@ -824,7 +849,7 @@ namespace Waffle
             return ret;
         }
 
-        private List<CaseInstance> GenerateVariant(LoadedSuites loaded, TemplateRef r, int v, int seed, int maxContextTokens, HashSet<string> ids)
+        private List<CaseInstance> GenerateVariant(LoadedSuites loaded, TemplateRef r, int v, int seed, int maxContextTokens, HashSet<string> ids, HashSet<string>? optionsRead = null)
         {
             LoadedSuite ls = r.Suite;
             CaseTemplate t = r.Template;
@@ -851,6 +876,7 @@ namespace Waffle
             {
                 throw new SuiteValidationException("Generator '" + (t.Generator ?? "literal") + "' failed for template '" + t.Id + "' variant " + v + ": " + ex.Message, ex);
             }
+            optionsRead?.UnionWith(ctx.OptionsRead);
             foreach (CaseInstance c in generated)
             {
                 if (String.IsNullOrEmpty(c.Dimension)) c.Dimension = ls.Suite.Dimension;
@@ -1143,6 +1169,7 @@ namespace Waffle
                 }
             if (history.ServedModel != null) gateway.NoteServedModel(history.ServedModel);
             if (history.TokensEstimated) gateway.NoteEstimated();
+            gateway.NoteAnswers(history.Answers, history.EmptyAnswers);
             gateway.Budget.AddRetries(history.Finished.Values.Sum(e => (long)e.Result!.Retries) + history.RepeatedRetries);
             if (gateway.Budget.Restore(history.InputTokens, history.OutputTokens, history.Requests)) gateway.OnBudgetExceeded?.Invoke();
         }
@@ -1266,6 +1293,8 @@ namespace Waffle
             EvaluationReport report = BuildHead(request, config, subject, loaded, cases, seed, started, runId, gateway.ServedModel);
 
             report.Provenance = EnvironmentCapture.Capture();
+            // Who hides the endpoint wants to share the report, and the name of a computer says who made it.
+            if (request.RedactEndpoint) report.Provenance.Machine = "";
             report.Provenance.CommandLine = request.CommandLine;
             foreach (string dir in request.SuiteDirectories) report.Provenance.SuiteDirectories.Add(dir + " @ " + GitInfo.Capture(dir).ToString());
 
@@ -1337,6 +1366,7 @@ namespace Waffle
                 TokensEstimated = gateway.TokensEstimated
             };
             if (gateway.TokensEstimated) Warn(report, ReportMessages.TokensEstimated());
+            if (gateway.EmptyAnswers > gateway.Answers / 2) Warn(report, ReportMessages.EmptyAnswers(gateway.EmptyAnswers, gateway.Answers));
             lock (warnings)
             {
                 report.Warnings.AddRange(warnings.Distinct().Take(200));

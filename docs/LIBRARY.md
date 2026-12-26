@@ -128,7 +128,7 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `MaxToolIterations` | 12 | Tool loop limit per turn, 1 to 100. |
 | `MaxErrorRate` | 0.05 | Above this share of errored trials the report is marked incomplete. |
 | `StopAfterIdenticalErrors` | 5 | Stop early when this many trials in a row fail with the same error before any trial succeeds. 0 never stops early. |
-| `MaxTokensTotal`, `MaxCostUsd`, `Pricing` | none | Budgets, checked before each request. `MaxCostUsd` needs `Pricing`. When a request has no room the run stops cleanly and the report is marked incomplete. See [Budgets](#budgets). |
+| `MaxTokensTotal`, `MaxCostUsd`, `Pricing` | none | Budgets, checked before each request. `MaxCostUsd` needs `Pricing`. A request without room waits for those in flight; when none is left the run stops cleanly and the report is marked incomplete. See [Budgets](#budgets). |
 | `SuiteDirectories` | empty | Extra suite folders. |
 | `SuiteSources` | empty | Extra suites implemented in code (`ISuiteSource`). |
 | `IncludeBuiltInSuites` | true | Load the suites embedded in the library. |
@@ -236,9 +236,14 @@ estimate: 1,024 tokens (`RunBudget.DefaultOutputTokens`) or the largest output o
 episode sends requests of its own, so nothing bounds it. It reserves at least the largest input and output of an earlier
 episode of the run.
 
-When a request has no room, nothing more is sent. Requests in flight finish, count and are graded. The report is
-incomplete and `IncompleteReason` says what was used and what the next request could have used. Set `Sampling.MaxTokens` to
-get the most out of a small budget. A request can still pass the limit when it uses more than was reserved, for example
+A request that finds no room waits while others are in flight, because they usually give back a part of what they reserved.
+Requests get room in the order in which they asked, so a large one is not passed by small ones. Pausing and canceling work
+meanwhile, and the wait does not count toward the time limit of a trial. When nothing is in flight and there is still no
+room, the run stops: nothing more is sent, the report is incomplete, and `IncompleteReason` says what was used and what the
+next request could have used. So a run stops at the same place with every `Concurrency`, unless its requests differ much in
+size. Set `Sampling.MaxTokens` to get the most out of a small budget: a run needs room for its real use and for the most
+its last request may use. `PlanAsync` warns with the code `budgetTight` when the estimate is 80% of a token or cost limit or
+more, or above a request limit. A request can still pass the limit when it uses more than was reserved, for example
 with a tokenizer that makes more tokens of a text than the estimate.
 
 > **Different from 0.1.0.** Version 0.1.0 sent requests until the limit had been reached, so a run could pass it by
@@ -257,6 +262,8 @@ packs.TokenBudget = budget;
 // Afterwards: budget.InputTokens, budget.OutputTokens, budget.CostUsd
 ```
 
+Requests of all runs wait for room in the same way. An evaluation that runs inside a request of another one, and shares its
+budget, does not wait for that request, because it would wait for ever: it is refused when only such requests hold room.
 A request that is refused by the shared budget ends its own run only. The limits can be raised at any time for later
 runs. Cost uses each run's own `Pricing`. Judge requests are in neither budget. Tokens that `ResumeAsync` reads from a
 journal count toward the limits of the request, not toward the shared budget. To keep the budget elsewhere, implement
@@ -934,7 +941,10 @@ namespace Example
 
 ## Exceptions
 
-Every exception Waffle throws derives from `WaffleException`.
+Every exception about a run, a suite, a subject or a file derives from `WaffleException`. Mistakes in the calling code give the
+usual types of .NET instead: `ArgumentNullException` for a missing argument, such as `RunAsync(null)`, `ArgumentException` or
+`ArgumentOutOfRangeException` for a value that a method or property refuses, `ObjectDisposedException` after `Dispose`, and
+`OperationCanceledException` from operations that were cancelled and have no partial result.
 
 | Exception | Thrown when |
 |---|---|

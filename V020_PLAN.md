@@ -965,7 +965,8 @@ At this point Armada can replace its battery grading.
 - [x] Catalog, subjects, secrets, runs, built-in executor, ingest, reports, comparison, import, export and retention.
 - [x] Task packs of server runs. They run on runners only, because the server never runs pack commands.
 - [x] Performance measurements on the server and on runners, in REST, MCP and the dashboard. Tested with stub models only.
-- [ ] Live progress of measurements on a runner, and codes for the reasons of skipped measurements, which are English only.
+- [x] Live progress of measurements on a runner, and codes for the reasons of skipped measurements.
+- [ ] Codes for the reasons of timeout suggestions and context lookups, which are English only.
 - [x] REST, OpenAPI and WebSocket events.
 - [x] Live telemetry of runs. A resumed run keeps its earlier records and places new ones later on the timeline.
 - [x] Stable codes for run events, plans, warnings and findings, with a list of every code in the contract; the dashboard shows them in every language.
@@ -1012,7 +1013,8 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [ ] Decide after 0.2.0: a checker that sees every trial of a case, and dimensions defined by the host. Both change scoring.
 - [x] Documentation of everything merged so far, compared with the code by tests.
 - [ ] Sentences for performance on the server, live traces of runners, the enrollment limit and the PostgreSQL switch in CI.
-- [ ] Simulated user session and agreed fixes.
+- [x] Simulated user session, part 1 (everything but the dashboard): 35 findings, all fixed.
+- [ ] Simulated user session, part 2 (dashboard): 37 findings. Joel decides which are fixed.
 - [x] Show which stored keys still use the old master key after a rotation.
 - [ ] With Joel's approval: NuGet packages, container images, tag and release.
 

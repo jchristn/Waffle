@@ -102,7 +102,7 @@ namespace Waffle.Server.Core.Results
             ContextWindowResult? context = result.ContextWindow;
             return new RunPerformance
             {
-                Measured = true, Complete = result.Complete, IncompleteReasons = result.IncompleteReasons.Take(100).ToList(), Warnings = result.Warnings.Take(100).ToList(), StartedUtc = result.StartedUtc, DurationMs = result.DurationMs,
+                Measured = true, Complete = result.Complete, IncompleteReasons = result.IncompleteReasons.Take(100).ToList(), Warnings = result.Warnings.Take(100).ToList(), Messages = RunMessage.From(result.Messages, Sentences(result)), StartedUtc = result.StartedUtc, DurationMs = result.DurationMs,
                 Requests = result.Usage.Requests, InputTokens = result.Usage.InputTokens, OutputTokens = result.Usage.OutputTokens, TokensEstimated = result.Usage.Estimated, EstimatedCostUsd = result.Usage.CostUsd,
                 RequestTimeoutSeconds = result.Timeouts.RequestSeconds, InactivityTimeoutSeconds = result.Timeouts.InactivitySeconds, StallTimeoutSeconds = result.Timeouts.StallSeconds, TimeoutSamples = result.Timeouts.Samples, TimeoutReason = result.Timeouts.Reason,
                 ConfiguredContextTokens = context?.ConfiguredTokens, ReportedContextTokens = context?.ReportedTokens, ContextSource = context?.ReportedSource, ContextComparison = context == null ? null : ServerJson.EnumText(context.Comparison),
@@ -113,6 +113,11 @@ namespace Waffle.Server.Core.Results
                     Complete = w.Complete, SkipReason = w.SkipReason, IncompleteReason = w.IncompleteReason, RequestsPerSecond = Finite(w.RequestsPerSecond), OutputTokensPerSecond = Finite(w.TotalOutputTokensPerSecond), TokensEstimated = w.TokensEstimated
                 }).ToList()
             };
+        }
+
+        private static IEnumerable<string?> Sentences(PerformanceResult result)
+        {
+            return result.IncompleteReasons.Take(100).Concat(result.Warnings.Take(100)).Append(result.Timeouts.Reason).Concat(result.Workloads.Take(1000).SelectMany(w => new string?[] { w.SkipReason, w.IncompleteReason }));
         }
 
         // The report explains missing values in sentences, the server in codes.

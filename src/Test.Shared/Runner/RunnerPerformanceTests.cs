@@ -32,6 +32,7 @@ namespace Test.Shared.Runner
             return new TestSuiteDescriptor(_Suite, "Performance measurements on the runner", new List<TestCaseDescriptor>
             {
                 new TestCaseDescriptor(_Suite, "Measured", "The step of a profile is measured, and scores and hash stay those of a run without it", MeasuredAsync),
+                new TestCaseDescriptor(_Suite, "Progress", "Heartbeats carry the measurements that are done and planned", ProgressAsync),
                 new TestCaseDescriptor(_Suite, "Only", "The step can be the only one of a run", OnlyAsync),
                 new TestCaseDescriptor(_Suite, "Limits", "Measurements stay within the places and requests the runner's owner allows", LimitsAsync),
                 new TestCaseDescriptor(_Suite, "Pause", "A paused run begins no measurement, and then measures the rest once", PauseAsync),
@@ -92,6 +93,20 @@ namespace Test.Shared.Runner
                 CoreAssert.True(!f.Server.Records("r1").Last(r => r.Kind == "report").Data!.Value.GetRawText().Contains("The list above is filler.", StringComparison.Ordinal), "the report has no prompts of probes");
                 CoreAssert.Equal(Scores(Report(f, "plain")), Scores(report), "hash and scores");
                 f.NoViolations();
+            }
+        }
+
+        private static async Task ProgressAsync(CancellationToken ct)
+        {
+            using (StubModelServer model = new StubModelServer(r => new StubReply { Content = "4", DelayMs = 40 }))
+            using (RunnerFixture f = new RunnerFixture { Executor = null })
+            {
+                await f.StartAsync().ConfigureAwait(false);
+                await f.SendAsync(Offer("r1", model, Profile(20))).ConfigureAwait(false);
+                await f.EndAsync("r1").ConfigureAwait(false);
+                List<RunnerActiveRun> seen = f.Server.Messages.OfType<RunnerHeartbeat>().SelectMany(h => h.ActiveRuns).Where(r => r.RunId == "r1" && r.TotalMeasurements > 0).ToList();
+                CoreAssert.True(seen.Count > 2 && seen.All(r => r.TotalMeasurements == 20 && r.Measurements <= 20 && r.CompletedTrials == r.TotalTrials), "after the cases: " + String.Join(" ", seen.Select(r => r.Measurements + "/" + r.TotalMeasurements)));
+                CoreAssert.True(seen.Select(r => r.Measurements).Distinct().Count() > 2 && seen.Zip(seen.Skip(1)).All(p => p.First.Measurements <= p.Second.Measurements), "it goes up");
             }
         }
 

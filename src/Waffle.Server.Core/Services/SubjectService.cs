@@ -11,6 +11,7 @@ namespace Waffle.Server.Core.Services
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Hosting;
+    using Waffle.Runner.Execution;
     using Waffle.Runner.Protocol;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Endpoints;
@@ -523,8 +524,11 @@ namespace Waffle.Server.Core.Services
                 ret.DurationMs = found.DurationMs;
                 ret.ServedModel = found.ServedModel;
                 ret.Reply = found.Reply != null && found.Reply.Length > 200 ? found.Reply.Substring(0, 200) : found.Reply;
-                ret.Succeeded = found.Success;
-                if (found.Success) ret.Message = "The subject answered on the runner " + session.Runner.Name + ".";
+                // A runner of an earlier version calls an empty reply a success.
+                bool empty = found.Success && String.IsNullOrWhiteSpace(found.Reply);
+                ret.Succeeded = found.Success && !empty;
+                if (empty) Fail(ret, RunnerErrorCodes.EmptyReply, EmptyReply.Text);
+                else if (found.Success) ret.Message = "The subject answered on the runner " + session.Runner.Name + ".";
                 else Fail(ret, found.Code ?? "endpointUnreachable", Say(found.Reason, found.Remedy));
             }
             catch (ServerException e) when (e.Code == ErrorCodes.EndpointFailed)
@@ -566,10 +570,12 @@ namespace Waffle.Server.Core.Services
                 Waffle.Subjects.SubjectRequest request = new Waffle.Subjects.SubjectRequest();
                 request.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = "Reply with the word ready." });
                 SubjectResponse response = await client.SendAsync(request, limit.Token).ConfigureAwait(false);
-                ret.Succeeded = true;
+                string? empty = EmptyReply.Explain(response);
+                ret.Succeeded = empty == null;
                 ret.ServedModel = response.ServedModel;
                 ret.Reply = response.Content.Length > 200 ? response.Content.Substring(0, 200) : response.Content;
-                ret.Message = "The subject answered.";
+                if (empty != null) Fail(ret, RunnerErrorCodes.EmptyReply, empty);
+                else ret.Message = "The subject answered.";
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {

@@ -1,12 +1,15 @@
 namespace Waffle.Hosting
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Execution;
 
     /// <summary>
-    /// A budget in memory for several evaluators. It refuses a request when the tokens used, the tokens reserved by requests
-    /// in flight and the most this request may use exceed the limit together. Cost works the same way for evaluators that
+    /// A budget in memory for several evaluators. A request has room when the tokens used, the tokens reserved by requests in
+    /// flight and the most this request may use stay within the limit together. Without room it waits for requests in flight,
+    /// in the order of asking, and is refused when nothing is in flight that could make room. Cost works the same way for evaluators that
     /// have prices; the use of the others counts as free. Both limits can change at any time. Thread safe.
     /// </summary>
     public sealed class SharedTokenBudget : ITokenBudget
@@ -19,6 +22,7 @@ namespace Waffle.Hosting
         private decimal _Cost = 0;
         private decimal _ReservedTokens = 0;
         private decimal _ReservedCost = 0;
+        private readonly BudgetQueue<SharedBudgetAsk, SharedTokenReservation> _Queue;
 
         /// <summary>
         /// Most tokens, input and output together, or null for no limit.
@@ -31,7 +35,11 @@ namespace Waffle.Hosting
             set
             {
                 Guard.Range(value, 0, Int64.MaxValue);
-                lock (_Lock) _MaxTokens = value;
+                lock (_Lock)
+                {
+                    _MaxTokens = value;
+                    _Queue.Advance();
+                }
             }
         }
 
@@ -46,7 +54,11 @@ namespace Waffle.Hosting
             set
             {
                 if (value != null) ArgumentOutOfRangeException.ThrowIfNegative(value.Value, nameof(MaxCostUsd));
-                lock (_Lock) _MaxCostUsd = value;
+                lock (_Lock)
+                {
+                    _MaxCostUsd = value;
+                    _Queue.Advance();
+                }
             }
         }
 
@@ -100,30 +112,33 @@ namespace Waffle.Hosting
         {
             Guard.Range(maxTokens, 0L, Int64.MaxValue, nameof(maxTokens));
             if (maxCostUsd != null) ArgumentOutOfRangeException.ThrowIfNegative(maxCostUsd.Value, nameof(maxCostUsd));
+            _Queue = new BudgetQueue<SharedBudgetAsk, SharedTokenReservation>(_Lock, Take, () => false, r => { });
             MaxTokens = maxTokens;
             MaxCostUsd = maxCostUsd;
         }
 
-        /// <inheritdoc />
+        /// <summary>
+        /// Set tokens aside for a request that is about to be sent. Waits while there is no room and other reservations are
+        /// open, so do not ask for a second one before the first is settled or disposed.
+        /// </summary>
+        /// <param name="request">What the request may use at most. Not null.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The reservation, or null when nothing in flight can make room.</returns>
+        /// <exception cref="ArgumentNullException">Request is null.</exception>
+        /// <exception cref="OperationCanceledException">Canceled before there was room.</exception>
         public Task<ITokenReservation?> ReserveAsync(TokenBudgetRequest request, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
             token.ThrowIfCancellationRequested();
             // A copy, so that a caller that reuses its request cannot change what is given back.
             TokenBudgetRequest held = new TokenBudgetRequest { InputTokens = request.InputTokens, OutputTokens = request.OutputTokens, CostUsd = request.CostUsd };
-            decimal tokens = (decimal)held.InputTokens + held.OutputTokens;
-            lock (_Lock)
-            {
-                if (_MaxTokens != null && (decimal)_Input + _Output + _ReservedTokens + tokens > _MaxTokens.Value) return Task.FromResult<ITokenReservation?>(null);
-                if (_MaxCostUsd != null && Guard.Add(Guard.Add(_Cost, _ReservedCost), held.CostUsd ?? 0) > _MaxCostUsd.Value) return Task.FromResult<ITokenReservation?>(null);
-                _ReservedTokens += tokens;
-                _ReservedCost = Guard.Add(_ReservedCost, held.CostUsd ?? 0);
-            }
-            return Task.FromResult<ITokenReservation?>(new SharedTokenReservation(this, held));
+            return WaitAsync(new SharedBudgetAsk(held, BudgetFlow.Current), BudgetFlow.Held(), token);
         }
 
-        internal void Settle(TokenBudgetRequest held, long input, long output, decimal? cost)
+        internal void Settle(SharedTokenReservation room, long input, long output, decimal? cost)
         {
+            ArgumentNullException.ThrowIfNull(room);
+            TokenBudgetRequest held = room.Request;
             lock (_Lock)
             {
                 _ReservedTokens -= (decimal)held.InputTokens + held.OutputTokens;
@@ -131,7 +146,25 @@ namespace Waffle.Hosting
                 _Input = Guard.Add(_Input, input);
                 _Output = Guard.Add(_Output, output);
                 _Cost = Guard.Add(_Cost, cost ?? 0);
+                _Queue.Leave(room);
             }
+        }
+
+        private async Task<ITokenReservation?> WaitAsync(SharedBudgetAsk ask, HashSet<BudgetReservation> held, CancellationToken token)
+        {
+            return await _Queue.EnterAsync(ask, r => r.Owner != null && held.Contains(r.Owner), token).ConfigureAwait(false);
+        }
+
+        // Called with the lock held.
+        private SharedTokenReservation? Take(SharedBudgetAsk ask)
+        {
+            decimal tokens = (decimal)ask.Request.InputTokens + ask.Request.OutputTokens;
+            decimal cost = ask.Request.CostUsd ?? 0;
+            if (_MaxTokens != null && (decimal)_Input + _Output + _ReservedTokens + tokens > _MaxTokens.Value) return null;
+            if (_MaxCostUsd != null && Guard.Add(Guard.Add(_Cost, _ReservedCost), cost) > _MaxCostUsd.Value) return null;
+            _ReservedTokens += tokens;
+            _ReservedCost = Guard.Add(_ReservedCost, cost);
+            return new SharedTokenReservation(this, ask.Request, ask.Owner);
         }
     }
 }

@@ -109,10 +109,17 @@ namespace Waffle.Execution
                 Templates = selected.Templates.Where(t => _Templates[t].Enabled).ToList(),
                 Dimensions = selected.Dimensions.Where(d => _Templates.Values.Any(t => t.Dimension == d && t.Enabled)).ToList()
             };
-            if (Selection.Templates.Count < 1) MessageLog.Add(Warnings, ReportMessages.NothingEnabled());
+            // A run that only measures has no cases on purpose.
+            if (Selection.Templates.Count < 1 && !(Behavior.Enabled == false && Measures())) MessageLog.Add(Warnings, ReportMessages.NothingEnabled());
             if (request.Subject != null && !request.Subject.Capabilities.Sampling) WarnSampling();
             WarnSeed();
             if (request.MaxCostUsd == null && Caps().Any(c => c.Limits.MaxCostUsd != null)) RequirePrices();
+        }
+
+        private bool Measures()
+        {
+            StepProfile? step;
+            return _Profile.Steps.TryGetValue(RunStepEnum.Performance, out step) && step != null && step.Settings.Enabled != false;
         }
 
         internal TemplateSettings For(string template)

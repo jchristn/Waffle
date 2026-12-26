@@ -133,6 +133,11 @@ namespace Waffle.Runner.Protocol
         public const string SubjectFailed = "subjectFailed";
 
         /// <summary>
+        /// The model answered a connection test with an empty reply.
+        /// </summary>
+        public const string EmptyReply = "emptyReply";
+
+        /// <summary>
         /// The work took longer than its limit.
         /// </summary>
         public const string Timeout = "timeout";
@@ -176,7 +181,7 @@ namespace Waffle.Runner.Protocol
             CredentialInvalid, CredentialRevoked, TokenInvalid, AtCapacity, Stopping, StaleLease,
             AlreadyFinished, UnknownRun, Unsupported, EndpointNotAllowed, KeyNotAllowed, KeyMissing,
             HarnessNotAllowed, CommandNotAllowed, PackNotAllowed, PackChanged, PolicyUnreadable, InvalidConfiguration,
-            SubjectFailed, Timeout, TimeLimit, TooManyRestarts, LeaseLost, Busy,
+            SubjectFailed, EmptyReply, Timeout, TimeLimit, TooManyRestarts, LeaseLost, Busy,
             TooManyAttempts, InternalError
         };
     }

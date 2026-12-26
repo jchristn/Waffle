@@ -85,6 +85,12 @@ namespace Waffle.Reporting
                 "The judge failed on " + N(failed) + " of " + N(judged) + " judged check(s), which were left out of the scores. First error: " + error).With("failed", failed).With("judged", judged).With("error", error);
         }
 
+        internal static ReportMessage EmptyAnswers(long empty, long answers)
+        {
+            return new ReportMessage(ReportMessageCodes.EmptyAnswers,
+                N(empty) + " of " + N(answers) + " answers were empty, so the scores may say more about the connection than about the model. Check the endpoint, the model name and the limit on output tokens.").With("empty", empty).With("answers", answers);
+        }
+
         internal static ReportMessage TokensEstimated()
         {
             return new ReportMessage(ReportMessageCodes.TokensEstimated, "Some token counts were estimated at four characters per token because the subject does not report usage.");
@@ -201,7 +207,7 @@ namespace Waffle.Reporting
             return ret;
         }
 
-        private static string N(int value)
+        private static string N(long value)
         {
             return value.ToString(CultureInfo.InvariantCulture);
         }

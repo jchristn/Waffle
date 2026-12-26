@@ -140,6 +140,7 @@ namespace Waffle.Cli.Commands
                 policies.Save(policy);
             }
             await env.Stdout.WriteLineAsync("Enrolled as '" + credential.Name + "' (" + credential.RunnerId + ") with " + credential.Server).ConfigureAwait(false);
+            if (a.Has("--name") && credential.Name != name) await env.Stdout.WriteLineAsync("The name was given on the server, so --name is not used.").ConfigureAwait(false);
             await env.Stdout.WriteLineAsync("Start it with 'waffle runner run', or keep it running with 'waffle runner install-service'.").ConfigureAwait(false);
             return ExitCodes.Success;
         }
@@ -187,6 +188,7 @@ namespace Waffle.Cli.Commands
 
             if (credential == null)
             {
+                if (status?.Code == RunnerErrorCodes.CredentialRevoked) await env.Stdout.WriteLineAsync("The server revoked this runner.").ConfigureAwait(false);
                 await env.Stdout.WriteLineAsync("Not enrolled. Run: waffle runner enroll --server <url> --token <one-time token>").ConfigureAwait(false);
                 return ExitCodes.Failure;
             }

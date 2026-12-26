@@ -1,7 +1,7 @@
 namespace Waffle.Performance
 {
     /// <summary>
-    /// Progress of a performance measurement, reported after each attempt.
+    /// Progress of a performance measurement, reported when a workload starts and after each attempt.
     /// </summary>
     public class PerformanceProgress
     {
@@ -38,7 +38,7 @@ namespace Waffle.Performance
         }
 
         /// <summary>
-        /// The attempt that just ended, or null.
+        /// The attempt that just ended, or null when a workload starts.
         /// </summary>
         public PerformanceSample? Sample { get; set; }
     }

@@ -178,6 +178,72 @@ namespace Waffle.Reporting
         public const string TelemetryIncomplete = "telemetryIncomplete";
 
         /// <summary>
+        /// Reason of a performance result: a workload was skipped, because it needs more context than the setting maxContextTokens. Parameters `needed` and `limit`.
+        /// </summary>
+        public const string WorkloadAboveMaxContext = "workloadAboveMaxContext";
+
+        /// <summary>
+        /// Reason of a performance result: a workload was skipped, because it needs more context than the endpoint reports. Parameters `needed`, `limit` and `source`.
+        /// </summary>
+        public const string WorkloadAboveEndpointContext = "workloadAboveEndpointContext";
+
+        /// <summary>
+        /// Reason of a performance result: a workload was skipped, because it needs more simultaneous requests than are allowed. Parameters `needed` and `limit`.
+        /// </summary>
+        public const string WorkloadAboveConcurrency = "workloadAboveConcurrency";
+
+        /// <summary>
+        /// Reason of a performance result: canceled. No parameters.
+        /// </summary>
+        public const string MeasurementCanceled = "measurementCanceled";
+
+        /// <summary>
+        /// Reason of a performance result: a time limit was reached. Parameters `setting` (`stepTimeoutSeconds` or `runTimeoutSeconds`) and `seconds`.
+        /// </summary>
+        public const string MeasurementTimeLimit = "measurementTimeLimit";
+
+        /// <summary>
+        /// Reason of a performance result: the first iterations all failed. Parameters `failures` and `error`.
+        /// </summary>
+        public const string MeasurementNothingSucceeded = "measurementNothingSucceeded";
+
+        /// <summary>
+        /// Reason of a performance result: the endpoint cannot be reached at all. Parameters `attempts` and `error`.
+        /// </summary>
+        public const string EndpointNotReached = "endpointNotReached";
+
+        /// <summary>
+        /// Reason of a performance result: a workload stopped, because too many iterations failed in a row. Parameters `failures` and `error`.
+        /// </summary>
+        public const string WorkloadFailuresInARow = "workloadFailuresInARow";
+
+        /// <summary>
+        /// Reason of a performance result: not every iteration of a workload ran. No parameters.
+        /// </summary>
+        public const string WorkloadIterationsMissing = "workloadIterationsMissing";
+
+        /// <summary>
+        /// Reason of a performance result: no request succeeded. No parameters.
+        /// </summary>
+        public const string WorkloadNoSuccess = "workloadNoSuccess";
+
+        /// <summary>
+        /// Reason of a performance result: every workload was skipped. No parameters.
+        /// </summary>
+        public const string WorkloadsAllSkipped = "workloadsAllSkipped";
+
+        /// <summary>
+        /// Warning: most answers of the subject were empty. Parameters `empty` and `answers`.
+        /// </summary>
+        public const string EmptyAnswers = "emptyAnswers";
+
+        /// <summary>
+        /// Warning of a plan: the estimate is near or above a limit. Parameters as in <see cref="BudgetReached"/>, with the estimate
+        /// as the use.
+        /// </summary>
+        public const string BudgetTight = "budgetTight";
+
+        /// <summary>
         /// Comparison: some cases are only in one report. Parameter `cases`.
         /// </summary>
         public const string CompareUnmatched = "compareUnmatched";
@@ -186,6 +252,11 @@ namespace Waffle.Reporting
         /// Comparison: the reports have different seeds. Parameters `baseline` and `candidate`.
         /// </summary>
         public const string CompareSeeds = "compareSeeds";
+
+        /// <summary>
+        /// Comparison: some dimensions have so few matched cases that no change could be significant. Parameters `few`, `dimensions` and `needed`.
+        /// </summary>
+        public const string CompareTooFewCases = "compareTooFewCases";
 
         /// <summary>
         /// Comparison: settings that can change scores differ. Parameters `kind` (`sampling`, `tool`, `judging` or `streaming`) and `settings`, each as `name: baseline / candidate`.
@@ -211,8 +282,10 @@ namespace Waffle.Reporting
             Strong, Weak, WeakFrom, ToolsUnsupported, NothingApplicable, NothingEnabled,
             TrialsRepeated, JudgeFailed, TokensEstimated, SuiteMissing, SuiteChanged, Replayed,
             SubDimensionShort, DimensionShort, DimensionEmpty, JudgesMissing, SamplingUnsupported, JournalFailed,
-            GraderUnknown, GraderFailed, StepNotEnabled, StepNotGiven, StepLeftOut, StepSkipped, StepStopped, StepFailed, StepIncomplete, TelemetryIncomplete,
-            CompareUnmatched, CompareSeeds, CompareSettings, CompareSuiteVersion, CompareSuiteContent
+            GraderUnknown, GraderFailed, StepNotEnabled, StepNotGiven, StepLeftOut, StepSkipped, StepStopped, StepFailed, StepIncomplete, TelemetryIncomplete, EmptyAnswers, BudgetTight,
+            MeasurementCanceled, MeasurementTimeLimit, MeasurementNothingSucceeded, EndpointNotReached, WorkloadAboveMaxContext, WorkloadAboveEndpointContext, WorkloadAboveConcurrency,
+            WorkloadFailuresInARow, WorkloadIterationsMissing, WorkloadNoSuccess, WorkloadsAllSkipped,
+            CompareUnmatched, CompareSeeds, CompareTooFewCases, CompareSettings, CompareSuiteVersion, CompareSuiteContent
         };
     }
 }

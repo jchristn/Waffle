@@ -110,5 +110,11 @@ namespace Waffle.Comparison
         /// True when the gain exceeds the tolerance and is significant.
         /// </summary>
         public bool Improvement { get; set; } = false;
+
+        /// <summary>
+        /// Whether so few cases matched that no change could be significant, not even when every case changed. Any value is valid.
+        /// Default false.
+        /// </summary>
+        public bool TooFewCases { get; set; } = false;
     }
 }

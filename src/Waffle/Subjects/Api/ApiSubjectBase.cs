@@ -352,15 +352,15 @@ namespace Waffle.Subjects.Api
                     }
                     catch (HttpRequestException ex)
                     {
-                        throw new SubjectException(Info.Provider + " request failed: " + Scrub(ex.Message), ex, null, true) { Failure = SubjectFailureEnum.Connection };
+                        throw new SubjectException(Info.Provider + " request failed: " + Scrub(ex.Message), ex, null, true) { Failure = SubjectFailureEnum.Connection, Unreachable = ConnectionFailure.IsUnreachable(ex) };
                     }
                     catch (IOException ex)
                     {
-                        throw new SubjectException(Info.Provider + " connection failed: " + Scrub(ex.Message), ex, null, true) { Failure = SubjectFailureEnum.Connection };
+                        throw new SubjectException(Info.Provider + " connection failed: " + Scrub(ex.Message), ex, null, true) { Failure = SubjectFailureEnum.Connection, Unreachable = ConnectionFailure.IsUnreachable(ex) };
                     }
                     catch (SocketException ex)
                     {
-                        throw new SubjectException(Info.Provider + " connection failed: " + Scrub(ex.Message), ex, null, true) { Failure = SubjectFailureEnum.Connection };
+                        throw new SubjectException(Info.Provider + " connection failed: " + Scrub(ex.Message), ex, null, true) { Failure = SubjectFailureEnum.Connection, Unreachable = ConnectionFailure.IsUnreachable(ex) };
                     }
                 }
             }

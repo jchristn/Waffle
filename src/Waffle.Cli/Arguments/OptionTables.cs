@@ -122,7 +122,7 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Str("--journal", "<file>", "Journal for 'waffle resume'. The file is kept after the run.", "a file in the configuration folder, deleted when the run is complete"),
                 OptionDefinition.Flag("--no-journal", "Keep no journal; an interrupted run cannot be resumed."),
                 OptionDefinition.Str("--transcripts", "<mode>", "Transcript retention.", "failed", new List<string> { "none", "failed", "all" }),
-                OptionDefinition.Flag("--redact-endpoint", "Hide the subject and judge endpoint hosts in reports, including the recorded command line."),
+                OptionDefinition.Flag("--redact-endpoint", "Hide the subject and judge endpoint hosts in reports, including the recorded command line, and leave out the name of this computer."),
                 OptionDefinition.Str("--fail-under", "<dim=score,...>", "Exit 1 when a listed dimension (or sub-dimension, or overall) scores below its threshold.", "", null, true),
                 OptionDefinition.Flag("--dry-run", "Print the case count, request estimate and token estimate, then exit."),
                 OptionDefinition.Flag("--yes", "Skip the confirmation of a harness, and of a command that works on task packs (required when not interactive)."),
@@ -393,7 +393,7 @@ namespace Waffle.Cli.Arguments
             {
                 OptionDefinition.Str("--server", "<url>", "enroll: address of the Waffle server."),
                 new OptionDefinition { Name = "--token", Kind = OptionKindEnum.String, ValueName = "<token>", Help = "enroll: one-time token from the server.", DefaultText = "WAFFLE_RUNNER_TOKEN", Secret = true },
-                OptionDefinition.Str("--name", "<name>", "enroll: name shown on the server.", "computer name"),
+                OptionDefinition.Str("--name", "<name>", "enroll: name of this runner, when it was given none on the server.", "computer name"),
                 OptionDefinition.Flag("--allow-insecure", "enroll: allow http to another computer. The credential and results then travel unprotected."),
                 OptionDefinition.Flag("--replace", "enroll: replace an earlier enrollment."),
                 OptionDefinition.Str("--labels", "<list>", "enroll, run: comma-separated labels, for example gpu,office."),

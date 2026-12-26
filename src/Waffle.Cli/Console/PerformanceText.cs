@@ -7,6 +7,7 @@ namespace Waffle.Cli.Console
     using System.Text;
     using Waffle.Cli.Commands;
     using Waffle.Performance;
+    using Waffle.Reporting;
 
     /// <summary>
     /// Performance plans and results as plain text. Thread safe (stateless).
@@ -28,6 +29,7 @@ namespace Waffle.Cli.Console
                 foreach (PlannedWorkload w in plan.Workloads)
                     rows.Add(new string[] { w.Name, Whole(w.InputTokens), Whole(w.OutputTokens), Whole(w.Concurrency), Whole(w.WarmupIterations), Whole(w.Repetitions), w.SkipReason != null ? "skipped" : Whole(w.Requests) });
                 Table(sb, rows);
+                foreach (ReportMessage w in plan.Warnings) sb.Append("Warning: ").Append(w.Text).Append(".\n");
                 foreach (PlannedWorkload w in plan.Workloads.Where(w => w.SkipReason != null)) sb.Append(w.Name).Append(" is skipped: it ").Append(w.SkipReason).Append(".\n");
                 sb.Append('\n');
             }

@@ -58,6 +58,7 @@ namespace Test.Shared.Server
             suite.Add("RevokedMeanwhile", "A revocation is never taken back by a link that opens, reports or ends at the same time", RevokedMeanwhileAsync);
             suite.Add("Dead", "A link that dies while it opens leaves nothing behind", DeadAsync);
             suite.Add("Log", "What a runner reports is one line in the log, without secrets and not longer than needed", LogAsync);
+            suite.Add("RevokedMachine", "A runner whose credential is revoked ends by itself", RevokedMachineAsync);
             suite.Add("Revoked", "Revoking a runner tells it, closes its link and fails its run", RevokedAsync);
             return suite.Build();
         }
@@ -692,6 +693,13 @@ namespace Test.Shared.Server
             await host.Server.Services.Database.Runners.UpdateAsync(stored, ct).ConfigureAwait(false);
             await second.ReceiveAsync<RunnerCredentialRevoked>(ct).ConfigureAwait(false);
             await ClosedAsync(second, RunnerProtocol.CloseCredentialRevoked, ct).ConfigureAwait(false);
+        }
+
+        private static async Task RevokedMachineAsync(ServerHost host, CancellationToken ct)
+        {
+            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "leaving", null, ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/runners/" + machine.Id + "/revoke", null, ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.Equal(RunnerErrorCodes.CredentialRevoked, await machine.EndedAsync().ConfigureAwait(false), "the runner ends instead of trying forever");
         }
     }
 }

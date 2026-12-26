@@ -2,6 +2,7 @@ namespace Waffle.Server.Core.Responses
 {
     using System;
     using System.Collections.Generic;
+    using Waffle.Server.Core.Models;
 
     /// <summary>
     /// What the performance step of a run found out besides its statistics and samples.
@@ -10,6 +11,7 @@ namespace Waffle.Server.Core.Responses
     {
         private List<string> _IncompleteReasons = new List<string>();
         private List<string> _Warnings = new List<string>();
+        private List<RunMessage> _Messages = new List<RunMessage>();
         private double _DurationMs = 0;
         private long _Requests = 0;
         private long _InputTokens = 0;
@@ -51,6 +53,16 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _Warnings; }
             set { _Warnings = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Codes and values of the sentences in incompleteReasons, warnings, timeoutReason and the reasons of the workloads, found by their text.
+        /// Null becomes empty.
+        /// </summary>
+        public List<RunMessage> Messages
+        {
+            get { return _Messages; }
+            set { _Messages = Require.NoNulls(value); }
         }
 
         /// <summary>

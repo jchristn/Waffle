@@ -399,7 +399,9 @@ namespace Waffle.Server.Core.Runners
                 TotalTrials = active.TotalTrials, CompletedTrials = active.CompletedTrials, ActiveTrials = active.ActiveTrials, Errors = active.Errors, InputTokens = active.InputTokens, OutputTokens = active.OutputTokens,
                 Requests = active.Requests, Retries = active.Retries, JudgeRequests = active.JudgeRequests, ChecksTotal = active.ChecksTotal, ChecksPassed = active.ChecksPassed, EstimatedCostUsd = active.EstimatedCostUsd
             } : RunProgress.From(known);
-            ret.Phase = counted || execution.Run.TrialCount < 1 ? "running" : "planning";
+            ret.Phase = active.TotalMeasurements > 0 ? PerformanceStep.Name : counted || execution.Run.TrialCount < 1 ? "running" : "planning";
+            ret.Measurements = active.Measurements;
+            ret.TotalMeasurements = active.TotalMeasurements;
             ret.ElapsedMs = Math.Max(0, (DateTime.UtcNow - (execution.Run.StartedUtc ?? DateTime.UtcNow)).TotalMilliseconds);
             return ret;
         }

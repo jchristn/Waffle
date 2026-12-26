@@ -77,6 +77,11 @@ namespace Waffle.Journaling
         public bool? TokensEstimated { get; set; }
 
         /// <summary>
+        /// Whether the answer of an attempt was empty, or null when it failed. Any value is valid.
+        /// </summary>
+        public bool? EmptyAnswer { get; set; }
+
+        /// <summary>
         /// Model name in the response of an attempt.
         /// </summary>
         public string? ServedModel { get; set; }

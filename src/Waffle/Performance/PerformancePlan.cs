@@ -4,6 +4,7 @@ namespace Waffle.Performance
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Configuration;
+    using Waffle.Reporting;
 
     /// <summary>
     /// What a performance request will do, worked out without sending anything.
@@ -14,6 +15,7 @@ namespace Waffle.Performance
         private List<PlannedWorkload> _Workloads = new List<PlannedWorkload>();
         private ResolvedSettings _StepSettings = new ResolvedSettings();
         private decimal? _EstimatedCostUsd = null;
+        private List<ReportMessage> _Warnings = new List<ReportMessage>();
 
         /// <summary>
         /// Settings by probe, for the probes that will run.
@@ -76,6 +78,16 @@ namespace Waffle.Performance
         {
             get { return _EstimatedCostUsd; }
             set { _EstimatedCostUsd = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Warnings, such as an estimate near or above a limit of the step, with codes and values. The estimate has no retries.
+        /// Not null, contains no null.
+        /// </summary>
+        public List<ReportMessage> Warnings
+        {
+            get { return _Warnings; }
+            set { _Warnings = Guard.NoNulls(value); }
         }
     }
 }

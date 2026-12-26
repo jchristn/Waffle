@@ -11,7 +11,8 @@ namespace Waffle.Hosting
     public interface ITokenBudget
     {
         /// <summary>
-        /// Set tokens aside for a request that is about to be sent.
+        /// Set tokens aside for a request that is about to be sent. An implementation may wait for requests in flight to give
+        /// tokens back before it answers. Waffle does not count that time as time of the subject.
         /// </summary>
         /// <param name="request">What the request may use at most. Not null.</param>
         /// <param name="token">Cancellation token.</param>

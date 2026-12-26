@@ -55,7 +55,7 @@ namespace Waffle.Comparison
             List<string> matched = b.Keys.Where(k => c2.ContainsKey(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
             if (matched.Count == 0) throw new WaffleConfigurationException("The reports have no graded case in common.");
             if (ret.UnmatchedCases.Count > 0) Warn(ret, ReportMessageCodes.CompareUnmatched, ret.UnmatchedCases.Count + " unmatched case(s) left out of the comparison.", "cases", Text(ret.UnmatchedCases.Count));
-            if (baseline.Settings.Seed != candidate.Settings.Seed) Warn(ret, ReportMessageCodes.CompareSeeds, "The reports use different seeds (" + baseline.Settings.Seed + " and " + candidate.Settings.Seed + ").", "baseline", Text(baseline.Settings.Seed), "candidate", Text(candidate.Settings.Seed));
+            if (baseline.Settings.Seed != candidate.Settings.Seed) Warn(ret, ReportMessageCodes.CompareSeeds, "The reports use different seeds (" + baseline.Settings.Seed + " and " + candidate.Settings.Seed + "), so cases with the same id can have different content.", "baseline", Text(baseline.Settings.Seed), "candidate", Text(candidate.Settings.Seed));
             ret.SettingDifferences = SettingComparer.Compare(baseline, candidate);
             foreach (ReportMessage message in SettingComparer.Warnings(ret.SettingDifferences))
             {
@@ -77,6 +77,13 @@ namespace Waffle.Comparison
                 ret.Dimensions.Add(Pair(dim, ids, b, c2, opt, CaseAggregator.DimensionScore));
                 foreach (string sub in ids.Select(k => b[k].SubDimension).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal))
                     ret.SubDimensions.Add(Pair(sub, ids.Where(k => b[k].SubDimension == sub).ToList(), b, c2, opt, CaseAggregator.SubDimensionScore));
+            }
+            int few = ret.Dimensions.Count(d => d.TooFewCases);
+            if (few > 0)
+            {
+                int needed = NeededCases(opt);
+                Warn(ret, ReportMessageCodes.CompareTooFewCases, Text(few) + " of " + Text(ret.Dimensions.Count) + " dimension(s) have too few cases to tell a change from chance. At least " + Text(needed) + " matched cases are needed.",
+                    "few", Text(few), "dimensions", Text(ret.Dimensions.Count), "needed", Text(needed));
             }
             ret.Regression = ret.Dimensions.Any(d => d.Regression);
             ret.Result = ret.Regression ? "REGRESSION" : "PASS";
@@ -116,6 +123,18 @@ namespace Waffle.Comparison
             return Math.Min(1.0, 2 * tail);
         }
 
+        /// <summary>
+        /// The fewest matched cases with which a change can be significant: the sign test gives a value below the limit when all
+        /// of them move in one direction. 0 when the limit is 0, because then no number of cases is enough.
+        /// </summary>
+        private static int NeededCases(ComparisonOptions opt)
+        {
+            if (opt.Alpha <= 0) return 0;
+            int cases = 1;
+            while (SignTest(cases, 0) >= opt.Alpha) cases++;
+            return Math.Max(cases, opt.MinMatchedCases);
+        }
+
         private static double LogChoose(int n, int k)
         {
             double r = 0;
@@ -130,6 +149,7 @@ namespace Waffle.Comparison
             r.Candidate = score(ids.Select(k => c[k]));
             if (r.Baseline == null || r.Candidate == null) return r;
             r.Delta = r.Candidate.Value - r.Baseline.Value;
+            r.TooFewCases = ids.Count < NeededCases(opt);
             ScoreInterval iv = BootstrapInterval.Compute(ids, k => b[k].SubDimension + "|" + b[k].Kind,
                 sample =>
                 {

@@ -53,6 +53,12 @@ alpha and may contain breaking changes.
 - Counters of a run are live in REST and MCP. Secrets show whether they still use an old master key. The server has `--help` and `--version`, and warns about unknown `WAFFLE_*` names.
 - Changed: the tolerance of comparisons is 0.02 everywhere. A server run without a selection uses `quick`, and an empty selection is refused. Unknown fields in requests are refused with `validationFailed`. Names that differ only in case count as the same name. A settings file that was named and does not exist stops the server.
 - Fixed: settings are checked before they are saved, so that they cannot keep the server from starting. Start errors name the setting. `/ready` notices a deleted SQLite file.
+- Changed: suites with unknown or missing fields are refused, with the nearest valid name. A suite that 0.1.0 loaded with a misspelled field may now fail.
+- Changed: token and cost budgets wait for requests in flight before they stop a run, and plans warn when a limit is tight.
+- Comparisons say when there are too few cases to tell. Reports warn when most answers are empty, and an empty reply fails the connection test.
+- Measurements stop soon when an endpoint cannot be reached, show their progress on runners too, and give translated reasons.
+- A run that a runner refuses shows the command that allows it, and a task pack has the same hash everywhere. A revoked runner ends, and its service on macOS and Linux stays stopped.
+- `--redact-endpoint` also leaves out the name of the computer.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

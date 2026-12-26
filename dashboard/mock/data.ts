@@ -294,7 +294,7 @@ export function compareRuns(s: Store, body: Record<string, unknown>, tenantId: s
     const y = s.all(kind).find((z) => z.runId === b.id && z[name] === x[name]);
     if (!y) return [];
     const delta = Number(y.score) - Number(x.score);
-    return [{ id: x[name], baseline: x.score, candidate: y.score, delta, low: delta - 0.09, high: delta + 0.09, matchedCases: x.cases, discordant: 2, signTestP: Math.abs(delta) > 0.09 ? 0.03 : 0.5, significant: Math.abs(delta) > 0.09, regression: delta < -tolerance, improvement: delta > tolerance }];
+    return [{ id: x[name], baseline: x.score, candidate: y.score, delta, low: delta - 0.09, high: delta + 0.09, matchedCases: x.cases, discordant: 2, signTestP: Math.abs(delta) > 0.09 ? 0.03 : 0.5, significant: Math.abs(delta) > 0.09, regression: delta < -tolerance, improvement: delta > tolerance, tooFewCases: Number(x.cases) < 6 }];
   });
   const dimensions = list('RunDimension', 'dimension');
   if (dimensions.length === 0) return null;
@@ -302,11 +302,13 @@ export function compareRuns(s: Store, body: Record<string, unknown>, tenantId: s
   return s.add('Comparison', { tenantId, name: body.name ?? `${b.name} / ${a.name}`, baselineRunId: a.id, candidateRunId: b.id, baselineId: body.baselineId, tolerance, regression: worse, result: worse ? 'REGRESSION' : 'PASS', warnings: [UNMATCHED], report: { messages: [{ code: 'compareUnmatched', text: UNMATCHED, parameters: { cases: '1' } }], baselineModel: a.model, candidateModel: b.model, dimensions, subDimensions: list('RunSubDimension', 'subDimension'), unmatchedCases: ['context.needle.basic#004'] }, createdUtc, updatedUtc: createdUtc });
 }
 
+const TOO_MANY = { code: 'workloadAboveConcurrency', text: 'needs 64 simultaneous requests, and 16 are allowed', parameters: { needed: '64', limit: '16' } };
+
 /** The overview of the performance step of a seeded run. One level was above what the host allows. In an incomplete run one stopped early. */
 export function measured(startedUtc: string, complete: boolean): Record<string, unknown> {
   const workload = (probe: string, name: string, concurrency: number, size: number, extra: Record<string, unknown> = {}) => ({ probe, name, concurrency, targetInputTokens: size, requests: 5, succeeded: 5, failed: 0, retries: 0, failures: {}, complete: true, skipReason: null, incompleteReason: null, requestsPerSecond: 0.6 * concurrency, outputTokensPerSecond: 70 * Math.sqrt(concurrency), tokensEstimated: false, ...extra });
   return {
-    measured: true, complete, incompleteReasons: complete ? [] : ['parallel-16: stopped after 3 failed iterations in a row: Too many requests'], warnings: [], startedUtc, durationMs: 41200, requests: 42, inputTokens: 262000, outputTokens: 5376, tokensEstimated: false, estimatedCostUsd: 0.41,
+    measured: true, complete, incompleteReasons: complete ? [] : ['parallel-16: stopped after 3 failed iterations in a row: Too many requests'], warnings: [], messages: complete ? [TOO_MANY] : [TOO_MANY, { code: 'workloadFailuresInARow', text: 'parallel-16: stopped after 3 failed iterations in a row: Too many requests', parameters: { workload: 'parallel-16', failures: '3', error: 'Too many requests' } }, { code: 'workloadFailuresInARow', text: 'stopped after 3 failed iterations in a row: Too many requests', parameters: { failures: '3', error: 'Too many requests' } }], startedUtc, durationMs: 41200, requests: 42, inputTokens: 262000, outputTokens: 5376, tokensEstimated: false, estimatedCostUsd: 0.41,
     requestTimeoutSeconds: 60, inactivityTimeoutSeconds: 30, stallTimeoutSeconds: 120, timeoutSamples: 30, timeoutReason: null, configuredContextTokens: 32768, reportedContextTokens: 16384, contextSource: 'models', contextComparison: 'reportedSmaller', cacheColdMedianMs: 2310, cacheWarmMedianMs: 840, contentWithheld: false,
     workloads: [workload('latency', 'short', 1, 200), workload('inputScaling', '8k', 1, 8000), workload('concurrency', 'parallel-4', 4, 500), workload('concurrency', 'parallel-16', 16, 500, complete ? {} : { succeeded: 2, failed: 3, failures: { httpStatus: 3 }, complete: false, incompleteReason: 'stopped after 3 failed iterations in a row: Too many requests' }), workload('concurrency', 'parallel-64', 64, 500, { requests: 0, succeeded: 0, complete: false, requestsPerSecond: null, outputTokensPerSecond: null, skipReason: 'needs 64 simultaneous requests, and 16 are allowed' })],
   };

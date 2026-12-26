@@ -35,6 +35,7 @@ namespace Test.Shared.Runner
         {
             return new TestSuiteDescriptor(_Suite, "Runner policy and secrets", new List<TestCaseDescriptor>
             {
+                new TestCaseDescriptor(_Suite, "Remedies", "A name in a command to paste is quoted, or left out when a shell could read more in it", RemediesAsync),
                 new TestCaseDescriptor(_Suite, "Defaults", "API endpoints are allowed and everything else is denied by default", DefaultsAsync),
                 new TestCaseDescriptor(_Suite, "File", "The policy file survives a round trip, and damage is reported, not ignored", FileAsync),
                 new TestCaseDescriptor(_Suite, "Hosts", "Host patterns match exactly what they say", HostsAsync),
@@ -67,6 +68,22 @@ namespace Test.Shared.Runner
         private static string Code(RunnerPolicyChecker checker, RunnerSubject subject)
         {
             return checker.Resolve(subject).Decision.Code ?? "allowed";
+        }
+
+        private static Task RemediesAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (string plain in new string[] { "codex", "my-model_1.0", "a:b" }) CoreAssert.Equal("waffle runner allow harness " + plain, RunnerRemedy.Harness(plain), "plain");
+            foreach (string quoted in new string[] { "my model", "llama (8B)", "caf\u00e9", "[::1]:8000" }) CoreAssert.Equal("waffle runner allow command \"" + quoted + "\" --command <file>", RunnerRemedy.Command(quoted), "quoted");
+            foreach (string? bad in new string?[] { null, "", " ", "-x", "--all", " x", "a;b", "a&b", "a|b", "$(x)", "`x`", "a\"b", "a'b", "a\\b", "%PATH%", "a!b", "a\nb", "a>b", "a<b", "a^b", "*", "a\u202eb", "\u201cx\u201d" })
+            {
+                CoreAssert.Equal("waffle runner allow harness <name>", RunnerRemedy.Harness(bad), "harness " + bad);
+                CoreAssert.Equal("waffle runner allow command <name> --command <file>", RunnerRemedy.Command(bad), "command " + bad);
+                CoreAssert.Equal("waffle runner allow endpoint <host>", RunnerRemedy.Endpoint(bad), "endpoint " + bad);
+                CoreAssert.Equal("waffle runner allow key <NAME> --host <host>", RunnerRemedy.Key(bad, bad), "key " + bad);
+            }
+            CoreAssert.Equal("models.example.com,127.0.0.1:9,,", RunnerRemedy.Host("https://models.example.com/v1") + "," + RunnerRemedy.Host("http://127.0.0.1:9/v1") + "," + RunnerRemedy.Host(null) + "," + RunnerRemedy.Host("x y"), "hosts");
+            return Task.CompletedTask;
         }
 
         private static async Task DefaultsAsync(CancellationToken ct)

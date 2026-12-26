@@ -79,8 +79,11 @@ namespace Waffle.Server.Core.Runs
             List<RunExecutorOption> options = await OptionsAsync(work, token).ConfigureAwait(false);
             RunExecutorOption? ret = options.FirstOrDefault(o => o.Eligible) ?? options.FirstOrDefault(o => o.Reason == RunnerRunExecutor.AtCapacityReason) ?? options.FirstOrDefault(o => o.Reason == OfflineReason);
             if (ret != null) return ret;
-            string reason = options.LastOrDefault(o => o.Executor == "runner")?.Reason ?? (work.NeedsRunner ? "noRunner" : options.FirstOrDefault()?.Reason) ?? "noRunner";
-            throw new ServerException(ErrorCodes.NoExecutor, "Nothing can do this run now (" + reason + ").").With("reason", reason);
+            RunExecutorOption? runner = options.LastOrDefault(o => o.Executor == "runner");
+            string reason = runner?.Reason ?? (work.NeedsRunner ? "noRunner" : options.FirstOrDefault()?.Reason) ?? "noRunner";
+            string? remedy = runner?.Remedy;
+            ServerException none = new ServerException(ErrorCodes.NoExecutor, "Nothing can do this run now (" + reason + ")." + (remedy == null ? "" : " To allow it, run this on the computer of the runner: " + remedy)).With("reason", reason);
+            throw remedy == null ? none : none.With("runner", runner!.Name).With("remedy", remedy);
         }
 
         /// <summary>

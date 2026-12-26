@@ -38,9 +38,18 @@ describe('codes of the contract', () => {
   });
   it('uses only parameters that the documents list', () => {
     for (const code of ['reportMessage', 'planMessage', 'eventCode'].flatMap((l) => CODES[l]!.values)) {
-      const allowed = code === 'budgetReached' ? ['limits'] : documented(code);
+      const allowed = code === 'budgetReached' || code === 'budgetTight' ? ['limits'] : documented(code);
       expect(placeholders(texts[`message.${code}`]!).filter((p) => !allowed.includes(p)), code).toEqual([]);
     }
+  });
+});
+
+describe('reasons of measurements', () => {
+  it('name the measurement, the numbers and the error of the endpoint', () => {
+    expect(codeText('workloadFailuresInARow', { workload: 'parallel-16', failures: '3', error: 'Too many requests' })).toBe('parallel-16: It stopped after too many failures in a row: 3. Too many requests');
+    expect(codeText('workloadAboveMaxContext', { needed: '132000', limit: '32768' })).toBe('It needs 132,000 tokens of context. The setting allows 32,768.');
+    expect(codeText('budgetTight', { tokens: '900', maxTokens: '1000' })).toContain('900');
+    expect(codeText('budgetTight', {})).toBeNull();
   });
 });
 

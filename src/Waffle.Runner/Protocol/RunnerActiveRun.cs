@@ -26,6 +26,8 @@ namespace Waffle.Runner.Protocol
         private decimal? _EstimatedCostUsd = null;
         private long _InputTokens = 0;
         private long _OutputTokens = 0;
+        private long _Measurements = 0;
+        private long _TotalMeasurements = 0;
 
         /// <summary>
         /// The run.
@@ -152,6 +154,28 @@ namespace Waffle.Runner.Protocol
         {
             get { return _OutputTokens; }
             set { _OutputTokens = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Performance measurements finished, warm-up included.
+        /// Limits: 0 or more; a negative value becomes 0.
+        /// Default 0.
+        /// </summary>
+        public long Measurements
+        {
+            get { return _Measurements; }
+            set { _Measurements = RunnerGuard.Count(value); }
+        }
+
+        /// <summary>
+        /// Performance measurements planned, or 0 while the performance step has not started.
+        /// Limits: 0 or more; a negative value becomes 0.
+        /// Default 0.
+        /// </summary>
+        public long TotalMeasurements
+        {
+            get { return _TotalMeasurements; }
+            set { _TotalMeasurements = RunnerGuard.Count(value); }
         }
 
         /// <summary>

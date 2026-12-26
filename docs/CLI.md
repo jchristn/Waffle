@@ -198,7 +198,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--max-tool-iterations <n>` | 12 | Tool loop limit per episode, 1 to 100. A case may raise the limit for itself (for example the long `agency` tasks), up to 100; it never lowers it. |
 | `--max-error-rate <0..1>` | 0.05 | Above this the run is incomplete (exit 3). |
 | `--stop-after-errors <n>` | 5 | Stop early when the first n trials all fail with the same error (for example a wrong model name or endpoint); 0 never stops. |
-| `--max-tokens-total <n>` | none | Token budget, checked before each request with the most it may use (its prompt and `--max-tokens`, or an estimate). When there is no room the run stops cleanly and is marked incomplete. |
+| `--max-tokens-total <n>` | none | Token budget, checked before each request with the most it may use (its prompt and `--max-tokens`, or an estimate). A request without room waits for those in flight. When none is in flight and there is still no room, the run stops cleanly and is marked incomplete. `--dry-run` warns when the estimate is near or above the limit. |
 | `--max-cost-usd <x>` | none | Cost budget, checked the same way; needs `--price-input` or `--price-output`. |
 | `--price-input <usd per MTok>` | none | Enables cost estimates. |
 | `--price-output <usd per MTok>` | none | Enables cost estimates. |
@@ -227,7 +227,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--results-dir <dir>` | none | Write both reports as `<yyyyMMdd-HHmmss UTC>-<model slug>[-<label>].json` and `.md`. When given without `--output`, nothing is written to stdout. |
 | `--label <text>` | none | Added to file names and the report. |
 | `--transcripts none\|failed\|all` | `failed` | Transcript retention. `replay` needs `all`. |
-| `--redact-endpoint` | off | Replace the host of the subject and judge endpoints with `***` everywhere in the reports, including the recorded command line. |
+| `--redact-endpoint` | off | Replace the host of the subject and judge endpoints with `***` everywhere in the reports, including the recorded command line, and leave out the name of this computer. |
 | `--fail-under <id=score,...>` | none | Exit 1 when a listed dimension, sub-dimension or `overall` scores below its threshold (0 to 1). An id that the run does not evaluate is an error before the first request, also with `--dry-run` (exit 2). Repeatable. |
 | `--suite-dir <dir>` | none | Extra suites, repeatable (holdout cases). |
 | `--dry-run` | off | Print the case count, the case target and the dimension with the fewest cases, context limit, request estimate, token estimate and cost estimate to stdout, plus a warning for any dimension whose templates cannot reach the target, then exit 0. Sends no requests to the model (for a harness subject the harness is run once with `--version` to record its version; no episode starts). |
@@ -292,10 +292,11 @@ waffle check --model <name> [subject options] [judge options]
 
 Sends one tiny request to the subject and prints the model, the served model, the latency, the response and the
 token usage. When tools are enabled and the subject supports simulated tools, a second request offers one tool and
-reports whether the model called it. With `--judge-model`, the judge is probed the same way, and a warning is printed
-when the judge is from the same model family as the subject. Exits 0 when the
-subject and the judge answered, 1 otherwise. A model or endpoint that rejects a request with tools gets a note, not a
-failure: a run reports the cases that need tools as not applicable and runs all others. Failures go to stderr.
+reports whether the model called it. An empty reply is a failed probe with its own explanation, because a connection that
+returns nothing would look like a weak model. With `--judge-model`, the judge is probed the same way, and a warning is
+printed when the judge is from the same model family as the subject. Exits 0 when the subject and the judge answered with
+text, 1 otherwise. A model or endpoint that rejects a request with tools gets a note, not a failure: a run reports the
+cases that need tools as not applicable and runs all others. Failures go to stderr.
 
 With `--access harness`, `check` runs one short real agent episode in a temporary sandbox, so it asks for
 confirmation first, like `run`; pass `--yes` when stdin is not interactive.
@@ -340,7 +341,9 @@ waffle compare --baseline <a.json> --candidate <b.json> [options]
 | `--format table\|md\|json` | `table` on a terminal, else `md` | Format printed to stdout. `table` shows the dimensions and the sub-dimensions whose change is significant; `md` has every sub-dimension. Both end with `RESULT: PASS` or `RESULT: REGRESSION`. |
 | `--no-color` | off | No ANSI colors in the table. |
 
-Exits 1 on a regression, or when the case sets differ without `--allow-partial`.
+Exits 1 on a regression, or when the case sets differ without `--allow-partial`. `too few cases to tell` means that no
+change could be significant with so few matched cases. It is a warning and does not change the exit code
+(`docs/SCORING.md`).
 
 ## report
 
