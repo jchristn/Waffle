@@ -39,8 +39,8 @@ export interface Filter {
   integer?: boolean;
 }
 
-/** An action for the chosen rows. `done` clears the choice and loads the table again. */
-export interface BulkAction<T> { label: string; icon?: IconName; danger?: boolean; min?: number; max?: number; onSelect: (rows: T[], done: () => void) => void }
+/** An action for the chosen rows. `done` clears the choice and loads the table again. `problem` says why it is not possible for these rows. */
+export interface BulkAction<T> { label: string; icon?: IconName; danger?: boolean; min?: number; max?: number; problem?: (rows: T[]) => string | null; onSelect: (rows: T[], done: () => void) => void }
 
 export interface DataTableProps<T> {
   /** Identifies saved columns and page size. */
@@ -195,6 +195,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
 
   // A row that left the page since it was chosen is not acted on, so the number in a question is right.
   const chosen = rows.filter((r) => selected.has(rowId(r)));
+  const refusals = (chosen.length > 0 ? bulk ?? [] : []).map((b) => b.problem?.(chosen) ?? null);
   const allIds = rows.map(rowId);
   const allSelected = allIds.length > 0 && allIds.every((x) => selected.has(x));
   const toggle = (key: string) => setSelected((old) => { const next = new Set(old); if (!next.delete(key)) next.add(key); return next; });
@@ -258,8 +259,13 @@ export default function DataTable<T>(props: DataTableProps<T>) {
       {bulk && chosen.length > 0 && (
         <div className="bulk" role="status">
           <span>{t('table.selected', { count: chosen.length, value: formatNumber(chosen.length) })}</span>
-          {bulk.map((b) => <button key={b.label} type="button" className={`btn btn-small ${b.danger ? 'btn-danger' : ''}`} disabled={chosen.length < (b.min ?? 1) || chosen.length > (b.max ?? Infinity)} onClick={() => b.onSelect(chosen, () => { setSelected(new Set()); reload(); })}>{b.icon && <Icon name={b.icon} size={13} />}{b.label}</button>)}
+          {bulk.map((b, i) => {
+            const refused = refusals[i] ?? null;
+            // A button with a reason stays reachable by keyboard, so that the reason is read with it.
+            return <button key={b.label} type="button" className={`btn btn-small ${b.danger ? 'btn-danger' : ''}`} disabled={refused === null && (chosen.length < (b.min ?? 1) || chosen.length > (b.max ?? Infinity))} aria-disabled={refused === null ? undefined : true} aria-describedby={refused === null ? undefined : `${id}-bulk-${i}`} onClick={() => { if (refused === null) b.onSelect(chosen, () => { setSelected(new Set()); reload(); }); }}>{b.icon && <Icon name={b.icon} size={13} />}{b.label}</button>;
+          })}
           <button type="button" className="btn btn-small btn-ghost" onClick={() => setSelected(new Set())}>{t('table.clearSelection')}</button>
+          {refusals.map((reason, i) => reason && <span key={bulk[i]!.label} id={`${id}-bulk-${i}`} className="bulk-reason small"><b>{bulk[i]!.label}</b>: {reason}</span>)}
         </div>
       )}
       {error && data && <Notice tone="danger" action={<button type="button" className="btn btn-small" onClick={reload}>{t('common.retry')}</button>}>{errorText(error)}</Notice>}

@@ -17,7 +17,7 @@ const placeholders = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map(
 function documented(code: string): string[] {
   const root = path.resolve(import.meta.dirname, '..', '..', '..', 'docs');
   const report = fs.readFileSync(path.join(root, 'REPORT_FORMAT.md'), 'utf8').split('\n').find((l) => l.startsWith(`| \`${code}\` |`));
-  const notes = fs.readFileSync(path.join(root, 'contracts', 'rest-contracts.md'), 'utf8').split('\n').filter((l) => l.startsWith('- `planMessage`') || l.startsWith('- `eventCode`')).flatMap((l) => l.split('. ')).find((l) => l.includes(`\`${code}\``));
+  const notes = fs.readFileSync(path.join(root, 'contracts', 'rest-contracts.md'), 'utf8').split('\n').filter((l) => l.startsWith('- `planMessage`') || l.startsWith('- `eventCode`') || l.startsWith('- `resumeMessage`')).flatMap((l) => l.split('. ')).find((l) => l.includes(`\`${code}\``));
   return [...(report ?? notes ?? '').matchAll(/`(\w+)`/g)].map((m) => m[1]!);
 }
 
@@ -25,19 +25,19 @@ beforeAll(() => startI18n('en'));
 afterEach(() => setActiveLocale('en'));
 
 describe('codes of the contract', () => {
-  it.each([['reportMessage', 'message'], ['planMessage', 'message'], ['eventCode', 'message'], ['errorClass', 'errorClass'], ['missingReason', 'missing'], ['stopReason', 'stopReason'], ['refusedBy', 'refusedBy'], ['settingOrigin', 'origin'], ['auditResourceType', 'resourceType'], ['healthStatus', 'status']])('%s: every code has a text', (list, group) => {
+  it.each([['reportMessage', 'message'], ['planMessage', 'message'], ['eventCode', 'message'], ['resumeMessage', 'message'], ['errorClass', 'errorClass'], ['missingReason', 'missing'], ['stopReason', 'stopReason'], ['refusedBy', 'refusedBy'], ['settingOrigin', 'origin'], ['auditResourceType', 'resourceType'], ['healthStatus', 'status']])('%s: every code has a text', (list, group) => {
     expect(CODES[list]!.values.length).toBeGreaterThan(1);
     expect(CODES[list]!.values.filter((v) => !(`${group}.${v}` in texts))).toEqual([]);
   });
   it('has no text for a message the contract does not know', () => {
-    const known = new Set(['reportMessage', 'planMessage', 'eventCode'].flatMap((l) => CODES[l]!.values));
+    const known = new Set(['reportMessage', 'planMessage', 'eventCode', 'resumeMessage'].flatMap((l) => CODES[l]!.values));
     expect(Object.keys(texts).filter((k) => k.startsWith('message.') && !known.has(k.slice(8)))).toEqual([]);
   });
   it('names every audit event with words of the catalog', () => {
     for (const type of CODES.auditEventType!.values) expect(eventText(type) !== humanize(type) || `eventType.${type}` in texts, type).toBe(true);
   });
   it('uses only parameters that the documents list', () => {
-    for (const code of ['reportMessage', 'planMessage', 'eventCode'].flatMap((l) => CODES[l]!.values)) {
+    for (const code of ['reportMessage', 'planMessage', 'eventCode', 'resumeMessage'].flatMap((l) => CODES[l]!.values)) {
       const allowed = code === 'budgetReached' || code === 'budgetTight' ? ['limits'] : documented(code);
       expect(placeholders(texts[`message.${code}`]!).filter((p) => !allowed.includes(p)), code).toEqual([]);
     }

@@ -8,7 +8,7 @@ import PageHeader from './PageHeader.tsx';
 import RecordInspector from './RecordInspector.tsx';
 import type { RecordKind } from '../api/records.ts';
 import type { Editable, Lists } from '../api/waffle.ts';
-import { toApiError } from '../api/errors.ts';
+import { toApiError, type ApiError } from '../api/errors.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
@@ -130,7 +130,7 @@ export default function ResourcePage<K extends Kind>(props: ResourceProps<K>) {
 }
 
 /** Dialog around a list of fields. Stays open, with the server's problems on the fields, when saving fails. */
-export function ResourceForm({ title, specs, source, note, onSave, onClose, action }: { title: string; specs: readonly FieldSpec[]; source: Record<string, unknown> | null; note?: ReactNode; onSave: (values: Record<string, unknown>) => Promise<void>; onClose: () => void; action?: string }) {
+export function ResourceForm({ title, specs, source, note, remedy, onSave, onClose, action }: { title: string; specs: readonly FieldSpec[]; source: Record<string, unknown> | null; note?: ReactNode; /** What to do about a refusal of the server, below its reason. */ remedy?: (error: ApiError) => ReactNode; onSave: (values: Record<string, unknown>) => Promise<void>; onClose: () => void; action?: string }) {
   const { t } = useText();
   const { confirm } = useFeedback();
   // The specs are fixed while the dialog is open.
@@ -157,6 +157,7 @@ export function ResourceForm({ title, specs, source, note, onSave, onClose, acti
     <Modal title={title} onClose={() => void close()} footer={<><button type="button" className="btn" onClick={() => void close()}>{t('common.cancel')}</button><button type="submit" form="resource-form" className="btn btn-primary" disabled={busy}>{action ?? t('common.save')}</button></>}>
       <form id="resource-form" className="form" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <FormSummary form={form} attempted={attempted} />
+        {form.serverError && remedy?.(form.serverError)}
         <div className="form-grid">{short.map((s) => <Field key={s.name} spec={s} form={form} />)}</div>
         {long.map((s) => <Field key={s.name} spec={s} form={form} />)}
         {note}

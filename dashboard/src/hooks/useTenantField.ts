@@ -28,6 +28,13 @@ export function useTenantNames(): ((id: string | null) => string) | null {
   return useMemo(() => (!system || tenantId || !tenants ? null : (id) => (id ? tenants.find((x) => x.id === id)?.name ?? id : '-')), [system, tenantId, tenants]);
 }
 
+/** The name of a tenant when a system administrator looks at a record of it while another one, or all of several, are chosen. Null when it is clear. */
+export function useForeignTenant(id: string | null | undefined): string | null {
+  const { can, tenantId, tenants } = useSession();
+  if (!id || !can('systemAdministrator') || tenantId === id || (tenantId === '' && (tenants?.length ?? 0) < 2)) return null;
+  return tenants?.find((x) => x.id === id)?.name ?? id;
+}
+
 /** Take the tenant out of the values of a form. */
 export function splitTenant(values: Record<string, unknown>): { tenantId: string | null; rest: Record<string, unknown> } {
   const { tenantId, ...rest } = values;

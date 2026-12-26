@@ -83,8 +83,11 @@ namespace Test.Shared.Server.Support
         /// <param name="status">Expected status.</param>
         /// <param name="code">Expected code.</param>
         /// <param name="field">Field that must be named, or null.</param>
+        /// <param name="problem">Code of the problem with the field, or null for any.</param>
+        /// <param name="parameter">Name of a value of that problem, or null for none.</param>
+        /// <param name="value">What the value must be.</param>
         /// <returns>Error.</returns>
-        public ErrorResponse Fails(int status, string code, string? field = null)
+        public ErrorResponse Fails(int status, string code, string? field = null, string? problem = null, string? parameter = null, string? value = null)
         {
             Expect(status);
             ErrorResponse error = As<ErrorResponse>();
@@ -92,6 +95,7 @@ namespace Test.Shared.Server.Support
             CoreAssert.True(error.Message.Length > 0, Request + ": the error needs a message");
             CoreAssert.Equal(Headers["x-request-id"], error.RequestId, Request + ", request id in the error");
             if (field != null) CoreAssert.True(error.Fields.Any(f => f.Field == field), Request + ": expected a problem with " + field + " but got " + Text);
+            if (problem != null) CoreAssert.True(error.Fields.Any(f => f.Field == field && f.Code == problem && (parameter == null || (f.Parameters.TryGetValue(parameter, out string? given) && given == value))), Request + ": expected " + problem + " " + value + " at " + field + " but got " + Text);
             return error;
         }
 

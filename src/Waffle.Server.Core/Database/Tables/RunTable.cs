@@ -26,6 +26,8 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<Run>("request_hash", x => x.RequestHash, (x, r, i) => x.RequestHash = r.TextOrNull(i)),
             new Column<Run>("request_document", x => x.RequestDocument, (x, r, i) => x.RequestDocument = r.JsonOrNull(i)),
             new Column<Run>("selection", x => x.Selection, (x, r, i) => x.Selection = r.Texts(i)),
+            new Column<Run>("steps", x => x.Steps, (x, r, i) => x.Steps = r.Texts(i)),
+            new Column<Run>("record_names", x => x.RecordNames, (x, r, i) => x.RecordNames = r.Map(i)),
             new Column<Run>("subject_name", x => x.SubjectName, (x, r, i) => x.SubjectName = r.TextOrNull(i)),
             new Column<Run>("subject_access", x => x.SubjectAccess, (x, r, i) => x.SubjectAccess = r.TextOrNull(i)),
             new Column<Run>("provider", x => x.Provider, (x, r, i) => x.Provider = r.TextOrNull(i)),

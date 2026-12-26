@@ -108,6 +108,8 @@ legend { padding: 0 6px; font-weight: 650; font-size: var(--fs-sm); }
 .filter-toggle { display: none; }
 .column-picker { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 12px 10px; align-items: center; }
 .bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 12px 10px; padding: 7px 10px; border-radius: var(--radius); background: var(--accent-soft); font-size: var(--fs-sm); }
+.bulk [aria-disabled="true"] { opacity: .5; cursor: default; }
+.bulk-reason { flex-basis: 100%; overflow-wrap: anywhere; }
 .table-scroll { overflow-x: auto; position: relative; }
 table.data .num { white-space: nowrap; }
 table.data .tag { white-space: nowrap; }

@@ -45,7 +45,9 @@ namespace Waffle.Reporting
             Row(sb, "Tools", report.Subject.Tools);
             Row(sb, "Sampling", Sampling(report));
             Row(sb, "Judge", report.Judge == null ? "none" : report.Judge.Model + (report.Judge.Family == null ? "" : " (" + report.Judge.Family + ")") + (report.Judge.Kappa == null ? ", uncalibrated" : ", kappa " + F2(report.Judge.Kappa)));
-            Row(sb, "Selection", report.Selection.Requested + " (" + String.Join(", ", report.Selection.Dimensions) + ")");
+            string? steps = ReportSteps.WithoutCases(report);
+            if (steps != null) Row(sb, "Steps", steps);
+            else Row(sb, "Selection", report.Selection.Requested + " (" + String.Join(", ", report.Selection.Dimensions) + ")");
             Row(sb, "Settings", report.Settings.DescribeCases() + ", trials " + report.Settings.Trials + ", seed " + report.Settings.Seed + ", bootstrap " + report.Settings.BootstrapResamples + ", max context " + report.Settings.MaxContextTokens);
             if (report.Settings.Label != null) Row(sb, "Label", report.Settings.Label);
             if (report.Profile != null) Row(sb, "Run profile", report.Profile.Name);

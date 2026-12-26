@@ -444,6 +444,8 @@ namespace Waffle.Server.Core.Database.Postgresql.Queries
                 request_hash TEXT COLLATE "C",
                 request_document TEXT COLLATE "C",
                 selection TEXT COLLATE "C" NOT NULL,
+                steps TEXT COLLATE "C" NOT NULL,
+                record_names TEXT COLLATE "C" NOT NULL,
                 subject_name TEXT COLLATE "C",
                 subject_access TEXT COLLATE "C",
                 provider TEXT COLLATE "C",

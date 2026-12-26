@@ -275,9 +275,10 @@ namespace Test.Shared.Server
             (await host.Admin.PostAsync("/api/v1/runners/" + machine.Id + "/revoke", null, ct).ConfigureAwait(false)).Expect(200);
             run = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Failed, ct).ConfigureAwait(false);
             await machine.EndedAsync().ConfigureAwait(false);
-            CoreAssert.True(run.CompletedTrials >= 3 && run.Requests > 0 && run.ReplayBlockedBy == "noReport", "what came before is kept");
+            CoreAssert.True(run.CompletedTrials >= 3 && run.Requests > 0 && !run.HasReport, "what came before is kept");
             List<RunEvent> events = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/events?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunEvent>>().Objects;
             CoreAssert.Equal(1, events.Count(e => e.Code == RunMessageCodes.RunnerRevoked && e.Parameters["runner"] == "gone"), "the events say what happened: " + String.Join(",", events.Select(e => e.Code)));
+            using McpTestClient assistant = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
             foreach (string code in new string[] { RunMessageCodes.ResumeRunnerRevoked, RunMessageCodes.ResumeRunnerDeleted })
             {
                 if (code == RunMessageCodes.ResumeRunnerDeleted) CoreAssert.True((await host.Admin.DeleteAsync("/api/v1/runners/" + machine.Id, ct).ConfigureAwait(false)).Status < 300, "deleted");
@@ -286,6 +287,9 @@ namespace Test.Shared.Server
                 ApiReply refused = await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false);
                 refused.Fails(409, "invalidState");
                 CoreAssert.True(refused.Text.Contains("\"reason\":\"" + code + "\"", StringComparison.Ordinal), "the refusal names the reason: " + refused.Text);
+                string told = (await assistant.CallAsync("waffle_get_run", new { runId = run.Id }, ct).ConfigureAwait(false)).Good().Json.GetRawText();
+                CoreAssert.True(told.Contains("\"code\":\"" + code + "\"", StringComparison.Ordinal) && told.Contains("Start a new run instead.", StringComparison.Ordinal), "MCP says it too: " + told);
+                (await assistant.CallAsync("waffle_resume_run", new { runId = run.Id }, ct).ConfigureAwait(false)).Fails("invalidState");
             }
         }
 

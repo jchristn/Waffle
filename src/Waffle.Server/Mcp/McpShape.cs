@@ -4,12 +4,13 @@ namespace Waffle.Server.Mcp
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
+    using System.Reflection;
     using System.Text.Json;
     using System.Text.Json.Nodes;
+    using System.Text.Json.Serialization;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
-    using Waffle.Server.Http;
 
     /// <summary>
     /// Makes results small enough for a model to read.
@@ -34,7 +35,8 @@ namespace Waffle.Server.Mcp
         public static List<string> FieldsOf(Type type)
         {
             Require.NotNull(type, nameof(type));
-            return QueryBinder.Properties(type).Keys.ToList();
+            // Also computed ones, such as the totals of a run.
+            return type.GetProperties().Where(p => p.CanRead && p.GetIndexParameters().Length < 1 && p.GetCustomAttribute<JsonIgnoreAttribute>() == null).Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name)).ToList();
         }
 
         /// <summary>

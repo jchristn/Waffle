@@ -35,8 +35,15 @@ A run has 13 tabs, each with its own address: `/runs/<id>` for the overview, and
 A new run can measure the performance of a model: "Steps" chooses between what the profile says, the cases, the performance
 step, both, or only task packs. The review shows what would be measured and what the server's limits skip. The Performance tab shows the times,
 the suggested timeouts, the context size, the effect of the prompt cache, and why something was not measured.
-A run that only measured opens on this tab. What measurements used is part of every sum, on Home, in Analytics and on the run,
-and is named beside it, so it can be told apart from the cases.
+A run that only measured opens on this tab.
+
+Every total of tokens, requests and cost has the same parts everywhere: the cases, the measurements, the task packs, the judge, and what a
+run used before it started over. The parts are named beside the total, and the Usage tab of a run lists each of them. A part without a
+known price leaves the cost of the run unknown.
+
+"Resume" continues a run from its finished trials. For a run on a runner these are on that runner. The page says before you resume when the
+runner is away, and it asks first when the trials are lost and the run would start over. The button is closed, with the reason, when the
+runner was revoked or deleted.
 
 A trial shows where its time went: waiting in Waffle, waiting between retries, the time to the first output, generating, tools,
 grading and the rest. The parts add up to the total time. A part that is not known says why, and "Model time" leaves out all
@@ -64,6 +71,13 @@ The list of runs starts with those that have not ended, so a run that waits for 
 can be chosen and compared, exported or deleted. The question before a deletion names the runs and how many there are. Pinned
 runs, runs that have not ended and runs that a baseline uses stay, and a message says which and why.
 
+An action that is not possible for the chosen runs is closed, with the reason beside it: a comparison needs two runs of one
+tenant that both have a score, and an export needs runs of one tenant that have a report. A run of task packs only has neither.
+"Compare" takes the older run as the baseline, whichever was chosen first.
+
+"What ran" names the selection of a run, and "Task packs" or "Performance" for a run without cases. Its trials then count the
+finished tasks. The filter of the same name finds such runs.
+
 An export asks for the format. Markdown is a report that anybody can read, JSON holds every value and can be imported. The
 dashboard waits for the file and offers it in a message on the page where you are. It stays available under Jobs.
 
@@ -73,7 +87,8 @@ A comparison at `/compare/<id>` marks a difference that is larger than the toler
 for viewers too, because it holds scores and no conversations.
 
 `/analytics/quality` draws only runs that measured the same behaviors in one chart. When there are others, "Selection" switches
-to them. With more than eight models, those with the most scores are drawn.
+to them. With more than eight models, those with the most scores are drawn. Groups with the same selection say how they differ,
+for example "without a judge".
 
 Three roles exist. A viewer reads. A tenant administrator also starts runs and changes records of the tenant. A system
 administrator also manages tenants, server settings and restarts. Pages and buttons that a role cannot use are left out, and
@@ -92,6 +107,7 @@ Things that hold on every page:
 - Chosen columns, page size, colors and language are kept in the browser. So is the tenant that a system administrator
   chose, for each person, until that tenant is gone. On a phone the tenant is in a line below the top bar.
 - With "All tenants", lists have a column for the tenant, and every form that creates something asks for one.
+- A run that is opened by its address keeps its own tenant for every action. The page names it when it differs from the chosen one.
 - What failed to load while the server was away loads again when it is back.
 - A value that does not exist is shown as `-` with its reason: not recorded, not applicable, or hidden from the role.
 - Text from models is only ever shown as text. Characters that hide or reorder text are shown as codes such as `<U+202E>`.
@@ -140,7 +156,7 @@ A new field needs a name in `src/i18n/locales/en.json` (`field.<name>`). A test 
 | `admin@waffle` | System administrator |
 | `team@waffle` | Tenant administrator |
 | `viewer@waffle` | Viewer |
-| `research@waffle` | Tenant administrator of an empty tenant, where the setup wizard opens |
+| `research@waffle` | Tenant administrator of a tenant without a subject, where the setup wizard opens |
 
 Production code never imports it. `npm run build` ends with `scripts/check-dist.mjs`, which fails when mock code is in the output.
 

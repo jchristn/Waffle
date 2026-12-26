@@ -25,8 +25,8 @@ export function quarter(done: number, total: number): number {
 }
 
 /** Whether trials ended but the run has no report, which would hold the score, for example because the runner was revoked. */
-export function reportMissing(run: Pick<Run, 'state' | 'source' | 'overallScore' | 'replayBlockedBy' | 'completedTrials'>): boolean {
-  return !isActive(run) && run.source !== 'import' && run.overallScore === null && run.replayBlockedBy === 'noReport' && run.completedTrials > 0;
+export function reportMissing(run: Pick<Run, 'state' | 'source' | 'overallScore' | 'hasReport' | 'completedTrials'>): boolean {
+  return !isActive(run) && run.source !== 'import' && run.overallScore === null && !run.hasReport && run.completedTrials > 0;
 }
 
 /** The catalog key of the reason why a run has no score. */

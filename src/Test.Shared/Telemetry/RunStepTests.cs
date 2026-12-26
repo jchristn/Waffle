@@ -151,8 +151,18 @@ namespace Test.Shared.Telemetry
                 foreach (string part in new string[] { "## Performance\n\nThis step never enters a score.", "| a\\|b | 1 | 0 |", "- Warning: one # two\n", "**Incomplete: limit # three**", "## Task packs\n\nThis step never enters a score.", "Content hash " + report.Packs.Packs[0].ContentHash, "| Task | Pass rate |" })
                     CoreAssert.True(text.Contains(part, StringComparison.Ordinal), "no '" + part + "' in " + text);
                 CoreAssert.True(text.IndexOf("## Performance", StringComparison.Ordinal) < text.IndexOf("## Task packs", StringComparison.Ordinal) && text.IndexOf("## Task packs", StringComparison.Ordinal) < text.IndexOf("## Usage and cost", StringComparison.Ordinal), "order");
+                // The selection says something only about cases, and `quick` is there when nobody asked for any.
+                CoreAssert.True(text.Contains("| Selection |", StringComparison.Ordinal) && !text.Contains("| Steps |", StringComparison.Ordinal), "a report with cases names its selection");
+                List<CaseResult> cases = report.Cases;
+                report.Cases = new List<CaseResult>();
+                text = MarkdownReportWriter.Render(report);
+                CoreAssert.True(text.Contains("| Steps | performance, task packs |", StringComparison.Ordinal) && !text.Contains("| Selection |", StringComparison.Ordinal), "a report without cases says what ran: " + text);
+                CoreAssert.Equal("performance,packs", String.Join(",", ReportSteps.Of(report)), "steps");
+                report.Cases = cases;
                 report.Performance = null;
+                CoreAssert.Equal("behavior,packs", String.Join(",", ReportSteps.Of(report)), "steps with cases");
                 report.Packs = null;
+                CoreAssert.True(ReportSteps.WithoutCases(new EvaluationReport()) == null && ReportSteps.WithoutCases(report) == null, "the selection stays");
                 text = MarkdownReportWriter.Render(report);
                 CoreAssert.True(!text.Contains("## Performance", StringComparison.Ordinal) && !text.Contains("## Task packs", StringComparison.Ordinal), "sections without steps");
             }

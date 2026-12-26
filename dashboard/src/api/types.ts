@@ -473,8 +473,12 @@ export interface Run {
   parentRunId: string | null;
   /** User that started or imported it. */
   createdByUserId: string | null;
-  /** Dimensions, groups or templates asked for. */
+  /** Dimensions, groups or templates asked for. Says something only when `steps` has `behavior`. */
   selection: string[];
+  /** What the run does: `behavior` for the cases, `performance` and `packs`, in this order. An imported run has what its report has. */
+  steps: string[];
+  /** Names, at the start of the run, of its subject, judge and runner and of the stored suites and packs in its request, by record id. They stay when a record is deleted. */
+  recordNames: Record<string, string>;
   /** Subject name when it started. */
   subjectName: string | null;
   /** How the subject was reached. */
@@ -635,6 +639,8 @@ export interface Run {
   pinned: boolean;
   /** When its captured content was deleted by retention. */
   contentExpiredUtc: string | null;
+  /** Whether the run has a report that can be read and exported. A run of task packs alone has none. */
+  hasReport: boolean;
   /** Why another judge cannot grade its stored conversations, a value of `replayProblem`, or null when one can. */
   replayBlockedBy: string | null;
   /** When it was queued. */
@@ -2693,6 +2699,12 @@ export interface ScorePoint {
   selection: string[];
   /** Hash of the sub-dimensions behind the score. Only scores with the same value cover the same behaviors. */
   selectionHash: string;
+  /** Sub-dimensions behind the score, the number that `selectionHash` covers. */
+  subDimensions: number;
+  /** Whether the run had a judge. Without one, the behaviors that only a judge can grade have no score. */
+  judged: boolean;
+  /** Whether every planned trial of the run ran. */
+  complete: boolean;
   /** Start of the run. */
   atUtc: string;
 }
@@ -2925,10 +2937,12 @@ export interface SettingsUpdateRequest {
 export interface FieldError {
   /** Field in camel case, or a JSON path. */
   field: string;
-  /** Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, or `incorrect` for a wrong current password. */
+  /** Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, `incorrect` for a wrong current password, `deleted` for a record of an earlier run that is gone, `inactive` for one that is turned off, `severalTenants` for runs that must belong to one tenant, `noReport` for a run without a report, or `unsafePath` for a path that leaves its folder. */
   code: string;
   /** English message. */
   message: string;
+  /** Values for a translated message: `name` with `deleted`, `inactive` and `noReport`, and `path` with problems of uploaded files. Often empty. */
+  parameters: Record<string, string>;
 }
 
 /** Every error has this shape. */

@@ -4,6 +4,7 @@ import { RUN_SETTINGS } from '../config/runSettings.ts';
 import { formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { originText, settingText } from './SettingsEditor.tsx';
+import UnlistedOption from './UnlistedOption.tsx';
 import TableScroll from './TableScroll.tsx';
 
 /** Settings with their final value and where each came from. */
@@ -26,7 +27,7 @@ export default function ResolvedTable({ settings, title, running }: { title: str
         <div className="row">
           <label className="check"><input type="checkbox" checked={changed} onChange={(e) => setChanged(e.target.checked)} /><span>{t('setting.onlyChanged')}</span></label>
           {folded > 0 && <label className="check"><input type="checkbox" checked={idle} onChange={(e) => { setIdle(e.target.checked); setStep(''); }} /><span>{t('setting.showIdle', { count: folded, value: formatNumber(folded) })}</span></label>}
-          <select className="language" aria-label={label('field', 'step')} value={step} onChange={(e) => setStep(e.target.value)}><option value="">{t('table.any')}</option>{steps.map((s) => <option key={s} value={s}>{label('step', s)}</option>)}</select>
+          <select className="language" aria-label={label('field', 'step')} value={step} onChange={(e) => setStep(e.target.value)}><option value="">{t('table.any')}</option><UnlistedOption value={step} listed={steps} text={label('step', step)} />{steps.map((s) => <option key={s} value={s}>{label('step', s)}</option>)}</select>
         </div>
       </div>
       <TableScroll className="table-windowed" label={title}>

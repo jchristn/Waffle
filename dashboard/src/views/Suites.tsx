@@ -126,10 +126,12 @@ function SuitePage({ id }: { id: string }) {
         <button type="button" className="btn" onClick={() => void api.validateStored('suites', id).then(setCheck, notifyError)}><Icon name="check" />{t('profile.validate')}</button>
       </PageHeader>
       {check && <Validation result={check} />}
-      {!data.valid && <Notice tone="danger">{data.errors.map((e) => <div key={e} dir="auto">{e}</div>)}</Notice>}
+      {/* The check above repeats these errors. */}
+      {!data.valid && !check && <Notice tone="danger">{data.errors.map((e) => <div key={e} dir="auto">{e}</div>)}</Notice>}
       <details className="panel"><summary>{t('common.details')}</summary><RecordFields kind="Suite" record={data} /></details>
       <FileBrowser kind="suites" id={id} />
-      <Templates title={t('suite.ownTemplates')} suiteId={data.builtIn ? undefined : id} />
+      {/* A suite with errors has no templates to load, and its errors stand above. */}
+      {data.valid ? <Templates title={t('suite.ownTemplates')} suiteId={data.builtIn ? undefined : id} /> : <p className="muted">{t('suite.noTemplates')}</p>}
     </>
   );
 }

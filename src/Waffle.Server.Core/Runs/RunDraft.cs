@@ -16,6 +16,7 @@ namespace Waffle.Server.Core.Runs
         private List<string> _Selection = new List<string>();
         private List<ISuiteSource> _Suites = new List<ISuiteSource>();
         private List<Pack> _Packs = new List<Pack>();
+        private Dictionary<string, string> _Names = new Dictionary<string, string>();
         private List<PackOutline> _Outlines = new List<PackOutline>();
 
         internal RunRequest Request { get; }
@@ -65,6 +66,15 @@ namespace Waffle.Server.Core.Runs
         {
             get { return _Outlines; }
             init { _Outlines = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Names of the records the request names, by id.
+        /// </summary>
+        internal Dictionary<string, string> Names
+        {
+            get { return _Names; }
+            init { _Names = Require.NoNulls(value); }
         }
 
         internal RunWork Work { get; }

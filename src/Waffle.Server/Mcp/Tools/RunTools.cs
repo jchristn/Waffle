@@ -24,7 +24,7 @@ namespace Waffle.Server.Mcp.Tools
         /// <summary>
         /// Fields that describe a run in a list or after an action.
         /// </summary>
-        public static IReadOnlyList<string> Fields { get; } = new List<string> { "id", "name", "state", "source", "subjectId", "subjectName", "model", "overallScore", "overallLow", "overallHigh", "trialCount", "completedTrials", "errorCount", "packTrials", "completedPackTrials", "passedPackTrials", "inputTokens", "outputTokens", "estimatedCostUsd", "complete", "incompleteReason", "errorCode", "startedUtc", "completedUtc", "createdUtc" };
+        public static IReadOnlyList<string> Fields { get; } = new List<string> { "id", "name", "state", "source", "subjectId", "subjectName", "model", "overallScore", "overallLow", "overallHigh", "trialCount", "completedTrials", "errorCount", "packTrials", "completedPackTrials", "passedPackTrials", "inputTokens", "outputTokens", "estimatedCostUsd", "judgeInputTokens", "judgeOutputTokens", "judgeCostUsd", "totalTokens", "totalCostUsd", "complete", "incompleteReason", "resume", "errorCode", "startedUtc", "completedUtc", "createdUtc" };
 
         private const string _Group = "Runs";
         private static readonly string[] _Standard = new string[] { "default" };
@@ -102,7 +102,7 @@ namespace Waffle.Server.Mcp.Tools
                 (call, filter) => call.Services.Runs.ListAsync(call.Caller, filter, call.Token));
             yield return Action("waffle_pause_run", "Pause a run", "Pauses a waiting or running run. Trials in progress finish and no new ones start. waffle_resume_run continues it.",
                 (runs, caller, id, token) => runs.PauseAsync(caller, id, token), new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidState });
-            yield return Action("waffle_resume_run", "Resume a run", "Continues a paused, incomplete, failed or cancelled run with the limits it was started with. Finished trials are kept. When errors had ended the run, its errored trials run again: trialsToRepeat says how many. It sends requests to the model again, so ask the user first.",
+            yield return Action("waffle_resume_run", "Resume a run", "Continues a paused, incomplete, failed or cancelled run with the limits it was started with. Finished trials are kept, unless resume.startsOver of the run is true. When errors had ended the run, its errored trials run again: trialsToRepeat says how many. It sends requests to the model again, so ask the user first.",
                 (runs, caller, id, token) => runs.ResumeAsync(caller, id, token), new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidState, ErrorCodes.NoExecutor }, true);
             yield return Action("waffle_cancel_run", "Cancel a run", "Stops a run that has not ended. Finished trials are kept, and waffle_resume_run can continue it.",
                 (runs, caller, id, token) => runs.CancelAsync(caller, id, token), new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidState }, false, true);
@@ -221,6 +221,8 @@ namespace Waffle.Server.Mcp.Tools
 
         private static string Next(Run run)
         {
+            // Continuing costs more or is not possible, and nothing else says so.
+            if (run.Resume?.Reason != null && run.Source != RunSourceEnum.Import) return run.Resume.Reason.Text;
             if (run.State == RunStateEnum.WaitingForRunner) return "The run waits for a runner. waffle_enumerate_runners shows which are online.";
             if (RunStates.Active.Contains(run.State) || RunStates.Waiting.Contains(run.State)) return "Call waffle_get_run again after some seconds to follow it.";
             if (run.State == RunStateEnum.Paused) return "waffle_resume_run continues it.";

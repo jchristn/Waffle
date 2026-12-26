@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import ActionMenu from '../../components/ActionMenu.tsx';
 import Badge, { Tag } from '../../components/Badge.tsx';
 import { CopyableId } from '../../components/CopyButton.tsx';
+import ForeignTenant from '../../components/ForeignTenant.tsx';
 import Icon from '../../components/Icon.tsx';
 import PageHeader from '../../components/PageHeader.tsx';
 import { Empty, ErrorState, Loading, Notice } from '../../components/States.tsx';
@@ -58,7 +59,7 @@ export default function RunPage() {
       <RunAnnouncer key={run.id} run={run} />
       <PageHeader
         title={run.name} crumbs={[{ label: t('nav.runs'), to: '/runs' }]}
-        summary={<div className="row"><Badge status={run.state} />{run.model && <Tag mono>{run.model}</Tag>}{run.pinned && <Tag>{label('field', 'pinned')}</Tag>}{run.source !== 'server' && <Tag>{label('source', run.source)}</Tag>}<span>{formatDateTime(run.startedUtc ?? run.createdUtc)}</span><CopyableId value={run.id} short /></div>}
+        summary={<div className="row"><Badge status={run.state} />{run.model && <Tag mono>{run.model}</Tag>}{run.pinned && <Tag>{label('field', 'pinned')}</Tag>}{run.source !== 'server' && <Tag>{label('source', run.source)}</Tag>}<span>{formatDateTime(run.startedUtc ?? run.createdUtc)}</span><CopyableId value={run.id} short /><ForeignTenant tenantId={run.tenantId} /></div>}
       >
         {direct.map((a) => <button key={a.label} type="button" className={a.danger ? 'btn btn-danger' : 'btn'} disabled={a.disabled} aria-describedby={a.reason ? 'run-resume' : undefined} onClick={a.onSelect}>{a.icon && <Icon name={a.icon} />}{a.label}</button>)}
         <button type="button" className="btn" disabled={run.overallScore === null} onClick={() => setExplain(true)}><Icon name="info" />{t('explain.title')}</button>

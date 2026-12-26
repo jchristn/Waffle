@@ -292,7 +292,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | POST | `/api/v1/runs/{id}/pause` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState` | Finish active trials and start no new ones. |
 | POST | `/api/v1/runs/{id}/resume` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState`, `noExecutor` | Continue a paused, failed, incomplete or cancelled run from its journal. |
 | POST | `/api/v1/runs/{id}/cancel` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState` | Stop a run. |
-| POST | `/api/v1/runs/{id}/clone` | tenantAdministrator | `RunCloneRequest` | 201 `Run` | `notFound`, `invalidState`, `noExecutor` | Create a run with the same request. Imported runs cannot be cloned. |
+| POST | `/api/v1/runs/{id}/clone` | tenantAdministrator | `RunCloneRequest` | 201 `Run` | `notFound`, `invalidState`, `noExecutor` | Create a run with the same request. Imported runs cannot be cloned. When a record of the request was deleted since, the field error `deleted` names it. |
 | POST | `/api/v1/runs/{id}/replay` | tenantAdministrator | `RunReplayRequest` | 201 `Run` | `notFound`, `invalidState`, `noExecutor` | Create a run that repeats judging over stored transcripts. |
 | POST | `/api/v1/runs/{id}/pin` | tenantAdministrator |  | 200 `Run` | `notFound` | Keep the content of a run past retention. |
 | DELETE | `/api/v1/runs/{id}/pin` | tenantAdministrator |  | 200 `Run` | `notFound` | Let retention delete the content of a run again. |
@@ -419,7 +419,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `auditResourceType` | closed | `session`, `settings`, `tenant`, `user`, `credential`, `secret`, `subject`, `judge`, `profile`, `suite`, `pack`, `baseline`, `comparison`, `run`, `report`, `payload`, `job`, `runner`, `runnerEnrollment` |
 | `errorClass` | closed | `unknown`, `timeout`, `firstOutputTimeout`, `idleTimeout`, `connection`, `httpStatus`, `malformedResponse`, `streamError`, `streamIncomplete`, `toolsUnsupported` |
 | `missingReason` | closed | `notRecorded`, `notApplicable`, `noResponse`, `notInResponse`, `endpointDidNotStream`, `notReportedByProvider`, `notReportedByHarness`, `notReportedByTransport`, `notMeasuredBySubject`, `connectionReused`, `noPrice`, `notAvailableOnPlatform`, `captureDisabled`, `captureLevel`, `notRetained`, `onRequest`, `dropped`, `redacted` |
-| `replayProblem` | closed | `noReport`, `noConversations`, `conversationsIncomplete`, `nothingJudged` |
+| `replayProblem` | closed | `noReport`, `noConversations`, `conversationsIncomplete`, `nothingJudged`, `noCases`, `judgedLeftOut` |
 | `stopReason` | closed | `trialTimeoutSeconds`, `maxToolIterations`, `runStopped`, `toolsUnsupported` |
 | `refusedBy` | closed | `maxTokens`, `maxCostUsd`, `maxRequests`, `tokenBudget`, `limiter` |
 | `finishReason` | open | `stop`, `length`, `tool_calls`, `content_filter`, `function_call`, `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`, `OTHER` |
@@ -435,12 +435,13 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 
 - `errorClass` is a field of `Trial`, `ModelRequest`, `RequestAttempt` and `ErrorGroup`, and a parameter of the events `requestRetried` and `trialFailed`.
 - `missingReason` lists the values in the map `missing` of `Trial`, `PerformanceSample`, `ModelRequest` and `RequestAttempt`. The names in that map are fields of the record.
-- `replayProblem` lists the values of `replayBlockedBy` of a run. When `POST /api/v1/runs/{id}/replay` is refused for one of them, the `invalidState` error has it as `reason`. `nothingJudged`: no stored reply has a check for a judge, because a run without a judge does not send the cases that only a judge can grade.
+- `replayProblem` lists the values of `replayBlockedBy` of a run. When `POST /api/v1/runs/{id}/replay` is refused for one of them, the `invalidState` error has it as `reason`. `nothingJudged`: no stored reply has a check for a judge. `judgedLeftOut`: the run had no judge, so it did not send the cases that only a judge can grade. `noCases`: the run had only task packs or measurements.
 - `settingOrigin`: `default` is Waffle's own value, `request` a setting sent with the run, `drawn` a seed the server drew, `server` a value the server's settings changed, and `report` a value of an imported report. The rest are scopes of a run profile. `originName` has the name that belongs to `dimension`, `subDimension`, `template`, `probe`, `pack` and `task`.
 - `serverSettingUnit` is the field `unit` of `SettingInfo`.
 - `reportMessage` codes come from the report. `docs/REPORT_FORMAT.md` lists their parameters. They appear in `Run.messages`, `RunPlanResponse.messages` and in run events of the kinds `limit` and `warning`.
 - `planMessage` codes are warnings of the server about a plan or a new run. `packTasksLeftOut` has the parameter `tasks`. The others have none.
-- `eventCode` codes appear in run events. `runResumedRepeating` has the parameter `trials`. `requestRetried` has `case`, `trial`, `attempt`, `maxRetries`, `errorClass` and `error`. `trialFailed` has `case`, `trial`, `errorClass` and `error`. `runnerState` has `state` and `error`, a note of the runner. `runnerRunEnded` has `outcome` and `error`. `packTrialRepeats` has `pack`, `task` and `error`. `error` is left out when the run keeps no content.
+- `resumeMessage` codes appear in `resume.reason` of a run. `resumeRunnerRevoked`, `resumeRunnerAway` and `resumeTrialsLost` have the parameter `runner`.
+- `eventCode` codes appear in run events. `runResumedRepeating` has the parameter `trials`. `requestRetried` has `case`, `trial`, `attempt`, `maxRetries`, `errorClass` and `error`. `trialFailed` has `case`, `trial`, `errorClass` and `error`. `runnerState` has `state` and `error`, a note of the runner. `runnerRunEnded` has `outcome` and `error`. `runnerRevoked` has `runner`. `packTrialRepeats` has `pack`, `task` and `error`. `error` is left out when the run keeps no content.
 - `healthResult` lists the values in the map `checks` of `HealthResponse`, whose names are in `healthCheck`.
 
 ## Records
@@ -780,7 +781,9 @@ One evaluation, started here or imported.
 | `profileId` | string | yes | Profile. |
 | `parentRunId` | string | yes | Run it was cloned from or replays. |
 | `createdByUserId` | string | yes | User that started or imported it. |
-| `selection` | string[] | no | Dimensions, groups or templates asked for. |
+| `selection` | string[] | no | Dimensions, groups or templates asked for. Says something only when `steps` has `behavior`. |
+| `steps` | string[] | no | What the run does: `behavior` for the cases, `performance` and `packs`, in this order. An imported run has what its report has. |
+| `recordNames` | map of string | no | Names, at the start of the run, of its subject, judge and runner and of the stored suites and packs in its request, by record id. They stay when a record is deleted. |
 | `subjectName` | string | yes | Subject name when it started. |
 | `subjectAccess` | string | yes | How the subject was reached. |
 | `provider` | string | yes | Provider. |
@@ -861,6 +864,7 @@ One evaluation, started here or imported.
 | `lastSequence` | integer | no | Last telemetry batch stored in this epoch. |
 | `pinned` | boolean | no | Whether its content is kept past retention. |
 | `contentExpiredUtc` | time | yes | When its captured content was deleted by retention. |
+| `hasReport` | boolean | no | Whether the run has a report that can be read and exported. A run of task packs alone has none. |
 | `replayBlockedBy` | string | yes | Why another judge cannot grade its stored conversations, a value of `replayProblem`, or null when one can. |
 | `queuedUtc` | time | yes | When it was queued. |
 | `startedUtc` | time | yes | When it started. |
@@ -869,7 +873,7 @@ One evaluation, started here or imported.
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
-`RunFilter`: `state`, `source`, `runnerId`, `subjectId`, `parentRunId`, `provider`, `model`, `configurationHash`, `reportRunId`, `minOverallScore`, `maxOverallScore`, `complete`, `pinned`, `labelName`, `labelValue`. Sorts by `created`, `name`, `score`, `duration`, `tokens`, `cost`, `started`, `active`; default `createdDescending`. `search` covers `name`, `model`, `subjectName`. `activeDescending` puts the runs that have not ended first, with the newest first in both groups.
+`RunFilter`: `state`, `source`, `step`, `runnerId`, `subjectId`, `parentRunId`, `provider`, `model`, `configurationHash`, `reportRunId`, `minOverallScore`, `maxOverallScore`, `complete`, `pinned`, `labelName`, `labelValue`. `step` finds the runs that do this step, alone or with others. Sorts by `created`, `name`, `score`, `duration`, `tokens`, `cost`, `started`, `active`; default `createdDescending`. `search` covers `name`, `model`, `subjectName`. `activeDescending` puts the runs that have not ended first, with the newest first in both groups.
 
 `tokens` sorts by `totalTokens` and `cost` by `totalCostUsd`. A run whose cost is not known comes before all others in ascending order.
 
@@ -2338,6 +2342,9 @@ Score of a dimension in one run.
 | `cases` | integer | no | Graded cases. |
 | `selection` | string[] | no | What the run was asked to measure, such as `quick`. Empty when it is unknown. |
 | `selectionHash` | string | no | Hash of the sub-dimensions behind the score. Only scores with the same value cover the same behaviors. |
+| `subDimensions` | integer | no | Sub-dimensions behind the score, the number that `selectionHash` covers. |
+| `judged` | boolean | no | Whether the run had a judge. Without one, the behaviors that only a judge can grade have no score. |
+| `complete` | boolean | no | Whether every planned trial of the run ran. |
 | `atUtc` | time | no | Start of the run. |
 
 ### LatencyGroup
@@ -2534,8 +2541,9 @@ A problem with one field.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `field` | string | no | Field in camel case, or a JSON path. |
-| `code` | string | no | Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, or `incorrect` for a wrong current password. |
+| `code` | string | no | Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, `incorrect` for a wrong current password, `deleted` for a record of an earlier run that is gone, `inactive` for one that is turned off, `severalTenants` for runs that must belong to one tenant, `noReport` for a run without a report, or `unsafePath` for a path that leaves its folder. |
 | `message` | string | no | English message. |
+| `parameters` | map of string | no | Values for a translated message: `name` with `deleted`, `inactive` and `noReport`, and `path` with problems of uploaded files. Often empty. |
 
 ### ErrorResponse
 

@@ -327,3 +327,32 @@ test('runs are deleted with their results', async ({ page }) => {
   // Reading the deleted run is the only call that fails.
   expect(problems.filter((p) => !p.startsWith('404') || !p.includes(run.server))).toEqual([]);
 });
+
+test('the list says what ran, and a refusal of the server says why', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/runs?size=50');
+  await settled(page);
+  const row = (name: string) => page.locator('table.data tbody tr', { hasText: name });
+  await expect(row('Only packs')).toContainText('Task packs');
+  await expect(row('Only packs')).toContainText('2 / 2');
+  await expect(row('Only measured')).toContainText('Performance');
+  for (const name of ['Only packs', 'Only measured']) await page.getByLabel(`Select ${name}`, { exact: true }).check();
+  await expect(page.locator('.bulk')).toContainText('Compare: ');
+  await expect(page.locator('.bulk')).toContainText('Export: \u2068Only packs\u2069 has no report.');
+  await page.goto('/runs?size=50&step=packs');
+  await settled(page);
+  await expect(page.locator('table.data tbody tr')).toHaveCount(1);
+  // The subject is deleted, and the run still knows its name.
+  const measured = (await api<{ objects: { id: string; subjectId: string; subjectName: string }[] }>(page, '/runs?step=performance&search=Only%20measured')).objects[0]!;
+  const token = await page.evaluate(() => localStorage.getItem('waffle.token'));
+  expect((await page.request.delete(`/api/v1/subjects/${measured.subjectId}`, { headers: { Authorization: `Bearer ${token}` } })).status()).toBe(204);
+  await page.goto(`/runs/${measured.id}`);
+  await settled(page);
+  await page.locator('.page-actions button').last().click();
+  await page.getByRole('menuitem', { name: 'Run again' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('button[type=submit]').click();
+  await expect(dialog).toContainText(`Subject: \u2068${measured.subjectName}\u2069 was deleted.`);
+  await dialog.getByRole('link', { name: 'Duplicate and change' }).click();
+  await expect(page.locator('.notice-warning').first()).toContainText(`Subject: ${measured.subjectName} no longer exists.`);
+});

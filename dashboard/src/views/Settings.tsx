@@ -18,6 +18,7 @@ import { formatNumber, formatUnit, unitName } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorText, fieldErrorText } from '../utils/errorText.ts';
 import { unitsFor } from '../utils/quantity.ts';
+import UnlistedOption from '../components/UnlistedOption.tsx';
 import { draftOf, readDraft, serverSettingRules, settingHelp, settingMatches, settingRange, settingTitle, settingValueText, type SettingDraft, type SettingText } from '../utils/serverSettings.ts';
 
 export default function Settings() {
@@ -113,7 +114,7 @@ function ServerSetting({ info, draft, problem, onChange }: { info: SettingInfo; 
       <code className="setting-key ltr">{info.name}</code>
       <div className="row"><Tag>{label('applies', info.applies)}</Tag>{info.pendingRestart && <Badge status="pending" text={t('settings.waiting')} />}{info.overridden && <Tag>{t('settings.overridden')}</Tag>}{info.secret && <Tag>{t('settings.secret')}</Tag>}</div>
       <div className="with-unit">
-        {rules.type === 'select' ? <select {...common} value={draft.amount} disabled={info.overridden} onChange={(e) => set(e.target.value)}><option value="">{t('settings.default', { value: standard })}</option>{rules.options?.map((o) => <option key={o} value={o}>{settingValueText(info, o)}</option>)}</select>
+        {rules.type === 'select' ? <select {...common} value={draft.amount} disabled={info.overridden} onChange={(e) => set(e.target.value)}><option value="">{t('settings.default', { value: standard })}</option><UnlistedOption value={draft.amount} listed={rules.options ?? []} />{rules.options?.map((o) => <option key={o} value={o}>{settingValueText(info, o)}</option>)}</select>
           : <input {...common} type={info.secret ? 'password' : 'text'} dir="ltr" autoComplete="off" inputMode={rules.type === 'number' ? 'decimal' : undefined} readOnly={info.overridden} value={draft.amount} placeholder={info.secret ? (info.isSet ? t('settings.secretSet') : t('settings.secretUnset')) : info.defaultValue ? standard : ''} onChange={(e) => set(e.target.value)} />}
         {units.length > 1 && <select aria-label={t('settings.unitOf', { name: title.text })} value={draft.unit} disabled={info.overridden} onChange={(e) => onChange({ ...draft, unit: e.target.value })}>{units.map((u) => <option key={u.unit} value={u.unit}>{unitName(u.unit)}</option>)}</select>}
         {units.length === 1 && <span id={`${id}-unit`} className="muted small">{unitName(units[0]!.unit)}</span>}

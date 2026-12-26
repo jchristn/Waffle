@@ -95,10 +95,10 @@ namespace Waffle.Server.Core.Transfer
             foreach (string id in request.RunIds.Distinct())
             {
                 Run run = await _Database.Runs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("run", id);
-                if (run.ReportPayloadId == null) throw ServerException.Invalid("runIds", "invalid", "The run " + run.Name + " has no report yet.");
+                if (run.ReportPayloadId == null) throw ServerException.Invalid("runIds", "noReport", "The run " + run.Name + " has no report yet.", "name", run.Name);
                 tenantId ??= run.TenantId;
                 names.Add(run.Name);
-                if (tenantId != run.TenantId) throw ServerException.Invalid("runIds", "invalid", "All runs must belong to one tenant.");
+                if (tenantId != run.TenantId) throw ServerException.Invalid("runIds", "severalTenants", "All runs must belong to one tenant.");
             }
             bool transcripts = request.IncludeTranscripts ?? true;
             if (transcripts && !caller.CanReadContent) throw new ServerException(ErrorCodes.ContentForbidden, "You may not read conversations. Set `includeTranscripts` to false.");

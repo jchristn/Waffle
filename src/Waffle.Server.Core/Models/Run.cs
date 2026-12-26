@@ -22,6 +22,8 @@ namespace Waffle.Server.Core.Models
         private string _Executor = "automatic";
         private JsonElement? _RequestDocument = null;
         private List<string> _Selection = new List<string>();
+        private List<string> _Steps = new List<string>();
+        private Dictionary<string, string> _RecordNames = new Dictionary<string, string>();
         private int _Trials = 0;
         private double? _OverallScore = null;
         private double? _OverallLow = null;
@@ -201,6 +203,30 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
+        /// What the run does: <c>behavior</c> for the cases, <c>performance</c> and <c>packs</c>, in this order and each once. Other
+        /// names are left out. An imported run has what its report has. The selection says something only for a run with cases.
+        /// </summary>
+        public List<string> Steps
+        {
+            get { return _Steps; }
+            set
+            {
+                List<string> given = Require.NoNulls(value);
+                _Steps = ReportSteps.All.Where(given.Contains).ToList();
+            }
+        }
+
+        /// <summary>
+        /// Names, at the start of the run, of its subject, judge and runner and of the stored suites and packs in its request, by
+        /// record id. They stay when a record is deleted. Null becomes empty. Any text is valid as a name.
+        /// </summary>
+        public Dictionary<string, string> RecordNames
+        {
+            get { return _RecordNames; }
+            set { _RecordNames = Require.NoNulls(value); }
+        }
+
+        /// <summary>
         /// Subject name when it started.
         /// </summary>
         public string? SubjectName { get; set; }
@@ -266,6 +292,14 @@ namespace Waffle.Server.Core.Models
         /// </summary>
         [JsonIgnore]
         public string? ReportPayloadId { get; set; }
+
+        /// <summary>
+        /// Whether the run has a report that can be read and exported. A run of task packs alone has none.
+        /// </summary>
+        public bool HasReport
+        {
+            get { return ReportPayloadId != null; }
+        }
 
         /// <summary>
         /// Seed of case generation. Any value is valid.

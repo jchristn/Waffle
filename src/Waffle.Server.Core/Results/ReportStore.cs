@@ -166,7 +166,20 @@ namespace Waffle.Server.Core.Results
         public async Task<string?> ReplayProblemAsync(Run run, CancellationToken token = default)
         {
             Require.NotNull(run, nameof(run));
-            return ReplayProblems.Of(run.ReportPayloadId == null ? null : Parse(await ReadAsync(run, true, true, token).ConfigureAwait(false)));
+            // A run of task packs alone never gets a report, so waiting for one would be the wrong advice.
+            if (run.ReportPayloadId == null) return WithoutReport(run.Steps);
+            return ReplayProblems.Of(Parse(await ReadAsync(run, true, true, token).ConfigureAwait(false)));
+        }
+
+        /// <summary>
+        /// Why a run cannot be judged again as long as it has no report.
+        /// </summary>
+        /// <param name="steps">Steps of the run. Not null. Empty when they are not known.</param>
+        /// <returns>One of <see cref="ReplayProblems"/>.</returns>
+        internal static string WithoutReport(IReadOnlyList<string> steps)
+        {
+            Require.NotNull(steps, nameof(steps));
+            return steps.Count > 0 && !steps.Contains(ReportSteps.Behavior) ? ReplayProblems.NoCases : ReplayProblems.NoReport;
         }
 
         /// <summary>
@@ -220,6 +233,7 @@ namespace Waffle.Server.Core.Results
             run.Seed = report.Settings.Seed;
             run.Trials = report.Settings.Trials;
             run.Selection = report.Selection.Requested.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (run.Source != RunSourceEnum.Server) run.Steps = ReportSteps.Of(report);
             run.OverallScore = report.Overall.Score;
             run.OverallLow = report.Overall.Low;
             run.OverallHigh = report.Overall.High;

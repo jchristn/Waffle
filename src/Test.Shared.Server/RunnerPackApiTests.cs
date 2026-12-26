@@ -16,6 +16,7 @@ namespace Test.Shared.Server
     using Test.Shared.Server.Support;
     using Test.Shared.Subjects;
     using Touchstone.Core;
+    using Waffle.Reporting;
     using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
     using Waffle.Server.Core;
@@ -223,6 +224,7 @@ namespace Test.Shared.Server
 
                 Run run = (await host.Admin.PostAsync("/api/v1/runs", body, ct).ConfigureAwait(false)).Expect(201).As<Run>();
                 CoreAssert.True(run.CaseCount == 0 && run.TrialCount == 0 && run.PackTrials == 4 && run.Trials == 2 && run.MaxRequests == 100 && run.Name.StartsWith("worker only pack ", StringComparison.Ordinal), "the run: " + run.CaseCount + " " + run.TrialCount + " " + run.PackTrials + " " + run.Trials + " " + run.Name);
+                CoreAssert.True(String.Join(",", run.Steps) == "packs" && run.RecordNames[pack].StartsWith("pack ", StringComparison.Ordinal) && run.RecordNames.ContainsKey(machine.Id), "what runs, and with what: " + String.Join(",", run.Steps) + " " + String.Join(",", run.RecordNames.Values));
                 Run live = run;
                 for (int i = 0; i < 1200 && live.CompletedPackTrials < 1; i++)
                 {
@@ -243,6 +245,9 @@ namespace Test.Shared.Server
                 Run done = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
                 CoreAssert.Equal("a1passed a2passed b1failed b2failed", Outcomes(await ListAsync<TaskResult>(host, run, "tasks", ct).ConfigureAwait(false)), "tasks");
                 CoreAssert.Equal("4/4 passed 2", Counts(done), "counted at the end");
+                CoreAssert.Equal("packs " + ReplayProblems.NoCases, String.Join(",", done.Steps) + " " + done.ReplayBlockedBy, "still only tasks at the end");
+                CoreAssert.True(!done.HasReport, "nothing to export");
+                (await host.Admin.PostAsync("/api/v1/exports", new { runIds = new string[] { done.Id } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "runIds", "noReport", "name", done.Name);
                 CoreAssert.True(done.Complete && done.OverallScore == null && done.CompletedTrials == 0 && done.ReportHash == null, "no score");
                 CoreAssert.Equal(4, File.ReadAllLines(log).Length, "prompts: only those of the tasks");
                 CoreAssert.Equal("packs completed", String.Join(",", (await ListAsync<RunPhase>(host, run, "phases", ct).ConfigureAwait(false)).Select(p => p.Name + " " + p.Status)), "steps at the end");

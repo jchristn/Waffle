@@ -1,12 +1,15 @@
 import { act, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../src/api/client.ts';
-import type { Run, RunRequest } from '../../src/api/types.ts';
+import type { Run, RunPhase, RunRequest } from '../../src/api/types.ts';
 import { dropUnsaved, hasUnsaved, useUnsaved } from '../../src/hooks/useUnsaved.ts';
 import { EARLIER_PROFILE, startFrom, stepsChoice, type Known } from '../../src/utils/newRun.ts';
-import { onlyPacks, quarter, resultKind } from '../../src/utils/runResult.ts';
+import { noScoreKey, onlyPacks, quarter, resultKind } from '../../src/utils/runResult.ts';
 import { byPack } from '../../src/views/run/PackResults.tsx';
 import { counted } from '../../src/views/run/progress.ts';
+import { mergeSteps, rateOf } from '../../src/views/run/RunLive.tsx';
+import { isWaiting } from '../../src/views/run/runState.ts';
+import { resumeText } from '../../src/views/run/runActions.tsx';
 
 describe('requests of a session that ended', () => {
   const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -112,7 +115,7 @@ describe('the result of a run', () => {
 
 describe('a copy of a run', () => {
   const known: Known = { subjects: [{ id: 's', name: 'S', active: true }, { id: 'off', name: 'Off', active: false }], judges: [], profiles: [{ id: 'p' }], suites: [], packs: [{ id: 'k', name: 'K', valid: true }], runners: [{ id: 'r', name: 'R', state: 'revoked' }], packNames: { gone: 'Gone pack' } };
-  const before = { name: 'x', subjectName: 'Was S', executorName: 'mac', judgeModel: null };
+  const before = { name: 'x', subjectName: 'Was S', executorName: 'mac', judgeModel: null, recordNames: {} };
   const start = (v: RunRequest) => startFrom(v, before, known, 'x copy');
   it('keeps everything that is still there', () => {
     const s = start({ subjectId: 's', profileId: 'p', packIds: ['k'], steps: ['packs'], settings: { trials: 2 }, runnerLabels: ['gpu'], labels: { a: 'b' }, selection: ['honesty.x'] });
@@ -126,6 +129,40 @@ describe('a copy of a run', () => {
     expect(s.values).toMatchObject({ subjectId: '', judgeId: '', profileId: EARLIER_PROFILE });
     expect(s.packIds).toEqual(['k']);
     expect(start({ subjectId: 'deleted' }).missing[0]).toMatchObject({ name: 'Was S', reason: 'deleted' });
+    // A run remembers the names of its records, so a deleted suite is not named by its id.
+    const remembers = startFrom({ subjectId: 's', judgeId: 'jdg_1', suiteIds: ['sui_1'], runnerId: 'rnr_1', selection: [] } as unknown as RunRequest, { ...before, recordNames: { jdg_1: 'Old judge', sui_1: 'House rules', rnr_1: 'Old mac' } }, known, 'x');
+    expect(remembers.missing.map((m) => m.name)).toEqual(['Old judge', 'House rules', 'Old mac']);
   });
   it.each<[string[] | null | undefined, string]>([[null, 'profile'], [undefined, 'profile'], [[], 'profile'], [['behavior'], 'behavior'], [['behavior', 'packs'], 'behavior'], [['behavior', 'performance', 'packs'], 'both'], [['performance'], 'performance'], [['packs'], 'packs']])('%j is the choice %s', (steps, choice) => expect(stepsChoice(steps)).toBe(choice));
+});
+
+describe('the steps of a continued run', () => {
+  const row = (v: Partial<RunPhase>) => ({ id: 'x', name: 'evaluate', position: 3, status: 'completed', startedUtc: '2026-12-25T10:00:00Z', durationMs: 1000, itemCount: 9, completedCount: 9, limitReached: null, ...v }) as RunPhase;
+  it('are listed once, with the last state and the whole time', () => {
+    const rows = [row({ id: 'b', startedUtc: '2026-12-25T11:00:00Z', durationMs: 500 }), row({ id: 'a', status: 'cancelled', completedCount: 4 }), row({ id: 'p', name: 'load', position: 0 })];
+    expect(mergeSteps(rows).map((x) => [x.id, x.name, x.status, x.durationMs, x.completedCount])).toEqual([['p', 'load', 'completed', 1000, 9], ['b', 'evaluate', 'completed', 1500, 9]]);
+  });
+  it('have no time when that of a part is not known', () => expect(mergeSteps([row({ durationMs: null }), row({ id: 'b', startedUtc: '2026-12-25T11:00:00Z' })])[0]!.durationMs).toBeNull());
+  it('give the rate of the cases', () => {
+    expect(rateOf(180, 2180)).toBeCloseTo(82.57, 1);
+    expect([rateOf(180, null), rateOf(180, 0), rateOf(0, 1000)]).toEqual([null, null, null]);
+  });
+});
+
+describe('what a run says about itself', () => {
+  it('has a reason for a missing score', () => {
+    const ended = { overallScore: null, completedTrials: 9, hasReport: false, source: 'server' as const, state: 'failed' as const };
+    expect(noScoreKey(ended)).toBe('run.noReport');
+    expect(noScoreKey({ ...ended, hasReport: true })).toBe('run.noScore');
+    expect(noScoreKey({ ...ended, completedTrials: 0 })).toBe('run.noScore');
+    expect(noScoreKey({ ...ended, state: 'running' })).toBe('run.scorePending');
+  });
+  it('waits until it has started', () => {
+    expect([isWaiting({ state: 'queued', startedUtc: null }), isWaiting({ state: 'running', startedUtc: 'x' }), isWaiting({ state: 'failed', startedUtc: null })]).toEqual([true, false, false]);
+  });
+  it('says what Resume would do, in its own words for a code nobody knows', () => {
+    expect(resumeText({ resume: null })).toBe('');
+    expect(resumeText({ resume: { possible: true, startsOver: true, reason: { code: 'resumeTrialsLost', text: 'x', parameters: { runner: 'desk' } } } })).toContain('desk no longer has the finished trials');
+    expect(resumeText({ resume: { possible: false, startsOver: false, reason: { code: 'new', text: 'A new reason.', parameters: {} } } })).toBe('A new reason.');
+  });
 });

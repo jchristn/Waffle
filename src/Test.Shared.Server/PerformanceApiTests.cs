@@ -128,6 +128,13 @@ namespace Test.Shared.Server
             CoreAssert.True(only.OverallScore == null && only.CaseCount == 0 && only.TrialCount == 0 && only.Complete && only.Name.EndsWith(" performance", StringComparison.Ordinal), "no scores: " + only.OverallScore + " " + only.CaseCount + " " + only.Name);
             CoreAssert.Equal(_Requests, (await ListAsync<PerformanceSample>(host.Admin, only.Id, "performance/samples", ct).ConfigureAwait(false)).Count, "samples");
 
+            // The list says what ran, and finds it.
+            CoreAssert.Equal("behavior performance", String.Join(",", off.Steps) + " " + String.Join(",", only.Steps), "steps");
+            async Task<string> With(string step) { return String.Join(",", (await host.Viewer.GetAsync("/api/v1/runs?maxResults=1000&step=" + step, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().Objects.Select(r => r.Id).Where(id => id == off.Id || id == only.Id)); }
+            CoreAssert.Equal(only.Id + " " + off.Id + "  ", await With("performance").ConfigureAwait(false) + " " + await With("behavior").ConfigureAwait(false) + " " + await With("packs").ConfigureAwait(false) + " " + await With("%25").ConfigureAwait(false), "the filter");
+            CoreAssert.Equal(ReplayProblems.NoCases, only.ReplayBlockedBy, "why it cannot be judged again");
+            CoreAssert.Equal("behavior,packs", String.Join(",", new Run { Steps = new List<string> { "packs", "moon", "behavior", "packs" } }.Steps), "only known steps, in order");
+
             // A clone keeps the choice.
             Run clone = (await host.Admin.PostAsync("/api/v1/runs/" + only.Id + "/clone", new { name = "again" }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
             await ExecutorApiTests.WaitAsync(host, clone.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);

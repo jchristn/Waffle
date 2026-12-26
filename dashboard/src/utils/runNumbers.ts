@@ -22,7 +22,7 @@ export function runParts(run: Counted): PartNumbers[] {
     { part: 'judge', requests: run.judgeRequests, tokens: (run.judgeInputTokens ?? 0) + (run.judgeOutputTokens ?? 0), costUsd: run.judgeCostUsd },
     { part: 'earlier', requests: run.earlierRequests, tokens: run.earlierInputTokens + run.earlierOutputTokens, costUsd: run.earlierCostUsd },
   ];
-  return parts.filter((x) => x.requests > 0 || x.tokens > 0 || x.costUsd !== null);
+  return parts.filter((x) => x.requests > 0 || x.tokens > 0 || (x.costUsd ?? 0) > 0);
 }
 
 /** Whether a part used something that has no known cost. The server decides the same way, see TotalCostUsd of a run. */

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
-import { expect, test } from '@playwright/test';
-import { COMPARED_CASE, COMPARISON, go, settled, signIn, watch } from './support.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { accessibility, COMPARED_CASE, COMPARISON, go, settled, signIn, watch } from './support.ts';
 
 test('runs that have not ended stand on the first page, and an old link keeps its order', async ({ page }) => {
   await signIn(page);
@@ -100,4 +100,108 @@ test('the quality chart draws only runs that measured the same', async ({ page }
   await group.selectOption({ index: 1 });
   await expect(page).toHaveURL(/group=/);
   await expect.poll(() => page.locator('.chart').first().locator('.legend').innerText()).not.toBe(first);
+});
+
+const pick = async (page: Page, ...names: string[]) => { for (const name of names) await page.getByLabel(`Select ${name}`, { exact: true }).check(); };
+const bulk = (page: Page, name: string) => page.locator('.bulk').getByRole('button', { name, exact: true });
+
+test('runs that cannot be compared or exported say why before a form opens', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs?size=50');
+  await pick(page, 'Coding agent, tasks only', 'Large cloud model, only measured');
+  const bar = page.locator('.bulk');
+  await expect(bar).toContainText('Compare: \u2068Coding agent, tasks only\u2069 ran no cases, so it has no score.');
+  await expect(bar).toContainText('Export: \u2068Coding agent, tasks only\u2069 has no report.');
+  await expect(bulk(page, 'Compare')).toHaveAttribute('aria-disabled', 'true');
+  expect(await accessibility(page)).toEqual([]);
+  await bulk(page, 'Compare').click({ force: true });
+  await expect(page).toHaveURL(/\/runs\?/);
+  await page.getByRole('button', { name: 'Clear selection' }).click();
+  await pick(page, 'Research run', 'Medium cloud model, full');
+  await expect(bar).toContainText('Compare: These runs belong to different tenants.');
+  await expect(bar).toContainText('Export: Choose runs of one tenant only.');
+});
+
+test('the older run is the baseline, whichever was chosen first', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs?size=50');
+  await pick(page, 'Medium cloud model, full', 'Small local model, full');
+  await bulk(page, 'Compare').click();
+  await expect(page).toHaveURL(/baselineRunId=run_1000&candidateRunId=run_1006/);
+  const form = page.getByRole('dialog');
+  await expect(form.locator('[name=baselineRunId]')).toHaveValue('run_1000');
+  await expect(form.locator('[name=candidateRunId]')).toHaveValue('run_1006');
+});
+
+test('a link to a run without a score leaves the field empty and says why', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/compare?new=1&baselineRunId=run_packs&candidateRunId=run_1006');
+  const form = page.getByRole('dialog');
+  await expect(form).toContainText('ran no cases, so it has no score.');
+  await expect(form.locator('[name=baselineRunId]')).toHaveValue('');
+  await expect(form.locator('[name=candidateRunId]')).toHaveValue('run_1006');
+});
+
+test('the list shows what ran, and the filter agrees', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs?size=50&step=packs');
+  const row = page.locator('table.data tbody tr', { hasText: 'Coding agent, tasks only' });
+  await expect(row).toContainText('Task packs');
+  await expect(row).toContainText('6 / 6');
+  await expect(row).not.toContainText('Quick');
+  await expect(page.locator('table.data tbody tr', { hasText: 'only measured' })).toHaveCount(0);
+  await go(page, '/runs?size=50&step=performance');
+  await expect(page.locator('table.data tbody tr')).toHaveCount(1);
+  await expect(page.locator('table.data tbody tr')).toContainText('Performance');
+});
+
+test('a run opened by its address keeps its own tenant', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/home');
+  await page.locator('header').getByRole('combobox', { name: 'Tenant' }).selectOption('ten_default');
+  await go(page, '/runs/run_1008');
+  await expect(page.locator('#main')).not.toContainText('Tenant: ');
+  await go(page, '/runs/run_research');
+  await expect(page.locator('#main')).toContainText('Tenant: \u2068Research\u2069');
+  const asked = page.waitForRequest((r) => new URL(r.url()).pathname.endsWith('/subjects') && r.url().includes('tenantId=ten_research'));
+  await go(page, '/runs/new?from=run_research');
+  await asked;
+  await expect(page.locator('#main')).toContainText('Tenant: \u2068Research\u2069');
+  // The judge was deleted since, and the run remembers its name.
+  await expect(page.locator('.notice-warning').first()).toContainText('Judge: Old judge no longer exists.');
+});
+
+test('running again names the deleted record and leads to a copy', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs/run_research');
+  await page.locator('.page-actions button').last().click();
+  await page.getByRole('menuitem', { name: 'Run again' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('button[type=submit]').click();
+  await expect(dialog).toContainText('Judge: \u2068Old judge\u2069 was deleted.');
+  await expect(dialog).not.toContainText('Some values are missing');
+  expect(await accessibility(page)).toEqual([]);
+  await dialog.getByRole('link', { name: 'Duplicate and change' }).click();
+  await expect(page).toHaveURL(/\/runs\/new\?from=run_research$/);
+});
+
+test('a pinned run says why it cannot be deleted, and the audit list names the setting', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs/run_1001');
+  await page.locator('.page-actions button').last().click();
+  const entry = page.getByRole('menuitem', { name: /^Delete/ });
+  await expect(entry).toHaveAttribute('aria-disabled', 'true');
+  await expect(entry).toContainText(/pinned/i);
+  await go(page, '/audit');
+  await expect(page.locator('table.data tbody tr', { hasText: 'retention.runDays' })).not.toHaveCount(0);
+});
+
+test('a suite with errors lists them once and loads no templates', async ({ page }) => {
+  await signIn(page);
+  const asked: string[] = [];
+  page.on('request', (r) => { if (new URL(r.url()).pathname.endsWith('/templates')) asked.push(r.url()); });
+  await go(page, '/suites/suite_broken');
+  await expect(page.locator('#main')).toContainText('The templates appear here when the suite has no errors.');
+  await expect(page.locator('#main .notice-danger')).toHaveCount(1);
+  expect(asked).toEqual([]);
 });

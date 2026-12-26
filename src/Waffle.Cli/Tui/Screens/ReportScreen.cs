@@ -183,7 +183,8 @@ namespace Waffle.Cli.Tui.Screens
             list.Set("Run id", _Report.RunId);
             list.Set("Started (UTC)", TuiText.Date(_Report.StartedUtc));
             list.Set("Complete", _Report.Complete ? "yes" : "no: " + TuiText.Plain(_Report.IncompleteReason));
-            list.Set("Selection", _Report.Selection.Requested);
+            string? steps = ReportSteps.WithoutCases(_Report);
+            list.Set(steps == null ? "Selection" : "Steps", steps ?? _Report.Selection.Requested);
             list.Set("Seed", _Report.Settings.Seed.ToString(CultureInfo.InvariantCulture));
             list.Set("Cases", _Report.Settings.DescribeCases());
             list.Set("Trials per case", _Report.Settings.Trials.ToString(CultureInfo.InvariantCulture));

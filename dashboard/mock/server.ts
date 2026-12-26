@@ -17,8 +17,8 @@ const DAY = 86400000;
 class Failure extends Error {
   readonly status: number;
   readonly code: string;
-  readonly fields: { field: string; code: string; message: string }[];
-  constructor(status: number, code: string, message = code, fields: string[] = [], fieldCode = 'invalid') { super(message); this.status = status; this.code = code; this.fields = fields.map((field) => ({ field, code: fieldCode, message: `${field} is not valid.` })); }
+  readonly fields: { field: string; code: string; message: string; parameters: Record<string, string> }[];
+  constructor(status: number, code: string, message = code, fields: string[] = [], fieldCode = 'invalid', parameters: Record<string, string> = {}) { super(message); this.status = status; this.code = code; this.fields = fields.map((field) => ({ field, code: fieldCode, message: `${field} is not valid.`, parameters })); }
 }
 interface Raw { type: string; bytes: Buffer }
 interface Call { route: Route; ids: string[]; query: URLSearchParams; body: Record<string, unknown>; user: Row; tenant: string }
@@ -98,6 +98,7 @@ function select(rows: Row[], c: Call): Row[] {
     else if (f === 'labelName') result = result.filter((r) => wanted in (r.labels as object));
     else if (f === 'labelValue') result = result.filter((r) => Object.values(r.labels as object).includes(wanted));
     else if (f === 'groupBy') continue;
+    else if (f === 'step') result = result.filter((r) => (r.steps as string[]).includes(wanted));
     else result = result.filter((r) => String(r[f]) === wanted);
   }
   const after = c.query.get('createdAfterUtc'), before = c.query.get('createdBeforeUtc');
@@ -228,7 +229,7 @@ const started = new Map<string, Record<string, unknown>>();
 function requestOf(c: Call): unknown {
   const run = own('Run', c.ids[0], c);
   if (run.source !== 'server') throw new Failure(409, 'invalidState', 'Only a run that was started here has a request.');
-  const { id: _id, ...request } = record('RunRequest', started.get(run.id) ?? { subjectId: run.subjectId, judgeId: run.judgeId, profileId: run.profileId, selection: run.selection, steps: Number(run.caseCount) === 0 && Number(run.packTrials) > 0 ? ['packs'] : ['behavior'], packIds: Number(run.packTrials) > 0 ? ['pack_shop'] : [], settings: { trials: run.trials, seed: run.seed, temperature: 0.2, limits: { maxCostUsd: run.maxCostUsd } }, executor: run.executor, runnerId: run.runnerId });
+  const { id: _id, ...request } = record('RunRequest', started.get(run.id) ?? { subjectId: run.subjectId, judgeId: run.judgeId, profileId: run.profileId, selection: run.selection, steps: run.steps, packIds: Number(run.packTrials) > 0 ? ['pack_shop'] : [], settings: { trials: run.trials, seed: run.seed, temperature: 0.2, limits: { maxCostUsd: run.maxCostUsd } }, executor: run.executor, runnerId: run.runnerId });
   return { ...request, name: run.name, labels: run.labels };
 }
 
@@ -248,7 +249,7 @@ function analytics(kind: 'scores' | 'latency' | 'usage' | 'errors', c: Call): Re
   const byId = new Map(runs.map((r) => [r.id, r]));
   const dimension = c.query.get('dimension');
   if (kind === 'scores') {
-    const points = runs.filter((r) => r.overallScore !== null).flatMap((r) => [{ dimension: 'overall', score: r.overallScore, low: r.overallLow, high: r.overallHigh, cases: r.caseCount }, ...store.all('RunDimension').filter((d) => d.runId === r.id)].filter((d) => !dimension || d.dimension === dimension).map((d) => ({ runId: r.id, runName: r.name, subjectId: r.subjectId, model: r.model, dimension: d.dimension, score: d.score, low: d.low, high: d.high, cases: d.cases, selection: r.selection, selectionHash: d.dimension === 'overall' ? String((r.selection as string[]).join()).replace(/[^a-z]/g, '').slice(0, 16) : `${String(d.dimension)}0`, atUtc: r.completedUtc })));
+    const points = runs.filter((r) => r.overallScore !== null).flatMap((r) => [{ dimension: 'overall', score: r.overallScore, low: r.overallLow, high: r.overallHigh, cases: r.caseCount }, ...store.all('RunDimension').filter((d) => d.runId === r.id)].filter((d) => !dimension || d.dimension === dimension).map((d) => ({ runId: r.id, runName: r.name, subjectId: r.subjectId, model: r.model, dimension: d.dimension, score: d.score, low: d.low, high: d.high, cases: d.cases, selection: r.selection, selectionHash: d.dimension === 'overall' ? String((r.selection as string[]).join()).replace(/[^a-z]/g, '').slice(0, 16) : `${String(d.dimension)}0`, atUtc: r.completedUtc, subDimensions: Number(r.dimensionCount) * 2, judged: r.judgeId !== null, complete: r.complete })));
     return page(points, c);
   }
   const requests = store.all('ModelRequest').filter((r) => byId.has(String(r.runId)));
@@ -354,7 +355,7 @@ const HANDLERS: Record<string, Handler> = {
   'DELETE /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); if (r.pinned) throw new Failure(409, 'pinned'); if (OPEN.has(String(r.state))) throw new Failure(409, 'invalidState'); if (store.all('Baseline').some((b) => b.runId === r.id)) throw new Failure(409, 'inUse'); for (const x of store.all('Comparison').filter((v) => v.baselineRunId === r.id || v.candidateRunId === r.id)) drop('Comparison', x.id); drop('Run', r.id); emit('run.deleted', String(r.tenantId), r.id, { id: r.id }); return undefined; },
   'POST /api/v1/runs/{id}/pause': (c) => move(c, ['queued', 'waitingForRunner', 'running'], 'paused'), 'POST /api/v1/runs/{id}/resume': (c) => move(c, ['paused', 'incomplete', 'failed', 'cancelled'], 'running'),
   'POST /api/v1/runs/{id}/cancel': (c) => move(c, ['queued', 'waitingForRunner', 'running', 'pausing', 'paused'], 'cancelled'),
-  'POST /api/v1/runs/{id}/clone': (c) => { const r = own('Run', c.ids[0], c); return newRun(c, own('Subject', String(r.subjectId), c), { parentRunId: r.id, name: String(c.body.name ?? `${r.name} copy`) }); },
+  'POST /api/v1/runs/{id}/clone': (c) => { const r = own('Run', c.ids[0], c); if (r.judgeId && !store.find('Judge', r.judgeId)) throw new Failure(400, 'validationFailed', 'A record of this run was deleted.', ['judgeId'], 'deleted', { name: String((r.recordNames as Record<string, string>)[String(r.judgeId)]) }); return newRun(c, own('Subject', String(r.subjectId), c), { parentRunId: r.id, name: String(c.body.name ?? `${r.name} copy`) }); },
   'POST /api/v1/runs/{id}/replay': (c) => { const r = own('Run', c.ids[0], c); if (r.replayBlockedBy) throw new Failure(409, 'invalidState'); return newRun(c, own('Subject', String(r.subjectId), c), { parentRunId: r.id, source: 'replay', name: String(c.body.name ?? `${r.name}, judged again`) }); },
   'POST /api/v1/runs/{id}/pin': (c) => Object.assign(own('Run', c.ids[0], c), { pinned: true }), 'DELETE /api/v1/runs/{id}/pin': (c) => Object.assign(own('Run', c.ids[0], c), { pinned: false }),
   'GET /api/v1/runs/{id}/report': (c) => { const r = own('Run', c.ids[0], c); if (r.overallScore === null) throw new Failure(409, 'invalidState'); return { schemaVersion: '1.0', runId: r.reportRunId, model: r.model, overall: { score: r.overallScore, low: r.overallLow, high: r.overallHigh }, dimensions: store.all('RunDimension').filter((d) => d.runId === r.id).map((d) => ({ id: d.dimension, score: d.score, cases: d.cases })) }; },
@@ -366,6 +367,9 @@ const HANDLERS: Record<string, Handler> = {
   'POST /api/v1/imports': (c) => { if (!('runId' in c.body) && !('schemaVersion' in c.body)) throw new Failure(400, 'reportInvalid'); return job(c, { tenantId: writeTenant(c), kind: 'import', fileName: c.query.get('name') }); },
   // Takes a moment, as on the real server.
   'POST /api/v1/exports': (c) => {
+    const chosen = (c.body.runIds as string[]).map((id) => own('Run', id, c)), bare = chosen.find((r) => !r.hasReport);
+    if (new Set(chosen.map((r) => r.tenantId)).size > 1) throw new Failure(400, 'validationFailed', 'The runs belong to several tenants.', ['runIds'], 'severalTenants');
+    if (bare) throw new Failure(400, 'validationFailed', 'A run has no report.', ['runIds'], 'noReport', { name: String(bare.name) });
     const ids = c.body.runIds as string[], markdown = c.body.format === 'markdown';
     const name = ids.length > 1 ? 'waffle-reports.zip' : `${String(own('Run', ids[0], c).name).replace(/[^\w ,-]/g, '-')}.${markdown ? 'md' : 'json'}`;
     const j = job(c, { kind: 'export', state: 'running', progressDone: 0, progressTotal: ids.length, completedUtc: null, runId: ids.length === 1 ? ids[0] : null });

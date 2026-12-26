@@ -98,8 +98,13 @@ namespace Waffle.Server.Core.Runners
         internal void Hold(IEnumerable<RunnerActiveRun> active, IEnumerable<RunnerKeptRun> kept)
         {
             HashSet<string> held = new HashSet<string>(Require.NotNull(kept, nameof(kept)).Select(k => k.RunId), StringComparer.Ordinal);
-            held.UnionWith(Require.NotNull(active, nameof(active)).Where(a => !a.Finished).Select(a => a.RunId));
-            lock (_Lock) _Held = held;
+            Require.NotNull(active, nameof(active));
+            lock (_Lock)
+            {
+                // A run that ended is among the kept ones only after its end was delivered. Until then what was known stays.
+                held.UnionWith(active.Where(a => !a.Finished || _Held.Contains(a.RunId)).Select(a => a.RunId));
+                _Held = held;
+            }
         }
 
         /// <summary>
