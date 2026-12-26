@@ -111,6 +111,17 @@ namespace Waffle.Server.Core.Database.Sqlite
             return Task.CompletedTask;
         }
 
+        protected override async Task<bool> HasMigrationsAsync(SqlSession sql)
+        {
+            return await sql.ScalarAsync("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'", Array.Empty<object?>()).ConfigureAwait(false) > 0;
+        }
+
+        protected override Task<bool> CanCreateAsync(SqlSession sql)
+        {
+            // Whoever can write the file can create tables.
+            return Task.FromResult(true);
+        }
+
         protected override Task EnterWriteAsync(CancellationToken token)
         {
             return _Writes.WaitAsync(token);

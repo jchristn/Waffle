@@ -331,6 +331,16 @@ namespace Test.Shared.Server
             (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { "runs.maxActive", "0" } } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "runs.maxActive");
             (await host.System.PutAsync("/api/v1/settings", new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "values");
             (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { "rest.port", "5" } } }, ct).ConfigureAwait(false)).Fails(409, "settingOverridden");
+            // Each of these would keep the server from starting again, so none is saved, and the good value beside it is not either.
+            foreach (KeyValuePair<string, string> bad in new Dictionary<string, string> { { "rest.hostname", "0.0.0.0" }, { "logging.filename", host.Folder }, { "logging.syslogHost", "nothing.invalid" } })
+            {
+                ApiReply refused = await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { bad.Key, bad.Value }, { "retention.jobDays", "12" } } }, ct).ConfigureAwait(false);
+                refused.Fails(400, "validationFailed", bad.Key);
+                CoreAssert.True(refused.Text.Contains(bad.Value, StringComparison.Ordinal), "the value is named: " + refused.Text);
+            }
+            SettingsResponse kept = (await host.System.GetAsync("/api/v1/settings", ct).ConfigureAwait(false)).Expect(200).As<SettingsResponse>();
+            CoreAssert.True(!kept.RestartRequired && kept.Settings.First(s => s.Name == "retention.jobDays").Value != "12", "nothing was saved");
+            await host.RestartAsync(ct).ConfigureAwait(false);
             string key = "0123456789abcdef0123456789abcdef";
             ApiReply saved = (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { "security.previousMasterKey", key } } }, ct).ConfigureAwait(false)).Expect(200);
             CoreAssert.True(!saved.Text.Contains(key, StringComparison.Ordinal), "a key is never returned");

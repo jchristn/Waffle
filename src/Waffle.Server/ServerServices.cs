@@ -143,7 +143,7 @@ namespace Waffle.Server
             ServerSettings current = settings.Current;
             Protector = new SecretProtector(current.Security.MasterKey, current.Security.PreviousMasterKey);
             Logging = LogFactory.Create(current.Logging);
-            Database = current.Database.Type == "postgresql" ? DatabaseFactory.Postgresql(ConnectionStrings.Postgresql(current.Database)) : DatabaseFactory.Sqlite(current.Database.Filename);
+            Database = StartChecks.Create(current.Database);
             Content = new ContentStore(current.Content.Directory);
             Events = new EventHub();
             Metrics = new ServerMetrics(Events.InstanceId);

@@ -74,7 +74,6 @@ a crash:
 [Service]
 User=waffle
 WorkingDirectory=/var/lib/waffle
-Environment=WAFFLE_SETTINGS=/var/lib/waffle/waffle.json
 EnvironmentFile=/etc/waffle/secrets.env
 ExecStart=/usr/bin/dotnet /opt/waffle-server/Waffle.Server.dll
 Restart=on-failure
@@ -85,7 +84,7 @@ TimeoutStopSec=30
 WantedBy=multi-user.target
 ```
 
-`secrets.env` holds the line `WAFFLE_SECURITY_MASTER_KEY=<your key>` and must be readable by root only. `UMask=0077`
+The settings file is `waffle.json` in the working folder. `secrets.env` holds the line `WAFFLE_SECURITY_MASTER_KEY=<your key>` and must be readable by root only. `UMask=0077`
 matters: the server creates its database with the default permissions of its process, so otherwise other users of the
 computer could read it.
 
@@ -95,7 +94,9 @@ A setting can come from three places. The first one that has it wins:
 
 1. An environment variable, such as `WAFFLE_REST_PORT` for `rest.port`.
 2. The settings file. `--settings <file>` names it, then `WAFFLE_SETTINGS`, and the default is `waffle.json` in the
-   current folder. It does not have to exist.
+   current folder. The default file may be missing. A file that you name has to exist, so a wrong path does not start a
+   server with an empty database. A file with `{}` uses every default. The Docker image writes its file at the first
+   start.
 3. The default in the [table below](#all-settings).
 
 The file groups settings by the first part of their names:
@@ -109,7 +110,12 @@ The file groups settings by the first part of their names:
 ```
 
 An unknown name or a value out of range in the file stops the start with a message, so a typing mistake does not go
-unnoticed.
+unnoticed. An unknown variable that starts with `WAFFLE_` does not stop the server, because other programs may use it.
+It gives a warning in the log with the nearest known name.
+
+A start can also fail because of the computer: the port is in use, the database does not answer, or a folder cannot be
+written. The message names the setting, its value and what to do. A secret is never in it. `--help` and `--version` print
+their text and end with 0.
 
 A system administrator can also change settings on the Settings page of the dashboard or through the API. Values are
 text there:
@@ -124,6 +130,11 @@ The server writes the change to the settings file and makes the file readable by
 once" in the table apply immediately. The others wait for a restart, and the answer says so in `restartRequired`. A
 setting that comes from an environment variable cannot be changed this way: the answer is `settingOverridden` with the
 name of the variable.
+
+Before it saves anything, the server checks that it could start again with the new values, the file and the environment
+together: that the address can be used and has its own master key when it is not on this computer, that the port is free,
+that the database answers, and that the folders for content and logs can be written. If one check fails, the answer is
+`validationFailed` with the setting, and nothing is saved.
 
 ## Database
 

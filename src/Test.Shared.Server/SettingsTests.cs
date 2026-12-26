@@ -159,7 +159,7 @@ namespace Test.Shared.Server
                             variables["WAFFLE_SECURITY_PASSWORD_ITERATIONS"] = "100000";
                             variables["WAFFLE_DATABASE_FILENAME"] = Path.Combine(folder, "w.db");
                             variables["WAFFLE_CONTENT_DIRECTORY"] = Path.Combine(folder, "content");
-                            Task<int> run = ServerRunner.RunAsync(args, n => variables.GetValueOrDefault(n), output, error, source.Token);
+                            Task<int> run = ServerRunner.RunAsync(args, n => variables.GetValueOrDefault(n), variables.Keys, output, error, source.Token);
                             if (stop)
                             {
                                 while (!run.IsCompleted && output.ToString().Length < 1) await Task.Delay(20, ct).ConfigureAwait(false);
@@ -169,6 +169,25 @@ namespace Test.Shared.Server
                             return output.ToString() + error;
                         }
                         string settings = Path.Combine(folder, "s.json");
+                        string absent = await Run(1, new string[] { "--settings", settings }, new Dictionary<string, string>(), false).ConfigureAwait(false);
+                        CoreAssert.True(absent.Contains(settings, StringComparison.Ordinal) && absent.Contains("--settings names, does not exist", StringComparison.Ordinal) && !File.Exists(Path.Combine(folder, "w.db")), "a path that is wrong starts nothing: " + absent);
+                        CoreAssert.True((await Run(1, Array.Empty<string>(), new Dictionary<string, string> { { "WAFFLE_SETTINGS", settings } }, false).ConfigureAwait(false)).Contains("WAFFLE_SETTINGS names, does not exist", StringComparison.Ordinal), "the same for the variable");
+                        CoreAssert.True((await Run(1, new string[] { "--settings", folder }, new Dictionary<string, string>(), false).ConfigureAwait(false)).Contains("is a folder", StringComparison.Ordinal), "a folder is no settings file");
+                        await File.WriteAllTextAsync(settings, "{}", ct).ConfigureAwait(false);
+                        CoreAssert.True((await Run(0, Array.Empty<string>(), new Dictionary<string, string> { { "WAFFLE_SETTINGS", settings } }, true).ConfigureAwait(false)).Contains("listening", StringComparison.Ordinal), "the variable names a file that exists");
+                        CoreAssert.True((await Run(0, new string[] { "--settings", settings }, new Dictionary<string, string> { { "WAFFLE_SETTINGS", Path.Combine(folder, "other.json") } }, true).ConfigureAwait(false)).Contains("listening", StringComparison.Ordinal), "the option wins over the variable");
+                        CoreAssert.True((await Run(0, Array.Empty<string>(), new Dictionary<string, string> { { "WAFFLE_SETTINGS", "" } }, true).ConfigureAwait(false)).Contains("listening", StringComparison.Ordinal), "without a path the file may be missing");
+                        string help = await Run(0, new string[] { "--help" }, new Dictionary<string, string>(), false).ConfigureAwait(false);
+                        CoreAssert.True(help.Contains("--settings <file>", StringComparison.Ordinal) && help.Contains("--version", StringComparison.Ordinal) && help == await Run(0, new string[] { "-h" }, new Dictionary<string, string>(), false).ConfigureAwait(false), "help");
+                        CoreAssert.True((await Run(0, new string[] { "--version" }, new Dictionary<string, string>(), false).ConfigureAwait(false)).StartsWith("Waffle server " + WaffleServer.ReadVersion(), StringComparison.Ordinal), "version");
+                        foreach (string[] bad in new string[][] { new string[] { "--settings" }, new string[] { "--settings", " " }, new string[] { "--settings", settings, "more" }, new string[] { "serve" } })
+                        {
+                            string usage = await Run(1, bad, new Dictionary<string, string>(), false).ConfigureAwait(false);
+                            CoreAssert.True(usage.Contains("Usage", StringComparison.Ordinal) && !usage.Contains("listening", StringComparison.Ordinal), String.Join(" ", bad) + ": " + usage);
+                        }
+                        CoreAssert.True((await Run(0, new string[] { "--settings", settings }, new Dictionary<string, string> { { "WAFFLE_REST_PROT", "9000" } }, true).ConfigureAwait(false)).Contains("WAFFLE_REST_PROT. Did you mean WAFFLE_REST_PORT?", StringComparison.Ordinal), "a misspelled variable is mentioned");
+                        string typo = await Run(1, new string[] { "--settings", settings }, new Dictionary<string, string> { { "WAFFLE_SECURITY_MASTERKEY", "hidden" + new string('q', 32) }, { "WAFFLE_REST_HOSTNAME", "0.0.0.0" } }, false).ConfigureAwait(false);
+                        CoreAssert.True(typo.Contains("Did you mean WAFFLE_SECURITY_MASTER_KEY?", StringComparison.Ordinal) && typo.Contains("development key", StringComparison.Ordinal) && !typo.Contains("hidden", StringComparison.Ordinal), "also when it is the reason why the server does not start: " + typo);
                         CoreAssert.True((await Run(1, new string[] { "--what" }, new Dictionary<string, string>(), false).ConfigureAwait(false)).Contains("Usage", StringComparison.Ordinal), "usage");
                         CoreAssert.True((await Run(1, new string[] { "--settings", settings }, new Dictionary<string, string> { { "WAFFLE_REST_HOSTNAME", "0.0.0.0" } }, false).ConfigureAwait(false)).Contains("development key", StringComparison.Ordinal), "open address with the development key");
                         CoreAssert.True((await Run(0, new string[] { "--settings", settings }, new Dictionary<string, string>(), true).ConfigureAwait(false)).Contains("listening on http://127.0.0.1:", StringComparison.Ordinal), "normal start and stop");

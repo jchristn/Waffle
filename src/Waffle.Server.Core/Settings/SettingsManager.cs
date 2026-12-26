@@ -29,6 +29,12 @@ namespace Waffle.Server.Core.Settings
         /// </summary>
         public ServerSettings Current { get; }
 
+        /// <summary>
+        /// Checks that a server can start with settings before they are saved: the combined settings and the names that
+        /// change. It throws a <see cref="ServerException"/> with every bad field. Null checks nothing. Default null.
+        /// </summary>
+        public Func<ServerSettings, IReadOnlyCollection<string>, CancellationToken, Task>? StartCheck { get; set; } = null;
+
         private SettingsManager(string? path, Func<string, string?> environment, Dictionary<string, string> saved)
         {
             _Path = path;
@@ -111,7 +117,8 @@ namespace Waffle.Server.Core.Settings
         }
 
         /// <summary>
-        /// Change settings. Either every value is saved or none.
+        /// Change settings. Either every value is saved or none, and nothing is saved that would keep the server from
+        /// starting again.
         /// </summary>
         /// <param name="values">Name to value. Null restores the default.</param>
         /// <param name="token">Cancellation token.</param>
@@ -133,6 +140,7 @@ namespace Waffle.Server.Core.Settings
                 }
                 ServerSettings built = Build(next, values.Keys);
                 List<string> changed = SettingsCatalog.All.Where(d => next.GetValueOrDefault(d.Name) != _Saved.GetValueOrDefault(d.Name)).Select(d => d.Name).ToList();
+                if (StartCheck != null && changed.Count > 0) await StartCheck(built, changed, token).ConfigureAwait(false);
                 if (_Path != null) await SaveAsync(next, token).ConfigureAwait(false);
                 _Saved = next;
                 foreach (SettingDefinition definition in SettingsCatalog.All.Where(d => d.Live && changed.Contains(d.Name))) definition.Set(Current, definition.Get(built) ?? "");
