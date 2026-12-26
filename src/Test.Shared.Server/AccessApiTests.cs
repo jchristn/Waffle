@@ -69,6 +69,12 @@ namespace Test.Shared.Server
             foreach (ApiRoute route in RouteTable.All.Where(r => r.Path != "/openapi.json"))
             {
                 CoreAssert.True(paths.TryGetProperty(route.Path, out JsonElement path) && path.TryGetProperty(route.Method.ToLowerInvariant(), out JsonElement operation) && operation.GetProperty("responses").TryGetProperty(route.Status.ToString(System.Globalization.CultureInfo.InvariantCulture), out _), "OpenAPI lacks " + route.Key);
+                JsonElement described = paths.GetProperty(route.Path).GetProperty(route.Method.ToLowerInvariant());
+                string summary = described.GetProperty("summary").GetString()!;
+                string details = described.GetProperty("description").GetString()!;
+                string role = route.Role == null ? "No sign-in needed." : "Needs the role " + ServerJson.EnumText(route.Role.Value) + ".";
+                CoreAssert.True(summary.Length > 0 && !summary.Contains(". ", StringComparison.Ordinal), route.Key + " has one sentence as its summary: " + summary);
+                CoreAssert.Equal(route.Description + " " + role, summary + " " + details, route.Key + " says everything once");
             }
         }
 

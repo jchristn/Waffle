@@ -435,6 +435,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `emptyAnswers`, `budgetTight`, `measurementCanceled`, `measurementTimeLimit`, `measurementNothingSucceeded`, `endpointNotReached`, `workloadAboveMaxContext`, `workloadAboveEndpointContext`, `workloadAboveConcurrency`, `workloadFailuresInARow`, `workloadIterationsMissing`, `workloadNoSuccess`, `workloadsAllSkipped`, `compareUnmatched`, `compareSeeds`, `compareTooFewCases`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent` |
 | `planMessage` | closed | `noJudge`, `subjectJudgesItself`, `packTasksLeftOut`, `contentStorageFull` |
 | `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `recordsLost`, `packTrialRepeats` |
+| `serverSettingUnit` | closed | `bytes`, `percent`, `seconds`, `minutes`, `hours`, `days` |
 | `healthStatus` | closed | `healthy`, `ready`, `notReady`, `restarting` |
 | `healthCheck` | closed | `database`, `server` |
 | `healthResult` | closed | `ok`, `databaseUnavailable`, `shuttingDown` |
@@ -442,6 +443,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 - `errorClass` is a field of `Trial`, `ModelRequest`, `RequestAttempt` and `ErrorGroup`, and a parameter of the events `requestRetried` and `trialFailed`.
 - `missingReason` lists the values in the map `missing` of `PerformanceSample`, `ModelRequest` and `RequestAttempt`. The names in that map are fields of the record.
 - `settingOrigin`: `default` is Waffle's own value, `request` a setting sent with the run, `drawn` a seed the server drew, `server` a value the server's settings changed, and `report` a value of an imported report. The rest are scopes of a run profile. `originName` has the name that belongs to `dimension`, `subDimension`, `template`, `probe`, `pack` and `task`.
+- `serverSettingUnit` is the field `unit` of `SettingInfo`.
 - `reportMessage` codes come from the report. `docs/REPORT_FORMAT.md` lists their parameters. They appear in `Run.messages`, `RunPlanResponse.messages` and in run events of the kinds `limit` and `warning`.
 - `planMessage` codes are warnings of the server about a plan or a new run. `packTasksLeftOut` has the parameter `tasks`. The others have none.
 - `eventCode` codes appear in run events. `runResumedRepeating` has the parameter `trials`. `requestRetried` has `case`, `trial`, `attempt`, `maxRetries`, `errorClass` and `error`. `trialFailed` has `case`, `trial`, `errorClass` and `error`. `runnerState` has `state` and `error`, a note of the runner. `runnerRunEnded` has `outcome` and `error`. `packTrialRepeats` has `pack`, `task` and `error`. `error` is left out when the run keeps no content.
@@ -2372,7 +2374,9 @@ A server setting.
 | `name` | string | no | Setting name, for example `runs.maxActive`. |
 | `group` | string | no | Group. |
 | `type` | string | no | `text`, `integer`, `number`, `boolean` or `list`. |
-| `description` | string | no | Description. |
+| `title` | string | no | Name in words, in English. |
+| `description` | string | no | Description in English. Technical words stand between backticks. |
+| `unit` | string | yes | Unit of the number: `bytes`, `percent`, `seconds`, `minutes`, `hours` or `days`. Null when the value has none. |
 | `value` | string | yes | Current value as text; lists are separated by commas. Always null for a secret. |
 | `defaultValue` | string | yes | Default as text. |
 | `minimum` | integer | yes | Minimum. |

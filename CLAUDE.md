@@ -42,7 +42,7 @@ Files that are written from code. Change the code, run the command, and commit b
 | File | Command |
 |---|---|
 | `REST_API.md`, `MCP_API.md`, `Waffle.postman_collection.json` | `WAFFLE_UPDATE_API_DOCS=1 dotnet run --project src/Test.Automated -f net10.0 -- --suite ServerDocumentsSqlite` |
-| Settings table in `docs/SERVER.md` | `WAFFLE_UPDATE_SETTINGS_DOC=1 dotnet run --project src/Test.Automated -f net10.0 -- --suite ServerSettingsDocument` |
+| Settings table in `docs/SERVER.md`, `serverSetting` texts in `dashboard/src/i18n/locales/en.json`, `dashboard/mock/settings.json` | `WAFFLE_UPDATE_SETTINGS_DOC=1 dotnet run --project src/Test.Automated -f net10.0 -- --suite ServerSettingsDocument` |
 | Field tables in `docs/TELEMETRY.md` | `WAFFLE_UPDATE_TELEMETRY=1 dotnet run --project src/Test.Automated -f net10.0 -- --suite Telemetry-Catalog` |
 | `dashboard/src/api/types.ts`, `records.ts`, `dashboard/mock/contract.json` | `npm run contract` in `dashboard/` |
 

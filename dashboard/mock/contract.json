@@ -343,6 +343,17 @@
     "packTrialRepeats"
    ]
   },
+  "serverSettingUnit": {
+   "open": false,
+   "values": [
+    "bytes",
+    "percent",
+    "seconds",
+    "minutes",
+    "hours",
+    "days"
+   ]
+  },
   "healthStatus": {
    "open": false,
    "values": [
@@ -7585,10 +7596,22 @@
      "text": "`text`, `integer`, `number`, `boolean` or `list`."
     },
     {
+     "name": "title",
+     "type": "string",
+     "nullable": false,
+     "text": "Name in words, in English."
+    },
+    {
      "name": "description",
      "type": "string",
      "nullable": false,
-     "text": "Description."
+     "text": "Description in English. Technical words stand between backticks."
+    },
+    {
+     "name": "unit",
+     "type": "string",
+     "nullable": true,
+     "text": "Unit of the number: `bytes`, `percent`, `seconds`, `minutes`, `hours` or `days`. Null when the value has none."
     },
     {
      "name": "value",

@@ -67,6 +67,19 @@ export function readOperations(document: unknown): ApiOperation[] {
   return result;
 }
 
+/** Names of the groups in the order that the document lists them, then the ones it does not list. Operations without a group come last. */
+export function groupNames(document: unknown, operations: readonly Pick<ApiOperation, 'tag'>[]): string[] {
+  const root = node(document);
+  const listed = (Array.isArray(root.tags) ? root.tags : []).map((x) => text(node(x).name));
+  const used = new Set(operations.map((o) => o.tag));
+  return [...new Set([...listed, ...used])].filter((name) => name !== '' && used.has(name)).concat(used.has('') ? [''] : []);
+}
+
+/** What the description says beyond the title, which some documents repeat. */
+export function detailsOf({ summary, description }: Pick<ApiOperation, 'summary' | 'description'>): string {
+  return (description.startsWith(summary) ? description.slice(summary.length) : description).trim();
+}
+
 /** The address of a call. Path values are encoded, and empty optional values are left out. */
 export function buildPath(op: Pick<ApiOperation, 'path' | 'parameters'>, values: Readonly<Record<string, string>>): string {
   const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => encodeURIComponent(values[`path.${name}`] ?? '') || `{${name}}`);

@@ -10,6 +10,7 @@ namespace Waffle.Server.Core.Responses
         private string _Name = "";
         private string _Group = "";
         private string _Type = "";
+        private string _Title = "";
         private string _Description = "";
         private List<string> _AllowedValues = new List<string>();
         private string _Applies = "";
@@ -43,13 +44,28 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Description.
+        /// Name in words, in English.
+        /// </summary>
+        public string Title
+        {
+            get { return _Title; }
+            set { _Title = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Description in English. Technical words stand between backticks.
         /// </summary>
         public string Description
         {
             get { return _Description; }
             set { _Description = value ?? ""; }
         }
+
+        /// <summary>
+        /// Unit of the number: <c>bytes</c>, <c>percent</c>, <c>seconds</c>, <c>minutes</c>, <c>hours</c> or <c>days</c>.
+        /// Null when the value has none. Any value is valid.
+        /// </summary>
+        public string? Unit { get; set; }
 
         /// <summary>
         /// Current value as text; lists are separated by commas. Always null for a secret.
