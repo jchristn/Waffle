@@ -106,7 +106,7 @@ describe('the result of a run', () => {
     expect(counted({ ...p, phase: 'packs' })).toEqual({ step: 'packs', done: 1, total: 3 });
     expect(counted({ ...p, phase: 'performance' })).toEqual({ step: 'performance', done: 4, total: 4 });
     expect(counted({ ...p, phase: 'running' })).toEqual({ step: 'evaluate', done: 10, total: 10 });
-    expect(counted({ phase: 'packs', totalTrials: 2, completedTrials: 1 })).toEqual({ step: 'evaluate', done: 1, total: 2 });
+    expect(counted({ phase: 'packs', totalTrials: 2, completedTrials: 1, measurements: 0, totalMeasurements: 0, packTrials: 0, completedPackTrials: 0 })).toEqual({ step: 'evaluate', done: 1, total: 2 });
   });
 });
 

@@ -9,6 +9,7 @@ import { useFeedback } from '../../context/FeedbackContext.tsx';
 import { useSession } from '../../context/SessionContext.tsx';
 import { formatNumber } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
+import { codeText } from '../../utils/messages.ts';
 import { useExports } from '../../hooks/useExports.tsx';
 import { deleteProblem, deleteRuns, failureText, keptReason, namesOf } from './deleteRuns.ts';
 import { isActive } from './runState.ts';
@@ -17,6 +18,12 @@ export { isActive };
 const ALLOWED: Readonly<Record<RunAction, readonly RunState[]>> = { pause: ['queued', 'waitingForRunner', 'running'], resume: ['paused', 'incomplete', 'failed', 'cancelled'], cancel: ['queued', 'waitingForRunner', 'running', 'pausing', 'paused'] };
 /** Whether an action is possible now. Imported results have no journal to continue from. */
 export const canDo = (run: Pick<Run, 'state' | 'source'>, action: RunAction): boolean => ALLOWED[action].includes(run.state) && !(action === 'resume' && run.source === 'import');
+
+/** What continuing a run would do, when it does not simply go on. Empty for a run without a word about it. */
+export function resumeText(run: Pick<Run, 'resume'>): string {
+  const reason = run.resume?.reason;
+  return reason ? (codeText(reason.code, reason.parameters) ?? reason.text) : '';
+}
 
 type Dialog = { kind: 'rename' | 'clone' | 'baseline'; run: Run } | { kind: 'replay'; run: Run; judges: Judge[] };
 
@@ -55,7 +62,8 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
   };
   const actions = (run: Run): Action[] => {
     if (!admin) return [];
-    const act = (action: RunAction, icon: 'pause' | 'play' | 'stop'): Action[] => (canDo(run, action) ? [{ label: t(`run.action.${action}`), icon, danger: action === 'cancel', disabled: moving(run), onSelect: () => void (async () => {
+    const act = (action: RunAction, icon: 'pause' | 'play' | 'stop'): Action[] => (canDo(run, action) ? [{ label: t(`run.action.${action}`), icon, danger: action === 'cancel', disabled: moving(run) || (action === 'resume' && run.resume?.possible === false), reason: action === 'resume' && run.resume?.possible === false ? resumeText(run) : undefined, onSelect: () => void (async () => {
+      if (action === 'resume' && run.resume?.startsOver && !(await confirm({ title: t('run.startOverTitle', { name: run.name }), message: resumeText(run), action: t('run.startOver') }))) return;
       if (action === 'cancel' && !(await confirm({ title: t('run.cancelTitle', { name: run.name }), message: t('run.cancelBody'), action: t('run.action.cancel'), danger: true }))) return;
       await move(run, async () => {
         const { trialsToRepeat } = await api.runAction(run.id, action);

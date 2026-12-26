@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RunProgress } from '../../api/events.ts';
-import type { Run } from '../../api/types.ts';
+import type { Run, RunProgress } from '../../api/types.ts';
 import { useLive } from '../../hooks/useLive.ts';
 import { formatPercent } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';

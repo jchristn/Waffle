@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import PageHeader from '../../components/PageHeader.tsx';
 import { ErrorState, Loading } from '../../components/States.tsx';
-import CostTile, { useCostNote, useTokenNames } from '../../components/CostTile.tsx';
+import CostTile, { useCostNote, useSumNote, useTokenColumns } from '../../components/CostTile.tsx';
 import Tile from '../../components/Tile.tsx';
 import BarList from '../../charts/BarList.tsx';
 import ColumnChart from '../../charts/ColumnChart.tsx';
@@ -12,7 +12,7 @@ import { useRemote } from '../../hooks/useRemote.ts';
 import { formatCompact, formatCurrency, formatDate, formatNumber } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
 import { totalCost } from '../../utils/cost.ts';
-import { measuredCost, tokenParts } from '../../utils/runNumbers.ts';
+import { partCost } from '../../utils/runNumbers.ts';
 import { AnalyticsFilters, useAnalyticsFilter } from './common.tsx';
 
 export default function Usage() {
@@ -27,11 +27,12 @@ export default function Usage() {
   }, [api, createdAfterUtc, subjectId]));
   const sum = (pick: (g: UsageGroup) => number) => data?.model.reduce((n, g) => n + pick(g), 0) ?? null;
   const costNote = useCostNote();
-  const measured = tokenParts(data?.model ?? [])[2] > 0;
-  const tokenNames = useTokenNames(measured);
-  const of = (value: number | null, format: (v: number | null) => string) => (value !== null && value > 0 ? t('usage.ofMeasurements', { value: format(value) }) : undefined);
+  const tokens = useTokenColumns(data?.model ?? []);
+  const sumNote = useSumNote();
+  const of = (measured: (g: UsageGroup) => number, judged: (g: UsageGroup) => number) => sumNote(sum(measured), sum(judged), formatCompact) || undefined;
   // The cost of a day in its parts. Without prices there is none to divide.
-  const costs = (groups: readonly UsageGroup[]) => { const all = totalCost(groups).value, part = measuredCost(groups); return measured ? [all === null ? null : all - (part ?? 0), part] : [all]; };
+  const costNames = ([['measurementCostUsd', t('newRun.measurements'), 'var(--series-3)'], ['judgeCostUsd', t('purpose.judge'), 'var(--series-4)']] as const).filter(([part]) => (partCost(data?.model ?? [], part) ?? 0) > 0);
+  const costs = (groups: readonly UsageGroup[]) => { const all = totalCost(groups).value; const parts = costNames.map(([part]) => partCost(groups, part)); return [all === null ? null : Math.max(0, all - parts.reduce<number>((n, x) => n + (x ?? 0), 0)), ...parts]; };
   // Long ranges are drawn by week. Days would be thinner than a pixel.
   const step = filter.days > 100 ? 7 : 1;
   const byDay = new Map(data?.day.map((g) => [g.key.slice(0, 10), g]));
@@ -45,14 +46,14 @@ export default function Usage() {
         <>
           <div className="tiles">
             <Tile label={t('nav.runs')} value={formatNumber(sum((g) => g.runs))} to="/runs" />
-            <Tile label={label('field', 'requests')} value={formatCompact(sum((g) => g.requests))} note={of(sum((g) => g.measurementRequests), formatCompact)} />
-            <Tile label={label('field', 'inputTokens')} value={formatCompact(sum((g) => g.inputTokens))} note={of(sum((g) => g.measurementInputTokens), formatCompact)} />
-            <Tile label={label('field', 'outputTokens')} value={formatCompact(sum((g) => g.outputTokens))} note={of(sum((g) => g.measurementOutputTokens), formatCompact)} />
+            <Tile label={label('field', 'requests')} value={formatCompact(sum((g) => g.requests))} note={of((g) => g.measurementRequests, (g) => g.judgeRequests)} />
+            <Tile label={label('field', 'inputTokens')} value={formatCompact(sum((g) => g.inputTokens))} note={of((g) => g.measurementInputTokens, (g) => g.judgeInputTokens)} />
+            <Tile label={label('field', 'outputTokens')} value={formatCompact(sum((g) => g.outputTokens))} note={of((g) => g.measurementOutputTokens, (g) => g.judgeOutputTokens)} />
             <CostTile label={label('field', 'estimatedCostUsd')} groups={data.model} />
           </div>
-          <ColumnChart title={t('usage.tokens')} xName={t('chart.day')} format={(v) => formatCompact(v)} parts={tokenNames} data={column((l) => tokenParts(l).slice(0, tokenNames.length))} />
+          <ColumnChart title={t('usage.tokens')} xName={t('chart.day')} format={(v) => formatCompact(v)} parts={tokens.parts} data={column(tokens.values)} />
           <div className="grid-2">
-            <ColumnChart title={label('field', 'estimatedCostUsd')} note={costNote(data.day)} xName={t('chart.day')} format={(v) => formatCurrency(v)} parts={[{ name: measured ? label('field', 'caseCount') : label('field', 'estimatedCostUsd'), color: 'var(--series-1)' }, ...(measured ? [{ name: t('newRun.measurements'), color: 'var(--series-3)' }] : [])]} data={column(costs)} />
+            <ColumnChart title={label('field', 'estimatedCostUsd')} note={costNote(data.day)} xName={t('chart.day')} format={(v) => formatCurrency(v)} parts={[{ name: costNames.length > 0 ? t('purpose.subject') : label('field', 'estimatedCostUsd'), color: 'var(--series-1)' }, ...costNames.map(([, name, color]) => ({ name, color }))]} data={column(costs)} />
             <BarList title={t('usage.byModel')} nameHead={label('field', 'model')} valueHead={t('newRun.tokens')} format={(v) => formatCompact(v)} rows={[...data.model].sort((a, b) => b.inputTokens + b.outputTokens - a.inputTokens - a.outputTokens).slice(0, 20).map((g) => ({ key: g.key, name: g.key, value: g.inputTokens + g.outputTokens, detail: t('usage.detail', { requests: formatNumber(g.requests), cost: `${formatCurrency(g.costUsd)} (${costNote([g])})` }) }))} />
           </div>
         </>

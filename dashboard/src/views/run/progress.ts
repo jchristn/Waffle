@@ -1,4 +1,4 @@
-import type { RunProgress } from '../../api/events.ts';
+import type { RunProgress } from '../../api/types.ts';
 
 /** What the bar counts now, and under which step. */
 export interface Counted { step: 'evaluate' | 'performance' | 'packs'; done: number; total: number }

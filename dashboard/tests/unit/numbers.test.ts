@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Trial } from '../../src/api/types.ts';
-import { isReplay, measuredCost, onlyMeasured, runTotals, tokenParts } from '../../src/utils/runNumbers.ts';
+import { isReplay, onlyMeasured, partCost, runTotals, tokenParts } from '../../src/utils/runNumbers.ts';
 import { TIME_PARTS, trialTime } from '../../src/utils/trialTime.ts';
 import { runningSteps } from '../../src/views/NewRun.tsx';
 
@@ -28,25 +28,38 @@ describe('the time of a trial', () => {
   });
 });
 
-const run = { inputTokens: 100, outputTokens: 10, estimatedCostUsd: 1, measurementRequests: 0, measurementInputTokens: 0, measurementOutputTokens: 0, measurementCostUsd: null, judgeInputTokens: null, judgeOutputTokens: null };
+const run = {
+  inputTokens: 100, outputTokens: 10, requests: 4, estimatedCostUsd: 1 as number | null, measurementRequests: 0, measurementInputTokens: 0, measurementOutputTokens: 0, measurementCostUsd: null, packRequests: 0, packInputTokens: 0, packOutputTokens: 0, packCostUsd: null,
+  judgeRequests: 0, judgeInputTokens: null, judgeOutputTokens: null, judgeCostUsd: null, earlierRequests: 0, earlierInputTokens: 0, earlierOutputTokens: 0, earlierCostUsd: null,
+};
+const none = { ...run, inputTokens: 0, outputTokens: 0, requests: 0, estimatedCostUsd: null };
+const judge = { judgeRequests: 2, judgeInputTokens: 7, judgeOutputTokens: 3, judgeCostUsd: 0.25 };
 
 describe('the totals of a run', () => {
-  it('are those of the cases without measurements', () => {
-    expect(runTotals(run)).toEqual({ tokens: 110, measuredTokens: 0, costUsd: 1, measuredCostUsd: null });
+  it('are those of the cases when there is nothing else', () => {
+    expect(runTotals(run)).toEqual({ tokens: 110, requests: 4, costUsd: 1, unknown: [], parts: [{ part: 'cases', requests: 4, tokens: 110, costUsd: 1 }] });
   });
-  it('include measurements and name their part', () => {
-    expect(runTotals({ ...run, measurementRequests: 2, measurementInputTokens: 50, measurementOutputTokens: 5, measurementCostUsd: 0.5 })).toEqual({ tokens: 165, measuredTokens: 55, costUsd: 1.5, measuredCostUsd: 0.5 });
+  it('have every part once and name it', () => {
+    const all = runTotals({ ...run, ...judge, measurementRequests: 2, measurementInputTokens: 50, measurementOutputTokens: 5, measurementCostUsd: 0.5, packRequests: 3, packInputTokens: 20, packOutputTokens: 1, packCostUsd: 2, earlierRequests: 13, earlierInputTokens: 1000, earlierOutputTokens: 100, earlierCostUsd: 4 });
+    expect(all).toMatchObject({ tokens: 110 + 10 + 55 + 21 + 1100, requests: 24, costUsd: 7.75, unknown: [] });
+    expect(all.parts.map((x) => x.part)).toEqual(['cases', 'measurements', 'packs', 'judge', 'earlier']);
   });
-  it('have no cost when a part of it is not known', () => {
-    expect(runTotals({ ...run, estimatedCostUsd: null }).costUsd).toBeNull();
-    expect(runTotals({ ...run, measurementRequests: 1 }).costUsd).toBeNull();
-    expect(runTotals({ ...run, inputTokens: 0, outputTokens: 0, estimatedCostUsd: null }).costUsd).toBeNull();
+  it('have no cost when a part of it is not known, and say which', () => {
+    expect(runTotals({ ...run, estimatedCostUsd: null })).toMatchObject({ costUsd: null, unknown: ['cases'] });
+    expect(runTotals({ ...run, measurementRequests: 1 })).toMatchObject({ costUsd: null, unknown: ['measurements'] });
+    expect(runTotals({ ...run, ...judge, judgeCostUsd: null })).toMatchObject({ costUsd: null, unknown: ['judge'], tokens: 120 });
+    expect(runTotals({ ...run, judgeRequests: 1 })).toMatchObject({ costUsd: null, unknown: ['judge'] });
+    expect(runTotals({ ...run, earlierInputTokens: 1 }).costUsd).toBeNull();
+    expect(runTotals(none)).toEqual({ tokens: 0, requests: 0, costUsd: null, parts: [], unknown: [] });
+  });
+  it('of a command that says nothing about tokens have no unknown price', () => {
+    expect(runTotals({ ...none, packRequests: 10 })).toMatchObject({ tokens: 0, requests: 10, costUsd: null, unknown: [] });
   });
   it('of a run that only measured have the cost of the measurement, as on the server', () => {
-    expect(runTotals({ ...run, inputTokens: 0, outputTokens: 0, estimatedCostUsd: null, measurementRequests: 1, measurementInputTokens: 6, measurementCostUsd: 2 })).toMatchObject({ tokens: 6, costUsd: 2 });
+    expect(runTotals({ ...none, measurementRequests: 1, measurementInputTokens: 6, measurementCostUsd: 2 })).toMatchObject({ tokens: 6, costUsd: 2 });
   });
   it('of a replay are those of the judge', () => {
-    expect(runTotals({ ...run, inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0.2, judgeInputTokens: 7, judgeOutputTokens: 3 })).toMatchObject({ tokens: 10, costUsd: 0.2 });
+    expect(runTotals({ ...none, ...judge })).toMatchObject({ tokens: 10, costUsd: 0.25 });
     expect([isReplay({ source: 'replay' }), isReplay({ source: 'server' })]).toEqual([true, false]);
   });
   it('tell a run that only measured from one that failed early', () => {
@@ -58,14 +71,16 @@ describe('the totals of a run', () => {
 });
 
 describe('sums over runs', () => {
-  const group = { inputTokens: 100, outputTokens: 20, measurementInputTokens: 60, measurementOutputTokens: 5, measurementCostUsd: 0.25 };
+  const group = { inputTokens: 110, outputTokens: 25, measurementInputTokens: 60, measurementOutputTokens: 5, measurementCostUsd: 0.25, judgeInputTokens: 10, judgeOutputTokens: 5, judgeCostUsd: 0.5 };
   it('divide tokens into parts that add up to all', () => {
-    expect(tokenParts([group, group])).toEqual([80, 30, 130]);
-    expect(tokenParts([])).toEqual([0, 0, 0]);
+    expect(tokenParts([group, group])).toEqual([80, 30, 130, 30]);
+    expect(tokenParts([group]).reduce((a, b) => a + b, 0)).toBe(135);
+    expect(tokenParts([])).toEqual([0, 0, 0, 0]);
   });
-  it('do not turn an unknown cost of measurements into zero', () => {
-    expect(measuredCost([group, { measurementCostUsd: null }])).toBe(0.25);
-    expect(measuredCost([{ measurementCostUsd: null }])).toBeNull();
+  it('do not turn an unknown cost of a part into zero', () => {
+    expect(partCost([group, { measurementCostUsd: null }], 'measurementCostUsd')).toBe(0.25);
+    expect(partCost([group, group], 'judgeCostUsd')).toBe(1);
+    expect(partCost([{ judgeCostUsd: null }], 'judgeCostUsd')).toBeNull();
   });
 });
 

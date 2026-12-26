@@ -5,6 +5,7 @@ import http from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { suspiciousHeaders } from '../src/utils/headers.ts';
 import { RUN_SETTINGS } from '../src/config/runSettings.ts';
+import { runTotals, type PartNumbers } from '../src/utils/runNumbers.ts';
 import { contract, record, requestProblems, type Route, type Row } from './contract.ts';
 import { measured, compareRuns, DIMENSIONS, Store } from './data.ts';
 import { openApi } from './openapi.ts';
@@ -259,20 +260,39 @@ function analytics(kind: 'scores' | 'latency' | 'usage' | 'errors', c: Call): Re
   if (kind === 'usage') {
     const by = c.query.get('groupBy') ?? 'model';
     const groups = new Map<string, Row[]>();
-    for (const r of runs.filter((x) => Number(x.requests) + Number(x.measurementRequests) + Number(x.judgeRequests) > 0)) { const k = by === 'day' ? String(r.createdUtc).slice(0, 10) : String(r[by] ?? ''); groups.set(k, [...(groups.get(k) ?? []), r]); }
-    const sum = (l: Row[], k: string) => l.reduce((a, r) => a + Number(r[k] ?? 0), 0);
-    return page([...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, l]) => ({ key, runs: l.length, trials: sum(l, 'completedTrials'), requests: sum(l, 'requests') + sum(l, 'measurementRequests'), inputTokens: sum(l, 'inputTokens') + sum(l, 'measurementInputTokens') + sum(l, 'judgeInputTokens'), outputTokens: sum(l, 'outputTokens') + sum(l, 'measurementOutputTokens') + sum(l, 'judgeOutputTokens'), costUsd: l.some((r) => r.estimatedCostUsd !== null) ? sum(l, 'estimatedCostUsd') + sum(l, 'measurementCostUsd') : null, measurementRequests: sum(l, 'measurementRequests'), measurementInputTokens: sum(l, 'measurementInputTokens'), measurementOutputTokens: sum(l, 'measurementOutputTokens'), measurementCostUsd: l.some((r) => r.measurementCostUsd != null) ? sum(l, 'measurementCostUsd') : null, pricedRuns: l.filter((r) => r.estimatedCostUsd !== null).length, unpricedRuns: l.filter((r) => r.estimatedCostUsd === null).length })), c);
+    for (const r of runs.filter((x) => totalsOf(x).requests > 0)) { const k = by === 'day' ? String(r.createdUtc).slice(0, 10) : String(r[by] ?? ''); groups.set(k, [...(groups.get(k) ?? []), r]); }
+    const parts = (l: Row[], of?: string): PartNumbers[] => l.flatMap((r) => totalsOf(r).parts).filter((x) => of === undefined || x.part === of);
+    const cost = (l: PartNumbers[]) => { const known = l.flatMap((x) => (x.costUsd === null ? [] : [x.costUsd])); return known.length === 0 ? null : known.reduce((n, x) => n + x, 0); };
+    const sum = (l: Row[], ...fields: string[]) => l.reduce((n, r) => n + fields.reduce((m, k) => m + Number(r[k] ?? 0), 0), 0);
+    const kinds = ['', 'measurement', 'pack', 'judge', 'earlier'];
+    const all = (what: string) => kinds.map((k) => (k === '' ? what[0]!.toLowerCase() + what.slice(1) : k + what));
+    return page([...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, l]) => ({
+      key, runs: l.length, trials: sum(l.filter((r) => r.source !== 'replay'), 'completedTrials'), requests: sum(l, ...all('Requests')), inputTokens: sum(l, ...all('InputTokens')), outputTokens: sum(l, ...all('OutputTokens')), costUsd: cost(parts(l)),
+      measurementRequests: sum(l, 'measurementRequests'), measurementInputTokens: sum(l, 'measurementInputTokens'), measurementOutputTokens: sum(l, 'measurementOutputTokens'), measurementCostUsd: cost(parts(l, 'measurements')),
+      judgeRequests: sum(l, 'judgeRequests'), judgeInputTokens: sum(l, 'judgeInputTokens'), judgeOutputTokens: sum(l, 'judgeOutputTokens'), judgeCostUsd: cost(parts(l, 'judge')),
+      pricedRuns: l.filter((r) => totalsOf(r).costUsd !== null).length, unpricedRuns: l.filter((r) => totalsOf(r).unknown.length > 0).length,
+    })), c);
   }
   const groups = new Map<string, Row[]>();
   for (const t of store.all('Trial').filter((x) => x.errorClass && byId.has(String(x.runId)) && (!dimension || x.dimension === dimension))) { const k = `${t.errorClass}|${byId.get(String(t.runId))!.model}`; groups.set(k, [...(groups.get(k) ?? []), t]); }
   return page([...groups].map(([k, l]) => ({ errorClass: k.split('|')[0], model: k.split('|')[1], count: l.length, runs: new Set(l.map((x) => x.runId)).size, lastUtc: l.map((x) => String(x.createdUtc)).sort().at(-1), example: l[0]!.error })).sort((a, b) => b.count - a.count), c);
 }
 
+const NO_PARTS = { measurementRequests: 0, measurementInputTokens: 0, measurementOutputTokens: 0, measurementCostUsd: null, judgeRequests: 0, judgeInputTokens: 0, judgeOutputTokens: 0, judgeCostUsd: null, pricedRuns: 0, unpricedRuns: 0 };
+const totalsOf = (run: Row) => runTotals(run as unknown as Parameters<typeof runTotals>[0]);
+
 function usageOf(run: Row): Record<string, unknown> {
   const requests = store.all('ModelRequest').filter((r) => r.runId === run.id);
   const trials = new Map(store.all('Trial').filter((t) => t.runId === run.id).map((t) => [t.id, t]));
-  const by = (key: (r: Row) => string) => { const g = new Map<string, Row[]>(); for (const r of requests) g.set(key(r), [...(g.get(key(r)) ?? []), r]); return [...g].map(([k, l]) => ({ key: k, runs: 1, trials: new Set(l.map((r) => r.trialId)).size, requests: l.length, inputTokens: l.reduce((a, r) => a + Number(r.inputTokens), 0), outputTokens: l.reduce((a, r) => a + Number(r.outputTokens), 0), costUsd: l[0]!.costUsd === null ? null : l.reduce((a, r) => a + Number(r.costUsd), 0), measurementRequests: 0, measurementInputTokens: 0, measurementOutputTokens: 0, measurementCostUsd: null, pricedRuns: 0, unpricedRuns: 0 })); };
-  return { ...Object.fromEntries(['inputTokens', 'outputTokens', 'requests', 'retries', 'judgeRequests', 'tokensEstimated', 'estimatedCostUsd', 'measurementRequests', 'measurementInputTokens', 'measurementOutputTokens', 'measurementCostUsd', 'judgeInputTokens', 'judgeOutputTokens'].map((k) => [k, run[k] ?? (/Cost|^judge(In|Out)/.test(k) ? null : 0)])), byDimension: run.source === 'replay' ? [] : by((r) => String(trials.get(String(r.trialId))?.dimension ?? '')), byTemplate: run.source === 'replay' ? [] : by((r) => String(trials.get(String(r.trialId))?.template ?? '')), byPurpose: run.source === 'replay' ? [] : [...by((r) => String(r.purpose)), ...(Number(run.measurementRequests) > 0 ? [{ key: 'performance', runs: 1, trials: 0, requests: run.measurementRequests, inputTokens: run.measurementInputTokens, outputTokens: run.measurementOutputTokens, costUsd: run.measurementCostUsd, measurementRequests: run.measurementRequests, measurementInputTokens: run.measurementInputTokens, measurementOutputTokens: run.measurementOutputTokens, measurementCostUsd: run.measurementCostUsd, pricedRuns: 0, unpricedRuns: 0 }] : [])] };
+  const by = (key: (r: Row) => string) => { const g = new Map<string, Row[]>(); for (const r of requests) g.set(key(r), [...(g.get(key(r)) ?? []), r]); return [...g].map(([k, l]) => ({ key: k, runs: 1, trials: new Set(l.map((r) => r.trialId)).size, requests: l.length, inputTokens: l.reduce((a, r) => a + Number(r.inputTokens), 0), outputTokens: l.reduce((a, r) => a + Number(r.outputTokens), 0), costUsd: l[0]!.costUsd === null ? null : l.reduce((a, r) => a + Number(r.costUsd), 0), ...NO_PARTS })); };
+  const names = { cases: 'subject', measurements: 'performance', packs: 'packs', judge: 'judge', earlier: 'earlier' } as const;
+  const prefix = { cases: 'i', measurements: 'measurementI', packs: 'packI', judge: 'judgeI', earlier: 'earlierI' } as const;
+  const replay = run.source === 'replay';
+  const purposes = totalsOf(run).parts.map((x) => { const inputTokens = Number(run[`${prefix[x.part]}nputTokens`] ?? 0); return { key: names[x.part], runs: 1, trials: x.part === 'cases' ? run.completedTrials : 0, requests: x.requests, inputTokens, outputTokens: x.tokens - inputTokens, costUsd: x.costUsd, ...NO_PARTS }; });
+  return {
+    ...Object.fromEntries(contract.records.RunUsage!.fields.filter((f) => !f.name.startsWith('by')).map((f) => [f.name, run[f.name] ?? (f.nullable ? null : 0)])),
+    byDimension: replay ? [] : by((r) => String(trials.get(String(r.trialId))?.dimension ?? '')), byTemplate: replay ? [] : by((r) => String(trials.get(String(r.trialId))?.template ?? '')), byPurpose: purposes.sort((a, b) => a.key.localeCompare(b.key)),
+  };
 }
 
 /** Checks have a duration and no start, as on the real server. */
@@ -531,7 +551,8 @@ setInterval(() => {
     const done = tasks ? 0 : Math.min(Number(run.trialCount) - 2, Number(run.completedTrials) + 1);
     if (tasks) run.completedPackTrials = Math.min(Number(run.packTrials) - 1, Number(run.completedPackTrials) + 1);
     Object.assign(run, { completedTrials: done, inputTokens: Number(run.inputTokens) + 420, outputTokens: Number(run.outputTokens) + 130, totalTokens: Number(run.totalTokens) + 550, requests: Number(run.requests) + 1 });
-    emit('run.progress', String(run.tenantId), run.id, { phase: tasks ? 'packs' : 'running', packTrials: run.packTrials, completedPackTrials: run.completedPackTrials, passedPackTrials: run.passedPackTrials, totalTrials: run.trialCount, completedTrials: done, activeTrials: 2, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: Date.now() - Date.parse(String(run.startedUtc)), message: null });
+    run.progress = record('RunProgress', { ...Object.fromEntries(contract.records.RunProgress!.fields.filter((f) => f.name in run).map((f) => [f.name, run[f.name]])), phase: tasks ? 'packs' : 'running', totalTrials: run.trialCount, activeTrials: 2, errors: run.errorCount, elapsedMs: Date.now() - Date.parse(String(run.startedUtc)), message: null });
+    emit('run.progress', String(run.tenantId), run.id, run.progress as Record<string, unknown>);
   }
 }, 1000).unref();
 

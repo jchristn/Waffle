@@ -275,7 +275,7 @@ namespace Test.Shared.Server
             (await host.Admin.PostAsync("/api/v1/runners/" + machine.Id + "/revoke", null, ct).ConfigureAwait(false)).Expect(200);
             run = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Failed, ct).ConfigureAwait(false);
             await machine.EndedAsync().ConfigureAwait(false);
-            CoreAssert.True(run.CompletedTrials >= 3 && run.Requests > 0 && run.ReportHash == null, "what came before is kept");
+            CoreAssert.True(run.CompletedTrials >= 3 && run.Requests > 0 && run.ReplayBlockedBy == "noReport", "what came before is kept");
             List<RunEvent> events = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/events?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunEvent>>().Objects;
             CoreAssert.Equal(1, events.Count(e => e.Code == RunMessageCodes.RunnerRevoked && e.Parameters["runner"] == "gone"), "the events say what happened: " + String.Join(",", events.Select(e => e.Code)));
             foreach (string code in new string[] { RunMessageCodes.ResumeRunnerRevoked, RunMessageCodes.ResumeRunnerDeleted })
