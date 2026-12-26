@@ -28,4 +28,9 @@ done
 for tfm in net8.0 net10.0; do
   cat "$logs/$tfm"-*.log | awk -v t="$tfm" '/^Total:/ { a += $2; p += $4; f += $6; s += $8 } END { printf "%s: %d total, %d passed, %d failed, %d skipped\n", t, a, p, f, s }'
 done
+# An empty shard is no error, but shards that ran nothing at all prove nothing.
+for tfm in net8.0 net10.0; do
+  ran="$(cat "$logs/$tfm"-*.log | awk '/^Total:/ { n += $4 + $6 } END { print n + 0 }')"
+  if [ "$ran" -eq 0 ]; then echo "$tfm: no test ran." >&2; failed=1; fi
+done
 exit $failed

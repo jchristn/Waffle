@@ -47,7 +47,8 @@ function Get-Framework([string[]]$Arguments) {
 }
 
 function Test-Installed {
-    $list = & dotnet tool list -g 2>$null
+    # Without 2>$null, because Windows PowerShell then stops at the first line on the error output.
+    $list = & dotnet tool list -g
     foreach ($line in $list) {
         if ($line -match '^\s*(\S+)\s' -and $Matches[1] -ieq $PackageId) { return $true }
     }
@@ -93,8 +94,9 @@ function Confirm-Command {
 
 # Adds %USERPROFILE%\.dotnet\tools to the user PATH when it is missing. New terminals pick it up.
 function Add-ToolsToPath {
-    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    if (-not $userPath) { $userPath = '' }
+    # Read and written in the registry, so that entries such as %USERPROFILE%\bin keep their variables.
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+    $userPath = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
     $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
     if (-not $machinePath) { $machinePath = '' }
     $entries = @($userPath -split ';') + @($machinePath -split ';') | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') }
@@ -103,7 +105,10 @@ function Add-ToolsToPath {
         return
     }
     $newPath = if ($userPath.Trim(';')) { $userPath.TrimEnd(';') + ';' + $ToolsDir } else { $ToolsDir }
-    [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
+    $key.SetValue('Path', $newPath, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    $key.Close()
+    # Removing a variable that does not exist changes nothing, but tells running programs to read the variables again.
+    [Environment]::SetEnvironmentVariable('WAFFLE_PATH_CHANGED', $null, 'User')
     Write-Output "Added $ToolsDir to your user PATH. Open a new terminal to use 'waffle'."
 }
 

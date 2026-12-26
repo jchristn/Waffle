@@ -2,7 +2,7 @@
 #   docker build -t waffle-dashboard dashboard
 #   docker run -p 8841:8080 -e WAFFLE_API_UPSTREAM=http://waffle-server:8840 waffle-dashboard
 
-FROM node:22-alpine AS build
+FROM node:24.21.0-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

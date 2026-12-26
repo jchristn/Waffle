@@ -5,13 +5,14 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 $envFile = Join-Path (Get-Location) '.env'
 
 function Get-Value([string]$Name) {
-  $line = @(Get-Content $envFile | Where-Object { $_ -match "^$Name=" }) | Select-Object -Last 1
+  $line = @([IO.File]::ReadAllLines($envFile) | Where-Object { $_ -match "^$Name=" }) | Select-Object -Last 1
   if ($null -eq $line) { return '' }
   return $line.Substring($Name.Length + 1).Trim().Trim('"', "'").Trim()
 }
 
 function Set-Value([string]$Name, [string]$Value) {
-  $lines = @(Get-Content $envFile)
+  # Get-Content of Windows PowerShell would read UTF-8 as the code page of the computer and damage it.
+  $lines = @([IO.File]::ReadAllLines($envFile))
   if (@($lines | Where-Object { $_ -match "^$Name=" }).Count -gt 0) { $lines = $lines -replace "^$Name=.*", "$Name=$Value" }
   else { $lines += "$Name=$Value" }
   # No byte order mark and no CRLF, so that Compose and the shell scripts read the same file.

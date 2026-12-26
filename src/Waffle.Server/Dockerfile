@@ -13,7 +13,7 @@ RUN dotnet restore src/Waffle.Server/Waffle.Server.csproj -a "$TARGETARCH"
 COPY . .
 RUN dotnet publish src/Waffle.Server/Waffle.Server.csproj -c Release -a "$TARGETARCH" --no-restore --self-contained false -o /out
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0.9
+FROM mcr.microsoft.com/dotnet/runtime:10.0.16
 # curl is for the health check only.
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
