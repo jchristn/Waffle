@@ -14,6 +14,7 @@ import { formatBytes, formatDuration, formatTime } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorText } from '../utils/errorText.ts';
 import { buildPath, detailsOf, groupNames, readOperations, snippet, type ApiOperation, type ApiParameter } from '../utils/openapi.ts';
+import UnlistedOption from '../components/UnlistedOption.tsx';
 import { parsePairs, validateField, type FieldRules } from '../utils/validate.ts';
 
 const HISTORY = 12;
@@ -118,7 +119,7 @@ function Operation({ op, initial, onSent }: { op: ApiOperation; initial: Record<
             return (
               <div key={name} className="field">
                 <label htmlFor={id}><span className="ltr">{p.name}</span> <span className="muted small">{t(`explorer.in.${p.in}`)}</span>{p.required && <span className="required" aria-hidden="true"> *</span>}</label>
-                {rules.type === 'select' ? <select id={id} value={values[name] ?? ''} aria-invalid={show(name) ? true : undefined} onChange={(e) => set(name, e.target.value)}><option value="">{t('form.choose')}</option>{rules.options?.map((o) => <option key={o} value={o}>{o}</option>)}</select> : <input id={id} dir="ltr" value={values[name] ?? ''} aria-invalid={show(name) ? true : undefined} onChange={(e) => set(name, e.target.value)} />}
+                {rules.type === 'select' ? <select id={id} value={values[name] ?? ''} aria-invalid={show(name) ? true : undefined} onChange={(e) => set(name, e.target.value)}><option value="">{t('form.choose')}</option><UnlistedOption value={values[name] ?? ''} listed={rules.options ?? []} />{rules.options?.map((o) => <option key={o} value={o}>{o}</option>)}</select> : <input id={id} dir="ltr" value={values[name] ?? ''} aria-invalid={show(name) ? true : undefined} onChange={(e) => set(name, e.target.value)} />}
                 {p.description && <p className="field-help" lang="en" dir="ltr">{p.description}</p>}
                 {show(name) && <p className="field-error" role="alert">{show(name)}</p>}
               </div>

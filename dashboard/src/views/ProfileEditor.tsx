@@ -15,7 +15,7 @@ import { useChoices } from '../hooks/useChoices.ts';
 import { useRemote } from '../hooks/useRemote.ts';
 import { useUnsaved } from '../hooks/useUnsaved.ts';
 import { useText } from '../i18n/useText.ts';
-import { errorText } from '../utils/errorText.ts';
+import { errorHead, errorText } from '../utils/errorText.ts';
 import { parseList, validateField } from '../utils/validate.ts';
 
 type Json = Record<string, unknown>;
@@ -110,7 +110,7 @@ function Editor({ profile, crumb, reload }: { profile: Profile; crumb: string; r
         {!readOnly && <button type="button" className="btn btn-primary" disabled={busy || !changed || all} onClick={() => void run(async () => { await api.update('profiles', profile.id, { document }); notify('success', t('resource.saved')); reload(); })}>{t('common.save')}</button>}
       </PageHeader>
       {profile.builtIn && <Notice>{t('profile.builtIn')}</Notice>}
-      {failure && <Notice tone="danger">{errorText(failure)}{failure.fields.map((f) => <div key={f.field + f.message} className="small"><code className="ltr">{f.field}</code> <span dir="auto">{f.message}</span></div>)}</Notice>}
+      {failure && <Notice tone="danger">{failure.fields.length > 0 ? errorHead(failure) : errorText(failure)}{failure.fields.map((f) => <div key={f.field + f.message} className="small"><code className="ltr">{f.field}</code> <span dir="auto">{f.message}</span></div>)}</Notice>}
       {check && <Validation result={check} />}
       <div className="tabs" role="tablist" aria-label={t('profile.views')}>
         {(['settings', 'resolved', 'json'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{t(`profile.tab.${x}`)}</button>)}

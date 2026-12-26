@@ -98,6 +98,15 @@ namespace Waffle.Server.Core.Database
             _Clauses.Add("(" + column + " = " + Add(value) + " OR " + map + " LIKE " + Add("%:" + text + "%") + " ESCAPE '\\')");
         }
 
+        /// <summary>
+        /// A JSON list of plain words has this one. Null adds no condition.
+        /// </summary>
+        internal void InList(string column, string? word)
+        {
+            Require.NotBlank(column, nameof(column));
+            if (word != null) _Clauses.Add(column + " LIKE " + Add("%\"" + word.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "\"%") + " ESCAPE '\\'");
+        }
+
         internal void Below(string column, object? value)
         {
             Compare(column, " < ", value);

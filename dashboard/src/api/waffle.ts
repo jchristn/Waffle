@@ -43,9 +43,9 @@ export class WaffleApi {
     this.http = http;
   }
 
-  /** Adds the tenant to a query: the one given for a new record, or the chosen one. */
+  /** Adds the tenant to a query: the one given for a new record or named by the query itself, or the chosen one. */
   private scoped(kind: string, query?: Query, tenantId?: string | null): Query | undefined {
-    const tenant = tenantId || this.tenantId;
+    const tenant = tenantId || query?.tenantId || this.tenantId;
     return tenant && !UNSCOPED.has(kind) ? { ...query, tenantId: tenant } : query;
   }
 

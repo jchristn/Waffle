@@ -120,7 +120,7 @@ namespace Test.Shared.Server
             string subject = await PricedAsync(host, model, "plain", null, null, "stub", ct).ConfigureAwait(false);
             string judge = await JudgeAsync(host, model, null, ct).ConfigureAwait(false);
             Run alone = await FinishedAsync(host, subject, ct, selection).ConfigureAwait(false);
-            CoreAssert.Equal(ReplayProblems.NothingJudged, alone.ReplayBlockedBy, "a run without a judge");
+            CoreAssert.Equal(ReplayProblems.JudgedLeftOut, alone.ReplayBlockedBy, "a run without a judge");
             Dictionary<string, object> settings = ExecutorApiTests.Settings(1);
             settings["telemetryLevel"] = "summary";
             Run bare = await FinishedAsync(host, subject, ct, selection, judge, null, settings).ConfigureAwait(false);

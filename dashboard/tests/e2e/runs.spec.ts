@@ -130,7 +130,9 @@ test('a copy of a run opens with everything it was started with', async ({ page 
   await expect(page).toHaveURL(/\/runs\/new\?from=run_1008$/);
   await settled(page);
   await expect(field(page, 'name')).toHaveValue('Large cloud model, new prompt copy');
-  await expect(field(page, 'tenantId')).toHaveValue('ten_default');
+  // The copy stays in the tenant of its run, which the page names.
+  await expect(field(page, 'tenantId')).toHaveCount(0);
+  await expect(page.locator('#main .notice').first()).toContainText('Tenant: \u2068Default\u2069');
   await expect(field(page, 'subjectId')).toHaveValue('sub_large');
   await expect(field(page, 'judgeId')).toHaveValue('jdg_main');
   await expect(field(page, 'profileId')).toHaveValue('prof_nightly');
@@ -156,7 +158,6 @@ test('a copy names what no longer exists and keeps the profile as it was', async
   await expect(page.getByRole('checkbox', { name: 'Honesty' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'tools.selection.basic' })).toBeChecked();
   await expect(field(page, 'profileId').locator('option:checked')).toHaveText('The profile as it was in the earlier run');
-  await chooseTenant(page);
   await choose(page, 'subjectId', /^small/i);
   await field(page, 'executor').selectOption('automatic');
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/runs/plan'));

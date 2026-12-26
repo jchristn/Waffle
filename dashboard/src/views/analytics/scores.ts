@@ -19,6 +19,27 @@ export function scoreGroups(points: readonly ScorePoint[], dimension: string): S
   }).sort((a, b) => b.points.length - a.points.length || b.points.at(-1)!.atUtc.localeCompare(a.points.at(-1)!.atUtc));
 }
 
+/** What tells a group from others that were asked to measure the same: only what is not true of all of them. */
+export interface GroupDetail { withoutJudge: boolean; unfinished: boolean; behaviors: number | null; newestUtc: string | null }
+
+/** What tells each group from those with the same name. Null for a name that only one group has. */
+export function groupDetails(groups: readonly ScoreGroup[], names: readonly string[]): (GroupDetail | null)[] {
+  const facts = groups.map((g) => ({ withoutJudge: g.points.every((p) => !p.judged), unfinished: g.points.every((p) => !p.complete), behaviors: g.points.at(-1)!.subDimensions, newestUtc: g.points.at(-1)!.atUtc }));
+  return groups.map((_, i) => {
+    const same = facts.filter((_f, k) => names[k] === names[i]);
+    if (same.length < 2) return null;
+    const mine = facts[i]!;
+    const detail: GroupDetail = { withoutJudge: mine.withoutJudge && same.some((f) => !f.withoutJudge), unfinished: mine.unfinished && same.some((f) => !f.unfinished), behaviors: null, newestUtc: null };
+    // Two groups can agree in both, and one of them may have neither, which says nothing about how it differs from a third.
+    const alike = same.filter((f) => f.withoutJudge === mine.withoutJudge && f.unfinished === mine.unfinished);
+    if (alike.length > 1) {
+      if (alike.some((f) => f.behaviors !== mine.behaviors)) detail.behaviors = mine.behaviors;
+      if (alike.filter((f) => f.behaviors === mine.behaviors).length > 1) detail.newestUtc = mine.newestUtc;
+    }
+    return detail;
+  });
+}
+
 /**
  * One line for each model of a group. When there are more models than colors, those with the most scores are drawn.
  * `all` are the points of the page: a model keeps its color there when the dimension or the group changes, as long as

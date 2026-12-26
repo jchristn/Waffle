@@ -12,6 +12,8 @@ namespace Test.Shared.Server
     using Waffle.Server;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Events;
+    using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Responses;
 
     /// <summary>
     /// The event socket.
@@ -75,6 +77,8 @@ namespace Test.Shared.Server
             CoreAssert.True(deleted.GetProperty("data").GetProperty("action").GetString() == "deleted" && deleted.GetProperty("sequence").GetInt64() > created.GetProperty("sequence").GetInt64(), "order");
             (await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, object> { { "retention.auditDays", "99" } } }, ct).ConfigureAwait(false)).Expect(200);
             await system.NextAsync("settings.updated", ct).ConfigureAwait(false);
+            AuditEvent changed = (await host.System.GetAsync("/api/v1/audit-events?eventType=settingsChanged&maxResults=1", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<AuditEvent>>().Objects.Single();
+            CoreAssert.Equal("retention.auditDays", changed.ResourceName, "the audit log names the setting where it names every record");
             string mine = await SecretlessAsync(host.OtherAdmin, "event 2", ct).ConfigureAwait(false);
             CoreAssert.Equal(mine, (await other.NextAsync("subject.updated", ct).ConfigureAwait(false)).GetProperty("data").GetProperty("id").GetString()!, "the first subject the other tenant hears of is its own");
             CoreAssert.Equal(first, system.Received.First(m => m.GetProperty("type").GetString() == "subject.updated").GetProperty("data").GetProperty("id").GetString()!, "a system administrator hears every tenant");

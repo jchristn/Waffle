@@ -79,6 +79,8 @@ alpha and may contain breaking changes.
 - The MCP tool `waffle_get_run_request` returns the request of a run, to start it again with changes.
 - The reasons for missing timeouts and context sizes, and all warnings of a performance measurement, have codes and are translated.
 - Wide tables never show a part of a number or time at an edge. Setup asks before input that is not saved is lost.
+- The list of runs shows what ran, including task packs and performance, and can be filtered by it. A run keeps the names of its subject, judge, runner, suites and packs after they are deleted.
+- Actions that are not possible for the chosen runs say why. Refusals of the server name the field, the record and the reason.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 39 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

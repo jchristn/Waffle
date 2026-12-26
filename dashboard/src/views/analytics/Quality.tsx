@@ -12,19 +12,25 @@ import { useRemote } from '../../hooks/useRemote.ts';
 import { formatAxisTime, formatDateTime, formatList, formatNumber, formatPercent } from '../../i18n/formatters.ts';
 import { useText, type Translate } from '../../i18n/useText.ts';
 import { AnalyticsFilters, useAnalyticsFilter } from './common.tsx';
-import { MOST, modelSeries, newestRuns, scoreGroups, type ScoreGroup } from './scores.ts';
+import { groupDetails, MOST, modelSeries, newestRuns, scoreGroups, type ScoreGroup } from './scores.ts';
 
 const NAMED = 3;
 const modelOf = (p: { model: string | null }): string => p.model ?? '-';
 
-/** What the runs of a group were asked to measure. Long selections are shortened, and equal names get the number of their group. */
+/** What the runs of a group were asked to measure. Long selections are shortened, and equal names get what tells their groups apart. */
 function groupNames(groups: readonly ScoreGroup[], t: Translate): string[] {
   const names = groups.map((g) => {
     const parts = g.selection.map(selectionText);
-    const name = parts.length === 0 ? t('analytics.unknownSelection') : `${formatList(parts.slice(0, NAMED))}${parts.length > NAMED ? ` +${formatNumber(parts.length - NAMED)}` : ''}`;
-    return t('analytics.group', { name, count: g.points.length, value: formatNumber(g.points.length) });
+    return parts.length === 0 ? t('analytics.unknownSelection') : `${formatList(parts.slice(0, NAMED))}${parts.length > NAMED ? ` +${formatNumber(parts.length - NAMED)}` : ''}`;
   });
-  return names.map((n, i) => (names.indexOf(n) === names.lastIndexOf(n) ? n : `${n} (${formatNumber(names.slice(0, i).filter((x) => x === n).length + 1)})`));
+  return groupDetails(groups, names).map((d, i) => {
+    const count = groups[i]!.points.length;
+    const name = [
+      names[i]!, ...(d?.withoutJudge ? [t('analytics.withoutJudge')] : []), ...(d?.unfinished ? [t('analytics.unfinished')] : []),
+      ...(d && d.behaviors !== null ? [t('analytics.behaviors', { value: formatNumber(d.behaviors) })] : []), ...(d?.newestUtc ? [t('analytics.newest', { date: formatDateTime(d.newestUtc) })] : []),
+    ].join(' \u00b7 ');
+    return t('analytics.group', { name, count, value: formatNumber(count) });
+  });
 }
 
 export default function Quality() {
@@ -56,7 +62,7 @@ export default function Quality() {
         { name: 'dimension', label: label('field', 'dimension'), any: label('dimension', 'overall'), choices: dimensions.map((d) => ({ value: d.id, label: label('dimension', d.id) })) },
         { name: 'subjectId', label: label('field', 'subjectId'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) },
         { name: 'model', label: label('field', 'model'), choices: [...new Set([...models, filter.value('model')])].filter((m) => m !== '' && m !== '-').map((m) => ({ value: m, label: m })) },
-        ...(groups.length > 1 ? [{ name: 'group', label: label('field', 'selection'), any: names[0], choices: groups.slice(1).map((g, i) => ({ value: g.hash, label: names[i + 1]! })) }] : []),
+        ...(groups.length > 1 ? [{ name: 'group', label: label('field', 'selection'), any: names[0], value: group === groups[0] ? '' : group!.hash, choices: groups.slice(1).map((g, i) => ({ value: g.hash, label: names[i + 1]! })) }] : []),
       ]} />
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : points.length === 0 ? <Empty title={t('analytics.none')} icon="star">{t('analytics.noneHelp')}</Empty> : (
         <>

@@ -356,7 +356,7 @@ namespace Test.Shared.Server
             {
                 (await host.Admin.PostAsync("/api/v1/packs", new { name = "p", files = new object[] { new { path, content = "x" } } }, ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
             }
-            (await host.Admin.PostAsync("/api/v1/packs/upload?name=slip", Zip("../../evil", "x"), ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
+            (await host.Admin.PostAsync("/api/v1/packs/upload?name=slip", Zip("../../evil", "x"), ct).ConfigureAwait(false)).Fails(400, "uploadInvalid", "files", "unsafePath", "path", "../../evil");
             (await host.Admin.PostAsync("/api/v1/packs/upload?name=none", Encoding.UTF8.GetBytes("not a zip"), ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
             (await host.Admin.PostAsync("/api/v1/packs", new { name = "p", files = new object[] { new { path = "a", content = "%%%", encoding = "base64" } } }, ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
             (await host.Admin.PostAsync("/api/v1/packs", new { name = "p", files = new object[] { new { path = "a", content = "x" }, new { path = "A", content = "x" } } }, ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");

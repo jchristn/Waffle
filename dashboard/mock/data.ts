@@ -38,7 +38,13 @@ export class Store {
   constructor(now = Date.now()) { this.now = now; seedAccounts(this); seedConfiguration(this); seedRuns(this); seedSystem(this); }
 
   all(kind: string): Row[] { let t = this.tables.get(kind); if (!t) { t = []; this.tables.set(kind, t); } return t; }
-  add(kind: string, values: Record<string, unknown>): Row { const row = record(kind, { ...values, id: values.id ?? this.id(kind) }, new Date(this.now).toISOString()); if (kind === 'Run') { const all = runTotals(row as unknown as Parameters<typeof runTotals>[0]); Object.assign(row, { totalTokens: all.tokens, totalCostUsd: all.costUsd }); } this.all(kind).push(row); return row; }
+  add(kind: string, values: Record<string, unknown>): Row { const row = record(kind, { ...values, id: values.id ?? this.id(kind) }, new Date(this.now).toISOString()); if (kind === 'Run') { Object.assign(row, this.described(values)); const all = runTotals(row as unknown as Parameters<typeof runTotals>[0]); Object.assign(row, { totalTokens: all.tokens, totalCostUsd: all.costUsd }); } this.all(kind).push(row); return row; }
+  /** What the server derives for a run: its steps, the names of its records at its start, and whether it has a report. */
+  private described(v: Record<string, unknown>): Record<string, unknown> {
+    const steps = v.steps ?? ['behavior', ...(Number(v.packTrials ?? 0) > 0 ? ['packs'] : [])];
+    const names = Object.fromEntries(([['Subject', v.subjectId], ['Judge', v.judgeId], ['Runner', v.runnerId]] as const).flatMap(([kind, id]) => { const row = this.find(kind, id); return row ? [[row.id, row.name]] : []; }));
+    return { steps, recordNames: v.recordNames ?? names, hasReport: v.hasReport ?? (v.overallScore !== null && v.overallScore !== undefined) };
+  }
   id(kind: string): string { this.counter += 1; return `${PREFIX[kind] ?? kind.replace(/[a-z]/g, '').toLowerCase()}_${String(this.counter).padStart(6, '0')}`; }
   find(kind: string, id: unknown): Row | undefined { return this.all(kind).find((r) => r.id === id); }
   put(tenantId: string, text: string, createdUtc: string, type = 'text/plain; charset=utf-8', sensitivity = 'content'): string {
@@ -106,12 +112,18 @@ interface Seed { name: string; subject: string; daysAgo: number; skill: number; 
 /** A run with task packs as its only step: no cases, no dimensions and no score. */
 function seedPacksOnly(s: Store): void {
   const mixed = s.find('Run', 'run_1007')!;
-  Object.assign(mixed, { packTrials: 3, completedPackTrials: 3, passedPackTrials: 2 });
+  Object.assign(mixed, { steps: ['behavior', 'packs'], packTrials: 3, completedPackTrials: 3, passedPackTrials: 2 });
   const at = iso(s.now - 2 * DAY), own = { tenantId: T, runId: 'run_packs' };
   const outcomes = ['passed', 'failed', 'passed', 'couldNotRun', 'passed', 'notGraded'];
   s.add('RunPhase', { ...own, position: 0, name: 'packs', status: 'completed', startedUtc: at, startOffsetMs: 200, durationMs: 372000, itemCount: 6, completedCount: 6, createdUtc: at });
   outcomes.forEach((outcome, i) => s.add('TaskResult', { ...own, packId: 'pack_shop', packName: 'Shop service', packHash: 'sha256:5e5e01', task: ['fix-total', 'add-discount', 'rename-field'][i % 3], trialNumber: Math.floor(i / 3) + 1, outcome, score: outcome === 'passed' ? 1 : outcome === 'failed' ? 0 : null, reason: outcome === 'couldNotRun' ? 'The setup command failed.' : null, mutants: [], durationMs: 62000, createdUtc: at }));
-  s.add('Run', { ...mixed, id: 'run_packs', name: 'Coding agent, tasks only', judgeId: null, judgeModel: null, profileId: null, selection: [], overallScore: null, overallLow: null, overallHigh: null, dimensionCount: 0, caseCount: 0, trialCount: 0, completedTrials: 0, errorCount: 0, notApplicableCount: 0, checksTotal: 0, checksPassed: 0, requests: 0, retries: 0, judgeRequests: 0, inputTokens: 0, outputTokens: 0, strengths: [], weaknesses: [], warnings: [], messages: [], packTrials: 6, completedPackTrials: 6, passedPackTrials: 3, startedUtc: at, completedUtc: iso(s.now - 2 * DAY + 372000), durationMs: 372000, createdUtc: at, updatedUtc: at });
+  s.add('Run', { ...mixed, id: 'run_packs', name: 'Coding agent, tasks only', steps: ['packs'], hasReport: false, recordNames: { sub_agent: 'Coding agent', pack_shop: 'Shop service' }, judgeId: null, judgeModel: null, profileId: null, selection: [], overallScore: null, overallLow: null, overallHigh: null, dimensionCount: 0, caseCount: 0, trialCount: 0, completedTrials: 0, errorCount: 0, notApplicableCount: 0, checksTotal: 0, checksPassed: 0, requests: 0, retries: 0, judgeRequests: 0, inputTokens: 0, outputTokens: 0, strengths: [], weaknesses: [], warnings: [], messages: [], packTrials: 6, completedPackTrials: 6, passedPackTrials: 3, startedUtc: at, completedUtc: iso(s.now - 2 * DAY + 372000), durationMs: 372000, createdUtc: at, updatedUtc: at });
+}
+
+/** A run of the other tenant, whose judge was deleted since. */
+function seedResearch(s: Store): void {
+  const at = iso(s.now - 5 * DAY);
+  s.add('Run', { ...s.find('Run', 'run_1003')!, id: 'run_research', tenantId: 'ten_research', name: 'Research run', subjectId: 'sub_research', subjectName: 'Research model', judgeId: 'jdg_gone', judgeModel: 'old-judge', profileId: null, steps: ['behavior'], recordNames: { sub_research: 'Research model', jdg_gone: 'Old judge' }, startedUtc: at, completedUtc: iso(s.now - 5 * DAY + 400000), createdUtc: at, updatedUtc: at });
 }
 
 function seedRuns(s: Store): void {
@@ -129,11 +141,12 @@ function seedRuns(s: Store): void {
     { name: 'Small local model, wrong address', subject: 'sub_small', daysAgo: 0.8, skill: 0, dims: [], state: 'failed', extra: { errorCode: 'endpointFailed', errorMessage: 'The endpoint refused the connection.' } },
     { name: 'Small local model, tonight', subject: 'sub_small', daysAgo: 0.01, skill: 0.65, dims: quick, state: 'running' },
     { name: 'Coding agent, waiting', subject: 'sub_agent', daysAgo: 0.005, skill: 0, dims: [], state: 'waitingForRunner' },
-    { name: 'Large cloud model, only measured', subject: 'sub_large', daysAgo: 8, skill: 0.8, dims: [], measured: true },
+    { name: 'Large cloud model, only measured', subject: 'sub_large', daysAgo: 8, skill: 0.8, dims: [], measured: true, extra: { steps: ['performance'], hasReport: true } },
     { name: 'Medium cloud model, judged again', subject: 'sub_medium', daysAgo: 7, skill: 0.72, dims: quick, extra: { source: 'replay', parentRunId: 'run_1002', inputTokens: 0, outputTokens: 0, requests: 0, retries: 0, judgeRequests: 30, judgeInputTokens: 21000, judgeOutputTokens: 1800, estimatedCostUsd: 0.081, replayBlockedBy: 'noConversations' } },
   ];
   seeds.forEach((seed, i) => seedRun(s, seed, 1000 + i));
   seedPacksOnly(s);
+  seedResearch(s);
   const done = s.all('Run').filter((r) => r.state === 'completed' && r.overallScore !== null);
   const newest = done.find((r) => r.name === 'Large cloud model, new prompt')!;
   const older = done.find((r) => r.name === 'Large cloud model, full')!;
@@ -293,7 +306,7 @@ function seedSystem(s: Store): void {
     const p = paths[Math.floor(next() * paths.length)]!;
     s.add('RequestHistoryEntry', { tenantId: T, userId: 'usr_admin', principal: 'admin@waffle', sourceIp: '127.0.0.1', method: next() < 0.85 ? 'GET' : 'POST', path: p, url: `${p}?maxResults=25`, statusCode: status, durationMs: 2 + next() * 60, requestHeaders: { accept: 'application/json', authorization: '(removed)' }, responseHeaders: { 'content-type': 'application/json' }, responseBody: status === 200 ? '{"success":true,"objects":[]}' : '{"code":"notFound","message":"No such record."}', responseBodyBytes: 31, requestId: `r${i}`, traceId: `t${i}`, createdUtc: at });
   }
-  for (const [i, x] of [['loginSucceeded', 'success', null], ['subjectCreated', 'success', 'subject'], ['settingsChanged', 'success', 'settings'], ['loginFailed', 'failure', null], ['accessDenied', 'denied', null]].entries()) s.add('AuditEvent', { tenantId: T, eventType: x[0], outcome: x[1], principal: i === 3 ? 'nobody@waffle' : 'admin@waffle', userId: i === 3 ? null : 'usr_admin', method: 'POST', path: '/api/v1/subjects', resourceType: x[2], resourceId: 'sub_small', resourceName: x[2] === 'subject' ? 'Small local model' : null, reason: i === 4 ? 'The role is too low.' : null, statusCode: [200, 201, 200, 401, 403][i], sourceIp: '127.0.0.1', requestId: `r${i}`, traceId: `t${i}`, createdUtc: iso(s.now - i * 5400000) });
+  for (const [i, x] of [['loginSucceeded', 'success', null], ['subjectCreated', 'success', 'subject'], ['settingsChanged', 'success', 'settings'], ['loginFailed', 'failure', null], ['accessDenied', 'denied', null]].entries()) s.add('AuditEvent', { tenantId: T, eventType: x[0], outcome: x[1], principal: i === 3 ? 'nobody@waffle' : 'admin@waffle', userId: i === 3 ? null : 'usr_admin', method: 'POST', path: '/api/v1/subjects', resourceType: x[2], resourceId: 'sub_small', resourceName: x[2] === 'subject' ? 'Small local model' : x[2] === 'settings' ? 'retention.runDays' : null, reason: i === 4 ? 'The role is too low.' : null, statusCode: [200, 201, 200, 401, 403][i], sourceIp: '127.0.0.1', requestId: `r${i}`, traceId: `t${i}`, createdUtc: iso(s.now - i * 5400000) });
   s.add('Job', { tenantId: T, kind: 'export', state: 'completed', progressDone: 1, progressTotal: 1, attempts: 1, maxAttempts: 3, runId: 'run_1008', fileName: 'run_1008.json', createdByUserId: 'usr_admin', startedUtc: iso(s.now - DAY), completedUtc: iso(s.now - DAY + 900), createdUtc: iso(s.now - DAY) });
   s.add('Job', { tenantId: T, kind: 'import', state: 'failed', progressDone: 0, attempts: 3, maxAttempts: 3, fileName: 'old-report.json', errorCode: 'reportInvalid', errorMessage: 'The file is not a Waffle report.', createdByUserId: 'usr_admin', createdUtc: iso(s.now - 2 * DAY) });
   // Names, limits and descriptions as the server gave them.

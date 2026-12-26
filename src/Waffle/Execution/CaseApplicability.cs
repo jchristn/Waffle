@@ -12,6 +12,11 @@ namespace Waffle.Execution
     public static class CaseApplicability
     {
         /// <summary>
+        /// Why a case that only a judge can grade is left out of a run without one.
+        /// </summary>
+        internal const string NeedsJudge = "needs a judge (rubric checks are not graded without --judge-model)";
+
+        /// <summary>
         /// Check a case.
         /// </summary>
         /// <param name="testCase">Case.</param>
@@ -44,7 +49,7 @@ namespace Waffle.Execution
                     if (failWrites && !simulated) return "needs simulated write failures, which a real sandbox cannot enforce (agents can replace read-only files)";
                 }
             }
-            if (judgeOnly && !judgeConfigured) return "needs a judge (rubric checks are not graded without --judge-model)";
+            if (judgeOnly && !judgeConfigured) return NeedsJudge;
 
             long tokens = EstimateContextTokens(testCase);
             if (tokens > maxContextTokens) return "needs about " + tokens + " tokens of context, above the limit of " + maxContextTokens;

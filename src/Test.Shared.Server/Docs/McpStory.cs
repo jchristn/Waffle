@@ -58,6 +58,7 @@ namespace Test.Shared.Server.Docs
         private static readonly Dictionary<string, string> _Errors = new Dictionary<string, string>
         {
             { "waffle_start_run", "The result is the error `noExecutor` when nothing can run it now." },
+            { "waffle_get_run_request", "The result is the error `invalidState` for a run that was imported, because nothing here started it." },
             { "waffle_pause_run", "The result is the error `invalidState` when the run already ended, or `validationFailed` when it was not started." },
             { "waffle_resume_run", "The result is the error `invalidState` unless the run is paused or ended early, or `validationFailed` when it was not started." },
             { "waffle_cancel_run", "The result is the error `invalidState` when the run already ended, or `validationFailed` when it was not started." },

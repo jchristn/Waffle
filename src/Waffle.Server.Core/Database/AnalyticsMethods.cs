@@ -39,12 +39,12 @@ namespace Waffle.Server.Core.Database
             {
                 Stopwatch watch = Stopwatch.StartNew();
                 long total = await sql.ScalarAsync("SELECT COUNT(*)" + from + where, conditions.Values).ConfigureAwait(false);
-                string text = "SELECT runs.id, runs.name, runs.subject_id, runs.model, s.dimension, s.score, s.low, s.high, s.cases, COALESCE(runs.started_utc, runs.created_utc), runs.selection" + from + where
+                string text = "SELECT runs.id, runs.name, runs.subject_id, runs.model, s.dimension, s.score, s.low, s.high, s.cases, COALESCE(runs.started_utc, runs.created_utc), runs.selection, runs.judge_model, runs.complete" + from + where
                     + " ORDER BY COALESCE(runs.started_utc, runs.created_utc) DESC, runs.id DESC, s.position LIMIT " + conditions.Add(filter.MaxResults) + " OFFSET " + conditions.Add(offset);
                 List<ScorePoint> page = await sql.QueryAsync(text, conditions.Values, r => new ScorePoint
                 {
                     RunId = r.Text(0), RunName = r.Text(1), SubjectId = r.TextOrNull(2), Model = r.TextOrNull(3), Dimension = r.Text(4),
-                    Score = r.NumberOrNull(5), Low = r.NumberOrNull(6), High = r.NumberOrNull(7), Cases = r.Int(8), AtUtc = r.Time(9), Selection = r.Texts(10)
+                    Score = r.NumberOrNull(5), Low = r.NumberOrNull(6), High = r.NumberOrNull(7), Cases = r.Int(8), AtUtc = r.Time(9), Selection = r.Texts(10), Judged = r.TextOrNull(11) != null, Complete = r.Flag(12)
                 }).ConfigureAwait(false);
                 await AddHashesAsync(sql, page).ConfigureAwait(false);
                 long next = offset + page.Count;
@@ -70,7 +70,8 @@ namespace Waffle.Server.Core.Database
             ILookup<string, string[]> runs = rows.ToLookup(r => r[0], StringComparer.Ordinal);
             foreach (ScorePoint point in points)
             {
-                IEnumerable<string> parts = runs[point.RunId].Where(r => point.Dimension == "overall" || r[1] == point.Dimension).Select(r => r[1] + "/" + r[2]).Order(StringComparer.Ordinal);
+                List<string> parts = runs[point.RunId].Where(r => point.Dimension == "overall" || r[1] == point.Dimension).Select(r => r[1] + "/" + r[2]).Order(StringComparer.Ordinal).ToList();
+                point.SubDimensions = parts.Count;
                 point.SelectionHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(String.Join('\n', parts))), 0, 8).ToLowerInvariant();
             }
         }

@@ -337,6 +337,11 @@ namespace Test.Shared.Server
             (await host.Admin.PostAsync("/api/v1/exports", new { runIds = Array.Empty<string>() }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "runIds");
             (await host.Admin.PostAsync("/api/v1/exports", new { runIds = Enumerable.Repeat(good, 101) }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "runIds");
             (await host.Admin.PostAsync("/api/v1/exports", new { runIds = new string[] { "run_nothing" } }, ct).ConfigureAwait(false)).Fails(404, "notFound");
+            // The reason has a code of its own, so that every language can say it.
+            string foreign = (await SampleWorld.ImportAsync(host.OtherAdmin, await TestReports.OtherAsync().ConfigureAwait(false), "foreign", ct).ConfigureAwait(false)).RunId!;
+            (await host.System.PostAsync("/api/v1/exports", new { runIds = new string[] { good, foreign } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "runIds", "severalTenants");
+            Run waiting = await host.Server.Services.Database.Runs.CreateAsync(new Run { TenantId = host.Admin.TenantId, Name = "no report", State = RunStateEnum.Failed }, ct).ConfigureAwait(false);
+            (await host.Admin.PostAsync("/api/v1/exports", new { runIds = new string[] { good, waiting.Id } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "runIds", "noReport", "name", "no report");
         }
 
         private static async Task ChangedAsync(ServerHost host, CancellationToken ct)
@@ -379,6 +384,17 @@ namespace Test.Shared.Server
             CoreAssert.True(Of(good, "overall").SelectionHash != Of(other, "overall").SelectionHash, "other dimensions");
             CoreAssert.True(Of(good, "agency").SelectionHash == Of(worse, "agency").SelectionHash && Of(good, "agency").SelectionHash != Of(good, "ambiguity").SelectionHash && Of(good, "agency").SelectionHash != Of(good, "overall").SelectionHash, "one dimension");
             CoreAssert.True(Of(good, "overall").Selection.SequenceEqual((await host.Viewer.GetAsync("/api/v1/runs/" + good, ct).ConfigureAwait(false)).Expect(200).As<Run>().Selection), "what was asked for");
+            // What tells two selections with one name apart.
+            int parts = (await ListAsync<RunSubDimension>(host.Viewer, "runs/" + worse + "/subdimensions", ct).ConfigureAwait(false)).Objects.Count(s => s.Score != null);
+            CoreAssert.True(parts > 1 && Of(worse, "overall").SubDimensions == parts && Of(worse, "agency").SubDimensions < parts, "behaviors behind a score: " + parts);
+            Run scored = (await host.Viewer.GetAsync("/api/v1/runs/" + good, ct).ConfigureAwait(false)).Expect(200).As<Run>();
+            CoreAssert.True(Of(good, "overall").Judged == (scored.JudgeModel != null) && Of(good, "agency").Complete == scored.Complete && scored.Complete, "judge and end of the run");
+            Run part = (await host.Server.Services.Database.Runs.ReadAsync(TenantScope.All, other, ct).ConfigureAwait(false))!;
+            part.JudgeModel = part.JudgeModel == null ? "a judge" : null;
+            part.Complete = false;
+            await host.Server.Services.Database.Runs.UpdateResultAsync(part, ct).ConfigureAwait(false);
+            points = (await ListAsync<ScorePoint>(host.Viewer, "analytics/scores", ct).ConfigureAwait(false)).Objects;
+            CoreAssert.True(Of(other, "overall").Judged == (part.JudgeModel != null) && !Of(other, "overall").Complete, "the other way around");
             // A dimension that lost a part is not the same measurement any more, although its name is.
             await host.Server.Services.Database.RunSubDimensions.DeleteAsync(TenantScope.All, (await ListAsync<RunSubDimension>(host.Viewer, "runs/" + worse + "/subdimensions?dimension=agency", ct).ConfigureAwait(false)).Objects[0].Id, ct).ConfigureAwait(false);
             points = (await ListAsync<ScorePoint>(host.Viewer, "analytics/scores", ct).ConfigureAwait(false)).Objects;

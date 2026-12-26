@@ -112,7 +112,7 @@ describe('the result of a run', () => {
 
 describe('a copy of a run', () => {
   const known: Known = { subjects: [{ id: 's', name: 'S', active: true }, { id: 'off', name: 'Off', active: false }], judges: [], profiles: [{ id: 'p' }], suites: [], packs: [{ id: 'k', name: 'K', valid: true }], runners: [{ id: 'r', name: 'R', state: 'revoked' }], packNames: { gone: 'Gone pack' } };
-  const before = { name: 'x', subjectName: 'Was S', executorName: 'mac', judgeModel: null };
+  const before = { name: 'x', subjectName: 'Was S', executorName: 'mac', judgeModel: null, recordNames: {} };
   const start = (v: RunRequest) => startFrom(v, before, known, 'x copy');
   it('keeps everything that is still there', () => {
     const s = start({ subjectId: 's', profileId: 'p', packIds: ['k'], steps: ['packs'], settings: { trials: 2 }, runnerLabels: ['gpu'], labels: { a: 'b' }, selection: ['honesty.x'] });
@@ -126,6 +126,9 @@ describe('a copy of a run', () => {
     expect(s.values).toMatchObject({ subjectId: '', judgeId: '', profileId: EARLIER_PROFILE });
     expect(s.packIds).toEqual(['k']);
     expect(start({ subjectId: 'deleted' }).missing[0]).toMatchObject({ name: 'Was S', reason: 'deleted' });
+    // A run remembers the names of its records, so a deleted suite is not named by its id.
+    const remembers = startFrom({ subjectId: 's', judgeId: 'jdg_1', suiteIds: ['sui_1'], runnerId: 'rnr_1', selection: [] } as unknown as RunRequest, { ...before, recordNames: { jdg_1: 'Old judge', sui_1: 'House rules', rnr_1: 'Old mac' } }, known, 'x');
+    expect(remembers.missing.map((m) => m.name)).toEqual(['Old judge', 'House rules', 'Old mac']);
   });
   it.each<[string[] | null | undefined, string]>([[null, 'profile'], [undefined, 'profile'], [[], 'profile'], [['behavior'], 'behavior'], [['behavior', 'packs'], 'behavior'], [['behavior', 'performance', 'packs'], 'both'], [['performance'], 'performance'], [['packs'], 'packs']])('%j is the choice %s', (steps, choice) => expect(stepsChoice(steps)).toBe(choice));
 });

@@ -68,13 +68,18 @@ namespace Waffle.Server.Core.Errors
         /// <param name="field">Field in camel case.</param>
         /// <param name="code">Stable code.</param>
         /// <param name="message">English message.</param>
+        /// <param name="parameter">Name of a value for a translated message, or null for none.</param>
+        /// <param name="value">That value. Null is stored as empty text.</param>
         /// <returns>This exception.</returns>
-        public ServerException Field(string field, string code, string message)
+        public ServerException Field(string field, string code, string message, string? parameter = null, string? value = null)
         {
             Require.NotNull(field, nameof(field));
             Require.NotNull(code, nameof(code));
             Require.NotNull(message, nameof(message));
-            Fields.Add(new FieldError { Field = field, Code = code, Message = message });
+            if (parameter != null) Require.NotBlank(parameter, nameof(parameter));
+            FieldError problem = new FieldError { Field = field, Code = code, Message = message };
+            if (parameter != null) problem.Parameters[parameter] = value ?? "";
+            Fields.Add(problem);
             return this;
         }
 
@@ -96,13 +101,15 @@ namespace Waffle.Server.Core.Errors
         /// <param name="field">Field in camel case.</param>
         /// <param name="code">Stable field code.</param>
         /// <param name="message">English message.</param>
+        /// <param name="parameter">Name of a value for a translated message, or null for none.</param>
+        /// <param name="value">That value. Null is stored as empty text.</param>
         /// <returns>Exception.</returns>
-        public static ServerException Invalid(string field, string code, string message)
+        public static ServerException Invalid(string field, string code, string message, string? parameter = null, string? value = null)
         {
             Require.NotNull(field, nameof(field));
             Require.NotNull(code, nameof(code));
             Require.NotNull(message, nameof(message));
-            return new ServerException(ErrorCodes.ValidationFailed, message).Field(field, code, message);
+            return new ServerException(ErrorCodes.ValidationFailed, message).Field(field, code, message, parameter, value);
         }
 
         /// <summary>
