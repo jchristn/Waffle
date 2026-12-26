@@ -1,6 +1,7 @@
 namespace Waffle.Cli.Commands
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
     using System.Text;
     using System.Threading;
@@ -35,6 +36,37 @@ namespace Waffle.Cli.Commands
             if (!String.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             await File.WriteAllTextAsync(full, text, new UTF8Encoding(false), token).ConfigureAwait(false);
             return full;
+        }
+
+        /// <summary>
+        /// Write a result that must not be lost to an exception. A failure is printed as an error that names the option. Cannot be
+        /// canceled, because Ctrl+C still writes what there is.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <param name="option">Option that named the file. Not blank.</param>
+        /// <param name="path">Path, or "-" or null for stdout.</param>
+        /// <param name="text">Text. Not null.</param>
+        /// <param name="written">Receives the full path of a file that was written. Not null.</param>
+        /// <returns>True when it was written.</returns>
+        /// <exception cref="ArgumentNullException">An argument other than path is null.</exception>
+        /// <exception cref="ArgumentException">option is blank.</exception>
+        public static async Task<bool> TryWriteAsync(CliEnvironment env, string option, string? path, string text, List<string> written)
+        {
+            ArgumentNullException.ThrowIfNull(env);
+            ArgumentException.ThrowIfNullOrWhiteSpace(option);
+            ArgumentNullException.ThrowIfNull(text);
+            ArgumentNullException.ThrowIfNull(written);
+            try
+            {
+                string where = await WriteAsync(env, path, text, CancellationToken.None).ConfigureAwait(false);
+                if (where != "stdout") written.Add(where);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                await env.Stderr.WriteLineAsync("Error: " + (String.IsNullOrEmpty(path) || path == "-" ? "stdout" : option + " " + env.ResolvePath(path)) + " could not be written: " + ex.Message).ConfigureAwait(false);
+                return false;
+            }
         }
     }
 }

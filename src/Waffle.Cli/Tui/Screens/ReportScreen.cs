@@ -8,6 +8,7 @@ namespace Waffle.Cli.Tui.Screens
     using TUIKit;
     using TUIKit.Layout;
     using TUIKit.Widgets;
+    using Waffle.Cli.Commands;
     using Waffle.Cli.Console;
     using Waffle.Cli.Tui.Widgets;
     using Waffle.Reporting;
@@ -163,7 +164,7 @@ namespace Waffle.Cli.Tui.Screens
             list.Set("Requests", TuiText.Count(u.Requests));
             list.Set("Retries", TuiText.Count(u.Retries));
             list.Set("Judge requests", TuiText.Count(u.JudgeRequests));
-            list.Set("Estimated cost", u.EstimatedCostUsd == null ? "not estimated (no prices given)" : "$" + u.EstimatedCostUsd.Value.ToString("0.0000", CultureInfo.InvariantCulture));
+            list.Set("Estimated cost", u.EstimatedCostUsd == null ? "not estimated (no prices given)" : CliText.Usd(u.EstimatedCostUsd.Value));
             list.Set("Duration", TimeSpan.FromMilliseconds(_Report.DurationMs).ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture));
             return list;
         }

@@ -57,14 +57,14 @@ namespace Waffle.Cli.Commands
                 string? task = null;
                 string packName = name;
                 int slash = name.LastIndexOf('/');
-                bool folder = IsPackFolder(env, name) || Directory.Exists(Path.Combine(TaskPackCommand.Root(env, a), name));
+                bool folder = IsPackFolder(env, name) || TaskPackCommand.Roots(env, a).Any(r => Directory.Exists(Path.Combine(r, name)));
                 if (!folder && slash > 0)
                 {
                     task = name.Substring(slash + 1);
                     packName = name.Substring(0, slash);
                 }
                 TaskPack pack = await TaskPackCommand.FindAsync(env, a, packName, token).ConfigureAwait(false);
-                if (!pack.IsValid) throw new WaffleConfigurationException("Pack '" + pack.Id + "' is invalid. See 'waffle pack validate " + pack.Id + "'.");
+                if (!pack.IsValid) throw new WaffleConfigurationException("Pack '" + pack.Id + "' is invalid. See 'waffle pack validate " + packName + "'.");
                 TaskPack? same = ret.Packs.FirstOrDefault(p => p.Id == pack.Id);
                 if (same != null && same.ContentHash != pack.ContentHash) throw new WaffleConfigurationException("Two different packs are named '" + pack.Id + "'.");
                 if (same == null) ret.Packs.Add(pack);

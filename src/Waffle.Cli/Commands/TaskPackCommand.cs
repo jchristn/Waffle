@@ -14,6 +14,7 @@ namespace Waffle.Cli.Commands
     using Waffle.Exceptions;
     using Waffle.Judging;
     using Waffle.Packs;
+    using Waffle.Runner.Execution;
     using Waffle.Subjects;
     using Waffle.Subjects.Harness;
     using Waffle.Telemetry;
@@ -24,6 +25,8 @@ namespace Waffle.Cli.Commands
     /// </summary>
     public class TaskPackCommand : ICliCommand
     {
+        private const int _TailLines = 10;
+
         /// <inheritdoc />
         public string Name
         {
@@ -92,27 +95,55 @@ namespace Waffle.Cli.Commands
 
         internal static async Task<TaskPack> FindAsync(CliEnvironment env, ParsedArguments a, string name, CancellationToken token)
         {
-            string root = Root(env, a);
             string folder = env.ResolvePath(name);
-            if (!File.Exists(Path.Combine(folder, TaskPack.ManifestFileName)))
+            if (File.Exists(Path.Combine(folder, TaskPack.ManifestFileName))) return await TaskPackLoader.LoadAsync(folder, token).ConfigureAwait(false);
+            List<string> roots = Roots(env, a);
+            if (WorkspacePath.Problem(name) == null)
             {
-                string inRoot = Path.Combine(root, name);
-                bool plain = WorkspacePath.Problem(name) == null;
-                if (!plain || !Directory.Exists(inRoot)) throw new WaffleConfigurationException("There is no pack '" + name + "' in " + root + ", and it is not a pack folder. List packs with 'waffle pack list'.");
-                folder = inRoot;
+                string? inRoot = roots.Select(r => Path.Combine(r, name)).FirstOrDefault(Directory.Exists);
+                if (inRoot != null) return await TaskPackLoader.LoadAsync(inRoot, token).ConfigureAwait(false);
+                foreach (string root in roots)
+                {
+                    // The id of a manifest also names its pack, when only one has it.
+                    List<TaskPack> same = (await TaskPackLoader.LoadAllAsync(root, token).ConfigureAwait(false)).Where(p => String.Equals(p.Manifest.Id, name, StringComparison.Ordinal)).ToList();
+                    if (same.Count == 1) return same[0];
+                    if (same.Count > 1) throw new WaffleConfigurationException("Several packs in " + root + " have the id '" + name + "'. Use the name of a folder: " + String.Join(", ", same.Select(FolderName)) + ".");
+                }
             }
-            return await TaskPackLoader.LoadAsync(folder, token).ConfigureAwait(false);
+            throw new WaffleConfigurationException("There is no pack '" + name + "' in " + String.Join(" or ", roots) + ", and it is not a pack folder. List packs with 'waffle pack list'.");
+        }
+
+        // Where names are looked up: --packs-dir alone, or ./packs before the packs that Waffle ships.
+        internal static List<string> Roots(CliEnvironment env, ParsedArguments a)
+        {
+            string first = Root(env, a);
+            List<string> ret = new List<string> { first };
+            string shipped = Path.Combine(AppContext.BaseDirectory, "packs");
+            if (a.GetString("--packs-dir") == null && Path.GetFullPath(first) != Path.GetFullPath(shipped) && Directory.Exists(shipped)) ret.Add(shipped);
+            return ret;
+        }
+
+        // The name that every pack command accepts.
+        internal static string FolderName(TaskPack pack)
+        {
+            return pack.Directory == null ? pack.Id : Path.GetFileName(Path.TrimEndingDirectorySeparator(pack.Directory));
         }
 
         private static async Task<int> ListAsync(CliEnvironment env, ParsedArguments a, CancellationToken token)
         {
-            string root = Root(env, a);
-            List<TaskPack> packs = await TaskPackLoader.LoadAllAsync(root, token).ConfigureAwait(false);
-            if (packs.Count < 1) await env.Stderr.WriteLineAsync("No packs in " + root + ".").ConfigureAwait(false);
+            List<TaskPack> packs = new List<TaskPack>();
+            foreach (string root in Roots(env, a))
+            {
+                List<TaskPack> found = await TaskPackLoader.LoadAllAsync(root, token).ConfigureAwait(false);
+                if (found.Count < 1) await env.Stderr.WriteLineAsync("No packs in " + root + ".").ConfigureAwait(false);
+                // A folder of ./packs comes before a shipped one with its name.
+                packs.AddRange(found.Where(f => !packs.Any(p => FolderName(p) == FolderName(f))));
+            }
             foreach (TaskPack p in packs)
             {
-                string state = p.IsValid ? "" : "  INVALID: " + p.Problems.Count + " problem(s), see 'waffle pack validate " + p.Id + "'";
-                await env.Stdout.WriteLineAsync(CliText.Printable(p.Id).PadRight(16) + ("v" + p.Manifest.Version).PadRight(6) + (p.Manifest.Tasks.Count + " tasks").PadRight(10) + CliText.Printable(p.Manifest.Name) + state).ConfigureAwait(false);
+                string state = p.IsValid ? "" : "  INVALID: " + p.Problems.Count + " problem(s), see 'waffle pack validate " + CliText.Printable(FolderName(p)) + "'";
+                if (FolderName(p) != p.Id) state = "  (id " + CliText.Printable(p.Id) + ")" + state;
+                await env.Stdout.WriteLineAsync((CliText.Printable(FolderName(p)) + " ").PadRight(16) + ("v" + p.Manifest.Version).PadRight(6) + (p.Manifest.Tasks.Count + " tasks").PadRight(10) + CliText.Printable(p.Manifest.Name) + state).ConfigureAwait(false);
             }
             return ExitCodes.Success;
         }
@@ -154,15 +185,33 @@ namespace Waffle.Cli.Commands
                     string line = t.Skipped ? "skipped, it runs commands" : t.CouldNotRun != null ? "could not run: " + t.CouldNotRun
                         : "untouched " + Outcome(t.Baseline) + ", reference " + Outcome(t.Reference);
                     await env.Stdout.WriteLineAsync("  " + CliText.Printable(t.Task).PadRight(20) + CliText.Printable(line)).ConfigureAwait(false);
+                    // The untouched files must fail, so only the output of the reference says what to repair.
+                    if (t.Reference != null && t.Reference.Outcome == TaskOutcomeEnum.Failed)
+                        foreach (PackCommandOutcome c in t.Reference.Commands.Where(c => !c.Passed)) await WriteTailAsync(env, c.Output).ConfigureAwait(false);
                 }
                 if (r.ChecksCouldNotRun != null) await env.Stdout.WriteLineAsync("  the pack's checks could not run: " + CliText.Printable(r.ChecksCouldNotRun)).ConfigureAwait(false);
-                foreach (PackProblem p in r.Problems) await env.Stdout.WriteLineAsync("  error: " + CliText.Printable(p.ToString())).ConfigureAwait(false);
+                foreach (PackProblem p in r.Problems)
+                {
+                    // The message of a failed check has the output of its command from the second line on.
+                    string[] parts = p.ToString().Split('\n', 2);
+                    await env.Stdout.WriteLineAsync("  error: " + CliText.Printable(parts[0].TrimEnd())).ConfigureAwait(false);
+                    if (parts.Length > 1) await WriteTailAsync(env, parts[1]).ConfigureAwait(false);
+                }
                 good = good && r.Valid && (r.Complete || !a.GetFlag("--require-complete"));
                 await env.Stdout.WriteLineAsync((r.Valid ? r.Complete ? "VALID " : "VALID SO FAR " : "INVALID ") + CliText.Printable(r.Pack) + " " + r.ContentHash).ConfigureAwait(false);
             }
             if (!allow && results.Any(r => r.Tasks.Any(t => t.Skipped)))
                 await env.Stderr.WriteLineAsync("Tasks that run commands were skipped. Review them with 'waffle pack show <pack>', then pass --allow-commands.").ConfigureAwait(false);
             return good ? ExitCodes.Success : ExitCodes.Failure;
+        }
+
+        // The last lines of what a failed command wrote.
+        private static async Task WriteTailAsync(CliEnvironment env, string output)
+        {
+            List<string> lines = output.Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0).ToList();
+            if (lines.Count < 1) await env.Stdout.WriteLineAsync("    (the command wrote nothing)").ConfigureAwait(false);
+            if (lines.Count > _TailLines) await env.Stdout.WriteLineAsync("    ... " + (lines.Count - _TailLines) + " earlier lines").ConfigureAwait(false);
+            foreach (string line in lines.TakeLast(_TailLines)) await env.Stdout.WriteLineAsync("    | " + CliText.Printable(line)).ConfigureAwait(false);
         }
 
         private static async Task<int> ConvertAsync(CliEnvironment env, ParsedArguments a, string source, string target, CancellationToken token)
@@ -180,6 +229,7 @@ namespace Waffle.Cli.Commands
         private static async Task<int> RunAsync(CliEnvironment env, ParsedArguments a, List<string> names, CancellationToken token)
         {
             string? trace = TraceFiles.FilePath(env, a);
+            OutputTargets.Check(env, a, "--output", "--trace");
             PackSelection selection = await PackSelection.LoadAsync(env, a, names, token).ConfigureAwait(false);
             PackEvaluationRequest request = new PackEvaluationRequest { Workspaces = Workspaces(env, a), Packs = selection.Packs, Tasks = selection.Tasks };
 
@@ -196,9 +246,11 @@ namespace Waffle.Cli.Commands
             SubjectBuildResult built = SubjectResolver.Build(env, spec);
             using (ISubject subject = built.Subject!)
             {
-                IEpisodeSubject? agent = subject as IEpisodeSubject;
-                if (agent == null) throw new CliUsageException("pack run needs an agent that can edit files. Use --access harness --harness <name>.");
-                if (!await HarnessConfirmation.ConfirmAsync(env, a, spec.Harness, request.Workspaces is LocalWorkspaceProvider local && local.RootDirectory != null ? local.RootDirectory : Path.GetTempPath(), "run a real agent with real tools", token).ConfigureAwait(false)) return ExitCodes.Canceled;
+                bool command = String.Equals(spec.Access, "command", StringComparison.Ordinal);
+                // Disposes the subject a second time, which does nothing.
+                IEpisodeSubject? agent = subject as IEpisodeSubject ?? (command ? new RunnerCommandAgent(subject) : null);
+                if (agent == null) throw new CliUsageException("pack run needs an agent that can edit files. Use --access harness --harness <name>, or --access command --command <file>.");
+                if (!await HarnessConfirmation.ConfirmAsync(env, a, command ? spec.Command : spec.Harness, request.Workspaces is LocalWorkspaceProvider local && local.RootDirectory != null ? local.RootDirectory : Path.GetTempPath(), command ? "run once per trial with your account" : "run a real agent with real tools", token, spec.Access).ConfigureAwait(false)) return ExitCodes.Canceled;
                 List<string> secrets = new List<string>(built.SecretValues);
                 using (SubjectJudge? judge = SubjectResolver.BuildJudge(env, a, spec.Model, secrets))
                 {
@@ -214,14 +266,20 @@ namespace Waffle.Cli.Commands
                     TaskPackEvaluator evaluator = new TaskPackEvaluator { AllowCommands = allow, Judge = judge };
                     PackEvaluation result = await evaluator.EvaluatePacksAsync(request, agent, token).ConfigureAwait(false);
                     string? output = a.GetString("--output");
+                    bool lost = false;
                     if (output != null)
                     {
                         string json = JsonSerializer.Serialize(result, PackJsonContext.Default.PackEvaluation) + "\n";
-                        if (output == "-") await env.Stdout.WriteAsync(json).ConfigureAwait(false);
-                        else await File.WriteAllTextAsync(env.ResolvePath(output), json, new UTF8Encoding(false), token).ConfigureAwait(false);
+                        lost = !await OutputFiles.TryWriteAsync(env, "--output", output, json, new List<string>()).ConfigureAwait(false);
+                        if (lost && output != "-")
+                        {
+                            await env.Stderr.WriteLineAsync("The JSON result goes to stdout instead.").ConfigureAwait(false);
+                            await env.Stdout.WriteAsync(json).ConfigureAwait(false);
+                        }
                     }
-                    await (output == "-" ? env.Stderr : env.Stdout).WriteAsync(PackResultText.Result(result)).ConfigureAwait(false);
+                    await (output == "-" || lost ? env.Stderr : env.Stdout).WriteAsync(PackResultText.Result(result)).ConfigureAwait(false);
                     await TraceFiles.AnnounceAsync(env, sink, false).ConfigureAwait(false);
+                    if (lost) return ExitCodes.Failure;
                     return result.Complete ? ExitCodes.Success : ExitCodes.Incomplete;
                 }
             }

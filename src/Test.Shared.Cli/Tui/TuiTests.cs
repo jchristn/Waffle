@@ -128,7 +128,7 @@ namespace Test.Shared.Tui
         /// <returns>Task.</returns>
         public static Task DraftMapping(CancellationToken token)
         {
-            EvaluationDraft d = new EvaluationDraft { Model = "m", ApiKeyEnv = "MY_KEY", Depth = "thorough", Selection = new List<string> { "full", "-writing" }, Concurrency = 8, MaxCostUsd = 2.5m };
+            EvaluationDraft d = new EvaluationDraft { Model = "m", ApiKeyEnv = "MY_KEY", Depth = "thorough", Selection = new List<string> { "full", "-writing" }, Concurrency = 8, MaxCostUsd = 2.5m, PriceOutput = 3m };
             EvaluationRequest r = d.ToRequest();
             TuiAssert.True(r.Variants == null && r.Targets.MinPerDimension == 120 && r.Targets.MinPerSubDimension == 30 && r.Trials == 5, "thorough must map to 120 cases per dimension, 30 per sub-dimension and 5 trials.");
             TuiAssert.True(r.Dimensions.SequenceEqual(new[] { "full", "-writing" }), "Selection must pass through.");

@@ -1,6 +1,7 @@
 namespace Waffle.Cli.Commands
 {
     using System;
+    using System.Linq;
 
     /// <summary>
     /// Small text helpers for CLI messages. Thread safe (stateless).
@@ -34,6 +35,32 @@ namespace Waffle.Cli.Commands
             CliGuard.NotNull(message, nameof(message));
             if (message.Length < 1 || !Char.IsLower(message[0])) return message;
             return Char.ToUpperInvariant(message[0]) + message.Substring(1);
+        }
+
+        /// <summary>
+        /// A word of a command line, quoted for the shell of this system when it needs that.
+        /// </summary>
+        /// <param name="word">Word. Not null.</param>
+        /// <returns>Text to paste.</returns>
+        /// <exception cref="ArgumentNullException">word is null.</exception>
+        public static string Quote(string word)
+        {
+            ArgumentNullException.ThrowIfNull(word);
+            string plain = OperatingSystem.IsWindows() ? "-_./:=,+@\\~" : "-_./:=,+@";
+            if (word.Length > 0 && word.All(c => Char.IsLetterOrDigit(c) || plain.Contains(c, StringComparison.Ordinal))) return word;
+            return OperatingSystem.IsWindows() ? "\"" + word + "\"" : "'" + word.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+        }
+
+        /// <summary>
+        /// An amount in US dollars. An amount that would round to zero says so.
+        /// </summary>
+        /// <param name="usd">Amount. Any value is valid.</param>
+        /// <returns>Text such as $1.25, $0.0042 or less than $0.0001.</returns>
+        public static string Usd(decimal usd)
+        {
+            System.Globalization.CultureInfo c = System.Globalization.CultureInfo.InvariantCulture;
+            if (usd > 0 && usd < 0.0001m) return "less than $0.0001";
+            return "$" + usd.ToString(usd > 0 && usd < 0.1m ? "0.00##" : "0.00", c);
         }
 
         /// <summary>

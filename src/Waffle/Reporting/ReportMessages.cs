@@ -108,14 +108,14 @@ namespace Waffle.Reporting
         internal static ReportMessage SubDimensionShort(string subDimension, int cases, int target)
         {
             return new ReportMessage(ReportMessageCodes.SubDimensionShort, 
-                "Sub-dimension " + subDimension + " has " + N(cases) + " distinct cases, below the target of " + N(target) + ": its templates ran out of distinct cases.")
+                "Sub-dimension " + subDimension + " has " + N(cases) + " distinct cases, below the target of " + N(target) + ": its templates stopped giving new ones.")
                 .With("subDimension", subDimension).With("cases", cases).With("target", target);
         }
 
         internal static ReportMessage DimensionShort(string dimension, int cases, int target)
         {
             return new ReportMessage(ReportMessageCodes.DimensionShort, 
-                "Dimension " + dimension + " has " + N(cases) + " distinct applicable cases, below the target of " + N(target) + ": its templates ran out of distinct cases, so its confidence may be lower.")
+                "Dimension " + dimension + " has " + N(cases) + " distinct applicable cases, below the target of " + N(target) + ": its templates stopped giving new ones, so its confidence may be lower.")
                 .With("dimension", dimension).With("cases", cases).With("target", target);
         }
 

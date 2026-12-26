@@ -8,6 +8,7 @@ namespace Waffle.Cli.Tui.Screens
     using TUIKit.Layout;
     using TUIKit.Modals;
     using TUIKit.Widgets;
+    using Waffle.Cli.Commands;
     using Waffle.Cli.Tui.Services;
     using Waffle.Cli.Tui.Widgets;
 
@@ -245,7 +246,7 @@ namespace Waffle.Cli.Tui.Screens
             string detail = (p == null ? "0" : p.Errors.ToString(CultureInfo.InvariantCulture)) + " errors, "
                 + _Run.FailureCount.ToString(CultureInfo.InvariantCulture) + " failed checks"
                 + (p == null ? "" : ". Tokens: " + TuiText.Count(p.InputTokens) + " in, " + TuiText.Count(p.OutputTokens) + " out")
-                + (p == null || p.EstimatedCostUsd == null ? "" : ", about $" + p.EstimatedCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture));
+                + (p == null || p.EstimatedCostUsd == null ? "" : ", about " + CliText.Usd(p.EstimatedCostUsd.Value));
             switch (_Run.State)
             {
                 case RunStateEnum.Queued:

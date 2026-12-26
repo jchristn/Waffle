@@ -125,7 +125,7 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Flag("--redact-endpoint", "Hide the subject and judge endpoint hosts in reports, including the recorded command line."),
                 OptionDefinition.Str("--fail-under", "<dim=score,...>", "Exit 1 when a listed dimension (or sub-dimension, or overall) scores below its threshold.", "", null, true),
                 OptionDefinition.Flag("--dry-run", "Print the case count, request estimate and token estimate, then exit."),
-                OptionDefinition.Flag("--yes", "Skip the harness confirmation prompt (required when not interactive)."),
+                OptionDefinition.Flag("--yes", "Skip the confirmation of a harness, and of a command that works on task packs (required when not interactive)."),
                 OptionDefinition.Flag("--quiet", "No progress or summary on stderr."),
                 OptionDefinition.Flag("--no-color", "No ANSI colors."),
                 OptionDefinition.Str("--log-file", "<file>", "Debug log through SyslogLogging (secrets redacted).")
@@ -375,7 +375,7 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Str("--output", "<file>", "run: write the results as JSON. - means stdout."),
                 OptionDefinition.Str("--workspace-dir", "<dir>", "Folder the workspaces are created in.", "temporary folder"),
                 OptionDefinition.Flag("--keep-workspaces", "Leave the workspaces behind for inspection."),
-                OptionDefinition.Flag("--yes", "Skip the harness confirmation prompt (required when not interactive).")
+                OptionDefinition.Flag("--yes", "Skip the confirmation of a harness, and of a command that works on task packs (required when not interactive).")
             };
             list.AddRange(Tracing("run: "));
             list.AddRange(Subject());

@@ -16,16 +16,23 @@ They need no packages from a registry, only the language's own tools.
 waffle pack list
 waffle pack show go                                  # tasks, commands and content hash
 waffle pack validate go --allow-commands             # prove that the pack works on this computer
-waffle pack run go --access harness --harness claude-code --allow-commands
-waffle pack run go/fix-bug python --trials 1 --access harness --harness claude-code --allow-commands
+waffle pack run go --access harness --harness claude-code --model claude-sonnet-5-5 --allow-commands
+waffle pack run go/fix-bug python --trials 1 --access harness --harness claude-code --model claude-sonnet-5-5 --allow-commands
+waffle pack run go --access command --command /opt/tools/my-agent --allow-commands
 ```
 
 `run` prints the content hash and every command before it starts, with or without `--allow-commands`. See
 [SUBJECTS.md](SUBJECTS.md) for harness options. `--output results.json` writes all results, and
 `--trace run.trace.jsonl.gz` records every step of the agent, the commands and the file changes. See [Telemetry](TELEMETRY.md).
 
-A pack argument is a folder with a `waffle-pack.json`, or an id in the packs folder: `--packs-dir`, else `./packs`,
-else the packs shipped with the tool.
+With `--access command`, the command runs once for each trial, as on a [runner](RUNNER.md#task-packs). It starts in the new folder of the
+task, gets the task as its prompt (`--command-input`) and leaves its work in the files or its output. Give script files
+among its arguments with their full path. Like a harness it asks before it starts, or needs `--yes`. `--allow-commands` is
+only about the commands of the pack.
+
+A pack argument is a folder with a `waffle-pack.json`, or a name: first a folder in `./packs`, then one of the packs shipped with
+the tool. With `--packs-dir` only that folder counts. `waffle pack list` shows these names, and the `id` of the manifest where
+it differs. The id works too when only one pack has it.
 
 | Exit code | Meaning |
 |---|---|
@@ -72,7 +79,7 @@ relative to the pack and may not leave it.
 | `toolchain` | A command per tool that succeeds when the tool is there. |
 | `checks` | Commands that must succeed on the untouched fixture. |
 | `verdicts` | Words that a review may end with. |
-| `tasks[].setup` | Files written over the fixture before the agent starts. |
+| `tasks[].setup` | Files written over the fixture before the agent starts, and before the reference when a pack is validated. |
 | `tasks[].attachments` | Files added to the prompt in fenced blocks. |
 | `tasks[].toolchain` | Tools this task needs. Leave it out for all, or use `[]` for none. |
 | `tasks[].labels` | Your own names and values, copied to the results. |
@@ -148,6 +155,11 @@ endings count, so keep packs byte exact in Git with `packs/** -text` in `.gitatt
 1. the pack's `checks` succeed on the untouched fixture,
 2. every task fails when nothing is done, and
 3. every task passes with its reference.
+
+When a command of a check or a reference fails, the last lines of its output are printed. For the reference, files are written
+in this order: fixture, `setup`, `reference`, and last the `overlay` of the grader, which replaces files of the reference with the
+same path. In the example above, `overlay` names the `setup` folder: it puts the failing test back, so a solution cannot change
+the test. A fix must therefore be in other files than those in `setup`.
 
 A missing tool is reported and is not an error, unless you add `--require-complete`. Rubric tasks are proven up to the
 judge. `scripts/validate-packs.sh --docker` proves all shipped packs, with Java, PHP and Rust in containers.

@@ -59,6 +59,13 @@ namespace Test.Shared
                         EvalCase("ResumeRefused", "Complete, active and never started runs cannot be resumed", RunResumeTests.ResumeRefused),
                         EvalCase("WizardRunProfile", "The wizard uses a run profile and reports a bad one", RunResumeTests.WizardRunProfile),
                         EvalCase("DraftRunProfile", "A draft with a run profile maps to a request and to run options", RunResumeTests.DraftRunProfile),
+                        EvalCase("QuitConfirmed", "Ctrl+C and Ctrl+Q ask, then wait for the partial reports", QuitTests.Confirmed),
+                        EvalCase("QuitTwice", "A second Ctrl+C ends at once and the run can be resumed", QuitTests.Twice),
+                        EvalCase("QuitSignal", "A signal or a closed terminal still writes partial reports", QuitTests.Signal),
+                        EvalCase("Prices", "The wizard takes prices and refuses a cost cap without one", QuitTests.Prices),
+                        EvalCase("Unreadable", "Files that are no report are counted", QuitTests.Unreadable),
+                        EvalCase("JournalInUse", "A journal that another process has open is refused before a request", QuitTests.JournalInUse),
+                        EvalCase("NoResultsFolder", "A results folder that cannot be written fails before the first request", QuitTests.NoResultsFolder),
                         EvalCase("WizardMultiModel", "Wizard queues one run per model with a shared seed", EvaluateScreensTests.WizardMultiModel),
                         EvalCase("ModelsScreenActions", "Models checks, discovers, marks, adds and deletes", EvaluateScreensTests.ModelsScreenActions),
                         EvalCase("RenderAndFocus", "Evaluate screens render at 120x40 and 80x24 with clean focus", EvaluateScreensTests.RenderAndFocus)

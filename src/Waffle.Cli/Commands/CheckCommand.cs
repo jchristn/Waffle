@@ -114,7 +114,6 @@ namespace Waffle.Cli.Commands
             else if (!probeTools && info.Access == AccessKindEnum.Api) tools = "not offered (--tools off; tool cases are reported as not applicable)";
             else if (!subject.Capabilities.SimulatedTools) tools = "not supported by this access kind (tool cases are reported as not applicable)";
             else tools = "not probed";
-            bool toolsOk = true;
             if (probeTools && subject.Capabilities.SimulatedTools)
             {
                 SubjectRequest toolRequest = new SubjectRequest();
@@ -128,15 +127,16 @@ namespace Waffle.Cli.Commands
                 }
                 catch (SubjectException e)
                 {
-                    toolsOk = false;
-                    await env.Stdout.FlushAsync(token).ConfigureAwait(false);
-                    await env.Stderr.WriteLineAsync("  Tools:         FAILED: " + e.Message).ConfigureAwait(false);
-                    await env.Stderr.WriteLineAsync("                 This model or endpoint rejected a request with tools. In a run, cases that need tools").ConfigureAwait(false);
-                    await env.Stderr.WriteLineAsync("                 are reported as not applicable; pass --tools off to skip the attempt.").ConfigureAwait(false);
+                    // The model answered, so it can be evaluated.
+                    tools = e.IsTransient ? "could not be checked: " + e.Message + Environment.NewLine
+                        + "                 Note: the model answered without tools. Try again to learn whether it supports them."
+                        : "not supported: " + e.Message + Environment.NewLine
+                        + "                 Note: the request with tools was refused. In a run, cases that need tools are reported" + Environment.NewLine
+                        + "                 as not applicable, and all others run. Pass --tools off to skip the attempt.";
                 }
             }
-            if (toolsOk) await env.Stdout.WriteLineAsync("  Tools:         " + tools).ConfigureAwait(false);
-            return toolsOk;
+            await env.Stdout.WriteLineAsync("  Tools:         " + tools).ConfigureAwait(false);
+            return true;
         }
 
         private static string Trim(string s)

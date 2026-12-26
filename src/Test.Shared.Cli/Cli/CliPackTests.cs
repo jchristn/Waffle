@@ -36,6 +36,10 @@ namespace Test.Shared.Cli
                 new TestCaseDescriptor(_Suite, "Run", "run evaluates an agent, prints pass rates and writes JSON", RunAsync),
                 new TestCaseDescriptor(_Suite, "RunLimit", "run exits 3 when a limit stops it", RunLimitAsync),
                 new TestCaseDescriptor(_Suite, "RunNeedsAgent", "run refuses a subject that cannot edit files", RunNeedsAgentAsync),
+                new TestCaseDescriptor(_Suite, "RunCommand", "run lets a command work in a folder of its own for each trial, after a confirmation", RunCommandAsync, null, PackBuilder.NeedsShell),
+                new TestCaseDescriptor(_Suite, "StepCommand", "The packs step of a run lets a command work too, once it is allowed", StepCommandAsync, null, PackBuilder.NeedsShell),
+                new TestCaseDescriptor(_Suite, "FailedOutput", "validate prints the last lines of a command that fails with the reference or in the checks", FailedOutputAsync, null, PackBuilder.NeedsShell),
+                new TestCaseDescriptor(_Suite, "Names", "Every name that list and errors print works in the other commands, and ./packs does not hide the shipped packs", NamesAsync),
                 new TestCaseDescriptor(_Suite, "Usage", "Wrong arguments exit 2 and unknown packs exit 1", UsageAsync)
             });
         }
@@ -184,6 +188,104 @@ namespace Test.Shared.Cli
             CliRunResult r = await CliHarness.RunAsync(new string[] { "pack", "run", "small", "--packs-dir", Write(Bytes()), "--endpoint", "http://localhost:1", "--model", "m" }, env => env.SubjectFactoryOverride = CliHarness.Echo(null, null), token).ConfigureAwait(false);
             CliHarness.ExpectExit(r, ExitCodes.Usage);
             PackAssert.Contains(r.Stderr, "--access harness", "what to do");
+        }
+
+        private static async Task RunCommandAsync(CancellationToken token)
+        {
+            string dir = CliHarness.TempDir();
+            string seen = Path.Combine(dir, "seen");
+            string script = Path.Combine(dir, "worker.sh");
+            // Notes its folder, its prompt and what it finds there.
+            await File.WriteAllTextAsync(script, "#!/bin/sh\nprompt=$(cat)\necho \"$(pwd)|$(cat value.txt)|$prompt\" | head -1 >> '" + seen + "'\necho new > value.txt\necho done\n", token).ConfigureAwait(false);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            string root = Write(Bytes());
+            string[] args = new string[] { "pack", "run", "small/a", "--packs-dir", root, "--access", "command", "--command", "./worker.sh", "--trials", "2", "--output", "r.json" };
+            CliRunResult r = await CliHarness.RunAsync(args, env => env.CurrentDirectory = dir, token).ConfigureAwait(false);
+            CliHarness.ExpectExit(r, ExitCodes.Usage);
+            CliHarness.Assert(r.Stderr.Contains("Command './worker.sh' will run once per trial", StringComparison.Ordinal) && r.Stderr.Contains("--yes", StringComparison.Ordinal) && !File.Exists(seen), "nothing ran before --yes: " + r.Stderr);
+            args[8] = script;
+            r = await CliHarness.RunAsync(args.Append("--yes").ToArray(), env => env.CurrentDirectory = dir, token).ConfigureAwait(false);
+            CliHarness.ExpectExit(r, ExitCodes.Success);
+            PackAssert.Contains(r.Stdout, "small v3: pass rate 100.0%", "summary");
+            string[] trials = await File.ReadAllLinesAsync(seen, token).ConfigureAwait(false);
+            CliHarness.Assert(trials.Length == 2 && trials.Select(t => t.Split('|')[0]).Distinct().Count() == 2 && trials.All(t => t.Split('|')[1] != "new" && t.Split('|')[2].Length > 0), "each trial has fresh files and the prompt: " + String.Join("; ", trials));
+            CliHarness.Assert(trials.All(t => !Directory.Exists(t.Split('|')[0])), "the folders are gone");
+            using (JsonDocument doc = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(dir, "r.json"), token).ConfigureAwait(false))) CliHarness.Assert(doc.RootElement.GetProperty("packs").GetArrayLength() == 1, "JSON");
+            // The commands of the pack need their own permission.
+            string needs = Write(new PackBuilder().Task("t", "{'type':'command','commands':[" + PackBuilder.Sh("grep -q new value.txt") + "]}"));
+            string[] run = new string[] { "pack", "run", "small", "--packs-dir", needs, "--access", "command", "--command", script, "--trials", "1", "--yes" };
+            CliHarness.ExpectExit(await CliAsync(token, run).ConfigureAwait(false), ExitCodes.Usage);
+            CliHarness.Assert((await File.ReadAllLinesAsync(seen, token).ConfigureAwait(false)).Length == 2, "nothing ran");
+            r = await CliAsync(token, run.Append("--allow-commands").ToArray()).ConfigureAwait(false);
+            CliHarness.ExpectExit(r, ExitCodes.Success);
+            PackAssert.Contains(r.Stdout, "pass rate 100.0%", "with permission");
+        }
+
+        private static async Task StepCommandAsync(CancellationToken token)
+        {
+            string dir = CliHarness.TempDir();
+            string profile = Path.Combine(dir, "p.json");
+            await File.WriteAllTextAsync(profile, PackBuilder.Json("{'schemaVersion':'1.0','name':'packs only','steps':{'behavior':{'enabled':false},'packs':{'trials':1}}}"), token).ConfigureAwait(false);
+            string[] args = new string[] { "run", "--access", "command", "--command", "/bin/sh", "--command-arg=-c", "--command-arg=cat > /dev/null; echo new > value.txt; echo done", "--run-profile", profile, "--pack", "small/a", "--packs-dir", Write(Bytes()), "--output", "r.json", "--no-journal" };
+            CliRunResult r = await CliHarness.RunAsync(args, env => env.CurrentDirectory = dir, token).ConfigureAwait(false);
+            CliHarness.ExpectExit(r, ExitCodes.Usage);
+            PackAssert.Contains(r.Stderr, "--yes", "asks first");
+            CliHarness.ExpectExit(await CliHarness.RunAsync(args.Append("--dry-run").ToArray(), env => env.CurrentDirectory = dir, token).ConfigureAwait(false), ExitCodes.Success);
+            r = await CliHarness.RunAsync(args.Append("--yes").ToArray(), env => env.CurrentDirectory = dir, token).ConfigureAwait(false);
+            CliHarness.ExpectExit(r, ExitCodes.Success);
+            Waffle.Reporting.EvaluationReport report = Waffle.Reporting.JsonReportWriter.Deserialize(await File.ReadAllTextAsync(Path.Combine(dir, "r.json"), token).ConfigureAwait(false));
+            CliHarness.Assert(report.Packs != null && report.Packs.Packs.Single().Passed == 1, "the task passed: " + r.Stderr);
+        }
+
+        private static async Task FailedOutputAsync(CancellationToken token)
+        {
+            PackBuilder b = new PackBuilder().Add("good/value.txt", "new").Add("fixture/t.sh", "i=1\nwhile [ $i -le 30 ]; do echo line $i; i=$((i+1)); done\nprintf 'red \\033[31mtext\\n' >&2\nexit 1\n")
+                .Task("t", "{'type':'command','commands':[" + PackBuilder.Sh("sh t.sh") + "]}", ",'reference':{'overlay':'good'}");
+            CliRunResult r = await CliAsync(token, "pack", "validate", "small", "--packs-dir", Write(b), "--allow-commands").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, ExitCodes.Failure);
+            PackAssert.Contains(r.Stdout, "| line 30", "the last lines");
+            PackAssert.Contains(r.Stdout, "earlier lines", "says that there was more");
+            CliHarness.Assert(!r.Stdout.Contains("line 5\n", StringComparison.Ordinal) && !r.Stdout.Contains('\u001b'), "not all lines, and nothing that changes the terminal: " + r.Stdout);
+            b = new PackBuilder { Extra = "'checks':{'test':[" + PackBuilder.Sh("echo the check says why; exit 3") + "]}," }.Add("good/value.txt", "new").Task("t", "{'type':'command','commands':[" + PackBuilder.Sh("grep -q new value.txt") + "]}", ",'reference':{'overlay':'good'}");
+            r = await CliAsync(token, "pack", "validate", "small", "--packs-dir", Write(b), "--allow-commands").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, ExitCodes.Failure);
+            PackAssert.Contains(r.Stdout, "    | the check says why", "output of a check on its own line");
+        }
+
+        private static async Task NamesAsync(CancellationToken token)
+        {
+            string dir = CliHarness.TempDir();
+            string packs = Path.Combine(dir, "packs");
+            Directory.CreateDirectory(packs);
+            Directory.Move(Path.Combine(Write(Bytes()), "small"), Path.Combine(packs, "mine"));
+            Task<CliRunResult> Here(params string[] args) => CliHarness.RunAsync(args, env => env.CurrentDirectory = dir, token);
+            CliRunResult r = await Here("pack", "list").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, ExitCodes.Success);
+            string mine = r.Stdout.Split('\n').Single(l => l.StartsWith("mine ", StringComparison.Ordinal));
+            PackAssert.Contains(mine, "(id small)", "the id is there too");
+            CliHarness.Assert(r.Stdout.Split('\n').Any(l => l.StartsWith("python ", StringComparison.Ordinal)), "the shipped packs are listed: " + r.Stdout);
+            foreach (string name in new string[] { "mine", "small", "packs/mine", "python" }) CliHarness.ExpectExit(await Here("pack", "show", name).ConfigureAwait(false), ExitCodes.Success);
+            CliHarness.ExpectExit(await Here("pack", "show", "python", "--packs-dir", "packs").ConfigureAwait(false), ExitCodes.Failure);
+            // A folder comes before an id, and an id that two packs have is no name.
+            Directory.CreateDirectory(Path.Combine(packs, "other"));
+            foreach (string file in Directory.GetFiles(Path.Combine(packs, "mine"), "*", SearchOption.AllDirectories))
+            {
+                string to = Path.Combine(packs, "other", Path.GetRelativePath(Path.Combine(packs, "mine"), file));
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Copy(file, to);
+            }
+            r = await Here("pack", "show", "small").ConfigureAwait(false);
+            CliHarness.ExpectExit(r, ExitCodes.Failure);
+            CliHarness.Assert(r.Stderr.Contains("mine", StringComparison.Ordinal) && r.Stderr.Contains("other", StringComparison.Ordinal), "names both folders: " + r.Stderr);
+            // The hints for an invalid pack work as they are printed.
+            File.WriteAllText(Path.Combine(packs, "mine", TaskPack.ManifestFileName), "{}");
+            r = await Here("pack", "list").ConfigureAwait(false);
+            PackAssert.Contains(r.Stdout, "INVALID", "marked");
+            PackAssert.Contains(r.Stdout, "waffle pack validate mine'", "hint");
+            r = await Here("pack", "validate", "mine").ConfigureAwait(false);
+            CliHarness.Assert(r.ExitCode == ExitCodes.Failure && r.Stdout.Contains("INVALID", StringComparison.Ordinal), "the hint finds it: " + r.Stderr);
+            r = await Here("pack", "run", "mine", "--model", "m", "--access", "command", "--command", "x").ConfigureAwait(false);
+            PackAssert.Contains(r.Stderr, "waffle pack validate mine'", "hint of run");
         }
 
         private static async Task UsageAsync(CancellationToken token)

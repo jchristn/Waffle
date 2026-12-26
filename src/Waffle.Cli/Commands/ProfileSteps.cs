@@ -13,7 +13,9 @@ namespace Waffle.Cli.Commands
     using Waffle.Packs;
     using Waffle.Performance;
     using Waffle.Reporting;
+    using Waffle.Runner.Execution;
     using Waffle.Subjects;
+    using Waffle.Workspaces;
 
     /// <summary>
     /// The performance and packs steps of a run profile, for 'waffle run', 'waffle resume' and the TUI. A step that cannot run
@@ -59,9 +61,10 @@ namespace Waffle.Cli.Commands
                 if (a.Has("--pack")) throw new CliUsageException("--pack needs a run profile that turns the packs step on, such as --run-profile packs. To run packs alone, use 'waffle pack run'.");
                 return;
             }
-            if (!(request.Subject is IEpisodeSubject))
+            bool command = request.Subject != null && request.Subject.Info.Access == AccessKindEnum.Command;
+            if (!(request.Subject is IEpisodeSubject) && !command)
             {
-                request.SkippedSteps[RunStepEnum.Packs] = "it needs an agent that can edit files (--access harness --harness <name>)";
+                request.SkippedSteps[RunStepEnum.Packs] = "it needs an agent that can edit files (--access harness --harness <name>, or --access command)";
                 return;
             }
             List<string> names = a.Has("--pack") ? a.GetStrings("--pack") : NamedPacks(request.Profile!);
@@ -79,7 +82,14 @@ namespace Waffle.Cli.Commands
                 request.SkippedSteps[RunStepEnum.Packs] = "its packs run commands on this computer, and nobody allowed that (review them with 'waffle pack show <pack>', then pass --allow-commands)";
                 return;
             }
-            request.Packs = new PackStepRequest { Packs = selection.Packs, Tasks = selection.Tasks, AllowCommands = allow, Workspaces = TaskPackCommand.Workspaces(env, a), Limits = limits };
+            LocalWorkspaceProvider workspaces = TaskPackCommand.Workspaces(env, a);
+            // A harness was confirmed before. A command gets a folder to work in only here.
+            if (command && !a.GetFlag("--dry-run") && !await HarnessConfirmation.ConfirmAsync(env, a, request.Subject!.Info.Model, workspaces.RootDirectory ?? System.IO.Path.GetTempPath(), "run once per trial of a pack with your account", token, "command").ConfigureAwait(false))
+            {
+                request.SkippedSteps[RunStepEnum.Packs] = "the command was not allowed to work in the folders of the tasks";
+                return;
+            }
+            request.Packs = new PackStepRequest { Subject = command ? new RunnerCommandAgent(request.Subject!) : null, Packs = selection.Packs, Tasks = selection.Tasks, AllowCommands = allow, Workspaces = workspaces, Limits = limits };
         }
 
         /// <summary>
@@ -143,7 +153,7 @@ namespace Waffle.Cli.Commands
                 PerformanceRequest measure = new PerformanceRequest { Subject = request.Subject, Profile = request.Profile, Settings = request.Performance.Settings, Pricing = request.Pricing };
                 PerformancePlan plan = new PerformanceEvaluator().Plan(measure);
                 lines.Add("Performance step:  " + ProgressPrinter.Count(plan.Workloads.Count(w => w.SkipReason == null), "workload") + ", " + plan.Requests.ToString(c) + " requests before retries"
-                    + (plan.EstimatedCostUsd == null ? "" : ", up to $" + plan.EstimatedCostUsd.Value.ToString("0.00", c)));
+                    + (plan.EstimatedCostUsd == null ? "" : ", up to " + CliText.Usd(plan.EstimatedCostUsd.Value)));
             }
             if (request.Packs != null)
             {

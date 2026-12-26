@@ -101,8 +101,9 @@ namespace Waffle.Journaling
                 // Finished work is stored even while the run is being canceled.
                 await _Journal!.AppendAsync(RunJournalJson.Scrub(entry, _Secrets), CancellationToken.None).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ObjectDisposedException)
+            catch (Exception ex)
             {
+                // Any kind: a journal can come from the application, and a trial that failed here would keep its place in the run.
                 if (Interlocked.Exchange(ref _Failed, 1) == 0) _Warn(ReportMessages.JournalFailed(ex.Message));
             }
         }
