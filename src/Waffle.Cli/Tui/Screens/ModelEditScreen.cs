@@ -3,13 +3,18 @@ namespace Waffle.Cli.Tui.Screens
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
     using TUIKit;
     using TUIKit.Input;
     using TUIKit.Layout;
     using TUIKit.Modals;
     using TUIKit.Widgets;
+    using Waffle.Cli.Tui.Services;
     using Waffle.Cli.Tui.Widgets;
     using Waffle.Subjects;
+    using Waffle.Subjects.Api;
 
     /// <summary>
     /// Add or edit a saved subject: name, access, provider, endpoint, model, key variable, harness and command. Stores
@@ -18,7 +23,7 @@ namespace Waffle.Cli.Tui.Screens
     public class ModelEditScreen : ITuiScreen
     {
         private static readonly string[] _Access = new[] { "api", "harness", "command" };
-        private static readonly string[] _Providers = new[] { "openai", "anthropic", "gemini" };
+        private static readonly string[] _Providers = ApiProviderNames.All.ToArray();
 
         private readonly WaffleTuiShell _Shell;
         private readonly SubjectSpec _Original;
@@ -93,8 +98,11 @@ namespace Waffle.Cli.Tui.Screens
             _Form.CancelRequested += (s, e) => _Shell.Back();
             LinesView note = new LinesView();
             note.SetText(new[] { "Only the key variable's name is stored, never the key." });
+            ButtonRow buttons = new ButtonRow();
+            buttons.Add("List models", () => _ = PickModelAsync(CancellationToken.None));
             _Root = new FramedStack(SplitOrientation.Vertical)
                 .Add(Pad.Of(_Form), StackSize.Weighted(1, 10), Title)
+                .Add(Pad.Of(buttons), StackSize.Fixed(1), null)
                 .Add(Pad.Of(note), StackSize.Fixed(1), null);
         }
 
@@ -114,6 +122,17 @@ namespace Waffle.Cli.Tui.Screens
             spec.Harness = Blank(_Harness.Value);
             spec.Command = Blank(_Command.Value);
             return spec;
+        }
+
+        /// <summary>
+        /// List the models at the form's endpoint and put the chosen one into the form.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task PickModelAsync(CancellationToken token)
+        {
+            string? model = await ModelNamePicker.PickAsync(_Shell, ToSpec(), token).ConfigureAwait(false);
+            if (model != null) _Shell.Post(() => _Model.Value = model);
         }
 
         /// <summary>

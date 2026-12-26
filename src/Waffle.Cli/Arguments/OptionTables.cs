@@ -2,6 +2,7 @@ namespace Waffle.Cli.Arguments
 {
     using System;
     using System.Collections.Generic;
+    using Waffle.Subjects.Api;
     using System.Globalization;
     using System.Linq;
     using Waffle.Catalog;
@@ -24,7 +25,7 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Str("--profile", "<name>", "Load a saved subject profile; options given here override it."),
                 OptionDefinition.Str("--model", "<name>", "Model name sent to the provider or harness.", "required"),
                 OptionDefinition.Str("--access", "<kind>", "How the model is reached.", "api", new List<string> { "api", "harness", "command" }),
-                OptionDefinition.Str("--provider", "<name>", "API wire format.", "openai", new List<string> { "openai", "anthropic", "gemini" }),
+                OptionDefinition.Str("--provider", "<name>", "API wire format.", "openai", ApiProviderNames.All.ToList()),
                 OptionDefinition.Str("--endpoint", "<url>", "Base URL. Loopback defaults use 127.0.0.1.", "provider default"),
                 OptionDefinition.Str("--api-key-env", "<NAME>", "Read the API key from environment variable NAME (preferred)."),
                 new OptionDefinition { Name = "--api-key", Kind = OptionKindEnum.String, ValueName = "<value>", Help = "Literal API key. Accepted with a warning about shell history.", Secret = true },
@@ -58,7 +59,7 @@ namespace Waffle.Cli.Arguments
             return new List<OptionDefinition>
             {
                 OptionDefinition.Str("--judge-model", "<name>", "Judge model. Without it, judged checks are not graded."),
-                OptionDefinition.Str("--judge-provider", "<name>", "Judge API wire format.", "openai", new List<string> { "openai", "anthropic", "gemini" }),
+                OptionDefinition.Str("--judge-provider", "<name>", "Judge API wire format.", "openai", ApiProviderNames.All.ToList()),
                 OptionDefinition.Str("--judge-endpoint", "<url>", "Judge base URL.", "provider default"),
                 OptionDefinition.Str("--judge-api-key-env", "<NAME>", "Environment variable holding the judge API key.", "WAFFLE_JUDGE_API_KEY"),
                 OptionDefinition.Str("--judge-family", "<family>", "Override the judge's model family."),

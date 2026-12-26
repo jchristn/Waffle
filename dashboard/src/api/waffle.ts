@@ -72,6 +72,8 @@ export class WaffleApi {
 
   testSubject(key: string): Promise<T.SubjectTestResponse> { return this.http.post(`${V1}/subjects/${id(key)}/test`); }
   subjectModels(key: string, signal?: AbortSignal): Promise<T.Page<T.ModelInfo>> { return this.http.get(`${V1}/subjects/${id(key)}/models`, { maxResults: 1000 }, signal); }
+  /** Models of an endpoint that no subject is saved for yet. Nothing is stored. */
+  endpointModels(body: T.SubjectModelsRequest, tenantId?: string | null, signal?: AbortSignal): Promise<T.Page<T.ModelInfo>> { return this.http.json('POST', `${V1}/subjects/models`, { body, query: this.scoped('subjects', undefined, tenantId), signal }); }
   previewTemplate(key: string, body: T.TemplatePreviewRequest): Promise<T.TemplatePreviewResponse> { return this.http.post(`${V1}/templates/${id(key)}/preview`, body); }
   upload(kind: 'suites' | 'packs', file: Blob, name: string, description: string, tenantId?: string | null): Promise<T.Suite | T.Pack> {
     return this.http.json('POST', `${V1}/${kind}/upload`, { raw: new Blob([file], { type: 'application/zip' }), query: this.scoped(kind, { name, description }, tenantId) });

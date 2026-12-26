@@ -36,6 +36,10 @@ export interface FieldSpec extends Omit<FieldRules, 'options'> {
   requiredWhen?: (values: FormValues) => boolean;
   /** A problem that does not stop anybody from saving, such as a key where everybody can read it. */
   warning?: (values: FormValues) => string | null;
+  /** Values for other fields after a person changed this one. Only empty fields take them. */
+  fills?: (value: FieldValue, values: FormValues) => FormValues;
+  /** Something around the input of a text field, such as a button that offers values. */
+  around?: (input: ReactNode, inputId: string, form: FormState) => ReactNode;
   /** The server leaves out white space around the value, as for a pasted key. The field says so. Never for a password. */
   trimmed?: boolean;
 }
@@ -126,6 +130,7 @@ export function useForm(specs: readonly FieldSpec[], source?: Record<string, unk
       const next = { ...old, [name]: value };
       // Another tenant has other records, so choices that belong to the old one are taken back.
       if (name === 'tenantId') for (const s of specs) if (s.type === 'select' && s.choices && next[s.name] && !choicesOf(s, next)?.some((c) => c.value === next[s.name])) next[s.name] = '';
+      for (const [other, filled] of Object.entries(specs.find((s) => s.name === name)?.fills?.(value, next) ?? {})) if (next[other] === '') next[other] = filled;
       return next;
     });
     setServerError(null);
@@ -218,7 +223,7 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
   return (
     <div className="field">
       <label htmlFor={id}>{spec.type === 'percent' ? percentLabel(spec.label) : spec.label}{required ? <span className="required" title={t('form.required')} aria-hidden="true"> *</span> : null}</label>
-      {control}
+      {spec.around ? spec.around(control, id, form) : control}
       {spec.help && <p id={`${id}-help`} className="field-help">{spec.help}</p>}
       {spec.warning && <div role="status">{warning && <Notice tone="warning">{warning}</Notice>}</div>}
       {spec.trimmed && <p className="field-help" role="status">{text.trim() !== '' && (padded || looksPadded(text)) ? t('form.trimmed') : ''}</p>}

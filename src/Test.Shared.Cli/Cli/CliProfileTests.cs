@@ -5,6 +5,7 @@ namespace Test.Shared.Cli
     using System.IO;
     using System.Threading;
     using System.Threading.Tasks;
+    using Test.Shared.Performance;
     using Touchstone.Core;
     using Waffle.Cli.Profiles;
     using Waffle.Subjects;
@@ -36,6 +37,38 @@ namespace Test.Shared.Cli
                     CliHarness.Assert(loaded != null && loaded.Model == "m" && loaded.HeaderEnv.Count == 1, "Round trip failed.");
                     CliHarness.Assert(store.List().Count == 1 && store.Delete("local") && store.List().Count == 0, "List or delete failed.");
                     return Task.CompletedTask;
+                }),
+                Case("OllamaProvider", "ollama is accepted for the subject and the judge, needs no address with a path, and is reported and saved as Ollama", async ct =>
+                {
+                    List<string> asked = new List<string>();
+                    using (PacedModelServer server = new PacedModelServer(r =>
+                    {
+                        lock (asked) asked.Add(r.Path);
+                        return r.Path == "/v1/chat/completions" ? PacedReply.Complete("openai", 0) : r.Path == "/api/show" ? PacedReply.Json(200, "{\"parameters\":\"num_ctx 16384\"}") : PacedReply.Json(404, "{}");
+                    }))
+                    {
+                        string dir = CliHarness.TempDir();
+                        string report = Path.Combine(dir, "report.json");
+                        CliRunResult run = await CliHarness.RunAsync(new[] { "run", "--provider", "ollama", "--endpoint", server.BaseUrl, "--model", "m", "--dimensions", "output", "--depth", "quick", "--seed", "3", "--no-journal",
+                            "--judge-provider", "ollama", "--judge-model", "j", "--judge-endpoint", server.BaseUrl, "--output", report }, null, ct).ConfigureAwait(false);
+                        CliHarness.Assert(File.Exists(report), "No report: " + run.Stderr);
+                        string text = File.ReadAllText(report);
+                        CliHarness.Assert(text.Contains("\"provider\": \"ollama\"", StringComparison.Ordinal) && !text.Contains("\"provider\": \"openai\"", StringComparison.Ordinal) && text.Contains(server.BaseUrl + "/v1", StringComparison.Ordinal), "The report must name Ollama and the full address.");
+                        CliHarness.Assert(run.Stderr.Contains("Context limit: 16384 tokens", StringComparison.Ordinal), "The local server must be asked for its context: " + run.Stderr);
+                        lock (asked) CliHarness.Assert(asked.TrueForAll(a => a == "/v1/chat/completions" || a == "/api/show"), "Paths: " + String.Join(" ", asked));
+                    }
+
+                    // Without an address, the default one is on this computer, so a real run would ask it.
+                    CliRunResult plan = await CliHarness.RunAsync(new[] { "run", "--provider", "ollama", "--model", "m", "--dimensions", "output", "--dry-run" }, null, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(plan, 0);
+                    CliHarness.Assert(plan.Stdout.Contains("a real run asks the local model server", StringComparison.Ordinal), "The default address of Ollama is a loopback address: " + plan.Stdout);
+                    CliRunResult wrong = await CliHarness.RunAsync(new[] { "run", "--provider", "olama", "--model", "m", "--dry-run" }, null, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(wrong, 2);
+                    CliHarness.Assert(wrong.Stderr.Contains("ollama", StringComparison.Ordinal), "The message must list ollama: " + wrong.Stderr);
+
+                    ProfileStore store = new ProfileStore(CliHarness.TempDir());
+                    store.Save("local", new SubjectSpec { Provider = "ollama", Model = "m" });
+                    CliHarness.Assert(store.Get("local")!.Provider == "ollama", "A saved subject keeps the provider.");
                 }),
                 Case("InvalidName", "Profile names are validated", ct =>
                 {

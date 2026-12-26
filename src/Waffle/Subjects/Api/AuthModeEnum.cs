@@ -6,7 +6,7 @@ namespace Waffle.Subjects.Api
     public enum AuthModeEnum
     {
         /// <summary>
-        /// The provider default: bearer for openai, x-api-key for anthropic, x-goog-api-key header for gemini.
+        /// The provider default: bearer for openai and ollama, x-api-key for anthropic, x-goog-api-key header for gemini.
         /// </summary>
         Default,
 

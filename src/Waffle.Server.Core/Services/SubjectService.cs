@@ -24,6 +24,7 @@ namespace Waffle.Server.Core.Services
     using Waffle.Server.Core.Runs;
     using Waffle.Server.Core.Security;
     using Waffle.Subjects;
+    using Waffle.Subjects.Api;
     using SubjectRequest = Waffle.Server.Core.Requests.SubjectRequest;
 
     /// <summary>
@@ -31,7 +32,6 @@ namespace Waffle.Server.Core.Services
     /// </summary>
     public sealed class SubjectService
     {
-        private static readonly string[] _Providers = new string[] { "openai", "anthropic", "gemini" };
         private static readonly string[] _Auths = new string[] { "default", "bearer", "header", "query", "none" };
         private readonly IDatabase _Database;
         private readonly SecretProtector _Protector;
@@ -265,12 +265,44 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Require.NotNull(query, nameof(query));
             Subject subject = await ReadSubjectAsync(caller, id, token).ConfigureAwait(false);
-            if (subject.RunnerOnly || subject.Access != SubjectAccessEnum.Api) return EnumerationResult<ModelInfo>.FromList(Models(await AskModelsAsync(subject, token).ConfigureAwait(false), query), query);
+            return EnumerationResult<ModelInfo>.FromList(Models(await FindModelsAsync(subject, null, token).ConfigureAwait(false), query), query);
+        }
+
+        /// <summary>List the models of an endpoint that no subject is saved for yet. Nothing is stored.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="request">Endpoint and its credentials.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The first models, as many as a page can have.</returns>
+        public async Task<EnumerationResult<ModelInfo>> ListEndpointModelsAsync(Caller caller, SubjectModelsRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(request, nameof(request));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            string? key = request.ApiKey == null ? null : Input.Key(request.ApiKey);
+            if (key != null && key.Length < 1) key = null;
+            if (key != null && key.Any(Char.IsControl)) throw ServerException.Invalid("apiKey", "invalid", "`apiKey` has line breaks or other control characters.");
+            if (key != null && !String.IsNullOrWhiteSpace(request.SecretId)) throw ServerException.Invalid("apiKey", "invalid", "Use either `apiKey` or `secretId`.");
+            if (key != null && !String.IsNullOrWhiteSpace(request.KeyReference)) throw ServerException.Invalid("apiKey", "invalid", "Use either `apiKey` or `keyReference`.");
+            // Checked as a subject would be, so that a list and the subject saved after it follow the same rules.
+            Subject subject = new Subject { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = "unsaved", Provider = request.Provider == null ? ApiProviderNames.OpenAi : null };
+            await ApplyAsync(subject, new SubjectRequest
+            {
+                Access = SubjectAccessEnum.Api, Provider = request.Provider, Endpoint = Input.Text(request.Endpoint, "endpoint", true), Model = "unsaved", Auth = request.Auth, AuthHeader = request.AuthHeader,
+                SecretId = request.SecretId, KeyReference = request.KeyReference, Headers = request.Headers, HeaderSecrets = request.HeaderSecrets, RunnerOnly = request.RunnerOnly
+            }, token).ConfigureAwait(false);
+            string? header = key == null ? null : KeyHeader(subject);
+            if (header != null && subject.Headers.Keys.Concat(subject.HeaderSecrets.Keys).Contains(header, StringComparer.OrdinalIgnoreCase)) throw ServerException.Invalid("apiKey", "invalid", "The key is already sent in the header `" + header + "`.");
+            EnumerationQuery query = new EnumerationQuery { MaxResults = EnumerationQuery.MaxPageSize };
+            return EnumerationResult<ModelInfo>.FromList(Models(await FindModelsAsync(subject, key, token).ConfigureAwait(false), query), query);
+        }
+
+        private async Task<List<string>> FindModelsAsync(Subject subject, string? key, CancellationToken token)
+        {
+            if (subject.RunnerOnly || subject.Access != SubjectAccessEnum.Api) return await AskModelsAsync(subject, key, token).ConfigureAwait(false);
             SubjectSpec spec = await BuildSpecAsync(subject, token).ConfigureAwait(false);
+            if (key != null) spec.ApiKey = key;
             try
             {
-                List<string> models = await ModelDiscovery.ListAsync(spec, name => null, token).ConfigureAwait(false);
-                return EnumerationResult<ModelInfo>.FromList(Models(models, query), query);
+                return await ModelDiscovery.ListAsync(spec, name => null, token).ConfigureAwait(false);
             }
             catch (WaffleConfigurationException e)
             {
@@ -278,7 +310,7 @@ namespace Waffle.Server.Core.Services
             }
             catch (WaffleException e)
             {
-                throw FindBlocked(e) ?? new ServerException(ErrorCodes.EndpointFailed, Clean(e.Message, spec), null, null, e);
+                throw FindBlocked(e) ?? new ServerException(ErrorCodes.EndpointFailed, Clean(e.Message, spec), null, null, e).With("reason", ModelListProblems.Of(e));
             }
         }
 
@@ -467,7 +499,7 @@ namespace Waffle.Server.Core.Services
             if (subject.Access == SubjectAccessEnum.Api)
             {
                 Input.Text(subject.Model, "model", true);
-                if (!_Providers.Contains(subject.Provider)) throw ServerException.Invalid("provider", "invalid", "`provider` must be openai, anthropic or gemini.");
+                if (!ApiProviderNames.All.Contains(subject.Provider)) throw ServerException.Invalid("provider", "invalid", "`provider` must be openai, ollama, anthropic or gemini.");
             }
             if (!_Auths.Contains(subject.Auth)) throw ServerException.Invalid("auth", "invalid", "`auth` must be default, bearer, header, query or none.");
             if (subject.Auth == "header" && subject.AuthHeader == null) throw ServerException.Invalid("authHeader", "required", "`authHeader` is required when `auth` is header.");
@@ -558,12 +590,14 @@ namespace Waffle.Server.Core.Services
             return runners.Objects.Where(r => RunnerRunExecutor.Refusal(work, r, null, 0) is null or RunnerRunExecutor.AtCapacityReason).Select(r => _Hub.Find(r.Id)).FirstOrDefault(s => s != null);
         }
 
-        private async Task<List<string>> AskModelsAsync(Subject subject, CancellationToken token)
+        private async Task<List<string>> AskModelsAsync(Subject subject, string? key, CancellationToken token)
         {
             RunnerSession? session = subject.Access == SubjectAccessEnum.Api ? await FindRunnerAsync(subject, token).ConfigureAwait(false) : null;
             if (session == null) throw new ServerException(ErrorCodes.SubjectInvalid, "Only a runner can reach this subject, and no connected runner can.").With("reason", "runnerRequired");
-            RunnerModelListResult found = await _Hub.AskAsync<RunnerModelListResult>(session, new RunnerModelListRequest { Subject = await RunnerOfferBuilder.SubjectAsync(subject, this, token).ConfigureAwait(false) }, token).ConfigureAwait(false);
-            if (!found.Success) throw new ServerException(ErrorCodes.EndpointFailed, Say(found.Reason, found.Remedy));
+            RunnerSubject sent = await RunnerOfferBuilder.SubjectAsync(subject, this, token).ConfigureAwait(false);
+            if (key != null) sent.ApiKey = key;
+            RunnerModelListResult found = await _Hub.AskAsync<RunnerModelListResult>(session, new RunnerModelListRequest { Subject = sent }, token).ConfigureAwait(false);
+            if (!found.Success) throw new ServerException(ErrorCodes.EndpointFailed, Say(found.Reason, found.Remedy)).With("reason", ModelListProblems.RunnerFailed);
             return found.Models;
         }
 

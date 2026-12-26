@@ -191,12 +191,12 @@ namespace Test.Shared.Hosting
 
         private static async Task NotSentAsync(CancellationToken token)
         {
-            foreach (string provider in new[] { "openai", "anthropic", "gemini" })
+            foreach (string provider in new[] { "openai", "ollama", "anthropic", "gemini" })
             {
                 using (Wire wire = new Wire())
                 {
                     ApiSubjectOptions o = new ApiSubjectOptions { Model = "m", Endpoint = new Uri("http://localhost:1"), Transport = wire };
-                    using (ApiSubjectBase s = provider == "openai" ? new OpenAiCompatibleSubject(o) : provider == "anthropic" ? new AnthropicSubject(o) : new GeminiSubject(o))
+                    using (ApiSubjectBase s = provider == "openai" ? new OpenAiCompatibleSubject(o) : provider == "ollama" ? new OllamaSubject(o) : provider == "anthropic" ? new AnthropicSubject(o) : new GeminiSubject(o))
                     {
                         foreach (RequestContext? c in new RequestContext?[] { null, Marked() })
                             await s.SendAsync(new SubjectRequest { Messages = new List<ChatMessage> { new ChatMessage { Role = MessageRoleEnum.User, Content = "hi" } }, Context = c }, token).ConfigureAwait(false);

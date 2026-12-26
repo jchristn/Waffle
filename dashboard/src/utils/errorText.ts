@@ -44,6 +44,12 @@ export function errorText(error: ApiError): string {
     const remedy = typeof error.parameters.remedy === 'string' ? ` ${i18next.t('newRun.runnerRemedy')} \u2066${error.parameters.remedy}\u2069` : '';
     return `${i18next.t('error.noExecutor')} ${reasonText(error.parameters.reason)}${remedy}`;
   }
+  if (error.code === 'endpointFailed' && typeof error.parameters.reason === 'string' && i18next.exists(`modelListProblem.${error.parameters.reason}`)) {
+    const text = i18next.t(`modelListProblem.${error.parameters.reason}`);
+    // Only these leave open what is wrong, and the endpoint or the runner said it.
+    return ['refused', 'runnerFailed'].includes(error.parameters.reason) && error.message ? `${text} ${isolated(error.message)}` : text;
+  }
+  if (error.code === 'subjectInvalid' && error.parameters.reason === 'runnerRequired') return i18next.t('models.needRunner');
   const head = errorHead(error);
   if (!VAGUE.has(error.code)) return head;
   const { reason } = error.parameters;

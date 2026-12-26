@@ -7,6 +7,7 @@ namespace Waffle.Server.Mcp.Tools
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
+    using Waffle.Subjects.Api;
 
     /// <summary>
     /// Tools about what can be evaluated, by whom it is judged and where it runs.
@@ -28,7 +29,7 @@ namespace Waffle.Server.Mcp.Tools
                 new List<McpParameter>
                 {
                     McpParameter.Choice("access", "Only subjects reached this way.", new string[] { "api", "harness", "command" }),
-                    McpParameter.Choice("provider", "Only this provider.", new string[] { "openai", "anthropic", "gemini" }),
+                    McpParameter.Choice("provider", "Only this provider.", ApiProviderNames.All.ToArray()),
                     McpParameter.Text("model", "Only this model name.", 256),
                     McpParameter.Flag("active", "Only subjects that new runs can use, or only ones they cannot.")
                 }.Concat(McpLists.Common(_Named, "the name, description, model or endpoint")).ToList(), _None,

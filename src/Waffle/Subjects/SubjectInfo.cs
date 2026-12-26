@@ -21,7 +21,7 @@ namespace Waffle.Subjects
         }
 
         /// <summary>
-        /// API provider (openai, anthropic, gemini) or null.
+        /// API provider (openai, ollama, anthropic, gemini) or null.
         /// </summary>
         public string? Provider { get; set; }
 

@@ -118,7 +118,7 @@ counted over 25% more or fewer tokens than intended.
 
 ## Context window
 
-For OpenAI-compatible endpoints Waffle reads the size from the places where servers publish it:
+For Ollama and OpenAI-compatible endpoints Waffle reads the size from the places where servers publish it:
 
 | Server | Source |
 |---|---|

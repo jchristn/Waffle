@@ -420,6 +420,17 @@
     "databaseUnavailable",
     "shuttingDown"
    ]
+  },
+  "modelListProblem": {
+   "open": false,
+   "values": [
+    "unreachable",
+    "timedOut",
+    "unauthorized",
+    "notOffered",
+    "refused",
+    "runnerFailed"
+   ]
   }
  },
  "records": {
@@ -827,7 +838,7 @@
      "name": "provider",
      "type": "string",
      "nullable": true,
-     "text": "`openai`, `anthropic` or `gemini`. For `api` access."
+     "text": "`openai`, `ollama`, `anthropic` or `gemini`. For `api` access."
     },
     {
      "name": "endpoint",
@@ -5897,7 +5908,7 @@
      "name": "provider",
      "type": "string",
      "nullable": true,
-     "text": "`openai`, `anthropic` or `gemini`. Default `openai`. At most 32 characters."
+     "text": "`openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters."
     },
     {
      "name": "endpoint",
@@ -6000,6 +6011,71 @@
      "type": "boolean",
      "nullable": true,
      "text": "Whether it can be used in new runs."
+    }
+   ]
+  },
+  "SubjectModelsRequest": {
+   "about": "Endpoint to list the models of, before a subject is saved for it. Nothing of it is stored.",
+   "fields": [
+    {
+     "name": "provider",
+     "type": "string",
+     "nullable": true,
+     "text": "`openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters."
+    },
+    {
+     "name": "endpoint",
+     "type": "string",
+     "nullable": true,
+     "text": "Base URL, http or https. Required. Link-local and metadata addresses are refused. At most 2048 characters."
+    },
+    {
+     "name": "auth",
+     "type": "string",
+     "nullable": true,
+     "text": "`default`, `bearer`, `header`, `query` or `none`. At most 16 characters."
+    },
+    {
+     "name": "authHeader",
+     "type": "string",
+     "nullable": true,
+     "text": "Header name when `auth` is `header`. At most 128 characters."
+    },
+    {
+     "name": "secretId",
+     "type": "string",
+     "nullable": true,
+     "text": "Stored secret of the same tenant that holds the key. At most 64 characters."
+    },
+    {
+     "name": "apiKey",
+     "type": "string",
+     "nullable": true,
+     "text": "Key that is not stored yet, instead of `secretId`. It is used once and never stored, logged or returned. At most 65536 characters."
+    },
+    {
+     "name": "keyReference",
+     "type": "string",
+     "nullable": true,
+     "text": "Key held by the runner, such as `env:NAME`. Needs `runnerOnly`. At most 256 characters."
+    },
+    {
+     "name": "headers",
+     "type": "map of string",
+     "nullable": true,
+     "text": "Extra headers, as in `SubjectRequest`."
+    },
+    {
+     "name": "headerSecrets",
+     "type": "map of string",
+     "nullable": true,
+     "text": "Extra headers from stored secrets, as in `SubjectRequest`."
+    },
+    {
+     "name": "runnerOnly",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Whether only a runner can reach the endpoint. A connected runner is asked then."
     }
    ]
   },
@@ -8344,6 +8420,12 @@
      "text": "Whether the built-in development keys are in use."
     },
     {
+     "name": "inContainer",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the server runs in a container. There, `127.0.0.1` is the container and not the computer it runs on."
+    },
+    {
      "name": "serverExecutorAvailable",
      "type": "boolean",
      "nullable": false,
@@ -9641,6 +9723,21 @@
     "validationFailed",
     "conflict",
     "endpointBlocked"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/subjects/models",
+   "role": "tenantAdministrator",
+   "request": "SubjectModelsRequest",
+   "query": null,
+   "status": 200,
+   "response": "EnumerationResult<ModelInfo>",
+   "errors": [
+    "validationFailed",
+    "subjectInvalid",
+    "endpointBlocked",
+    "endpointFailed"
    ]
   },
   {

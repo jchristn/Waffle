@@ -14,12 +14,15 @@ namespace Test.Shared.Server
     using Test.Shared.Server.Support;
     using Test.Shared.Stub;
     using Touchstone.Core;
+    using Waffle.Exceptions;
     using Waffle.Server;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Runners;
+    using Waffle.Server.Core.Services;
+    using Waffle.Subjects;
 
     /// <summary>
     /// Secrets, subjects, judges, catalog, suites, packs, profiles and runner records over HTTP.
@@ -44,6 +47,8 @@ namespace Test.Shared.Server
             suite.Add("HeaderKeys", "Readable headers that look like keys give a warning and are hidden from viewers", HeaderKeysAsync);
             suite.Add("SubjectTest", "A subject test sends one request with the stored key and reports each kind of failure", SubjectTestAsync);
             suite.Add("Models", "Models of an endpoint are listed, searched and paged", ModelsAsync);
+            suite.Add("UnsavedModels", "Models of an endpoint are listed before a subject is saved, for every style, and nothing of it is stored", UnsavedModelsAsync);
+            suite.Add("UnsavedModelRules", "A list for an unsaved endpoint follows the rules of a subject, and says why there is none", UnsavedModelRulesAsync);
             suite.Add("Endpoints", "Metadata and link-local addresses are refused, also behind names and redirects", EndpointsAsync);
             suite.Add("Judges", "Judges are created, changed and deleted with every rule checked", JudgesAsync);
             suite.Add("Suites", "Suites are uploaded, validated, changed and deleted", SuitesAsync);
@@ -273,6 +278,113 @@ namespace Test.Shared.Server
             (await host.Admin.GetAsync("/api/v1/subjects/" + id + "/models", ct).ConfigureAwait(false)).Fails(502, "endpointFailed");
             await host.Admin.PutAsync("/api/v1/subjects/" + id, new { runnerOnly = true }, ct).ConfigureAwait(false);
             CoreAssert.Equal("runnerRequired", (await host.Admin.GetAsync("/api/v1/subjects/" + id + "/models", ct).ConfigureAwait(false)).Fails(400, "subjectInvalid").Parameters["reason"], "runner only");
+        }
+
+        private static async Task<string> ListAsync(ServerHost host, object body, CancellationToken ct)
+        {
+            return String.Join(",", (await host.Admin.PostAsync("/api/v1/subjects/models", body, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<ModelInfo>>().Objects.Select(m => m.Id));
+        }
+
+        private static async Task UnsavedModelsAsync(ServerHost host, CancellationToken ct)
+        {
+            using StubModelServer stub = new StubModelServer(null) { Models = new List<string> { "zeta", "alpha" } };
+            string root = stub.OpenAiEndpoint.GetLeftPart(UriPartial.Authority);
+            string secret = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "list key", value = _Key }, ct).ConfigureAwait(false);
+            string team = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "list team", value = "team-0123456789" }, ct).ConfigureAwait(false);
+            long before = (await host.Admin.GetAsync("/api/v1/subjects", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Subject>>().TotalRecords;
+            Dictionary<string, string[]> styles = new Dictionary<string, string[]>
+            {
+                { "openai", new string[] { stub.OpenAiEndpoint.ToString(), "authorization", "Bearer " + _Key } },
+                { "ollama", new string[] { root, "authorization", "Bearer " + _Key } },
+                { "anthropic", new string[] { stub.AnthropicEndpoint.ToString(), "x-api-key", _Key } },
+                { "gemini", new string[] { stub.GeminiEndpoint.ToString(), "x-goog-api-key", _Key } }
+            };
+            foreach (KeyValuePair<string, string[]> style in styles)
+            {
+                CoreAssert.Equal("alpha,zeta", await ListAsync(host, new { provider = style.Key, endpoint = style.Value[0] }, ct).ConfigureAwait(false), style.Key + " without a key");
+                CoreAssert.True(!stub.Requests.Last().Headers.ContainsKey(style.Value[1]), style.Key + " sends no key");
+                foreach (object body in new object[] { new { provider = style.Key, endpoint = style.Value[0], secretId = secret }, new { provider = style.Key, endpoint = style.Value[0], apiKey = "  " + _Key + " \r\n" } })
+                {
+                    CoreAssert.Equal("alpha,zeta", await ListAsync(host, body, ct).ConfigureAwait(false), style.Key + " with a key");
+                    CoreAssert.Equal(style.Value[2], stub.Requests.Last().Headers[style.Value[1]], style.Key + " key");
+                }
+            }
+            CoreAssert.Equal("alpha,zeta", await ListAsync(host, new { endpoint = stub.OpenAiEndpoint.ToString(), auth = "header", authHeader = "X-Key", apiKey = _Key, headers = new Dictionary<string, string> { { "X-Org", "y" } }, headerSecrets = new Dictionary<string, string> { { "X-Team", team } } }, ct).ConfigureAwait(false), "own headers");
+            StubRequest sent = stub.Requests.Last();
+            CoreAssert.True(sent.Headers["X-Key"] == _Key && sent.Headers["X-Org"] == "y" && sent.Headers["X-Team"] == "team-0123456789" && !sent.Headers.ContainsKey("authorization"), "own headers are sent");
+            stub.Models = new List<string>();
+            CoreAssert.Equal("", await ListAsync(host, new { endpoint = stub.OpenAiEndpoint.ToString() }, ct).ConfigureAwait(false), "an empty list");
+            CoreAssert.Equal(before, (await host.Admin.GetAsync("/api/v1/subjects", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Subject>>().TotalRecords, "nothing is stored");
+
+            // A saved subject keeps the name of its style.
+            Dictionary<string, object> ollama = SubjectBody("ollama subject", root);
+            ollama["provider"] = "ollama";
+            stub.Models = new List<string> { "one" };
+            Subject saved = (await host.Admin.PostAsync("/api/v1/subjects", ollama, ct).ConfigureAwait(false)).Expect(201).As<Subject>();
+            CoreAssert.True(saved.Provider == "ollama" && saved.Endpoint == root, "stored as it was given: " + saved.Provider + " " + saved.Endpoint);
+            CoreAssert.Equal(saved.Id, (await host.Viewer.GetAsync("/api/v1/subjects?provider=ollama", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Subject>>().Objects.Single().Id, "found by its style");
+            CoreAssert.Equal("one", (await host.Admin.GetAsync("/api/v1/subjects/" + saved.Id + "/models", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<ModelInfo>>().Objects.Single().Id, "its models");
+            CoreAssert.True((await host.Admin.PostAsync("/api/v1/subjects/" + saved.Id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>().Succeeded, "its test");
+            CoreAssert.Equal("/v1/chat/completions", stub.Requests.Last().Path, "path of the test");
+        }
+
+        private static async Task UnsavedModelRulesAsync(ServerHost host, CancellationToken ct)
+        {
+            using StubModelServer stub = new StubModelServer(null);
+            string endpoint = stub.OpenAiEndpoint.ToString();
+            string own = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "rules key", value = _Key }, ct).ConfigureAwait(false);
+            string foreign = await SampleWorld.IdAsync(host.OtherAdmin, "secrets", new { name = "foreign key", value = "sk-foreign-0123456789" }, ct).ConfigureAwait(false);
+            const string path = "/api/v1/subjects/models";
+            (await host.Anonymous.PostAsync(path, new { endpoint }, ct).ConfigureAwait(false)).Fails(401, "notAuthenticated");
+            (await host.Viewer.PostAsync(path, new { endpoint }, ct).ConfigureAwait(false)).Fails(403, "accessDenied");
+            (await host.Admin.PostAsync(path, new { endpoint, secretId = foreign }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "secretId");
+            (await host.Admin.PostAsync(path, new { endpoint, headerSecrets = new Dictionary<string, string> { { "X-Team", foreign } } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "headerSecrets");
+            (await host.Admin.PostAsync(path, new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "endpoint");
+            (await host.Admin.PostAsync(path, new { endpoint = "ftp://example.com" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "endpoint");
+            (await host.Admin.PostAsync(path, new { endpoint = "http://user:word@example.com/v1" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "endpoint");
+            (await host.Admin.PostAsync(path, new { endpoint, provider = "acme" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "provider");
+            (await host.Admin.PostAsync(path, new { endpoint, auth = "magic" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "auth");
+            (await host.Admin.PostAsync(path, new { endpoint, auth = "header" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "authHeader");
+            (await host.Admin.PostAsync(path, new { endpoint, apiKey = "a\nb" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "apiKey");
+            (await host.Admin.PostAsync(path, new { endpoint, apiKey = new string('x', 70000) }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "apiKey");
+            (await host.Admin.PostAsync(path, new { endpoint, apiKey = _Key, secretId = own }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "apiKey");
+            (await host.Admin.PostAsync(path, new { endpoint, apiKey = _Key, headerSecrets = new Dictionary<string, string> { { "Authorization", own } } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "apiKey");
+            (await host.Admin.PostAsync(path, new { endpoint, keyReference = "env:KEY" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "keyReference");
+            CoreAssert.Equal(0, stub.Requests.Count, "a refused request reaches no endpoint");
+            foreach (string bad in new string[] { "http://169.254.169.254/latest", "http://[fe80::1]/v1", "http://metadata.test/v1", "http://0.0.0.0/v1" })
+                (await host.Admin.PostAsync(path, new { endpoint = bad, provider = "ollama" }, ct).ConfigureAwait(false)).Fails(400, "endpointBlocked");
+            using (RedirectServer redirect = new RedirectServer { Target = "http://169.254.169.254/latest/meta-data" })
+                (await host.Admin.PostAsync(path, new { endpoint = redirect.BaseUrl + "/v1", apiKey = _Key }, ct).ConfigureAwait(false)).Fails(400, "endpointBlocked");
+            CoreAssert.Equal("runnerRequired", (await host.Admin.PostAsync(path, new { endpoint, runnerOnly = true }, ct).ConfigureAwait(false)).Fails(400, "subjectInvalid").Parameters["reason"], "no runner");
+
+            Dictionary<string, StubReply> answers = new Dictionary<string, StubReply>
+            {
+                { "unauthorized", new StubReply { StatusCode = 401, RawBody = "{\"error\":{\"message\":\"bad key " + _Key + "\"}}" } },
+                { "notOffered", new StubReply { StatusCode = 404, RawBody = "nothing here" } },
+                { "refused", new StubReply { StatusCode = 400, RawBody = "{\"error\":{\"message\":\"no\"}}" } }
+            };
+            foreach (KeyValuePair<string, StubReply> answer in answers)
+            {
+                stub.ModelsReply = answer.Value;
+                ApiReply reply = await host.Admin.PostAsync(path, new { endpoint, apiKey = _Key }, ct).ConfigureAwait(false);
+                CoreAssert.Equal(answer.Key, reply.Fails(502, "endpointFailed").Parameters["reason"], "reason: " + reply.Text);
+                CoreAssert.True(!reply.Text.Contains(_Key, StringComparison.Ordinal), "the key is not repeated: " + reply.Text);
+            }
+            stub.ModelsReply = new StubReply { RawBody = "<html>not a list</html>" };
+            CoreAssert.Equal("notOffered", (await host.Admin.PostAsync(path, new { endpoint }, ct).ConfigureAwait(false)).Fails(502, "endpointFailed").Parameters["reason"], "no JSON");
+            CoreAssert.Equal("unreachable", (await host.Admin.PostAsync(path, new { endpoint = "http://127.0.0.1:9/v1" }, ct).ConfigureAwait(false)).Fails(502, "endpointFailed").Parameters["reason"], "nobody listens");
+            CoreAssert.Equal(ModelListProblems.TimedOut, ModelListProblems.Of(new SubjectException("late", null, true) { Failure = SubjectFailureEnum.Timeout }), "a slow endpoint");
+
+            await host.Server.Services.History.FlushAsync(ct).ConfigureAwait(false);
+            string history = (await host.Admin.GetAsync("/api/v1/request-history?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).Text;
+            int listings = 0;
+            foreach (JsonElement item in JsonDocument.Parse(history).RootElement.GetProperty("objects").EnumerateArray())
+            {
+                string entry = (await host.Admin.GetAsync("/api/v1/request-history/" + item.GetProperty("id").GetString(), ct).ConfigureAwait(false)).Text;
+                if (entry.Contains(path, StringComparison.Ordinal)) listings++;
+                CoreAssert.True(!entry.Contains(_Key, StringComparison.Ordinal), "the request history holds a key: " + entry);
+            }
+            CoreAssert.True(listings > 0, "the listings are in the request history");
         }
 
         private static async Task EndpointsAsync(ServerHost host, CancellationToken ct)

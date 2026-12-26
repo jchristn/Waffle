@@ -34,14 +34,18 @@ waffle run --access api --provider openai --model qwen3:8b --endpoint http://127
 | `--provider` | Wire format | Default endpoint | Default authentication |
 |---|---|---|---|
 | `openai` (default) | Chat Completions (`POST <endpoint>/chat/completions`) | `https://api.openai.com/v1` | `Authorization: Bearer <key>` |
+| `ollama` | Chat Completions, as `openai` | `http://127.0.0.1:11434/v1` | No key. One that is given is sent as `Authorization: Bearer <key>` |
 | `anthropic` | Messages (`POST <endpoint>/messages`, `anthropic-version: 2023-06-01`) | `https://api.anthropic.com/v1` | `x-api-key: <key>` |
 | `gemini` | generateContent (`POST <endpoint>/models/<model>:generateContent`) | `https://generativelanguage.googleapis.com/v1beta` | `x-goog-api-key: <key>` |
 
-The `openai` provider also covers Ollama, vLLM, LM Studio, the llama.cpp server, OpenRouter, Azure and any other server
+With `ollama`, an address without a path gets `/v1`: `http://192.168.1.20:11434` works as well as
+`http://192.168.1.20:11434/v1`. An Ollama server that was set up with `openai` and its full address keeps working.
+
+The `openai` provider also covers vLLM, LM Studio, the llama.cpp server, OpenRouter, Azure and any other server
 that speaks Chat Completions. Point `--endpoint` at the base URL that ends before `/chat/completions`. For a local
 server, use `127.0.0.1` rather than `localhost`.
 
-Behavior common to the three providers:
+Behavior common to the four providers:
 
 - Responses are streamed only when asked for: `--streaming on` requires it, and `--streaming auto` goes on without when the
   endpoint refuses. The default is `off`.
@@ -53,7 +57,7 @@ Behavior common to the three providers:
 - Sampling options (`--temperature`, `--top-p`, `--max-tokens`, `--seed`) are sent only when given and are recorded in
   the report.
 
-Provider differences:
+Provider differences (`ollama` behaves like `openai`):
 
 | Topic | `openai` | `anthropic` | `gemini` |
 |---|---|---|---|
@@ -314,7 +318,7 @@ The reasons a case is not applicable, in the order they are checked:
 | `needs simulated tools with exact tool calls, which only API subjects with tool calling provide` | A case that requires `simulatedTools` on a harness or command subject. |
 | `needs tool calling, which this subject does not support` | A tool case on a command subject. |
 | `needs a judge (rubric checks are not graded without --judge-model)` | A case graded only by rubric checks, with no judge configured. |
-| `needs about N tokens of context, above the limit of M` | A long-context case larger than `--max-context` (default 32768, estimated at four characters per token; for an OpenAI-compatible endpoint on this machine such as Ollama, a real run without `--max-context` uses the model's context window reported by the server, see [CLI.md](CLI.md#run)). |
+| `needs about N tokens of context, above the limit of M` | A long-context case larger than `--max-context` (default 32768, estimated at four characters per token; for an Ollama or OpenAI-compatible endpoint on this machine, a real run without `--max-context` uses the model's context window reported by the server, see [CLI.md](CLI.md#run)). |
 
 When a case has both mechanical checks and rubric checks and no judge is configured, the case runs and the rubric
 checks are reported as not graded. See [JUDGING.md](JUDGING.md).

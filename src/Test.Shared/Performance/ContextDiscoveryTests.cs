@@ -46,10 +46,10 @@ namespace Test.Shared.Performance
             return new OpenAiCompatibleSubject(new ApiSubjectOptions { Endpoint = new Uri(server.BaseUrl + "/v1"), Model = _Model, ApiKey = "canary-key-123456" });
         }
 
-        private static async Task<string> DiscoverAsync(Dictionary<string, string> routes, string requests, CancellationToken token)
+        private static async Task<string> DiscoverAsync(Dictionary<string, string> routes, string requests, CancellationToken token, bool ollama = false)
         {
             using (PacedModelServer server = new PacedModelServer(r => routes.ContainsKey(r.Path) ? PacedReply.Json(200, routes[r.Path]) : PacedReply.Json(404, "{\"error\":\"not found\"}")))
-            using (OpenAiCompatibleSubject subject = Subject(server))
+            using (OpenAiCompatibleSubject subject = ollama ? new OllamaSubject(new ApiSubjectOptions { Endpoint = new Uri(server.BaseUrl), Model = _Model }) : Subject(server))
             {
                 ContextWindowReport report = await subject.DiscoverContextWindowAsync(token).ConfigureAwait(false);
                 CoreAssert.Equal(requests, String.Join(" ", server.Requests.Select(q => q.Method + q.Path)), "requests");
@@ -89,6 +89,7 @@ namespace Test.Shared.Performance
             CoreAssert.Equal("Setting 16384 /api/show num_ctx", await DiscoverAsync(routes, requests, token).ConfigureAwait(false), "setting");
             routes["/api/ps"] = "{\"models\":[{\"name\":\"other:latest\",\"context_length\":1},{\"name\":\"" + _Model + ":latest\",\"context_length\":32768}]}";
             CoreAssert.Equal("Served 32768 /api/ps context_length", await DiscoverAsync(routes, requests, token).ConfigureAwait(false), "loaded");
+            CoreAssert.Equal("Served 32768 /api/ps context_length", await DiscoverAsync(routes, requests, token, true).ConfigureAwait(false), "the Ollama style with an address without a path");
             routes["/api/ps"] = "{\"models\":[{\"name\":\"" + _Model + ":8b\",\"context_length\":32768}]}";
             CoreAssert.Equal("Setting 16384 /api/show num_ctx", await DiscoverAsync(routes, requests, token).ConfigureAwait(false), "another tag is another model");
         }

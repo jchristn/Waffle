@@ -123,6 +123,16 @@ Things that hold on every page:
 monitoring. Only `http` and `https` addresses are used. Replace the file
 in a deployment, no build is needed.
 
+### Choose a model from a list
+
+The setup wizard and the form of a model have a **List models** button beside the name of the model. It works for OpenAI,
+Ollama, Anthropic and Gemini style endpoints, before anything is saved: the server asks the address in the form, with the key in
+the form, and stores nothing. Search the list, and choose with the mouse or with the arrow keys and Enter. A name can always be
+typed instead, because some endpoints have no list. When only a runner can reach the address, a connected runner is asked.
+
+If nothing answers at `127.0.0.1` and the server runs in Docker, the address means the container. Use
+`http://host.docker.internal:11434` for Ollama on the same computer. Choosing **Ollama** fills in an empty address by itself.
+
 ## Structure
 
 | Folder | Content |

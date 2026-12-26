@@ -20,6 +20,7 @@ namespace Waffle.Cli.Tui.Screens
     using Waffle.Configuration;
     using Waffle.Exceptions;
     using Waffle.Subjects;
+    using Waffle.Subjects.Api;
 
     /// <summary>
     /// New evaluation: a Wizard with the steps Subject (access, provider, endpoint, model, key variable, plus a list of
@@ -31,7 +32,7 @@ namespace Waffle.Cli.Tui.Screens
     public class NewEvaluationWizardScreen : ITuiScreen
     {
         private static readonly string[] _Access = new[] { "api", "harness", "command" };
-        private static readonly string[] _Providers = new[] { "openai", "anthropic", "gemini" };
+        private static readonly string[] _Providers = ApiProviderNames.All.ToArray();
         private static readonly string[] _Presets = new[] { "quick", "full", "agent", "integrity", "custom" };
         private static readonly string[] _Depths = new[] { "quick", "standard", "thorough" };
 
@@ -270,6 +271,11 @@ namespace Waffle.Cli.Tui.Screens
             _JudgeForm.Add("Input price", _JudgePriceInput, () => PriceProblem(_JudgePriceInput));
             _JudgeForm.Add("Output price", _JudgePriceOutput, () => PriceProblem(_JudgePriceOutput));
             _LimitsWithoutJudge = _JudgeForm.AddCheckbox("Leave the judge out of the cost cap and other limits", false);
+            ButtonRow judgeButtons = new ButtonRow();
+            judgeButtons.Add("List models", () => _ = PickJudgeModelAsync(CancellationToken.None));
+            FramedStack judgeStep = new FramedStack(SplitOrientation.Vertical) { ShowFrames = false }
+                .Add(Pad.Of(_JudgeForm), StackSize.Weighted(1, 6), null)
+                .Add(Pad.Of(judgeButtons), StackSize.Fixed(1), null);
 
             _SandboxText = new LinesView();
             _SandboxConfirm = new Checkbox("I understand: the harness runs a real agent with real tools in these sandboxes", false);
@@ -290,7 +296,7 @@ namespace Waffle.Cli.Tui.Screens
                 new WizardStep("Connection", connection) { Optional = true },
                 new WizardStep("Dimensions", dimensions) { Validate = () => Collect().Selection.Count > 0 ? null : "Select at least one dimension" },
                 new WizardStep("Depth and limits", limits) { Validate = () => limits.Validate() },
-                new WizardStep("Judge", _JudgeForm) { Optional = true, Validate = () => _JudgeForm.Validate() },
+                new WizardStep("Judge", judgeStep) { Optional = true, Validate = () => _JudgeForm.Validate() },
                 new WizardStep("Sandbox", sandbox) { IsApplicable = () => CollectAll().Any(d => d.Access == "harness"), Validate = () => _SandboxConfirm.Checked ? null : "Confirm to run a harness" },
                 new WizardStep("Review", review) { Validate = () => { List<string> errors = CollectAll().SelectMany(d => d.Validate()).ToList(); return errors.Count > 0 ? errors[0] : null; } }
             };
@@ -435,6 +441,38 @@ namespace Waffle.Cli.Tui.Screens
                     if (AddChoice(new ModelChoice { Spec = found, Source = "discovered" }, false)) added++;
                 }
                 UpdateModelStatus("Found " + ids.Count.ToString(CultureInfo.InvariantCulture) + " models (" + added.ToString(CultureInfo.InvariantCulture) + " new). Space marks a model.");
+            });
+        }
+
+        /// <summary>
+        /// Fill in where the judge is reached.
+        /// </summary>
+        /// <param name="provider">Name of the API style. One of ApiProviderNames.All.</param>
+        /// <param name="endpoint">Base URL, or empty for the default.</param>
+        /// <exception cref="ArgumentException">There is no such API style.</exception>
+        public void SetJudgeEndpoint(string provider, string? endpoint)
+        {
+            int index = Array.IndexOf(_Providers, provider);
+            if (index < 0) throw new ArgumentException("Unknown provider.", nameof(provider));
+            _JudgeProvider.SelectedIndex = index;
+            _JudgeEndpoint.Value = endpoint ?? "";
+        }
+
+        /// <summary>
+        /// List the models at the judge's endpoint and put the chosen one into the form, which turns the judge on.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task PickJudgeModelAsync(CancellationToken token)
+        {
+            EvaluationDraft draft = Collect();
+            draft.JudgeEnabled = true;
+            string? model = await ModelNamePicker.PickAsync(_Shell, draft.ToJudgeSpec()!, token).ConfigureAwait(false);
+            if (model == null) return;
+            _Shell.Post(() =>
+            {
+                _JudgeModel.Value = model;
+                _JudgeEnabled.Checked = true;
             });
         }
 

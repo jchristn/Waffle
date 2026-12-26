@@ -55,7 +55,7 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// <c>openai</c>, <c>anthropic</c> or <c>gemini</c>. Default <c>openai</c>.
+        /// <c>openai</c>, <c>ollama</c>, <c>anthropic</c> or <c>gemini</c>. Default <c>openai</c>.
         /// </summary>
         public string? Provider
         {

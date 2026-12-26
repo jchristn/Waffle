@@ -22,7 +22,7 @@ namespace Waffle.Telemetry
         public const string None = "none";
 
         private static readonly HashSet<string> _Dimensions = new HashSet<string>(DimensionCatalog.Dimensions.Select(d => d.Id), StringComparer.Ordinal);
-        private static readonly HashSet<string> _Providers = new HashSet<string>(StringComparer.Ordinal) { "openai", "anthropic", "gemini", "command", "harness", "claude-code", "codex", "cursor", "opencode", "pi", "mux" };
+        private static readonly HashSet<string> _Providers = new HashSet<string>(StringComparer.Ordinal) { "openai", "ollama", "anthropic", "gemini", "command", "harness", "claude-code", "codex", "cursor", "opencode", "pi", "mux" };
         private static readonly HashSet<string> _Graders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "calibration", "checker", "consistency", "constraints", "diff", "exactAnswer", "jsonSchema", "numeric", "rubric", "seededSet", "transcript", "command", "mutation", "byteComparison"

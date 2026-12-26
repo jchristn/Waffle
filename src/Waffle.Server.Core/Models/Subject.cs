@@ -67,7 +67,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// <c>openai</c>, <c>anthropic</c> or <c>gemini</c>. For <c>api</c> access.
+        /// <c>openai</c>, <c>ollama</c>, <c>anthropic</c> or <c>gemini</c>. For <c>api</c> access.
         /// </summary>
         public string? Provider { get; set; }
 

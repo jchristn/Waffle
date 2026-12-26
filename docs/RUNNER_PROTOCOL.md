@@ -1148,7 +1148,7 @@ A model and how to reach it. Harnesses and commands are named, never described: 
 | Field | Type | Required | Limits | Meaning |
 |---|---|---|---|---|
 | `access` | string | no | `api`, `harness`, `command`; default `api` | How the model is reached. |
-| `provider` | string | no | `openai`, `anthropic`, `gemini`; default `openai` | Wire format of an API endpoint. |
+| `provider` | string | no | `openai`, `ollama`, `anthropic`, `gemini`; default `openai` | Wire format of an API endpoint. |
 | `endpoint` | string | no | at most 2048 characters | Base URL of an API endpoint, or null for the default of the provider. |
 | `model` | string | no | at most 256 characters | Model name. Required for `api`. |
 | `auth` | string | no | `default`, `bearer`, `header`, `query`, `none`; default `default` | How the key is sent. |

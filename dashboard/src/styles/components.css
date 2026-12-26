@@ -80,6 +80,14 @@
 .check { display: inline-flex; align-items: flex-start; gap: 8px; font-size: var(--fs-sm); }
 .check input { margin-top: 2px; }
 .with-button { display: flex; gap: 4px; }
+.with-button > input { min-width: 0; }
+.with-button > .btn { flex: none; }
+.model-picker { display: grid; gap: 4px; min-width: 0; }
+.model-list { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
+.model-list ul { margin: 0; padding: 0; list-style: none; max-height: 210px; overflow-y: auto; }
+.model-list li { padding: 5px 8px; border-radius: 4px; font-size: var(--fs-sm); cursor: pointer; overflow-wrap: anywhere; }
+.model-list li:hover, .model-list li[aria-selected="true"] { background: var(--surface-alt); }
+.model-list li[aria-selected="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .header-secrets { display: grid; gap: 8px; justify-items: start; }
 .header-secret { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; width: 100%; }
 fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px 14px; min-width: 0; }

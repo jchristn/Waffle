@@ -169,7 +169,7 @@ export interface Subject {
   description: string | null;
   /** How it is reached. */
   access: SubjectAccess;
-  /** `openai`, `anthropic` or `gemini`. For `api` access. */
+  /** `openai`, `ollama`, `anthropic` or `gemini`. For `api` access. */
   provider: string | null;
   /** Base URL. Null uses the provider's public endpoint. */
   endpoint: string | null;
@@ -1971,7 +1971,7 @@ export interface SubjectRequest {
   description?: string | null;
   /** How it is reached. Default `api`. */
   access?: SubjectAccess | null;
-  /** `openai`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. */
+  /** `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. */
   provider?: string | null;
   /** Base URL, http or https. Link-local and metadata addresses are refused. At most 2048 characters. */
   endpoint?: string | null;
@@ -2007,6 +2007,30 @@ export interface SubjectRequest {
   labels?: Record<string, string> | null;
   /** Whether it can be used in new runs. */
   active?: boolean | null;
+}
+
+/** Endpoint to list the models of, before a subject is saved for it. Nothing of it is stored. */
+export interface SubjectModelsRequest {
+  /** `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. */
+  provider?: string | null;
+  /** Base URL, http or https. Required. Link-local and metadata addresses are refused. At most 2048 characters. */
+  endpoint?: string | null;
+  /** `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. */
+  auth?: string | null;
+  /** Header name when `auth` is `header`. At most 128 characters. */
+  authHeader?: string | null;
+  /** Stored secret of the same tenant that holds the key. At most 64 characters. */
+  secretId?: string | null;
+  /** Key that is not stored yet, instead of `secretId`. It is used once and never stored, logged or returned. At most 65536 characters. */
+  apiKey?: string | null;
+  /** Key held by the runner, such as `env:NAME`. Needs `runnerOnly`. At most 256 characters. */
+  keyReference?: string | null;
+  /** Extra headers, as in `SubjectRequest`. */
+  headers?: Record<string, string> | null;
+  /** Extra headers from stored secrets, as in `SubjectRequest`. */
+  headerSecrets?: Record<string, string> | null;
+  /** Whether only a runner can reach the endpoint. A connected runner is asked then. */
+  runnerOnly?: boolean | null;
 }
 
 /** Result of a connection test. */
@@ -2909,6 +2933,8 @@ export interface ServerInfo {
   schemaVersion: number;
   /** Whether the built-in development keys are in use. */
   developmentKeys: boolean;
+  /** Whether the server runs in a container. There, `127.0.0.1` is the container and not the computer it runs on. */
+  inContainer: boolean;
   /** Whether the server itself can run evaluations. */
   serverExecutorAvailable: boolean;
   /** Runs in progress that the caller may see. */

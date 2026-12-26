@@ -516,7 +516,8 @@ namespace Example
 
 | Class | Options | Notes |
 |---|---|---|
-| `OpenAiCompatibleSubject` | `ApiSubjectOptions` | Chat Completions: OpenAI, Ollama, vLLM, LM Studio, llama.cpp server, OpenRouter, Azure. |
+| `OpenAiCompatibleSubject` | `ApiSubjectOptions` | Chat Completions: OpenAI, vLLM, LM Studio, llama.cpp server, OpenRouter, Azure. |
+| `OllamaSubject` | `ApiSubjectOptions` | Ollama through its Chat Completions API. The default endpoint is `http://127.0.0.1:11434/v1`, and an address without a path gets `/v1`. |
 | `AnthropicSubject` | `ApiSubjectOptions` | Messages API. |
 | `GeminiSubject` | `ApiSubjectOptions` | generateContent. |
 | `HarnessSubject` | `HarnessSubjectOptions` | An agent CLI in a sandbox: `Harness` (`claude-code`, `codex`, `gemini`, `cursor`, `opencode`, `pi`, `mux`), `ExecutablePath`, `Model`, `ExtraArguments`, `ConfigDirectory`, `Environment`, `EpisodeTimeoutSeconds`. Throws `WaffleConfigurationException` when the executable is not found. |

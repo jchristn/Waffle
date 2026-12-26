@@ -78,13 +78,21 @@ namespace Waffle.Subjects.Api
         /// Instantiate the subject.
         /// </summary>
         /// <param name="options">Options. Not null.</param>
-        /// <param name="provider">Provider id for the report (openai, anthropic, gemini).</param>
+        /// <param name="provider">Provider id for the report (openai, ollama, anthropic, gemini).</param>
         /// <param name="defaultEndpoint">Endpoint used when the options leave it null.</param>
         /// <param name="defaultAuth">Authentication used for AuthModeEnum.Default.</param>
         /// <param name="defaultAuthHeader">Header name used for header authentication when the options leave AuthHeader null, or null.</param>
         /// <exception cref="ArgumentNullException">Options is null.</exception>
         /// <exception cref="WaffleConfigurationException">Options are invalid.</exception>
         protected ApiSubjectBase(ApiSubjectOptions options, string provider, Uri defaultEndpoint, AuthModeEnum defaultAuth, string? defaultAuthHeader)
+            : this(options, provider, defaultEndpoint, defaultAuth, defaultAuthHeader, null)
+        {
+        }
+
+        /// <summary>
+        /// Instantiate the subject, with a function that completes the endpoint of the options.
+        /// </summary>
+        private protected ApiSubjectBase(ApiSubjectOptions options, string provider, Uri defaultEndpoint, AuthModeEnum defaultAuth, string? defaultAuthHeader, Func<Uri, Uri>? complete)
         {
             ArgumentNullException.ThrowIfNull(options);
             ArgumentNullException.ThrowIfNull(defaultEndpoint);
@@ -93,7 +101,7 @@ namespace Waffle.Subjects.Api
             if (options.Endpoint != null && !options.Endpoint.IsAbsoluteUri) throw new WaffleConfigurationException("The endpoint must be an absolute URL.");
 
             _Options = options;
-            _Endpoint = options.Endpoint ?? defaultEndpoint;
+            _Endpoint = options.Endpoint == null ? defaultEndpoint : complete == null ? options.Endpoint : complete(options.Endpoint);
             _AuthMode = options.AuthMode == AuthModeEnum.Default ? defaultAuth : options.AuthMode;
             _AuthHeader = !String.IsNullOrWhiteSpace(options.AuthHeader) ? options.AuthHeader : (defaultAuthHeader ?? "");
             if (_AuthMode == AuthModeEnum.Header && String.IsNullOrWhiteSpace(_AuthHeader))

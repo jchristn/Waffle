@@ -6,6 +6,7 @@ namespace Waffle.Server.Core
     using Waffle.Reporting;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Runs;
+    using Waffle.Server.Core.Services;
     using Waffle.Server.Core.Settings;
     using Waffle.Subjects;
     using Waffle.Telemetry;
@@ -108,7 +109,8 @@ namespace Waffle.Server.Core
             { "serverSettingUnit", SettingUnits.All },
             { "healthStatus", HealthStatuses },
             { "healthCheck", HealthChecks },
-            { "healthResult", HealthResults }
+            { "healthResult", HealthResults },
+            { "modelListProblem", ModelListProblems.All }
         };
 
         private static List<string> Names<T>() where T : struct, Enum

@@ -113,7 +113,7 @@ namespace Test.Shared.Server.Support
         private ModelHost(BehaviorSubject oracle)
         {
             _Oracle = oracle;
-            _Server = new StubModelServer(Answer);
+            _Server = new StubModelServer(Answer) { Models = new System.Collections.Generic.List<string> { "example-model", "judge" } };
         }
 
         /// <summary>

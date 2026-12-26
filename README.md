@@ -17,7 +17,7 @@ contain.
   cannot, and only when you configure one.
 - Every score has its number of cases, a 95% interval and a confidence label. `waffle compare` tests whether a
   difference between two models is significant.
-- Waffle reaches a model through an API (OpenAI-compatible, Anthropic, Gemini), through an agent program (Claude Code,
+- Waffle reaches a model through an API (OpenAI-compatible, Ollama, Anthropic, Gemini), through an agent program (Claude Code,
   Codex, Gemini CLI, Cursor, OpenCode, Pi, Mux) or through any command that reads a prompt and prints a response.
 
 **Waffle 0.2.0 is alpha software.** Options, report fields and scores can change before 1.0.
@@ -51,8 +51,8 @@ waffle --version                 # in a new terminal
 Then evaluate a model. This example uses [Ollama](https://ollama.com) with a model you have pulled:
 
 ```bash
-waffle check --model qwen3:8b --endpoint http://127.0.0.1:11434/v1
-waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 \
+waffle check --provider ollama --model qwen3:8b
+waffle run --provider ollama --model qwen3:8b \
   --dimensions quick --depth quick --output qwen3.json --markdown qwen3.md
 ```
 

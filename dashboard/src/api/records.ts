@@ -54,7 +54,7 @@ export const RECORDS = {
   TimelineItem: 'id:string parentId?:string kind:string name?:string status?:string startOffsetMs?:number durationMs?:number position:integer',
   LatencyGroup: 'key:string source:string count:integer minimumMs?:number medianMs?:number meanMs?:number p95Ms?:number maximumMs?:number',
   ErrorGroup: 'errorClass:string model?:string count:integer runs:integer lastUtc?:time example?:string',
-  ServerInfo: 'product:string version:string commit?:string runtime:string operatingSystem:string instanceId:string startedUtc:time databaseType:string schemaVersion:integer developmentKeys:boolean serverExecutorAvailable:boolean activeRuns:integer queuedRuns:integer contentBytes:integer contentLimitBytes:integer contentWarning:boolean maxPageSize:integer',
+  ServerInfo: 'product:string version:string commit?:string runtime:string operatingSystem:string instanceId:string startedUtc:time databaseType:string schemaVersion:integer developmentKeys:boolean inContainer:boolean serverExecutorAvailable:boolean activeRuns:integer queuedRuns:integer contentBytes:integer contentLimitBytes:integer contentWarning:boolean maxPageSize:integer',
 } as const;
 
 export type RecordKind = keyof typeof RECORDS;

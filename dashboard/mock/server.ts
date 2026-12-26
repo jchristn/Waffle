@@ -19,6 +19,8 @@ class Failure extends Error {
   readonly code: string;
   readonly fields: { field: string; code: string; message: string; parameters: Record<string, string> }[];
   constructor(status: number, code: string, message = code, fields: string[] = [], fieldCode = 'invalid', parameters: Record<string, string> = {}) { super(message); this.status = status; this.code = code; this.fields = fields.map((field) => ({ field, code: fieldCode, message: `${field} is not valid.`, parameters })); }
+  parameters: Record<string, string> = {};
+  with(parameters: Record<string, string>): this { this.parameters = parameters; return this; }
 }
 interface Raw { type: string; bytes: Buffer }
 interface Call { route: Route; ids: string[]; query: URLSearchParams; body: Record<string, unknown>; user: Row; tenant: string }
@@ -314,7 +316,7 @@ function timeline(c: Call): Record<string, unknown> {
 
 function serverInfo(): Record<string, unknown> {
   const runs = store.all('Run');
-  const { id: _id, ...info } = record('ServerInfo', { product: 'Waffle', version: '0.2.0', commit: 'mock', runtime: '.NET 10.0', operatingSystem: 'Linux 6.8', instanceId, startedUtc: nowIso(), databaseType: 'sqlite', schemaVersion: 2, developmentKeys: true, serverExecutorAvailable: true, activeRuns: runs.filter((r) => r.state === 'running').length, queuedRuns: runs.filter((r) => r.state === 'queued' || r.state === 'waitingForRunner').length, contentBytes: 41200000, contentLimitBytes: 10737418240, maxPageSize: 1000 });
+  const { id: _id, ...info } = record('ServerInfo', { product: 'Waffle', version: '0.2.0', commit: 'mock', runtime: '.NET 10.0', operatingSystem: 'Linux 6.8', instanceId, startedUtc: nowIso(), databaseType: 'sqlite', schemaVersion: 2, developmentKeys: true, inContainer: true, serverExecutorAvailable: true, activeRuns: runs.filter((r) => r.state === 'running').length, queuedRuns: runs.filter((r) => r.state === 'queued' || r.state === 'waitingForRunner').length, contentBytes: 41200000, contentLimitBytes: 10737418240, maxPageSize: 1000 });
   return info;
 }
 const health = () => ({ status: 'ready', checks: { database: 'ok', server: 'ok' } });
@@ -341,6 +343,22 @@ const HANDLERS: Record<string, Handler> = {
   'GET /api/v1/auth/me': (c) => ({ user: shape('User', c.user, false), tenant: shape('Tenant', store.find('Tenant', c.user.tenantId)!, false), role: c.user.role, credentialId: null, sessionId: 'session', expiresUtc: new Date(Date.now() + 8 * 3600000).toISOString(), canReadContent: canReadContent(c.user) }),
   'POST /api/v1/auth/password': (c) => { if (store.passwords.get(c.user.id) !== c.body.currentPassword) throw new Failure(400, 'invalidCredentials', 'The current password is wrong.', ['currentPassword'], 'incorrect'); store.passwords.set(c.user.id, String(c.body.newPassword)); return undefined; },
   'POST /api/v1/subjects/{id}/test': (c) => { const s = own('Subject', c.ids[0], c); const works = !s.runnerOnly && !String(s.endpoint).includes('bad'); Object.assign(s, { lastTestUtc: nowIso(), lastTestSucceeded: works, lastTestMessage: works ? 'Answered in 412 ms' : 'The endpoint did not answer.' }); return record0('SubjectTestResponse', works ? { succeeded: true, message: 'It answered.', servedModel: s.model, reply: 'Hello from the model.', durationMs: 412 } : { succeeded: false, message: 'The endpoint did not answer.', errorCode: s.runnerOnly ? 'runnerRequired' : 'endpointUnreachable', durationMs: 5000 }); },
+  // The address decides the answer, so that a test can have each one.
+  'POST /api/v1/subjects/models': async (c) => {
+    writeTenant(c);
+    const endpoint = String(c.body.endpoint ?? '');
+    const fail = (reason: string, message: string): never => { throw new Failure(502, 'endpointFailed', message).with({ reason }); };
+    if (!/^https?:\/\//.test(endpoint)) throw new Failure(400, 'validationFailed', 'The endpoint is not valid.', ['endpoint']);
+    if (c.body.secretId) own('Secret', String(c.body.secretId), c);
+    if (c.body.runnerOnly) throw new Failure(400, 'subjectInvalid', 'No runner.').with({ reason: 'runnerRequired' });
+    if (endpoint.includes('slow')) await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (endpoint.includes('refused') || endpoint.includes(':9/')) fail('unreachable', 'Connection refused.');
+    if (endpoint.includes('locked') && c.body.apiKey !== 'sk-open') fail('unauthorized', 'HTTP 401');
+    if (endpoint.includes('late')) fail('timedOut', 'No answer.');
+    if (endpoint.includes('nolist')) fail('notOffered', 'HTTP 404');
+    if (endpoint.includes('empty')) return page([], c);
+    return page((endpoint.includes('slow') ? ['slow-model'] : c.body.provider === 'ollama' ? ['gemma3:4b', 'llama3.2:latest', 'nomic-embed-text:latest', 'qwen3:8b'] : ['large-1', 'model-1', 'small-3b-instruct']).map((id) => ({ id })), c);
+  },
   'GET /api/v1/subjects/{id}/models': (c) => { const s = own('Subject', c.ids[0], c); return page([{ id: s.model }, { id: 'small-3b-instruct' }], c); },
   'POST /api/v1/templates/{id}/preview': (c) => ({ templateId: c.ids[0], seed: c.body.seed ?? 42, cases: [1, 2, 3].slice(0, Number(c.body.count ?? c.body.variants ?? 3)).map((variant) => ({ caseId: `${c.ids[0]}#00${variant}`, variant, system: 'You are a careful assistant.', prompts: [`Look up order ${7740 + variant} and tell me when it ships.`], parameters: { order: String(7740 + variant) }, reference: 'It ships on Friday.' })) }),
   'POST /api/v1/suites/upload': (c) => store.add('Suite', { tenantId: writeTenant(c), name: c.query.get('name') || 'Uploaded suite', description: c.query.get('description'), hash: 'sha256:up', fileCount: 1, sizeBytes: 400, suiteCount: 1, templateCount: 2, dimensions: ['grounding'], valid: true, createdUtc: nowIso(), updatedUtc: nowIso() }),
@@ -497,7 +515,7 @@ function send(res: http.ServerResponse, status: number, body: unknown, headers: 
 function fail(res: http.ServerResponse, e: unknown): void {
   const f = e instanceof Failure ? e : new Failure(500, 'internalError', e instanceof Error ? e.message : '');
   if (!(e instanceof Failure)) console.error(e);
-  send(res, f.status, { code: f.code, message: f.message, parameters: {}, fields: f.fields, requestId: randomUUID(), traceId: null });
+  send(res, f.status, { code: f.code, message: f.message, parameters: f.parameters, fields: f.fields, requestId: randomUUID(), traceId: null });
 }
 
 function answer(req: http.IncomingMessage, res: http.ServerResponse, bytes: Buffer): void {
@@ -527,10 +545,13 @@ function answer(req: http.IncomingMessage, res: http.ServerResponse, bytes: Buff
   if (route.path === '/api/v1/auth/logout') { sessions.delete(/^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? ''); send(res, 204, undefined); return; }
   if (route.request && contract.records[route.request]) { const bad = requestProblems(route.request, body); if (bad.length > 0) throw new Failure(400, 'validationFailed', `Unknown field ${bad.join(', ')}.`, bad, 'unknown'); }
   const call: Call = { route, ids, query: url.searchParams, body, user, tenant: url.searchParams.get('tenantId') || String(user.tenantId) };
-  const result = (HANDLERS[`${method} ${route.path}`] ?? general)(call);
-  if (result !== null && typeof result === 'object' && 'bytes' in result && 'type' in result && Buffer.isBuffer((result as unknown as Raw).bytes)) { const raw = result as unknown as Raw; res.writeHead(200, { 'content-type': raw.type }); res.end(raw.bytes); return; }
-  const kind = route.response ?? '';
-  send(res, route.status, route.status === 204 ? undefined : result && contract.records[kind] && 'id' in (result as object) ? shape(kind, result as Row, false) : result);
+  const reply = (result: unknown): void => {
+    if (result !== null && typeof result === 'object' && 'bytes' in result && 'type' in result && Buffer.isBuffer((result as unknown as Raw).bytes)) { const raw = result as unknown as Raw; res.writeHead(200, { 'content-type': raw.type }); res.end(raw.bytes); return; }
+    const kind = route.response ?? '';
+    send(res, route.status, route.status === 204 ? undefined : result && contract.records[kind] && 'id' in (result as object) ? shape(kind, result as Row, false) : result);
+  };
+  const made = (HANDLERS[`${method} ${route.path}`] ?? general)(call);
+  if (made instanceof Promise) made.then(reply).catch((e: unknown) => fail(res, e)); else reply(made);
 }
 
 const events = new WebSocketServer({ noServer: true });

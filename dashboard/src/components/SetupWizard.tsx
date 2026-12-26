@@ -9,6 +9,7 @@ import { toApiError, type ApiError } from '../api/errors.ts';
 import type { Subject, SubjectTestResponse } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
+import { useInContainer } from '../hooks/useInContainer.ts';
 import { useRemote } from '../hooks/useRemote.ts';
 import { splitTenant, useTenantField } from '../hooks/useTenantField.ts';
 import { useStored } from '../hooks/useStored.ts';
@@ -53,12 +54,17 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
   const [result, setResult] = useState<SubjectTestResponse | null>(null);
   const password = usePasswordForm();
   const tenantField = useTenantField();
-  // With a single tenant there is nothing to choose, and most new installations have one.
-  const specs = useMemo(() => [...(tenantField && (tenantField.choices?.length ?? 0) > 1 ? [tenantField] : []), ...endpointFields([], true)], [tenantField]);
   const keySpecs = useMemo<FieldSpec[]>(() => [{ name: 'key', label: t('wizard.key'), type: 'password', trimmed: true, maxLength: 65536, help: t('wizard.keyHelp') }], [t]);
   const keyForm = useForm(keySpecs);
-  const endpoint = useForm(specs);
   const [stored, setStored] = useState<string | null>(null);
+  const inContainer = useInContainer();
+  const typedKey = String(keyForm.values.key ?? '').trim();
+  // With a single tenant there is nothing to choose, and most new installations have one.
+  const specs = useMemo(() => [
+    ...(tenantField && (tenantField.choices?.length ?? 0) > 1 ? [tenantField] : []),
+    ...endpointFields([], { brief: true, inContainer, credential: typedKey ? { apiKey: typedKey } : stored ? { secretId: stored } : undefined }),
+  ], [tenantField, inContainer, typedKey, stored]);
+  const endpoint = useForm(specs);
   // What the form of the endpoint held when it was saved. Without it, a saved form would look like new input.
   const [kept, setKept] = useState<Record<string, unknown> | undefined>(undefined);
 
@@ -161,8 +167,11 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
           {entering && <><p>{t('wizard.endpointAbout')}</p>
           <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
             <FormSummary form={endpoint} attempted={attempted} />
-            <div className="form-grid">{specs.map((s) => <Field key={s.name} spec={s} form={endpoint} />)}
+            {/* The key comes before the model, because the list of models may need it. */}
+            <div className="form-grid">
+              {specs.filter((s) => s.name !== 'model').map((s) => <Field key={s.name} spec={s} form={endpoint} />)}
               {keySpecs.map((s) => <Field key={s.name} spec={s} form={keyForm} />)}
+              {specs.filter((s) => s.name === 'model').map((s) => <Field key={s.name} spec={s} form={endpoint} />)}
             </div>
             <button type="submit" hidden />
           </form></>}

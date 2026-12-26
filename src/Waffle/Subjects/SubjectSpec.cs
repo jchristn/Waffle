@@ -35,7 +35,7 @@ namespace Waffle.Subjects
         }
 
         /// <summary>
-        /// openai, anthropic or gemini. Default openai.
+        /// openai, ollama, anthropic or gemini. Default openai.
         /// Null becomes the default.
         /// </summary>
         public string Provider

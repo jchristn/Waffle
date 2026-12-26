@@ -107,6 +107,9 @@ alpha and may contain breaking changes.
 - Fixed: links that an agent created in its sandbox were followed. Waffle could read files outside the sandbox into the transcript, and change permissions of folders outside it during cleanup.
 - Fixed: a user name, password or key inside an endpoint URL was written to the report and the recorded command line.
 - Property setters now check their values. `EvaluationRequest` and the settings below it throw `WaffleConfigurationException` when a value is assigned, where 0.1.0 threw when the run started. Null collections and text in other types become empty.
+- Added `ollama` as an API style beside `openai`, `anthropic` and `gemini`, for `--provider`, `--judge-provider`, saved subjects, the terminal user interface, the server, runners and the dashboard. It needs no key, uses `http://127.0.0.1:11434/v1` by default, and adds `/v1` to an address without a path. Subjects that reach Ollama with `openai` work as before.
+- The setup wizard and the model form of the dashboard list the models of an endpoint before it is saved (`POST /api/v1/subjects/models`), and the terminal user interface does so for models and judges. When there is no list, the error `endpointFailed` says why in `reason`. `ServerInfo.inContainer` tells whether the server runs in a container.
+- Fixed: a model endpoint that did not answer made the dashboard say that the connection to the Waffle server was lost.
 
 ## 0.1.0 (alpha, 2026-12-25)
 

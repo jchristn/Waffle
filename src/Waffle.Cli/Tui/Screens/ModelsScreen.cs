@@ -14,6 +14,7 @@ namespace Waffle.Cli.Tui.Screens
     using Waffle.Cli.Tui.Widgets;
     using Waffle.Exceptions;
     using Waffle.Subjects;
+    using Waffle.Subjects.Api;
 
     /// <summary>
     /// Models: saved subjects and models discovered at endpoints, with their last overall score, when they were last
@@ -22,7 +23,7 @@ namespace Waffle.Cli.Tui.Screens
     /// </summary>
     public class ModelsScreen : ITuiScreen, IScreenKeys
     {
-        private static readonly string[] _Providers = new[] { "openai", "anthropic", "gemini" };
+        private static readonly string[] _Providers = ApiProviderNames.All.ToArray();
 
         private readonly WaffleTuiShell _Shell;
         private readonly ModelCatalog _Catalog;

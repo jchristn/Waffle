@@ -152,6 +152,56 @@ namespace Test.Shared.Tui
         }
 
         /// <summary>
+        /// The model editor and the judge step list the models of an endpoint, and the chosen one goes into the form. Ollama
+        /// works with an address without a path.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public static async Task ModelPickers(CancellationToken token)
+        {
+            using (TuiTestHost host = new TuiTestHost())
+            using (StubModelServer server = new StubModelServer(null))
+            {
+                server.Models = new List<string> { "found-a", "found-b" };
+                string root = server.OpenAiEndpoint.GetLeftPart(UriPartial.Authority);
+                ModelEditScreen editor = new ModelEditScreen(host.Shell, null, new SubjectSpec { Provider = "ollama", Endpoint = root });
+                host.Shell.Show(editor);
+                TuiAssert.Contains(host.Render(), "List models", "Editor");
+                TuiAssert.True(editor.ToSpec().Provider == "ollama", "The editor must keep the provider.");
+                Task pick = editor.PickModelAsync(token);
+                await EvaluateTestSupport.WaitAsync(host, () => host.App.Modals.Count > 0, "the list", token).ConfigureAwait(false);
+                TuiAssert.Contains(host.Render(), "found-b", "List");
+                host.Press("down");
+                host.Press("enter");
+                await EvaluateTestSupport.WaitAsync(host, () => editor.ToSpec().Model == "found-b", "the chosen model", token).ConfigureAwait(false);
+                await pick.ConfigureAwait(false);
+
+                pick = editor.PickModelAsync(token);
+                await EvaluateTestSupport.WaitAsync(host, () => host.App.Modals.Count > 0, "the second list", token).ConfigureAwait(false);
+                host.Press("escape");
+                await EvaluateTestSupport.WaitAsync(host, () => pick.IsCompleted, "the closed list", token).ConfigureAwait(false);
+                TuiAssert.True(editor.ToSpec().Model == "found-b", "Leaving the list must keep the name.");
+
+                server.Models = new List<string>();
+                await editor.PickModelAsync(token).ConfigureAwait(false);
+                await EvaluateTestSupport.WaitAsync(host, () => host.Render().Contains("lists no models", StringComparison.Ordinal), "the message about an empty list", token).ConfigureAwait(false);
+                TuiAssert.True(host.App.Modals.Count == 0, "An empty list opens nothing.");
+                server.Models = new List<string> { "judge-a" };
+
+                NewEvaluationWizardScreen wizard = new NewEvaluationWizardScreen(host.Shell, new SubjectSpec { Provider = "ollama", Endpoint = root, Model = "m" });
+                host.Shell.Show(wizard);
+                TuiAssert.True(wizard.CollectAll()[0].Provider == "ollama", "The wizard must keep the provider.");
+                wizard.SetJudgeEndpoint("ollama", root);
+                pick = wizard.PickJudgeModelAsync(token);
+                await EvaluateTestSupport.WaitAsync(host, () => host.App.Modals.Count > 0, "the judge's list", token).ConfigureAwait(false);
+                host.Press("enter");
+                await EvaluateTestSupport.WaitAsync(host, () => wizard.CollectAll()[0].JudgeModel == "judge-a", "the chosen judge", token).ConfigureAwait(false);
+                SubjectSpec judge = wizard.CollectAll()[0].ToJudgeSpec()!;
+                TuiAssert.True(judge.Provider == "ollama" && judge.Model == "judge-a", "Choosing a judge must turn it on.");
+            }
+        }
+
+        /// <summary>
         /// The wizard runs several models: saved, typed and discovered at the endpoint; Review shows the plan per model
         /// and Start queues one run each with a shared seed, then opens Runs.
         /// </summary>

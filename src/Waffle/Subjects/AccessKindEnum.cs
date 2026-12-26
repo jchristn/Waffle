@@ -6,7 +6,7 @@ namespace Waffle.Subjects
     public enum AccessKindEnum
     {
         /// <summary>
-        /// An HTTP API (OpenAI-compatible, Anthropic or Gemini).
+        /// An HTTP API (OpenAI-compatible, Ollama, Anthropic or Gemini).
         /// </summary>
         Api,
 

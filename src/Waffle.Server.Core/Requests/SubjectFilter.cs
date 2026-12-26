@@ -23,7 +23,7 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Only records with this value: <c>openai</c>, <c>anthropic</c> or <c>gemini</c>. For <c>api</c> access.
+        /// Only records with this value: <c>openai</c>, <c>ollama</c>, <c>anthropic</c> or <c>gemini</c>. For <c>api</c> access.
         /// </summary>
         public string? Provider
         {

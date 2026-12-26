@@ -107,14 +107,16 @@ export class ApiClient {
       connectionLost();
       throw new ApiError(0, 'unreachable', error instanceof Error ? error.message : '');
     }
-    // A proxy answers with these while the server behind it is away.
-    if ([502, 503, 504].includes(response.status)) connectionLost(); else connectionBack();
-    if (!response.ok) {
+    if (response.ok) connectionBack();
+    else {
       const body: unknown = await response.json().catch(() => null);
+      const failure = errorFrom(response.status, body, response.headers.get('x-request-id'));
+      // A proxy answers with these while the server behind it is away. With this code the server is there, and an endpoint of a model is not.
+      if ([502, 503, 504].includes(response.status) && failure.code !== 'endpointFailed') connectionLost(); else connectionBack();
       // The server did nothing for a refused token, so sending it again cannot repeat a change. A refusal of an earlier token says
       // nothing about the one of a new sign-in.
       if (response.status === 401 && used && !options.direct && (this.token !== used ? this.token !== null || this.waiting !== null : this.onUnauthorized() === true)) return this.send(method, path, options);
-      throw errorFrom(response.status, body, response.headers.get('x-request-id'));
+      throw failure;
     }
     return response;
   }

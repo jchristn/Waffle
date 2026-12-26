@@ -68,6 +68,7 @@ namespace Test.Shared
                         EvalCase("JournalInUse", "A journal that another process has open is refused before a request", QuitTests.JournalInUse),
                         EvalCase("NoResultsFolder", "A results folder that cannot be written fails before the first request", QuitTests.NoResultsFolder),
                         EvalCase("WizardMultiModel", "Wizard queues one run per model with a shared seed", EvaluateScreensTests.WizardMultiModel),
+                        EvalCase("ModelPickers", "Forms list the models of an endpoint and take the chosen one", EvaluateScreensTests.ModelPickers),
                         EvalCase("ModelsScreenActions", "Models checks, discovers, marks, adds and deletes", EvaluateScreensTests.ModelsScreenActions),
                         EvalCase("RenderAndFocus", "Evaluate screens render at 120x40 and 80x24 with clean focus", EvaluateScreensTests.RenderAndFocus)
                     },

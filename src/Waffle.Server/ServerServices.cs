@@ -287,6 +287,8 @@ namespace Waffle.Server
                 SchemaVersion = Database.SchemaVersion,
                 ServerExecutorAvailable = Router.ServerAvailable,
                 DevelopmentKeys = Protector.UsesDevelopmentKey,
+                // The images of .NET set it.
+                InContainer = String.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase),
                 ActiveRuns = (int)await Database.Runs.CountAsync(caller.Scope, RunStates.Active, token).ConfigureAwait(false),
                 QueuedRuns = (int)await Database.Runs.CountAsync(caller.Scope, RunStates.Waiting, token).ConfigureAwait(false),
                 ContentBytes = caller.IsSystemAdministrator ? stored : 0,

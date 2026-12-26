@@ -160,6 +160,59 @@ test('setup asks before input that is not saved is lost, and not after it was sa
   await expect(question).toHaveCount(0);
 });
 
+test('setup lists the models of an endpoint before it is saved', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page, { as: 'research', wizard: true });
+  await page.goto('/home');
+  const wizard = page.getByRole('dialog', { name: 'Setup' });
+  await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await page.getByTestId('wizard-skip').click();
+  await page.locator('#wizard-existing').selectOption({ label: 'Enter another endpoint' });
+  const list = wizard.getByRole('button', { name: 'List models' });
+  await expect(list).toBeDisabled();
+  await expect(wizard).toContainText('Enter a valid address to list its models.');
+  // The mock server says that it runs in a container.
+  await field(page, 'provider').selectOption('ollama');
+  await expect(field(page, 'endpoint')).toHaveValue('http://host.docker.internal:11434/v1');
+  await list.click();
+  const search = wizard.getByRole('combobox', { name: 'Search the models' });
+  await expect(search).toBeFocused();
+  await expect(wizard.getByRole('listbox').getByRole('option')).toHaveCount(4);
+  expect(await accessibility(page)).toEqual([]);
+  await search.fill('qwen');
+  await page.keyboard.press('Enter');
+  await expect(field(page, 'model')).toHaveValue('qwen3:8b');
+  await expect(field(page, 'model')).toBeFocused();
+  await expect(wizard.getByRole('listbox')).toHaveCount(0);
+  // Escape closes the list and leaves the wizard open.
+  await list.click();
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(wizard.getByRole('listbox')).toHaveCount(0);
+  await expect(field(page, 'model')).toHaveValue('qwen3:8b');
+  // The key that was typed is used once, before it is stored.
+  await field(page, 'endpoint').fill('http://locked.example/v1');
+  await list.click();
+  await expect(wizard).toContainText('The endpoint refused the key, or it needs one.');
+  await page.locator('input[name="key"]').fill(' sk-open ');
+  await expect(wizard).not.toContainText('The endpoint refused the key');
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/api/v1/subjects/models'));
+  await list.click();
+  expect((await sent).postDataJSON()).toMatchObject({ provider: 'ollama', endpoint: 'http://locked.example/v1', apiKey: 'sk-open' });
+  await wizard.getByRole('listbox').getByRole('option', { name: 'gemma3:4b' }).click();
+  await field(page, 'name').fill('Listed model');
+  await wizard.getByRole('button', { name: 'Save endpoint' }).click();
+  await expect(wizard.getByRole('button', { name: 'Test connection' })).toBeVisible();
+  // After the key is stored, going back lists with the stored one.
+  await wizard.getByRole('button', { name: 'Back' }).click();
+  const again = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/api/v1/subjects/models'));
+  await list.click();
+  const body = (await again).postDataJSON() as Record<string, unknown>;
+  expect(body).toHaveProperty('secretId');
+  expect(body).not.toHaveProperty('apiKey');
+  expect(problems.filter((p) => !p.includes('502'))).toEqual([]);
+});
+
 test('a run is planned, reviewed, started, paused, resumed and cancelled', async ({ page }) => {
   const problems = watch(page);
   await signIn(page);
@@ -312,6 +365,64 @@ test('a subject is created, checked, edited and deleted', async ({ page }) => {
   await rowAction(page, 'Flow subject two', 'Delete');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.locator('table.data')).not.toContainText('Flow subject two');
+});
+
+test('a model is chosen from the list of its endpoint, and every failure is explained', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/subjects');
+  await page.locator('.page-actions .btn-primary').click();
+  const dialog = page.getByRole('dialog').first();
+  const list = dialog.getByRole('button', { name: 'List models' });
+  await field(page, 'endpoint').fill('http://empty.example/v1');
+  await expect(list).toBeDisabled();
+  await expect(dialog).toContainText('To list the models, first complete: Tenant.');
+  await field(page, 'tenantId').selectOption('ten_default');
+  for (const [endpoint, text] of [
+    ['http://empty.example/v1', 'it has no models'], ['http://nolist.example/v1', 'gives no list of models'], ['http://late.example/v1', 'took too long'],
+    ['http://127.0.0.1:9/v1', 'host.docker.internal:9/v1'], ['http://refused.example/v1', 'Nothing answers at this address'],
+  ] as const) {
+    await field(page, 'endpoint').fill(endpoint);
+    await list.click();
+    await expect(dialog.locator('.model-picker [role=status]')).toContainText(text);
+  }
+  expect(await accessibility(page)).toEqual([]);
+  // The server is there, so nothing says that the connection was lost.
+  await expect(page.locator('header .chip[title="Live"]')).toBeVisible();
+  await field(page, 'runnerOnly').selectOption('true');
+  await list.click();
+  await expect(dialog).toContainText('Only a runner can reach this endpoint');
+  await field(page, 'runnerOnly').selectOption('false');
+  // An answer that comes after the address was changed is not shown.
+  await field(page, 'endpoint').fill('http://slow.example/v1');
+  await list.click();
+  await expect(dialog).toContainText('Asking the endpoint for its models...');
+  await field(page, 'endpoint').fill('http://fast.example/v1');
+  await list.click();
+  await expect(dialog.getByRole('listbox').getByRole('option')).toHaveText(['large-1', 'model-1', 'small-3b-instruct']);
+  await page.waitForTimeout(1700);
+  await expect(dialog.getByRole('listbox').getByRole('option')).toHaveCount(3);
+  await dialog.getByRole('listbox').getByRole('option', { name: 'model-1' }).click();
+  await expect(field(page, 'model')).toHaveValue('model-1');
+  // A name can still be typed.
+  await field(page, 'model').fill('typed-model');
+  await field(page, 'name').fill('Listed subject');
+  await submit(page).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await rowAction(page, 'Listed subject', 'Edit');
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/api/v1/subjects/models'));
+  await list.click();
+  expect((await sent).url()).toContain('tenantId=ten_default');
+  await dialog.getByRole('listbox').getByRole('option', { name: 'large-1' }).click();
+  await field(page, 'provider').selectOption('ollama');
+  await expect(field(page, 'endpoint')).toHaveValue('http://fast.example/v1');
+  await submit(page).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const row = page.locator('table.data tbody tr', { hasText: 'Listed subject' });
+  await expect(row).toContainText('large-1');
+  await expect(row).toContainText('Ollama');
+  await rowAction(page, 'Listed subject', 'Delete');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(row).toHaveCount(0);
 });
 
 test('a new access key is shown once', async ({ page }) => {

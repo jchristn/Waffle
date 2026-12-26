@@ -117,8 +117,11 @@ test('a new server: sign in, keep the password and add a model', async ({ page }
   await wizard.getByTestId('wizard-skip').click();
   await field(page, 'name').fill('Example model');
   await field(page, 'endpoint').fill(env('WAFFLE_REAL_MODEL'));
-  await field(page, 'model').fill('example-model');
+  // The example model lists its models with the key that is not stored yet.
   await page.locator('input[name="key"]').fill(env('WAFFLE_REAL_KEY'));
+  await wizard.getByRole('button', { name: 'List models' }).click();
+  await wizard.getByRole('listbox').getByRole('option', { name: 'example-model' }).click();
+  await expect(field(page, 'model')).toHaveValue('example-model');
   await wizard.getByRole('button', { name: 'Save endpoint' }).click();
   await wizard.getByRole('button', { name: 'Test connection' }).click();
   await expect(wizard).toContainText(/answered in \d/);

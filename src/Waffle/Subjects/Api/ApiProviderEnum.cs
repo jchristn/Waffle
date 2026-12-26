@@ -6,7 +6,7 @@ namespace Waffle.Subjects.Api
     public enum ApiProviderEnum
     {
         /// <summary>
-        /// OpenAI Chat Completions (also Ollama, vLLM, LM Studio, llama.cpp server, OpenRouter, Azure).
+        /// OpenAI Chat Completions (also vLLM, LM Studio, llama.cpp server, OpenRouter, Azure).
         /// </summary>
         OpenAi,
 
@@ -18,6 +18,11 @@ namespace Waffle.Subjects.Api
         /// <summary>
         /// Gemini generateContent.
         /// </summary>
-        Gemini
+        Gemini,
+
+        /// <summary>
+        /// Ollama, through its OpenAI-compatible interface.
+        /// </summary>
+        Ollama
     }
 }

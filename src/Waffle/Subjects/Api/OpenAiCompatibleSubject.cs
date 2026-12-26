@@ -27,7 +27,15 @@ namespace Waffle.Subjects.Api
         /// <exception cref="ArgumentNullException">Options is null.</exception>
         /// <exception cref="Waffle.Exceptions.WaffleConfigurationException">Options are invalid.</exception>
         public OpenAiCompatibleSubject(ApiSubjectOptions options)
-            : base(options, "openai", new Uri("https://api.openai.com/v1"), AuthModeEnum.Bearer, null)
+            : this(options, ApiProviderNames.OpenAi, new Uri("https://api.openai.com/v1"), null)
+        {
+        }
+
+        /// <summary>
+        /// Instantiate a subject of another provider with the same wire format.
+        /// </summary>
+        private protected OpenAiCompatibleSubject(ApiSubjectOptions options, string provider, Uri defaultEndpoint, Func<Uri, Uri>? complete)
+            : base(options, provider, defaultEndpoint, AuthModeEnum.Bearer, null, complete)
         {
         }
 
@@ -247,7 +255,7 @@ namespace Waffle.Subjects.Api
 
             JsonElement choices = ApiJson.Get(root, "choices");
             if (choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() < 1)
-                throw new Waffle.Exceptions.SubjectException("openai response has no choices.", null, false);
+                throw new Waffle.Exceptions.SubjectException(Info.Provider + " response has no choices.", null, false);
             JsonElement choice = choices[0];
             ret.FinishReason = ApiJson.GetString(choice, "finish_reason");
             JsonElement message = ApiJson.Get(choice, "message");

@@ -52,7 +52,7 @@ namespace Waffle.Cli.Tui
         }
 
         /// <summary>
-        /// openai, anthropic or gemini. Default openai.
+        /// openai, ollama, anthropic or gemini. Default openai.
         /// Not null.
         /// </summary>
         public string Provider

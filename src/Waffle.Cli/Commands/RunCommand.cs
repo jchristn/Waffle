@@ -137,7 +137,7 @@ namespace Waffle.Cli.Commands
                     await ProfileSteps.PrepareAsync(env, a, request, token).ConfigureAwait(false);
                     bool dryRun = a.GetFlag("--dry-run");
                     if (!dryRun) foreach (KeyValuePair<RunStepEnum, string> step in request.SkippedSteps.OrderBy(s => s.Key)) await env.Stderr.WriteLineAsync(style.Yellow("Warning: ") + ProfileSteps.Skipped(step.Key, step.Value)).ConfigureAwait(false);
-                    if (!dryRun && resume == null && !a.Has("--max-context") && !GivesContext(profile) && built.Subject is OpenAiCompatibleSubject openAi && IsLoopback(spec.Endpoint))
+                    if (!dryRun && resume == null && !a.Has("--max-context") && !GivesContext(profile) && built.Subject is OpenAiCompatibleSubject openAi && IsLoopback(openAi.Info.Endpoint))
                     {
                         int? window = await openAi.DetectContextWindowAsync(token).ConfigureAwait(false);
                         if (window != null && window.Value >= 1024)
@@ -153,7 +153,7 @@ namespace Waffle.Cli.Commands
                     if (built.Subject is HarnessSubject harnessSubject) await harnessSubject.DetectVersionAsync(token).ConfigureAwait(false);
 
                     WaffleEvaluator evaluator = new WaffleEvaluator();
-                    if (dryRun) return await DryRunAsync(env, evaluator, request, !GivesContext(profile) && built.Subject is OpenAiCompatibleSubject && IsLoopback(spec.Endpoint), token).ConfigureAwait(false);
+                    if (dryRun) return await DryRunAsync(env, evaluator, request, !GivesContext(profile) && built.Subject is OpenAiCompatibleSubject local && IsLoopback(local.Info.Endpoint), token).ConfigureAwait(false);
 
                     JsonLinesTelemetrySink? sink = TraceFiles.Create(trace, resume != null);
                     if (sink != null)

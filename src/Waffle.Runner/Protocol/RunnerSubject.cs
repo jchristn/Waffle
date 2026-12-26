@@ -1,6 +1,8 @@
 namespace Waffle.Runner.Protocol
 {
     using System.Collections.Generic;
+    using System.Linq;
+    using Waffle.Subjects.Api;
 
     /// <summary>
     /// A model and how to reach it. Harnesses and commands are named, never described: the runner knows what they
@@ -34,12 +36,12 @@ namespace Waffle.Runner.Protocol
 
         /// <summary>
         /// Wire format of an API endpoint.
-        /// Values: openai, anthropic, gemini; default openai.
+        /// Values: openai, ollama, anthropic, gemini; default openai.
         /// </summary>
         public string Provider
         {
             get { return _Provider; }
-            set { _Provider = RunnerGuard.OneOf(value, "openai", "anthropic", "gemini"); }
+            set { _Provider = RunnerGuard.OneOf(value, ApiProviderNames.All.ToArray()); }
         }
 
         /// <summary>

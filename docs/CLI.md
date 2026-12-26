@@ -126,11 +126,11 @@ These options are shared by `run`, `check` and `profile save`.
 | `--profile <name>` | none | Load a saved subject profile. Options given on the command line override it. |
 | `--model <name>` | required | Model name sent to the provider or harness. With `--access command` it is only a name for the reports, and defaults to the file name of the command. A harness needs it although it has a default of its own, because that can change and the report must name the model. |
 | `--access api\|harness\|command` | `api` | How the model is reached. |
-| `--provider openai\|anthropic\|gemini` | `openai` | API wire format. |
+| `--provider openai\|ollama\|anthropic\|gemini` | `openai` | API style. `ollama` needs no key, and its default endpoint is `http://127.0.0.1:11434/v1`. |
 | `--endpoint <url>` | provider default | Base URL. Loopback defaults use `127.0.0.1`. |
 | `--api-key-env <NAME>` | `WAFFLE_API_KEY` when set | Read the key from environment variable NAME (preferred). |
 | `--api-key <value>` | none | Literal key. Accepted with a warning about shell history. Cannot be combined with `--api-key-env`. |
-| `--auth default\|bearer\|header\|query\|none` | provider default | How the key is sent: bearer for `openai`, `x-api-key` for `anthropic`, the Gemini key header for `gemini`. |
+| `--auth default\|bearer\|header\|query\|none` | provider default | How the key is sent: bearer for `openai` and `ollama`, `x-api-key` for `anthropic`, the Gemini key header for `gemini`. |
 | `--auth-header <name>` | none | Header name when `--auth header`. Required with it. |
 | `--header "Name: value"` | none | Extra header, repeatable. The value is treated as a secret. |
 | `--header-env "Name=ENV_VAR"` | none | Extra header whose value comes from the environment, repeatable. |
@@ -164,7 +164,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--top-p <p>` | provider default | 0 to 1. |
 | `--max-tokens <n>` | provider default | Maximum output tokens per response, at least 1. |
 | `--reasoning-effort <level>` | provider default | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`, where the provider supports it. |
-| `--max-context <tokens>` | 32768, or detected | Upper bound for long-context cases, 1024 to 2000000. Longer cases are `NotApplicable`. When it is not given and the subject is an OpenAI-compatible endpoint on this machine (127.0.0.1, ::1 or localhost, for example Ollama), a real run asks the server for the model's context window (Ollama's `/api/show`) and uses it, printing the value on stderr; otherwise, and on every `--dry-run`, the limit is 32768. |
+| `--max-context <tokens>` | 32768, or detected | Upper bound for long-context cases, 1024 to 2000000. Longer cases are `NotApplicable`. When it is not given and the subject is an Ollama or OpenAI-compatible endpoint on this machine (127.0.0.1, ::1 or localhost), a real run asks the server for the model's context window (Ollama's `/api/show`) and uses it, printing the value on stderr; otherwise, and on every `--dry-run`, the limit is 32768. |
 
 ### Run profile, time and journal
 
@@ -211,7 +211,7 @@ These options are shared by `run`, `check` and `profile save`.
 | Option | Default | Meaning |
 |---|---|---|
 | `--judge-model <name>` | none | Judge model. Without it, judged checks are `NotGraded`. |
-| `--judge-provider openai\|anthropic\|gemini` | `openai` | Judge API wire format. |
+| `--judge-provider openai\|ollama\|anthropic\|gemini` | `openai` | Judge API style. |
 | `--judge-endpoint <url>` | provider default | Judge base URL. |
 | `--judge-api-key-env <NAME>` | `WAFFLE_JUDGE_API_KEY` when set | Environment variable holding the judge key. |
 | `--judge-votes <n>` | 1 | Votes for each judged check, an odd number from 1 to 15. See [Votes](JUDGING.md#votes). |
@@ -512,7 +512,7 @@ on a line and exits 1 when there is one. `resolve` prints the settings a run wou
 
 ```bash
 # Local model through Ollama, the quick preset, JSON to a file and Markdown beside it
-waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 \
+waffle run --provider ollama --model qwen3:8b \
   --dimensions quick --output qwen.json --markdown qwen.md
 
 # Anthropic, everything except writing, with a judge from another family
@@ -529,11 +529,11 @@ waffle run --access command --command llm --command-arg -m --command-arg mistral
   --dimensions output,instructions
 
 # Estimate first, then gate on two dimensions
-waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --dimensions full --dry-run
-waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --fail-under instructions=0.8,output=0.9 > report.json
+waffle run --provider ollama --model qwen3:8b --dimensions full --dry-run
+waffle run --provider ollama --model qwen3:8b --fail-under instructions=0.8,output=0.9 > report.json
 
 # Save a profile and reuse it
-waffle profile save ollama --model qwen3:8b --endpoint http://127.0.0.1:11434/v1
+waffle profile save ollama --provider ollama --model qwen3:8b
 waffle check --profile ollama
 waffle run --profile ollama --dimensions integrity --results-dir results
 

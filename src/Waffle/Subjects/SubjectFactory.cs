@@ -66,7 +66,7 @@ namespace Waffle.Subjects
         /// <summary>
         /// Parse a provider name.
         /// </summary>
-        /// <param name="provider">openai, anthropic or gemini (case-insensitive).</param>
+        /// <param name="provider">openai, ollama, anthropic or gemini (case-insensitive).</param>
         /// <returns>Provider.</returns>
         /// <exception cref="WaffleConfigurationException">Unknown provider.</exception>
         public static ApiProviderEnum ParseProvider(string? provider)
@@ -74,9 +74,10 @@ namespace Waffle.Subjects
             switch ((provider ?? "openai").Trim().ToLowerInvariant())
             {
                 case "openai": return ApiProviderEnum.OpenAi;
+                case "ollama": return ApiProviderEnum.Ollama;
                 case "anthropic": return ApiProviderEnum.Anthropic;
                 case "gemini": return ApiProviderEnum.Gemini;
-                default: throw new WaffleConfigurationException("Unknown provider '" + provider + "'. Valid values: openai, anthropic, gemini.");
+                default: throw new WaffleConfigurationException("Unknown provider '" + provider + "'. Valid values: " + String.Join(", ", ApiProviderNames.All) + ".");
             }
         }
 
@@ -175,6 +176,7 @@ namespace Waffle.Subjects
             {
                 case ApiProviderEnum.Anthropic: return new AnthropicSubject(o);
                 case ApiProviderEnum.Gemini: return new GeminiSubject(o);
+                case ApiProviderEnum.Ollama: return new OllamaSubject(o);
                 default: return new OpenAiCompatibleSubject(o);
             }
         }

@@ -194,6 +194,7 @@ namespace Test.Shared.Server.Docs
             yield return Step(f, "Change a subject", "PUT", "/api/v1/subjects/{{createdId}}").Send("{ \"timeoutSeconds\": 60, \"description\": \"Smaller model\" }");
             yield return Step(f, "Test a subject", "POST", "/api/v1/subjects/{{subjectId}}/test").Say("Sends one short request to the model.");
             yield return Step(f, "List the models of the endpoint", "GET", "/api/v1/subjects/{{subjectId}}/models?maxResults={{pageSize}}").Expect(200, 502).Say("Answers 502 `endpointFailed` when the endpoint does not answer or has no list of models.");
+            yield return Step(f, "List the models of an endpoint that is not saved", "POST", "/api/v1/subjects/models?tenantId={{tenantId}}").Send("{ \"provider\": \"{{modelProvider}}\", \"endpoint\": \"{{modelEndpoint}}\", \"secretId\": \"{{secretId}}\" }").Expect(200, 502).Say("Find the name of a model before you create a subject. Nothing is stored. With `apiKey` instead of `secretId`, the key is used once. A 502 `endpointFailed` names the `reason` in `parameters`.");
             yield return Step(f, "Delete the created subject", "DELETE", "/api/v1/subjects/{{createdId}}").Say("Answers 409 `inUse` while a judge uses it.");
 
             f = "Models/Judges";

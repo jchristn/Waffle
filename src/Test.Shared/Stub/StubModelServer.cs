@@ -67,6 +67,11 @@ namespace Test.Shared.Stub
         }
 
         /// <summary>
+        /// Status, body and delay of the answer to GET .../models, instead of <see cref="Models"/>. Null for the list.
+        /// </summary>
+        public StubReply? ModelsReply { get; set; } = null;
+
+        /// <summary>
         /// Model ids answered to GET .../models (OpenAI and Anthropic shape under /v1, Gemini shape under /v1beta).
         /// </summary>
         public List<string> Models { get; set; } = new List<string> { "stub-model-a", "stub-model-b" };
@@ -198,6 +203,13 @@ namespace Test.Shared.Stub
                 {
                     req.Provider = "models";
                     lock (_Lock) _Requests.Add(req);
+                    StubReply? instead = ModelsReply;
+                    if (instead != null)
+                    {
+                        if (instead.DelayMs > 0) await Task.Delay(instead.DelayMs).ConfigureAwait(false);
+                        await WriteAsync(ctx, instead.StatusCode ?? 200, instead.RawBody ?? instead.Content ?? "", null).ConfigureAwait(false);
+                        return;
+                    }
                     List<string> ids = new List<string>(Models);
                     StringBuilder list = new StringBuilder();
                     bool gemini = path.StartsWith("/v1beta", StringComparison.Ordinal);

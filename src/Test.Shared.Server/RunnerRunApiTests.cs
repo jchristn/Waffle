@@ -461,6 +461,9 @@ namespace Test.Shared.Server
             CoreAssert.True(good.Succeeded && good.Reply == "ready" && good.Message.Contains("tester", StringComparison.Ordinal), "test: " + good.ErrorCode + " " + good.Message);
             List<string> models = (await host.Admin.GetAsync("/api/v1/subjects/" + id + "/models", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<ModelInfo>>().Objects.Select(m => m.Id).ToList();
             CoreAssert.Equal("a-model,b-model", String.Join(",", models), "models");
+            List<string> unsaved = (await host.Admin.PostAsync("/api/v1/subjects/models", new { provider = "ollama", endpoint = "http://127.0.0.1:11434", runnerOnly = true }, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<ModelInfo>>().Objects.Select(m => m.Id).ToList();
+            CoreAssert.Equal("a-model,b-model", String.Join(",", unsaved), "models before a subject is saved");
+            CoreAssert.Equal("runnerFailed", (await host.Admin.PostAsync("/api/v1/subjects/models", new { endpoint = "http://127.0.0.1:9/v1", runnerOnly = true, keyReference = "env:KEY" }, ct).ConfigureAwait(false)).Fails(502, "endpointFailed").Parameters["reason"], "a key of the runner that it may not send there");
             string harness = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "tested harness", access = "harness", harness = "claude" }, ct).ConfigureAwait(false);
             CoreAssert.Equal("runnerRequired", (await host.Admin.PostAsync("/api/v1/subjects/" + harness + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>().ErrorCode, "a harness the runner does not allow");
             await machine.DisconnectAsync().ConfigureAwait(false);
@@ -468,6 +471,7 @@ namespace Test.Shared.Server
             await using RunnerMachine strict = await RunnerMachine.StartAsync(host, "strict tester", null, ct, p => p.Endpoints = new List<string> { "models.example.com" }).ConfigureAwait(false);
             SubjectTestResponse bad = (await host.Admin.PostAsync("/api/v1/subjects/" + id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>();
             CoreAssert.True(!bad.Succeeded && bad.ErrorCode == RunnerErrorCodes.EndpointNotAllowed, "refused: " + bad.ErrorCode);
+            CoreAssert.Equal("runnerFailed", (await host.Admin.PostAsync("/api/v1/subjects/models", new { endpoint = "http://127.0.0.1:9/v1", runnerOnly = true }, ct).ConfigureAwait(false)).Fails(502, "endpointFailed").Parameters["reason"], "models that the runner refuses to ask for");
         }
     }
 }

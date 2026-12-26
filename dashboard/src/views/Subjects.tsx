@@ -9,15 +9,17 @@ import type { Subject, SubjectTestResponse } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
+import { useInContainer } from '../hooks/useInContainer.ts';
 import { useText } from '../i18n/useText.ts';
 import { formatRelativeTime } from '../i18n/formatters.ts';
-import { endpointFields, subjectRequest } from './subjectFields.ts';
+import { endpointFields, PROVIDERS, subjectRequest } from './subjectFields.ts';
 
 export default function Subjects() {
   const { t } = useText();
   const { api, can } = useSession();
   const { notifyError } = useFeedback();
   const admin = can('tenantAdministrator');
+  const inContainer = useInContainer();
   const secrets = useChoices('secrets', admin);
   const [test, setTest] = useState<{ subject: Subject; result: SubjectTestResponse | null } | null>(null);
   const [models, setModels] = useState<{ subject: Subject; ids: string[] | null } | null>(null);
@@ -39,8 +41,8 @@ export default function Subjects() {
     <>
       <ResourcePage
         kind="subjects" record="Subject" page="subjects" icon="model" columns={columns} name={(s) => s.name}
-        filters={[searchFilter(), choiceFilter('access', 'access', ['api', 'harness', 'command']), choiceFilter('provider', 'provider', ['openai', 'anthropic', 'gemini']), textFilter('model'), yesNoFilter('active')]}
-        fields={(s) => endpointFields(secrets).map((f) => (f.name === 'runnerOnly' && s ? { ...f, initial: String(s.runnerOnly) } : f))}
+        filters={[searchFilter(), choiceFilter('access', 'access', ['api', 'harness', 'command']), choiceFilter('provider', 'provider', PROVIDERS), textFilter('model'), yesNoFilter('active')]}
+        fields={(s) => endpointFields(secrets, { inContainer, tenantId: s?.tenantId }).map((f) => (f.name === 'runnerOnly' && s ? { ...f, initial: String(s.runnerOnly) } : f))}
         toRequest={subjectRequest}
         extraActions={(s, reload) => (admin ? [
           { label: t('subject.test'), icon: 'plug', onSelect: () => void run(s, reload) },

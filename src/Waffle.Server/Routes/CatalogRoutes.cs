@@ -29,6 +29,7 @@ namespace Waffle.Server.Routes
             SubjectService subjects = services.Subjects;
             map.BindList<SubjectFilter, Subject>("/api/v1/subjects", (c, f) => subjects.ListSubjectsAsync(c.Caller, f, c.Token));
             map.Bind("POST /api/v1/subjects", c => subjects.CreateSubjectAsync(c.Caller, c.Read<SubjectRequest>(), c.Token));
+            map.Bind("POST /api/v1/subjects/models", c => subjects.ListEndpointModelsAsync(c.Caller, c.Read<SubjectModelsRequest>(), c.Token));
             map.Bind("GET /api/v1/subjects/{id}", c => subjects.ReadSubjectAsync(c.Caller, c.Id, c.Token));
             map.Bind("PUT /api/v1/subjects/{id}", c => subjects.UpdateSubjectAsync(c.Caller, c.Id, c.Read<SubjectRequest>(), c.Token));
             map.BindEmpty("DELETE /api/v1/subjects/{id}", c => subjects.DeleteSubjectAsync(c.Caller, c.Id, c.Token));

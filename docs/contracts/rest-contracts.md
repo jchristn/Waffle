@@ -90,7 +90,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 429 | `tooManyAttempts` | Too many failed sign-ins, or too many attempts to enroll a runner. Wait `Retry-After` seconds, which are also in the parameter `retryAfterSeconds`. |
 | 400 | `endpointBlocked` | The endpoint address is not allowed. `parameters.reason` is `linkLocal`, `metadata`, `unspecified`, `multicast` or `notAllowed`. |
 | 400 | `subjectInvalid` | The subject cannot be used as it is stored. |
-| 502 | `endpointFailed` | The endpoint did not answer or refused. |
+| 502 | `endpointFailed` | The endpoint did not answer or refused. For a list of models, `parameters.reason` is a value of `modelListProblem`. |
 | 400 | `uploadInvalid` | A file path, size, encoding or the archive is not allowed. |
 | 400 | `profileInvalid` | The profile document or the run settings are not valid. `fields` names each place as you sent it, such as `settings.trials`. |
 | 400 | `selectionInvalid` | A selected dimension, group or template does not exist. |
@@ -225,6 +225,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 |---|---|---|---|---|---|---|
 | GET | `/api/v1/subjects` | viewer | query `SubjectFilter` | 200 `EnumerationResult<Subject>` |  | List subjects. |
 | POST | `/api/v1/subjects` | tenantAdministrator | `SubjectRequest` | 201 `Subject` | `validationFailed`, `conflict`, `endpointBlocked` | Create a subject. |
+| POST | `/api/v1/subjects/models` | tenantAdministrator | `SubjectModelsRequest` | 200 `EnumerationResult<ModelInfo>` | `validationFailed`, `subjectInvalid`, `endpointBlocked`, `endpointFailed` | Models of an endpoint that no subject is saved for yet, at most 1,000. Nothing is stored. |
 | GET | `/api/v1/subjects/{id}` | viewer |  | 200 `Subject` | `notFound` | Read a subject. |
 | PUT | `/api/v1/subjects/{id}` | tenantAdministrator | `SubjectRequest` | 200 `Subject` | `validationFailed`, `notFound`, `conflict`, `endpointBlocked` | Change a subject. Absent and null fields keep their value; an empty string clears optional text. |
 | DELETE | `/api/v1/subjects/{id}` | tenantAdministrator |  | 204 | `notFound`, `inUse` | Delete a subject. |
@@ -432,6 +433,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `healthStatus` | closed | `healthy`, `ready`, `notReady`, `restarting` |
 | `healthCheck` | closed | `database`, `server` |
 | `healthResult` | closed | `ok`, `databaseUnavailable`, `shuttingDown` |
+| `modelListProblem` | closed | `unreachable`, `timedOut`, `unauthorized`, `notOffered`, `refused`, `runnerFailed` |
 
 - `errorClass` is a field of `Trial`, `ModelRequest`, `RequestAttempt` and `ErrorGroup`, and a parameter of the events `requestRetried` and `trialFailed`.
 - `missingReason` lists the values in the map `missing` of `Trial`, `PerformanceSample`, `ModelRequest` and `RequestAttempt`. The names in that map are fields of the record.
@@ -443,6 +445,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 - `resumeMessage` codes appear in `resume.reason` of a run. `resumeRunnerRevoked`, `resumeRunnerAway` and `resumeTrialsLost` have the parameter `runner`.
 - `eventCode` codes appear in run events. `runResumedRepeating` has the parameter `trials`. `requestRetried` has `case`, `trial`, `attempt`, `maxRetries`, `errorClass` and `error`. `trialFailed` has `case`, `trial`, `errorClass` and `error`. `runnerState` has `state` and `error`, a note of the runner. `runnerRunEnded` has `outcome` and `error`. `runnerRevoked` has `runner`. `packTrialRepeats` has `pack`, `task` and `error`. `error` is left out when the run keeps no content.
 - `healthResult` lists the values in the map `checks` of `HealthResponse`, whose names are in `healthCheck`.
+- `modelListProblem` lists the values of `reason` when an endpoint gives no list of models. `notOffered`: it answers, but has no list, so the name must be typed. `refused`: it answered with another error. `runnerFailed`: the runner that asked it reported the failure in `message`.
 
 ## Records
 
@@ -559,7 +562,7 @@ A model endpoint, harness or command that can be evaluated.
 | `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `access` | `SubjectAccess` | no | How it is reached. |
-| `provider` | string | yes | `openai`, `anthropic` or `gemini`. For `api` access. |
+| `provider` | string | yes | `openai`, `ollama`, `anthropic` or `gemini`. For `api` access. |
 | `endpoint` | string | yes | Base URL. Null uses the provider's public endpoint. |
 | `model` | string | yes | Model name. |
 | `auth` | string | no | `default`, `bearer`, `header`, `query` or `none`. |
@@ -1774,7 +1777,7 @@ Subject to create or change.
 | `name` | string | yes | Display name. Required to create. At most 128 characters. |
 | `description` | string | yes | Description. At most 1024 characters. |
 | `access` | `SubjectAccess` | yes | How it is reached. Default `api`. |
-| `provider` | string | yes | `openai`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. |
+| `provider` | string | yes | `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. |
 | `endpoint` | string | yes | Base URL, http or https. Link-local and metadata addresses are refused. At most 2048 characters. |
 | `model` | string | yes | Model name. Required for `api` access. At most 256 characters. |
 | `auth` | string | yes | `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. |
@@ -1792,6 +1795,23 @@ Subject to create or change.
 | `outputPricePerMillionTokens` | number | yes | Price in US dollars. 0 to 1000000. |
 | `labels` | map of string | yes | Free labels, at most 32. |
 | `active` | boolean | yes | Whether it can be used in new runs. |
+
+### SubjectModelsRequest
+
+Endpoint to list the models of, before a subject is saved for it. Nothing of it is stored.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `provider` | string | yes | `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. |
+| `endpoint` | string | yes | Base URL, http or https. Required. Link-local and metadata addresses are refused. At most 2048 characters. |
+| `auth` | string | yes | `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. |
+| `authHeader` | string | yes | Header name when `auth` is `header`. At most 128 characters. |
+| `secretId` | string | yes | Stored secret of the same tenant that holds the key. At most 64 characters. |
+| `apiKey` | string | yes | Key that is not stored yet, instead of `secretId`. It is used once and never stored, logged or returned. At most 65536 characters. |
+| `keyReference` | string | yes | Key held by the runner, such as `env:NAME`. Needs `runnerOnly`. At most 256 characters. |
+| `headers` | map of string | yes | Extra headers, as in `SubjectRequest`. |
+| `headerSecrets` | map of string | yes | Extra headers from stored secrets, as in `SubjectRequest`. |
+| `runnerOnly` | boolean | yes | Whether only a runner can reach the endpoint. A connected runner is asked then. |
 
 ### SubjectTestResponse
 
@@ -2507,6 +2527,7 @@ About the server.
 | `databaseType` | string | no | `sqlite` or `postgresql`. |
 | `schemaVersion` | integer | no | Database schema version. |
 | `developmentKeys` | boolean | no | Whether the built-in development keys are in use. |
+| `inContainer` | boolean | no | Whether the server runs in a container. There, `127.0.0.1` is the container and not the computer it runs on. |
 | `serverExecutorAvailable` | boolean | no | Whether the server itself can run evaluations. |
 | `activeRuns` | integer | no | Runs in progress that the caller may see. |
 | `queuedRuns` | integer | no | Runs waiting that the caller may see. |

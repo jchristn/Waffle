@@ -101,7 +101,8 @@ Alt+Left (or Alt+F and Alt+B) move between steps.
 
 You can pick several models: saved ones, ones discovered at an endpoint, or a name you type. Waffle plans one run per
 model with the same seed and the same selection, which is what makes their reports comparable; Review shows the plan
-for each. Start queues the runs and opens Runs.
+for each. Start queues the runs and opens Runs. In the Judge step, "List models" shows the models of the judge's endpoint
+and fills in the one you choose.
 
 Depth and limits also takes a cost cap in USD. It needs the price of a million input tokens, of a million output tokens or
 both, and the step does not go on without one. The prices also give the cost in the report. The cap counts the judge too, at
@@ -157,6 +158,9 @@ model was last evaluated and connection status. Keys:
 
 Saved subjects keep environment variable names only, never key values. Discovered models and connection results are
 kept for the session.
+
+The editor has a "List models" button too. It asks the endpoint in the form for its models and fills in the one you choose.
+You can always type a name instead.
 
 ### Reports and the report detail
 

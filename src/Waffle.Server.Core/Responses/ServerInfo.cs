@@ -104,6 +104,11 @@ namespace Waffle.Server.Core.Responses
         public bool DevelopmentKeys { get; set; } = false;
 
         /// <summary>
+        /// Whether the server runs in a container. There, <c>127.0.0.1</c> is the container and not the computer it runs on.
+        /// </summary>
+        public bool InContainer { get; set; } = false;
+
+        /// <summary>
         /// Whether the server itself can run evaluations.
         /// </summary>
         public bool ServerExecutorAvailable { get; set; } = false;

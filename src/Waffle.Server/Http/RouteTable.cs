@@ -164,6 +164,10 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(SubjectRequest), ResponseType = typeof(Subject)
             },
+            new ApiRoute("Subjects", "POST", "/api/v1/subjects/models", RoleEnum.TenantAdministrator, 200, "Models of an endpoint that no subject is saved for yet, at most 1,000. Nothing is stored.", new List<string> { "validationFailed", "subjectInvalid", "endpointBlocked", "endpointFailed" })
+            {
+                BodyType = typeof(SubjectModelsRequest), ResponseType = typeof(EnumerationResult<ModelInfo>)
+            },
             new ApiRoute("Subjects", "GET", "/api/v1/subjects/{id}", RoleEnum.Viewer, 200, "Read a subject.", new List<string> { "notFound" })
             {
                 ResponseType = typeof(Subject)
