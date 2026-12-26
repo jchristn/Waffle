@@ -102,7 +102,7 @@ function ComparisonForm({ onClose }: { onClose: () => void }) {
   const refused = [candidateRunId, baselineRunId].flatMap((id) => { const run = data.runs.find((r) => r.id === id); const problem = run ? scoreProblem(run) : null; return problem === null ? [] : [problem]; });
   const specs: FieldSpec[] = [
     ...(asking && home === null ? [asking] : []),
-    { name: 'candidateRunId', label: label('field', 'candidateRunId'), type: 'select', required: true, choices: scored, help: t('compare.candidateHelp') },
+    { name: 'candidateRunId', label: label('field', 'candidateRunId'), type: 'select', wide: true, required: true, choices: scored, help: t('compare.candidateHelp') },
     { name: 'against', label: t('compare.against'), type: 'select', required: true, choices: [{ value: 'run', label: t('compare.aRun') }, { value: 'baseline', label: t('compare.aBaseline') }], initial: baselineId === '' ? 'run' : 'baseline' },
     { name: 'baselineRunId', label: label('field', 'baselineRunId'), type: 'select', required: true, choices: scored, visible: (v) => v.against === 'run' },
     { name: 'baselineId', label: label('field', 'baselineId'), type: 'select', required: true, choices: data.baselines.map((b) => ({ value: b.id, label: b.name, tenantId: b.tenantId })), visible: (v) => v.against === 'baseline' },

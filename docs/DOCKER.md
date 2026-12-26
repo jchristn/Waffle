@@ -192,6 +192,7 @@ docker compose --profile postgres down -v
 | The server restarts again and again | `docker compose logs server` shows the reason, for example a master key that is too short. |
 | `The database cannot be reached` with PostgreSQL | `docker compose logs postgres`. If the password in `.env` changed after the first start, put the old one back. |
 | A model on this computer cannot be reached | Use `host.docker.internal` instead of `127.0.0.1` in its address. |
+| A model on another computer times out, but this computer reaches it | A Docker network may use the same range of addresses, so the request never leaves Docker. Find it with `docker network ls` and `docker network inspect <name>`, and remove it with `docker network rm <name>` if you no longer need it. |
 | Grafana does not accept a changed password | The setting counts only for a new volume. Change the password in Grafana. |
 
 ## Images

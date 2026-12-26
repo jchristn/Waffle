@@ -15,7 +15,7 @@ export function useTenantField(): FieldSpec | null {
     if (!system || tenantId || !tenants) return null;
     const usable = tenants.filter((x) => x.active);
     return {
-      name: 'tenantId', label: t('shell.tenant'), type: 'select', required: true, choices: usable.map((x) => ({ value: x.id, label: x.name })),
+      name: 'tenantId', label: t('shell.tenant'), type: 'select', wide: true, required: true, choices: usable.map((x) => ({ value: x.id, label: x.name })),
       initial: usable.length === 1 ? usable[0]!.id : undefined, help: t('form.tenantHelp'),
     };
   }, [system, tenantId, tenants, t]);

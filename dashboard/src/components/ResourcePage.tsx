@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Action } from './ActionMenu.tsx';
 import DataTable, { type Column, type Filter } from './DataTable.tsx';
-import { Field, FormSummary, readPath, useForm, type FieldSpec } from './Form.tsx';
+import FieldGrid from './FieldGrid.tsx';
+import { FormSummary, readPath, useForm, type FieldSpec } from './Form.tsx';
+import FormSection from './FormSection.tsx';
 import Icon, { type IconName } from './Icon.tsx';
 import Modal from './Modal.tsx';
 import PageHeader from './PageHeader.tsx';
@@ -151,15 +153,14 @@ export function ResourceForm({ title, specs, source, note, remedy, onSave, onClo
   const close = async () => {
     if (!form.dirty || (await confirm({ title: t('resource.discardTitle'), message: t('resource.discardBody'), action: t('resource.discard'), danger: true }))) onClose();
   };
-  const short = fixed.filter((s) => !['textarea', 'json', 'list', 'pairs', 'headerSecrets', 'checkbox'].includes(s.type));
-  const long = fixed.filter((s) => !short.includes(s));
+  const sections = [...new Set(fixed.flatMap((s) => s.section ?? []))];
   return (
     <Modal title={title} onClose={() => void close()} footer={<><button type="button" className="btn" onClick={() => void close()}>{t('common.cancel')}</button><button type="submit" form="resource-form" className="btn btn-primary" disabled={busy}>{action ?? t('common.save')}</button></>}>
       <form id="resource-form" className="form" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <FormSummary form={form} attempted={attempted} />
         {form.serverError && remedy?.(form.serverError)}
-        <div className="form-grid">{short.map((s) => <Field key={s.name} spec={s} form={form} />)}</div>
-        {long.map((s) => <Field key={s.name} spec={s} form={form} />)}
+        <FieldGrid specs={fixed.filter((s) => !s.section)} form={form} />
+        {sections.map((title) => <FormSection key={title} title={title} specs={fixed.filter((s) => s.section === title)} form={form} />)}
         {note}
       </form>
     </Modal>

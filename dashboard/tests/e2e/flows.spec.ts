@@ -91,6 +91,41 @@ test('the wizard is large, keeps its size and fits a small screen', async ({ pag
   expect(small.y >= 0 && small.y + small.height <= 700).toBe(true);
 });
 
+test('the wizard gives the model a whole row and names the endpoint after it', async ({ page }) => {
+  await signIn(page, { as: 'research', wizard: true });
+  await page.goto('/home');
+  await settled(page);
+  const wizard = page.getByRole('dialog', { name: 'Setup' });
+  // The tenant has a subject by now, so the wizard opens from the menu and offers that one first.
+  if (!(await wizard.count())) await page.getByRole('button', { name: 'Setup', exact: true }).click();
+  await page.getByTestId('wizard-skip').click();
+  if (await page.locator('#wizard-existing').count()) await page.locator('#wizard-existing').selectOption('');
+  await field(page, 'provider').selectOption('ollama');
+  await wizard.getByRole('button', { name: 'List models' }).click();
+  await wizard.getByRole('listbox').getByRole('option').first().click();
+  const chosen = await field(page, 'model').inputValue();
+  await expect(field(page, 'name')).toHaveValue(chosen);
+  expect((await field(page, 'model').boundingBox())!.width).toBeGreaterThan(700);
+  expect((await field(page, 'endpoint').boundingBox())!.width).toBeGreaterThan(400);
+});
+
+test('the parts of a tall dialog keep their height and never overlap', async ({ page }) => {
+  await signIn(page);
+  const open = [
+    ['/runs/run_1007/tools', () => page.getByRole('button', { name: 'shop/cart.py' }).first().click()],
+    ['/audit', () => page.locator('table.data tbody tr').first().locator('td').nth(1).click()],
+  ] as const;
+  for (const [route, show] of open) {
+    await go(page, route);
+    await show();
+    await expect(page.locator('.modal')).toBeVisible();
+    const parts = await page.locator('.modal-body').evaluate((body) => Array.from(body.children).map((x) => ({ top: x.getBoundingClientRect().top, bottom: x.getBoundingClientRect().bottom, cut: x.scrollHeight - x.clientHeight })));
+    expect(parts.length).toBeGreaterThan(1);
+    parts.forEach((p, i) => { expect(p.cut).toBeLessThan(4); if (i > 0) expect(p.top).toBeGreaterThanOrEqual(parts[i - 1]!.bottom); });
+    await page.keyboard.press('Escape');
+  }
+});
+
 test('every step of the wizard can be skipped, and it can be opened again', async ({ page }) => {
   await signIn(page, { as: 'research', wizard: true });
   await page.goto('/home');

@@ -5,7 +5,7 @@ import { isAbort, toApiError, type ApiError } from '../api/errors.ts';
 import type { SubjectModelsRequest } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useText } from '../i18n/useText.ts';
-import { dockerAddress } from '../utils/address.ts';
+import { dockerAddress, privateHost } from '../utils/address.ts';
 import { errorText } from '../utils/errorText.ts';
 
 interface Answer {
@@ -20,13 +20,15 @@ interface Answer {
  * The input of a model name with a button that asks the endpoint for its models and a list to choose from. Typing a name
  * stays possible at any time.
  */
-export default function ModelPicker({ children, inputId, request, problem, tenantId, value, onPick }: {
+export default function ModelPicker({ children, inputId, request, problem, tenantId, value, inContainer = () => false, onPick }: {
   children: ReactNode; inputId: string;
   /** How to reach the endpoint. */
   request: SubjectModelsRequest;
   /** Why the endpoint cannot be asked yet. */
   problem: string | null;
-  tenantId?: string | null; value: string; onPick: (model: string) => void;
+  tenantId?: string | null; value: string;
+  /** Whether the server runs in a container. */
+  inContainer?: () => boolean; onPick: (model: string) => void;
 }) {
   const { t } = useText();
   const { api } = useSession();
@@ -91,6 +93,9 @@ export default function ModelPicker({ children, inputId, request, problem, tenan
   };
 
   const docker = current?.error?.code === 'endpointFailed' && current.error.parameters.reason === 'unreachable' && !request.runnerOnly ? dockerAddress(request.endpoint) : null;
+  const failed = current?.error?.code === 'endpointFailed' && ['unreachable', 'timedOut'].includes(String(current.error.parameters.reason)) && !request.runnerOnly;
+  // A Docker network with the same addresses hides computers of the local network from the container.
+  const hidden = failed && inContainer() ? privateHost(request.endpoint) : null;
   return (
     <div className="model-picker">
       <div className="with-button">
@@ -118,7 +123,7 @@ export default function ModelPicker({ children, inputId, request, problem, tenan
         {loading && <p className="field-help">{t('models.loading')}</p>}
         {open && <p className="field-help">{found.length === 0 ? t('models.noMatch') : t('models.found', { count: found.length })}{(current?.total ?? 0) > (ids?.length ?? 0) && ` ${t('models.limited')}`}</p>}
         {ids?.length === 0 && <Notice>{t('models.empty')}</Notice>}
-        {current?.error && <Notice tone="danger">{errorText(current.error)}{docker && <> {t('models.dockerHint', { address: `\u2066${docker}\u2069` })}</>}</Notice>}
+        {current?.error && <Notice tone="danger">{errorText(current.error)}{docker && <> {t('models.dockerHint', { address: `\u2066${docker}\u2069` })}</>}{hidden && <> {t('models.networkHint', { address: `\u2066${hidden}\u2069` })}</>}</Notice>}
       </div>
     </div>
   );

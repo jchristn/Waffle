@@ -14,3 +14,10 @@ export function dockerAddress(endpoint: string | null | undefined): string | nul
   url.hostname = 'host.docker.internal';
   return url.href.replace(/\/$/, '');
 }
+
+/** The host of an address in a private IPv4 network, or null for any other address. */
+export function privateHost(endpoint: string | null | undefined): string | null {
+  if (!endpoint || !URL.canParse(endpoint)) return null;
+  const { hostname } = new URL(endpoint);
+  return /^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/.test(hostname) ? hostname : null;
+}

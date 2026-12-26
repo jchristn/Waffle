@@ -40,6 +40,12 @@ export interface FieldSpec extends Omit<FieldRules, 'options'> {
   fills?: (value: FieldValue, values: FormValues) => FormValues;
   /** Something around the input of a text field, such as a button that offers values. */
   around?: (input: ReactNode, inputId: string, form: FormState) => ReactNode;
+  /** Give the field a whole row, or not. Without it, its type decides. */
+  wide?: boolean;
+  /** Title of the part of the form that the field belongs to. Fields without one come first. */
+  section?: string;
+  /** Keep the section closed until somebody opens it. */
+  folded?: boolean;
   /** The server leaves out white space around the value, as for a pasted key. The field says so. Never for a password. */
   trimmed?: boolean;
 }
@@ -67,6 +73,12 @@ export interface FormState {
 export function choicesOf(spec: FieldSpec, values: FormValues): readonly Option[] | undefined {
   if (!('tenantId' in values)) return spec.choices;
   return spec.choices?.filter((c) => c.tenantId === undefined || c.tenantId === null || c.tenantId === values.tenantId);
+}
+
+/** Whether a field still has no value of its own. */
+export function isEmptyField(spec: FieldSpec, values: FormValues): boolean {
+  const value = values[spec.name] ?? '';
+  return value === '' || value === (spec.initial ?? '');
 }
 
 const isRequired = (spec: FieldSpec, values: FormValues): boolean => spec.required === true || spec.requiredWhen?.(values) === true;

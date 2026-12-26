@@ -165,6 +165,9 @@ test('extra headers take their value from a secret, and a readable key gives a w
   await field(page, 'endpoint').fill('http://127.0.0.1:9/v1');
   await field(page, 'model').fill('m');
   await field(page, 'inputPricePerMillionTokens').fill('1e400');
+  // Leaving the field shows its problem, which moves what is below it.
+  await field(page, 'inputPricePerMillionTokens').blur();
+  await page.locator('.modal summary').click();
   await field(page, 'headers').fill('X-Org: research');
   const warning = page.locator('.modal .notice', { hasText: 'looks like a key' });
   await expect(warning).toHaveCount(0);

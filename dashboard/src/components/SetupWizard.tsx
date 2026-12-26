@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import Icon from './Icon.tsx';
 import Modal from './Modal.tsx';
 import PasswordFields, { usePasswordForm } from './PasswordFields.tsx';
-import { Field, FormSummary, useForm, type FieldSpec } from './Form.tsx';
+import FieldValue from './FieldValue.tsx';
+import FieldGrid from './FieldGrid.tsx';
+import { FormSummary, useForm, type FieldSpec, type FormState } from './Form.tsx';
 import { Loading, Notice } from './States.tsx';
 import { toApiError, type ApiError } from '../api/errors.ts';
 import type { Subject, SubjectTestResponse } from '../api/types.ts';
@@ -68,6 +70,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
   // What the form of the endpoint held when it was saved. Without it, a saved form would look like new input.
   const [kept, setKept] = useState<Record<string, unknown> | undefined>(undefined);
 
+  const part = (names: readonly string[], form: FormState) => <FieldGrid specs={specs.filter((s) => names.includes(s.name))} form={form} />;
   const entering = saved !== null || choice === NEW;
   const pick = (id: string) => { setPicked(id); setResult(null); setAttempted(false); };
 
@@ -152,7 +155,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
       {step === 'password' && (
         <>
           <p>{changed ? t('password.changed') : t('wizard.passwordAbout')}</p>
-          <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}><FormSummary form={password.state} attempted={attempted} /><PasswordFields form={password} /><button type="submit" hidden /></form>
+          <form className="form form-narrow" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}><FormSummary form={password.state} attempted={attempted} /><PasswordFields form={password} /><button type="submit" hidden /></form>
         </>
       )}
       {step === 'endpoint' && existing.loading && !existing.data && <Loading />}
@@ -165,15 +168,14 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
               <p className="field-help">{t('wizard.existingHelp')}</p>
             </div>
           )}
+          {!entering && subject && <EndpointFacts subject={subject} />}
           {entering && <><p>{t('wizard.endpointAbout')}</p>
           <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
             <FormSummary form={endpoint} attempted={attempted} />
             {/* The key comes before the model, because the list of models may need it. */}
-            <div className="form-grid">
-              {specs.filter((s) => s.name !== 'model').map((s) => <Field key={s.name} spec={s} form={endpoint} />)}
-              {keySpecs.map((s) => <Field key={s.name} spec={s} form={keyForm} />)}
-              {specs.filter((s) => s.name === 'model').map((s) => <Field key={s.name} spec={s} form={endpoint} />)}
-            </div>
+            {part(['tenantId', 'provider', 'endpoint'], endpoint)}
+            <FieldGrid specs={keySpecs} form={keyForm} />
+            {part(['model', 'name'], endpoint)}
             <button type="submit" hidden />
           </form></>}
         </>
@@ -181,11 +183,22 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
       {step === 'test' && (
         <>
           <p>{subject ? t('wizard.testAbout', { name: subject.name }) : t('wizard.noEndpoint')}</p>
+          {subject && <EndpointFacts subject={subject} />}
           {result && <TestResult result={result} />}
         </>
       )}
-      {step === 'run' && <p>{subject ? t('wizard.runAbout', { name: subject.name }) : t('wizard.noEndpoint')}</p>}
+      {step === 'run' && <><p>{subject ? t('wizard.runAbout', { name: subject.name }) : t('wizard.noEndpoint')}</p>{subject && <EndpointFacts subject={subject} />}</>}
     </Modal>
+  );
+}
+
+/** What the wizard goes on with. */
+function EndpointFacts({ subject }: { subject: Subject }) {
+  const { label } = useText();
+  return (
+    <dl className="record endpoint-facts">
+      {(['name', 'provider', 'endpoint', 'model'] as const).map((name) => <div key={name}><dt>{label('field', name)}</dt><dd className="wrap-anywhere"><FieldValue name={name} value={subject[name]} /></dd></div>)}
+    </dl>
   );
 }
 
