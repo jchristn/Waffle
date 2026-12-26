@@ -118,6 +118,13 @@ namespace Test.Shared.Server
             string path = host.Server.Services.Settings.Current.Database.Filename;
             string away = path + ".away";
             (await host.Anonymous.GetAsync("/ready", ct).ConfigureAwait(false)).Expect(200);
+            if (OperatingSystem.IsWindows())
+            {
+                // Windows does not let anybody move or delete the file while the server has it open.
+                CoreAssert.Throws<IOException>(() => File.Move(path, away), "the open file stays");
+                (await host.Anonymous.GetAsync("/ready", ct).ConfigureAwait(false)).Expect(200);
+                return;
+            }
             File.Move(path, away);
             try
             {
