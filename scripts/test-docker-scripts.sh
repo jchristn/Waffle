@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the start, update and reset scripts of docker/ against a stand-in for Docker that only writes down its arguments.
+# Run the build scripts and the start, update and reset scripts of docker/ against a stand-in for Docker that only writes down its arguments.
 # With PowerShell 7 (pwsh) installed, the script behind the .bat files must give the same calls and exit codes.
 # Works on a copy, so it needs no Docker and never touches docker/.env. Usage: scripts/test-docker-scripts.sh
 set -euo pipefail
@@ -27,7 +27,7 @@ fail() { echo "FAILED: $*" >&2; exit 1; }
 run() {
   local kind="$1" name="$2" expected="$3" input="$4" action="$5" code=0
   shift 5
-  local folder="$work/$kind stack $name/docker" script
+  local folder="$work/$kind stack $name/docker" script="$action.sh"
   if [ ! -d "$folder" ]; then
     mkdir -p "$folder"
     # The folder has spaces on purpose. A copy of the caller's own .env must not come along.
@@ -36,8 +36,8 @@ run() {
   export FAKE_LOG="$work/$kind-$name.log"
   : > "$FAKE_LOG"
   if [ "$kind" = sh ]; then
-    script="$(find "$folder" -name "$action.sh")"
-    printf '%s\n' "$input" | "$script" "$@" > "$work/$kind-$name.out" 2>&1 || code=$?
+    if [ "$action" = reset ]; then script=factory/reset.sh; fi
+    printf '%s\n' "$input" | "$folder/$script" "$@" > "$work/$kind-$name.out" 2>&1 || code=$?
   else
     if [ "${1:-}" = "--postgres" ]; then set -- -Postgres; fi
     printf '%s\n' "$input" | pwsh -NoProfile -File "$folder/common/stack.ps1" "$action" "$@" > "$work/$kind-$name.out" 2>&1 || code=$?
@@ -101,6 +101,7 @@ done
 run sh usage 2 "" start --wrong
 run sh usage 2 "" start --postgres more
 run sh usage 2 "" update more
+run sh usage 2 "" reset more
 [ ! -s "$work/sh-usage.log" ] || fail "a wrong argument still called Docker."
 
 if [ "${#kinds[@]}" -eq 2 ]; then
@@ -109,4 +110,37 @@ if [ "${#kinds[@]}" -eq 2 ]; then
     diff <(grep -v '^volume ls' "$work/sh-$name.log") <(grep -v '^volume ls' "$work/ps1-$name.log") || fail "sh and ps1 call Docker differently: $name."
   done
 fi
+
+# The build scripts publish to a registry, so they run from a copy and only with the stand-in.
+mkdir "$work/build scripts"
+cp "$root"/build-*.sh "$work/build scripts/"
+unset BUILDER PLATFORMS
+# build <expected exit code> <script> [arguments]: calls go to build.log.
+build() {
+  local expected="$1" script="$2" code=0
+  shift 2
+  export FAKE_LOG="$work/build.log"
+  : > "$FAKE_LOG"
+  "$work/build scripts/$script.sh" "$@" > "$work/build.out" 2>&1 || code=$?
+  [ "$code" -eq "$expected" ] || { cat "$work/build.out" >&2; fail "$script $* ended with $code instead of $expected."; }
+}
+for script in build-server build-dashboard build-all; do
+  for wrong in "" "--local" "a/b" "a b" "-x" "v1 v2"; do
+    # shellcheck disable=SC2086 # "v1 v2" and "a b" are two arguments on purpose.
+    build 2 "$script" $wrong
+    [ ! -s "$work/build.log" ] || fail "$script $wrong called Docker."
+  done
+  build 2 "$script" "a b"
+  build 0 "$script" --local v9.9.9
+  has "$work/build.log" ":v9.9.9 "
+  for word in push buildx latest pull; do has_not "$work/build.log" "$word"; done
+  build 0 "$script" v9.9.9
+  has "$work/build.log" "--platform linux/amd64,linux/arm64"
+  has "$work/build.log" "--push"
+done
+[ "$(grep -c '^buildx build' "$work/build.log")" -eq 2 ] || fail "build-all does not build both images."
+export FAKE_FAIL="build -t jchristn77/waffle-server:v9.9.9 -f src/Waffle.Server/Dockerfile ."
+build 9 build-all --local v9.9.9
+has_not "$work/build.log" waffle-dashboard
+unset FAKE_FAIL
 echo "The Docker scripts work: ${kinds[*]}."

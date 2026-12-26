@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Delete everything this stack stored and start again with factory settings. docker/.env and its keys stay.
-# Lists what it deletes and asks first. Usage: docker/reset.sh     unattended: echo RESET | docker/reset.sh
+# Lists what it deletes and asks first. Usage: docker/factory/reset.sh     unattended: echo RESET | docker/factory/reset.sh
 set -euo pipefail
-cd "$(dirname "$0")"
-# shellcheck source=common/env.sh
+if [ $# -ne 0 ]; then
+  sed -n '2,3s/^# //p' "$0" >&2
+  exit 2
+fi
+cd "$(dirname "$0")/.."
+# shellcheck source=../common/env.sh
 . common/env.sh
 prepare
 project="$(docker compose config --format json | sed -n 's/^  "name": "\(.*\)",*$/\1/p')"

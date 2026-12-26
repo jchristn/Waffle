@@ -31,7 +31,7 @@ These checks are not part of the suites. CI runs them too:
 |---|---|
 | `scripts/test-consumer.sh` | The packed library from a program outside the solution, its API against 0.1.0, and every C# sample in the documents |
 | `scripts/test-packages.sh [folder]` | The contents of both NuGet packages, and the packed tool from outside the repository. Leaves the global tool alone |
-| `scripts/test-docker-scripts.sh` | The scripts in `docker/` against a stand-in for Docker, and the PowerShell one when `pwsh` is installed |
+| `scripts/test-docker-scripts.sh` | The build scripts and those in `docker/` against a stand-in for Docker, and the PowerShell one when `pwsh` is installed |
 | `scripts/test-postman.sh [--no-model]` | The Postman collection with Newman against a new server |
 | `scripts/validate-packs.sh --docker` | The shipped task packs, in containers |
 | `npm run check`, `npm run contract:check`, `npm run build`, `npm run test:e2e` in `dashboard/` | Types, lint, translations, unit tests, contract, bundle and browser tests |

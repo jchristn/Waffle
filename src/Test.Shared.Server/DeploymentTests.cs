@@ -89,7 +89,8 @@ namespace Test.Shared.Server
             CoreAssert.True(names.Count >= 12, "variables found: " + names.Count);
             Same(new List<string>(), names.Where(n => !known.Contains(n)), "variables that the server does not read");
 
-            string factory = Directory.GetFiles(Path.Combine(Root(), "docker"), "waffle.json", SearchOption.AllDirectories).Single();
+            string factory = Path.Combine(Root(), "docker", "factory", "waffle", "waffle.json");
+            CoreAssert.True(Service("server").Contains("- ./factory/waffle:/app/factory:ro", StringComparison.Ordinal) && Read("src/Waffle.Server/docker-entrypoint.sh").Contains("cp /app/factory/waffle.json", StringComparison.Ordinal), "the factory settings are mounted where the server looks for them");
             foreach (string database in new string[] { "sqlite", "postgresql" })
             {
                 Dictionary<string, string> values = Regex.Matches(server, "^      (WAFFLE_[A-Z_]+): (.*)$", RegexOptions.Multiline).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
@@ -261,7 +262,8 @@ namespace Test.Shared.Server
             }
             CoreAssert.True(count >= 25, "scripts found: " + count);
             foreach (string script in files.Where(f => Path.GetExtension(f) == ".bat" && !f.Contains(Path.Combine("scripts", "windows"), StringComparison.Ordinal))) CoreAssert.True(File.Exists(Path.ChangeExtension(script, ".sh")), script + " has no .sh file");
-            foreach (string script in Directory.GetFiles(Path.Combine(Root(), "docker"), "*.sh", SearchOption.AllDirectories).Where(f => !f.Contains("common", StringComparison.Ordinal))) CoreAssert.True(File.Exists(Path.ChangeExtension(script, ".bat")), script + " has no .bat file");
+            foreach (string name in new string[] { "build-all", "build-server", "build-dashboard", "docker/start", "docker/update", "docker/factory/reset" }) CoreAssert.True(File.Exists(Path.Combine(Root(), name + ".sh")), name + ".sh is missing");
+            foreach (string script in files.Where(f => Path.GetDirectoryName(f) == Path.GetFullPath(Root()) && Path.GetExtension(f) == ".sh").Concat(Directory.GetFiles(Path.Combine(Root(), "docker"), "*.sh", SearchOption.AllDirectories)).Where(f => !f.Contains("common", StringComparison.Ordinal))) CoreAssert.True(File.Exists(Path.ChangeExtension(script, ".bat")), script + " has no .bat file");
             return Task.CompletedTask;
         }
 

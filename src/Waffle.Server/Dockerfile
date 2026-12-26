@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 WORKDIR /app
 COPY --from=build /out/ ./
 COPY LICENSE.md ./
-COPY docker/waffle/waffle.json ./factory/waffle.json
+COPY docker/factory/waffle/waffle.json ./factory/waffle.json
 COPY --chmod=755 src/Waffle.Server/docker-entrypoint.sh /usr/local/bin/waffle-entrypoint
 # The base image has this user, with id 1654. A new volume takes over the owner of the folder.
 RUN mkdir data && chown "$APP_UID:$APP_UID" data

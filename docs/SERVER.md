@@ -103,7 +103,8 @@ The file groups settings by the first part of their names:
 ```json
 {
   "rest": { "port": 9000 },
-  "runs": { "maxActive": 6, "maxActivePerTenant": 3 }
+  "runs": { "maxActive": 6, "maxActivePerTenant": 3 },
+  "retention": { "telemetryDays": 365 }
 }
 ```
 
@@ -167,7 +168,7 @@ A job deletes old data every `retention.sweepMinutes`:
 | Data | Kept for | What stays |
 |---|---|---|
 | Captured content, and the journal of an unfinished run | `retention.contentDays`, 30 | Sizes and hashes of the texts |
-| Detailed telemetry rows | `retention.telemetryDays`, 90 | Scores, performance results and the report. [Sizes](TELEMETRY.md#size-and-retention) |
+| Detailed telemetry rows | `retention.telemetryDays`, 365 | Scores, performance results and the report. [Sizes](TELEMETRY.md#size-and-retention) |
 | Request history | `retention.requestHistoryDays`, 30 | |
 | Audit events | `retention.auditDays`, 365 | |
 | Finished jobs and exported files | `retention.jobDays`, 30 | |
@@ -365,7 +366,7 @@ The table is written from `SettingsCatalog`. After a change there, run
 | Setting | Default | Limits | Applies | Meaning |
 |---|---|---|---|---|
 | `retention.contentDays` | `30` | 1 to 3,650 | at once | Days to keep captured content of runs that are not pinned, with the journal that an unfinished run is continued from. |
-| `retention.telemetryDays` | `90` | 1 to 3,650 | at once | Days to keep detailed telemetry rows. Scores, checks and performance results are kept. |
+| `retention.telemetryDays` | `365` | 1 to 3,650 | at once | Days to keep detailed telemetry rows. Scores, checks and performance results are kept. |
 | `retention.requestHistoryDays` | `30` | 1 to 3,650 | at once | Days to keep request history. |
 | `retention.auditDays` | `365` | 1 to 3,650 | at once | Days to keep audit events. |
 | `retention.jobDays` | `30` | 1 to 3,650 | at once | Days to keep finished jobs and exported files. |

@@ -202,6 +202,17 @@ jobs:
           if not %errorlevel%==2 exit /b 1
           call docker\update.bat more
           if not %errorlevel%==2 exit /b 1
+          call docker\factory\reset.bat more
+          if not %errorlevel%==2 exit /b 1
+          rem Only calls that are refused: a valid tag without --local publishes the images.
+          call build-server.bat
+          if not %errorlevel%==2 exit /b 1
+          call build-server.bat --local
+          if not %errorlevel%==2 exit /b 1
+          call build-dashboard.bat --local a/b
+          if not %errorlevel%==2 exit /b 1
+          call build-dashboard.bat --local v1 v2
+          if not %errorlevel%==2 exit /b 1
           exit /b 0
 
   dashboard:
