@@ -1026,7 +1026,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
   - Names and descriptions of settings are translated into all 12 languages.
   - At release: the text `runner.installAbout` says that 0.2.0 must be installed from source. Change it in 12 languages once it is published.
 - [x] Show which stored keys still use the old master key after a rotation.
-- [x] Container images `v0.2.0` and `latest` for amd64 and arm64, with their pages on Docker Hub. Published from 993a0a2 on 2026-12-26 at Joel's request, before the judge counts toward limits. The instructions of the page were followed with the published images.
+- [x] Container images `v0.2.0` and `latest` for amd64 and arm64, with their pages on Docker Hub. Published from 993a0a2 on 2026-12-26 at Joel's request, before the judge counts toward limits. The instructions of the page were followed with the published images. Published again from 899337a on the same day, with the judge in the limits, the menu with tabs, Ollama and the list of models.
 - [ ] Publish the images again for the release, from the released commit.
 - [ ] With Joel's approval: NuGet packages, tag and release.
 
