@@ -324,7 +324,7 @@ namespace Waffle.Execution
                 OnRetry?.Invoke(message);
                 counters.Retrying?.Invoke(new TrialEvent { Message = message, Attempt = attempt, MaxRetries = maxRetries, Error = failure.Message, Failure = m.Failure });
                 if (delay <= TimeSpan.Zero) continue;
-                using (CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(token, Stopping)) await Task.Delay(delay, wait.Token).ConfigureAwait(false);
+                using (CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(token, Stopping)) await FullWait.RunAsync(delay, TimeProvider.System, wait.Token).ConfigureAwait(false);
             }
         }
 

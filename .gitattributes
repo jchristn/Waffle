@@ -1,3 +1,5 @@
+# LF everywhere, so that a build on Windows packs the same files and the tests read the same text.
+* text=auto eol=lf
 # Shell scripts must keep LF line endings, even in a Windows checkout used from WSL.
 *.sh text eol=lf
 *.bat text eol=crlf

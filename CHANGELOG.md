@@ -46,6 +46,7 @@ alpha and may contain breaking changes.
 - Release files no longer contain the build folder. The runner service accepts `$` in the path of the program and refuses line breaks in variables. Releases have a checksum file.
 - Trials of pack tasks stay available after a run, and tasks link to them. Runs on a runner show progress every two seconds.
 - Comparison warnings and runner errors have codes and translations.
+- A retry never comes earlier than the server asked, also on Windows. The Linux service of the runner starts when the path of `waffle` contains quotes or backslashes.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

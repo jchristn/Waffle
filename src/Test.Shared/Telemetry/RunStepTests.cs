@@ -502,7 +502,7 @@ namespace Test.Shared.Telemetry
             EvaluationRequest request = RunFixture.Request(subject);
             request.Profile = RunFixture.Profile(_Performance + ",\"packs\":{\"trials\":1}");
             request.Performance = new PerformanceRequest { Probes = new List<string> { PerformanceProbes.Latency } };
-            request.Packs = new PackStepRequest { Packs = new List<TaskPack> { RecordedRuns.Pack() }, Subject = agent, AllowCommands = PackBuilder.HasShell };
+            request.Packs = new PackStepRequest { Packs = new List<TaskPack> { RecordedRuns.Pack() }, Subject = agent, AllowCommands = true };
             return request;
         }
 
