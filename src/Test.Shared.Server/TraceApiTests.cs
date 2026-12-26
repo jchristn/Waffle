@@ -122,6 +122,14 @@ namespace Test.Shared.Server
             string run = await DoneAsync(host, "values", ct).ConfigureAwait(false);
             List<Trial> trials = await ListAsync<Trial>(host, run, "trials", ct).ConfigureAwait(false);
             CoreAssert.True(trials.All(t => t.StartedUtc != null && t.StartOffsetMs >= 0 && t.QueueMs >= 0 && t.GradingMs >= 0 && t.HasTranscript && t.Status == "graded" && t.Dimension == "output"), "trials keep their timing");
+            foreach (Trial t in trials)
+            {
+                double model = (t.FirstOutputWaitMs ?? 0) + (t.GeneratingMs ?? 0) + (t.ResponseMs ?? 0);
+                double sum = (t.QueueMs ?? 0) + (t.SetupMs ?? 0) + (t.RequestWaitMs ?? 0) + (t.RetryWaitMs ?? 0) + model + (t.ToolMs ?? 0) + (t.GradingMs ?? 0) + (t.CleanupMs ?? 0) + (t.OtherMs ?? 0);
+                CoreAssert.True(t.TotalMs > 0 && Math.Abs(t.TotalMs.Value - sum) < 0.01 && Math.Abs(t.ModelMs!.Value - model) < 0.01, "the parts of " + t.Id + " add up to " + sum + " of " + t.TotalMs);
+                CoreAssert.True(t.FirstOutputWaitMs > 0 && t.Missing.ContainsKey("setupMs") == (t.SetupMs == null), "parts have a value or a reason: " + String.Join(", ", t.Missing.Select(m => m.Key + " " + m.Value)));
+                CoreAssert.True(t.Missing.Keys.All(k => k.EndsWith("Ms", StringComparison.Ordinal)), "reasons are about times");
+            }
             RequestAttempt busy = (await ListAsync<RequestAttempt>(host, run, "attempts", ct).ConfigureAwait(false)).First(a => a.RetryDecision == "retried");
             CoreAssert.True(busy.StatusCode == 200 && busy.Number == 1 && busy.ErrorClass == "httpStatus" && busy.Error == "busy" && busy.RetryDelayMs == 20, "a retried attempt: " + busy.StatusCode + " " + busy.ErrorClass + " " + busy.Error);
             RequestAttempt good = (await ListAsync<RequestAttempt>(host, run, "attempts", ct).ConfigureAwait(false)).First(a => a.RetryDecision == null);

@@ -1,10 +1,13 @@
 namespace Waffle.Server.Core.Services
 {
+    using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Performance;
     using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
@@ -137,14 +140,40 @@ namespace Waffle.Server.Core.Services
             ret.JudgeRequests = run.JudgeRequests;
             ret.TokensEstimated = run.TokensEstimated;
             ret.EstimatedCostUsd = run.EstimatedCostUsd;
+            ret.MeasurementRequests = run.MeasurementRequests;
+            ret.MeasurementInputTokens = run.MeasurementInputTokens;
+            ret.MeasurementOutputTokens = run.MeasurementOutputTokens;
+            ret.MeasurementCostUsd = run.MeasurementCostUsd;
+            ret.JudgeInputTokens = run.JudgeInputTokens;
+            ret.JudgeOutputTokens = run.JudgeOutputTokens;
+            if (run.Source == RunSourceEnum.Replay || run.JudgeInputTokens != null)
+            {
+                // Its trials repeat what the original run used. Here only the judge was asked.
+                ret.ByDimension.Clear();
+                ret.ByTemplate.Clear();
+                ret.ByPurpose.Clear();
+                if (run.JudgeRequests > 0) ret.ByPurpose.Add(Group("judge", run.JudgeRequests, run.JudgeInputTokens ?? 0, run.JudgeOutputTokens ?? 0, run.EstimatedCostUsd));
+                return ret;
+            }
             // Without records of requests, the totals of the run still say what the subject and the judge used.
             if (ret.ByPurpose.Count < 1)
             {
-                bool priced = run.EstimatedCostUsd != null;
                 if (run.JudgeRequests > 0) ret.ByPurpose.Add(new UsageGroup { Key = "judge", Runs = 1, Requests = run.JudgeRequests });
-                if (run.Requests > 0) ret.ByPurpose.Add(new UsageGroup { Key = "subject", Runs = 1, Trials = run.CompletedTrials, Requests = run.Requests, InputTokens = run.InputTokens, OutputTokens = run.OutputTokens, CostUsd = run.EstimatedCostUsd, PricedRuns = priced ? 1 : 0, UnpricedRuns = !priced && run.InputTokens + run.OutputTokens > 0 ? 1 : 0 });
+                if (run.Requests > 0)
+                {
+                    UsageGroup subject = Group("subject", run.Requests, run.InputTokens, run.OutputTokens, run.EstimatedCostUsd);
+                    subject.Trials = run.CompletedTrials;
+                    ret.ByPurpose.Add(subject);
+                }
             }
+            if (run.MeasurementRequests > 0 && !ret.ByPurpose.Exists(g => g.Key == "performance")) ret.ByPurpose.Add(Group("performance", run.MeasurementRequests, run.MeasurementInputTokens, run.MeasurementOutputTokens, run.MeasurementCostUsd));
+            ret.ByPurpose = ret.ByPurpose.OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
             return ret;
+        }
+
+        private static UsageGroup Group(string purpose, long requests, long input, long output, decimal? cost)
+        {
+            return new UsageGroup { Key = purpose, Runs = 1, Requests = requests, InputTokens = input, OutputTokens = output, CostUsd = cost, PricedRuns = cost != null ? 1 : 0, UnpricedRuns = cost == null && input + output > 0 ? 1 : 0 };
         }
 
         /// <summary>List everything recorded in a trial.</summary>

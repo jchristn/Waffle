@@ -74,6 +74,18 @@ namespace Waffle.Performance
             return new ReportMessage(ReportMessageCodes.WorkloadNoSuccess, "no measured request succeeded");
         }
 
+        internal static ReportMessage NotAlone()
+        {
+            return new ReportMessage(ReportMessageCodes.MeasurementNotAlone, "The limiter could not keep other work off the host, so the times may include waiting for it.");
+        }
+
+        internal static ReportMessage Shared(double waitMs, int workloads)
+        {
+            string text = "Other work used the same host during the measurement, and requests waited " + (waitMs / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " s for it. The times leave this out.";
+            if (workloads > 0) text += " Rates of simultaneous requests are missing for " + N(workloads) + (workloads == 1 ? " workload." : " workloads.");
+            return new ReportMessage(ReportMessageCodes.MeasurementShared, text).With("waitMs", (long)Math.Round(waitMs)).With("workloads", workloads);
+        }
+
         internal static ReportMessage AllSkipped()
         {
             return new ReportMessage(ReportMessageCodes.WorkloadsAllSkipped, "every workload was skipped");

@@ -392,7 +392,7 @@ namespace Test.Shared.Server
         private static async Task ReplayAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)
         {
             string judge = await SampleWorld.IdAsync(host.Admin, "judges", new { name = "replay judge", subjectId = await SubjectAsync(host.Admin, ct).ConfigureAwait(false) }, ct).ConfigureAwait(false);
-            string parent = (await SampleWorld.ImportAsync(host.Admin, await TestReports.WorseAsync().ConfigureAwait(false), "parent", ct).ConfigureAwait(false)).RunId!;
+            string parent = (await SampleWorld.ImportAsync(host.Admin, await TestReports.JudgedAsync().ConfigureAwait(false), "parent", ct).ConfigureAwait(false)).RunId!;
             (await host.Admin.PostAsync("/api/v1/runs/" + parent + "/replay", new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "judgeId");
             Run replay = (await host.Admin.PostAsync("/api/v1/runs/" + parent + "/replay", new { judgeId = judge }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
             CoreAssert.True(replay.Source == RunSourceEnum.Replay && replay.ParentRunId == parent && replay.JudgeId == judge, "replay");

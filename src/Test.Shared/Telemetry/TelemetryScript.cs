@@ -181,6 +181,8 @@ namespace Test.Shared.Telemetry
             using (TelemetryScope<TrialTelemetry> trial = parent.Begin(new TrialTelemetry { Trial = number }))
             {
                 using (trial.Stage(TelemetryStageEnum.Queued)) await Task.Yield();
+                // The pause and the tool calls below state times of their own, and a trial is not shorter than its parts.
+                await Task.Delay(40).ConfigureAwait(false);
                 using (TelemetryScope<SessionTelemetry> session = trial.Begin(CaseMapper.From(c.Sessions[0], 0, new List<string> { "read" })))
                 {
                     using (TelemetryScope<TurnTelemetry> turn = session.Begin(CaseMapper.Turn(c.Sessions[0].Turns[0].User, 0)))

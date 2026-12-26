@@ -943,7 +943,7 @@
           "type": "number"
         },
         "modelMs": {
-          "description": "Time spent in requests to the subject, retries and waits between them included. Unit: ms.",
+          "description": "Time the subject took to respond, failed attempts included. Waits inside Waffle are left out; requestWaitMs and retryWaitMs have them. Unit: ms.",
           "type": "number"
         },
         "toolMs": {
@@ -951,7 +951,7 @@
           "type": "number"
         },
         "workspaceMs": {
-          "description": "Time spent in workspace commands. Unit: ms.",
+          "description": "Time spent in workspace commands. They run during other parts, so this is not added to them. Unit: ms.",
           "type": "number"
         },
         "gradingMs": {
@@ -960,6 +960,30 @@
         },
         "cleanupMs": {
           "description": "Time spent cleaning up. Unit: ms.",
+          "type": "number"
+        },
+        "requestWaitMs": {
+          "description": "Time requests were held back inside Waffle before they were sent: for the request rate, for a place among all requests, or for room in a budget. Unit: ms.",
+          "type": "number"
+        },
+        "retryWaitMs": {
+          "description": "Pauses between a failed attempt and the next one. Unit: ms.",
+          "type": "number"
+        },
+        "firstOutputWaitMs": {
+          "description": "Time from sending to the first output, added up over the responses that show it. Part of modelMs. Unit: ms.",
+          "type": "number"
+        },
+        "generatingMs": {
+          "description": "Time from the first output to the end, added up over the same responses. Part of modelMs. Unit: ms.",
+          "type": "number"
+        },
+        "responseMs": {
+          "description": "Time of the responses that cannot be divided, because they were not streamed, failed before any output, or came from a harness. Part of modelMs. Unit: ms.",
+          "type": "number"
+        },
+        "otherMs": {
+          "description": "The rest of durationMs: building requests, writing records and everything else that has no field of its own. Unit: ms.",
           "type": "number"
         },
         "turns": {
@@ -1352,7 +1376,7 @@
           "type": "integer"
         },
         "modelMs": {
-          "description": "Time spent in requests. Unit: ms.",
+          "description": "Time the subject took to respond, waits inside Waffle left out. Unit: ms.",
           "type": "number"
         },
         "toolMs": {

@@ -130,7 +130,8 @@
     "runnerEnrolled",
     "runnerEnrollFailed",
     "runnerEnrollLimited",
-    "runnerRevoked"
+    "runnerRevoked",
+    "runnerDeleted"
    ]
   },
   "auditResourceType": {
@@ -193,6 +194,15 @@
     "onRequest",
     "dropped",
     "redacted"
+   ]
+  },
+  "replayProblem": {
+   "open": false,
+   "values": [
+    "noReport",
+    "noConversations",
+    "conversationsIncomplete",
+    "nothingJudged"
    ]
   },
   "stopReason": {
@@ -280,6 +290,7 @@
     "suiteMissing",
     "suiteChanged",
     "replayed",
+    "replayLeftOut",
     "subDimensionShort",
     "dimensionShort",
     "dimensionEmpty",
@@ -300,6 +311,8 @@
     "budgetTight",
     "measurementCanceled",
     "measurementTimeLimit",
+    "measurementNotAlone",
+    "measurementShared",
     "measurementNothingSucceeded",
     "endpointNotReached",
     "workloadAboveMaxContext",
@@ -1716,7 +1729,7 @@
      "name": "trialCount",
      "type": "integer",
      "nullable": false,
-     "text": "Trials planned or stored."
+     "text": "Trials of the run. Before it ends, those that are planned. Cases that do not apply have none."
     },
     {
      "name": "completedTrials",
@@ -1794,7 +1807,7 @@
      "name": "judgeRequests",
      "type": "integer",
      "nullable": false,
-     "text": "Judge requests."
+     "text": "Judge requests. When stored conversations were judged again, those of the new judge."
     },
     {
      "name": "tokensEstimated",
@@ -1806,7 +1819,43 @@
      "name": "estimatedCostUsd",
      "type": "number",
      "nullable": true,
-     "text": "Estimated cost in US dollars."
+     "text": "Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge, because nothing was sent to the model."
+    },
+    {
+     "name": "measurementRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of the performance step. They are not among `requests`."
+    },
+    {
+     "name": "measurementInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens of the performance step. They are not among `inputTokens`."
+    },
+    {
+     "name": "measurementOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Output tokens of the performance step. They are not among `outputTokens`."
+    },
+    {
+     "name": "measurementCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of the performance step in US dollars, or null when it is not known. It is not part of `estimatedCostUsd`."
+    },
+    {
+     "name": "judgeInputTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Input tokens of the judge when stored conversations were judged again, or null in other runs."
+    },
+    {
+     "name": "judgeOutputTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Output tokens of the judge when stored conversations were judged again, or null in other runs."
     },
     {
      "name": "maxTokens",
@@ -1969,6 +2018,12 @@
      "type": "time",
      "nullable": true,
      "text": "When its captured content was deleted by retention."
+    },
+    {
+     "name": "replayBlockedBy",
+     "type": "string",
+     "nullable": true,
+     "text": "Why another judge cannot grade its stored conversations, a value of `replayProblem`, or null when one can."
     },
     {
      "name": "queuedUtc",
@@ -2628,7 +2683,7 @@
      "name": "status",
      "type": "string",
      "nullable": false,
-     "text": "Status from the report."
+     "text": "`graded`, `error` when every trial ended in an error, `notApplicable` or `notRun`."
     },
     {
      "name": "reason",
@@ -2783,7 +2838,7 @@
      "name": "durationMs",
      "type": "integer",
      "nullable": false,
-     "text": "Duration."
+     "text": "Duration of the conversation with the model, as the report states it: waits before and between requests included, the queue and grading left out."
     },
     {
      "name": "queueMs",
@@ -2795,7 +2850,7 @@
      "name": "modelMs",
      "type": "number",
      "nullable": true,
-     "text": "Time waiting for the model."
+     "text": "Time the model took to respond. Waits inside Waffle are left out; requestWaitMs and retryWaitMs have them."
     },
     {
      "name": "toolMs",
@@ -2808,6 +2863,60 @@
      "type": "number",
      "nullable": true,
      "text": "Time grading."
+    },
+    {
+     "name": "setupMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time preparing."
+    },
+    {
+     "name": "requestWaitMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time requests were held back inside Waffle: for the request rate, for a place among all requests, or for room in a budget."
+    },
+    {
+     "name": "retryWaitMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Pauses between a failed attempt and the next one."
+    },
+    {
+     "name": "firstOutputWaitMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time to the first output, added up over the responses that show it. Part of modelMs."
+    },
+    {
+     "name": "generatingMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time from the first output to the end of the same responses. Part of modelMs."
+    },
+    {
+     "name": "responseMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time of the responses that cannot be divided: not streamed, failed before any output, or from a harness. Part of modelMs."
+    },
+    {
+     "name": "cleanupMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time cleaning up."
+    },
+    {
+     "name": "otherMs",
+     "type": "number",
+     "nullable": true,
+     "text": "The rest of totalMs."
+    },
+    {
+     "name": "totalMs",
+     "type": "number",
+     "nullable": true,
+     "text": "The whole time of the trial, from waiting for its turn to the end. It is the sum of queueMs, setupMs, requestWaitMs, retryWaitMs, modelMs, toolMs, gradingMs, cleanupMs and otherMs."
     },
     {
      "name": "inputTokens",
@@ -2886,6 +2995,12 @@
      "type": "boolean",
      "nullable": false,
      "text": "Whether its conversation was kept."
+    },
+    {
+     "name": "missing",
+     "type": "map of string",
+     "nullable": false,
+     "text": "Field to the reason why it has no value, one of `missingReason` in the code lists."
     },
     {
      "name": "contentWithheld",
@@ -3676,7 +3791,7 @@
      "name": "modelMs",
      "type": "number",
      "nullable": true,
-     "text": "Time waiting for the model."
+     "text": "Time the model took to respond, waits inside Waffle left out."
     },
     {
      "name": "toolMs",
@@ -6849,19 +6964,19 @@
      "name": "inputTokens",
      "type": "integer",
      "nullable": false,
-     "text": "Input tokens."
+     "text": "Input tokens, without those of the performance step."
     },
     {
      "name": "outputTokens",
      "type": "integer",
      "nullable": false,
-     "text": "Output tokens."
+     "text": "Output tokens, without those of the performance step."
     },
     {
      "name": "requests",
      "type": "integer",
      "nullable": false,
-     "text": "Requests."
+     "text": "Requests, without those of the performance step."
     },
     {
      "name": "retries",
@@ -6885,7 +7000,43 @@
      "name": "estimatedCostUsd",
      "type": "number",
      "nullable": true,
-     "text": "Estimated cost in US dollars."
+     "text": "Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge."
+    },
+    {
+     "name": "measurementRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of the performance step."
+    },
+    {
+     "name": "measurementInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens of the performance step."
+    },
+    {
+     "name": "measurementOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Output tokens of the performance step."
+    },
+    {
+     "name": "measurementCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Estimated cost of the performance step in US dollars, or null when it is not known."
+    },
+    {
+     "name": "judgeInputTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Input tokens of the judge when stored conversations were judged again, or null in other runs."
+    },
+    {
+     "name": "judgeOutputTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Output tokens of the judge when stored conversations were judged again, or null in other runs."
     },
     {
      "name": "byDimension",
@@ -6903,7 +7054,7 @@
      "name": "byPurpose",
      "type": "UsageGroup[]",
      "nullable": false,
-     "text": "Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge."
+     "text": "Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge. When stored conversations were judged again, only the judge, and `byDimension` and `byTemplate` are empty: `parentRunId` names the run with the usage of the model."
     }
    ]
   },
@@ -6926,43 +7077,67 @@
      "name": "trials",
      "type": "integer",
      "nullable": false,
-     "text": "Trials."
+     "text": "Trials. Those of a run that was judged again count once."
     },
     {
      "name": "requests",
      "type": "integer",
      "nullable": false,
-     "text": "Requests."
+     "text": "Requests, also those of performance steps."
     },
     {
      "name": "inputTokens",
      "type": "integer",
      "nullable": false,
-     "text": "Input tokens."
+     "text": "Input tokens, also those of performance steps."
     },
     {
      "name": "outputTokens",
      "type": "integer",
      "nullable": false,
-     "text": "Output tokens."
+     "text": "Output tokens, also those of performance steps."
     },
     {
      "name": "costUsd",
      "type": "number",
      "nullable": true,
-     "text": "Estimated cost in US dollars of the runs with prices. Null when none has a known cost."
+     "text": "Estimated cost in US dollars, also that of performance steps and of judging stored conversations again. Null when no cost is known."
+    },
+    {
+     "name": "measurementRequests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of the requests that belong to a performance step."
+    },
+    {
+     "name": "measurementInputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of the input tokens that belong to a performance step."
+    },
+    {
+     "name": "measurementOutputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Those of the output tokens that belong to a performance step."
+    },
+    {
+     "name": "measurementCostUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "The part of the cost that belongs to a performance step, or null when it is not known."
     },
     {
      "name": "pricedRuns",
      "type": "integer",
      "nullable": false,
-     "text": "Runs with a known cost, which `costUsd` adds up. Always 0 by dimension and template."
+     "text": "Runs whose whole cost is known, which `costUsd` adds up. Always 0 by dimension and template."
     },
     {
      "name": "unpricedRuns",
      "type": "integer",
      "nullable": false,
-     "text": "Runs that used tokens but have no cost, because their subject has no prices. `costUsd` leaves them out. Always 0 by dimension and template."
+     "text": "Runs that used tokens without a known cost, because their subject has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template."
     }
    ]
   },
@@ -7155,7 +7330,7 @@
      "name": "source",
      "type": "string",
      "nullable": false,
-     "text": "`attempts` when attempt timing was recorded, otherwise `trials`."
+     "text": "`attempts`: the time of each request. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out."
     },
     {
      "name": "count",
@@ -10308,6 +10483,19 @@
    "query": null,
    "status": 200,
    "response": "Runner",
+   "errors": [
+    "notFound",
+    "invalidState"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/runners/{id}",
+   "role": "tenantAdministrator",
+   "request": null,
+   "query": null,
+   "status": 204,
+   "response": null,
    "errors": [
     "notFound",
     "invalidState"

@@ -8,6 +8,7 @@ namespace Waffle.Server.Core.Runs
     using System.Threading.Tasks;
     using SyslogLogging;
     using Waffle.Configuration;
+    using Waffle.Execution;
     using Waffle.Graders;
     using Waffle.Journaling;
     using Waffle.Judging;
@@ -94,6 +95,7 @@ namespace Waffle.Server.Core.Runs
             if (execution.ReplayOf != null)
             {
                 EvaluationReport replay = await new WaffleEvaluator().ReplayAsync(execution.ReplayOf, judge, execution.Suites, token).ConfigureAwait(false);
+                if (replay.Replay != null) replay.Replay.EstimatedCostUsd = RunBudget.Cost(replay.Replay.JudgeInputTokens, replay.Replay.JudgeOutputTokens, execution.JudgeSubject?.InputPricePerMillionTokens, execution.JudgeSubject?.OutputPricePerMillionTokens);
                 return new RunOutcome(replay.Complete ? RunStateEnum.Completed : RunStateEnum.Incomplete, replay);
             }
             Subject stored = execution.Subject ?? throw new InvalidOperationException("The run has no subject.");

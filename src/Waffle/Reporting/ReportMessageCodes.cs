@@ -98,6 +98,11 @@ namespace Waffle.Reporting
         public const string Replayed = "replayed";
 
         /// <summary>
+        /// Warning of a replay: judged cases of the run have no reply to grade. Parameter `cases`.
+        /// </summary>
+        public const string ReplayLeftOut = "replayLeftOut";
+
+        /// <summary>
         /// Warning: too few distinct cases. Parameters `subDimension`, `cases` and `target`.
         /// </summary>
         public const string SubDimensionShort = "subDimensionShort";
@@ -203,6 +208,17 @@ namespace Waffle.Reporting
         public const string MeasurementTimeLimit = "measurementTimeLimit";
 
         /// <summary>
+        /// Warning of a performance result: the limiter could not keep other work off the host. No parameters.
+        /// </summary>
+        public const string MeasurementNotAlone = "measurementNotAlone";
+
+        /// <summary>
+        /// Warning of a performance result: requests waited for other work on the same host. Parameters `waitMs` and
+        /// `workloads`, the number of workloads whose rates are missing for that reason.
+        /// </summary>
+        public const string MeasurementShared = "measurementShared";
+
+        /// <summary>
         /// Reason of a performance result: the first iterations all failed. Parameters `failures` and `error`.
         /// </summary>
         public const string MeasurementNothingSucceeded = "measurementNothingSucceeded";
@@ -280,10 +296,10 @@ namespace Waffle.Reporting
         {
             Canceled, RunTimeLimit, StepTimeLimit, BudgetReached, SameError, ErrorRate,
             Strong, Weak, WeakFrom, ToolsUnsupported, NothingApplicable, NothingEnabled,
-            TrialsRepeated, JudgeFailed, TokensEstimated, SuiteMissing, SuiteChanged, Replayed,
+            TrialsRepeated, JudgeFailed, TokensEstimated, SuiteMissing, SuiteChanged, Replayed, ReplayLeftOut,
             SubDimensionShort, DimensionShort, DimensionEmpty, JudgesMissing, SamplingUnsupported, JournalFailed,
             GraderUnknown, GraderFailed, StepNotEnabled, StepNotGiven, StepLeftOut, StepSkipped, StepStopped, StepFailed, StepIncomplete, TelemetryIncomplete, EmptyAnswers, BudgetTight,
-            MeasurementCanceled, MeasurementTimeLimit, MeasurementNothingSucceeded, EndpointNotReached, WorkloadAboveMaxContext, WorkloadAboveEndpointContext, WorkloadAboveConcurrency,
+            MeasurementCanceled, MeasurementTimeLimit, MeasurementNotAlone, MeasurementShared, MeasurementNothingSucceeded, EndpointNotReached, WorkloadAboveMaxContext, WorkloadAboveEndpointContext, WorkloadAboveConcurrency,
             WorkloadFailuresInARow, WorkloadIterationsMissing, WorkloadNoSuccess, WorkloadsAllSkipped,
             CompareUnmatched, CompareSeeds, CompareTooFewCases, CompareSettings, CompareSuiteVersion, CompareSuiteContent
         };

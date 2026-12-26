@@ -78,6 +78,10 @@ async function readResults(page: Page, id: string, stored: Stored): Promise<void
   await settled(page);
   await expect(page.locator('#main')).toContainText('Conversation');
   await expect(page.locator('#main')).toContainText('Assistant');
+  await expect(page.getByTestId('trial-time')).toContainText('The parts add up to');
+  const time = await api<Record<string, number | null>>(page, `/trials/${trial.id}`);
+  const parts = ['queueMs', 'setupMs', 'requestWaitMs', 'retryWaitMs', 'firstOutputWaitMs', 'generatingMs', 'responseMs', 'toolMs', 'gradingMs', 'cleanupMs', 'otherMs'];
+  expect(Math.abs(parts.reduce((n, k) => n + (time[k] ?? 0), 0) - time.totalMs!)).toBeLessThan(1);
 }
 
 async function deleteRun(page: Page, name: string, id: string): Promise<void> {
@@ -186,6 +190,33 @@ test('settings and the API explorer have words for everything the server sends',
   expect(names.filter((n) => /[a-z]/i.test(n))).toEqual([]);
   expect(names.indexOf('النتائج')).toBe(names.indexOf('عمليات التشغيل') + 1);
   expect(problems).toEqual([]);
+});
+
+test('a run that only measures opens on its results and is part of the sums', async ({ page }) => {
+  await signIn(page);
+  const sum = async () => (await api<{ objects: { measurementRequests: number; requests: number }[] }>(page, '/analytics/usage?groupBy=day')).objects.reduce((n, g) => [n[0]! + g.requests, n[1]! + g.measurementRequests], [0, 0]);
+  await page.goto('/runs/new');
+  await settled(page);
+  const before = await sum();
+  const subject = (await api<{ objects: { id: string }[] }>(page, '/subjects')).objects[0]!;
+  await field(page, 'subjectId').selectOption(subject.id);
+  await field(page, 'name').fill('Only measured');
+  await field(page, 'steps').selectOption('performance');
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await expect(page).toHaveURL(/\/runs\/run_[^/]+\/live$/);
+  const id = page.url().split('/').at(-2)!;
+  await expect(page.locator('.page-head')).toContainText('Completed', { timeout: 40000 });
+  await expect(page.locator('#main')).not.toContainText('0 / 0');
+  const stored = await api<{ measurementRequests: number; requests: number }>(page, `/runs/${id}`);
+  expect(stored.requests).toBe(0);
+  expect(stored.measurementRequests).toBeGreaterThan(0);
+  const after = await sum();
+  expect([after[0]! - before[0]!, after[1]! - before[1]!]).toEqual([stored.measurementRequests, stored.measurementRequests]);
+  await page.goto(`/runs/${id}`);
+  await settled(page);
+  await expect(page.locator('[aria-current="page"]', { hasText: 'Performance' }).last()).toBeVisible();
+  await expect(page.locator('#main')).not.toContainText('No trial was graded');
 });
 
 test('runs are deleted with their results', async ({ page }) => {

@@ -243,6 +243,12 @@ namespace Waffle.Reporting
         public PackEvaluation? Packs { get; set; }
 
         /// <summary>
+        /// What grading stored conversations again took, or null when this is not a replay. Usage is then that of the run whose
+        /// conversations these are.
+        /// </summary>
+        public ReplayInfo? Replay { get; set; }
+
+        /// <summary>
         /// Labels the host gave the run, or null when it gave none.
         /// </summary>
         public Dictionary<string, string>? Labels { get; set; }

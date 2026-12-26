@@ -111,6 +111,11 @@ namespace Waffle.Reporting
             return new ReportMessage(ReportMessageCodes.Replayed, "Replayed from run " + runId + " without calling the model.").With("runId", runId);
         }
 
+        internal static ReportMessage ReplayLeftOut(int cases)
+        {
+            return new ReportMessage(ReportMessageCodes.ReplayLeftOut, N(cases) + (cases == 1 ? " judged case stays" : " judged cases stay") + " without a grade: the run had no judge, so it did not send them and there is no reply to grade. Start a new run with a judge.").With("cases", cases);
+        }
+
         internal static ReportMessage SubDimensionShort(string subDimension, int cases, int target)
         {
             return new ReportMessage(ReportMessageCodes.SubDimensionShort, 

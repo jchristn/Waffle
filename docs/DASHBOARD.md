@@ -35,6 +35,17 @@ A run has 13 tabs, each with its own address: `/runs/<id>` for the overview, and
 A new run can measure the performance of a model: "Steps" chooses between what the profile says, the cases, the performance
 step, both, or only task packs. The review shows what would be measured and what the server's limits skip. The Performance tab shows the times,
 the suggested timeouts, the context size, the effect of the prompt cache, and why something was not measured.
+A run that only measured opens on this tab. What measurements used is part of every sum, on Home, in Analytics and on the run,
+and is named beside it, so it can be told apart from the cases.
+
+A trial shows where its time went: waiting in Waffle, waiting between retries, the time to the first output, generating, tools,
+grading and the rest. The parts add up to the total time. A part that is not known says why, and "Model time" leaves out all
+waiting inside Waffle. [The telemetry](TELEMETRY.md) has the same fields.
+
+"Judge again" grades the stored conversations once more. It counts only what the judge uses, and leads to the usage of the
+original run. When a run cannot be judged again, the menu says why.
+
+A runner that was revoked can be deleted. The question before revoking names the runs that will fail.
 
 A run of task packs only sends no case. Its overview leads with the results of the packs, and a run with both shows them beside
 the score. Task packs need a runner, and a subject that is an agent or a command.

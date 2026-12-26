@@ -565,6 +565,15 @@ namespace Waffle
 
             EvaluationReport replay = Clone(report);
             replay.RunId = "wfr_" + _Ids.Generate();
+            // Nothing was measured and no task was solved again.
+            replay.Performance = null;
+            replay.Packs = null;
+            replay.Replay = new ReplayInfo { RunId = report.RunId };
+            long asked = judge?.Requests ?? 0;
+            object counting = new object();
+            // Suites may have changed, so only what the run itself left out counts.
+            if (judge != null) replay.Replay.CasesWithoutReply = replay.Cases.Count(x => String.Equals(x.Status, "notApplicable", StringComparison.OrdinalIgnoreCase) && byId.TryGetValue(x.CaseId, out CaseInstance? left) && CaseApplicability.JudgeOnly(left));
+            if (replay.Replay.CasesWithoutReply > 0) MessageLog.Add(warnings, ReportMessages.ReplayLeftOut(replay.Replay.CasesWithoutReply));
             MessageLog.Add(warnings, ReportMessages.Replayed(report.RunId));
             // It explains the other sentences, so it comes first.
             replay.Warnings.Add(warnings[^1]);
@@ -579,7 +588,16 @@ namespace Waffle
                 {
                     Judge = judge,
                     Votes = RecordedInt(rows, RunStepEnum.Judging, "votes", cr.Dimension, cr.SubDimension, cr.Template) ?? 1,
-                    VotePolicy = ResolvedSettingTable.Find(rows, RunStepEnum.Judging, "votePolicy", cr.Dimension, cr.SubDimension, cr.Template)?.Value ?? "majority"
+                    VotePolicy = ResolvedSettingTable.Find(rows, RunStepEnum.Judging, "votePolicy", cr.Dimension, cr.SubDimension, cr.Template)?.Value ?? "majority",
+                    AttemptEnded = a =>
+                    {
+                        lock (counting)
+                        {
+                            replay.Replay.JudgeInputTokens = Guard.Add(replay.Replay.JudgeInputTokens, a.InputTokens);
+                            replay.Replay.JudgeOutputTokens = Guard.Add(replay.Replay.JudgeOutputTokens, a.OutputTokens);
+                            replay.Replay.TokensEstimated |= a.TokensEstimated;
+                        }
+                    }
                 };
                 // A trial that ran out of time failed for that reason, not for its transcript.
                 foreach (TrialResult tr in cr.Trials.Where(t => t.Status == TrialStatusEnum.Graded && !t.TimedOut))
@@ -592,6 +610,7 @@ namespace Waffle
                 }
             }
 
+            replay.Replay.JudgeRequests = (judge?.Requests ?? 0) - asked;
             ScoringInput input = new ScoringInput { Cases = replay.Cases, Instances = byId, Seed = replay.Settings.Seed, JudgeConfigured = judge != null, JudgeKappa = judge?.Info.Kappa };
             input.Settings.BootstrapResamples = replay.Settings.BootstrapResamples;
             input.Settings.CapacityThreshold = replay.Settings.CapacityThreshold;

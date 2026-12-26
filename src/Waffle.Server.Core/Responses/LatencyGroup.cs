@@ -24,7 +24,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// <c>attempts</c> when attempt timing was recorded, otherwise <c>trials</c>.
+        /// <c>attempts</c>: the time of each request. <c>trials</c>: the model time of each graded trial, waits inside Waffle left out. <c>reports</c>: the duration of trials of which only a report is known, waits included. Replays are left out.
         /// </summary>
         public string Source
         {

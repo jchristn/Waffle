@@ -10,6 +10,7 @@ namespace Waffle.Server.Core.Runs
     using SyslogLogging;
     using Waffle.Configuration;
     using Waffle.Exceptions;
+    using Waffle.Execution;
     using Waffle.Reporting;
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Database;
@@ -446,8 +447,20 @@ namespace Waffle.Server.Core.Runs
                 stored.DurationMs = (long)Math.Max((stored.CompletedUtc.Value - (stored.StartedUtc ?? stored.CompletedUtc.Value)).TotalMilliseconds, 0);
             }
             // Without a report, these are the only counters of this attempt.
-            if (outcome?.Report == null) execution?.Latest?.CopyTo(stored);
-            else execution?.Latest?.CopyPacksTo(stored);
+            if (outcome?.Report == null)
+            {
+                execution?.Latest?.CopyTo(stored);
+                // The last progress can be older than the trials that arrived, for example those of a runner that was revoked.
+                await _Database.Analytics.CountStoredAsync(stored).ConfigureAwait(false);
+                Subject? priced = execution?.Subject;
+                stored.EstimatedCostUsd ??= RunBudget.Cost(stored.InputTokens, stored.OutputTokens, priced?.InputPricePerMillionTokens, priced?.OutputPricePerMillionTokens);
+                stored.MeasurementCostUsd = stored.MeasurementRequests < 1 ? null : RunBudget.Cost(stored.MeasurementInputTokens, stored.MeasurementOutputTokens, priced?.InputPricePerMillionTokens, priced?.OutputPricePerMillionTokens);
+            }
+            else
+            {
+                execution?.Latest?.CopyPacksTo(stored);
+            }
+
             stored.TelemetryComplete = run.TelemetryComplete;
             stored.DroppedRecords = run.DroppedRecords;
             stored.ErrorCode = outcome?.ErrorCode;

@@ -113,7 +113,7 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
             EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
-            Level(draft, false);
+            string level = Level(draft, false);
             List<RunMessage> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);
             List<RunMessage> measuring = new List<RunMessage>();
             RunPlanPerformance? performance = Performance(draft, warnings, measuring);
@@ -123,7 +123,7 @@ namespace Waffle.Server.Core.Runs
                 Performance = performance,
                 Packs = packs,
                 Selection = plan.Dimensions,
-                Settings = ProfileService.Resolve(draft.Profile, draft.Settings),
+                Settings = Resolve(draft, level),
                 Cases = plan.Cases.Count,
                 ApplicableCases = plan.ApplicableCases,
                 Trials = plan.Trials,
@@ -223,7 +223,8 @@ namespace Waffle.Server.Core.Runs
             Caller owner = caller.InTenant(parent.TenantId);
             Judge judge = await JudgeAsync(owner, Input.Text(request.JudgeId, "judgeId", true)!, token).ConfigureAwait(false);
             Subject subject = await _Subjects.ReadSubjectAsync(owner, judge.SubjectId, token).ConfigureAwait(false);
-            if (!await _Reports.HasTranscriptsAsync(parent, token).ConfigureAwait(false)) throw ServerException.InvalidState(ServerJson.EnumText(parent.State), "The run has no stored conversations.");
+            string? problem = await _Reports.ReplayProblemAsync(parent, token).ConfigureAwait(false);
+            if (problem != null) throw ServerException.InvalidState(ServerJson.EnumText(parent.State), Explain(problem)).With("reason", problem);
             string hash = Tokens.Hash("replay|" + parent.Id + "|" + judge.Id + "|" + request.Name);
             Run? first = await RepeatedAsync(owner, request.IdempotencyKey, hash, token).ConfigureAwait(false);
             if (first != null) return new RunCreated(first, true);
@@ -388,6 +389,19 @@ namespace Waffle.Server.Core.Runs
             return full && wanted == "full" ? "standard" : wanted;
         }
 
+        // The settings as the run will have them, so that its plan and its configuration agree.
+        private static List<ResolvedSetting> Resolve(RunDraft draft, string level)
+        {
+            List<ResolvedSetting> ret = ProfileService.Resolve(draft.Profile, draft.Settings);
+            foreach (ResolvedSetting setting in ret.Where(r => r.Name == "telemetryLevel" && r.Value != level))
+            {
+                setting.Value = level;
+                setting.Origin = SettingOrigins.Server;
+                setting.OriginName = null;
+            }
+            return ret;
+        }
+
         // The step whose settings describe the run: that of the cases, unless the run has only task packs.
         private static RunStepEnum MainStep(RunDraft draft)
         {
@@ -486,6 +500,17 @@ namespace Waffle.Server.Core.Runs
             return ret;
         }
 
+        private static string Explain(string problem)
+        {
+            switch (problem)
+            {
+                case ReplayProblems.NothingJudged: return "No stored reply of the run has a check for a judge. Without a judge, a run does not send the cases that only a judge can grade. Start a new run with a judge.";
+                case ReplayProblems.ConversationsIncomplete: return "The run kept only some of its conversations. Judging again needs all of them, which a run keeps at the telemetry level `full`.";
+                case ReplayProblems.NoReport: return "The run has no report yet.";
+                default: return "The run has no stored conversations.";
+            }
+        }
+
         private async Task<EvaluationPlan> PlanAsync(RunDraft draft, CancellationToken token)
         {
             if (Main(draft).Limits?.MaxCostUsd != null && draft.Subject.InputPricePerMillionTokens == null && draft.Subject.OutputPricePerMillionTokens == null)
@@ -499,7 +524,7 @@ namespace Waffle.Server.Core.Runs
                 request.Seed ??= 0;
                 request.Judge = draft.Judge == null ? null : new PlanJudge();
                 foreach (string name in draft.NamedJudges.Keys) request.Judges[name] = new PlanJudge();
-                using ISubject? subject = draft.Subject.Access == SubjectAccessEnum.Api ? SubjectFactory.Create(new SubjectSpec { Access = "api", Provider = draft.Subject.Provider ?? "openai", Endpoint = draft.Subject.Endpoint, Model = draft.Subject.Model ?? "", EnableTools = draft.Subject.EnableTools }, name => null, null).Subject : null;
+                using ISubject? subject = draft.Subject.Access == SubjectAccessEnum.Api ? SubjectFactory.Create(new SubjectSpec { Access = "api", Provider = draft.Subject.Provider ?? "openai", Endpoint = draft.Subject.Endpoint, Model = draft.Subject.Model ?? "", EnableTools = draft.Subject.EnableTools }, name => null, null).Subject : new PlanSubject(draft.Subject);
                 request.Subject = subject;
                 return await _Evaluator.PlanAsync(request, token).ConfigureAwait(false);
             }
@@ -652,13 +677,7 @@ namespace Waffle.Server.Core.Runs
                 QueuedUtc = Require.Now()
             };
             int position = 0;
-            List<RunSetting> settings = ProfileService.Resolve(draft.Profile, draft.Settings).Select(r => new RunSetting { TenantId = run.TenantId, RunId = run.Id, Position = position++, Step = r.Step, Scope = r.Scope, Name = r.Name, Value = r.Name == "seed" && r.Value == null ? run.Seed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : r.Value, Origin = r.Name == "seed" && r.Value == null ? SettingOrigins.Drawn : r.Origin, OriginName = r.OriginName, Group = r.Group, Unit = r.Unit, AffectsResults = r.AffectsResults }).ToList();
-            foreach (RunSetting setting in settings.Where(r => r.Name == "telemetryLevel" && r.Value != level))
-            {
-                setting.Value = level;
-                setting.Origin = SettingOrigins.Server;
-                setting.OriginName = null;
-            }
+            List<RunSetting> settings = Resolve(draft, level).Select(r => new RunSetting { TenantId = run.TenantId, RunId = run.Id, Position = position++, Step = r.Step, Scope = r.Scope, Name = r.Name, Value = r.Name == "seed" && r.Value == null ? run.Seed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : r.Value, Origin = r.Name == "seed" && r.Value == null ? SettingOrigins.Drawn : r.Origin, OriginName = r.OriginName, Group = r.Group, Unit = r.Unit, AffectsResults = r.AffectsResults }).ToList();
             return await StoreAsync(caller, run, settings, token).ConfigureAwait(false);
         }
 

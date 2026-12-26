@@ -28,7 +28,7 @@ namespace Waffle.Execution
             bool multi = testCase.Requires.Contains(RequirementEnum.MultiTurn) || testCase.Sessions.Any(s => s.Turns.Count > 1);
             bool tools = testCase.Requires.Contains(RequirementEnum.Tools) || testCase.Requires.Contains(RequirementEnum.SimulatedTools) || testCase.Sessions.Any(s => s.Tools != null);
             bool simulatedOnly = testCase.Requires.Contains(RequirementEnum.SimulatedTools);
-            bool judgeOnly = testCase.Graders.Count > 0 && testCase.Graders.All(g => String.Equals(g.Type, "rubric", StringComparison.Ordinal));
+            bool judgeOnly = JudgeOnly(testCase);
 
             if (capabilities != null)
             {
@@ -49,6 +49,15 @@ namespace Waffle.Execution
             long tokens = EstimateContextTokens(testCase);
             if (tokens > maxContextTokens) return "needs about " + tokens + " tokens of context, above the limit of " + maxContextTokens;
             return null;
+        }
+
+        /// <summary>
+        /// Whether only a judge can grade the case.
+        /// </summary>
+        internal static bool JudgeOnly(CaseInstance testCase)
+        {
+            ArgumentNullException.ThrowIfNull(testCase);
+            return testCase.Graders.Count > 0 && testCase.Graders.All(g => String.Equals(g.Type, "rubric", StringComparison.Ordinal));
         }
 
         /// <summary>

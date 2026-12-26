@@ -44,7 +44,7 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
       { label: t('run.action.rename'), icon: 'sliders', onSelect: () => setDialog({ kind: 'rename', run }) },
       { label: t('run.action.clone'), icon: 'copy', disabled: run.source === 'import', onSelect: () => setDialog({ kind: 'clone', run }) },
       { label: t('run.action.duplicate'), icon: 'plus', disabled: run.source !== 'server', onSelect: () => void navigate(`/runs/new?from=${encodeURIComponent(run.id)}`) },
-      { label: t('run.action.replay'), icon: 'scale', disabled: !finished, onSelect: () => void attempt(async () => setDialog({ kind: 'replay', run, judges: (await api.list('judges', ALL)).objects }), () => undefined) },
+      { label: t('run.action.replay'), icon: 'scale', disabled: !finished, reason: finished && run.replayBlockedBy ? label('replayProblem', run.replayBlockedBy) : undefined, onSelect: () => void attempt(async () => setDialog({ kind: 'replay', run, judges: (await api.list('judges', ALL)).objects }), () => undefined) },
       { label: t(run.pinned ? 'run.action.unpin' : 'run.action.pin'), icon: 'pin', onSelect: () => void attempt(() => api.pinRun(run.id, !run.pinned)) },
       { label: t('run.action.baseline'), icon: 'flag', disabled: run.overallScore === null, onSelect: () => setDialog({ kind: 'baseline', run }) },
       { label: t('run.action.compare'), icon: 'compare', disabled: run.overallScore === null, onSelect: () => void navigate(`/compare?new=1&candidateRunId=${run.id}`) },

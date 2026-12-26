@@ -15,6 +15,7 @@ import { formatDateTime } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { sentenceText } from '../../utils/messages.ts';
 import RunAnnouncer from './RunAnnouncer.tsx';
+import { onlyMeasured } from '../../utils/runNumbers.ts';
 import ExplainScore from './ExplainScore.tsx';
 import { useRunActions } from './runActions.tsx';
 import { Cases, Configuration, Environment, JudgeTab, Overview, Performance, Raw, Requests, Tasks, Tools, UsageTab } from './RunTabs.tsx';
@@ -29,7 +30,7 @@ function errorOf(run: Run): string {
 }
 
 export default function RunPage() {
-  const { id = '', tab = 'overview' } = useParams();
+  const { id = '', tab } = useParams();
   const { t, label } = useText();
   const { api, epoch } = useSession();
   const navigate = useNavigate();
@@ -45,7 +46,9 @@ export default function RunPage() {
   if (error && !data) return error.status === 404 ? <Empty title={t('run.notFound')} icon="search" action={<Link className="btn" to="/runs">{t('nav.runs')}</Link>} /> : <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Loading />;
   const run = fresh && fresh.id === data.id && Date.parse(fresh.updatedUtc) >= Date.parse(data.updatedUtc) ? fresh : data;
-  const current = RUN_TABS.find((x) => x === tab);
+  // A run that only measured has its results on the performance tab, so it opens there.
+  const first: RunTab = onlyMeasured(run) ? 'performance' : 'overview';
+  const current = RUN_TABS.find((x) => x === (tab ?? first));
   const direct = actions(run).filter((a) => ['pause', 'play', 'stop'].includes(a.icon ?? ''));
   return (
     <>
@@ -62,7 +65,7 @@ export default function RunPage() {
       {run.incompleteReason && <Notice tone="warning"><strong>{t('run.incomplete')}</strong> <span dir="auto">{sentenceText(run.incompleteReason, run.messages)}</span></Notice>}
       {!run.telemetryComplete && <Notice tone="warning">{run.droppedRecords > 0 ? t('run.telemetryGap', { count: run.droppedRecords }) : t('run.telemetryIncomplete')}</Notice>}
       {run.contentExpiredUtc && <Notice>{t('payload.expired', { date: formatDateTime(run.contentExpiredUtc) })}</Notice>}
-      <TabLinks name={t('run.sections')} active={current ?? ''} tabs={RUN_TABS.map((x) => ({ key: x, to: `/runs/${run.id}${x === 'overview' ? '' : `/${x}`}`, label: t(`run.tab.${x}`) }))} />
+      <TabLinks name={t('run.sections')} active={current ?? ''} tabs={RUN_TABS.map((x) => ({ key: x, to: `/runs/${run.id}${x === first ? '' : `/${x}`}`, label: t(`run.tab.${x}`) }))} />
       <div className="stack" key={current}>
         {current === 'overview' && <Overview run={run} onExplain={() => setExplain(true)} />}
         {current === 'live' && <Live run={run} />}
