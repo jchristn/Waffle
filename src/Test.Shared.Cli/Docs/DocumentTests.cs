@@ -131,7 +131,8 @@ namespace Test.Shared.Docs
             const string text = "# One `two`: three\n## Same\n## Same\n[a](#one-two-three) [b](#same-1) [c](../README.md#library) [d](https://example.com/x)\n"
                 + "[e](#same-2) [f](NOTHING.md) [g](cli.md) [h](../README.md#nothing) [i](https://github.com/jchristn/Waffle/blob/main/docs/NOTHING.md)\n"
                 + "`scripts/test.sh` `scripts/nothing.sh` `--seed` `--sede 3` `waffle run --seed 3` `waffle walk` `waffle runner dance` `waffle.json`\n"
-                + "```sh\nwaffle run --model m --seed x   # comment --nothing\nwaffle run --model m \\\n  --nothing | jq '.a'\nwaffle run --model m > a.json && waffle pack list\ndotnet run --project src/Waffle.Cli -f net10.0 -- validte\n```\n"
+                + "```sh\nwaffle run --model m --seed x   # comment --nothing\nwaffle run --model m \\\n  --nothing | jq '.a'\nwaffle run --model m > a.json && waffle pack list\ndotnet run --project src/Waffle.Cli -f net10.0 -- validte\n"
+                + "waffle run --dimensions output\nwaffle pack run csharp --model m --access harness\nwaffle compare --baseline a.json\nwaffle journal delete\nwaffle run --access command --command ./agent\n```\n"
                 + "```json\n{ \"a\": \"waffle nothing\" }\n```\n";
             MarkdownDocument document = new MarkdownDocument("docs/X.md", text);
             DocumentChecker checker = new DocumentChecker(root, new List<MarkdownDocument> { document });
@@ -142,8 +143,9 @@ namespace Test.Shared.Docs
             CoreAssert.Equal("docs/X.md: there is no scripts/nothing.sh", String.Join("; ", checker.BadPaths(document)), "missing files");
             CoreAssert.Equal("docs/X.md: no command has the option --sede", String.Join("; ", DocumentChecker.BadOptions(document)), "unknown options");
             List<string> commands = checker.BadCommands(document);
-            CoreAssert.Equal(8, checker.Commands, "commands found");
-            CoreAssert.Equal(5, commands.Count, "bad commands: " + String.Join("; ", commands));
+            CoreAssert.Equal(13, checker.Commands, "commands found");
+            CoreAssert.Equal(9, commands.Count, "bad commands: " + String.Join("; ", commands));
+            foreach (string needed in new string[] { "--model", "--harness", "--candidate", "--older-than" }) CoreAssert.True(commands.Any(c => c.EndsWith("it needs " + needed, StringComparison.Ordinal)), "an example without " + needed + " is noticed");
             CoreAssert.True(DocumentChecker.Undocumented(new List<MarkdownDocument> { document }).Count > 50, "missing options are noticed");
             return Task.CompletedTask;
         }

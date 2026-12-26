@@ -86,6 +86,7 @@ namespace Waffle.Cli.Commands
             RunOptionsMapper.PrevalidateDimensions(request.Dimensions);
             Dictionary<string, double> failUnder = RunOptionsMapper.ParseFailUnder(a.GetStrings("--fail-under"));
             request.SuiteDirectories = request.SuiteDirectories.Select(d => env.ResolvePath(d)).ToList();
+            OutputTargets.Check(env, a, "--output", "--markdown", "--results-dir", "--journal", "--log-file", "--trace");
 
             bool harness = String.Equals(spec.Access, "harness", StringComparison.Ordinal);
             if (harness && !a.GetFlag("--dry-run"))
@@ -132,6 +133,7 @@ namespace Waffle.Cli.Commands
                     request.CommandLine = CommandLineRedactor.Build(a.Raw.Prepend("run").ToList(), OptionTables.Run(), request.SecretValues, request.RedactEndpoint);
                     log.Debug("Starting: " + request.CommandLine);
 
+                    if (failUnder.Count > 0) await CheckNamesAsync(request, failUnder.Keys, unknownJudges, token).ConfigureAwait(false);
                     await ProfileSteps.PrepareAsync(env, a, request, token).ConfigureAwait(false);
                     bool dryRun = a.GetFlag("--dry-run");
                     if (!dryRun) foreach (KeyValuePair<RunStepEnum, string> step in request.SkippedSteps.OrderBy(s => s.Key)) await env.Stderr.WriteLineAsync(style.Yellow("Warning: ") + ProfileSteps.Skipped(step.Key, step.Value)).ConfigureAwait(false);
@@ -198,30 +200,37 @@ namespace Waffle.Cli.Commands
                     }
                     if (printer != null) printer.Finish();
 
-                    await WriteReportsAsync(env, a, report, quiet, token).ConfigureAwait(false);
+                    // Writing the report again must be free. The packs step is not in the journal and would run again.
+                    bool journaled = journal != null && File.Exists(journal.Path) && report.Messages?.Any(m => m.Code == ReportMessageCodes.JournalFailed) != true && report.Packs == null;
+                    bool written = await WriteReportsAsync(env, a, report, quiet, journaled).ConfigureAwait(false);
                     await TraceFiles.AnnounceAsync(env, sink, quiet).ConfigureAwait(false);
                     if (!quiet) await env.Stderr.WriteAsync(SummaryTable.Render(report, style, TableRenderOptions.For(env, env.Stderr, style))).ConfigureAwait(false);
-                    if (journal != null)
+                    if (!written && journaled)
+                    {
+                        await env.Stderr.WriteLineAsync("The results are kept in the journal. Write the reports with: " + await JournalFiles.ResumeLineAsync(env, journal!).ConfigureAwait(false)).ConfigureAwait(false);
+                        await env.Stderr.WriteLineAsync("To write them somewhere else, add --output <file>. Finished trials are not sent again.").ConfigureAwait(false);
+                    }
+                    else if (journal != null)
                     {
                         string path = journal.Path;
                         if (!report.Complete || ProfileSteps.Interrupted(request, report, token))
                         {
                             if (!quiet && File.Exists(path))
                             {
-                                await env.Stderr.WriteLineAsync("Continue this run with: waffle resume " + (path.Contains(' ', StringComparison.Ordinal) ? "\"" + path + "\"" : path)).ConfigureAwait(false);
+                                await env.Stderr.WriteLineAsync("Continue this run with: " + await JournalFiles.ResumeLineAsync(env, journal).ConfigureAwait(false)).ConfigureAwait(false);
                                 string? hint = await JournalFiles.RetryHintAsync(journal).ConfigureAwait(false);
                                 if (hint != null) await env.Stderr.WriteLineAsync(hint).ConfigureAwait(false);
                             }
                         }
                         else if (resume != null ? JournalFiles.IsDefault(env, path) : !a.Has("--journal"))
                         {
-                            journal.Dispose();
-                            await DeleteAsync(env, path, style).ConfigureAwait(false);
+                            await DeleteAsync(env, journal, style).ConfigureAwait(false);
                         }
                     }
                     log.Debug("Finished run " + report.RunId + " complete=" + report.Complete);
 
                     if (token.IsCancellationRequested) return ExitCodes.Canceled;
+                    if (!written) return ExitCodes.Failure;
                     if (!report.Complete) return ExitCodes.Incomplete;
                     List<string> missed = CheckFailUnder(report, failUnder);
                     foreach (string m in missed) await env.Stderr.WriteLineAsync(style.Red("Below threshold: ") + m).ConfigureAwait(false);
@@ -255,12 +264,12 @@ namespace Waffle.Cli.Commands
             {
                 string? file = a.GetString("--journal");
                 if (String.IsNullOrWhiteSpace(file)) throw new CliUsageException("--journal needs a file.");
-                return new FileRunJournal(env.ResolvePath(file));
+                return JournalFiles.Create(env.ResolvePath(file));
             }
             string problem;
             try
             {
-                return new FileRunJournal(JournalFiles.NewPath(env, model, label));
+                return JournalFiles.Create(JournalFiles.NewPath(env, model, label));
             }
             catch (IOException e)
             {
@@ -275,12 +284,12 @@ namespace Waffle.Cli.Commands
             return null;
         }
 
-        private static async Task DeleteAsync(CliEnvironment env, string path, ConsoleStyle style)
+        private static async Task DeleteAsync(CliEnvironment env, FileRunJournal journal, ConsoleStyle style)
         {
             string problem;
             try
             {
-                File.Delete(path);
+                journal.Delete();
                 return;
             }
             catch (IOException e)
@@ -291,7 +300,26 @@ namespace Waffle.Cli.Commands
             {
                 problem = e.Message;
             }
-            await env.Stderr.WriteLineAsync(style.Yellow("Warning: ") + "The journal " + path + " could not be deleted: " + problem).ConfigureAwait(false);
+            await env.Stderr.WriteLineAsync(style.Yellow("Warning: ") + "The journal " + journal.Path + " could not be deleted: " + problem).ConfigureAwait(false);
+        }
+
+        // A name that the run does not evaluate can only fail, so say it before anything is sent.
+        private static async Task CheckNamesAsync(EvaluationRequest request, IEnumerable<string> names, List<string> unknownJudges, CancellationToken token)
+        {
+            EvaluationPlan plan;
+            try
+            {
+                plan = await new WaffleEvaluator().PlanAsync(request, token).ConfigureAwait(false);
+            }
+            catch (WaffleConfigurationException e)
+            {
+                throw new CliUsageException(e.Message + JudgeHint(unknownJudges));
+            }
+            HashSet<string> known = new HashSet<string>(plan.Cases.Select(c => c.Case.SubDimension).Concat(plan.Dimensions), StringComparer.Ordinal) { "overall" };
+            List<string> unknown = names.Where(n => !known.Contains(n)).ToList();
+            if (unknown.Count > 0)
+                throw new CliUsageException("--fail-under names " + String.Join(", ", unknown) + ", which this run does not evaluate. It can use overall, " + String.Join(", ", plan.Dimensions) + " and their sub-dimensions: "
+                    + String.Join(", ", known.Where(k => k.Contains('.', StringComparison.Ordinal)).OrderBy(k => k, StringComparer.Ordinal)) + ".");
         }
 
         /// <summary>
@@ -405,7 +433,7 @@ namespace Waffle.Cli.Commands
             await o.WriteLineAsync("Input tokens:      " + plan.EstimatedInputTokens.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
             await o.WriteLineAsync("Output tokens:     " + plan.EstimatedOutputTokens.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
             if (plan.EstimatedCostUsd != null)
-                await o.WriteLineAsync("Cost (est.):       $" + plan.EstimatedCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture)).ConfigureAwait(false);
+                await o.WriteLineAsync("Cost (est.):       " + CliText.Usd(plan.EstimatedCostUsd.Value)).ConfigureAwait(false);
             foreach (IGrouping<string, PlannedCase> g in plan.Cases.Where(c => !c.Applicable).GroupBy(c => ReasonGroup(c.Reason)))
                 await o.WriteLineAsync("Not applicable:    " + g.Count().ToString(CultureInfo.InvariantCulture) + (g.Count() == 1 ? " case, " : " cases, ") + g.Key).ConfigureAwait(false);
             List<string> given = SettingRows.Lines(plan.Settings, false, "  ");
@@ -420,33 +448,38 @@ namespace Waffle.Cli.Commands
             return ExitCodes.Success;
         }
 
-        private static async Task WriteReportsAsync(CliEnvironment env, ParsedArguments a, EvaluationReport report, bool quiet, CancellationToken token)
+        // Writes every report that can be written. False when one could not be; the error names its option.
+        private static async Task<bool> WriteReportsAsync(CliEnvironment env, ParsedArguments a, EvaluationReport report, bool quiet, bool journaled)
         {
-            CancellationToken none = CancellationToken.None;
             string json = JsonReportWriter.Serialize(report);
             string? output = a.GetString("--output");
             string? resultsDir = a.GetString("--results-dir");
             string? markdown = a.GetString("--markdown");
             List<string> written = new List<string>();
+            bool ok = true;
+            bool saved = false;
 
             if (!String.IsNullOrEmpty(resultsDir))
             {
-                string baseName = ReportFileNames.BaseName(report.StartedUtc, report.Subject.Model, report.Settings.Label);
-                string dir = env.ResolvePath(resultsDir);
-                written.Add(await OutputFiles.WriteAsync(env, Path.Combine(dir, baseName + ".json"), json, none).ConfigureAwait(false));
-                written.Add(await OutputFiles.WriteAsync(env, Path.Combine(dir, baseName + ".md"), MarkdownReportWriter.Render(report), none).ConfigureAwait(false));
+                string baseName = Path.Combine(env.ResolvePath(resultsDir), ReportFileNames.BaseName(report.StartedUtc, report.Subject.Model, report.Settings.Label));
+                bool one = await OutputFiles.TryWriteAsync(env, "--results-dir", baseName + ".json", json, written).ConfigureAwait(false);
+                saved = one;
+                ok = one && await OutputFiles.TryWriteAsync(env, "--results-dir", baseName + ".md", MarkdownReportWriter.Render(report), written).ConfigureAwait(false);
             }
-            if (!String.IsNullOrEmpty(markdown))
-                written.Add(await OutputFiles.WriteAsync(env, markdown, MarkdownReportWriter.Render(report), none).ConfigureAwait(false));
+            if (!String.IsNullOrEmpty(markdown)) ok &= await OutputFiles.TryWriteAsync(env, "--markdown", markdown, MarkdownReportWriter.Render(report), written).ConfigureAwait(false);
             if (!String.IsNullOrEmpty(output) || String.IsNullOrEmpty(resultsDir))
             {
-                string where = await OutputFiles.WriteAsync(env, output, json, none).ConfigureAwait(false);
-                if (where != "stdout") written.Add(where);
+                bool one = await OutputFiles.TryWriteAsync(env, "--output", output, json, written).ConfigureAwait(false);
+                saved |= one;
+                ok &= one;
             }
-            if (!quiet)
+            if (!saved && !journaled)
             {
-                foreach (string w in written) await env.Stderr.WriteLineAsync("Wrote " + w).ConfigureAwait(false);
+                await env.Stderr.WriteLineAsync("There is no journal to write the report from again, so it goes to stdout.").ConfigureAwait(false);
+                await OutputFiles.TryWriteAsync(env, "--output", null, json, written).ConfigureAwait(false);
             }
+            if (!quiet) foreach (string w in written) await env.Stderr.WriteLineAsync("Wrote " + w).ConfigureAwait(false);
+            return ok;
         }
     }
 }

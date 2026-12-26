@@ -240,7 +240,7 @@ namespace Waffle.Cli.Tui.Screens
             string dir = TuiText.ShortPath(_Shell.Context.ResultsDirectory, _Shell.Context.Options.Env.CurrentDirectory);
             List<string> lines = new List<string>();
             if (_Shell.Reports.Loading && !_Shell.Reports.Loaded) lines.Add("Loading reports from " + dir + "...");
-            else lines.Add("No reports in " + dir + " yet.");
+            else lines.Add("No reports in " + dir + " yet." + (_Shell.Reports.UnreadableNote() == null ? "" : " " + _Shell.Reports.UnreadableNote() + "."));
             lines.Add("Ctrl+N  New evaluation: pick models and a depth.");
             lines.Add("Ctrl+O  Open a report file.");
             lines.Add("Ctrl+K  Palette   Ctrl+B  Sidebar   F1  Keys");
@@ -271,6 +271,8 @@ namespace Waffle.Cli.Tui.Screens
             else line3 = line3.Append(Text.From("none").Dim());
             string? warning = ResultsActions.SettingsWarning(latest);
             if (warning != null) line3 = line3.Append(Text.From("   Settings differ across models").Yellow());
+            string? unreadable = _Shell.Reports.UnreadableNote();
+            if (unreadable != null) line1 = line1.Append(Text.From("   " + unreadable).Yellow());
             _Kpis.Lines = new List<StyledText> { line1, line2, line3 };
 
             _TopRows = latest.Take(TopModels).ToList();

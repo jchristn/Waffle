@@ -130,7 +130,7 @@ namespace Waffle.Cli
         {
             CliEnvironment env = new CliEnvironment();
             env.Stdout = global::System.Console.Out;
-            env.Stderr = global::System.Console.Error;
+            env.Stderr = new Waffle.Cli.Console.MessageWriter(global::System.Console.Error);
             env.Stdin = global::System.Console.In;
             env.StdoutRedirected = global::System.Console.IsOutputRedirected;
             env.StderrRedirected = global::System.Console.IsErrorRedirected;

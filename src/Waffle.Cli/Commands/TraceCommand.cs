@@ -190,7 +190,7 @@ namespace Waffle.Cli.Commands
 
         private static async Task<int> ExportAsync(CliEnvironment env, TraceReader reader, TraceFilter filter, string format, List<string> fields, string? output, CancellationToken token)
         {
-            long count = 0;
+            TraceCounter counter = new TraceCounter();
             if (fields.Count == 0) fields = TraceTables.ExportFields(filter.Kinds);
 
             // JSON lines are a trace again, with the records of work that had begun, which readers need to place the others.
@@ -201,29 +201,29 @@ namespace Waffle.Cli.Commands
                 if (format == "csv") await w.WriteAsync((TraceTables.CsvHeader(fields) + "\n").AsMemory(), token).ConfigureAwait(false);
                 await foreach (TelemetryRecord r in SelectAsync(reader, filter, raw, token).ConfigureAwait(false))
                 {
-                    count++;
+                    counter.Add(r);
                     await w.WriteAsync(((format == "csv" ? TraceTables.Csv(r, fields) : TelemetryJson.ToText(r)) + "\n").AsMemory(), token).ConfigureAwait(false);
                 }
             }, token).ConfigureAwait(false);
-            if (!String.IsNullOrEmpty(output) && output != "-") await env.Stderr.WriteLineAsync("Wrote " + count + " records to " + env.ResolvePath(output)).ConfigureAwait(false);
-            return await EndAsync(env, reader, count).ConfigureAwait(false);
+            if (!String.IsNullOrEmpty(output) && output != "-") await env.Stderr.WriteLineAsync("Wrote " + counter.Describe() + " to " + env.ResolvePath(output)).ConfigureAwait(false);
+            return await EndAsync(env, reader, counter.Records).ConfigureAwait(false);
         }
 
         private static async Task<int> CheckAsync(CliEnvironment env, TraceReader reader, CancellationToken token)
         {
             TraceValidator check = new TraceValidator();
-            long count = 0;
+            TraceCounter counter = new TraceCounter();
             await foreach (TelemetryRecord r in reader.ReadRawAsync(token).ConfigureAwait(false))
             {
-                count++;
+                counter.Add(r);
                 check.Add(r);
             }
             check.Finish(reader.RunFinished);
             foreach (string p in check.Problems) await env.Stderr.WriteLineAsync("  " + TraceTables.OneLine(p)).ConfigureAwait(false);
             if (check.ProblemCount > check.Problems.Count) await env.Stderr.WriteLineAsync("  and " + (check.ProblemCount - check.Problems.Count) + " more").ConfigureAwait(false);
-            await EndAsync(env, reader, count).ConfigureAwait(false);
+            await EndAsync(env, reader, counter.Records).ConfigureAwait(false);
             bool good = check.ProblemCount == 0 && reader.DamagedLines == 0 && !reader.Truncated && reader.RunFinished;
-            await env.Stdout.WriteLineAsync((good ? "VALID: " : "INVALID: ") + count + " records, " + check.ProblemCount + " problem(s)" + (reader.RunFinished ? "" : ", the run did not finish")).ConfigureAwait(false);
+            await env.Stdout.WriteLineAsync((good ? "VALID: " : "INVALID: ") + counter.Describe() + ", " + check.ProblemCount + " problem(s)" + (reader.RunFinished ? "" : ", the run did not finish")).ConfigureAwait(false);
             await env.Stdout.FlushAsync(token).ConfigureAwait(false);
             return good ? ExitCodes.Success : ExitCodes.Failure;
         }

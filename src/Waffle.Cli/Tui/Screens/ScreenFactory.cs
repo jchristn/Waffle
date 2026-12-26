@@ -170,33 +170,14 @@ namespace Waffle.Cli.Tui.Screens
         }
 
         /// <summary>
-        /// Quit, asking first when runs are active (they are canceled; partial reports are still written) or a template
+        /// Quit, asking first when runs are active (they are canceled, and the TUI waits for their partial reports) or a template
         /// has unsaved changes.
         /// </summary>
         /// <param name="shell">Shell.</param>
         public static void Quit(WaffleTuiShell shell)
         {
             ArgumentNullException.ThrowIfNull(shell);
-            int active = shell.Runs.RunningCount + shell.Runs.QueuedCount;
-            bool unsaved = shell.HasUnsavedChanges;
-            if (active == 0 && !unsaved)
-            {
-                shell.App.Quit();
-                return;
-            }
-            string message = active == 0 ? "A template has unsaved changes. Quit and discard them?"
-                : active.ToString(System.Globalization.CultureInfo.InvariantCulture) + " runs are active" + (unsaved ? " and a template has unsaved changes" : "") + ". Quit and cancel them?";
-            _ = shell.ConfirmAsync(message, "Quit", active == 0 ? "Keep editing" : "Keep running").ContinueWith(t =>
-            {
-                if (t.Status == TaskStatus.RanToCompletion && t.Result)
-                {
-                    shell.Post(() =>
-                    {
-                        shell.Runs.CancelAll();
-                        shell.App.Quit();
-                    });
-                }
-            }, TaskScheduler.Default);
+            shell.Quit.Ask();
         }
     }
 }

@@ -95,6 +95,11 @@ namespace Waffle.Cli.Tui
         public TuiApplication App { get; }
 
         /// <summary>
+        /// Ends the TUI, with its questions and its wait for partial reports.
+        /// </summary>
+        public Shell.QuitControl Quit { get; }
+
+        /// <summary>
         /// Shared state and services.
         /// </summary>
         public TuiContext Context { get; }
@@ -221,6 +226,10 @@ namespace Waffle.Cli.Tui
             Reports = new ReportIndex(Post, () => context.ResultsDirectory);
             Runs.Changed += r => UpdateHeader();
             Runs.Finished += OnRunFinished;
+            Quit = new Shell.QuitControl(this);
+            // Without this TUIKit ends the program on Ctrl+C, whatever runs.
+            App.CtrlCPolicy = TUIKit.Input.CtrlCPolicy.InterruptFocusedPane;
+            App.Interrupted += Quit.Interrupt;
 
             _SidebarVisible = sidebarVisible;
             _SidebarFrame = new FramedStack(SplitOrientation.Vertical).Add(Pad.Of(_Sidebar), StackSize.Weighted(1, 1), "Waffle");

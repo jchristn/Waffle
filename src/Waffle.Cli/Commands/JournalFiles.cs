@@ -120,17 +120,30 @@ namespace Waffle.Cli.Commands
         }
 
         /// <summary>
-        /// Keep other processes from deleting a journal, from before it is read until the resumed run writes to it.
+        /// A journal object for a file, set up as the waffle command uses it: it names this process while it is open, and skips
+        /// damaged lines when a run continues. The file is not opened yet.
         /// </summary>
-        /// <param name="path">Journal. Not blank.</param>
-        /// <returns>An open file to dispose after the run, or null when the file does not exist.</returns>
+        /// <param name="path">Path. Not blank.</param>
+        /// <returns>Journal. Dispose it.</returns>
         /// <exception cref="ArgumentException">path is blank.</exception>
-        /// <exception cref="IOException">The file is being deleted or cannot be read.</exception>
-        /// <exception cref="UnauthorizedAccessException">The file cannot be read.</exception>
-        public static FileStream? Hold(string path)
+        public static FileRunJournal Create(string path)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
-            return File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete) : null;
+            return new FileRunJournal(path) { NameOwner = true, SkipDamagedLines = true };
+        }
+
+        /// <summary>
+        /// What to say about lines of a journal that could not be read, or null when there are none.
+        /// </summary>
+        /// <param name="journal">Journal, after it was read. Not null.</param>
+        /// <returns>One sentence or more, or null.</returns>
+        /// <exception cref="ArgumentNullException">journal is null.</exception>
+        public static string? DamageWarning(FileRunJournal journal)
+        {
+            ArgumentNullException.ThrowIfNull(journal);
+            if (journal.DamagedLines < 1) return null;
+            return journal.DamagedLines.ToString(CultureInfo.InvariantCulture) + (journal.DamagedLines == 1 ? " line" : " lines") + " of the journal " + journal.Path
+                + " cannot be read and " + (journal.DamagedLines == 1 ? "is" : "are") + " skipped. Trials whose result was lost run again.";
         }
 
         /// <summary>
@@ -182,9 +195,10 @@ namespace Waffle.Cli.Commands
         /// <param name="path">Journal path, for messages.</param>
         /// <param name="plan">Plan of the journal. Not null.</param>
         /// <param name="now">Arguments given to resume. Not null.</param>
+        /// <param name="leaveOut">Names of stored options to leave out, or null for none.</param>
         /// <returns>Arguments for the run command.</returns>
         /// <exception cref="CliUsageException">The journal has no arguments, or a secret must be given again.</exception>
-        public static ParsedArguments Restore(CliEnvironment env, string path, RunJournalPlan plan, ParsedArguments now)
+        public static ParsedArguments Restore(CliEnvironment env, string path, RunJournalPlan plan, ParsedArguments now, IReadOnlyCollection<string>? leaveOut = null)
         {
             CliGuard.NotNull(path, nameof(path));
             ArgumentNullException.ThrowIfNull(env);
@@ -226,7 +240,7 @@ namespace Waffle.Cli.Commands
             foreach (OptionDefinition o in table)
             {
                 ParsedArguments from = replaced.Contains(o.Name) ? now : stored;
-                if (!from.Has(o.Name)) continue;
+                if (!from.Has(o.Name) || (leaveOut != null && leaveOut.Contains(o.Name, StringComparer.Ordinal))) continue;
                 if (o.Kind == OptionKindEnum.Flag) merged.Add(o.Name);
                 else merged.AddRange(from.GetStrings(o.Name).Select(v => o.Name + "=" + v));
             }
@@ -239,6 +253,36 @@ namespace Waffle.Cli.Commands
             if (option == "--run-profile") return RunProfileFiles.FindFile(env, value) ?? value;
             if (value.Length < 1 || value == "-" || !_PathOptions.Contains(option, StringComparer.Ordinal)) return value;
             return env.ResolvePath(value);
+        }
+
+        /// <summary>
+        /// The command that continues the run of a journal, with a place for each option that the journal does not keep.
+        /// </summary>
+        /// <param name="env">Environment. Not null.</param>
+        /// <param name="journal">Journal of the run. Not null.</param>
+        /// <returns>Command to paste.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static async Task<string> ResumeLineAsync(CliEnvironment env, FileRunJournal journal)
+        {
+            ArgumentNullException.ThrowIfNull(env);
+            ArgumentNullException.ThrowIfNull(journal);
+            string? leftOut = null;
+            try
+            {
+                // Also after Ctrl+C, so without the token of the run.
+                (await journal.ReadAsync(CancellationToken.None).ConfigureAwait(false))[0].Plan!.HostData.TryGetValue(LeftOutKey, out leftOut);
+            }
+            catch (Exception e) when (e is WaffleConfigurationException || e is IOException || e is UnauthorizedAccessException)
+            {
+                leftOut = null;
+            }
+            string line = "waffle resume " + CliText.Quote(journal.Path);
+            foreach (string option in (leftOut ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (option == "--api-key" && !String.IsNullOrEmpty(env.GetEnvironmentVariable("WAFFLE_API_KEY"))) continue;
+                line += " " + option + (option == _Permission ? "" : " <value>");
+            }
+            return line;
         }
 
         /// <summary>

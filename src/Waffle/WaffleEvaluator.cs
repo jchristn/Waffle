@@ -115,6 +115,7 @@ namespace Waffle
         /// <param name="token">Cancellation token. Cancellation returns a partial report marked incomplete.</param>
         /// <returns>The report of the whole run, with its original run id and start.</returns>
         /// <exception cref="ArgumentNullException">request or journal is null.</exception>
+        /// <exception cref="JournalInUseException">The journal is a FileRunJournal, and another run has its file open.</exception>
         /// <exception cref="WaffleConfigurationException">The journal is missing or damaged, or the request, seed, suites or Waffle
         /// version differ from those of the run. The message names every difference.</exception>
         /// <exception cref="SuiteValidationException">A suite failed validation.</exception>
@@ -122,6 +123,8 @@ namespace Waffle
         {
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(journal);
+            // Before it is read, so that two processes cannot both find the same trials missing.
+            if (journal is FileRunJournal file) await file.OpenAsync(token).ConfigureAwait(false);
             JournalHistory history = new JournalHistory(await journal.ReadAsync(token).ConfigureAwait(false));
             return await RunCoreAsync(request, history, journal, progress, token).ConfigureAwait(false);
         }

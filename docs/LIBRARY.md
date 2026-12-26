@@ -290,7 +290,12 @@ errored ones included, are not sent again. Set
 them in `RepeatedTrials`. `RunJournalSummary` tells from the entries whether errors ended the run and how many trials that
 would repeat. Budgets, time limits, concurrency and retries may change. `FileRunJournal`
 writes one JSON line per entry and flushes it, ignores a last line that was cut off, creates the file for its owner only
-where the system supports that, and refuses to start a new run in a file that holds one. `HostData` stores your own values
+where the system supports that, and refuses to start a new run in a file that holds one. One writer at a time can have the file: `ResumeAsync` opens it before
+it reads, and a second one, in this or another process, gets a `JournalInUseException`. With `NameOwner`, a file
+`<path>.owner` holds the process id while the journal is open, so that the exception can name the process in `ProcessId`.
+`OpenAsync` takes the file earlier, and `Delete` deletes it without letting go first. A damaged line before the last one is an
+error, unless `SkipDamagedLines` is set: then its trial runs again, the line stays in the file, and `DamagedLines` counts it.
+This needs a file system with locks. `HostData` stores your own values
 with the plan. Implement `IRunJournal` to keep journals elsewhere. When writing fails during a run, the run goes on and the
 report has a warning.
 
@@ -418,7 +423,7 @@ namespace Example
 | `CompareAsync(baseline, candidate, options, token)` | Paired, significance-tested comparison by case id. `ComparisonOptions`: `Tolerance` (0.02; smaller drops are never a regression), `BootstrapResamples` (2000), `Seed` (1234), `AllowPartial` (false; when true, cases present in only one report are listed instead of failing). The result has per-dimension and per-sub-dimension deltas with intervals, and `Regression`. See [SCORING.md](SCORING.md#comparison). |
 | `ReplayAsync(report, judge, token)` | Re-grades the stored transcripts with the evaluator's current graders and checkers, without calling the model, and returns a new report. Needs a report written with `Transcripts = All`. Suites are reloaded from the built-in set and from the folder paths recorded in the report. |
 | `ReplayAsync(report, judge, suiteSources, token)` | The same, also loading suites from the given `ISuiteSource` list, for runs that used `EvaluationRequest.SuiteSources`. |
-| `ValidateSuitesAsync(directory, token)` | Loads a suite folder (null for the built-in suites), generates the cases of a thorough run and plays every reference through its own checks. Returns a `SuiteValidationResult` with `Valid`, counts, `Errors` and `Warnings` (dimensions that run out of distinct cases). See [CASE_FORMAT.md](CASE_FORMAT.md#validation). |
+| `ValidateSuitesAsync(directory, token)` | Loads a suite folder (null for the built-in suites), generates the cases of a thorough run and plays every reference through its own checks. Returns a `SuiteValidationResult` with `Valid`, counts, `Errors` and `Warnings` (dimensions with too few distinct cases). See [CASE_FORMAT.md](CASE_FORMAT.md#validation). |
 | `ValidateSuiteSourceAsync(source, token)` | The same for the suites of an `ISuiteSource`. Its name must not be `embedded`. |
 | `LoadSuitesAsync(request, token)` | Loads and structurally validates the suites a request would use. Throws `SuiteValidationException` listing every error. |
 | `GenerateCases(loaded, selection, targets, seed, maxContextTokens, counts)` | Generates cases up to `CaseTargets`, counting only cases for which `counts` returns true (null counts all), and returns a `CaseGeneration` with `Cases`, `Warnings`, `VariantsPerTemplate` and `RepeatsSkipped`. Overloads take a fixed variant count, or the variants to generate per template id. |
