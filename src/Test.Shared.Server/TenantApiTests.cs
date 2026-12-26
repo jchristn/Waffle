@@ -2,12 +2,14 @@ namespace Test.Shared.Server
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
     using Test.Shared.Server.Support;
     using Touchstone.Core;
+    using Waffle.Server.Core;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
 
@@ -75,7 +77,17 @@ namespace Test.Shared.Server
             Run run = (await host.System.PostAsync("/api/v1/runs", request, ct).ConfigureAwait(false)).Expect(201).As<Run>();
             CoreAssert.Equal(host.OtherAdmin.TenantId, run.TenantId, "run");
             CoreAssert.Equal(run.Id, (await host.System.PostAsync("/api/v1/runs", request, ct).ConfigureAwait(false)).Expect(200).As<Run>().Id, "the same request gives the same run");
-            await host.System.PostAsync("/api/v1/runs/" + run.Id + "/cancel", null, ct).ConfigureAwait(false);
+            // The run may have ended by itself. It has to be over, because a tenant with an active run cannot be deleted by the next test.
+            ApiReply cancelled = await host.System.PostAsync("/api/v1/runs/" + run.Id + "/cancel", null, ct).ConfigureAwait(false);
+            if (cancelled.Status != 202) cancelled.Fails(409, "invalidState");
+            for (int i = 0; ; i++)
+            {
+                run = (await host.System.GetAsync("/api/v1/runs/" + run.Id, ct).ConfigureAwait(false)).Expect(200).As<Run>();
+                if (run.State != RunStateEnum.Queued && !RunStates.Active.Contains(run.State)) break;
+                CoreAssert.True(i < 600, "The run did not end: " + run.State);
+                await Task.Delay(50, ct).ConfigureAwait(false);
+            }
+
             (await host.System.PostAsync("/api/v1/judges", new { name }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "subjectId");
             (await host.System.PostAsync("/api/v1/runs/plan", new { subjectId = "sub_nope" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "subjectId");
             (await host.System.PostAsync("/api/v1/runs/plan?tenantId=" + host.Admin.TenantId, request, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "subjectId");
