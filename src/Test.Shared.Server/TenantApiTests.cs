@@ -10,6 +10,7 @@ namespace Test.Shared.Server
     using Test.Shared.Server.Support;
     using Touchstone.Core;
     using Waffle.Server.Core;
+    using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Responses;
 
