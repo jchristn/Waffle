@@ -234,6 +234,7 @@ function usageOf(run: Row): Record<string, unknown> {
   return { ...Object.fromEntries(['inputTokens', 'outputTokens', 'requests', 'retries', 'judgeRequests', 'tokensEstimated', 'estimatedCostUsd'].map((k) => [k, run[k]])), byDimension: by((r) => String(trials.get(String(r.trialId))?.dimension ?? '')), byTemplate: by((r) => String(trials.get(String(r.trialId))?.template ?? '')), byPurpose: by((r) => String(r.purpose)) };
 }
 
+/** Checks have a duration and no start, as on the real server. */
 function timeline(c: Call): Record<string, unknown> {
   const trial = own('Trial', c.ids[0], c);
   const of = (kind: string) => store.all(kind).filter((r) => r.trialId === trial.id);
@@ -241,7 +242,7 @@ function timeline(c: Call): Record<string, unknown> {
   const items = [
     ...of('Turn').map((r) => ({ id: r.id, parentId: null, kind: 'turn', name: `#${Number(r.turnIndex) + 1}`, status: null, r })), ...requests.map((r) => ({ id: r.id, parentId: r.turnId, kind: 'request', name: r.requestedModel, status: r.status, r })),
     ...of('RequestAttempt').map((r) => ({ id: r.id, parentId: r.requestId, kind: 'attempt', name: `#${r.number}`, status: r.errorClass ? 'failed' : 'succeeded', r })), ...of('ToolCallRecord').map((r) => ({ id: r.id, parentId: of('Turn')[0]?.id ?? null, kind: 'toolCall', name: r.name, status: r.isError ? 'failed' : 'succeeded', r })),
-    ...of('WorkspaceCommand').map((r) => ({ id: r.id, parentId: of('ToolCallRecord')[0]?.id ?? null, kind: 'command', name: r.executable, status: r.exitCode === 0 ? 'succeeded' : 'failed', r })), ...of('Check').map((r) => ({ id: r.id, parentId: null, kind: 'check', name: r.checkKey, status: r.status, r: { ...r, startOffsetMs: Number(trial.startOffsetMs) + Number(trial.durationMs) } })),
+    ...of('WorkspaceCommand').map((r) => ({ id: r.id, parentId: of('ToolCallRecord')[0]?.id ?? null, kind: 'command', name: r.executable, status: r.exitCode === 0 ? 'succeeded' : 'failed', r })), ...of('Check').map((r) => ({ id: r.id, parentId: null, kind: 'check', name: r.checkKey, status: r.status, r })),
   ];
   return page(items.map(({ r, ...x }, position) => ({ ...x, startOffsetMs: (r as Row).startOffsetMs ?? null, durationMs: (r as Row).durationMs ?? (r as Row).totalMs ?? null, position })), c);
 }
