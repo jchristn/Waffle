@@ -60,6 +60,11 @@ alpha and may contain breaking changes.
 - A run that a runner refuses shows the command that allows it, and a task pack has the same hash everywhere. A revoked runner ends, and its service on macOS and Linux stays stopped.
 - `--redact-endpoint` also leaves out the name of the computer.
 - Server settings have names, units, ranges and a search in the dashboard, in all 12 languages. `SettingInfo` has `title` and `unit`. The API explorer has translated groups, and summaries in OpenAPI are one sentence.
+- The time of a trial is divided into parts that add up, and model time leaves out waiting inside Waffle.
+- What measurements use is shown on the run and included in Home and Analytics. A measurement says when it waited for other work on its host, and gives no rate when the wait was too long.
+- Judging a run again counts only the use of the judge, and says why when it is not possible.
+- Plans leave out cases that the subject cannot run. Cases whose trials all failed have the status `error`.
+- Runners that were revoked can be deleted, and the question before revoking names the active runs.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 38 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

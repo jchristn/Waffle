@@ -22,6 +22,8 @@ namespace Waffle.Performance
     {
         private const int _LongestRetryDelayMs = 60000;
         private const int _LongestServerDelayMs = 120000;
+        // A limiter that only takes a moment to answer has not kept anybody waiting.
+        private const double _SharedMs = 10;
 
         private readonly PerformanceRequest _Request;
         private readonly ISubject _Subject;
@@ -49,6 +51,8 @@ namespace Waffle.Performance
         private string? _ServedModel = null;
         private bool _AnySuccess = false;
         private int _NotAlone = 0;
+        private double _HeldMs = 0;
+        private int _HeldWorkloads = 0;
         private bool _Answered = false;
         private int _UnreachableInARow = 0;
         private double _UnreachableEndMs = -1;
@@ -102,7 +106,10 @@ namespace Waffle.Performance
             double asked = Now();
             try
             {
-                lease = NoteExclusive(await _Gate.OpenAsync(Place(true), _Linked.Token).ConfigureAwait(false));
+                Task<IDisposable> place = _Gate.OpenAsync(Place(true), _Linked.Token);
+                bool free = place.IsCompleted;
+                lease = NoteExclusive(await place.ConfigureAwait(false));
+                if (!free) NoteHeld(null, Now() - asked);
             }
             catch (OperationCanceledException) when (Stopped())
             {
@@ -149,7 +156,8 @@ namespace Waffle.Performance
             result.DurationMs = Now();
             ResultWriter.Conclude(result, _Stop, _Request.TimeoutSuggestions, _Messages);
             if (!_Subject.Capabilities.SamplingSeed && _Plan.Workloads.Any(w => w.Settings.Values.SamplingSeed != null)) result.Warnings.Add(RunConfiguration.SeedWarning(_Subject.Info.Model));
-            if (Volatile.Read(ref _NotAlone) == 1) result.Warnings.Add("The limiter could not keep other work off the host, so the times may include waiting for it.");
+            if (Volatile.Read(ref _NotAlone) == 1) result.Warnings.Add(Note(PerformanceMessages.NotAlone()));
+            if (_HeldMs >= _SharedMs || _HeldWorkloads > 0) result.Warnings.Add(Note(PerformanceMessages.Shared(_HeldMs, _HeldWorkloads)));
             result.Messages = PerformanceMessages.Of(result, _Messages);
             return result;
         }
@@ -228,12 +236,26 @@ namespace Waffle.Performance
             }
         }
 
-        private async Task<IDisposable?> LeaseAsync(bool exclusive)
+        private async Task<IDisposable?> LeaseAsync(bool exclusive, WorkloadState? state = null)
         {
             IConcurrencyLimiter? limiter = _Gate ?? _Request.Limiter;
             if (limiter == null) return null;
-            IDisposable lease = await limiter.AcquireAsync(Place(exclusive), _Linked.Token).ConfigureAwait(false);
+            double asked = Now();
+            Task<IDisposable> place = limiter.AcquireAsync(Place(exclusive), _Linked.Token);
+            // A place that is free is given at once.
+            bool free = place.IsCompleted;
+            IDisposable lease = await place.ConfigureAwait(false);
+            if (!free && _Gate == null) NoteHeld(state, Now() - asked);
             return exclusive && _Gate == null ? NoteExclusive(lease) : lease;
+        }
+
+        private void NoteHeld(WorkloadState? state, double milliseconds)
+        {
+            lock (_Lock)
+            {
+                _HeldMs += Guard.AtLeastZero(milliseconds);
+                if (state != null && state.Began) state.HeldMs += milliseconds;
+            }
         }
 
         private ConcurrencyRequest Place(bool exclusive)
@@ -283,7 +305,7 @@ namespace Waffle.Performance
             List<PerformanceSample> samples;
             lock (_Lock) samples = _Samples.Where(s => s.Workload == w.Name).ToList();
             ret.Interrupted = state.Interrupted;
-            WorkloadSummarizer.Fill(ret, samples, w.Settings.Values.RequestsPerMinute != null || w.Settings.Values.PauseBetweenTrialsMs > 0);
+            if (WorkloadSummarizer.Fill(ret, samples, w.Settings.Values.RequestsPerMinute != null || w.Settings.Values.PauseBetweenTrialsMs > 0, state.HeldMs)) _HeldWorkloads++;
             if (w.SkipReason == null && ret.IncompleteReason == null && ret.Succeeded < 1) ret.IncompleteReason = Note(PerformanceMessages.NoSuccess());
             ret.Complete = w.SkipReason == null && ret.IncompleteReason == null;
             return ret;
@@ -300,7 +322,7 @@ namespace Waffle.Performance
             try
             {
                 // Simultaneous requests share one exclusive lease: with one each, they would wait for each other.
-                using (IDisposable? lease = state.Plan.Concurrency > 1 && _Gate == null ? await LeaseAsync(true).ConfigureAwait(false) : null)
+                using (IDisposable? lease = state.Plan.Concurrency > 1 && _Gate == null ? await LeaseAsync(true, state).ConfigureAwait(false) : null)
                 {
                     state.Lease = lease;
                     if (state.Plan.WarmupIterations > 0) await PhaseAsync(state, true, state.Plan.WarmupIterations).ConfigureAwait(false);
@@ -424,7 +446,7 @@ namespace Waffle.Performance
             double asked = Now();
             await state.Rate.WaitAsync(_Linked.Token).ConfigureAwait(false);
             double admitted = Now();
-            using (IDisposable? lease = state.Plan.Concurrency > 1 && _Gate == null ? null : await LeaseAsync(true).ConfigureAwait(false))
+            using (IDisposable? lease = state.Plan.Concurrency > 1 && _Gate == null ? null : await LeaseAsync(true, state).ConfigureAwait(false))
             using (BudgetReservation? room = await _Budget.StartAsync(request, _Linked.Token).ConfigureAwait(false))
             {
                 if (room == null)
@@ -434,6 +456,7 @@ namespace Waffle.Performance
                 }
                 SubjectException? failure = null;
                 sample.StartOffsetMs = Now();
+                if (!sample.Warmup) state.Began = true;
                 sample.WaitMs = sample.StartOffsetMs - asked;
                 _Run.Meter.Waited(sample.WaitMs);
                 request.CaptureContent |= _Run.Scope.WantsBodies;

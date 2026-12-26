@@ -280,13 +280,21 @@ namespace Waffle.Server.Core.Runs
             _TrialRows[trialId] = new Trial
             {
                 Id = trialId, TenantId = _Run.TenantId, RunId = _Run.Id, Position = Int(r.Sequence), CaseId = ResultIds.Case(_Run.Id, r.CaseId!), CaseKey = r.CaseId!, Template = c?.Template ?? "", Dimension = c?.Dimension ?? "", SubDimension = c?.SubDimension ?? "",
-                TrialNumber = Int(r.Trial), Status = status, Score = Fraction(r.Score) ?? 0, StartedUtc = r.StartUtc, StartOffsetMs = Offset(r), DurationMs = (long)Math.Min(Finite(r.DurationMs) ?? 0, Int64.MaxValue / 2),
-                QueueMs = Finite(r.QueueMs), ModelMs = Finite(r.ModelMs), ToolMs = Finite(r.ToolMs), GradingMs = Finite(r.GradingMs),
+                TrialNumber = Int(r.Trial), Status = status, Score = Fraction(r.Score) ?? 0, StartedUtc = r.StartUtc, StartOffsetMs = Offset(r), DurationMs = Conversation(r),
+                TotalMs = Finite(r.DurationMs), QueueMs = Finite(r.QueueMs), SetupMs = Finite(r.SetupMs), RequestWaitMs = Finite(r.RequestWaitMs), RetryWaitMs = Finite(r.RetryWaitMs), FirstOutputWaitMs = Finite(r.FirstOutputWaitMs),
+                GeneratingMs = Finite(r.GeneratingMs), ResponseMs = Finite(r.ResponseMs), ModelMs = Finite(r.ModelMs), ToolMs = Finite(r.ToolMs), GradingMs = Finite(r.GradingMs), CleanupMs = Finite(r.CleanupMs), OtherMs = Finite(r.OtherMs),
+                Missing = Trial.TimesOf(Missing(r)),
                 InputTokens = r.InputTokens ?? 0, OutputTokens = r.OutputTokens ?? 0, CachedInputTokens = r.CachedInputTokens, CacheWriteTokens = r.CacheWriteTokens, ReasoningTokens = r.ReasoningTokens,
                 Requests = Int(r.Requests), Retries = Int(r.Retries), Error = Content(r.Error), ErrorClass = status == "error" ? state.ErrorClass ?? "unknown" : null, StopReason = r.StopReason,
                 ChecksTotal = Int((r.ChecksPassed ?? 0) + (r.ChecksFailed ?? 0) + (r.ChecksNotGraded ?? 0)), ChecksPassed = Int(r.ChecksPassed)
             };
             _Kinds.Add("trials");
+        }
+
+        // What the report calls the duration of a trial, so that a run without a report does not state another one.
+        private static long Conversation(TrialTelemetry r)
+        {
+            return (long)Math.Clamp((Finite(r.DurationMs) ?? 0) - (Finite(r.QueueMs) ?? 0) - (Finite(r.GradingMs) ?? 0), 0, Int64.MaxValue / 2);
         }
 
         private static string JsonName(string name)

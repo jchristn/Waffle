@@ -153,15 +153,15 @@ namespace Waffle.Server.Core.Results
         }
 
         /// <summary>
-        /// Whether the conversations of a run still exist.
+        /// Find out why another judge cannot grade the conversations of a run, from what is stored now.
         /// </summary>
         /// <param name="run">Run.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>True when they do.</returns>
-        public async Task<bool> HasTranscriptsAsync(Run run, CancellationToken token = default)
+        /// <returns>One of <see cref="ReplayProblems"/>, or null when one can.</returns>
+        public async Task<string?> ReplayProblemAsync(Run run, CancellationToken token = default)
         {
             Require.NotNull(run, nameof(run));
-            return run.ReportPayloadId != null && Parse(await ReadAsync(run, true, true, token).ConfigureAwait(false)).Transcripts.Count > 0;
+            return ReplayProblems.Of(run.ReportPayloadId == null ? null : Parse(await ReadAsync(run, true, true, token).ConfigureAwait(false)));
         }
 
         /// <summary>
@@ -220,7 +220,8 @@ namespace Waffle.Server.Core.Results
             run.OverallHigh = report.Overall.High;
             run.DimensionCount = report.Dimensions.Count;
             run.CaseCount = report.Cases.Count;
-            run.TrialCount = Math.Max(trials.Count, run.TrialCount);
+            // Only a run that ended early has trials that were planned and are missing.
+            run.TrialCount = report.Complete ? trials.Count : Math.Max(trials.Count, run.TrialCount);
             run.CompletedTrials = trials.Count(t => t.Status == TrialStatusEnum.Graded || t.Status == TrialStatusEnum.Error);
             run.ErrorCount = trials.Count(t => t.Status == TrialStatusEnum.Error);
             run.NotApplicableCount = report.Dimensions.Sum(d => d.NotApplicable);
@@ -233,6 +234,13 @@ namespace Waffle.Server.Core.Results
             run.JudgeRequests = report.Usage.JudgeRequests;
             run.TokensEstimated = report.Usage.TokensEstimated;
             run.EstimatedCostUsd = report.Usage.EstimatedCostUsd;
+            if (report.Replay != null) DescribeReplay(run, report.Replay);
+            PerformanceUsage? measured = report.Performance?.Usage;
+            run.MeasurementRequests = measured?.Requests ?? 0;
+            run.MeasurementInputTokens = measured?.InputTokens ?? 0;
+            run.MeasurementOutputTokens = measured?.OutputTokens ?? 0;
+            run.MeasurementCostUsd = measured?.CostUsd;
+            run.ReplayBlockedBy = ReplayProblems.Of(report);
             // The scores do not need the measurement, but a run that was asked for both is not whole without it.
             string? unmeasured = PerformanceOutcome.Problem(report)?.Text;
             run.Complete = report.Complete && unmeasured == null;
@@ -247,6 +255,27 @@ namespace Waffle.Server.Core.Results
             run.Processor = Blank(report.Provenance.Cpu);
             run.Runtime = Blank(report.Provenance.Runtime);
             run.CommandLine = report.Provenance.CommandLine;
+        }
+
+        // The report repeats the usage of the run whose conversations it grades. That run counts it already.
+        private static void DescribeReplay(Run run, ReplayInfo replay)
+        {
+            run.InputTokens = 0;
+            run.OutputTokens = 0;
+            run.Requests = 0;
+            run.Retries = 0;
+            run.JudgeRequests = replay.JudgeRequests;
+            run.JudgeInputTokens = replay.JudgeInputTokens;
+            run.JudgeOutputTokens = replay.JudgeOutputTokens;
+            run.TokensEstimated = replay.TokensEstimated;
+            run.EstimatedCostUsd = replay.EstimatedCostUsd;
+        }
+
+        // A report calls a case graded when it ran. With nothing but errors there is no grade.
+        private static string StatusOf(CaseResult c)
+        {
+            string ret = Lower(c.Status);
+            return ret == "graded" && c.Trials.Count > 0 && c.Trials.TrueForAll(t => t.Status == TrialStatusEnum.Error) ? "error" : ret;
         }
 
         private static string? Blank(string? value)
@@ -336,7 +365,7 @@ namespace Waffle.Server.Core.Results
                 RunCase row = new RunCase
                 {
                     Id = ResultIds.Case(run.Id, c.CaseId), TenantId = run.TenantId, RunId = run.Id, Position = cases.Count, CaseKey = c.CaseId, Template = c.Template, Dimension = c.Dimension, SubDimension = c.SubDimension,
-                    Kind = Lower(c.Kind), Variant = c.Variant, ParaphraseIndex = c.ParaphraseIndex, Parameters = c.Parameters, Status = Lower(c.Status), Reason = c.Reason, Score = c.Score, PassAll = c.PassAll, PassAny = c.PassAny,
+                    Kind = Lower(c.Kind), Variant = c.Variant, ParaphraseIndex = c.ParaphraseIndex, Parameters = c.Parameters, Status = StatusOf(c), Reason = c.Reason, Score = c.Score, PassAll = c.PassAll, PassAny = c.PassAny,
                     TrialCount = c.Trials.Count, ErrorCount = c.Trials.Count(t => t.Status == TrialStatusEnum.Error), DurationMs = c.Trials.Sum(t => t.DurationMs), InputTokens = c.Trials.Sum(t => (long)(t.Usage?.InputTokens ?? 0)), OutputTokens = c.Trials.Sum(t => (long)(t.Usage?.OutputTokens ?? 0))
                 };
                 cases.Add(row);
@@ -346,7 +375,7 @@ namespace Waffle.Server.Core.Results
                     if (!numbers.Add(t.Trial)) throw new ServerException(ErrorCodes.ReportInvalid, "The case " + c.CaseId + " has two trials with the number " + t.Trial + ".");
                     string id = ResultIds.Trial(run.Id, c.CaseId, t.Trial);
                     // Timing comes from telemetry, which arrives before the report.
-                    Trial trial = timed.GetValueOrDefault(id) ?? new Trial { Id = id, TenantId = run.TenantId, RunId = run.Id };
+                    Trial trial = timed.GetValueOrDefault(id) ?? new Trial { Id = id, TenantId = run.TenantId, RunId = run.Id, Missing = Trial.TimesNotRecorded() };
                     trial.Position = trials.Count;
                     trial.CaseId = row.Id;
                     trial.CaseKey = c.CaseId;

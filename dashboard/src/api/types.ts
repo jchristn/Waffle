@@ -503,7 +503,7 @@ export interface Run {
   dimensionCount: number;
   /** Cases. */
   caseCount: number;
-  /** Trials planned or stored. */
+  /** Trials of the run. Before it ends, those that are planned. Cases that do not apply have none. */
   trialCount: number;
   /** Trials finished. This and the other counters are live while the run is in progress, also after it was continued. For a run on a runner they are as old as its last heartbeat. */
   completedTrials: number;
@@ -523,12 +523,24 @@ export interface Run {
   requests: number;
   /** Retries. */
   retries: number;
-  /** Judge requests. */
+  /** Judge requests. When stored conversations were judged again, those of the new judge. */
   judgeRequests: number;
   /** Whether some token counts are estimates. */
   tokensEstimated: boolean;
-  /** Estimated cost in US dollars. */
+  /** Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge, because nothing was sent to the model. */
   estimatedCostUsd: number | null;
+  /** Requests of the performance step. They are not among `requests`. */
+  measurementRequests: number;
+  /** Input tokens of the performance step. They are not among `inputTokens`. */
+  measurementInputTokens: number;
+  /** Output tokens of the performance step. They are not among `outputTokens`. */
+  measurementOutputTokens: number;
+  /** Estimated cost of the performance step in US dollars, or null when it is not known. It is not part of `estimatedCostUsd`. */
+  measurementCostUsd: number | null;
+  /** Input tokens of the judge when stored conversations were judged again, or null in other runs. */
+  judgeInputTokens: number | null;
+  /** Output tokens of the judge when stored conversations were judged again, or null in other runs. */
+  judgeOutputTokens: number | null;
   /** Token limit for the run. */
   maxTokens: number | null;
   /** Cost limit for the run in US dollars. */
@@ -583,6 +595,8 @@ export interface Run {
   pinned: boolean;
   /** When its captured content was deleted by retention. */
   contentExpiredUtc: string | null;
+  /** Why another judge cannot grade its stored conversations, a value of `replayProblem`, or null when one can. */
+  replayBlockedBy: string | null;
   /** When it was queued. */
   queuedUtc: string | null;
   /** When it started. */
@@ -815,7 +829,7 @@ export interface RunCase {
   paraphraseIndex: number;
   /** Generated parameters. */
   parameters: Record<string, string>;
-  /** Status from the report. */
+  /** `graded`, `error` when every trial ended in an error, `notApplicable` or `notRun`. */
   status: string;
   /** Why it was not graded. */
   reason: string | null;
@@ -869,16 +883,34 @@ export interface Trial {
   startedUtc: string | null;
   /** Milliseconds from the start of the run. */
   startOffsetMs: number | null;
-  /** Duration. */
+  /** Duration of the conversation with the model, as the report states it: waits before and between requests included, the queue and grading left out. */
   durationMs: number;
   /** Time waiting to start. */
   queueMs: number | null;
-  /** Time waiting for the model. */
+  /** Time the model took to respond. Waits inside Waffle are left out; requestWaitMs and retryWaitMs have them. */
   modelMs: number | null;
   /** Time in tools. */
   toolMs: number | null;
   /** Time grading. */
   gradingMs: number | null;
+  /** Time preparing. */
+  setupMs: number | null;
+  /** Time requests were held back inside Waffle: for the request rate, for a place among all requests, or for room in a budget. */
+  requestWaitMs: number | null;
+  /** Pauses between a failed attempt and the next one. */
+  retryWaitMs: number | null;
+  /** Time to the first output, added up over the responses that show it. Part of modelMs. */
+  firstOutputWaitMs: number | null;
+  /** Time from the first output to the end of the same responses. Part of modelMs. */
+  generatingMs: number | null;
+  /** Time of the responses that cannot be divided: not streamed, failed before any output, or from a harness. Part of modelMs. */
+  responseMs: number | null;
+  /** Time cleaning up. */
+  cleanupMs: number | null;
+  /** The rest of totalMs. */
+  otherMs: number | null;
+  /** The whole time of the trial, from waiting for its turn to the end. It is the sum of queueMs, setupMs, requestWaitMs, retryWaitMs, modelMs, toolMs, gradingMs, cleanupMs and otherMs. */
+  totalMs: number | null;
   /** Input tokens. */
   inputTokens: number;
   /** Output tokens. */
@@ -905,6 +937,8 @@ export interface Trial {
   checksPassed: number;
   /** Whether its conversation was kept. */
   hasTranscript: boolean;
+  /** Field to the reason why it has no value, one of `missingReason` in the code lists. */
+  missing: Record<string, string>;
   /** Whether content fields were removed for this caller. */
   contentWithheld: boolean;
   /** When the record was created. */
@@ -1183,7 +1217,7 @@ export interface Turn {
   startOffsetMs: number | null;
   /** Duration. */
   durationMs: number | null;
-  /** Time waiting for the model. */
+  /** Time the model took to respond, waits inside Waffle left out. */
   modelMs: number | null;
   /** Time in tools. */
   toolMs: number | null;
@@ -2345,11 +2379,11 @@ export interface RunPerformanceWorkload {
 
 /** Usage of a run. */
 export interface RunUsage {
-  /** Input tokens. */
+  /** Input tokens, without those of the performance step. */
   inputTokens: number;
-  /** Output tokens. */
+  /** Output tokens, without those of the performance step. */
   outputTokens: number;
-  /** Requests. */
+  /** Requests, without those of the performance step. */
   requests: number;
   /** Retries. */
   retries: number;
@@ -2357,13 +2391,25 @@ export interface RunUsage {
   judgeRequests: number;
   /** Whether some counts are estimates. */
   tokensEstimated: boolean;
-  /** Estimated cost in US dollars. */
+  /** Estimated cost in US dollars, without that of the performance step. When stored conversations were judged again, that of the judge. */
   estimatedCostUsd: number | null;
+  /** Requests of the performance step. */
+  measurementRequests: number;
+  /** Input tokens of the performance step. */
+  measurementInputTokens: number;
+  /** Output tokens of the performance step. */
+  measurementOutputTokens: number;
+  /** Estimated cost of the performance step in US dollars, or null when it is not known. */
+  measurementCostUsd: number | null;
+  /** Input tokens of the judge when stored conversations were judged again, or null in other runs. */
+  judgeInputTokens: number | null;
+  /** Output tokens of the judge when stored conversations were judged again, or null in other runs. */
+  judgeOutputTokens: number | null;
   /** Usage of trials by dimension, at most 100. */
   byDimension: UsageGroup[];
   /** Usage of trials by template, the 100 largest. */
   byTemplate: UsageGroup[];
-  /** Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge. */
+  /** Usage of model requests by purpose. When the requests were not recorded, the totals of the run, without the tokens of a judge. When stored conversations were judged again, only the judge, and `byDimension` and `byTemplate` are empty: `parentRunId` names the run with the usage of the model. */
   byPurpose: UsageGroup[];
 }
 
@@ -2373,19 +2419,27 @@ export interface UsageGroup {
   key: string;
   /** Runs. */
   runs: number;
-  /** Trials. */
+  /** Trials. Those of a run that was judged again count once. */
   trials: number;
-  /** Requests. */
+  /** Requests, also those of performance steps. */
   requests: number;
-  /** Input tokens. */
+  /** Input tokens, also those of performance steps. */
   inputTokens: number;
-  /** Output tokens. */
+  /** Output tokens, also those of performance steps. */
   outputTokens: number;
-  /** Estimated cost in US dollars of the runs with prices. Null when none has a known cost. */
+  /** Estimated cost in US dollars, also that of performance steps and of judging stored conversations again. Null when no cost is known. */
   costUsd: number | null;
-  /** Runs with a known cost, which `costUsd` adds up. Always 0 by dimension and template. */
+  /** Those of the requests that belong to a performance step. */
+  measurementRequests: number;
+  /** Those of the input tokens that belong to a performance step. */
+  measurementInputTokens: number;
+  /** Those of the output tokens that belong to a performance step. */
+  measurementOutputTokens: number;
+  /** The part of the cost that belongs to a performance step, or null when it is not known. */
+  measurementCostUsd: number | null;
+  /** Runs whose whole cost is known, which `costUsd` adds up. Always 0 by dimension and template. */
   pricedRuns: number;
-  /** Runs that used tokens but have no cost, because their subject has no prices. `costUsd` leaves them out. Always 0 by dimension and template. */
+  /** Runs that used tokens without a known cost, because their subject has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template. */
   unpricedRuns: number;
 }
 
@@ -2465,7 +2519,7 @@ export interface ScorePoint {
 export interface LatencyGroup {
   /** Model. */
   key: string;
-  /** `attempts` when attempt timing was recorded, otherwise `trials`. */
+  /** `attempts`: the time of each request. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out. */
   source: string;
   /** Measurements. */
   count: number;

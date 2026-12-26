@@ -138,7 +138,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Status from the report.
+        /// <c>graded</c>, <c>error</c> when every trial ended in an error, <c>notApplicable</c> or <c>notRun</c>.
         /// </summary>
         public string Status
         {

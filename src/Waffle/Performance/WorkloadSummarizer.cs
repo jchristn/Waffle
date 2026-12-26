@@ -9,13 +9,18 @@ namespace Waffle.Performance
     /// </summary>
     internal static class WorkloadSummarizer
     {
+        // Shorter waits change the rates by less than the measurement varies.
+        private const double _HeldShare = 0.01;
+
         /// <summary>
         /// Fill the counts and statistics of a workload.
         /// </summary>
         /// <param name="to">Workload with its identity and reasons set.</param>
         /// <param name="samples">Samples of the workload, warm-up included.</param>
         /// <param name="paced">Whether a rate limit or pause held requests back.</param>
-        internal static void Fill(PerformanceWorkload to, IReadOnlyList<PerformanceSample> samples, bool paced)
+        /// <param name="heldMs">Time in which other work held the place of the next request.</param>
+        /// <returns>Whether the waits for other work took the rates away.</returns>
+        internal static bool Fill(PerformanceWorkload to, IReadOnlyList<PerformanceSample> samples, bool paced, double heldMs)
         {
             ArgumentNullException.ThrowIfNull(to);
             ArgumentNullException.ThrowIfNull(samples);
@@ -40,7 +45,7 @@ namespace Waffle.Performance
             to.OutputTokens = Metric(good, "tokens", "outputTokens", s => s.OutputTokens, true, none);
             to.InputTokens = Metric(good, "tokens", "inputTokens", s => s.InputTokens, false, none);
             to.InputTokens.Estimated = good.Any(s => s.InputTokensSource == TokenCountSourceEnum.Estimated);
-            Together(to, measured, good, paced, none);
+            return Together(to, measured, good, paced, heldMs, none);
         }
 
         private static MetricStatistics Metric(List<PerformanceSample> good, string unit, string name, Func<PerformanceSample, double?> value, bool fromOutputTokens, string none)
@@ -61,31 +66,38 @@ namespace Waffle.Performance
             return sample.Missing.TryGetValue(name, out reason) ? reason : "not measured";
         }
 
-        private static void Together(PerformanceWorkload to, List<PerformanceSample> measured, List<PerformanceSample> good, bool paced, string none)
+        private static bool Together(PerformanceWorkload to, List<PerformanceSample> measured, List<PerformanceSample> good, bool paced, double heldMs, string none)
         {
             if (measured.Count < 1)
             {
                 foreach (string name in new string[] { "failureRate", "durationMs", "requestsPerSecond", "totalOutputTokensPerSecond" }) to.Missing[name] = none;
-                return;
+                return false;
             }
             to.FailureRate = (double)to.Failed / measured.Count;
             double duration = measured.Max(s => s.EndOffsetMs) - measured.Min(s => s.StartOffsetMs);
             to.DurationMs = duration;
             to.PeakInFlight = Peak(measured);
             string? reason = null;
+            bool held = false;
             if (to.Probe != PerformanceProbes.Concurrency) reason = "measured only by the concurrency probe";
             else if (good.Count < 1) reason = none;
             else if (paced) reason = "a rate limit or pause held requests back";
+            else if (heldMs > duration * _HeldShare)
+            {
+                held = true;
+                reason = "requests waited for other work on the host";
+            }
             else if (duration <= 0) reason = "the workload took no measurable time";
             if (reason != null)
             {
                 to.Missing["requestsPerSecond"] = reason;
                 to.Missing["totalOutputTokensPerSecond"] = reason;
-                return;
+                return held;
             }
             to.RequestsPerSecond = good.Count / (duration / 1000.0);
             to.TotalOutputTokensPerSecond = good.Sum(s => (double)(s.OutputTokens ?? 0)) / (duration / 1000.0);
             to.TokensEstimated = good.Any(s => s.OutputTokensSource == TokenCountSourceEnum.Estimated);
+            return false;
         }
 
         private static int Peak(List<PerformanceSample> samples)

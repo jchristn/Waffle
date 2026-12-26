@@ -48,6 +48,7 @@ namespace Waffle.Telemetry
                     r.WorkspaceMs ??= t.Stage(TelemetryStageEnum.Workspace) ?? 0;
                     r.GradingMs ??= t.Stage(TelemetryStageEnum.Grading);
                     r.CleanupMs ??= t.Stage(TelemetryStageEnum.Cleanup);
+                    TrialTimes.Fill(r, t);
                     r.Turns ??= t.Turns;
                     r.Requests ??= t.Requests;
                     r.Attempts ??= t.Attempts;

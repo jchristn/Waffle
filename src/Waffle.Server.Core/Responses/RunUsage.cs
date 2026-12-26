@@ -13,6 +13,12 @@ namespace Waffle.Server.Core.Responses
         private long _Retries = 0;
         private long _JudgeRequests = 0;
         private decimal? _EstimatedCostUsd = null;
+        private long _MeasurementRequests = 0;
+        private long _MeasurementInputTokens = 0;
+        private long _MeasurementOutputTokens = 0;
+        private decimal? _MeasurementCostUsd = null;
+        private long? _JudgeInputTokens = null;
+        private long? _JudgeOutputTokens = null;
         private List<UsageGroup> _ByDimension = new List<UsageGroup>();
         private List<UsageGroup> _ByTemplate = new List<UsageGroup>();
         private List<UsageGroup> _ByPurpose = new List<UsageGroup>();
@@ -74,6 +80,60 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _EstimatedCostUsd; }
             set { _EstimatedCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Requests of the performance step. They are not among <see cref="Requests"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long MeasurementRequests
+        {
+            get { return _MeasurementRequests; }
+            set { _MeasurementRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of the performance step. They are not among <see cref="InputTokens"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long MeasurementInputTokens
+        {
+            get { return _MeasurementInputTokens; }
+            set { _MeasurementInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of the performance step. They are not among <see cref="OutputTokens"/>. Minimum 0. Default 0.
+        /// </summary>
+        public long MeasurementOutputTokens
+        {
+            get { return _MeasurementOutputTokens; }
+            set { _MeasurementOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of the performance step in US dollars, or null when it is not known. It is not part of <see cref="EstimatedCostUsd"/>. Minimum 0. Default null.
+        /// </summary>
+        public decimal? MeasurementCostUsd
+        {
+            get { return _MeasurementCostUsd; }
+            set { _MeasurementCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Input tokens of the judge when stored conversations were judged again, or null in other runs. Minimum 0. Default null.
+        /// </summary>
+        public long? JudgeInputTokens
+        {
+            get { return _JudgeInputTokens; }
+            set { _JudgeInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Output tokens of the judge when stored conversations were judged again, or null in other runs. Minimum 0. Default null.
+        /// </summary>
+        public long? JudgeOutputTokens
+        {
+            get { return _JudgeOutputTokens; }
+            set { _JudgeOutputTokens = Require.AtLeastZero(value); }
         }
 
         /// <summary>

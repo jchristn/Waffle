@@ -56,7 +56,7 @@ export class WaffleApi {
   get<K extends keyof Lists>(kind: K, key: string, signal?: AbortSignal): Promise<Lists[K]> { return this.http.get(`${V1}/${kind}/${id(key)}`, undefined, signal); }
   create<K extends keyof Editable>(kind: K, body: Editable[K]): Promise<K extends 'credentials' ? T.CredentialCreatedResponse : Lists[K]> { return this.http.post(`${V1}/${kind}`, body, { query: this.scoped(kind) }); }
   update<K extends keyof Editable>(kind: K, key: string, body: Editable[K]): Promise<Lists[K]> { return this.http.json('PUT', `${V1}/${kind}/${id(key)}`, { body }); }
-  remove(kind: keyof Editable | 'runs' | 'request-history', key: string): Promise<void> { return this.http.json('DELETE', `${V1}/${kind}/${id(key)}`); }
+  remove(kind: keyof Editable | 'runs' | 'runners' | 'request-history', key: string): Promise<void> { return this.http.json('DELETE', `${V1}/${kind}/${id(key)}`); }
 
   serverInfo(signal?: AbortSignal): Promise<T.ServerInfo> { return this.http.get(`${V1}/server/info`, undefined, signal); }
   health(signal?: AbortSignal): Promise<T.HealthResponse> { return this.http.get('/health', undefined, signal); }

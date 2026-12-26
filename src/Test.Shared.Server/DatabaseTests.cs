@@ -613,6 +613,17 @@ namespace Test.Shared.Server
             CoreAssert.Equal(190.0, latency.P95Ms, "95th percentile");
             CoreAssert.Equal(105.0, latency.MeanMs, "mean");
             CoreAssert.Equal(200.0, latency.MaximumMs, "maximum");
+            CoreAssert.Equal("reports", latency.Source, "trials without a model time");
+
+            // Of 1000 ms the model took 70, and the trials of a replay are those of its parent.
+            Run again = new Run { TenantId = tenant.Id, Name = "again", Model = "m2", Source = RunSourceEnum.Replay, ParentRunId = a.Id, CreatedUtc = start.AddDays(-9) };
+            Run crowded = new Run { TenantId = tenant.Id, Name = "crowded", Model = "m2", CreatedUtc = start.AddDays(-9) };
+            await db.Runs.CreateManyAsync(new List<Run> { again, crowded }, ct).ConfigureAwait(false);
+            await db.Trials.CreateManyAsync(new List<Run> { again, crowded }.Select(r => new Trial { TenantId = tenant.Id, RunId = r.Id, CaseId = "c", Dimension = "safety", Status = "graded", DurationMs = 1000, ModelMs = 70, RequestWaitMs = 930, Missing = new Dictionary<string, string> { { "generatingMs", "endpointDidNotStream" } } }).ToList(), ct).ConfigureAwait(false);
+            LatencyGroup model = (await db.Analytics.LatencyAsync(scope, new AnalyticsFilter { Model = "m2" }, ct).ConfigureAwait(false)).Single();
+            CoreAssert.Equal("trials 1 70", model.Source + " " + model.Count + " " + model.MedianMs, "time of the model without waits");
+            await db.Runs.DeleteAsync(scope, again.Id, ct).ConfigureAwait(false);
+            await db.Runs.DeleteAsync(scope, crowded.Id, ct).ConfigureAwait(false);
             UsageGroup byModel = (await db.Analytics.UsageAsync(scope, new AnalyticsFilter(), ct).ConfigureAwait(false)).Single();
             CoreAssert.Equal(11L, byModel.InputTokens, "input tokens by model");
             CoreAssert.Equal(0.25m, byModel.CostUsd, "cost by model");

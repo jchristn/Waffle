@@ -16,7 +16,7 @@ namespace Waffle.Telemetry
         Setup,
 
         /// <summary>
-        /// Waiting for the model.
+        /// Time the model took to respond, waits inside Waffle left out.
         /// </summary>
         Model,
 
@@ -38,6 +38,16 @@ namespace Waffle.Telemetry
         /// <summary>
         /// Cleaning up.
         /// </summary>
-        Cleanup
+        Cleanup,
+
+        /// <summary>
+        /// Requests held back by Waffle: for the request rate, for a place among all requests, or for room in a budget.
+        /// </summary>
+        RequestWait,
+
+        /// <summary>
+        /// Pauses between a failed attempt and the next one.
+        /// </summary>
+        RetryWait
     }
 }

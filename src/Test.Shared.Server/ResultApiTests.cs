@@ -86,6 +86,7 @@ namespace Test.Shared.Server
             CoreAssert.Equal(String.Join(",", report.Cases.Select(c => c.CaseId + "=" + c.Score)), String.Join(",", cases.Select(c => c.CaseKey + "=" + c.Score)), "cases in the order of the report");
             List<Trial> trials = (await ListAsync<Trial>(host.Viewer, "runs/" + id + "/trials", ct).ConfigureAwait(false)).Objects;
             CoreAssert.Equal(report.Cases.Sum(c => c.Trials.Count), trials.Count, "trials");
+            CoreAssert.True(trials.All(t => t.TotalMs == null && t.ModelMs == null && t.RequestWaitMs == null && t.OtherMs == null && t.Missing["totalMs"] == "notRecorded" && t.Missing["modelMs"] == "notRecorded" && t.Missing["generatingMs"] == "notRecorded"), "a report does not say where the time went");
             CoreAssert.Equal((long)report.Cases.Sum(c => c.Trials.Sum(t => t.Checks.Count)), (await ListAsync<Check>(host.Viewer, "runs/" + id + "/checks", ct).ConfigureAwait(false)).TotalRecords, "checks");
             CoreAssert.True(cases.All(c => trials.Count(t => t.CaseId == c.Id) == c.TrialCount), "trials point to their case");
 

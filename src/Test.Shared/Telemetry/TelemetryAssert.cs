@@ -15,11 +15,27 @@ namespace Test.Shared.Telemetry
     public static class TelemetryAssert
     {
         /// <summary>
-        /// The records form a complete tree: parents first, sequences rising, everything ended and every field explained.
+        /// The parts of a trial add up to its duration, and those of the model's time to that time.
+        /// </summary>
+        /// <param name="trial">Record of a trial that has ended. Not null.</param>
+        public static void Times(TrialTelemetry trial)
+        {
+            ArgumentNullException.ThrowIfNull(trial);
+            double model = (trial.FirstOutputWaitMs ?? 0) + (trial.GeneratingMs ?? 0) + (trial.ResponseMs ?? 0);
+            double sum = (trial.QueueMs ?? 0) + (trial.SetupMs ?? 0) + (trial.RequestWaitMs ?? 0) + (trial.RetryWaitMs ?? 0) + model + (trial.ToolMs ?? 0) + (trial.GradingMs ?? 0) + (trial.CleanupMs ?? 0) + (trial.OtherMs ?? 0);
+            CoreAssert.True(trial.DurationMs != null && trial.OtherMs != null, trial.Id + " has no duration or no rest");
+            CoreAssert.True(Math.Abs(trial.DurationMs!.Value - sum) < 0.01, trial.Id + " took " + trial.DurationMs + " ms, but its parts add up to " + sum);
+            CoreAssert.True(Math.Abs((trial.ModelMs ?? 0) - model) < 0.01, trial.Id + " has " + trial.ModelMs + " ms of the model, but its parts add up to " + model);
+        }
+
+        /// <summary>
+        /// The records form a complete tree: parents first, sequences rising, everything ended, every field explained, and the
+        /// times of every trial add up.
         /// </summary>
         /// <param name="records">Records as delivered.</param>
         public static void Tree(IEnumerable<TelemetryRecord> records)
         {
+            foreach (TrialTelemetry t in Final<TrialTelemetry>(records)) Times(t);
             TraceValidator v = new TraceValidator();
             foreach (TelemetryRecord r in records) v.Add(r);
             v.Finish(true);

@@ -62,6 +62,8 @@
 .menu-item { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 9px; border-radius: 4px; font-size: var(--fs-sm); text-align: start; }
 .menu-item:hover:not(:disabled), .menu-item:focus { background: var(--surface-alt); }
 .menu-danger { color: var(--danger); }
+.menu-item[aria-disabled="true"] { color: var(--text-muted); cursor: default; }
+.menu-reason { display: block; font-size: var(--fs-xs); white-space: normal; }
 
 /* Forms */
 .form { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }

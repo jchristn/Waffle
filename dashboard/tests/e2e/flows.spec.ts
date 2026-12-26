@@ -407,6 +407,45 @@ test('a size is typed in its unit, and saving sends only what was changed', asyn
   await expect(session.getByRole('textbox')).toHaveValue('1');
 });
 
+test('the plan folds the settings of steps that do not run', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs/new');
+  const choices = await field(page, 'subjectId').locator('option').allInnerTexts();
+  await field(page, 'subjectId').selectOption({ label: choices.find((c) => /^large/i.test(c))! });
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  const table = page.getByRole('region', { name: 'Final settings and their origin' }).last();
+  await expect(table.locator('tbody tr').first()).toBeVisible();
+  const shown = await table.locator('tbody tr').count();
+  await expect(table.locator('tbody tr td:first-child', { hasText: 'Performance' })).toHaveCount(0);
+  await page.getByLabel(/^Also .* of steps that do not run$/).check();
+  expect(await table.locator('tbody tr').count()).toBeGreaterThan(shown);
+  await expect(table.locator('tbody tr td:first-child', { hasText: 'Performance' }).first()).toBeVisible();
+});
+
+test('revoking a runner names its active runs, and a revoked runner can be deleted', async ({ page }) => {
+  await signIn(page);
+  await page.route((url) => url.pathname === '/api/v1/runs' && url.searchParams.get('runnerId') === 'rnr_lab' && url.searchParams.get('state') === 'running', async (route) => {
+    const r = await route.fetch({ url: route.request().url().replace(/runnerId=[^&]*&?/, '').replace(/state=running/, 'state=completed') });
+    const body = (await r.json()) as { objects: object[] };
+    return route.fulfill({ response: r, json: { ...body, objects: [{ ...body.objects[0], name: 'Night run' }], totalRecords: 1 } });
+  });
+  await go(page, '/runners');
+  const row = page.getByRole('row', { name: /lab-linux/ });
+  await row.getByRole('button', { name: /^Actions for/ }).click();
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Revoke' }).click();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toContainText('1 active run will fail: Night run.');
+  await question.getByRole('button', { name: 'Revoke' }).click();
+  await expect(row).toContainText('Revoked');
+  await row.getByRole('button', { name: /^Actions for/ }).click();
+  await expect(page.getByRole('menuitem', { name: 'Revoke' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(question).toContainText('Its runs stay.');
+  await question.getByRole('button', { name: 'Delete' }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test('request history is deleted only after a question', async ({ page }) => {
   await signIn(page);
   await go(page, '/request-history');
