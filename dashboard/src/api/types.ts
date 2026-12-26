@@ -577,10 +577,26 @@ export interface Run {
   earlierOutputTokens: number;
   /** Estimated cost of those parts in US dollars, or null when it is not known. */
   earlierCostUsd: number | null;
+  /** Those of `earlierRequests` that went to the judge. */
+  earlierJudgeRequests: number;
+  /** Those of `earlierInputTokens` that the judge used. */
+  earlierJudgeInputTokens: number;
+  /** Those of `earlierOutputTokens` that the judge used. */
+  earlierJudgeOutputTokens: number;
+  /** Estimated cost of those parts without the judge in US dollars, or null when it is not known. */
+  earlierCostWithoutJudgeUsd: number | null;
+  /** All requests of the run, those to the judge included. */
+  totalRequests: number;
+  /** All requests of the run except those to the judge. */
+  totalRequestsWithoutJudge: number;
   /** All tokens of the run: input and output of the cases, the performance step, the task packs, the judge and of parts that were given up. The same sum is shown everywhere: in lists, `/usage` and analytics. */
   totalTokens: number;
   /** Estimated cost of all these parts in US dollars, or null when a part that used something has no known cost, for example a judge without prices. */
   totalCostUsd: number | null;
+  /** `totalTokens` without the tokens of the judge. */
+  totalTokensWithoutJudge: number;
+  /** `totalCostUsd` without the cost of the judge. A judge without prices does not make it null. */
+  totalCostWithoutJudgeUsd: number | null;
   /** Token limit for the run. */
   maxTokens: number | null;
   /** Cost limit for the run in US dollars. */
@@ -2369,6 +2385,14 @@ export interface RunPlanResponse {
   estimatedOutputTokens: number;
   /** Estimated cost, when the subject has prices. */
   estimatedCostUsd: number | null;
+  /** Estimated requests to the judge, without repeated ones. The counts above leave the judge out. */
+  estimatedJudgeRequests: number;
+  /** Estimated input tokens of the judge. */
+  estimatedJudgeInputTokens: number;
+  /** Estimated output tokens of the judge. */
+  estimatedJudgeOutputTokens: number;
+  /** Estimated cost of the judge at its own prices, or null when it has none or nothing is judged. */
+  estimatedJudgeCostUsd: number | null;
   /** Warnings. */
   warnings: string[];
   /** Codes and values of the sentences in `warnings`, matched by equal text. A sentence without a code has no entry. */
@@ -2581,10 +2605,26 @@ export interface RunUsage {
   earlierOutputTokens: number;
   /** Estimated cost of those parts in US dollars, or null when it is not known. */
   earlierCostUsd: number | null;
+  /** Those of `earlierRequests` that went to the judge. */
+  earlierJudgeRequests: number;
+  /** Those of `earlierInputTokens` that the judge used. */
+  earlierJudgeInputTokens: number;
+  /** Those of `earlierOutputTokens` that the judge used. */
+  earlierJudgeOutputTokens: number;
+  /** Estimated cost of those parts without the judge in US dollars, or null when it is not known. */
+  earlierCostWithoutJudgeUsd: number | null;
+  /** All requests of the run, those to the judge included. */
+  totalRequests: number;
+  /** All requests of the run except those to the judge. */
+  totalRequestsWithoutJudge: number;
   /** All tokens of the run, as in `Run`. */
   totalTokens: number;
   /** Estimated cost of all of it in US dollars, as in `Run`. */
   totalCostUsd: number | null;
+  /** All tokens of the run without those of the judge, as in `Run`. */
+  totalTokensWithoutJudge: number;
+  /** Estimated cost of the run without the judge in US dollars, as in `Run`. */
+  totalCostWithoutJudgeUsd: number | null;
   /** Usage of trials by dimension, at most 100. */
   byDimension: UsageGroup[];
   /** Usage of trials by template, the 100 largest. */
@@ -2625,10 +2665,14 @@ export interface UsageGroup {
   judgeOutputTokens: number;
   /** The known part of the cost that belongs to a judge, or null when none is known. */
   judgeCostUsd: number | null;
+  /** The known cost of the same parts without the judge in US dollars. A judge without prices does not make it null. */
+  costWithoutJudgeUsd: number | null;
   /** Runs whose whole cost is known, which `costUsd` adds up. Always 0 by dimension and template. */
   pricedRuns: number;
   /** Runs that used tokens without a known cost, because their subject or judge has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template. */
   unpricedRuns: number;
+  /** Those of `unpricedRuns` in which something other than the judge has no known cost. `costWithoutJudgeUsd` leaves those tokens out. */
+  unpricedRunsWithoutJudge: number;
 }
 
 /** A bar on the timeline of a trial. */

@@ -72,6 +72,9 @@ namespace Waffle.Cli.Tui.Screens
         private readonly TextField _JudgeModel;
         private readonly TextField _JudgeKeyEnv;
         private readonly TextField _JudgeEndpoint;
+        private readonly TextField _JudgePriceInput;
+        private readonly TextField _JudgePriceOutput;
+        private readonly Checkbox _LimitsWithoutJudge;
 
         private readonly LinesView _SandboxText;
         private readonly Checkbox _SandboxConfirm;
@@ -262,6 +265,11 @@ namespace Waffle.Cli.Tui.Screens
             _JudgeForm.Add("Model", _JudgeModel, () => _JudgeEnabled.Checked && String.IsNullOrWhiteSpace(_JudgeModel.Value) ? "Enter a judge model" : null);
             _JudgeForm.Add("Key variable", _JudgeKeyEnv, null);
             _JudgeForm.Add("Endpoint", _JudgeEndpoint, null);
+            _JudgePriceInput = Field("", "USD per 1M input tokens, for its part of the cost cap");
+            _JudgePriceOutput = Field("", "USD per 1M output tokens");
+            _JudgeForm.Add("Input price", _JudgePriceInput, () => PriceProblem(_JudgePriceInput));
+            _JudgeForm.Add("Output price", _JudgePriceOutput, () => PriceProblem(_JudgePriceOutput));
+            _LimitsWithoutJudge = _JudgeForm.AddCheckbox("Leave the judge out of the cost cap and other limits", false);
 
             _SandboxText = new LinesView();
             _SandboxConfirm = new Checkbox("I understand: the harness runs a real agent with real tools in these sandboxes", false);
@@ -274,7 +282,7 @@ namespace Waffle.Cli.Tui.Screens
             _Estimate.SetText(new[] { "Estimate: computing..." });
             FramedStack review = new FramedStack(SplitOrientation.Vertical) { ShowFrames = false }
                 .Add(Pad.Of(_Review), StackSize.Weighted(1, 4), null)
-                .Add(Pad.Of(_Estimate), StackSize.Fixed(2), null);
+                .Add(Pad.Of(_Estimate), StackSize.Fixed(3), null);
 
             List<WizardStep> steps = new List<WizardStep>
             {
@@ -323,6 +331,9 @@ namespace Waffle.Cli.Tui.Screens
             d.JudgeModel = _JudgeModel.Value;
             d.JudgeApiKeyEnv = _JudgeKeyEnv.Value;
             d.JudgeEndpoint = _JudgeEndpoint.Value;
+            d.JudgePriceInput = ParsePrice(_JudgePriceInput);
+            d.JudgePriceOutput = ParsePrice(_JudgePriceOutput);
+            d.LimitsWithoutJudge = _LimitsWithoutJudge.Checked;
             d.HarnessConfirmed = _SandboxConfirm.Checked;
             d.SuiteDirectories = _Shell.Context.SuiteFolders;
             return d;
@@ -550,12 +561,14 @@ namespace Waffle.Cli.Tui.Screens
             try
             {
                 EvaluationRequest request = draft.ToRequest();
+                if (draft.JudgeEnabled) request.Judge = new DraftJudge(draft.JudgeModel, draft.ToJudgeOptions().Pricing);
                 EvaluationPlan plan = await _Shell.Context.Evaluator.PlanAsync(request, CancellationToken.None).ConfigureAwait(false);
                 text = "Estimate: " + plan.ApplicableCases.ToString(CultureInfo.InvariantCulture) + " cases, "
                     + plan.Trials.ToString(CultureInfo.InvariantCulture) + " trials, about "
                     + TuiText.Count(plan.EstimatedRequests) + " requests and "
                     + TuiText.Count(plan.EstimatedInputTokens + plan.EstimatedOutputTokens) + " tokens"
                     + (plan.EstimatedCostUsd == null ? "" : ", about " + CliText.Usd(plan.EstimatedCostUsd.Value))
+                    + (plan.EstimatedJudgeRequests < 1 ? "" : ", and " + TuiText.Count(plan.EstimatedJudgeRequests) + " requests and " + TuiText.Count(plan.EstimatedJudgeInputTokens + plan.EstimatedJudgeOutputTokens) + " tokens of the judge" + (plan.EstimatedJudgeCostUsd == null ? "" : ", about " + CliText.Usd(plan.EstimatedJudgeCostUsd.Value)))
                     + (models > 1 ? " per model, " + models.ToString(CultureInfo.InvariantCulture) + " models." : ".");
             }
             catch (WaffleException ex)

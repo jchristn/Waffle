@@ -198,18 +198,20 @@ function plan(c: Call): Record<string, unknown> {
   const packs = tasks.length === 0 ? null : { tasks: tasks.reduce((n, p) => n + p.tasks, 0), trials: tasks.reduce((n, p) => n + p.trials, 0), packs: tasks };
   const input = applicable * trials * 620, output = applicable * trials * 210;
   const cost = subject.inputPricePerMillionTokens === null ? null : (input * Number(subject.inputPricePerMillionTokens) + output * Number(subject.outputPricePerMillionTokens)) / 1e6;
+  const judged = c.body.judgeId && cased ? Math.round((applicable * trials) / 20) : 0;
   const runner = store.all('Runner').find((r) => r.state === 'online');
   const measures = planPerformance(steps, c.body, subject) as { workloads: { skipReason: string | null; concurrency: number }[] } | null;
   return {
     selection: chosen.length === 0 ? ['full'] : chosen, settings: resolved(runLevel, 'request'), performance: measures, packs, dimensions: (cased ? names : []).map((dimension) => ({ dimension, cases: minCases, applicableCases: dimension === 'tools' && subject.enableTools === false ? 0 : minCases, trials: minCases * trials })),
     cases, applicableCases: applicable, trials: applicable * trials, estimatedRequests: Math.round(applicable * trials * 1.3), estimatedInputTokens: input, estimatedOutputTokens: output, estimatedCostUsd: cost,
+    estimatedJudgeRequests: judged, estimatedJudgeInputTokens: judged * 700, estimatedJudgeOutputTokens: judged * 60, estimatedJudgeCostUsd: judged === 0 ? null : judged * 0.0027,
     warnings: c.body.judgeId || !cased ? [] : [NO_JUDGE], messages: [...(c.body.judgeId || !cased ? [] : [{ text: NO_JUDGE, code: 'noJudge', parameters: {} }]), ...(measures?.workloads ?? []).flatMap((w) => (w.skipReason === null ? [] : [{ text: w.skipReason, code: 'workloadAboveConcurrency', parameters: { needed: String(w.concurrency), limit: '16' } }]))],
     executors: [{ executor: 'server', runnerId: null, name: 'server', eligible: subject.runnerOnly !== true && !packs, reason: subject.runnerOnly || packs ? 'runnerRequired' : null, remedy: null }, ...(runner ? [{ executor: 'runner', runnerId: runner.id, name: runner.name, eligible: true, reason: null, remedy: null }] : []), ...(subject.access === 'harness' ? [{ executor: 'runner', runnerId: null, name: 'laptop', eligible: false, reason: 'harnessNotAllowed', remedy: `waffle runner allow harness ${String(subject.harness ?? 'claude-code')}` }] : [])],
   };
 }
 
 function resolved(changes: Record<string, unknown>, origin: string): Record<string, unknown>[] {
-  return RUN_SETTINGS.flatMap((s) => s.steps.map((step) => { const v = changes[s.name]; const set = v !== undefined && v !== null; return record('ResolvedSetting', { step, name: s.name, group: s.group, value: set ? String(v) : s.initial ?? null, origin: set ? origin : 'default', originName: null, unit: s.unit ?? null, affectsResults: s.affectsResults ?? false }); })).map(({ id: _id, ...x }) => x);
+  return RUN_SETTINGS.flatMap((s) => s.steps.map((step) => { const v = s.name.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | null | undefined)?.[k], changes); const set = v !== undefined && v !== null; return record('ResolvedSetting', { step, name: s.name, group: s.group, value: set ? String(v) : s.initial ?? null, origin: set ? origin : 'default', originName: null, unit: s.unit ?? null, affectsResults: s.affectsResults ?? false }); })).map(({ id: _id, ...x }) => x);
 }
 
 function move(c: Call, from: string[], to: string): unknown {
@@ -271,6 +273,7 @@ function analytics(kind: 'scores' | 'latency' | 'usage' | 'errors', c: Call): Re
       key, runs: l.length, trials: sum(l.filter((r) => r.source !== 'replay'), 'completedTrials'), requests: sum(l, ...all('Requests')), inputTokens: sum(l, ...all('InputTokens')), outputTokens: sum(l, ...all('OutputTokens')), costUsd: cost(parts(l)),
       measurementRequests: sum(l, 'measurementRequests'), measurementInputTokens: sum(l, 'measurementInputTokens'), measurementOutputTokens: sum(l, 'measurementOutputTokens'), measurementCostUsd: cost(parts(l, 'measurements')),
       judgeRequests: sum(l, 'judgeRequests'), judgeInputTokens: sum(l, 'judgeInputTokens'), judgeOutputTokens: sum(l, 'judgeOutputTokens'), judgeCostUsd: cost(parts(l, 'judge')),
+      costWithoutJudgeUsd: cost(parts(l).filter((x) => x.part !== 'judge')), unpricedRunsWithoutJudge: l.filter((r) => totalsOf(r).unknown.some((x) => x !== 'judge')).length,
       pricedRuns: l.filter((r) => totalsOf(r).costUsd !== null).length, unpricedRuns: l.filter((r) => totalsOf(r).unknown.length > 0).length,
     })), c);
   }
@@ -279,7 +282,7 @@ function analytics(kind: 'scores' | 'latency' | 'usage' | 'errors', c: Call): Re
   return page([...groups].map(([k, l]) => ({ errorClass: k.split('|')[0], model: k.split('|')[1], count: l.length, runs: new Set(l.map((x) => x.runId)).size, lastUtc: l.map((x) => String(x.createdUtc)).sort().at(-1), example: l[0]!.error })).sort((a, b) => b.count - a.count), c);
 }
 
-const NO_PARTS = { measurementRequests: 0, measurementInputTokens: 0, measurementOutputTokens: 0, measurementCostUsd: null, judgeRequests: 0, judgeInputTokens: 0, judgeOutputTokens: 0, judgeCostUsd: null, pricedRuns: 0, unpricedRuns: 0 };
+const NO_PARTS = { measurementRequests: 0, measurementInputTokens: 0, measurementOutputTokens: 0, measurementCostUsd: null, judgeRequests: 0, judgeInputTokens: 0, judgeOutputTokens: 0, judgeCostUsd: null, costWithoutJudgeUsd: null, unpricedRunsWithoutJudge: 0, pricedRuns: 0, unpricedRuns: 0 };
 const totalsOf = (run: Row) => runTotals(run as unknown as Parameters<typeof runTotals>[0]);
 
 function usageOf(run: Row): Record<string, unknown> {
@@ -311,7 +314,7 @@ function timeline(c: Call): Record<string, unknown> {
 
 function serverInfo(): Record<string, unknown> {
   const runs = store.all('Run');
-  const { id: _id, ...info } = record('ServerInfo', { product: 'Waffle', version: '0.2.0', commit: 'mock', runtime: '.NET 10.0', operatingSystem: 'Linux 6.8', instanceId, startedUtc: nowIso(), databaseType: 'sqlite', schemaVersion: 1, developmentKeys: true, serverExecutorAvailable: true, activeRuns: runs.filter((r) => r.state === 'running').length, queuedRuns: runs.filter((r) => r.state === 'queued' || r.state === 'waitingForRunner').length, contentBytes: 41200000, contentLimitBytes: 10737418240, maxPageSize: 1000 });
+  const { id: _id, ...info } = record('ServerInfo', { product: 'Waffle', version: '0.2.0', commit: 'mock', runtime: '.NET 10.0', operatingSystem: 'Linux 6.8', instanceId, startedUtc: nowIso(), databaseType: 'sqlite', schemaVersion: 2, developmentKeys: true, serverExecutorAvailable: true, activeRuns: runs.filter((r) => r.state === 'running').length, queuedRuns: runs.filter((r) => r.state === 'queued' || r.state === 'waitingForRunner').length, contentBytes: 41200000, contentLimitBytes: 10737418240, maxPageSize: 1000 });
   return info;
 }
 const health = () => ({ status: 'ready', checks: { database: 'ok', server: 'ok' } });
@@ -554,7 +557,7 @@ setInterval(() => {
     const tasks = Number(run.trialCount) === 0 && Number(run.packTrials) > 0;
     const done = tasks ? 0 : Math.min(Number(run.trialCount) - 2, Number(run.completedTrials) + 1);
     if (tasks) run.completedPackTrials = Math.min(Number(run.packTrials) - 1, Number(run.completedPackTrials) + 1);
-    Object.assign(run, { completedTrials: done, inputTokens: Number(run.inputTokens) + 420, outputTokens: Number(run.outputTokens) + 130, totalTokens: Number(run.totalTokens) + 550, requests: Number(run.requests) + 1 });
+    Object.assign(run, { completedTrials: done, inputTokens: Number(run.inputTokens) + 420, outputTokens: Number(run.outputTokens) + 130, totalTokens: Number(run.totalTokens) + 550, totalTokensWithoutJudge: Number(run.totalTokensWithoutJudge) + 550, totalRequests: Number(run.totalRequests) + 1, totalRequestsWithoutJudge: Number(run.totalRequestsWithoutJudge) + 1, requests: Number(run.requests) + 1 });
     run.progress = record('RunProgress', { ...Object.fromEntries(contract.records.RunProgress!.fields.filter((f) => f.name in run).map((f) => [f.name, run[f.name]])), phase: tasks ? 'packs' : 'running', totalTrials: run.trialCount, activeTrials: 2, errors: run.errorCount, elapsedMs: Date.now() - Date.parse(String(run.startedUtc)), message: null });
     emit('run.progress', String(run.tenantId), run.id, run.progress as Record<string, unknown>);
   }

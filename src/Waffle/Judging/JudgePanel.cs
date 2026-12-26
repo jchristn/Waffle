@@ -24,6 +24,9 @@ namespace Waffle.Judging
 
         internal PhaseMeter? Meter { get; set; }
 
+        // Creates the room of one vote in the limits of the run, or null when they do not count the judge.
+        internal Func<JudgeAllowance>? Allowances { get; set; }
+
         /// <summary>
         /// Judge, or null when judged checks are not graded.
         /// </summary>
@@ -76,6 +79,7 @@ namespace Waffle.Judging
         /// <returns>The result. Not graded when the judge failed too often for a verdict. With more than one vote it lists
         /// every vote and the agreement.</returns>
         /// <exception cref="InvalidOperationException">Judge is null.</exception>
+        /// <exception cref="JudgeLimitException">A limit of the run left no room for the judge.</exception>
         public async Task<CheckResult> GradeAsync(Cases.CheckSpec spec, string graderType, string criterion, string context, string response, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(spec);
@@ -91,7 +95,7 @@ namespace Waffle.Judging
                 JudgeRequest request = new JudgeRequest { Criterion = criterion, Context = context, Response = response, Vote = i, Policy = Policy, Origin = Origin, AttemptEnded = AttemptEnded };
                 try
                 {
-                    JudgeVerdict v = await VoteRecorder.EvaluateAsync(Judge, request, spec.Id, Meter, token).ConfigureAwait(false);
+                    JudgeVerdict v = await VoteRecorder.EvaluateAsync(Judge, request, spec.Id, Meter, Allowances, token).ConfigureAwait(false);
                     votes.Add(new JudgeVote { Passed = v.Passed, Evidence = v.Evidence });
                 }
                 catch (JudgeException ex)

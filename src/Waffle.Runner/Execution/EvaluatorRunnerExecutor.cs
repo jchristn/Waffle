@@ -244,7 +244,8 @@ namespace Waffle.Runner.Execution
 
         private static void WritePackTrial(RunnerRunContext context, string start, TaskResult result)
         {
-            if (context.Records == null || context.Limits.TelemetryLevel == RunnerTelemetryLevelEnum.Summary) return;
+            // One that a limit left without a verdict runs again, and its record is written only once.
+            if (result.BudgetReached || context.Records == null || context.Limits.TelemetryLevel == RunnerTelemetryLevelEnum.Summary) return;
             string key = start + ":pack:" + result.Pack + "/" + result.Task + "#" + result.Trial.ToString(CultureInfo.InvariantCulture);
             context.Records.WriteOnce(key, "packTrial", RunnerPackJournal.Text(result), RunnerPackJournal.Text(RunnerPackContent.Without(result)));
         }
@@ -368,11 +369,10 @@ namespace Waffle.Runner.Execution
             return Create(spec, context.Environment, context.Secrets, context.Transport ?? _Transport, values);
         }
 
-        private SubjectJudge? BuildJudge(RunnerRunContext context, IConcurrencyLimiter? limiter, List<string> values)
+        private SubjectJudge? BuildJudge(RunnerRunContext context, List<string> values)
         {
             if (context.Judge == null || context.Offer.Judge == null) return null;
             ISubject subject = Build(context.Judge, context, values);
-            if (limiter != null) subject = new RunnerLimitedSubject(subject, limiter, RequestPurposeEnum.Judge);
             return new SubjectJudge(subject, new JudgeOptions
             {
                 Family = context.Offer.Judge.Family,
@@ -393,7 +393,7 @@ namespace Waffle.Runner.Execution
             if (!context.Offer.CaptureContent) request.Transcripts = TranscriptRetentionEnum.None;
 
             using (ISubject subject = Build(context.Subject, context, request.SecretValues))
-            using (SubjectJudge? judge = BuildJudge(context, null, request.SecretValues))
+            using (SubjectJudge? judge = BuildJudge(context, request.SecretValues))
             {
                 request.Subject = subject;
                 request.Judge = judge;
@@ -480,10 +480,12 @@ namespace Waffle.Runner.Execution
                 Trials = given.Trials,
                 MaxRetries = given.MaxRetries,
                 RetryBaseDelayMs = given.RetryBaseDelayMs,
-                RequestsPerMinute = given.RequestsPerMinute
+                RequestsPerMinute = given.RequestsPerMinute,
+                Limits = given.LimitsIncludeJudge == null ? null : new RunLimits { IncludeJudge = given.LimitsIncludeJudge }
             };
+            RunLimits? rest = null;
             using (ISubject subject = Build(context.Subject, context, behavior.SecretValues))
-            using (SubjectJudge? judge = BuildJudge(context, limiter, behavior.SecretValues))
+            using (SubjectJudge? judge = BuildJudge(context, behavior.SecretValues))
             using (RunnerCommandAgent? command = subject is IEpisodeSubject ? null : new RunnerCommandAgent(subject))
             {
                 IEpisodeSubject agent = subject as IEpisodeSubject ?? command!;
@@ -505,12 +507,15 @@ namespace Waffle.Runner.Execution
                 {
                     // The limits hold for the whole run, and the measurements are a part of it.
                     PerformanceUsage? measured = report?.Performance?.Usage;
-                    long? tokens = given.MaxTokensTotal - (report == null ? 0 : report.Usage.InputTokens + report.Usage.OutputTokens) - (measured == null ? 0 : measured.InputTokens + measured.OutputTokens);
-                    decimal? cost = given.MaxCostUsd - (report?.Usage.EstimatedCostUsd ?? 0) - (measured?.CostUsd ?? 0);
-                    long? requests = given.MaxRequests - (report?.Usage.Requests ?? 0) - (measured?.Requests ?? 0);
+                    bool whole = given.LimitsIncludeJudge ?? behavior.Profile?.Defaults.Limits?.IncludeJudge ?? true;
+                    UsageSummary used = report?.Usage ?? new UsageSummary();
+                    // A cost of the judge that is not known cannot be counted. The evaluation warns about it.
+                    long? tokens = given.MaxTokensTotal - (whole ? used.TokensWithJudge : used.TokensWithoutJudge) - (measured == null ? 0 : measured.InputTokens + measured.OutputTokens);
+                    decimal? cost = given.MaxCostUsd - (used.EstimatedCostUsd ?? 0) - (whole ? used.JudgeCostUsd ?? 0 : 0) - (measured?.CostUsd ?? 0);
+                    long? requests = given.MaxRequests - (whole ? used.RequestsWithJudge : used.Requests) - (measured?.Requests ?? 0);
                     // With trials from before, the evaluation sees by itself that nothing is left, and names them.
                     if (finished.Count < 1 && (tokens < 1 || cost <= 0 || requests < 1)) return new PackEvaluation { Complete = false, StopReason = "a token, cost or request limit of the run was reached" };
-                    settings.Limits = new RunLimits { MaxTokens = tokens < 1 ? 1 : tokens, MaxCostUsd = cost <= 0 ? 0.000000001m : cost, MaxRequests = requests < 1 ? 1 : requests };
+                    rest = new RunLimits { MaxTokens = tokens < 1 ? 1 : tokens, MaxCostUsd = cost <= 0 ? 0.000000001m : cost, MaxRequests = requests < 1 ? 1 : requests, IncludeJudge = whole };
                 }
                 string start = journals.PacksStart;
                 foreach (TaskResult done in finished) WritePackTrial(context, start, done);
@@ -520,6 +525,7 @@ namespace Waffle.Runner.Execution
                     Packs = packs,
                     Profile = behavior.Profile,
                     Settings = settings,
+                    RunLimits = rest,
                     Sampling = behavior.Sampling,
                     Pricing = behavior.Pricing,
                     Limiter = limiter,

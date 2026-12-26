@@ -26,7 +26,13 @@ export function usePartNotes(): { tokens: (total: Totals) => string; cost: (tota
     if (used.length === 1) return used[0]!.part === 'measurements' ? t('newRun.measurements') : used[0]!.part === 'judge' ? t('usage.ofJudge') : '';
     return used.filter((x) => x.part !== 'cases').map((x) => name(x.part, format(amount(x)))).join(', ');
   };
-  return { tokens: (total) => note(total, (x) => x.tokens, formatCompact), cost: (total) => (total.costUsd === null ? '' : note(total, (x) => x.costUsd ?? 0, formatCurrency)) };
+  // The figure without the judge follows, also when that with the judge is not known. When the judge is all of it there is none.
+  const without = (value: string | null): string[] => (value === null ? [] : [t('usage.withoutJudge', { value })]);
+  const join = (...texts: string[]): string => texts.filter((x) => x !== '').join(', ');
+  return {
+    tokens: (total) => join(note(total, (x) => x.tokens, formatCompact), ...without(total.without && total.without.tokens > 0 ? formatCompact(total.without.tokens) : null)),
+    cost: (total) => join(total.costUsd === null ? '' : note(total, (x) => x.costUsd ?? 0, formatCurrency), ...without(total.without && total.without.costUsd !== null ? formatCurrency(total.without.costUsd) : null)),
+  };
 }
 
 /** Tokens and cost of a run with all its steps. The parts beside the cases are named, so that they can be told apart. */
@@ -41,7 +47,7 @@ export function TotalTiles({ run, to }: { run: Run; to?: string }) {
   return (
     <>
       <Tile label={t('newRun.tokens')} value={silent || (idle && isWaiting(run)) ? '-' : formatCompact(total.tokens)} note={silent ? t('missing.notRecorded') : idle ? undefined : notes.tokens(total) || label('tokensSource', run.tokensEstimated ? 'estimated' : 'reported')} to={to} />
-      <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(total.costUsd)} note={notes.cost(total) || costNote} to={to} />
+      <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(total.costUsd)} note={(total.costUsd === null ? [costNote, notes.cost(total)].filter(Boolean).join(', ') : notes.cost(total)) || costNote} to={to} />
     </>
   );
 }

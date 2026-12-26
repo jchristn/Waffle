@@ -45,7 +45,7 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 | `labels` | Names and values given to the run, or null. Since 1.1. |
 | `performance` | Result of the run's performance step, in the format of `waffle perf --format json`, or null. No part of the score. Since 1.1. |
 | `packs` | Result of the run's packs step, in the format of `waffle pack run --output`, or null. No part of the score. Since 1.1. |
-| `replay` | For a report of `waffle replay` or of judging again on a server: `runId` of the original, `judgeRequests`, `judgeInputTokens`, `judgeOutputTokens`, `tokensEstimated`, `estimatedCostUsd` (null unless a server knows the prices of the judge) and `casesWithoutReply`. Null in other reports. `usage` stays that of the original, because nothing was sent to the model, and `performance` and `packs` are null. Since 1.1. |
+| `replay` | For a report of `waffle replay` or of judging again on a server: `runId` of the original, `judgeRequests`, `judgeInputTokens`, `judgeOutputTokens`, `tokensEstimated`, `estimatedCostUsd` (null unless the prices of the judge are known) and `casesWithoutReply`. Null in other reports. `usage` stays that of the original, because nothing was sent to the model, and `performance` and `packs` are null. Since 1.1. |
 | `repeatedTrials` | Trials that had ended with an error and ran again because the run was resumed with that choice, over every resume. Null when there were none. A warning says so too, and `usage` includes the first attempts. Since 1.1. |
 | `selection` | `requested`, `dimensions`, `subDimensions`. |
 | `settings` | `variants` (0 when the run used case targets), `minCasesPerDimension` and `minCasesPerSubDimension` (the case targets, or null for a fixed-variant run), `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`, `streaming` (since 1.1). |
@@ -114,7 +114,7 @@ reasons in the performance result; there the parameter `workload` names the work
 | `canceled` | Incomplete: the run was canceled before every trial ran. No parameters. |
 | `runTimeLimit` | Incomplete: the run reached its time limit. Parameters `seconds` and `left`, the trials that did not run. |
 | `stepTimeLimit` | Incomplete: the behavior step reached its time limit. Parameters `seconds` and `left`. |
-| `budgetReached` | Incomplete: a limit on tokens, cost or requests was reached. Parameters `tokens`, `maxTokens`, `costUsd`, `maxCostUsd`, `requests` and `maxRequests`, each only when it applies, and `scope` (`run` or `behavior`) for a limit of the profile. When less than the limit was used, the next request could have passed it: `nextTokens` or `nextCostUsd` is what it could have used. |
+| `budgetReached` | Incomplete: a limit on tokens, cost or requests was reached. Parameters `tokens`, `maxTokens`, `costUsd`, `maxCostUsd`, `requests` and `maxRequests`, each only when it applies, and `scope` (`run` or `behavior`) for a limit of the profile. When less than the limit was used, the next request could have passed it: `nextTokens` or `nextCostUsd` is what it could have used. When the run had a judge, `judge` is `included` or `excluded`: whether the limit counted it. |
 | `sameError` | Incomplete: the first trials all failed the same way. Parameters `trials` and `error`. |
 | `errorRate` | Incomplete: too many trials ended with an error. Parameters `errors`, `trials`, `percent` and `allowedPercent`. |
 | `strong` | Strength. Parameters `id` (dimension or sub-dimension), `compliant`, `cases` and `confidence`. |
@@ -174,6 +174,7 @@ reasons in the performance result; there the parameter `workload` names the work
 | `samplingSeedUnsupported` | Warning: the sampling seed is not sent to a model, because its subject does not support one. Parameter `model`. |
 | `emptyAnswers` | Warning: most answers of the subject were empty. Parameters `empty` and `answers`. |
 | `budgetTight` | Warning of a plan: the estimate is near or above a limit. Parameters as in `budgetReached`, with the estimate as the use. |
+| `judgeUnpriced` | Warning of a run and of a plan: there is a cost limit that counts the judge, but the judge has no prices, so its cost cannot count. Its tokens and requests still do. Parameter `model`, the judge. |
 | `compareUnmatched` | Comparison: some cases are only in one report. Parameter `cases`. |
 | `compareSeeds` | Comparison: the reports have different seeds. Parameters `baseline` and `candidate`. |
 | `compareTooFewCases` | Comparison: some dimensions have so few matched cases that no change could be significant. Parameters `few`, `dimensions` and `needed`. |

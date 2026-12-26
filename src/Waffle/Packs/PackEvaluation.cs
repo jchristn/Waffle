@@ -2,6 +2,8 @@ namespace Waffle.Packs
 {
     using System;
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
+    using Waffle.Reporting;
 
     /// <summary>
     /// The pack section of a report. It never enters the behavior score.
@@ -142,6 +144,43 @@ namespace Waffle.Packs
         {
             get { return _Packs; }
             set { _Packs = Guard.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Input and output tokens of the tested model, without the judge. Not in the JSON, because it is a sum of other fields.
+        /// </summary>
+        [JsonIgnore]
+        public long TokensWithoutJudge
+        {
+            get { return Guard.Add(InputTokens, OutputTokens); }
+        }
+
+        /// <summary>
+        /// Input and output tokens of the tested model and the judge. Not in the JSON, because it is a sum of other fields.
+        /// </summary>
+        [JsonIgnore]
+        public long TokensWithJudge
+        {
+            get { return JudgeTotals.Tokens(TokensWithoutJudge, JudgeInputTokens, JudgeOutputTokens); }
+        }
+
+        /// <summary>
+        /// Requests to the tested model and the judge. Not in the JSON, because it is a sum of other fields.
+        /// </summary>
+        [JsonIgnore]
+        public long RequestsWithJudge
+        {
+            get { return Guard.Add(Requests, JudgeRequests); }
+        }
+
+        /// <summary>
+        /// Cost of the tested model and the judge, or null when either is not known. CostUsd is the cost without the
+        /// judge. Not in the JSON, because it is a sum of other fields.
+        /// </summary>
+        [JsonIgnore]
+        public decimal? CostUsdWithJudge
+        {
+            get { return JudgeTotals.Cost(CostUsd, JudgeRequests, JudgeCostUsd); }
         }
     }
 }

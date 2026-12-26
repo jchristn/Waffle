@@ -14,8 +14,9 @@ namespace Waffle.Execution
     /// Tracks token use, requests and estimated cost across a run. A request reserves the most it may use before it is sent
     /// and settles with its real use, so a cap is passed only when a request uses more than was reserved for it. A request that
     /// finds no room waits for the requests in flight, which usually give a part of theirs back. The budget trips when a cap
-    /// is reached, or when nothing is in flight and there is still no room; it then refuses every further request. Judge
-    /// requests are not counted. Thread safe.
+    /// is reached, or when nothing is in flight and there is still no room; it then refuses every further request.
+    /// InputTokens, OutputTokens, Requests and CostUsd are those of the tested model. What the judge used is counted apart, and a
+    /// cap compares the sum of both unless its limits leave the judge out. Thread safe.
     /// </summary>
     public class RunBudget
     {
@@ -50,6 +51,13 @@ namespace Waffle.Execution
         private long _LargestInput = 0;
         private long _LargestOutput = 0;
         private readonly BudgetQueue<BudgetAsk, BudgetReservation> _Queue;
+        private long _JudgeInput = 0;
+        private long _JudgeOutput = 0;
+        private long _JudgeRequests = 0;
+        private decimal _JudgeCost = 0;
+        private decimal _HeldJudgeTokens = 0;
+        private decimal _HeldJudgeCost = 0;
+        private bool _JudgeClosed = false;
 
         /// <summary>
         /// Input tokens so far.
@@ -100,6 +108,52 @@ namespace Waffle.Execution
         }
 
         /// <summary>
+        /// Input and output tokens of the judge so far. Zero while no cap counts the judge.
+        /// </summary>
+        public long JudgeTokens
+        {
+            get { lock (_Lock) return Guard.Add(_JudgeInput, _JudgeOutput); }
+        }
+
+        /// <summary>
+        /// Requests to the judge so far, retries included. Zero while no cap counts the judge.
+        /// </summary>
+        public long JudgeRequests
+        {
+            get { lock (_Lock) return _JudgeRequests; }
+        }
+
+        /// <summary>
+        /// Cost of the judge so far, as far as its prices are known. Zero while no cap counts the judge.
+        /// </summary>
+        public decimal JudgeCostUsd
+        {
+            get { lock (_Lock) return _JudgeCost; }
+        }
+
+        // Whether a cap with a limit counts the judge, so that its requests need room.
+        internal bool CountsJudge
+        {
+            get { return _Caps.Any(c => c.CountsJudge && c.Limits.Any); }
+        }
+
+        // Whether a judge grades the run. Only then do messages say whether it was counted.
+        internal bool HasJudge { get; init; } = false;
+
+        // The cap that was reached first, or null when it was the shared budget or nothing was reached.
+        internal BudgetCap? TrippedCap
+        {
+            get { lock (_Lock) return _Tripped; }
+        }
+
+        // Whether a cap that counts the judge was reached or has no request left, so that nothing more is sent to it. This also holds
+        // back a judge that never asks for room.
+        internal bool JudgeClosed
+        {
+            get { lock (_Lock) return _JudgeClosed || SpentCap(true); }
+        }
+
+        /// <summary>
         /// Requests that hold a reservation.
         /// </summary>
         public int InFlight
@@ -147,7 +201,7 @@ namespace Waffle.Execution
         internal RunBudget(IEnumerable<BudgetCap> caps, PricingSettings? pricing, ITokenBudget? shared, TokenBudgetRequest? ask)
         {
             ArgumentNullException.ThrowIfNull(caps);
-            _Queue = new BudgetQueue<BudgetAsk, BudgetReservation>(_Lock, Take, () => _Exceeded == 1, Refuse);
+            _Queue = new BudgetQueue<BudgetAsk, BudgetReservation>(_Lock, Take, a => a.Judge ? _JudgeClosed : _Exceeded == 1, Refuse);
             _Shared = shared;
             if (ask != null) _Ask = ask;
             _Caps.AddRange(caps);
@@ -163,18 +217,45 @@ namespace Waffle.Execution
         /// <returns>True when a cap has been reached.</returns>
         public bool Add(long input, long output)
         {
-            long i = AddTo(ref _Input, Guard.AtLeastZero(input));
-            long o = AddTo(ref _Output, Guard.AtLeastZero(output));
-            long tokens = Guard.Add(i, o);
-            decimal? cost = Cost(i, o, _PriceIn, _PriceOut);
-            BudgetCap? reached = _Caps.FirstOrDefault(c => c.Reached(tokens, cost));
-            if (reached == null) return false;
+            AddTo(ref _Input, Guard.AtLeastZero(input));
+            AddTo(ref _Output, Guard.AtLeastZero(output));
+            lock (_Lock) return CheckCaps();
+        }
+
+        /// <summary>
+        /// Count what a judge used without a reservation, and check the caps.
+        /// </summary>
+        /// <param name="requests">Requests. Clamped to 0 or more.</param>
+        /// <param name="input">Input tokens. Clamped to 0 or more.</param>
+        /// <param name="output">Output tokens. Clamped to 0 or more.</param>
+        /// <param name="cost">Cost, or null when it is not known. Clamped to 0 or more.</param>
+        /// <returns>True when a token or cost cap has been reached.</returns>
+        internal bool AddJudge(long requests, long input, long output, decimal? cost)
+        {
+            if (!CountsJudge) return false;
             lock (_Lock)
             {
-                Trip(reached, reached.ReachedLimit(tokens));
-                _Queue.Advance();
+                _JudgeRequests = Guard.Add(_JudgeRequests, Guard.AtLeastZero(requests));
+                UseJudge(input, output, cost);
+                return CheckCaps();
             }
-            return true;
+        }
+
+        /// <summary>
+        /// Make room for a request to a judge, as ReserveAsync does for one to the tested model. Only caps that count the judge
+        /// matter, and the shared budget, which is one for tested models, is not asked.
+        /// </summary>
+        /// <param name="input">Estimated input tokens. Clamped to 0 or more.</param>
+        /// <param name="maxOutput">Most output tokens the request may use, or null for DefaultOutputTokens. Clamped to 0 or more.</param>
+        /// <param name="pricing">Prices of the judge, or null when they are not known.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The reservation, or null when the request must not be sent.</returns>
+        /// <exception cref="OperationCanceledException">Canceled while waiting.</exception>
+        internal Task<BudgetReservation?> ReserveJudgeAsync(long input, long? maxOutput, PricingSettings? pricing, CancellationToken token)
+        {
+            HashSet<BudgetReservation> held = BudgetFlow.Held();
+            BudgetAsk ask = new BudgetAsk(input, maxOutput ?? DefaultOutputTokens, false, BudgetFlow.Current) { Judge = true, JudgePricing = pricing };
+            return _Queue.EnterAsync(ask, held.Contains, token);
         }
 
         /// <summary>
@@ -210,8 +291,7 @@ namespace Waffle.Execution
             {
                 if (!granted)
                 {
-                    lock (_Lock) _Requests--;
-                    ret.Dispose();
+                    Unsent(ret);
                 }
             }
             return granted ? ret : null;
@@ -228,6 +308,18 @@ namespace Waffle.Execution
         {
             AddTo(ref _Requests, Guard.AtLeastZero(requests));
             return Add(Guard.AtLeastZero(input), Guard.AtLeastZero(output));
+        }
+
+        // Take back a request that got room and was not sent after all.
+        internal void Unsent(BudgetReservation held)
+        {
+            ArgumentNullException.ThrowIfNull(held);
+            lock (_Lock)
+            {
+                if (held.Judge) _JudgeRequests--;
+                else _Requests--;
+            }
+            held.Dispose();
         }
 
         // Retries never count toward a cap on their own: the requests they send do.
@@ -250,10 +342,11 @@ namespace Waffle.Execution
             if (cap == null) return refusal ?? "";
             CultureInfo c = CultureInfo.InvariantCulture;
             List<string> parts = new List<string>();
-            if (cap.Limits.MaxTokens != null) parts.Add(Guard.Add(InputTokens, OutputTokens).ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c) + " tokens");
-            if (cap.Limits.MaxCostUsd != null && CostUsd != null) parts.Add(Reporting.UsdText.Short(Spent()) + " of " + Reporting.UsdText.Short(cap.Limits.MaxCostUsd.Value));
-            if (cap.Limits.MaxRequests != null) parts.Add(Requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c) + " requests");
+            if (cap.Limits.MaxTokens != null) parts.Add(TokensOf(cap).ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c) + " tokens");
+            if (cap.Limits.MaxCostUsd != null && CostUsd != null) parts.Add(Reporting.UsdText.Short(Spent(cap)) + " of " + Reporting.UsdText.Short(cap.Limits.MaxCostUsd.Value));
+            if (cap.Limits.MaxRequests != null) parts.Add(RequestsOf(cap).ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c) + " requests");
             if (refusal != null) parts.Add(refusal);
+            if (HasJudge) parts.Add(cap.CountsJudge ? "the judge included" : "the judge not included");
             return String.Join(", ", parts) + (cap.Label.Length > 0 ? ", " + cap.Label : "");
         }
 
@@ -271,19 +364,20 @@ namespace Waffle.Execution
             CultureInfo c = CultureInfo.InvariantCulture;
             if (cap.Limits.MaxTokens != null)
             {
-                ret["tokens"] = Guard.Add(InputTokens, OutputTokens).ToString(c);
+                ret["tokens"] = TokensOf(cap).ToString(c);
                 ret["maxTokens"] = cap.Limits.MaxTokens.Value.ToString(c);
             }
             if (cap.Limits.MaxCostUsd != null && CostUsd != null)
             {
-                ret["costUsd"] = Spent().ToString("0.############", c);
+                ret["costUsd"] = Spent(cap).ToString("0.############", c);
                 ret["maxCostUsd"] = cap.Limits.MaxCostUsd.Value.ToString("0.######", c);
             }
             if (cap.Limits.MaxRequests != null)
             {
-                ret["requests"] = Requests.ToString(c);
+                ret["requests"] = RequestsOf(cap).ToString(c);
                 ret["maxRequests"] = cap.Limits.MaxRequests.Value.ToString(c);
             }
+            if (HasJudge) ret["judge"] = cap.CountsJudge ? "included" : "excluded";
             if (cap.Scope != null) ret["scope"] = cap.Scope;
             return ret;
         }
@@ -305,9 +399,50 @@ namespace Waffle.Execution
         }
 
         // CostUsd before it is rounded to six digits, so that a tiny spend does not read as nothing.
-        private decimal Spent()
+        private decimal Spent(BudgetCap cap)
         {
-            return Guard.Add(Part(InputTokens, _PriceIn), Part(OutputTokens, _PriceOut));
+            decimal own = Guard.Add(Part(InputTokens, _PriceIn), Part(OutputTokens, _PriceOut));
+            lock (_Lock) return cap.CountsJudge ? Guard.Add(own, _JudgeCost) : own;
+        }
+
+        // What a cap compares with its limits.
+        private long TokensOf(BudgetCap cap)
+        {
+            long own = Guard.Add(InputTokens, OutputTokens);
+            return cap.CountsJudge ? Guard.Add(own, JudgeTokens) : own;
+        }
+
+        private long RequestsOf(BudgetCap cap)
+        {
+            return cap.CountsJudge ? Guard.Add(Requests, JudgeRequests) : Requests;
+        }
+
+        // Without prices of the tested model there is no cost to compare, whatever is known about the judge.
+        private decimal? CostOf(BudgetCap cap)
+        {
+            decimal? own = CostUsd;
+            if (own == null || !cap.CountsJudge) return own;
+            lock (_Lock) return Guard.Add(own.Value, _JudgeCost);
+        }
+
+        // Every cap, because one that leaves the judge out does not keep requests to it from being sent.
+        private bool CheckCaps()
+        {
+            bool ret = false;
+            foreach (BudgetCap cap in _Caps)
+            {
+                long tokens = TokensOf(cap);
+                if (cap.Reached(tokens, CostOf(cap))) ret = Trip(cap, cap.ReachedLimit(tokens));
+            }
+            if (ret) _Queue.Advance();
+            return ret;
+        }
+
+        private void UseJudge(long input, long output, decimal? cost)
+        {
+            _JudgeInput = Guard.Add(_JudgeInput, Guard.AtLeastZero(input));
+            _JudgeOutput = Guard.Add(_JudgeOutput, Guard.AtLeastZero(output));
+            _JudgeCost = Guard.Add(_JudgeCost, Guard.AtLeastZero(cost) ?? 0);
         }
 
         /// <summary>
@@ -326,15 +461,17 @@ namespace Waffle.Execution
             }
             if (tripped == null) return ret;
             CultureInfo c = CultureInfo.InvariantCulture;
-            long tokens = Guard.Add(InputTokens, OutputTokens);
             if (cap == null)
             {
-                ret[SharedLimit] = tokens.ToString(c);
+                ret[SharedLimit] = Guard.Add(InputTokens, OutputTokens).ToString(c);
                 return ret;
             }
+            long tokens = TokensOf(cap);
+            decimal? cost = CostOf(cap);
+            long requests = RequestsOf(cap);
             if (cap.Limits.MaxTokens != null && (tripped == "maxTokens" || tokens >= cap.Limits.MaxTokens.Value)) ret["limits.maxTokens"] = tokens.ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c);
-            if (cap.Limits.MaxCostUsd != null && CostUsd != null && (tripped == "maxCostUsd" || CostUsd >= cap.Limits.MaxCostUsd.Value)) ret["limits.maxCostUsd"] = CostUsd.Value.ToString(c) + " of " + cap.Limits.MaxCostUsd.Value.ToString(c);
-            if (cap.Limits.MaxRequests != null && (tripped == "maxRequests" || Requests >= cap.Limits.MaxRequests.Value)) ret["limits.maxRequests"] = Requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c);
+            if (cap.Limits.MaxCostUsd != null && cost != null && (tripped == "maxCostUsd" || cost >= cap.Limits.MaxCostUsd.Value)) ret["limits.maxCostUsd"] = cost.Value.ToString(c) + " of " + cap.Limits.MaxCostUsd.Value.ToString(c);
+            if (cap.Limits.MaxRequests != null && (tripped == "maxRequests" || requests >= cap.Limits.MaxRequests.Value)) ret["limits.maxRequests"] = requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c);
             return ret;
         }
 
@@ -366,6 +503,14 @@ namespace Waffle.Execution
             {
                 // In one step, so that no other request sees these tokens twice or not at all.
                 GiveBack(held);
+                if (held.Judge)
+                {
+                    // Not rounded: many judge requests cost less than a millionth each.
+                    UseJudge(input, output, Guard.Add(Part(Guard.AtLeastZero(input), held.JudgePricing?.InputPerMillionTokens), Part(Guard.AtLeastZero(output), held.JudgePricing?.OutputPerMillionTokens)));
+                    CheckCaps();
+                    _Queue.Leave(held);
+                    return;
+                }
                 Add(input, output);
                 _LargestInput = Math.Max(_LargestInput, input);
                 _LargestOutput = Math.Max(_LargestOutput, output);
@@ -388,6 +533,12 @@ namespace Waffle.Execution
         private void GiveBack(BudgetReservation held)
         {
             _InFlight--;
+            if (held.Judge)
+            {
+                _HeldJudgeTokens -= held.Tokens;
+                _HeldJudgeCost = Math.Max(0, _HeldJudgeCost - held.Cost);
+                return;
+            }
             _HeldTokens -= held.Tokens;
             _HeldCost = Math.Max(0, _HeldCost - held.Cost);
         }
@@ -396,10 +547,17 @@ namespace Waffle.Execution
         {
             TokenBudgetRequest most = Most(ask);
             decimal tokens = (decimal)most.InputTokens + most.OutputTokens;
-            if (SpentCap() || LimitWithout(tokens, most.CostUsd, out _) != null) return null;
-            BudgetReservation ret = new BudgetReservation(this, (long)Math.Min(tokens, Int64.MaxValue), most.CostUsd ?? 0, ask.Outer);
-            _Requests++;
+            if (SpentCap(ask.Judge) || LimitWithout(ask.Judge, tokens, most.CostUsd, out _) != null) return null;
+            BudgetReservation ret = new BudgetReservation(this, (long)Math.Min(tokens, Int64.MaxValue), most.CostUsd ?? 0, ask.Outer) { Judge = ask.Judge, JudgePricing = ask.JudgePricing };
             _InFlight++;
+            if (ask.Judge)
+            {
+                _JudgeRequests++;
+                _HeldJudgeTokens += ret.Tokens;
+                _HeldJudgeCost = Guard.Add(_HeldJudgeCost, ret.Cost);
+                return ret;
+            }
+            _Requests++;
             _HeldTokens += ret.Tokens;
             _HeldCost = Guard.Add(_HeldCost, ret.Cost);
             ask.Shared = most;
@@ -408,6 +566,12 @@ namespace Waffle.Execution
 
         private TokenBudgetRequest Most(BudgetAsk ask)
         {
+            // How much the tested model writes says nothing about the judge.
+            if (ask.Judge)
+            {
+                long judged = ask.MaxOutput ?? DefaultOutputTokens;
+                return new TokenBudgetRequest { InputTokens = ask.Input, OutputTokens = judged, CostUsd = Cost(ask.Input, judged, ask.JudgePricing?.InputPerMillionTokens, ask.JudgePricing?.OutputPerMillionTokens), Purpose = RequestPurposeEnum.Judge, RunId = _Ask.RunId, Labels = _Ask.Labels };
+            }
             long input = ask.Input;
             long most = ask.MaxOutput ?? Math.Max(DefaultOutputTokens, _LargestOutput);
             if (ask.Episode)
@@ -419,26 +583,28 @@ namespace Waffle.Execution
         }
 
         // What no request in flight can give back: the requests themselves, and tokens and money that are spent.
-        private bool SpentCap()
+        private bool SpentCap(bool judge)
         {
-            long used = Guard.Add(_Input, _Output);
-            decimal? cost = CostUsd;
             foreach (BudgetCap cap in _Caps)
             {
-                if (cap.RequestsSpent(_Requests)) return Trip(cap, "maxRequests");
-                if (cap.Reached(used, cost)) return Trip(cap, cap.ReachedLimit(used));
+                if (judge && !cap.CountsJudge) continue;
+                long used = TokensOf(cap);
+                if (cap.RequestsSpent(RequestsOf(cap))) return Trip(cap, "maxRequests");
+                if (cap.Reached(used, CostOf(cap))) return Trip(cap, cap.ReachedLimit(used));
             }
             return false;
         }
 
-        private BudgetCap? LimitWithout(decimal tokens, decimal? price, out string? limit)
+        private BudgetCap? LimitWithout(bool judge, decimal tokens, decimal? price, out string? limit)
         {
-            long used = Guard.Add(_Input, _Output);
-            decimal? cost = CostUsd;
             limit = null;
             foreach (BudgetCap cap in _Caps)
             {
-                limit = cap.Exceeded(used + _HeldTokens + tokens, cost == null || price == null ? null : Guard.Add(Guard.Add(cost.Value, _HeldCost), price.Value));
+                if (judge && !cap.CountsJudge) continue;
+                decimal? cost = CostOf(cap);
+                decimal heldCost = cap.CountsJudge ? Guard.Add(_HeldCost, _HeldJudgeCost) : _HeldCost;
+                decimal heldTokens = _HeldTokens + (cap.CountsJudge ? _HeldJudgeTokens : 0);
+                limit = cap.Exceeded(TokensOf(cap) + heldTokens + tokens, cost == null || price == null ? null : Guard.Add(Guard.Add(cost.Value, heldCost), price.Value));
                 if (limit != null) return cap;
             }
             return null;
@@ -449,15 +615,18 @@ namespace Waffle.Execution
             TokenBudgetRequest most = Most(ask);
             decimal tokens = (decimal)most.InputTokens + most.OutputTokens;
             string? limit;
-            BudgetCap? cap = LimitWithout(tokens, most.CostUsd, out limit);
+            BudgetCap? cap = LimitWithout(ask.Judge, tokens, most.CostUsd, out limit);
             if (cap == null || limit == null) return;
             CultureInfo c = CultureInfo.InvariantCulture;
             _Next = limit == "maxTokens"
                 ? new KeyValuePair<string, string>("nextTokens", tokens.ToString("0", c))
                 : new KeyValuePair<string, string>("nextCostUsd", most.CostUsd!.Value.ToString("0.######", c));
+            string next = ask.Judge ? "the next request to the judge could " : "the next request could ";
+            decimal heldTokens = _HeldTokens + (cap.CountsJudge ? _HeldJudgeTokens : 0);
+            decimal heldCost = cap.CountsJudge ? Guard.Add(_HeldCost, _HeldJudgeCost) : _HeldCost;
             _Refusal = limit == "maxTokens"
-                ? "the next request could use " + tokens.ToString(c) + (_HeldTokens > 0 ? " besides " + _HeldTokens.ToString(c) + " in flight" : "")
-                : "the next request could cost " + Reporting.UsdText.Short(most.CostUsd!.Value) + (_HeldCost > 0 ? " besides " + Reporting.UsdText.Short(_HeldCost) + " in flight" : "");
+                ? next + "use " + tokens.ToString(c) + (heldTokens > 0 ? " besides " + heldTokens.ToString(c) + " in flight" : "")
+                : next + "cost " + Reporting.UsdText.Short(most.CostUsd!.Value) + (heldCost > 0 ? " besides " + Reporting.UsdText.Short(heldCost) + " in flight" : "");
             Trip(cap, limit);
         }
 
@@ -494,6 +663,7 @@ namespace Waffle.Execution
         {
             lock (_Lock)
             {
+                if (cap != null && cap.CountsJudge) _JudgeClosed = true;
                 if (_TrippedLimit == null)
                 {
                     _Tripped = cap;

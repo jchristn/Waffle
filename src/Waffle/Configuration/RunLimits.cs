@@ -38,5 +38,21 @@ namespace Waffle.Configuration
             get { return _MaxRequests; }
             set { _MaxRequests = (long?)RunSettingCatalog.Checked("limits.maxRequests", value); }
         }
+
+        /// <summary>
+        /// Whether the limits count the judge as well as the tested model, its cost at its own prices. With false they count
+        /// only the tested model. Default null, which counts the judge unless a wider scope says otherwise.
+        /// </summary>
+        public bool? IncludeJudge { get; set; } = null;
+
+        internal bool CountsJudge
+        {
+            get { return IncludeJudge ?? true; }
+        }
+
+        internal bool Any
+        {
+            get { return _MaxTokens != null || _MaxCostUsd != null || _MaxRequests != null; }
+        }
     }
 }

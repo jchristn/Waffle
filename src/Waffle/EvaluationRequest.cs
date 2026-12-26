@@ -581,7 +581,8 @@ namespace Waffle
         }
 
         /// <summary>
-        /// Stop cleanly after this many requests to the subject, retries included, or null (the default) for no limit.
+        /// Stop cleanly after this many requests, retries included, or null (the default) for no limit. Requests to the judge
+        /// count unless LimitsIncludeJudge is false.
         /// Minimum 1.
         /// </summary>
         public long? MaxRequests
@@ -589,6 +590,13 @@ namespace Waffle
             get { return _MaxRequests; }
             set { _MaxRequests = Guard.Setting(value, 1, Int64.MaxValue); }
         }
+
+        /// <summary>
+        /// Whether MaxTokensTotal, MaxCostUsd and MaxRequests, and the limits of a run profile, count the judge as well as the
+        /// tested model. The judge's cost is counted at its own prices (IJudge.Pricing). With false they count only the tested
+        /// model. Default null: what the run profile says, or true.
+        /// </summary>
+        public bool? LimitsIncludeJudge { get; set; } = null;
 
         /// <summary>
         /// Whether Dimensions was given. When it was not, the profile's selection applies.
@@ -645,14 +653,15 @@ namespace Waffle
             ret.Concurrency = _Concurrency;
             ret.RequestsPerMinute = _RequestsPerMinute;
             ret.PauseBetweenTrialsMs = _PauseBetweenTrialsMs;
-            if (_MaxTokensTotal != null || _MaxCostUsd != null || _MaxRequests != null)
+            if (_MaxTokensTotal != null || _MaxCostUsd != null || _MaxRequests != null || LimitsIncludeJudge != null)
             {
                 // The settings stop at values far above any real run; a request may ask for more, which means no limit.
                 ret.Limits = new RunLimits
                 {
                     MaxTokens = _MaxTokensTotal == null ? null : Math.Min(_MaxTokensTotal.Value, 9000000000000000),
                     MaxCostUsd = _MaxCostUsd == null ? null : Math.Min(_MaxCostUsd.Value, 1000000000m),
-                    MaxRequests = _MaxRequests == null ? null : Math.Min(_MaxRequests.Value, 9000000000000000)
+                    MaxRequests = _MaxRequests == null ? null : Math.Min(_MaxRequests.Value, 9000000000000000),
+                    IncludeJudge = LimitsIncludeJudge
                 };
             }
             return TelemetrySetup.Explicit(ret, Telemetry, TelemetrySink);

@@ -37,7 +37,7 @@ const judge = { judgeRequests: 2, judgeInputTokens: 7, judgeOutputTokens: 3, jud
 
 describe('the totals of a run', () => {
   it('are those of the cases when there is nothing else', () => {
-    expect(runTotals(run)).toEqual({ tokens: 110, requests: 4, costUsd: 1, unknown: [], parts: [{ part: 'cases', requests: 4, tokens: 110, costUsd: 1 }] });
+    expect(runTotals(run)).toEqual({ tokens: 110, requests: 4, costUsd: 1, unknown: [], parts: [{ part: 'cases', requests: 4, tokens: 110, costUsd: 1 }], without: null });
   });
   it('have every part once and name it', () => {
     const all = runTotals({ ...run, ...judge, measurementRequests: 2, measurementInputTokens: 50, measurementOutputTokens: 5, measurementCostUsd: 0.5, packRequests: 3, packInputTokens: 20, packOutputTokens: 1, packCostUsd: 2, earlierRequests: 13, earlierInputTokens: 1000, earlierOutputTokens: 100, earlierCostUsd: 4 });
@@ -50,7 +50,21 @@ describe('the totals of a run', () => {
     expect(runTotals({ ...run, ...judge, judgeCostUsd: null })).toMatchObject({ costUsd: null, unknown: ['judge'], tokens: 120 });
     expect(runTotals({ ...run, judgeRequests: 1 })).toMatchObject({ costUsd: null, unknown: ['judge'] });
     expect(runTotals({ ...run, earlierInputTokens: 1 }).costUsd).toBeNull();
-    expect(runTotals(none)).toEqual({ tokens: 0, requests: 0, costUsd: null, parts: [], unknown: [] });
+    expect(runTotals(none)).toEqual({ tokens: 0, requests: 0, costUsd: null, parts: [], unknown: [], without: null });
+  });
+  it('come with those without the judge, whose missing prices hide nothing', () => {
+    expect(runTotals({ ...run, ...judge })).toMatchObject({ tokens: 120, requests: 6, costUsd: 1.25, without: { tokens: 110, requests: 4, costUsd: 1 } });
+    expect(runTotals({ ...run, ...judge, judgeCostUsd: null })).toMatchObject({ costUsd: null, without: { tokens: 110, requests: 4, costUsd: 1 } });
+    // Without prices of the model neither cost is known.
+    expect(runTotals({ ...run, ...judge, estimatedCostUsd: null }).without!.costUsd).toBeNull();
+    // Nothing is left of a replay.
+    expect(runTotals({ ...none, ...judge }).without).toEqual({ tokens: 0, requests: 0, costUsd: null });
+  });
+  it('leave the judge out of the parts that were given up too', () => {
+    const earlier = { earlierRequests: 13, earlierInputTokens: 1000, earlierOutputTokens: 100, earlierJudgeRequests: 3, earlierJudgeInputTokens: 200, earlierJudgeOutputTokens: 20 };
+    expect(runTotals({ ...run, ...earlier, earlierCostUsd: 4, earlierCostWithoutJudgeUsd: 3 })).toMatchObject({ tokens: 1210, requests: 17, costUsd: 5, without: { tokens: 990, requests: 14, costUsd: 4 } });
+    expect(runTotals({ ...run, ...earlier, earlierCostUsd: null, earlierCostWithoutJudgeUsd: 3 })).toMatchObject({ costUsd: null, without: { costUsd: 4 } });
+    expect(runTotals({ ...run, ...earlier, earlierCostUsd: null, earlierCostWithoutJudgeUsd: null }).without!.costUsd).toBeNull();
   });
   it('of a command that says nothing about tokens have no unknown price', () => {
     expect(runTotals({ ...none, packRequests: 10 })).toMatchObject({ tokens: 0, requests: 10, costUsd: null, unknown: [] });

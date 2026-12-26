@@ -41,6 +41,12 @@ namespace Waffle.Judging
             get { lock (_Lock) return _Unpriced ? null : _CostUsd; }
         }
 
+        // The cost of the requests that had a price.
+        internal decimal KnownCostUsd
+        {
+            get { lock (_Lock) return _CostUsd ?? 0; }
+        }
+
         internal bool Estimated
         {
             get { lock (_Lock) return _Estimated; }

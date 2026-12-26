@@ -15,7 +15,7 @@ namespace Waffle.Execution
     {
         private readonly object _Lock;
         private readonly Func<TAsk, TRoom?> _Take;
-        private readonly Func<bool> _Closed;
+        private readonly Func<TAsk, bool> _Closed;
         private readonly Action<TAsk> _Refuse;
         private readonly LinkedList<BudgetWaiter<TAsk, TRoom>> _Waiting = new LinkedList<BudgetWaiter<TAsk, TRoom>>();
         private readonly HashSet<TRoom> _Live = new HashSet<TRoom>();
@@ -25,9 +25,9 @@ namespace Waffle.Execution
         /// </summary>
         /// <param name="sync">Lock of the budget. Not null.</param>
         /// <param name="take">Sets room aside, or returns null when there is none. Called with the lock held. Not null.</param>
-        /// <param name="closed">Whether every request is refused from now on. Called with the lock held. Not null.</param>
+        /// <param name="closed">Whether a request like this one is refused from now on. Called with the lock held. Not null.</param>
         /// <param name="refuse">Called with the lock held before a request is refused because nothing can give it room. Not null.</param>
-        internal BudgetQueue(object sync, Func<TAsk, TRoom?> take, Func<bool> closed, Action<TAsk> refuse)
+        internal BudgetQueue(object sync, Func<TAsk, TRoom?> take, Func<TAsk, bool> closed, Action<TAsk> refuse)
         {
             _Lock = Guard.NotNull(sync, nameof(sync));
             _Take = Guard.NotNull(take, nameof(take));
@@ -87,10 +87,10 @@ namespace Waffle.Execution
             {
                 BudgetWaiter<TAsk, TRoom> first = _Waiting.First.Value;
                 TRoom? room = null;
-                if (!_Closed())
+                if (!_Closed(first.Ask))
                 {
                     room = _Take(first.Ask);
-                    if (room == null && !_Closed())
+                    if (room == null && !_Closed(first.Ask))
                     {
                         if (_Live.Any(r => r.WaitingInside < 1)) return;
                         _Refuse(first.Ask);

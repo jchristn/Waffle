@@ -141,9 +141,18 @@ namespace Waffle.Server.Core.Runners
             ret.OnTrialTimeout = s.OnTrialTimeout;
             if (s.Streaming != null) ret.Streaming = Enum.Parse<StreamingModeEnum>(s.Streaming, true);
             // At least the smallest limit, because none at all would mean that there is no limit.
-            if (s.Limits?.MaxRequests != null) ret.MaxRequests = Math.Max(1, s.Limits.MaxRequests.Value - spent.EarlierRequests);
-            if (s.Limits?.MaxTokens != null) ret.MaxTokensTotal = Math.Max(1, s.Limits.MaxTokens.Value - RunTotals.Sum(spent.EarlierInputTokens, spent.EarlierOutputTokens));
-            if (s.Limits?.MaxCostUsd != null) ret.MaxCostUsd = Math.Max(0.000001m, s.Limits.MaxCostUsd.Value - (spent.EarlierCostUsd ?? 0));
+            ret.LimitsIncludeJudge = s.Limits?.IncludeJudge;
+            bool judge = RunProfileResolver.Resolve(execution.Profile, s, RunStepEnum.Behavior, null).Values.Limits?.IncludeJudge ?? true;
+            // What the last part used is in the given record and not yet in that of the run, when it is given up.
+            Run parts = run.Spent(spent.EarlierRequests > run.EarlierRequests || RunTotals.Sum(spent.EarlierInputTokens, spent.EarlierOutputTokens) > RunTotals.Sum(run.EarlierInputTokens, run.EarlierOutputTokens));
+            Run own = judge ? spent : parts;
+            long requests = judge ? own.EarlierRequests : own.TotalRequestsWithoutJudge;
+            long tokens = judge ? own.TotalTokens : own.TotalTokensWithoutJudge;
+            // The price of a judge can be unknown. What the tested model cost counts all the same.
+            decimal cost = (judge ? own.EarlierCostUsd : null) ?? parts.EarlierCostWithoutJudgeUsd ?? 0;
+            if (s.Limits?.MaxRequests != null) ret.MaxRequests = Math.Max(1, s.Limits.MaxRequests.Value - requests);
+            if (s.Limits?.MaxTokens != null) ret.MaxTokensTotal = Math.Max(1, s.Limits.MaxTokens.Value - tokens);
+            if (s.Limits?.MaxCostUsd != null) ret.MaxCostUsd = Math.Max(0.000001m, s.Limits.MaxCostUsd.Value - cost);
             return ret;
         }
     }

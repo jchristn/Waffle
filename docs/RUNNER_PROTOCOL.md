@@ -331,6 +331,9 @@ No decision depends on the two clocks agreeing. The runner reports a difference 
 - A `performance` step runs after the cases when the profile has it and does not turn it off. The limits of the offer hold
   for the cases and the measurements together, and a pause waits for the measurements that have begun. A step that could
   not finish gives the outcome `incomplete`, and the report has the scores and what was measured.
+- The limits of the offer count the requests, tokens and cost of the judge, unless `limitsIncludeJudge` is false. The cost of
+  the judge uses the prices in `judge`. Without them, the report has the warning `judgeUnpriced`, and only tokens and requests
+  of the judge count.
 - The server can ask for less than the local limits allow, never more.
 
 ## Error codes
@@ -1214,6 +1217,7 @@ is given wins over the run and step values of the profile, but not over its narr
 | `maxRequests` | integer | no | 1 to 9000000000000000 | Most requests in total, retries included. |
 | `maxTokensTotal` | integer | no | 1 to 9223372036854775807 | Token budget. |
 | `maxCostUsd` | number | no | 0 to 1000000000 | Cost budget. |
+| `limitsIncludeJudge` | boolean | no |  | Whether `maxRequests`, `maxTokensTotal` and `maxCostUsd`, and the limits of the profile, count the judge too. Absent or null: what `limits.includeJudge` of the profile says, else true. |
 | `inputPerMillionTokens` | number | no | 0 to 1000000 | Price of input tokens in US dollars. |
 | `outputPerMillionTokens` | number | no | 0 to 1000000 | Price of output tokens in US dollars. |
 | `transcripts` | string | no | `none`, `failed`, `all`; default `failed` | Transcripts kept in the report. |

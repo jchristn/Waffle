@@ -434,6 +434,11 @@ namespace Waffle.Cli.Commands
             await o.WriteLineAsync("Output tokens:     " + plan.EstimatedOutputTokens.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
             if (plan.EstimatedCostUsd != null)
                 await o.WriteLineAsync("Cost (est.):       " + CliText.Usd(plan.EstimatedCostUsd.Value)).ConfigureAwait(false);
+            if (plan.EstimatedJudgeRequests > 0)
+            {
+                await o.WriteLineAsync("Judge (est.):      " + plan.EstimatedJudgeRequests.ToString(CultureInfo.InvariantCulture) + " requests, " + plan.EstimatedJudgeInputTokens.ToString(CultureInfo.InvariantCulture) + " input and "
+                    + plan.EstimatedJudgeOutputTokens.ToString(CultureInfo.InvariantCulture) + " output tokens, " + (plan.EstimatedJudgeCostUsd == null ? "cost not known (no prices given)" : CliText.Usd(plan.EstimatedJudgeCostUsd.Value)) + ", not in the numbers above").ConfigureAwait(false);
+            }
             foreach (IGrouping<string, PlannedCase> g in plan.Cases.Where(c => !c.Applicable).GroupBy(c => ReasonGroup(c.Reason)))
                 await o.WriteLineAsync("Not applicable:    " + g.Count().ToString(CultureInfo.InvariantCulture) + (g.Count() == 1 ? " case, " : " cases, ") + g.Key).ConfigureAwait(false);
             List<string> given = SettingRows.Lines(plan.Settings, false, "  ");

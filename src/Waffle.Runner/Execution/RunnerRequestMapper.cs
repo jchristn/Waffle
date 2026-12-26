@@ -84,6 +84,7 @@ namespace Waffle.Runner.Execution
             r.MaxRequests = settings.MaxRequests;
             r.MaxTokensTotal = settings.MaxTokensTotal;
             r.MaxCostUsd = settings.MaxCostUsd;
+            r.LimitsIncludeJudge = settings.LimitsIncludeJudge;
             r.Pricing = new PricingSettings { InputPerMillionTokens = settings.InputPerMillionTokens, OutputPerMillionTokens = settings.OutputPerMillionTokens };
             r.Transcripts = settings.Transcripts;
             r.RedactEndpoint = settings.RedactEndpoint;

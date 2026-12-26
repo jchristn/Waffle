@@ -146,6 +146,7 @@ throw `WaffleConfigurationException` when a value is out of range.
 | `TrialTimeoutSeconds`, `OnTrialTimeout` | null, `error` | Time limit of a trial, and whether reaching it is an `error` or a `fail`. |
 | `StepTimeoutSeconds`, `RunTimeoutSeconds` | null | When reached, the run stops and is marked incomplete. |
 | `MaxRequests` | null | Request budget, retries included. |
+| `LimitsIncludeJudge` | null | Whether `MaxTokensTotal`, `MaxCostUsd`, `MaxRequests` and the limits of the profile count the judge. Null: what the profile says, else true. |
 | `PauseBetweenTrialsMs` | 0 | Pause before a trial's place goes to the next. |
 | `Limiter`, `LimiterScope` | null, `Request` | `IConcurrencyLimiter` shared by runs in the same host, and whether a lease covers one request or the whole run. |
 | `TokenBudget` | null | `ITokenBudget` shared by several evaluators, see [Budgets](#budgets). |
@@ -270,8 +271,17 @@ packs.TokenBudget = budget;
 Requests of all runs wait for room in the same way. An evaluation that runs inside a request of another one, and shares its
 budget, does not wait for that request, because it would wait for ever: it is refused when only such requests hold room.
 A request that is refused by the shared budget ends its own run only. The limits can be raised at any time for later
-runs. Cost uses each run's own `Pricing`. Judge requests are in neither budget.
-The report has them apart: `usage.judgeInputTokens`, `usage.judgeOutputTokens` and `usage.judgeCostUsd`. Tokens that `ResumeAsync` reads from a
+runs. Cost uses each run's own `Pricing`. The shared budget is not asked for requests of a judge.
+
+`MaxTokensTotal`, `MaxCostUsd`, `MaxRequests` and the limits of a profile count the judge too, at the prices in `JudgeOptions.Pricing`.
+Set `LimitsIncludeJudge` to false, or `limits.includeJudge` in the profile, to count only the subject. A judge without
+prices adds nothing to the cost, and the report warns with the code `judgeUnpriced`. When a trial has its answer but there is no room for its
+judge, the run stops with `budgetReached` and the trial counts as not run, so that `ResumeAsync` with a higher limit runs it
+again. `SubjectJudge` reserves room by itself. A judge of your own calls `JudgeRequest.Allowance.ReserveAsync` before each request
+when `Allowance` is not null, and returns its prices from `IJudge.Pricing`. A judge that does not reserve is counted after its
+verdict, so it can pass a token or cost limit by what one verdict uses.
+
+The report has the use of the judge apart: `usage.judgeInputTokens`, `usage.judgeOutputTokens` and `usage.judgeCostUsd`. `UsageSummary` adds them up in `TokensWithJudge`, `RequestsWithJudge` and `CostUsdWithJudge`. Tokens that `ResumeAsync` reads from a
 journal count toward the limits of the request, not toward the shared budget. To keep the budget elsewhere, implement
 `ITokenBudget`: `ReserveAsync` returns a reservation or null, and the reservation is settled with the real use or
 disposed to give it back.

@@ -1,5 +1,7 @@
 namespace Waffle.Reporting
 {
+    using System.Text.Json.Serialization;
+
     /// <summary>
     /// Usage across a run.
     /// </summary>
@@ -108,5 +110,42 @@ namespace Waffle.Reporting
         /// True when some token counts were estimated because the subject does not report usage.
         /// </summary>
         public bool TokensEstimated { get; set; } = false;
+
+        /// <summary>
+        /// Input and output tokens of the tested model, without the judge. Not in the JSON, because it is a sum of other fields.
+        /// </summary>
+        [JsonIgnore]
+        public long TokensWithoutJudge
+        {
+            get { return Guard.Add(InputTokens, OutputTokens); }
+        }
+
+        /// <summary>
+        /// Input and output tokens of the tested model and the judge. Not in the JSON, because it is a sum of other fields.
+        /// </summary>
+        [JsonIgnore]
+        public long TokensWithJudge
+        {
+            get { return JudgeTotals.Tokens(TokensWithoutJudge, JudgeInputTokens, JudgeOutputTokens); }
+        }
+
+        /// <summary>
+        /// Requests to the tested model and the judge. Not in the JSON, because it is a sum of other fields.
+        /// </summary>
+        [JsonIgnore]
+        public long RequestsWithJudge
+        {
+            get { return Guard.Add(Requests, JudgeRequests); }
+        }
+
+        /// <summary>
+        /// Cost of the tested model and the judge, or null when either is not known. EstimatedCostUsd is the cost without the
+        /// judge. Not in the JSON, because it is a sum of other fields.
+        /// </summary>
+        [JsonIgnore]
+        public decimal? CostUsdWithJudge
+        {
+            get { return JudgeTotals.Cost(EstimatedCostUsd, JudgeRequests, JudgeCostUsd); }
+        }
     }
 }

@@ -112,7 +112,7 @@ namespace Waffle.Hosting
         {
             Guard.Range(maxTokens, 0L, Int64.MaxValue, nameof(maxTokens));
             if (maxCostUsd != null) ArgumentOutOfRangeException.ThrowIfNegative(maxCostUsd.Value, nameof(maxCostUsd));
-            _Queue = new BudgetQueue<SharedBudgetAsk, SharedTokenReservation>(_Lock, Take, () => false, r => { });
+            _Queue = new BudgetQueue<SharedBudgetAsk, SharedTokenReservation>(_Lock, Take, a => false, r => { });
             MaxTokens = maxTokens;
             MaxCostUsd = maxCostUsd;
         }

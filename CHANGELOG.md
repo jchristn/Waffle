@@ -88,6 +88,9 @@ alpha and may contain breaking changes.
   server has sent it the offer. After that it still stays with its runner, so that no paid work is repeated.
 - The Docker stack runs `jchristn77/waffle-server` and `jchristn77/waffle-dashboard` by name and tag. Compose no longer builds
   images; `build-all` does, and `build-all --local` builds them for one computer without publishing.
+- Changed: token, cost and request limits count the judge too, at its own prices. `limits.includeJudge` in a run profile, `--limits-without-judge` or `EvaluationRequest.LimitsIncludeJudge` counts only the tested model, as 0.1.0 did. A trial whose judging finds no room gets no score, and `waffle resume` runs it again. Reports, the tool, REST, MCP and the dashboard show tokens, requests and cost with the judge and without it.
+- Added prices for the judge on the command line (`--judge-price-input`, `--judge-price-output`). A cost limit with a judge that has no prices gives the warning `judgeUnpriced`.
+- The server upgrades its database by itself at the start. A database of the images that were published on 2026-12-26 keeps its data.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
 - The server has an MCP endpoint at `/mcp` with 39 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.

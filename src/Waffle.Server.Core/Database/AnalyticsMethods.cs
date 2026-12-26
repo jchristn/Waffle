@@ -109,18 +109,25 @@ namespace Waffle.Server.Core.Database
             string key = group == "day" ? _Database.Dialect.Day("runs.created_utc") : "COALESCE(runs.model, 'unknown')";
             // A run has a cost when all it used has prices. What one part cost still counts when the other part has none.
             // These are the parts of Run.TotalTokens and Run.TotalCostUsd.
-            string unpriced = "((estimated_cost_usd IS NULL AND input_tokens + output_tokens > 0) OR (measurement_cost_usd IS NULL AND measurement_input_tokens + measurement_output_tokens > 0) OR (pack_cost_usd IS NULL AND pack_input_tokens + pack_output_tokens > 0)"
+            string parts = "(estimated_cost_usd IS NULL AND input_tokens + output_tokens > 0) OR (measurement_cost_usd IS NULL AND measurement_input_tokens + measurement_output_tokens > 0) OR (pack_cost_usd IS NULL AND pack_input_tokens + pack_output_tokens > 0)";
+            string own = "COALESCE(estimated_cost_usd, 0) + COALESCE(measurement_cost_usd, 0) + COALESCE(pack_cost_usd, 0)";
+            string unpricedOwn = "(" + parts + " OR (earlier_cost_without_judge_usd IS NULL AND earlier_input_tokens + earlier_output_tokens > earlier_judge_input_tokens + earlier_judge_output_tokens))";
+            string knownOwn = "COALESCE(estimated_cost_usd, measurement_cost_usd, pack_cost_usd, earlier_cost_without_judge_usd) IS NOT NULL";
+            // What was given up has its cost with and without the judge, so the difference is that of the judge.
+            string judgeCost = "CASE WHEN judge_cost_usd IS NOT NULL OR (earlier_judge_requests > 0 AND earlier_cost_usd IS NOT NULL) THEN COALESCE(judge_cost_usd, 0) + CASE WHEN earlier_judge_requests > 0 AND earlier_cost_usd IS NOT NULL THEN earlier_cost_usd - COALESCE(earlier_cost_without_judge_usd, 0) ELSE 0 END END";
+            string unpriced = "(" + parts
                 + " OR (judge_cost_usd IS NULL AND judge_requests + COALESCE(judge_input_tokens, 0) + COALESCE(judge_output_tokens, 0) > 0) OR (earlier_cost_usd IS NULL AND earlier_input_tokens + earlier_output_tokens > 0))";
             string known = "COALESCE(estimated_cost_usd, measurement_cost_usd, pack_cost_usd, judge_cost_usd, earlier_cost_usd) IS NOT NULL";
             string text = "SELECT " + key + ", COUNT(*), SUM(CASE WHEN " + _NoReplays + " THEN completed_trials ELSE 0 END), SUM(requests + measurement_requests + pack_requests + judge_requests + earlier_requests), "
                 + "SUM(input_tokens + measurement_input_tokens + pack_input_tokens + COALESCE(judge_input_tokens, 0) + earlier_input_tokens), SUM(output_tokens + measurement_output_tokens + pack_output_tokens + COALESCE(judge_output_tokens, 0) + earlier_output_tokens), "
-                + "SUM(CASE WHEN " + known + " THEN COALESCE(estimated_cost_usd, 0) + COALESCE(measurement_cost_usd, 0) + COALESCE(pack_cost_usd, 0) + COALESCE(judge_cost_usd, 0) + COALESCE(earlier_cost_usd, 0) END), SUM(CASE WHEN " + known + " AND NOT " + unpriced + " THEN 1 ELSE 0 END), SUM(CASE WHEN " + unpriced + " THEN 1 ELSE 0 END), "
-                + "SUM(measurement_requests), SUM(measurement_input_tokens), SUM(measurement_output_tokens), SUM(measurement_cost_usd), SUM(judge_requests), SUM(COALESCE(judge_input_tokens, 0)), SUM(COALESCE(judge_output_tokens, 0)), SUM(judge_cost_usd) FROM runs" + conditions.Where + " GROUP BY " + key + " ORDER BY " + key + (group == "day" ? " DESC" : "");
+                + "SUM(CASE WHEN " + known + " THEN " + own + " + COALESCE(judge_cost_usd, 0) + COALESCE(earlier_cost_usd, 0) END), SUM(CASE WHEN " + known + " AND NOT " + unpriced + " THEN 1 ELSE 0 END), SUM(CASE WHEN " + unpriced + " THEN 1 ELSE 0 END), "
+                + "SUM(measurement_requests), SUM(measurement_input_tokens), SUM(measurement_output_tokens), SUM(measurement_cost_usd), SUM(judge_requests + earlier_judge_requests), SUM(COALESCE(judge_input_tokens, 0) + earlier_judge_input_tokens), SUM(COALESCE(judge_output_tokens, 0) + earlier_judge_output_tokens), SUM(" + judgeCost + "), "
+                + "SUM(CASE WHEN " + knownOwn + " THEN " + own + " + COALESCE(earlier_cost_without_judge_usd, 0) END), SUM(CASE WHEN " + unpricedOwn + " THEN 1 ELSE 0 END) FROM runs" + conditions.Where + " GROUP BY " + key + " ORDER BY " + key + (group == "day" ? " DESC" : "");
             return _Database.ReadAsync(sql => sql.QueryAsync(text, conditions.Values, r => new UsageGroup
             {
                 Key = r.Text(0), Runs = r.Long(1), Trials = r.Long(2), Requests = r.Long(3), InputTokens = r.Long(4), OutputTokens = r.Long(5), CostUsd = r.MoneyOrNull(6), PricedRuns = r.Long(7), UnpricedRuns = r.Long(8),
                 MeasurementRequests = r.Long(9), MeasurementInputTokens = r.Long(10), MeasurementOutputTokens = r.Long(11), MeasurementCostUsd = r.MoneyOrNull(12),
-                JudgeRequests = r.Long(13), JudgeInputTokens = r.Long(14), JudgeOutputTokens = r.Long(15), JudgeCostUsd = r.MoneyOrNull(16)
+                JudgeRequests = r.Long(13), JudgeInputTokens = r.Long(14), JudgeOutputTokens = r.Long(15), JudgeCostUsd = r.MoneyOrNull(16), CostWithoutJudgeUsd = r.MoneyOrNull(17), UnpricedRunsWithoutJudge = r.Long(18)
             }), token);
         }
 

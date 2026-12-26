@@ -52,8 +52,8 @@ namespace Waffle.Cli.Commands
             ArgumentNullException.ThrowIfNull(env);
             ArgumentNullException.ThrowIfNull(a);
             ArgumentNullException.ThrowIfNull(request);
-            RunLimits? limits = request.MaxTokensTotal == null && request.MaxCostUsd == null && request.MaxRequests == null ? null
-                : new RunLimits { MaxTokens = request.MaxTokensTotal, MaxCostUsd = request.MaxCostUsd, MaxRequests = request.MaxRequests };
+            RunLimits? limits = request.MaxTokensTotal == null && request.MaxCostUsd == null && request.MaxRequests == null && request.LimitsIncludeJudge == null ? null
+                : new RunLimits { MaxTokens = request.MaxTokensTotal, MaxCostUsd = request.MaxCostUsd, MaxRequests = request.MaxRequests, IncludeJudge = request.LimitsIncludeJudge };
             if (Enabled(request.Profile, RunStepEnum.Performance)) Performance(request, limits);
 
             if (!Enabled(request.Profile, RunStepEnum.Packs))
@@ -186,6 +186,8 @@ namespace Waffle.Cli.Commands
                 return;
             }
             // No seed: repeated prompts could be answered from the cache of the server, for example after a resume.
+            // Nothing is judged in this step.
+            if (limits != null) limits = new RunLimits { MaxTokens = limits.MaxTokens, MaxCostUsd = limits.MaxCostUsd, MaxRequests = limits.MaxRequests };
             request.Performance = new PerformanceRequest { Settings = limits == null ? null : new RunSettings { Limits = limits } };
         }
 

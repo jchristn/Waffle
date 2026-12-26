@@ -4,6 +4,8 @@ namespace Test.Shared.Server
     using System.Collections.Generic;
     using System.Linq;
     using System.Reflection;
+    using System.Security.Cryptography;
+    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -39,6 +41,8 @@ namespace Test.Shared.Server
                 cases.Add(ServerSuites.Case(suite, id, name, ct => run(database!, host!, ct), skip));
             }
 
+            Add("Upgrade", "A database of the published version 1 is upgraded and keeps its runs", UpgradeAsync);
+            Add("Released", "The published version 1 of the schema never changes", ReleasedAsync);
             Add("Migrations", "Migrations are recorded once and can be repeated, also by two servers at the same time", MigrationsAsync);
             Add("NewerSchema", "A server refuses a database from a newer version", NewerSchemaAsync);
             Add("RoundTrip", "Every field of every table comes back as it was stored, after create and after update", RoundTripAsync);
@@ -88,7 +92,7 @@ namespace Test.Shared.Server
 
         private static async Task MigrationsAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
         {
-            CoreAssert.Equal(1, db.SchemaVersion, "schema version");
+            CoreAssert.Equal(2, db.SchemaVersion, "schema version");
             await db.InitializeAsync(ct).ConfigureAwait(false);
             DatabaseHost fresh = await DatabaseHost.CreateAsync(host.Kind, ct).ConfigureAwait(false);
             await using (fresh.ConfigureAwait(false))
@@ -100,8 +104,65 @@ namespace Test.Shared.Server
                 {
                     await Task.WhenAll(first.InitializeAsync(ct), second.InitializeAsync(ct)).ConfigureAwait(false);
                     long rows = await ((DatabaseBase)first).ReadAsync(sql => sql.ScalarAsync("SELECT COUNT(*) FROM schema_migrations", Array.Empty<object?>()), ct).ConfigureAwait(false);
-                    CoreAssert.Equal(1L, rows, "rows in schema_migrations");
+                    CoreAssert.Equal(2L, rows, "rows in schema_migrations");
                     CoreAssert.True(await second.PingAsync(ct).ConfigureAwait(false), "the database must answer");
+                }
+            }
+        }
+
+        private static Task ReleasedAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
+        {
+            // Databases with this version exist. A change of the tables belongs into a new version.
+            IReadOnlyList<string> schema = host.Kind == TestDatabaseEnum.Sqlite ? Waffle.Server.Core.Database.Sqlite.Queries.SchemaV1.Statements : Waffle.Server.Core.Database.Postgresql.Queries.SchemaV1.Statements;
+            string text = String.Join("\n;\n", schema).Replace("\r\n", "\n", StringComparison.Ordinal);
+            CoreAssert.Equal(host.Kind == TestDatabaseEnum.Sqlite ? "EA45C520254FB00B35C4E50BED9957589131BBC28E8F04D6CDA6ECFB9F05B0CE" : "D9D43D70B074D2AA8CAF2B90F3762A149492EF2C4B959637B82F8FD2FCFA7247", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))), "version 1 of the schema");
+            return Task.CompletedTask;
+        }
+
+        private static async Task UpgradeAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
+        {
+            DatabaseHost old = await DatabaseHost.CreateAsync(host.Kind, ct).ConfigureAwait(false);
+            await using (old.ConfigureAwait(false))
+            {
+                IDatabase first = old.Open();
+                IDatabase second = old.Open();
+                await using (first.ConfigureAwait(false))
+                await using (second.ConfigureAwait(false))
+                {
+                    await first.InitializeAsync(ct).ConfigureAwait(false);
+                    string tenant = (await TenantAsync(first, ct).ConfigureAwait(false)).Id;
+                    Run plain = NewRun(tenant, "without a judge");
+                    plain.Requests = 3;
+                    plain.EarlierRequests = 4;
+                    plain.EarlierInputTokens = 40;
+                    plain.EarlierOutputTokens = 20;
+                    plain.EarlierCostUsd = 1.5m;
+                    Run judged = NewRun(tenant, "with a judge");
+                    judged.JudgeRequests = 2;
+                    judged.JudgeInputTokens = 10;
+                    judged.JudgeCostUsd = 0.25m;
+                    judged.EarlierRequests = 6;
+                    judged.EarlierInputTokens = 60;
+                    judged.EarlierCostUsd = 2.5m;
+                    plain = await first.Runs.CreateAsync(plain, ct).ConfigureAwait(false);
+                    judged = await first.Runs.CreateAsync(judged, ct).ConfigureAwait(false);
+                    // Back to the tables of version 1.
+                    await ((DatabaseBase)first).WriteAsync(async sql =>
+                    {
+                        foreach (string column in new string[] { "earlier_judge_requests", "earlier_judge_input_tokens", "earlier_judge_output_tokens", "earlier_cost_without_judge_usd" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
+                        return await sql.ExecuteAsync("DELETE FROM schema_migrations WHERE version = 2").ConfigureAwait(false);
+                    }, ct).ConfigureAwait(false);
+                    // Two servers that start at the same time upgrade it once.
+                    await Task.WhenAll(first.InitializeAsync(ct), second.InitializeAsync(ct)).ConfigureAwait(false);
+                    Run? a = await second.Runs.ReadAsync(TenantScope.All, plain.Id, ct).ConfigureAwait(false);
+                    Run? b = await second.Runs.ReadAsync(TenantScope.All, judged.Id, ct).ConfigureAwait(false);
+                    CoreAssert.True(a != null && a.Name == plain.Name && a.Requests == 3 && a.EarlierRequests == 4 && a.EarlierInputTokens == 40 && a.EarlierCostUsd == 1.5m, "the run without a judge keeps its numbers");
+                    CoreAssert.True(a!.EarlierCostWithoutJudgeUsd == 1.5m && a.EarlierJudgeRequests == 0, "without a judge, both costs are the same: " + a.EarlierCostWithoutJudgeUsd);
+                    CoreAssert.True(b != null && b.EarlierCostUsd == 2.5m && b.JudgeCostUsd == 0.25m && b.EarlierRequests == 6, "the run with a judge keeps its numbers");
+                    CoreAssert.True(b!.EarlierCostWithoutJudgeUsd == null && b.TotalCostWithoutJudgeUsd == null && b.TotalCostUsd == 2.75m, "with a judge, the cost without it is unknown: " + b.EarlierCostWithoutJudgeUsd);
+                    b.EarlierJudgeRequests = 5;
+                    await first.Runs.UpdateResultAsync(b, ct).ConfigureAwait(false);
+                    CoreAssert.Equal(5L, (await second.Runs.ReadAsync(TenantScope.All, b.Id, ct).ConfigureAwait(false))!.EarlierJudgeRequests, "the new columns can be written");
                 }
             }
         }

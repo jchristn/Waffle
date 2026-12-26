@@ -21,7 +21,13 @@ namespace Waffle.Execution
             _Tokens = limits?.MaxTokens;
             _CostUsd = limits?.MaxCostUsd;
             _Requests = limits?.MaxRequests;
+            CountsJudge = limits?.CountsJudge ?? true;
         }
+
+        /// <summary>
+        /// Whether what the judge used is taken away too.
+        /// </summary>
+        internal bool CountsJudge { get; }
 
         /// <summary>
         /// Whether nothing is left. A cost limit of exactly 0 still allows requests that cost nothing.
@@ -39,7 +45,7 @@ namespace Waffle.Execution
             get
             {
                 if (_Tokens == null && _CostUsd == null && _Requests == null) return null;
-                return new RunLimits { MaxTokens = _Tokens, MaxCostUsd = _CostUsd, MaxRequests = _Requests };
+                return new RunLimits { MaxTokens = _Tokens, MaxCostUsd = _CostUsd, MaxRequests = _Requests, IncludeJudge = CountsJudge };
             }
         }
 

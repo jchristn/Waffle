@@ -33,6 +33,12 @@ namespace Waffle.Cli.Console
                 sb.AppendLine(CliText.Printable(p.Id) + " v" + p.Version + ": pass rate " + Percent(p.PassRate) + (p.PassRate == null ? "" : " (95% interval " + Percent(p.IntervalLow) + " to " + Percent(p.IntervalHigh) + ", " + p.GradedTasks + " tasks)")
                     + ", " + p.Passed + " passed, " + p.Failed + " failed, " + p.CouldNotRun + " could not run, " + p.NotGraded + " not graded");
             }
+            if (result.JudgeRequests > 0)
+            {
+                CultureInfo c = CultureInfo.InvariantCulture;
+                sb.AppendLine("Usage with the judge: " + result.RequestsWithJudge.ToString(c) + " requests, " + result.TokensWithJudge.ToString(c) + " tokens, " + (result.CostUsdWithJudge == null ? "cost not known" : CliText.Usd(result.CostUsdWithJudge.Value)));
+                sb.AppendLine("Without the judge: " + result.Requests.ToString(c) + " requests, " + result.TokensWithoutJudge.ToString(c) + " tokens, " + (result.CostUsd == null ? "cost not known" : CliText.Usd(result.CostUsd.Value)));
+            }
             foreach (string warning in result.Warnings) sb.AppendLine("warning: " + CliText.Printable(warning));
             if (!result.Complete) sb.AppendLine("Incomplete: " + CliText.Printable(result.StopReason ?? "some trials did not run") + ".");
             return sb.ToString();

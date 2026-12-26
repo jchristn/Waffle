@@ -147,11 +147,23 @@ namespace Waffle.Execution
         {
             List<BudgetCap> ret = new List<BudgetCap>();
             RunLimits given = _RequestBehavior.Limits ?? new RunLimits();
-            ret.Add(new BudgetCap("", given));
+            ret.Add(new BudgetCap("", new RunLimits { MaxTokens = given.MaxTokens, MaxCostUsd = given.MaxCostUsd, MaxRequests = given.MaxRequests, IncludeJudge = Behavior.Limits?.IncludeJudge }));
             StepProfile? step;
             _Profile.Steps.TryGetValue(RunStepEnum.Behavior, out step);
-            AddCap(ret, "run limit of the profile", "run", _Profile.Defaults.Limits, given);
-            AddCap(ret, "behavior limit of the profile", "behavior", step?.Settings.Limits, given);
+            bool? whole = _Profile.Defaults.Limits?.IncludeJudge;
+            AddCap(ret, "run limit of the profile", "run", _Profile.Defaults.Limits, given, whole);
+            AddCap(ret, "behavior limit of the profile", "behavior", step?.Settings.Limits, given, step?.Settings.Limits?.IncludeJudge ?? whole);
+            return ret;
+        }
+
+        // The judges whose cost a limit should count and cannot, because their prices are not known.
+        internal List<ReportMessage> UnpricedJudges(IEnumerable<Cases.CaseInstance> cases)
+        {
+            ArgumentNullException.ThrowIfNull(cases);
+            List<ReportMessage> ret = new List<ReportMessage>();
+            if (!Caps().Any(c => c.Limits.MaxCostUsd != null && c.CountsJudge)) return ret;
+            foreach (IJudge judge in cases.Where(c => JudgeEstimate.Checks(c) > 0).Select(c => For(c.TemplateId).Judge).Where(j => j != null).Select(j => j!).Distinct())
+                if (!JudgeEstimate.Priced(judge)) ret.Add(ReportMessages.JudgeUnpriced(judge.Info.Model));
             return ret;
         }
 
@@ -162,14 +174,15 @@ namespace Waffle.Execution
             return CaseApplicability.Check(testCase, capabilities, t.ToolMode, t.JudgeConfigured, t.MaxContextTokens);
         }
 
-        private static void AddCap(List<BudgetCap> caps, string label, string scope, RunLimits? limits, RunLimits given)
+        private static void AddCap(List<BudgetCap> caps, string label, string scope, RunLimits? limits, RunLimits given, bool? includeJudge)
         {
             if (limits == null) return;
             caps.Add(new BudgetCap(label, new RunLimits
             {
                 MaxTokens = given.MaxTokens == null ? limits.MaxTokens : null,
                 MaxCostUsd = given.MaxCostUsd == null ? limits.MaxCostUsd : null,
-                MaxRequests = given.MaxRequests == null ? limits.MaxRequests : null
+                MaxRequests = given.MaxRequests == null ? limits.MaxRequests : null,
+                IncludeJudge = given.IncludeJudge ?? includeJudge
             }, scope));
         }
 

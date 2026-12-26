@@ -163,6 +163,14 @@ namespace Waffle.Server.Core.Services
             ret.EarlierInputTokens = run.EarlierInputTokens;
             ret.EarlierOutputTokens = run.EarlierOutputTokens;
             ret.EarlierCostUsd = run.EarlierCostUsd;
+            ret.EarlierJudgeRequests = run.EarlierJudgeRequests;
+            ret.EarlierJudgeInputTokens = run.EarlierJudgeInputTokens;
+            ret.EarlierJudgeOutputTokens = run.EarlierJudgeOutputTokens;
+            ret.EarlierCostWithoutJudgeUsd = run.EarlierCostWithoutJudgeUsd;
+            ret.TotalRequests = run.TotalRequests;
+            ret.TotalRequestsWithoutJudge = run.TotalRequestsWithoutJudge;
+            ret.TotalTokensWithoutJudge = run.TotalTokensWithoutJudge;
+            ret.TotalCostWithoutJudgeUsd = run.TotalCostWithoutJudgeUsd;
             ret.TotalTokens = run.TotalTokens;
             ret.TotalCostUsd = run.TotalCostUsd;
             if (run.Source == RunSourceEnum.Replay)
@@ -173,8 +181,8 @@ namespace Waffle.Server.Core.Services
             }
             // The parts of the record add up to its total. The recorded requests can be fewer, for example at a low telemetry level.
             ret.ByPurpose.Clear();
-            if (run.EarlierRequests > 0 || run.EarlierInputTokens + run.EarlierOutputTokens > 0) ret.ByPurpose.Add(Group("earlier", run.EarlierRequests, run.EarlierInputTokens, run.EarlierOutputTokens, run.EarlierCostUsd));
-            if (run.JudgeRequests > 0 || run.JudgeInputTokens > 0) ret.ByPurpose.Add(Group("judge", run.JudgeRequests, run.JudgeInputTokens ?? 0, run.JudgeOutputTokens ?? 0, run.JudgeCostUsd));
+            if (run.EarlierRequests > 0 || run.EarlierInputTokens + run.EarlierOutputTokens > 0) ret.ByPurpose.Add(Earlier(run));
+            if (run.JudgeRequests > 0 || run.JudgeInputTokens > 0) ret.ByPurpose.Add(Judge(run));
             if (run.PackRequests > 0 || run.PackInputTokens + run.PackOutputTokens > 0) ret.ByPurpose.Add(Group("packs", run.PackRequests, run.PackInputTokens, run.PackOutputTokens, run.PackCostUsd));
             if (run.MeasurementRequests > 0) ret.ByPurpose.Add(Group("performance", run.MeasurementRequests, run.MeasurementInputTokens, run.MeasurementOutputTokens, run.MeasurementCostUsd));
             if (run.Requests > 0 || run.InputTokens + run.OutputTokens > 0)
@@ -186,9 +194,33 @@ namespace Waffle.Server.Core.Services
             return ret;
         }
 
+        private static UsageGroup Judge(Run run)
+        {
+            UsageGroup ret = Group("judge", run.JudgeRequests, run.JudgeInputTokens ?? 0, run.JudgeOutputTokens ?? 0, run.JudgeCostUsd);
+            ret.JudgeRequests = ret.Requests;
+            ret.JudgeInputTokens = ret.InputTokens;
+            ret.JudgeOutputTokens = ret.OutputTokens;
+            ret.JudgeCostUsd = ret.CostUsd;
+            ret.CostWithoutJudgeUsd = null;
+            ret.UnpricedRunsWithoutJudge = 0;
+            return ret;
+        }
+
+        private static UsageGroup Earlier(Run run)
+        {
+            UsageGroup ret = Group("earlier", run.EarlierRequests, run.EarlierInputTokens, run.EarlierOutputTokens, run.EarlierCostUsd);
+            ret.JudgeRequests = run.EarlierJudgeRequests;
+            ret.JudgeInputTokens = run.EarlierJudgeInputTokens;
+            ret.JudgeOutputTokens = run.EarlierJudgeOutputTokens;
+            if (run.EarlierJudgeRequests > 0 && run.EarlierCostUsd != null) ret.JudgeCostUsd = Math.Max(0, run.EarlierCostUsd.Value - (run.EarlierCostWithoutJudgeUsd ?? 0));
+            ret.CostWithoutJudgeUsd = run.EarlierCostWithoutJudgeUsd;
+            ret.UnpricedRunsWithoutJudge = run.EarlierCostWithoutJudgeUsd == null && run.EarlierInputTokens + run.EarlierOutputTokens > run.EarlierJudgeInputTokens + run.EarlierJudgeOutputTokens ? 1 : 0;
+            return ret;
+        }
+
         private static UsageGroup Group(string purpose, long requests, long input, long output, decimal? cost)
         {
-            return new UsageGroup { Key = purpose, Runs = 1, Requests = requests, InputTokens = input, OutputTokens = output, CostUsd = cost, PricedRuns = cost != null ? 1 : 0, UnpricedRuns = cost == null && input + output > 0 ? 1 : 0 };
+            return new UsageGroup { Key = purpose, Runs = 1, Requests = requests, InputTokens = input, OutputTokens = output, CostUsd = cost, PricedRuns = cost != null ? 1 : 0, UnpricedRuns = cost == null && input + output > 0 ? 1 : 0, CostWithoutJudgeUsd = cost, UnpricedRunsWithoutJudge = cost == null && input + output > 0 ? 1 : 0 };
         }
 
         /// <summary>List everything recorded in a trial.</summary>

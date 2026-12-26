@@ -33,6 +33,16 @@ namespace Waffle.Execution
         /// </summary>
         internal TokenBudgetRequest? Shared { get; set; } = null;
 
+        /// <summary>
+        /// Whether the request goes to a judge.
+        /// </summary>
+        internal bool Judge { get; init; } = false;
+
+        /// <summary>
+        /// Prices of the judge, or null when they are not known. Not used for the tested model, whose prices the budget knows.
+        /// </summary>
+        internal PricingSettings? JudgePricing { get; init; } = null;
+
         internal BudgetAsk(long input, long? maxOutput, bool episode, BudgetReservation? outer)
         {
             Input = Guard.AtLeastZero(input);

@@ -148,7 +148,8 @@ namespace Waffle.Cli.Commands
             {
                 Family = a.GetString("--judge-family"),
                 SubjectModel = subjectModel,
-                Kappa = ReadKappa(env, a.GetString("--judge-calibration"))
+                Kappa = ReadKappa(env, a.GetString("--judge-calibration")),
+                Pricing = new PricingSettings { InputPerMillionTokens = a.GetDecimal("--judge-price-input"), OutputPerMillionTokens = a.GetDecimal("--judge-price-output") }
             };
             return new SubjectJudge(built.Subject!, options);
         }

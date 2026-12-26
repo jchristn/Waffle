@@ -17,13 +17,13 @@ namespace Waffle.Execution
         /// A warning for each cap that the estimate comes near to or passes.
         /// </summary>
         /// <param name="caps">Caps. Not null.</param>
-        /// <param name="requests">Estimated requests.</param>
-        /// <param name="tokens">Estimated input and output tokens.</param>
-        /// <param name="cost">Estimated cost, or null without prices.</param>
+        /// <param name="plan">Plan with its estimates. A cap that counts the judge is compared with those of the judge too. Not null.</param>
         /// <returns>Warnings.</returns>
-        internal static List<ReportMessage> Warnings(IEnumerable<BudgetCap> caps, long requests, long tokens, decimal? cost)
+        internal static List<ReportMessage> Warnings(IEnumerable<BudgetCap> caps, EvaluationPlan plan)
         {
             ArgumentNullException.ThrowIfNull(caps);
+            ArgumentNullException.ThrowIfNull(plan);
+            bool hasJudge = plan.EstimatedJudgeRequests > 0;
             List<ReportMessage> ret = new List<ReportMessage>();
             CultureInfo c = CultureInfo.InvariantCulture;
             foreach (BudgetCap cap in caps)
@@ -31,6 +31,10 @@ namespace Waffle.Execution
                 List<string> parts = new List<string>();
                 SortedDictionary<string, string> values = new SortedDictionary<string, string>(StringComparer.Ordinal);
                 bool above = false;
+                bool judge = cap.CountsJudge;
+                long requests = Guard.Add(plan.EstimatedRequests, judge ? plan.EstimatedJudgeRequests : 0);
+                long tokens = Guard.Add(Guard.Add(plan.EstimatedInputTokens, plan.EstimatedOutputTokens), judge ? Guard.Add(plan.EstimatedJudgeInputTokens, plan.EstimatedJudgeOutputTokens) : 0);
+                decimal? cost = plan.EstimatedCostUsd == null || !judge ? plan.EstimatedCostUsd : Guard.Add(plan.EstimatedCostUsd.Value, plan.EstimatedJudgeCostUsd ?? 0);
                 if (cap.Limits.MaxTokens != null && tokens >= cap.Limits.MaxTokens.Value * _Near)
                 {
                     parts.Add(tokens.ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c) + " tokens");
@@ -53,6 +57,8 @@ namespace Waffle.Execution
                     above = true;
                 }
                 if (parts.Count < 1) continue;
+                if (hasJudge) parts.Add(judge ? "the judge included" : "the judge not included");
+                if (hasJudge) values["judge"] = judge ? "included" : "excluded";
                 if (cap.Scope != null) values["scope"] = cap.Scope;
                 string text = "the estimate is " + (above ? "above" : "near") + " a limit (" + String.Join(", ", parts) + (cap.Label.Length > 0 ? ", " + cap.Label : "") + "), so the run may stop before it is complete";
                 ReportMessage message = new ReportMessage(ReportMessageCodes.BudgetTight, text);

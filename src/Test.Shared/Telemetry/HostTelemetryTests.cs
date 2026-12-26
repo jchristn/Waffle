@@ -344,9 +344,8 @@ namespace Test.Shared.Telemetry
                     r.RunId = "r1";
                     r.Limiter = wrap(gate, shared);
                     r.LimiterScope = scope;
-                    // The judge takes its places itself, as the one of task packs does, and must not wait for the run's own lease.
-                    using (RunnerLimitedSubject limited = new RunnerLimitedSubject(new RecordingSubject((q, t) => Task.FromResult(new SubjectResponse { Content = "VERDICT: pass" })), r.Limiter, RequestPurposeEnum.Judge))
-                    using (SubjectJudge judge = new SubjectJudge(limited, null))
+                    // The judge takes places too and must not wait for the run's own lease.
+                    using (SubjectJudge judge = new SubjectJudge(new RecordingSubject((q, t) => Task.FromResult(new SubjectResponse { Content = "VERDICT: pass" })), null))
                     {
                         if (scope == LimiterScopeEnum.Run) r.Judge = judge;
                         WaffleEvaluator e = SuiteValidationTests.Evaluator();
@@ -475,8 +474,7 @@ namespace Test.Shared.Telemetry
                     CoreAssert.Equal(3, shared.Asked.Count, "after the lease");
                     await PackAssert.ThrowsAsync<ArgumentNullException>(() => ((IRunLease)run).EnterAsync(null!, token), "null request").ConfigureAwait(false);
                     await PackAssert.ThrowsAsync<ArgumentNullException>(() => limiter.AcquireAsync(null!, token), "null request").ConfigureAwait(false);
-                    using (RunnerLimitedSubject subject = new RunnerLimitedSubject(new MeasuredSubject(n => MeasuredSubject.Reply(1, 2)), limiter, RequestPurposeEnum.Judge))
-                        await subject.SendAsync(new SubjectRequest { Context = new RequestContext { RunId = "of the request", Labels = labels } }, token).ConfigureAwait(false);
+                    (await limiter.AcquireAsync(new ConcurrencyRequest { Host = "local", Purpose = RequestPurposeEnum.Judge, RunId = "of the request", Labels = labels }, token).ConfigureAwait(false)).Dispose();
                     CoreAssert.True(shared.Asked[3].Purpose == RequestPurposeEnum.Judge && shared.Asked[3].Labels["a"] == "b" && shared.Asked[3].RunId == (id ?? "of the request"), "what the judge asked for");
                 }
             }

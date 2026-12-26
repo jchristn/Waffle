@@ -137,6 +137,10 @@ namespace Waffle.Server.Core.Runs
                 EstimatedInputTokens = plan.EstimatedInputTokens,
                 EstimatedOutputTokens = plan.EstimatedOutputTokens,
                 EstimatedCostUsd = plan.EstimatedCostUsd,
+                EstimatedJudgeRequests = plan.EstimatedJudgeRequests,
+                EstimatedJudgeInputTokens = plan.EstimatedJudgeInputTokens,
+                EstimatedJudgeOutputTokens = plan.EstimatedJudgeOutputTokens,
+                EstimatedJudgeCostUsd = plan.EstimatedJudgeCostUsd,
                 Warnings = plan.Warnings.Concat(warnings.Select(w => w.Text)).ToList(),
                 Messages = RunMessage.From(plan.Messages, plan.Warnings).Concat(warnings).Concat(measuring).ToList(),
                 Executors = await _Router.OptionsAsync(draft.Work, token).ConfigureAwait(false)
@@ -576,8 +580,8 @@ namespace Waffle.Server.Core.Runs
             {
                 request = EvaluationRequestBuilder.Build(draft.Selection, draft.Profile, draft.Settings, draft.Suites, draft.Subject);
                 request.Seed ??= 0;
-                request.Judge = draft.Judge == null ? null : new PlanJudge();
-                foreach (string name in draft.NamedJudges.Keys) request.Judges[name] = new PlanJudge();
+                request.Judge = draft.Judge == null ? null : new PlanJudge(draft.JudgeSubject);
+                foreach (KeyValuePair<string, RunJudge> named in draft.NamedJudges) request.Judges[named.Key] = new PlanJudge(named.Value.Subject);
                 using ISubject? subject = draft.Subject.Access == SubjectAccessEnum.Api ? SubjectFactory.Create(new SubjectSpec { Access = "api", Provider = draft.Subject.Provider ?? "openai", Endpoint = draft.Subject.Endpoint, Model = draft.Subject.Model ?? "", EnableTools = draft.Subject.EnableTools }, name => null, null).Subject : new PlanSubject(draft.Subject);
                 request.Subject = subject;
                 return await _Evaluator.PlanAsync(request, token).ConfigureAwait(false);

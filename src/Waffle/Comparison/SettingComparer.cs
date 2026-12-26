@@ -17,7 +17,7 @@ namespace Waffle.Comparison
         // 0.1.0 let these be set and did not record them.
         private static readonly HashSet<string> _NotRecorded = new HashSet<string>(StringComparer.Ordinal)
         {
-            "maxRetries", "retryBaseDelayMs", "stopAfterIdenticalErrors", "requestsPerMinute", "maxVariantsPerTemplate", "limits.maxTokens", "limits.maxCostUsd"
+            "maxRetries", "retryBaseDelayMs", "stopAfterIdenticalErrors", "requestsPerMinute", "maxVariantsPerTemplate", "limits.maxTokens", "limits.maxCostUsd", "limits.maxRequests", "limits.includeJudge"
         };
 
         internal static List<SettingDifference> Compare(EvaluationReport baseline, EvaluationReport candidate)

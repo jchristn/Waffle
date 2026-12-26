@@ -211,6 +211,89 @@ namespace Test.Shared.Tui
         }
 
         /// <summary>
+        /// The judge step takes prices and whether limits count the judge, the estimate has the judge apart, and a report shows the
+        /// totals with the judge and without it.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public static async Task JudgeLimits(CancellationToken token)
+        {
+            using (TuiTestHost host = new TuiTestHost(140, 50))
+            {
+                host.Context.Options.Env.SubjectFactoryOverride = CliHarness.Echo(null, null);
+                NewEvaluationWizardScreen wizard = new NewEvaluationWizardScreen(host.Shell, new SubjectSpec { Model = "m" });
+                host.Show(wizard);
+                for (int i = 0; i < 10 && wizard.Wizard.CurrentStep.Title != "Dimensions"; i++) TuiAssert.True(wizard.Wizard.Next(), "stuck: " + wizard.Wizard.Error);
+                host.Render();
+                // The quick preset has no case for a judge.
+                for (int i = 0; i < 10 && !wizard.Collect().Selection.Contains("full"); i++)
+                {
+                    host.Press("right");
+                    if (!wizard.Collect().Selection.Contains("full")) host.Press("tab");
+                }
+                TuiAssert.True(wizard.Collect().Selection.Contains("full"), "the full preset: " + String.Join(",", wizard.Collect().Selection));
+                for (int i = 0; i < 10 && wizard.Wizard.CurrentStep.Title != "Judge"; i++) TuiAssert.True(wizard.Wizard.Next(), "stuck: " + wizard.Wizard.Error);
+                string frame = host.Render();
+                TuiAssert.Contains(frame, "Input price", "field");
+                TuiAssert.Contains(frame, "Leave the judge out of the cost cap and other limits", "checkbox");
+                TuiAssert.True(!wizard.Collect().LimitsWithoutJudge && wizard.Collect().JudgePriceInput == null, "the judge counts by default");
+                // Which key does what depends on the field that has the focus, so each field is found by what it changes.
+                for (int i = 0; i < 30 && !wizard.Collect().JudgeEnabled; i++)
+                {
+                    host.Press("space");
+                    if (!wizard.Collect().JudgeEnabled) host.Press("tab");
+                }
+                Type(host, wizard, "j", d => d.JudgeModel == "j");
+                Type(host, wizard, "2", d => d.JudgePriceInput == 2);
+                Type(host, wizard, "3", d => d.JudgePriceOutput == 3);
+                for (int i = 0; i < 30 && !wizard.Collect().LimitsWithoutJudge; i++)
+                {
+                    host.Press("tab");
+                    if (wizard.Collect().JudgeEnabled) host.Press("space");
+                    if (!wizard.Collect().JudgeEnabled) host.Press("space");
+                }
+                EvaluationDraft draft = wizard.Collect();
+                TuiAssert.True(draft.JudgeEnabled && draft.LimitsWithoutJudge && draft.JudgePriceInput == 2 && draft.JudgePriceOutput == 3 && draft.ToRequest().LimitsIncludeJudge == false, "the judge step: " + String.Join("; ", draft.Describe()));
+                for (int i = 0; i < 5 && wizard.Wizard.CurrentStep.Title != "Review"; i++) TuiAssert.True(wizard.Wizard.Next(), "stuck: " + wizard.Wizard.Error);
+                for (int i = 0; i < 400 && !host.Render().Contains("of the judge", StringComparison.Ordinal); i++) await Task.Delay(25, token).ConfigureAwait(false);
+                TuiAssert.Contains(host.Render(), "tokens of the judge", "the estimate");
+
+                EvaluationReport report = ResultsSampleData.Report("priced", 3, 0.5, 0.5, 1, true);
+                report.Usage = new UsageSummary { InputTokens = 1000, OutputTokens = 200, Requests = 7, EstimatedCostUsd = 2, JudgeRequests = 3, JudgeInputTokens = 30, JudgeOutputTokens = 4, JudgeCostUsd = 0.5m };
+                TuiAssert.Contains(Usage(host, report), "$2.5", "cost with the judge");
+                report.Usage.JudgeCostUsd = null;
+                string text = Usage(host, report);
+                TuiAssert.Contains(text, "not known", "a judge without prices");
+                TuiAssert.Contains(text, "$2", "the cost of the model stays");
+                foreach (string row in new string[] { "Requests with judge", "Tokens with judge", "Tokens without judge", "Cost with judge" }) TuiAssert.Contains(text, row, "row");
+                report.Usage.JudgeRequests = 0;
+                report.Usage.JudgeInputTokens = null;
+                report.Usage.JudgeOutputTokens = null;
+                TuiAssert.True(!Usage(host, report).Contains("with judge", StringComparison.Ordinal), "without a judge there is one total");
+            }
+        }
+
+        // Moves on until typing into the field with the focus has the wanted effect.
+        private static void Type(TuiTestHost host, NewEvaluationWizardScreen wizard, string text, Func<EvaluationDraft, bool> done)
+        {
+            for (int i = 0; i < 30 && !done(wizard.Collect()); i++)
+            {
+                host.Press("tab");
+                host.Type(text);
+                if (!done(wizard.Collect())) host.Press("backspace");
+            }
+            TuiAssert.True(done(wizard.Collect()), "no field took '" + text + "': " + String.Join("; ", wizard.Collect().Describe()));
+        }
+
+        private static string Usage(TuiTestHost host, EvaluationReport report)
+        {
+            ReportScreen screen = new ReportScreen(host.Shell, report, null);
+            host.Show(screen);
+            screen.Tabs.Activate(1 + report.Dimensions.Count + (report.Performance == null ? 0 : 1) + (report.Packs == null ? 0 : 1));
+            return host.Render();
+        }
+
+        /// <summary>
         /// Files of the results folder that are no report are counted and named on Reports and on the dashboard.
         /// </summary>
         /// <param name="token">Cancellation token.</param>

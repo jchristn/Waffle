@@ -49,6 +49,8 @@ namespace Waffle.Runner.Execution
 
         private void Count(TaskResult result)
         {
+            // A limit left it without a verdict, so it runs again.
+            if (result.BudgetReached) return;
             _Completed++;
             if (result.Outcome == TaskOutcomeEnum.Passed) _Passed++;
         }

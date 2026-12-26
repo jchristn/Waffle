@@ -37,6 +37,12 @@ namespace Waffle.Judging
             get { return Interlocked.Read(ref _Requests); }
         }
 
+        /// <inheritdoc />
+        public PricingSettings? Pricing
+        {
+            get { return _Options.Pricing; }
+        }
+
         IEnumerable<string> ISecretHolder.SecretValues
         {
             get { return (_Subject as ISecretHolder)?.SecretValues ?? new List<string>(); }
@@ -126,6 +132,7 @@ namespace Waffle.Judging
                 SubjectException? failure = null;
                 using (TelemetryScope<RequestTelemetry> sent = TelemetryScope.Current.Begin(RequestMapper.From(sr, _Subject.Info, RequestPurposeEnum.Judge)))
                 using (IDisposable? place = policy?.Pacer == null ? null : await policy.Pacer.AdmitAsync(m, token).ConfigureAwait(false))
+                using (BudgetReservation? room = request.Allowance == null ? null : await RoomAsync(request.Allowance, sr, m, sent, token).ConfigureAwait(false))
                 using (TelemetryScope<AttemptTelemetry> tried = sent.Begin(AttemptRecorder.Start(m)))
                 {
                     Interlocked.Increment(ref _Requests);
@@ -163,6 +170,7 @@ namespace Waffle.Judging
                     }
                     else
                     {
+                        room?.Settle(InputTokens(response!, sr), OutputTokens(response!));
                         RequestMapper.Succeeded(tried.Record, response!);
                         AttemptRecorder.Finish(tried, m, null, false);
                         sent.End();
@@ -179,8 +187,8 @@ namespace Waffle.Judging
                 m.Exchange = response!.Exchange;
                 m.FinishReason = response.FinishReason;
                 m.ServedModel = response.ServedModel;
-                m.InputTokens = response.Usage?.InputTokens ?? RequestGateway.EstimateTokens(sr);
-                m.OutputTokens = response.Usage?.OutputTokens ?? RequestGateway.EstimateTokens(response.Content);
+                m.InputTokens = InputTokens(response, sr);
+                m.OutputTokens = OutputTokens(response);
                 m.TokensEstimated = response.Usage == null;
                 m.CostUsd = RunBudget.Cost(m.InputTokens, m.OutputTokens, _Options.Pricing.InputPerMillionTokens, _Options.Pricing.OutputPerMillionTokens);
                 string raw = response.Content ?? "";
@@ -215,6 +223,36 @@ namespace Waffle.Judging
                 if (delay > 0) await Task.Delay(delay, token).ConfigureAwait(false);
             }
             throw new JudgeException("The judge gave no verdict after " + attempts + " attempt(s): " + lastProblem);
+        }
+
+        // The request keeps its place while it waits for room. The requests that it waits for have theirs.
+        private async Task<BudgetReservation> RoomAsync(JudgeAllowance allowance, SubjectRequest request, AttemptMeasurement m, TelemetryScope<RequestTelemetry> sent, CancellationToken token)
+        {
+            long asked = Stopwatch.GetTimestamp();
+            try
+            {
+                return await allowance.ReserveAsync(RequestGateway.EstimateTokens(request), request.Sampling.MaxTokens, Pricing, token).ConfigureAwait(false);
+            }
+            catch (JudgeLimitException ex)
+            {
+                sent.Record.RefusedBy = allowance.RefusedBy;
+                sent.Fail(ex);
+                throw;
+            }
+            finally
+            {
+                m.LimiterWaitMs += Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
+            }
+        }
+
+        private static long InputTokens(SubjectResponse response, SubjectRequest request)
+        {
+            return response.Usage?.InputTokens ?? RequestGateway.EstimateTokens(request);
+        }
+
+        private static long OutputTokens(SubjectResponse response)
+        {
+            return response.Usage?.OutputTokens ?? RequestGateway.EstimateTokens(response.Content);
         }
 
         /// <inheritdoc />

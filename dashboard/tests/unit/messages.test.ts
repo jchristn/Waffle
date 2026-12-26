@@ -65,6 +65,12 @@ describe('coded messages', () => {
     // A run stops before it passes a limit, so less than the limit can be used.
     expect(codeText('budgetReached', { tokens: '36', maxTokens: '1060', nextTokens: '1036' })).toBe('The run reached a limit: Tokens 36 / 1,060. The next request could have used: Tokens 1,036.');
     expect(codeText('budgetReached', { costUsd: '1.9', maxCostUsd: '2', nextCostUsd: '0.25' })).toBe('The run reached a limit: Cost $1.90 / $2.00. The next request could have used: Cost $0.25.');
+    // With a judge the message says whether the limit counted it.
+    expect(codeText('budgetReached', { requests: '9', maxRequests: '9', judge: 'included' })).toBe('The run reached a limit: Requests 9 / 9. The judge was counted.');
+    expect(codeText('budgetReached', { requests: '9', maxRequests: '9', judge: 'excluded' })).toBe('The run reached a limit: Requests 9 / 9. The judge was not counted.');
+    expect(codeText('budgetTight', { tokens: '9', maxTokens: '9', judge: 'included' })).toContain('The judge was counted.');
+    expect(codeText('budgetReached', { requests: '9', maxRequests: '9', judge: 'toString' })).toBe('The run reached a limit: Requests 9 / 9.');
+    expect(codeText('judgeUnpriced', { model: 'large-2' })).toBe('The cost limit counts the judge, but large-2 has no prices. Only its tokens and requests count.');
     // Without a limit of its own to name, the sentence of the report says more.
     expect(codeText('budgetReached', { nextTokens: '5' })).toBeNull();
     expect(codeText('stepLeftOut', { step: 'packs', error: 'nobody allowed it' })).toBe('A step was left out: Task packs. nobody allowed it');

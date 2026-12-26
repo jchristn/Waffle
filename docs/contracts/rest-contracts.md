@@ -424,7 +424,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `refusedBy` | closed | `maxTokens`, `maxCostUsd`, `maxRequests`, `tokenBudget`, `limiter` |
 | `finishReason` | open | `stop`, `length`, `tool_calls`, `content_filter`, `function_call`, `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`, `OTHER` |
 | `settingOrigin` | closed | `default`, `run`, `step`, `dimension`, `subDimension`, `template`, `probe`, `pack`, `task`, `request`, `drawn`, `server`, `report` |
-| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `replayLeftOut`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `emptyAnswers`, `budgetTight`, `measurementCanceled`, `measurementTimeLimit`, `measurementNotAlone`, `measurementShared`, `measurementNothingSucceeded`, `endpointNotReached`, `workloadAboveMaxContext`, `workloadAboveEndpointContext`, `workloadAboveConcurrency`, `workloadFailuresInARow`, `workloadIterationsMissing`, `workloadNoSuccess`, `workloadsAllSkipped`, `timeoutsNoSuccess`, `timeoutsMaybeShort`, `contextNotSupported`, `contextNotReported`, `contextNotReached`, `contextNoAnswer`, `contextReportedSmaller`, `firstOutputStreamingOff`, `firstOutputNotStreamed`, `firstOutputNotMeasured`, `outputTokensEstimated`, `inputSizeDiffers`, `samplingSeedUnsupported`, `compareUnmatched`, `compareSeeds`, `compareTooFewCases`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent` |
+| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `replayLeftOut`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `emptyAnswers`, `budgetTight`, `measurementCanceled`, `measurementTimeLimit`, `measurementNotAlone`, `measurementShared`, `measurementNothingSucceeded`, `endpointNotReached`, `workloadAboveMaxContext`, `workloadAboveEndpointContext`, `workloadAboveConcurrency`, `workloadFailuresInARow`, `workloadIterationsMissing`, `workloadNoSuccess`, `workloadsAllSkipped`, `timeoutsNoSuccess`, `timeoutsMaybeShort`, `contextNotSupported`, `contextNotReported`, `contextNotReached`, `contextNoAnswer`, `contextReportedSmaller`, `firstOutputStreamingOff`, `firstOutputNotStreamed`, `firstOutputNotMeasured`, `outputTokensEstimated`, `inputSizeDiffers`, `samplingSeedUnsupported`, `judgeUnpriced`, `compareUnmatched`, `compareSeeds`, `compareTooFewCases`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent` |
 | `planMessage` | closed | `noJudge`, `subjectJudgesItself`, `packTasksLeftOut`, `contentStorageFull` |
 | `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `runnerRevoked`, `recordsLost`, `packTrialRepeats` |
 | `resumeMessage` | closed | `resumeImported`, `resumeContentExpired`, `resumeRunnerRevoked`, `resumeRunnerDeleted`, `resumeRunnerAway`, `resumeTrialsLost` |
@@ -833,8 +833,16 @@ One evaluation, started here or imported.
 | `earlierInputTokens` | integer | no | Input tokens of those parts. |
 | `earlierOutputTokens` | integer | no | Output tokens of those parts. |
 | `earlierCostUsd` | number | yes | Estimated cost of those parts in US dollars, or null when it is not known. |
+| `earlierJudgeRequests` | integer | no | Those of `earlierRequests` that went to the judge. |
+| `earlierJudgeInputTokens` | integer | no | Those of `earlierInputTokens` that the judge used. |
+| `earlierJudgeOutputTokens` | integer | no | Those of `earlierOutputTokens` that the judge used. |
+| `earlierCostWithoutJudgeUsd` | number | yes | Estimated cost of those parts without the judge in US dollars, or null when it is not known. |
+| `totalRequests` | integer | no | All requests of the run, those to the judge included. |
+| `totalRequestsWithoutJudge` | integer | no | All requests of the run except those to the judge. |
 | `totalTokens` | integer | no | All tokens of the run: input and output of the cases, the performance step, the task packs, the judge and of parts that were given up. The same sum is shown everywhere: in lists, `/usage` and analytics. |
 | `totalCostUsd` | number | yes | Estimated cost of all these parts in US dollars, or null when a part that used something has no known cost, for example a judge without prices. |
+| `totalTokensWithoutJudge` | integer | no | `totalTokens` without the tokens of the judge. |
+| `totalCostWithoutJudgeUsd` | number | yes | `totalCostUsd` without the cost of the judge. A judge without prices does not make it null. |
 | `maxTokens` | integer | yes | Token limit for the run. |
 | `maxCostUsd` | number | yes | Cost limit for the run in US dollars. |
 | `maxRequests` | integer | yes | Request limit for the run. |
@@ -2110,6 +2118,10 @@ What a run would do.
 | `estimatedInputTokens` | integer | no | Estimated input tokens. |
 | `estimatedOutputTokens` | integer | no | Estimated output tokens. |
 | `estimatedCostUsd` | number | yes | Estimated cost, when the subject has prices. |
+| `estimatedJudgeRequests` | integer | no | Estimated requests to the judge, without repeated ones. The counts above leave the judge out. |
+| `estimatedJudgeInputTokens` | integer | no | Estimated input tokens of the judge. |
+| `estimatedJudgeOutputTokens` | integer | no | Estimated output tokens of the judge. |
+| `estimatedJudgeCostUsd` | number | yes | Estimated cost of the judge at its own prices, or null when it has none or nothing is judged. |
 | `warnings` | string[] | no | Warnings. |
 | `messages` | `RunMessage[]` | no | Codes and values of the sentences in `warnings`, matched by equal text. A sentence without a code has no entry. |
 | `performance` | `RunPlanPerformance` | yes | What the performance step would send, or null when it will not run. The estimates above leave it out. |
@@ -2258,8 +2270,16 @@ Usage of a run.
 | `earlierInputTokens` | integer | no | Input tokens of those parts. |
 | `earlierOutputTokens` | integer | no | Output tokens of those parts. |
 | `earlierCostUsd` | number | yes | Estimated cost of those parts in US dollars, or null when it is not known. |
+| `earlierJudgeRequests` | integer | no | Those of `earlierRequests` that went to the judge. |
+| `earlierJudgeInputTokens` | integer | no | Those of `earlierInputTokens` that the judge used. |
+| `earlierJudgeOutputTokens` | integer | no | Those of `earlierOutputTokens` that the judge used. |
+| `earlierCostWithoutJudgeUsd` | number | yes | Estimated cost of those parts without the judge in US dollars, or null when it is not known. |
+| `totalRequests` | integer | no | All requests of the run, those to the judge included. |
+| `totalRequestsWithoutJudge` | integer | no | All requests of the run except those to the judge. |
 | `totalTokens` | integer | no | All tokens of the run, as in `Run`. |
 | `totalCostUsd` | number | yes | Estimated cost of all of it in US dollars, as in `Run`. |
+| `totalTokensWithoutJudge` | integer | no | All tokens of the run without those of the judge, as in `Run`. |
+| `totalCostWithoutJudgeUsd` | number | yes | Estimated cost of the run without the judge in US dollars, as in `Run`. |
 | `byDimension` | `UsageGroup[]` | no | Usage of trials by dimension, at most 100. |
 | `byTemplate` | `UsageGroup[]` | no | Usage of trials by template, the 100 largest. |
 | `byPurpose` | `UsageGroup[]` | no | The parts of the total: `subject` for the cases, `performance`, `packs`, `judge`, and `earlier` for what was used before the run started over. Their tokens add up to `totalTokens`. When stored conversations were judged again, only the judge, and `byDimension` and `byTemplate` are empty: `parentRunId` names the run with the usage of the model. |
@@ -2285,8 +2305,10 @@ Usage of one group.
 | `judgeInputTokens` | integer | no | Those of the input tokens that a judge used. |
 | `judgeOutputTokens` | integer | no | Those of the output tokens that a judge used. |
 | `judgeCostUsd` | number | yes | The known part of the cost that belongs to a judge, or null when none is known. |
+| `costWithoutJudgeUsd` | number | yes | The known cost of the same parts without the judge in US dollars. A judge without prices does not make it null. |
 | `pricedRuns` | integer | no | Runs whose whole cost is known, which `costUsd` adds up. Always 0 by dimension and template. |
 | `unpricedRuns` | integer | no | Runs that used tokens without a known cost, because their subject or judge has no prices. `costUsd` leaves those tokens out. Always 0 by dimension and template. |
+| `unpricedRunsWithoutJudge` | integer | no | Those of `unpricedRuns` in which something other than the judge has no known cost. `costWithoutJudgeUsd` leaves those tokens out. |
 
 ### TimelineItem
 

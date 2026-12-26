@@ -36,6 +36,8 @@ namespace Test.Shared.Server
         {
             ApiSuite suite = new ApiSuite("ServerRunNumbers", "Numbers and states of runs", kind) { Options = RunnerLinkApiTests.Options };
             suite.Add("Replay", "Judging again counts the judge and nothing of the model, in the run and in every sum", ReplayAsync);
+            suite.Add("JudgeLimits", "The limits of a run count the judge unless they are told not to, and every page has both totals", JudgeLimitsAsync);
+            suite.Add("JudgePrices", "A judge without prices gives a warning, and hides neither the cost of the model nor its sums", JudgePricesAsync);
             suite.Add("Blocked", "A run says why it cannot be judged again, and the request is refused with the same reason", BlockedAsync);
             suite.Add("Measured", "Tokens and cost of a measurement stand beside those of the cases and are in the sums once", MeasuredAsync);
             suite.Add("Prices", "A run whose cases have a known cost and whose measurement has none is not counted as priced", PricesAsync);
@@ -125,6 +127,76 @@ namespace Test.Shared.Server
             CoreAssert.True(mixed.EstimatedCostUsd > 0 && mixed.JudgeInputTokens > 0 && mixed.JudgeCostUsd == null && mixed.TotalCostUsd == null, "a priced model with a judge without prices");
             UsageGroup partly = await UsageAsync(host, half, "model", ct).ConfigureAwait(false);
             CoreAssert.True(partly.UnpricedRuns == 1 && partly.PricedRuns == 0 && partly.CostUsd == mixed.EstimatedCostUsd && partly.JudgeCostUsd == null, "the sum says that a part is not known");
+        }
+
+        private static async Task<Run> LimitedAsync(ServerHost host, string subject, string judge, object limits, RunStateEnum end, CancellationToken ct)
+        {
+            Dictionary<string, object> settings = ExecutorApiTests.Settings(2);
+            settings["limits"] = limits;
+            Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = _Judged, settings, judgeId = judge }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            return await ExecutorApiTests.WaitAsync(host, run.Id, end, ct).ConfigureAwait(false);
+        }
+
+        private static async Task JudgeLimitsAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await ModelHost.StartAsync(FlawRunner.Request(_Judged, 2, 1), ct).ConfigureAwait(false);
+            string name = "limits-" + Guid.NewGuid().ToString("N");
+            string subject = await PricedAsync(host, model, "limits", 1000, 1000, name, ct).ConfigureAwait(false);
+            string judge = await JudgeAsync(host, model, 2000, ct).ConfigureAwait(false);
+            Run whole = await FinishedAsync(host, subject, ct, _Judged, judge, null, ExecutorApiTests.Settings(2)).ConfigureAwait(false);
+            long own = whole.Requests;
+            long all = own + whole.JudgeRequests;
+            CoreAssert.True(whole.JudgeRequests > 0, "the judge was asked");
+            CoreAssert.Equal(all + " " + own + " " + all * 15 + " " + own * 15, whole.TotalRequests + " " + whole.TotalRequestsWithoutJudge + " " + whole.TotalTokens + " " + whole.TotalTokensWithoutJudge, "totals of the run");
+            CoreAssert.True(whole.TotalCostWithoutJudgeUsd == whole.EstimatedCostUsd && whole.TotalCostUsd == whole.EstimatedCostUsd + whole.JudgeCostUsd, "cost of the run");
+            RunUsage usage = await UsageOfAsync(host, whole.Id, ct).ConfigureAwait(false);
+            CoreAssert.Equal(all + " " + own + " " + own * 15 + " " + whole.EstimatedCostUsd, usage.TotalRequests + " " + usage.TotalRequestsWithoutJudge + " " + usage.TotalTokensWithoutJudge + " " + usage.TotalCostWithoutJudgeUsd, "usage of the run");
+            UsageGroup sum = await UsageAsync(host, name, "model", ct).ConfigureAwait(false);
+            CoreAssert.True(sum.CostWithoutJudgeUsd == whole.EstimatedCostUsd && sum.CostUsd == whole.TotalCostUsd && sum.UnpricedRunsWithoutJudge == 0, "sum over runs: " + sum.CostWithoutJudgeUsd);
+
+            // One request too few, counted with the judge. The same limit is plenty for the model alone.
+            foreach (object limits in new object[] { new { maxRequests = all - 1 }, new { maxTokens = all * 15 - 1 }, new { maxCostUsd = whole.TotalCostUsd!.Value - 0.000001m }, new { maxRequests = all - 1, includeJudge = true } })
+            {
+                Run cut = await LimitedAsync(host, subject, judge, limits, RunStateEnum.Incomplete, ct).ConfigureAwait(false);
+                CoreAssert.True(cut.TotalRequests < all && cut.TotalTokens < all * 15 && cut.TotalCostUsd < whole.TotalCostUsd, limits + ": " + cut.TotalRequests + " requests, " + cut.TotalTokens + " tokens, " + cut.TotalCostUsd);
+                RunMessage reached = cut.Messages.Single(m => m.Code == ReportMessageCodes.BudgetReached);
+                CoreAssert.True(reached.Parameters["judge"] == "included" && cut.IncompleteReason!.Contains("the judge included", StringComparison.Ordinal), limits + ": " + cut.IncompleteReason);
+                List<Check> checks = (await host.Admin.GetAsync("/api/v1/runs/" + cut.Id + "/checks?judged=true&maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Check>>().Objects;
+                CoreAssert.True(checks.All(c => c.Status == "passed"), limits + ": an answer nobody judged has no score: " + String.Join(",", checks.Select(c => c.Status)));
+            }
+            Run alone = await LimitedAsync(host, subject, judge, new { maxRequests = own, includeJudge = false }, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            CoreAssert.True(alone.Requests == own && alone.TotalRequests == all, "only the model counts");
+            Run few = await LimitedAsync(host, subject, judge, new { maxRequests = own - 1, includeJudge = false }, RunStateEnum.Incomplete, ct).ConfigureAwait(false);
+            CoreAssert.Equal("excluded", few.Messages.Single(m => m.Code == ReportMessageCodes.BudgetReached).Parameters["judge"], "the message says so");
+        }
+
+        private static async Task JudgePricesAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await ModelHost.StartAsync(FlawRunner.Request(_Judged, 2, 1), ct).ConfigureAwait(false);
+            string name = "unpriced-" + Guid.NewGuid().ToString("N");
+            string subject = await PricedAsync(host, model, "unpriced", 1000, 1000, name, ct).ConfigureAwait(false);
+            string free = await JudgeAsync(host, model, null, ct).ConfigureAwait(false);
+            Run run = await LimitedAsync(host, subject, free, new { maxCostUsd = 1000 }, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            CoreAssert.Equal("judge", run.Messages.Single(m => m.Code == ReportMessageCodes.JudgeUnpriced).Parameters["model"], "warning of the run");
+            CoreAssert.True(run.TotalCostUsd == null && run.TotalCostWithoutJudgeUsd == run.EstimatedCostUsd && run.EstimatedCostUsd > 0, "the cost of the model stays known");
+            UsageGroup sum = await UsageAsync(host, name, "day", ct).ConfigureAwait(false);
+            CoreAssert.True(sum.UnpricedRuns == 1 && sum.UnpricedRunsWithoutJudge == 0 && sum.CostWithoutJudgeUsd == run.EstimatedCostUsd, "sum over runs: " + sum.UnpricedRuns + " " + sum.UnpricedRunsWithoutJudge + " " + sum.CostWithoutJudgeUsd);
+
+            Dictionary<string, object> settings = ExecutorApiTests.Settings(2);
+            async Task<RunPlanResponse> PlannedAsync(string? judge, object limits)
+            {
+                settings["limits"] = limits;
+                return (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = _Judged, settings, judgeId = judge }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+            }
+
+            RunPlanResponse plan = await PlannedAsync(free, new { maxCostUsd = 1000 }).ConfigureAwait(false);
+            CoreAssert.True(plan.Messages.Any(m => m.Code == ReportMessageCodes.JudgeUnpriced) && plan.EstimatedJudgeRequests == run.JudgeRequests && plan.EstimatedJudgeCostUsd == null, "warning of the plan");
+            plan = await PlannedAsync(await JudgeAsync(host, model, 2000, ct).ConfigureAwait(false), new { maxRequests = run.TotalRequests - 1 }).ConfigureAwait(false);
+            CoreAssert.True(plan.EstimatedJudgeCostUsd > 0 && plan.Messages.Single(m => m.Code == ReportMessageCodes.BudgetTight).Parameters["judge"] == "included", "the estimate counts the judge");
+            plan = await PlannedAsync(free, new { maxRequests = run.TotalRequests - 1, includeJudge = false }).ConfigureAwait(false);
+            CoreAssert.True(!plan.Messages.Any(m => m.Code == ReportMessageCodes.BudgetTight || m.Code == ReportMessageCodes.JudgeUnpriced), "it follows the setting");
+            settings["limits"] = new { includeJudge = "sometimes" };
+            CoreAssert.Equal(400, (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = _Judged, settings }, ct).ConfigureAwait(false)).Status, "not a boolean");
         }
 
         private static async Task BlockedAsync(ServerHost host, CancellationToken ct)

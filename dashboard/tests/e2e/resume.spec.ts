@@ -56,6 +56,52 @@ test.describe('the usage of a run', () => {
     await expect(page.getByTestId('total-usage')).toBeVisible();
   });
 
+  test('has every total with the judge and without it, on every page', async ({ page }) => {
+    const problems = watch(page);
+    await signIn(page);
+    await go(page, '/runs');
+    await expect(page.getByText(/ without the judge/).first()).toBeVisible();
+    for (const route of ['/home', '/analytics/usage', '/runs/run_1008/overview', '/runs/run_1008/live']) {
+      await go(page, route);
+      await expect(page.locator('.tile', { hasText: 'without the judge' }).first(), route).toBeVisible();
+      await expect(page.locator('.tile', { hasText: /\$[\d.,]+ without the judge/ }).first(), route).toBeVisible();
+    }
+    await go(page, '/runs/run_1008/usage');
+    const total = page.getByTestId('total-usage');
+    for (const name of ['Tokens', 'Requests', 'Estimated cost']) await expect(total.locator('.tile', { hasText: name })).toContainText('without the judge');
+    expect(await accessibility(page)).toEqual([]);
+    // Nothing is left of a run in which only the judge worked, so there is no second total.
+    await go(page, '/runs/run_1014/overview');
+    await expect(page.getByText('without the judge')).toHaveCount(0);
+    expect(problems).toEqual([]);
+  });
+
+  test('keeps the cost of the model when the judge has no prices', async ({ page }) => {
+    await signIn(page);
+    const free = async (route: import('@playwright/test').Route) => {
+      const r = await route.fetch();
+      const body = (await r.json()) as { objects?: object[] };
+      const change = (run: object) => ({ ...run, judgeCostUsd: null, totalCostUsd: null });
+      return route.fulfill({ response: r, json: body.objects ? { ...body, objects: body.objects.map(change) } : change(body) });
+    };
+    await page.route('**/api/v1/runs/run_1008', free);
+    await page.route('**/api/v1/runs/run_1008/usage', free);
+    await page.route('**/api/v1/runs?**', free);
+    await go(page, '/runs/run_1008/overview');
+    await expect(tile(page, 'Estimated cost').locator('.tile-value')).toHaveText('-');
+    await expect(tile(page, 'Estimated cost')).toContainText(/The judge has no prices, \$[\d.,]+ without the judge/);
+    await go(page, '/runs/run_1008/usage');
+    await expect(page.getByTestId('total-usage').locator('.tile', { hasText: 'Estimated cost' })).toContainText(/The judge has no prices, \$[\d.,]+ without the judge/);
+    await go(page, '/runs');
+    await expect(page.locator('table.data').getByText(/^\$[\d.,]+ without the judge$/).first()).toBeVisible();
+  });
+
+  test('says whether the judge was counted when a limit ended the run', async ({ page }) => {
+    await signIn(page);
+    await go(page, '/runs/run_1009/overview');
+    await expect(page.getByText(/The run reached a limit: Cost \$2\.00 \/ \$2\.00\. The judge was counted\./).first()).toBeVisible();
+  });
+
   test('is not missing prices before the run starts', async ({ page }) => {
     await signIn(page);
     for (const tab of ['live', 'overview']) {

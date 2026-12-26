@@ -18,6 +18,10 @@ namespace Waffle
         private long _EstimatedInputTokens = 0;
         private long _EstimatedOutputTokens = 0;
         private decimal? _EstimatedCostUsd = null;
+        private long _EstimatedJudgeRequests = 0;
+        private long _EstimatedJudgeInputTokens = 0;
+        private long _EstimatedJudgeOutputTokens = 0;
+        private decimal? _EstimatedJudgeCostUsd = null;
         private List<string> _Warnings = new List<string>();
         private List<ReportMessage>? _Messages = null;
         private List<ResolvedSettingInfo> _Settings = new List<ResolvedSettingInfo>();
@@ -107,6 +111,44 @@ namespace Waffle
         {
             get { return _EstimatedCostUsd; }
             set { _EstimatedCostUsd = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated requests to the judge: one for each vote on each judged check. They are no part of EstimatedRequests.
+        /// Negative values become 0.
+        /// </summary>
+        public long EstimatedJudgeRequests
+        {
+            get { return _EstimatedJudgeRequests; }
+            set { _EstimatedJudgeRequests = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated input tokens of the judge. They are no part of EstimatedInputTokens. Negative values become 0.
+        /// </summary>
+        public long EstimatedJudgeInputTokens
+        {
+            get { return _EstimatedJudgeInputTokens; }
+            set { _EstimatedJudgeInputTokens = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated output tokens of the judge. They are no part of EstimatedOutputTokens. Negative values become 0.
+        /// </summary>
+        public long EstimatedJudgeOutputTokens
+        {
+            get { return _EstimatedJudgeOutputTokens; }
+            set { _EstimatedJudgeOutputTokens = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of the judge at its own prices, or null when nothing is judged or the prices of a judge are not
+        /// known. It is no part of EstimatedCostUsd. Default null. Negative values become 0.
+        /// </summary>
+        public decimal? EstimatedJudgeCostUsd
+        {
+            get { return _EstimatedJudgeCostUsd; }
+            set { _EstimatedJudgeCostUsd = Guard.AtLeastZero(value); }
         }
 
         /// <summary>

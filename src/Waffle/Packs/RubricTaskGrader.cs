@@ -19,7 +19,7 @@ namespace Waffle.Packs
     {
         private const int _JudgedChars = 65536;
 
-        internal static async Task GradeAsync(TaskPack pack, PackTask task, string output, IPackOutputSchema? schema, IJudge? judge, RequestContext? origin, TaskResult result, CancellationToken token)
+        internal static async Task GradeAsync(TaskPack pack, PackTask task, string output, IPackOutputSchema? schema, IJudge? judge, RequestContext? origin, PackJudging? judging, TaskResult result, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(pack);
             ArgumentNullException.ThrowIfNull(task);
@@ -74,16 +74,25 @@ namespace Waffle.Packs
                 Criterion = PackText.Decode(pack.ReadFile(task.Grader.Rubric ?? "")),
                 Context = TaskPrompt.Build(pack, task),
                 Response = PackOutput.Head(output, _JudgedChars),
-                Origin = origin
+                Origin = origin,
+                Policy = judging?.Policy
             };
             try
             {
-                JudgeVerdict verdict = await VoteRecorder.EvaluateAsync(judge, request, null, null, token).ConfigureAwait(false);
+                JudgeVerdict verdict = await VoteRecorder.EvaluateAsync(judge, request, null, null, judging?.Allowances, token).ConfigureAwait(false);
                 result.JudgeEvidence = verdict.Evidence;
                 result.Outcome = verdict.Passed ? TaskOutcomeEnum.Passed : TaskOutcomeEnum.Failed;
                 result.Score = verdict.Passed ? 1 : 0;
                 result.Reason = verdict.Passed ? "" : "the judge rejected it: " + verdict.Evidence;
                 result.Summary = verdict.Passed ? "the judge accepted it" : "the judge rejected it";
+            }
+            catch (JudgeLimitException ex)
+            {
+                // The answer is paid for, but it has no verdict. The trial runs again when the run goes on.
+                result.Outcome = TaskOutcomeEnum.NotGraded;
+                result.BudgetReached = true;
+                result.Reason = ex.Message;
+                result.Summary = "a limit left no room for the judge";
             }
             catch (JudgeException ex)
             {

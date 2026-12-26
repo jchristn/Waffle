@@ -133,6 +133,12 @@ namespace Waffle.Packs
         public bool SubjectError { get; set; }
 
         /// <summary>
+        /// Whether a limit of the run left no room for the judge. The trial is then not graded, the evaluation is not complete,
+        /// and an evaluation that gets this result as finished counts its usage and runs the trial again. Default false.
+        /// </summary>
+        public bool BudgetReached { get; set; } = false;
+
+        /// <summary>
         /// Commands the grader ran. Never null.
         /// </summary>
         /// <exception cref="ArgumentException">Null or contains null.</exception>

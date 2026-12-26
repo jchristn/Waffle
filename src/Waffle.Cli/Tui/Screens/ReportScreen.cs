@@ -171,6 +171,16 @@ namespace Waffle.Cli.Tui.Screens
                 list.Set("Judge cost", u.JudgeCostUsd == null ? "not estimated (no prices given)" : CliText.Usd(u.JudgeCostUsd.Value));
             }
             list.Set("Estimated cost", u.EstimatedCostUsd == null ? "not estimated (no prices given)" : CliText.Usd(u.EstimatedCostUsd.Value));
+            if (u.JudgeRequests > 0)
+            {
+                list.Set("Requests with judge", TuiText.Count(u.RequestsWithJudge));
+                if (u.JudgeInputTokens != null || u.JudgeOutputTokens != null)
+                {
+                    list.Set("Tokens with judge", TuiText.Count(u.TokensWithJudge));
+                    list.Set("Tokens without judge", TuiText.Count(u.TokensWithoutJudge));
+                }
+                list.Set("Cost with judge", u.CostUsdWithJudge == null ? "not known (prices of the model or the judge are missing)" : CliText.Usd(u.CostUsdWithJudge.Value));
+            }
             list.Set("Duration", TimeSpan.FromMilliseconds(_Report.DurationMs).ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture));
             return list;
         }

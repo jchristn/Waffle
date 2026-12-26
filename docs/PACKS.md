@@ -139,6 +139,8 @@ where they came from. `waffle run` runs the same step after its cases, see
 - Token and cost limits are checked before an agent starts. Nothing bounds an episode, so Waffle expects each one to use
   at least as much as the largest before it (at first the prompt and 1,024 tokens of output). The first episodes can
   therefore still pass a small limit. Agents that are already at work finish and are graded.
+- The limits count the judge of a rubric too, unless `limits.includeJudge` is false. When there is no room for the judge, the
+  trial is `notGraded` with `budgetReached`, the run is incomplete, and the trial runs again when the run is resumed.
 
 A pack's pass rate is the mean of its tasks' pass rates. The 95% Wilson interval counts tasks, not trials, because
 trials of one task are not independent. Pack results never change the dimension scores or the overall score.

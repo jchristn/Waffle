@@ -108,6 +108,16 @@ namespace Waffle.Reporting
                 Row(sb, "Estimated cost of the judge", report.Usage.JudgeCostUsd == null ? "not estimated (no prices given)" : UsdText.Fixed(report.Usage.JudgeCostUsd.Value));
             }
             Row(sb, "Estimated cost", report.Usage.EstimatedCostUsd == null ? "not estimated (no prices given)" : UsdText.Fixed(report.Usage.EstimatedCostUsd.Value));
+            if (report.Usage.JudgeRequests > 0)
+            {
+                sb.Append("\n| Total | With the judge | Without the judge |\n|---|---:|---:|\n");
+                CultureInfo c = CultureInfo.InvariantCulture;
+                bool measured = report.Usage.JudgeInputTokens != null || report.Usage.JudgeOutputTokens != null;
+                sb.Append("| Requests | ").Append(report.Usage.RequestsWithJudge.ToString(c)).Append(" | ").Append(report.Usage.Requests.ToString(c)).Append(" |\n");
+                sb.Append("| Tokens | ").Append(measured ? report.Usage.TokensWithJudge.ToString(c) : "not known").Append(" | ").Append(report.Usage.TokensWithoutJudge.ToString(c)).Append(" |\n");
+                sb.Append("| Estimated cost | ").Append(report.Usage.CostUsdWithJudge == null ? "not known" : UsdText.Fixed(report.Usage.CostUsdWithJudge.Value)).Append(" | ")
+                    .Append(report.Usage.EstimatedCostUsd == null ? "not known" : UsdText.Fixed(report.Usage.EstimatedCostUsd.Value)).Append(" |\n");
+            }
             return sb.ToString().Replace("\u2014", "-");
         }
 

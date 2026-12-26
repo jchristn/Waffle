@@ -341,6 +341,8 @@ namespace Test.Shared.Server
             CoreAssert.Equal(run, other.Json.GetProperty("parameters").GetProperty("runId").GetString(), "the run that has the key");
             JsonElement done = await WaitAsync(admin, run, "completed", ct).ConfigureAwait(false);
             CoreAssert.True(done.GetProperty("maxTokens").GetInt64() == 90000 && done.GetProperty("trials").GetInt32() == 2 && done.GetProperty("labels").GetProperty("via").GetString() == "mcp", "limits, settings and labels reach the run");
+            foreach (string field in new string[] { "totalTokens", "totalTokensWithoutJudge", "totalRequests", "totalRequestsWithoutJudge" }) CoreAssert.True(done.GetProperty(field).GetInt64() > 0, field);
+            CoreAssert.True(done.GetProperty("totalCostWithoutJudgeUsd").GetRawText() == done.GetProperty("totalCostUsd").GetRawText() && plan.GetProperty("estimatedJudgeRequests").GetInt64() == 0, "without a judge both are the same");
             JsonElement summary = (await admin.CallAsync("waffle_get_run_summary", new { runId = run }, ct).ConfigureAwait(false)).Good().Json;
             string dimension = summary.GetProperty("dimensions")[0].GetProperty("dimension").GetString()!;
             JsonElement why = (await admin.CallAsync("waffle_explain_score", new { runId = run, dimension }, ct).ConfigureAwait(false)).Good().Json;

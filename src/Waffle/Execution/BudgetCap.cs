@@ -15,6 +15,12 @@ namespace Waffle.Execution
 
         internal RunLimits Limits { get; }
 
+        // Whether the usage that is compared with the limits includes the judge.
+        internal bool CountsJudge
+        {
+            get { return Limits.CountsJudge; }
+        }
+
         internal BudgetCap(string label, RunLimits limits, string? scope = null)
         {
             Scope = scope;

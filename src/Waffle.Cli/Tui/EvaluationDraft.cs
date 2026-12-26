@@ -8,6 +8,7 @@ namespace Waffle.Cli.Tui
     using Waffle.Cli.Arguments;
     using Waffle.Cli.Commands;
     using Waffle.Configuration;
+    using Waffle.Judging;
     using Waffle.Subjects;
 
     /// <summary>
@@ -28,6 +29,8 @@ namespace Waffle.Cli.Tui
         private string _Depth = "standard";
         private int _Concurrency = 4;
         private decimal? _MaxCostUsd = null;
+        private decimal? _JudgePriceInput = null;
+        private decimal? _JudgePriceOutput = null;
         private decimal? _PriceInput = null;
         private decimal? _PriceOutput = null;
         private string _JudgeProvider = "openai";
@@ -145,6 +148,31 @@ namespace Waffle.Cli.Tui
         {
             get { return _MaxCostUsd; }
             set { _MaxCostUsd = CliGuard.Range(value, 0m, 1000000000m); }
+        }
+
+        /// <summary>
+        /// Whether the cost cap and the limits of the run profile count only the tested model and not the judge. Default false.
+        /// </summary>
+        public bool LimitsWithoutJudge { get; set; } = false;
+
+        /// <summary>
+        /// Price of a million input tokens of the judge in USD, or null.
+        /// Minimum 0, maximum 1000000000. Default null.
+        /// </summary>
+        public decimal? JudgePriceInput
+        {
+            get { return _JudgePriceInput; }
+            set { _JudgePriceInput = CliGuard.Range(value, 0m, 1000000000m); }
+        }
+
+        /// <summary>
+        /// Price of a million output tokens of the judge in USD, or null.
+        /// Minimum 0, maximum 1000000000. Default null.
+        /// </summary>
+        public decimal? JudgePriceOutput
+        {
+            get { return _JudgePriceOutput; }
+            set { _JudgePriceOutput = CliGuard.Range(value, 0m, 1000000000m); }
         }
 
         /// <summary>
@@ -362,6 +390,15 @@ namespace Waffle.Cli.Tui
         }
 
         /// <summary>
+        /// The options of the judge of this draft.
+        /// </summary>
+        /// <returns>Options.</returns>
+        public JudgeOptions ToJudgeOptions()
+        {
+            return new JudgeOptions { SubjectModel = Model, Pricing = new PricingSettings { InputPerMillionTokens = JudgePriceInput, OutputPerMillionTokens = JudgePriceOutput } };
+        }
+
+        /// <summary>
         /// The evaluation request, without subject or judge (the caller attaches them).
         /// </summary>
         /// <returns>Request.</returns>
@@ -377,6 +414,7 @@ namespace Waffle.Cli.Tui
                 request.Concurrency = Concurrency;
             }
             request.MaxCostUsd = MaxCostUsd;
+            if (LimitsWithoutJudge) request.LimitsIncludeJudge = false;
             request.Pricing = new PricingSettings { InputPerMillionTokens = PriceInput, OutputPerMillionTokens = PriceOutput };
             request.Label = String.IsNullOrWhiteSpace(Label) ? null : Label.Trim();
             request.SandboxRoot = SandboxRoot;
@@ -420,8 +458,11 @@ namespace Waffle.Cli.Tui
                 Add("--judge-provider", JudgeProvider);
                 Add("--judge-endpoint", JudgeEndpoint);
                 Add("--judge-api-key-env", JudgeApiKeyEnv);
+                Add("--judge-price-input", JudgePriceInput?.ToString(CultureInfo.InvariantCulture));
+                Add("--judge-price-output", JudgePriceOutput?.ToString(CultureInfo.InvariantCulture));
             }
             Add("--max-cost-usd", MaxCostUsd?.ToString(CultureInfo.InvariantCulture));
+            if (LimitsWithoutJudge) args.Add("--limits-without-judge");
             Add("--price-input", PriceInput?.ToString(CultureInfo.InvariantCulture));
             Add("--price-output", PriceOutput?.ToString(CultureInfo.InvariantCulture));
             Add("--label", Label);
@@ -488,10 +529,13 @@ namespace Waffle.Cli.Tui
                 + (t.MinPerSubDimension > 0 ? " and " + t.MinPerSubDimension.ToString(CultureInfo.InvariantCulture) + " per sub-dimension" : "")
                 + ", " + Trials.ToString(CultureInfo.InvariantCulture) + " trials each)");
             if (Profile == null) lines.Add("Concurrency: " + Concurrency.ToString(CultureInfo.InvariantCulture));
-            lines.Add("Cost cap: " + (MaxCostUsd == null ? "none" : CliText.Usd(MaxCostUsd.Value)));
+            lines.Add("Cost cap: " + (MaxCostUsd == null ? "none" : CliText.Usd(MaxCostUsd.Value) + (!JudgeEnabled ? "" : LimitsWithoutJudge ? ", without the judge" : ", the judge included")));
             if (PriceInput != null || PriceOutput != null)
                 lines.Add("Prices per 1M tokens: " + (PriceInput == null ? "no input price" : CliText.Usd(PriceInput.Value) + " input") + ", " + (PriceOutput == null ? "no output price" : CliText.Usd(PriceOutput.Value) + " output"));
             lines.Add("Judge: " + (JudgeEnabled ? JudgeProvider + " " + JudgeModel : "none (rubric checks not graded)"));
+            if (JudgeEnabled && (JudgePriceInput != null || JudgePriceOutput != null))
+                lines.Add("Judge prices per 1M tokens: " + (JudgePriceInput == null ? "no input price" : CliText.Usd(JudgePriceInput.Value) + " input") + ", " + (JudgePriceOutput == null ? "no output price" : CliText.Usd(JudgePriceOutput.Value) + " output"));
+            else if (JudgeEnabled && MaxCostUsd != null && !LimitsWithoutJudge) lines.Add("Note: without prices of the judge the cost cap cannot count it.");
             if (!String.IsNullOrWhiteSpace(Label)) lines.Add("Label: " + Label);
             return lines;
         }

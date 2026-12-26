@@ -18,6 +18,10 @@ namespace Waffle.Server.Core.Responses
         private long _EstimatedInputTokens = 0;
         private long _EstimatedOutputTokens = 0;
         private decimal? _EstimatedCostUsd = null;
+        private long _EstimatedJudgeRequests = 0;
+        private long _EstimatedJudgeInputTokens = 0;
+        private long _EstimatedJudgeOutputTokens = 0;
+        private decimal? _EstimatedJudgeCostUsd = null;
         private List<string> _Warnings = new List<string>();
         private List<RunMessage> _Messages = new List<RunMessage>();
         private List<RunExecutorOption> _Executors = new List<RunExecutorOption>();
@@ -110,6 +114,42 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _EstimatedCostUsd; }
             set { _EstimatedCostUsd = Require.Money(value); }
+        }
+
+        /// <summary>
+        /// Estimated requests to the judge. The other estimates leave them out. Minimum 0. Default 0.
+        /// </summary>
+        public long EstimatedJudgeRequests
+        {
+            get { return _EstimatedJudgeRequests; }
+            set { _EstimatedJudgeRequests = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated input tokens of the judge. Minimum 0. Default 0.
+        /// </summary>
+        public long EstimatedJudgeInputTokens
+        {
+            get { return _EstimatedJudgeInputTokens; }
+            set { _EstimatedJudgeInputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated output tokens of the judge. Minimum 0. Default 0.
+        /// </summary>
+        public long EstimatedJudgeOutputTokens
+        {
+            get { return _EstimatedJudgeOutputTokens; }
+            set { _EstimatedJudgeOutputTokens = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Estimated cost of the judge in US dollars, or null when nothing is judged or its prices are not known. Minimum 0. Default null.
+        /// </summary>
+        public decimal? EstimatedJudgeCostUsd
+        {
+            get { return _EstimatedJudgeCostUsd; }
+            set { _EstimatedJudgeCostUsd = Require.Money(value); }
         }
 
         /// <summary>

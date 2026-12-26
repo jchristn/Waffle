@@ -63,10 +63,11 @@ export function codeText(code: string | null | undefined, parameters: Values | n
   // A value the server left out would show as a placeholder, and then its own sentence says more.
   if (text.includes('{{')) return null;
   const next = code === 'budgetReached' ? nextText(raw) : '';
+  const judge = (code === 'budgetReached' || code === 'budgetTight') && (raw.judge === 'included' || raw.judge === 'excluded') ? i18next.t(`budget.${raw.judge}`) : '';
   // A list of reasons names the measurement each of them is about.
   const about = raw.workload ? `${isolate(raw.workload)}:` : '';
   // The mark keeps a sentence that starts with a Latin name from being laid out left to right.
-  return (rightToLeft() ? '\u200f' : '') + [about, text, next, raw.error ? isolate(raw.error) : ''].filter((x) => x !== '').join(' ');
+  return (rightToLeft() ? '\u200f' : '') + [about, text, next, judge, raw.error ? isolate(raw.error) : ''].filter((x) => x !== '').join(' ');
 }
 
 /** A sentence of a run or a plan in the reader's language. Messages are matched by the English sentence they stand for. */

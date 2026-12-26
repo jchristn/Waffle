@@ -226,7 +226,7 @@ namespace Test.Shared.Tui
 
             EvaluationDraft plain = new EvaluationDraft
             {
-                Model = "m", Provider = "anthropic", Endpoint = "http://127.0.0.1:1", ApiKeyEnv = "K", Depth = "quick", Concurrency = 7, Label = "l", JudgeEnabled = true, JudgeModel = "j", JudgeApiKeyEnv = "JK",
+                Model = "m", Provider = "anthropic", Endpoint = "http://127.0.0.1:1", ApiKeyEnv = "K", Depth = "quick", Concurrency = 7, Label = "l", JudgeEnabled = true, JudgeModel = "j", JudgeApiKeyEnv = "JK", JudgePriceInput = 2, JudgePriceOutput = 3.5m, LimitsWithoutJudge = true, MaxCostUsd = 4, PriceInput = 1,
                 Selection = new List<string> { "output" }, SuiteDirectories = new List<string> { "/s" }
             };
             ParsedArguments a = plain.ToArguments("/r");
@@ -235,6 +235,28 @@ namespace Test.Shared.Tui
             string wanted = System.Text.Json.JsonSerializer.Serialize(Describe(plain.ToRequest()));
             string got = System.Text.Json.JsonSerializer.Serialize(Describe(RunOptionsMapper.ToRequest(a, null)));
             TuiAssert.True(wanted == got, "The options must give the same settings: " + wanted + " and " + got);
+            TuiAssert.True(plain.ToRequest().LimitsIncludeJudge == false && RunOptionsMapper.ToRequest(a, null).LimitsIncludeJudge == false && new EvaluationDraft { Model = "m" }.ToRequest().LimitsIncludeJudge == null, "The judge is left out of the limits.");
+            TuiAssert.True(a.GetDecimal("--judge-price-input") == 2 && a.GetDecimal("--judge-price-output") == 3.5m && plain.ToJudgeOptions().Pricing.OutputPerMillionTokens == 3.5m && plain.ToJudgeOptions().SubjectModel == "m", "Prices of the judge.");
+            string review = String.Join("\n", plain.Describe());
+            TuiAssert.True(review.Contains("Cost cap: $4", StringComparison.Ordinal) && review.Contains("without the judge", StringComparison.Ordinal) && review.Contains("Judge prices per 1M tokens", StringComparison.Ordinal), "Review: " + review);
+            plain.LimitsWithoutJudge = false;
+            plain.JudgePriceInput = null;
+            plain.JudgePriceOutput = null;
+            review = String.Join("\n", plain.Describe());
+            TuiAssert.True(review.Contains("the judge included", StringComparison.Ordinal) && review.Contains("without prices of the judge the cost cap cannot count it", StringComparison.Ordinal), "Review without prices: " + review);
+            foreach (Action bad in new Action[] { () => plain.JudgePriceInput = -1, () => plain.JudgePriceOutput = 1000000001m })
+            {
+                bool refused = false;
+                try
+                {
+                    bad();
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    refused = true;
+                }
+                TuiAssert.True(refused && plain.JudgePriceInput == null && plain.JudgePriceOutput == null, "A price outside its range must be refused.");
+            }
             TuiAssert.True(a.GetString("--results-dir") == "/r" && a.GetStrings("--suite-dir").Single() == "/s" && a.GetString("--label") == "l", "Folders and label.");
             return Task.CompletedTask;
         }
