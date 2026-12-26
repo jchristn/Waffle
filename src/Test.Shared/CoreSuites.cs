@@ -52,6 +52,7 @@ namespace Test.Shared
                 BudgetWaitTests.Suite(),
                 JudgeVoteTests.Suite(),
                 ReportMessageTests.Suite(),
+                ReplayTests.Suite(),
                 JournalTests.Suite(),
                 ReportSettingsTests.Suite(),
                 LimiterTests.Suite(),

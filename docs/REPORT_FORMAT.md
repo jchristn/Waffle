@@ -45,6 +45,7 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 | `labels` | Names and values given to the run, or null. Since 1.1. |
 | `performance` | Result of the run's performance step, in the format of `waffle perf --format json`, or null. No part of the score. Since 1.1. |
 | `packs` | Result of the run's packs step, in the format of `waffle pack run --output`, or null. No part of the score. Since 1.1. |
+| `replay` | For a report of `waffle replay` or of judging again on a server: `runId` of the original, `judgeRequests`, `judgeInputTokens`, `judgeOutputTokens`, `tokensEstimated` and `casesWithoutReply`. Null in other reports. `usage` stays that of the original, because nothing was sent to the model, and `performance` and `packs` are null. Since 1.1. |
 | `repeatedTrials` | Trials that had ended with an error and ran again because the run was resumed with that choice, over every resume. Null when there were none. A warning says so too, and `usage` includes the first attempts. Since 1.1. |
 | `selection` | `requested`, `dimensions`, `subDimensions`. |
 | `settings` | `variants` (0 when the run used case targets), `minCasesPerDimension` and `minCasesPerSubDimension` (the case targets, or null for a fixed-variant run), `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`, `streaming` (since 1.1). |
@@ -128,6 +129,7 @@ reasons in the performance result; there the parameter `workload` names the work
 | `suiteMissing` | Warning of a replay: a suite is gone. Parameter `suite`. |
 | `suiteChanged` | Warning of a replay: a suite is not the one of the run. Parameters `suite`, `from` and `to`, its versions. |
 | `replayed` | Warning: stored conversations were graded again. Parameter `runId`. |
+| `replayLeftOut` | Warning of a replay: judged cases of the run have no reply to grade. Parameter `cases`. |
 | `subDimensionShort` | Warning: too few distinct cases. Parameters `subDimension`, `cases` and `target`. |
 | `dimensionShort` | Warning: too few distinct cases. Parameters `dimension`, `cases` and `target`. |
 | `dimensionEmpty` | Warning: no case applies with these settings. Parameter `dimension`. |
