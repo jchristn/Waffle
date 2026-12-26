@@ -2,6 +2,7 @@ namespace Waffle.Server.Mcp.Tools
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Text.Json;
     using System.Text.Json.Nodes;
@@ -20,6 +21,9 @@ namespace Waffle.Server.Mcp.Tools
     /// </summary>
     internal static class AnalysisTools
     {
+        // Converted by its text: a cast of the constant gives 0.0200000000000000004163336342 where the compiler runs on Linux.
+        private static readonly decimal _Tolerance = Decimal.Parse(ComparisonOptions.DefaultTolerance.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+
         /// <summary>
         /// Fields that describe a check.
         /// </summary>
@@ -41,7 +45,7 @@ namespace Waffle.Server.Mcp.Tools
                     McpParameter.Id("baselineRunId", "Run to compare with. Give this or baselineId.", false),
                     McpParameter.Id("baselineId", "Stored baseline to compare with, instead of baselineRunId.", false),
                     McpParameter.Id("candidateRunId", "Run under test."),
-                    McpParameter.Number("tolerance", "Largest fall of a score that is not a regression.", 0, 1, (decimal)ComparisonOptions.DefaultTolerance),
+                    McpParameter.Number("tolerance", "Largest fall of a score that is not a regression.", 0, 1, _Tolerance),
                     McpParameter.Text("name", "Name of the comparison. Default: made from both runs.", 256)
                 }, async call =>
                 {
