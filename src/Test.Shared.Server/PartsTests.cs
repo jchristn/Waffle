@@ -97,7 +97,7 @@ namespace Test.Shared.Server
                 CoreAssert.Throws<ArgumentException>(() => store.Open("../x", first.Hash), "tenant with a path");
                 CoreAssert.True(!await store.DeleteAsync("ten_a", first.Hash, DateTime.UtcNow.AddHours(-1), ct).ConfigureAwait(false), "a file in use just now stays");
                 CoreAssert.True(await store.DeleteAsync("ten_a", first.Hash, DateTime.UtcNow.AddHours(1), ct).ConfigureAwait(false) && store.Open("ten_a", first.Hash) == null, "deleted");
-                store.DeleteTenant("ten_b");
+                await store.DeleteTenantAsync("ten_b", ct).ConfigureAwait(false);
                 CoreAssert.True(store.Open("ten_b", first.Hash) == null, "deleted with its tenant");
             }
             finally

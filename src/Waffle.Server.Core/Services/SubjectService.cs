@@ -96,7 +96,7 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
-            Secret ret = new Secret { TenantId = caller.WriteTenantId, Name = Input.Text(request.Name, "name", true)!, Description = Input.KeepOptional(request.Description, null) };
+            Secret ret = new Secret { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Input.Text(request.Name, "name", true)!, Description = Input.KeepOptional(request.Description, null) };
             if (String.IsNullOrEmpty(request.Value)) throw ServerException.Invalid("value", "required", "`value` is required.");
             SetValue(ret, request.Value);
             await _Database.Secrets.CreateAsync(ret, token).ConfigureAwait(false);
@@ -178,7 +178,7 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
-            Subject ret = new Subject { TenantId = caller.WriteTenantId, Name = Input.Text(request.Name, "name", true)!, Provider = request.Provider == null ? "openai" : null };
+            Subject ret = new Subject { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Input.Text(request.Name, "name", true)!, Provider = request.Provider == null ? "openai" : null };
             await ApplyAsync(ret, request, token).ConfigureAwait(false);
             await _Database.Subjects.CreateAsync(ret, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "subject", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
@@ -349,7 +349,7 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
-            Judge ret = new Judge { TenantId = caller.WriteTenantId, Name = Input.Text(request.Name, "name", true)!, SubjectId = Input.Text(request.SubjectId, "subjectId", true)! };
+            Judge ret = new Judge { TenantId = await WriteTenant.OfSubjectAsync(_Database, caller, request.SubjectId, token).ConfigureAwait(false), Name = Input.Text(request.Name, "name", true)!, SubjectId = Input.Text(request.SubjectId, "subjectId", true)! };
             await ApplyAsync(ret, request, token).ConfigureAwait(false);
             await _Database.Judges.CreateAsync(ret, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "judge", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);

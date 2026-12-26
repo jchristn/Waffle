@@ -97,7 +97,7 @@ namespace Waffle.Server.Core.Services
             RunProfile profile = Parse(request.Document.Value, "document");
             string name = Input.Text(request.Name ?? profile.Name, "name", true)!;
             if (name.Length > 128) throw ServerException.Invalid("name", "tooLong", "`name` may have at most 128 characters.");
-            Profile ret = new Profile { TenantId = caller.WriteTenantId, Name = name, Description = Input.KeepOptional(request.Description, profile.Description) };
+            Profile ret = new Profile { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = name, Description = Input.KeepOptional(request.Description, profile.Description) };
             Describe(ret, RunProfileJson.Serialize(profile, false));
             await _Database.Profiles.CreateAsync(ret, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "profile", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);

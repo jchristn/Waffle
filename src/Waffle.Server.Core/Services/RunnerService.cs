@@ -111,7 +111,7 @@ namespace Waffle.Server.Core.Services
             string secret = Tokens.New(Tokens.EnrollmentPrefix);
             RunnerEnrollment enrollment = new RunnerEnrollment
             {
-                TenantId = caller.WriteTenantId,
+                TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false),
                 Name = Input.Text(request.Name, "name", true)!,
                 Labels = Input.Texts(request.Labels, new List<string>(), "labels"),
                 TokenHash = Tokens.Hash(secret),

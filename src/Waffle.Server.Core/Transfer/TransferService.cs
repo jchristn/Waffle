@@ -64,8 +64,9 @@ namespace Waffle.Server.Core.Transfer
             byte[] json = await UnpackAsync(body, token).ConfigureAwait(false);
             // The caller learns about a wrong file at once, not from a failed job.
             ReportStore.Parse(json);
-            Job job = new Job { TenantId = caller.WriteTenantId, Kind = ImportJob.KindName, CreatedByUserId = caller.User.Id };
-            PayloadBatch payloads = new PayloadBatch(_Store, caller.WriteTenantId, null);
+            string tenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false);
+            Job job = new Job { TenantId = tenantId, Kind = ImportJob.KindName, CreatedByUserId = caller.User.Id };
+            PayloadBatch payloads = new PayloadBatch(_Store, tenantId, null);
             await payloads.AddAsync(json, "application/json", "content", "job", job.Id, "input", token).ConfigureAwait(false);
             WriteBatch batch = new WriteBatch();
             payloads.AddTo(batch);

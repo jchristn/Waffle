@@ -115,8 +115,9 @@ namespace Waffle.Server.Core.Services
             if (tenant.Protected || tenant.Id == caller.Tenant.Id) throw new ServerException(ErrorCodes.Protected, "This tenant cannot be deleted.");
             if (await _Database.Runs.CountAsync(TenantScope.For(id), RunStates.Active, token).ConfigureAwait(false) > 0) throw new ServerException(ErrorCodes.Conflict, "The tenant has active runs. Cancel them first.");
             await _Database.Tenants.DeleteAsync(TenantScope.All, id, token).ConfigureAwait(false);
-            _Content.DeleteTenant(id);
             await _Audit.RecordAsync(caller, "tenantDeleted", "tenant", id, tenant.Name, token: token).ConfigureAwait(false);
+            // Last, because the records are gone already and a job that still writes can keep a folder for a moment.
+            await _Content.DeleteTenantAsync(id, token).ConfigureAwait(false);
         }
 
         /// <summary>List users.</summary>
@@ -159,7 +160,7 @@ namespace Waffle.Server.Core.Services
             CheckRole(caller, role);
             User ret = new User
             {
-                TenantId = caller.WriteTenantId,
+                TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false),
                 Email = Input.Email(request.Email, "email"),
                 PasswordHash = PasswordHasher.Hash(Input.Password(request.Password, "password"), _Settings.PasswordIterations),
                 FirstName = Input.KeepOptional(request.FirstName, null),

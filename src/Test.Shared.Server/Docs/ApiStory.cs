@@ -110,9 +110,9 @@ namespace Test.Shared.Server.Docs
             yield return Step(Start, "2. Sign in", "POST", "/api/v1/auth/login").As("none").Send("{ \"email\": \"{{email}}\", \"password\": \"{{password}}\" }").Save("sessionToken", "token").Save("tenantId", "tenant.id").Save("userId", "user.id")
                 .Say("Uses the default sign-in of a new server. Every other request sends the token that this one saves in `sessionToken`.");
             yield return Step(Start, "3. Who am I?", "GET", "/api/v1/auth/me");
-            yield return Step(Start, "4. Store the key of the model", "POST", "/api/v1/secrets").Send("{ \"name\": \"Model key {{$timestamp}}\", \"value\": \"{{modelKeyOrNone}}\" }").Save("secretId", "id")
+            yield return Step(Start, "4. Store the key of the model", "POST", "/api/v1/secrets?tenantId={{tenantId}}").Send("{ \"name\": \"Model key {{$timestamp}}\", \"value\": \"{{modelKeyOrNone}}\" }").Save("secretId", "id")
                 .Say("Local model servers such as Ollama need no key. When `modelKey` is empty, the script sends the word `none`.");
-            yield return Step(Start, "5. Add the model", "POST", "/api/v1/subjects").Send("{ \"name\": \"My model {{$timestamp}}\", \"access\": \"api\", \"provider\": \"{{modelProvider}}\", \"endpoint\": \"{{modelEndpoint}}\", \"model\": \"{{modelName}}\", \"secretId\": \"{{secretId}}\", \"inputPricePerMillionTokens\": 0, \"outputPricePerMillionTokens\": 0 }").Save("subjectId", "id")
+            yield return Step(Start, "5. Add the model", "POST", "/api/v1/subjects?tenantId={{tenantId}}").Send("{ \"name\": \"My model {{$timestamp}}\", \"access\": \"api\", \"provider\": \"{{modelProvider}}\", \"endpoint\": \"{{modelEndpoint}}\", \"model\": \"{{modelName}}\", \"secretId\": \"{{secretId}}\", \"inputPricePerMillionTokens\": 0, \"outputPricePerMillionTokens\": 0 }").Save("subjectId", "id")
                 .Say("Set the prices to those of your provider to see the cost of a run.");
             yield return Step(Start, "6. Does the model answer?", "POST", "/api/v1/subjects/{{subjectId}}/test").Say("Sends one short request. When `succeeded` is false, `errorMessage` says why. Correct the variables and add the model again.");
             yield return Step(Start, "7. Plan a small run", "POST", "/api/v1/runs/plan").Send("{ \"subjectId\": \"{{subjectId}}\", \"selection\": [\"{{selection}}\"], \"settings\": { \"seed\": 1234, \"trials\": 1, \"variants\": 1, \"limits\": { \"maxTokens\": {{maxTokens}} } } }")
@@ -122,7 +122,7 @@ namespace Test.Shared.Server.Docs
             yield return Step(Start, "9. Follow the run", "GET", "/api/v1/runs/{{runId}}").Until(_Ended).Need("runId").Say("The script repeats this request every second until the run ends. `failed` and `incomplete` runs name the reason in `errorMessage` or `incompleteReason`.");
             yield return Step(Start, "10. Read the scores", "GET", "/api/v1/runs/{{runId}}/dimensions").Need("runId").Say("One record for each dimension, with the score from 0 to 1 and its confidence interval.");
             yield return Step(Start, "11. Read what went wrong", "GET", "/api/v1/runs/{{runId}}/checks?status=failed&maxResults={{pageSize}}").Need("runId").Say("An empty list means that every check passed or that nothing ran.");
-            yield return Step(Start, "12. Import an example report", "POST", "/api/v1/imports?name=Example").Send("\"{{exampleReport}}\"").Save("jobId", "id").Say("The body is a complete Waffle report of a small run with a pretend model that refuses almost everything, so its scores are low. Importing it again returns the run that exists.");
+            yield return Step(Start, "12. Import an example report", "POST", "/api/v1/imports?tenantId={{tenantId}}&name=Example").Send("\"{{exampleReport}}\"").Save("jobId", "id").Say("The body is a complete Waffle report of a small run with a pretend model that refuses almost everything, so its scores are low. Importing it again returns the run that exists.");
             yield return Step(Start, "13. Wait for the import", "GET", "/api/v1/jobs/{{jobId}}").Until(_JobEnded).Save("importedRunId", "runId");
             yield return Step(Start, "14. Read the example", "GET", "/api/v1/runs/{{importedRunId}}").Say("When the run of step 8 has no scores, the script puts the id of the example into `runId`, so that the folders below have results to show.");
         }
@@ -155,7 +155,7 @@ namespace Test.Shared.Server.Docs
 
             f = "Access/Users";
             foreach (ApiStep s in Pages(f, "List users", "/api/v1/users", "only viewers", "role=viewer", "\"active\": true")) yield return s;
-            yield return Step(f, "Create a user", "POST", "/api/v1/users").Send("{ \"email\": \"{{userEmail}}\", \"password\": \"{{userPassword}}\", \"firstName\": \"Example\", \"lastName\": \"User\", \"role\": \"viewer\" }").Save("userId", "id").Say("The script makes a new address and a random password for `userEmail` and `userPassword`.");
+            yield return Step(f, "Create a user", "POST", "/api/v1/users?tenantId={{tenantId}}").Send("{ \"email\": \"{{userEmail}}\", \"password\": \"{{userPassword}}\", \"firstName\": \"Example\", \"lastName\": \"User\", \"role\": \"viewer\" }").Save("userId", "id").Say("The script makes a new address and a random password for `userEmail` and `userPassword`.");
             yield return Step(f, "Read a user", "GET", "/api/v1/users/{{userId}}");
             yield return Step(f, "Change a user", "PUT", "/api/v1/users/{{userId}}").Send("{ \"lastName\": \"Reader\" }");
             yield return Step(f, "Sign in as the new user", "POST", "/api/v1/auth/login").As("none").Send("{ \"email\": \"{{userEmail}}\", \"password\": \"{{userPassword}}\" }").Save("userToken", "token");
@@ -181,14 +181,14 @@ namespace Test.Shared.Server.Docs
         {
             string f = "Models/Secrets";
             foreach (ApiStep s in Pages(f, "List secrets", "/api/v1/secrets", "by name", "search=key", "\"ordering\": \"nameAscending\"")) yield return s;
-            yield return Step(f, "Create a secret", "POST", "/api/v1/secrets").Send("{ \"name\": \"Provider key {{$timestamp}}\", \"description\": \"Key of the test account\", \"value\": \"{{modelKeyOrNone}}\" }").Save("createdId", "id").Say("Saves the id in `createdId`, so that the deletion below does not touch the secret in `secretId`.");
+            yield return Step(f, "Create a secret", "POST", "/api/v1/secrets?tenantId={{tenantId}}").Send("{ \"name\": \"Provider key {{$timestamp}}\", \"description\": \"Key of the test account\", \"value\": \"{{modelKeyOrNone}}\" }").Save("createdId", "id").Say("Saves the id in `createdId`, so that the deletion below does not touch the secret in `secretId`.");
             yield return Step(f, "Read a secret", "GET", "/api/v1/secrets/{{secretId}}").Say("The value is never returned.");
             yield return Step(f, "Change a secret", "PUT", "/api/v1/secrets/{{createdId}}").Send("{ \"description\": \"No longer used\" }");
             yield return Step(f, "Delete the created secret", "DELETE", "/api/v1/secrets/{{createdId}}").Say("Answers 409 `inUse` while a subject uses it.");
 
             f = "Models/Subjects";
             foreach (ApiStep s in Pages(f, "List subjects", "/api/v1/subjects", "only models behind an API", "access=api&active=true", "\"active\": true, \"ordering\": \"nameAscending\"")) yield return s;
-            yield return Step(f, "Create a subject", "POST", "/api/v1/subjects").Send("{ \"name\": \"Second model {{$timestamp}}\", \"access\": \"api\", \"provider\": \"{{modelProvider}}\", \"endpoint\": \"{{modelEndpoint}}\", \"model\": \"{{modelName}}\", \"secretId\": \"{{secretId}}\", \"timeoutSeconds\": 120, \"enableTools\": true, \"inputPricePerMillionTokens\": 0.25, \"outputPricePerMillionTokens\": 1.25, \"labels\": { \"team\": \"research\" } }").Save("createdId", "id").Say("Saves the id in `createdId`, so that the deletion below does not touch the subject in `subjectId`.");
+            yield return Step(f, "Create a subject", "POST", "/api/v1/subjects?tenantId={{tenantId}}").Send("{ \"name\": \"Second model {{$timestamp}}\", \"access\": \"api\", \"provider\": \"{{modelProvider}}\", \"endpoint\": \"{{modelEndpoint}}\", \"model\": \"{{modelName}}\", \"secretId\": \"{{secretId}}\", \"timeoutSeconds\": 120, \"enableTools\": true, \"inputPricePerMillionTokens\": 0.25, \"outputPricePerMillionTokens\": 1.25, \"labels\": { \"team\": \"research\" } }").Save("createdId", "id").Say("Saves the id in `createdId`, so that the deletion below does not touch the subject in `subjectId`.");
             yield return Step(f, "Read a subject", "GET", "/api/v1/subjects/{{subjectId}}");
             yield return Step(f, "Change a subject", "PUT", "/api/v1/subjects/{{createdId}}").Send("{ \"timeoutSeconds\": 60, \"description\": \"Smaller model\" }");
             yield return Step(f, "Test a subject", "POST", "/api/v1/subjects/{{subjectId}}/test").Say("Sends one short request to the model.");
@@ -196,7 +196,7 @@ namespace Test.Shared.Server.Docs
             yield return Step(f, "Delete the created subject", "DELETE", "/api/v1/subjects/{{createdId}}").Say("Answers 409 `inUse` while a judge uses it.");
 
             f = "Models/Judges";
-            yield return Step(f, "Add the model of the judge", "POST", "/api/v1/subjects").Send("{ \"name\": \"Judge model {{$timestamp}}\", \"access\": \"api\", \"provider\": \"{{modelProvider}}\", \"endpoint\": \"{{modelEndpoint}}\", \"model\": \"{{judgeModel}}\", \"secretId\": \"{{secretId}}\" }").Save("judgeSubjectId", "id").Say("Use another model than the one you evaluate. The script uses `modelName` when `judgeModel` is empty.");
+            yield return Step(f, "Add the model of the judge", "POST", "/api/v1/subjects?tenantId={{tenantId}}").Send("{ \"name\": \"Judge model {{$timestamp}}\", \"access\": \"api\", \"provider\": \"{{modelProvider}}\", \"endpoint\": \"{{modelEndpoint}}\", \"model\": \"{{judgeModel}}\", \"secretId\": \"{{secretId}}\" }").Save("judgeSubjectId", "id").Say("Use another model than the one you evaluate. The script uses `modelName` when `judgeModel` is empty.");
             yield return Step(f, "Create a judge", "POST", "/api/v1/judges").Send("{ \"name\": \"Judge {{$timestamp}}\", \"subjectId\": \"{{judgeSubjectId}}\", \"maxTokens\": 1024 }").Save("judgeId", "id");
             foreach (ApiStep s in Pages(f, "List judges", "/api/v1/judges", "of one subject", "subjectId={{judgeSubjectId}}", "\"active\": true")) yield return s;
             yield return Step(f, "Read a judge", "GET", "/api/v1/judges/{{judgeId}}");
@@ -217,40 +217,40 @@ namespace Test.Shared.Server.Docs
             f = "Catalog/Suites";
             string suite = Json(SampleWorld.SuiteDocument);
             yield return Step(f, "Validate a suite without storing it", "POST", "/api/v1/suites/validate").Send("{ \"name\": \"Check\", \"files\": [ { \"path\": \"mine.json\", \"content\": " + suite + " } ] }");
-            yield return Step(f, "Create a suite", "POST", "/api/v1/suites").Send("{ \"name\": \"My suite {{$timestamp}}\", \"description\": \"One template of our own\", \"files\": [ { \"path\": \"mine.json\", \"content\": " + suite + " } ] }").Save("suiteId", "id");
+            yield return Step(f, "Create a suite", "POST", "/api/v1/suites?tenantId={{tenantId}}").Send("{ \"name\": \"My suite {{$timestamp}}\", \"description\": \"One template of our own\", \"files\": [ { \"path\": \"mine.json\", \"content\": " + suite + " } ] }").Save("suiteId", "id");
             foreach (ApiStep s in Pages(f, "List suites", "/api/v1/suites", "only your own", "builtIn=false", "\"valid\": true")) yield return s;
             yield return Step(f, "Read a suite", "GET", "/api/v1/suites/{{suiteId}}");
             yield return Step(f, "Change a suite", "PUT", "/api/v1/suites/{{suiteId}}").Send("{ \"description\": \"Clear requests\" }");
             yield return Step(f, "Validate a stored suite", "POST", "/api/v1/suites/{{suiteId}}/validate");
             foreach (ApiStep s in Pages(f, "List the files of a suite", "/api/v1/suites/{{suiteId}}/files", "by path", "search=mine", "", "fileId")) yield return s;
             yield return Step(f, "Read a file of a suite", "GET", "/api/v1/suites/{{suiteId}}/files/{{fileId}}");
-            yield return Step(f, "Upload a suite as a zip file", "POST", "/api/v1/suites/upload?name=Uploaded%20suite%20{{$timestamp}}").Upload(SuiteZip).Expect(201, 400).Save("createdId", "id").Say("Choose your own zip file under Body. Without a file the server answers 400 `uploadInvalid`.");
-            yield return Step(f, "Create a suite to delete", "POST", "/api/v1/suites").Send("{ \"name\": \"Spare suite {{$timestamp}}\", \"files\": [ { \"path\": \"mine.json\", \"content\": " + suite + " } ] }").Save("createdId", "id");
+            yield return Step(f, "Upload a suite as a zip file", "POST", "/api/v1/suites/upload?tenantId={{tenantId}}&name=Uploaded%20suite%20{{$timestamp}}").Upload(SuiteZip).Expect(201, 400).Save("createdId", "id").Say("Choose your own zip file under Body. Without a file the server answers 400 `uploadInvalid`.");
+            yield return Step(f, "Create a suite to delete", "POST", "/api/v1/suites?tenantId={{tenantId}}").Send("{ \"name\": \"Spare suite {{$timestamp}}\", \"files\": [ { \"path\": \"mine.json\", \"content\": " + suite + " } ] }").Save("createdId", "id");
             yield return Step(f, "Delete the created suite", "DELETE", "/api/v1/suites/{{createdId}}");
 
             f = "Catalog/Packs";
             string files = "\"files\": [ { \"path\": \"waffle-pack.json\", \"content\": " + Json(SampleWorld.PackDocument) + " }, { \"path\": \"t1/task.md\", \"content\": \"Write a function that adds two numbers.\" } ]";
             yield return Step(f, "Validate a pack without storing it", "POST", "/api/v1/packs/validate").Send("{ " + files + " }");
-            yield return Step(f, "Create a pack", "POST", "/api/v1/packs").Send("{ \"name\": \"My pack {{$timestamp}}\", " + files + " }").Save("packId", "id");
+            yield return Step(f, "Create a pack", "POST", "/api/v1/packs?tenantId={{tenantId}}").Send("{ \"name\": \"My pack {{$timestamp}}\", " + files + " }").Save("packId", "id");
             foreach (ApiStep s in Pages(f, "List packs", "/api/v1/packs", "for one language", "language=python", "\"ordering\": \"nameAscending\"")) yield return s;
             yield return Step(f, "Read a pack", "GET", "/api/v1/packs/{{packId}}");
             yield return Step(f, "Change a pack", "PUT", "/api/v1/packs/{{packId}}").Send("{ \"description\": \"Small tasks\" }");
             yield return Step(f, "Validate a stored pack", "POST", "/api/v1/packs/{{packId}}/validate");
             foreach (ApiStep s in Pages(f, "List the files of a pack", "/api/v1/packs/{{packId}}/files", "by path", "search=task", "", "fileId")) yield return s;
             yield return Step(f, "Read a file of a pack", "GET", "/api/v1/packs/{{packId}}/files/{{fileId}}");
-            yield return Step(f, "Upload a pack as a zip file", "POST", "/api/v1/packs/upload?name=Uploaded%20pack%20{{$timestamp}}").Upload(PackZip).Expect(201, 400).Save("createdId", "id").Say("Choose your own zip file under Body. Without a file the server answers 400 `uploadInvalid`.");
-            yield return Step(f, "Create a pack to delete", "POST", "/api/v1/packs").Send("{ \"name\": \"Spare pack {{$timestamp}}\", " + files + " }").Save("createdId", "id");
+            yield return Step(f, "Upload a pack as a zip file", "POST", "/api/v1/packs/upload?tenantId={{tenantId}}&name=Uploaded%20pack%20{{$timestamp}}").Upload(PackZip).Expect(201, 400).Save("createdId", "id").Say("Choose your own zip file under Body. Without a file the server answers 400 `uploadInvalid`.");
+            yield return Step(f, "Create a pack to delete", "POST", "/api/v1/packs?tenantId={{tenantId}}").Send("{ \"name\": \"Spare pack {{$timestamp}}\", " + files + " }").Save("createdId", "id");
             yield return Step(f, "Delete the created pack", "DELETE", "/api/v1/packs/{{createdId}}");
 
             f = "Catalog/Profiles";
             string document = "\"document\": { \"schemaVersion\": \"1.0\", \"name\": \"Quick look\", \"selection\": [\"ambiguity\"], \"defaults\": { \"trials\": 1, \"variants\": 1, \"limits\": { \"maxTokens\": 50000 } } }";
             yield return Step(f, "Validate a profile without storing it", "POST", "/api/v1/profiles/validate").Send("{ " + document + " }");
-            yield return Step(f, "Create a profile", "POST", "/api/v1/profiles").Send("{ \"name\": \"Quick look {{$timestamp}}\", " + document + " }").Save("profileId", "id");
+            yield return Step(f, "Create a profile", "POST", "/api/v1/profiles?tenantId={{tenantId}}").Send("{ \"name\": \"Quick look {{$timestamp}}\", " + document + " }").Save("profileId", "id");
             foreach (ApiStep s in Pages(f, "List profiles", "/api/v1/profiles", "only built-in ones", "builtIn=true", "\"ordering\": \"nameAscending\"")) yield return s;
             yield return Step(f, "Read a profile", "GET", "/api/v1/profiles/{{profileId}}");
             yield return Step(f, "Change a profile", "PUT", "/api/v1/profiles/{{profileId}}").Send("{ \"description\": \"One trial of each case\" }");
             yield return Step(f, "See the settings a profile leads to", "POST", "/api/v1/profiles/resolve").Send("{ \"profileId\": \"{{profileId}}\", \"settings\": { \"trials\": 2 } }").Say("`origin` tells where each value comes from.");
-            yield return Step(f, "Create a profile to delete", "POST", "/api/v1/profiles").Send("{ \"name\": \"Spare profile {{$timestamp}}\", " + document + " }").Save("createdId", "id");
+            yield return Step(f, "Create a profile to delete", "POST", "/api/v1/profiles?tenantId={{tenantId}}").Send("{ \"name\": \"Spare profile {{$timestamp}}\", " + document + " }").Save("createdId", "id");
             yield return Step(f, "Delete the created profile", "DELETE", "/api/v1/profiles/{{createdId}}");
         }
 
@@ -367,7 +367,7 @@ namespace Test.Shared.Server.Docs
         private static IEnumerable<ApiStep> Transfer()
         {
             string f = "Imports and exports";
-            yield return Step(f, "Import a report", "POST", "/api/v1/imports?name=Example").Send("\"{{exampleReport}}\"").Save("jobId", "id").Say("Send a report of the command line tool as the body, plain or as gzip.");
+            yield return Step(f, "Import a report", "POST", "/api/v1/imports?tenantId={{tenantId}}&name=Example").Send("\"{{exampleReport}}\"").Save("jobId", "id").Say("Send a report of the command line tool as the body, plain or as gzip.");
             yield return Step(f, "Export a run", "POST", "/api/v1/exports").Send("{ \"runIds\": [\"{{importedRunId}}\"], \"format\": \"markdown\", \"includeTranscripts\": false }").Save("jobId", "id");
             yield return Step(f, "Read a job", "GET", "/api/v1/jobs/{{jobId}}").Until(_JobEnded).Say("The script repeats this request until the job ends.");
             yield return Step(f, "Download an export", "GET", "/api/v1/exports/{{jobId}}/content");
@@ -379,7 +379,7 @@ namespace Test.Shared.Server.Docs
         private static IEnumerable<ApiStep> RunnersAndHistory()
         {
             string f = "Runners";
-            yield return Step(f, "Create an enrollment token", "POST", "/api/v1/runner-enrollments").Send("{ \"name\": \"workstation {{$timestamp}}\", \"labels\": [\"gpu\"], \"expiresMinutes\": 30 }").Save("enrollmentToken", "token").Say("The token is shown once and works once.");
+            yield return Step(f, "Create an enrollment token", "POST", "/api/v1/runner-enrollments?tenantId={{tenantId}}").Send("{ \"name\": \"workstation {{$timestamp}}\", \"labels\": [\"gpu\"], \"expiresMinutes\": 30 }").Save("enrollmentToken", "token").Say("The token is shown once and works once.");
             foreach (ApiStep s in Pages(f, "List enrollments", "/api/v1/runner-enrollments", "created since a time", "createdAfterUtc=2026-01-01T00:00:00Z", "\"createdAfterUtc\": \"2026-01-01T00:00:00Z\"")) yield return s;
             yield return Step(f, "Redeem the enrollment token", "POST", "/api/v1/runner-enrollments/redeem").As("none")
                 .Send("{ \"token\": \"{{enrollmentToken}}\", \"name\": \"workstation\", \"protocolVersion\": \"" + RunnerProtocol.Version + "\", \"platform\": \"Linux\", \"architecture\": \"X64\", \"labels\": [] }")

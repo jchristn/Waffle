@@ -315,7 +315,7 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(files, nameof(files));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
-            Suite ret = new Suite { TenantId = caller.WriteTenantId, Name = Name(name, null), Description = Input.KeepOptional(description, null) };
+            Suite ret = new Suite { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Name(name, null), Description = Input.KeepOptional(description, null) };
             Describe(ret, files, await InspectSuiteAsync(files, token).ConfigureAwait(false));
             await StoreAsync(ret, files, true, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "suite", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
@@ -496,7 +496,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(files, nameof(files));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             SuiteInspection found = PackInspector.Inspect(files);
-            Pack ret = new Pack { TenantId = caller.WriteTenantId, Name = Name(name, found.Name), Description = Input.KeepOptional(description, null) };
+            Pack ret = new Pack { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Name(name, found.Name), Description = Input.KeepOptional(description, null) };
             Describe(ret, files, found);
             await StoreAsync(ret, files, true, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "pack", "created", ret.Id, ret.TenantId, token).ConfigureAwait(false);
