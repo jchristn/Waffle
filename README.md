@@ -133,10 +133,9 @@ client, limits, storage and secrets.
 ## Server with Docker
 
 The server keeps runs and results for a team, and the dashboard shows them in a browser. You need Docker with Compose
-2.24 or later. Version 0.2.0 is not on Docker Hub yet, so build its images first:
+2.24 or later. The first start pulls the images from Docker Hub:
 
 ```bash
-./build-all.sh --local v0.2.0    # on Windows: build-all.bat --local v0.2.0
 docker/start.sh                  # on Windows: docker\start.bat
 ```
 

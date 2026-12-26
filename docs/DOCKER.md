@@ -7,8 +7,7 @@ dashboard and with tools that show how it is doing.
 You need Docker with Compose 2.24 or later, about 4 GB of free disk space, and a checkout of this repository.
 
 The stack runs the images `jchristn77/waffle-server` and `jchristn77/waffle-dashboard` with the tag from
-`WAFFLE_IMAGE_TAG` in `docker/.env`. Compose never builds them. Version 0.2.0 is not on Docker Hub yet, so build it for
-your computer first: `./build-all.sh --local v0.2.0`, or `build-all.bat --local v0.2.0` on Windows.
+`WAFFLE_IMAGE_TAG` in `docker/.env`. Compose pulls them from Docker Hub and never builds them.
 
 ## Start
 
