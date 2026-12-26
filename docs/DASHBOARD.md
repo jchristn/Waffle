@@ -65,7 +65,8 @@ Things that hold on every page:
   profiles keep the ratio, so 72.5% is `minOverallScore=0.725` in a link.
 - Green marks what passed or works. A trial is "Passed" when every required check passed and "Failed" otherwise. How sure a score
   is, such as "High confidence", is never green.
-- Up to a width of 600 pixels, rows are cards with the name of each value, so no number stands behind the edge.
+- Up to a width of 600 pixels, rows are cards with the name of each value, so no number stands behind the edge. In wider tables, a number that would stand
+  partly under the fixed menu column is hidden until the table is scrolled.
 - Chosen columns, page size, colors and language are kept in the browser.
 - A value that does not exist is shown as `-` with its reason: not recorded, not applicable, or hidden from the role.
 - Text from models is only ever shown as text. Characters that hide or reorder text are shown as codes such as `<U+202E>`.

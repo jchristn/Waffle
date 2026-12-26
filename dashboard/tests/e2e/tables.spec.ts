@@ -62,3 +62,44 @@ test.describe('cards on a phone', () => {
     await expect(page.getByRole('menuitem', { name: 'View' })).toBeVisible();
   });
 });
+
+/** Numeric cells that stand partly under the menu column and can still be seen, and how many stand partly under it. */
+const halfCovered = (page: Page): Promise<{ cut: number; seen: string[] }> => page.evaluate(() => {
+  const result = { cut: 0, seen: [] as string[] };
+  const row = document.querySelector<HTMLElement>('#main table.data tbody tr:not([aria-hidden])')!;
+  row.scrollIntoView({ block: 'center' });
+  const menu = row.querySelector<HTMLElement>('.cell-actions')!, edge = menu.getBoundingClientRect();
+  const rtl = document.documentElement.dir === 'rtl';
+  for (const cell of Array.from(row.querySelectorAll<HTMLElement>('td.end'))) {
+    const box = cell.getBoundingClientRect();
+    const hidden = rtl ? edge.right - box.left : box.right - edge.left;
+    if (hidden <= 12 || hidden >= box.width - 2) continue;
+    result.cut++;
+    const middle = rtl ? (edge.right + box.right) / 2 : (box.left + edge.left) / 2;
+    if (document.elementFromPoint(middle, box.top + box.height / 2) !== menu) result.seen.push(cell.innerText);
+  }
+  return result;
+});
+
+test.describe('numbers beside the menu column on a wide page', () => {
+  for (const locale of ['en', 'ar']) {
+    test(`are shown whole or not at all, ${locale}`, async ({ page }) => {
+      await signIn(page, { locale });
+      let cut = 0;
+      for (const width of [1280, 1000, 700]) {
+        await page.setViewportSize({ width, height: 860 });
+        for (const route of ['/runs', '/runs/run_1008/cases?t.status=graded', '/runs/run_1008/requests']) {
+          await go(page, route);
+          await expect(page.locator('#main table.data tbody tr').first()).toBeVisible();
+          for (const scrolled of [0, 45, 90]) {
+            await page.locator('#main .table-scroll').first().evaluate((x, by) => { x.scrollLeft = document.documentElement.dir === 'rtl' ? -by : by; }, scrolled);
+            await expect.poll(async () => (await halfCovered(page)).seen, { message: `${route} at ${width}, scrolled by ${scrolled}` }).toEqual([]);
+            cut += (await halfCovered(page)).cut;
+          }
+        }
+      }
+      // Without a cell under the column the test would say nothing.
+      expect(cut).toBeGreaterThan(0);
+    });
+  }
+});
