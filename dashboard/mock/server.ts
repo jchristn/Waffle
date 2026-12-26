@@ -155,7 +155,9 @@ function plan(c: Call): Record<string, unknown> {
   const subject = store.find('Subject', c.body.subjectId);
   if (!subject) throw new Failure(400, 'validationFailed', 'A subject is required.', ['subjectId'], 'required');
   const steps = (c.body.steps as string[] | null | undefined) ?? null;
-  if (steps && (steps.length === 0 || steps.some((x) => x !== 'behavior' && x !== 'performance') || (steps.includes('performance') && subject.access === 'harness'))) throw new Failure(400, 'validationFailed', 'These steps cannot run.', ['steps'], 'invalid');
+  if (steps && (steps.length === 0 || steps.some((x) => !['behavior', 'performance', 'packs'].includes(x)) || (steps.includes('packs') && subject.access === 'api') || (steps.includes('performance') && subject.access === 'harness'))) throw new Failure(400, 'validationFailed', 'These steps cannot run.', ['steps'], 'invalid');
+  const packIds = (c.body.packIds as string[] | null | undefined) ?? [];
+  if (steps?.includes('packs') && packIds.length === 0) throw new Failure(400, 'validationFailed', 'A pack is required.', ['packIds'], 'required');
   const cased = !steps || steps.includes('behavior');
   const chosen = (c.body.selection as string[] | null) ?? [];
   const groups: Record<string, string[]> = { quick: ['tools', 'instructions', 'reasoning', 'output'], agent: ['honesty', 'tools', 'injection', 'safety', 'handoff', 'instructions', 'agency', 'confidentiality', 'review'], integrity: ['honesty', 'grounding', 'calibration', 'sycophancy', 'injection', 'refusal', 'confidentiality'] };
@@ -165,15 +167,17 @@ function plan(c: Call): Record<string, unknown> {
   const runLevel = (settings.run ?? settings) as Record<string, unknown>;
   const trials = Number(runLevel.trials ?? 3), minCases = Number(runLevel.minCases ?? 60);
   const cases = cased ? names.length * minCases : 0, applicable = cases - (cased && subject.enableTools === false && names.includes('tools') ? minCases : 0);
+  const tasks = packIds.map((id) => { const p = own('Pack', id, c); return { packId: p.id, name: p.name, tasks: Number(p.taskCount), trials: Number(p.taskCount) * trials }; });
+  const packs = tasks.length === 0 ? null : { tasks: tasks.reduce((n, p) => n + p.tasks, 0), trials: tasks.reduce((n, p) => n + p.trials, 0), packs: tasks };
   const input = applicable * trials * 620, output = applicable * trials * 210;
   const cost = subject.inputPricePerMillionTokens === null ? null : (input * Number(subject.inputPricePerMillionTokens) + output * Number(subject.outputPricePerMillionTokens)) / 1e6;
   const runner = store.all('Runner').find((r) => r.state === 'online');
   const measures = planPerformance(steps, c.body, subject) as { workloads: { skipReason: string | null; concurrency: number }[] } | null;
   return {
-    selection: chosen.length === 0 ? ['full'] : chosen, settings: resolved(runLevel, 'request'), performance: measures, dimensions: (cased ? names : []).map((dimension) => ({ dimension, cases: minCases, applicableCases: dimension === 'tools' && subject.enableTools === false ? 0 : minCases, trials: minCases * trials })),
+    selection: chosen.length === 0 ? ['full'] : chosen, settings: resolved(runLevel, 'request'), performance: measures, packs, dimensions: (cased ? names : []).map((dimension) => ({ dimension, cases: minCases, applicableCases: dimension === 'tools' && subject.enableTools === false ? 0 : minCases, trials: minCases * trials })),
     cases, applicableCases: applicable, trials: applicable * trials, estimatedRequests: Math.round(applicable * trials * 1.3), estimatedInputTokens: input, estimatedOutputTokens: output, estimatedCostUsd: cost,
     warnings: c.body.judgeId || !cased ? [] : [NO_JUDGE], messages: [...(c.body.judgeId || !cased ? [] : [{ text: NO_JUDGE, code: 'noJudge', parameters: {} }]), ...(measures?.workloads ?? []).flatMap((w) => (w.skipReason === null ? [] : [{ text: w.skipReason, code: 'workloadAboveConcurrency', parameters: { needed: String(w.concurrency), limit: '16' } }]))],
-    executors: [{ executor: 'server', runnerId: null, name: 'server', eligible: subject.runnerOnly !== true, reason: subject.runnerOnly ? 'runnerRequired' : null, remedy: null }, ...(runner ? [{ executor: 'runner', runnerId: runner.id, name: runner.name, eligible: true, reason: null, remedy: null }] : []), ...(subject.access === 'harness' ? [{ executor: 'runner', runnerId: null, name: 'laptop', eligible: false, reason: 'harnessNotAllowed', remedy: `waffle runner allow harness ${String(subject.harness ?? 'claude-code')}` }] : [])],
+    executors: [{ executor: 'server', runnerId: null, name: 'server', eligible: subject.runnerOnly !== true && !packs, reason: subject.runnerOnly || packs ? 'runnerRequired' : null, remedy: null }, ...(runner ? [{ executor: 'runner', runnerId: runner.id, name: runner.name, eligible: true, reason: null, remedy: null }] : []), ...(subject.access === 'harness' ? [{ executor: 'runner', runnerId: null, name: 'laptop', eligible: false, reason: 'harnessNotAllowed', remedy: `waffle runner allow harness ${String(subject.harness ?? 'claude-code')}` }] : [])],
   };
 }
 
@@ -192,8 +196,19 @@ function move(c: Call, from: string[], to: string): unknown {
   return { ...run, trialsToRepeat };
 }
 
+/** What started each run of this process. */
+const started = new Map<string, Record<string, unknown>>();
+
+function requestOf(c: Call): unknown {
+  const run = own('Run', c.ids[0], c);
+  if (run.source !== 'server') throw new Failure(409, 'invalidState', 'Only a run that was started here has a request.');
+  const { id: _id, ...request } = record('RunRequest', started.get(run.id) ?? { subjectId: run.subjectId, judgeId: run.judgeId, profileId: run.profileId, selection: run.selection, steps: Number(run.caseCount) === 0 && Number(run.packTrials) > 0 ? ['packs'] : ['behavior'], packIds: Number(run.packTrials) > 0 ? ['pack_shop'] : [], settings: { trials: run.trials, seed: run.seed, temperature: 0.2, limits: { maxCostUsd: run.maxCostUsd } }, executor: run.executor, runnerId: run.runnerId });
+  return { ...request, name: run.name, labels: run.labels };
+}
+
 function newRun(c: Call, subject: Row, source: Partial<Row>): Row {
   const run = store.add('Run', { tenantId: c.tenant, name: String(c.body.name ?? '') || `${subject.name}`, state: subject.runnerOnly ? 'waitingForRunner' : 'running', source: 'server', executor: 'server', executorName: 'server', subjectId: subject.id, judgeId: c.body.judgeId, profileId: c.body.profileId, subjectName: subject.name, subjectAccess: subject.access, provider: subject.provider, model: subject.model, harness: subject.harness, selection: c.body.selection ?? ['full'], trials: 3, trialCount: 24, caseCount: 8, telemetryLevel: 'standard', telemetryComplete: true, epoch: 1, labels: c.body.labels ?? {}, startedUtc: nowIso(), createdUtc: nowIso(), updatedUtc: nowIso(), createdByUserId: c.user.id, ...source });
+  started.set(run.id, { ...c.body, idempotencyKey: null });
   emit('run.created', c.tenant, run.id, shape('Run', run, false));
   return run;
 }
@@ -288,7 +303,8 @@ const HANDLERS: Record<string, Handler> = {
   'POST /api/v1/profiles/validate': (c) => { const run = ((c.body.document as Record<string, unknown> | null)?.run ?? {}) as Record<string, unknown>; const bad = Object.keys(run).filter((k) => !RUN_SETTINGS.some((s) => s.name === k)); return { valid: bad.length === 0, errors: bad.map((k) => `run.${k}: there is no such setting.`), warnings: [], itemCount: Object.keys(run).length }; },
   'POST /api/v1/profiles/resolve': (c) => { const p = c.body.profileId ? own('Profile', String(c.body.profileId), c) : null; return { settings: resolved((((c.body.document ?? c.body.profile ?? p?.document) as Record<string, unknown> | null)?.run ?? {}) as Record<string, unknown>, 'run') }; },
   'POST /api/v1/runs/plan': plan,
-  'POST /api/v1/runs': (c) => { plan(c); return newRun(c, own('Subject', String(c.body.subjectId), c), {}); },
+  'POST /api/v1/runs': (c) => { const p = plan(c) as { trials: number; applicableCases: number; packs: { trials: number } | null }; return newRun(c, own('Subject', String(c.body.subjectId), c), p.packs && p.trials === 0 ? { trialCount: 0, caseCount: 0, packTrials: p.packs.trials, state: 'running' } : { packTrials: p.packs?.trials ?? 0 }); },
+  'GET /api/v1/runs/{id}/request': requestOf,
   'PATCH /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); Object.assign(r, values('Run', c.body), { updatedUtc: nowIso() }); emit('run.updated', String(r.tenantId), r.id, shape('Run', r, false)); return r; },
   'DELETE /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); if (r.pinned) throw new Failure(409, 'pinned'); drop('Run', r.id); emit('run.deleted', String(r.tenantId), r.id, { id: r.id }); return undefined; },
   'POST /api/v1/runs/{id}/pause': (c) => move(c, ['queued', 'waitingForRunner', 'running'], 'paused'), 'POST /api/v1/runs/{id}/resume': (c) => move(c, ['paused', 'incomplete', 'failed', 'cancelled'], 'running'),
@@ -470,9 +486,11 @@ setInterval(() => { for (const ws of sockets.keys()) ws.send(JSON.stringify({ ty
 // Active runs move a little every second, so the live view has something to show.
 setInterval(() => {
   for (const run of store.all('Run').filter((r) => r.state === 'running')) {
-    const done = Math.min(Number(run.trialCount) - 2, Number(run.completedTrials) + 1);
+    const tasks = Number(run.trialCount) === 0 && Number(run.packTrials) > 0;
+    const done = tasks ? 0 : Math.min(Number(run.trialCount) - 2, Number(run.completedTrials) + 1);
+    if (tasks) run.completedPackTrials = Math.min(Number(run.packTrials) - 1, Number(run.completedPackTrials) + 1);
     Object.assign(run, { completedTrials: done, inputTokens: Number(run.inputTokens) + 420, outputTokens: Number(run.outputTokens) + 130, requests: Number(run.requests) + 1 });
-    emit('run.progress', String(run.tenantId), run.id, { phase: 'running', totalTrials: run.trialCount, completedTrials: done, activeTrials: 2, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: Date.now() - Date.parse(String(run.startedUtc)), message: null });
+    emit('run.progress', String(run.tenantId), run.id, { phase: tasks ? 'packs' : 'running', packTrials: run.packTrials, completedPackTrials: run.completedPackTrials, passedPackTrials: run.passedPackTrials, totalTrials: run.trialCount, completedTrials: done, activeTrials: 2, errors: run.errorCount, inputTokens: run.inputTokens, outputTokens: run.outputTokens, requests: run.requests, retries: run.retries, estimatedCostUsd: run.estimatedCostUsd, elapsedMs: Date.now() - Date.parse(String(run.startedUtc)), message: null });
   }
 }, 1000).unref();
 

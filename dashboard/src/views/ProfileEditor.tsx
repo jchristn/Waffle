@@ -13,6 +13,7 @@ import { useSession } from '../context/SessionContext.tsx';
 import type { ScopeName, StepName } from '../config/runSettings.ts';
 import { useChoices } from '../hooks/useChoices.ts';
 import { useRemote } from '../hooks/useRemote.ts';
+import { useUnsaved } from '../hooks/useUnsaved.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorText } from '../utils/errorText.ts';
 import { parseList, validateField } from '../utils/validate.ts';
@@ -81,6 +82,7 @@ function Editor({ profile, crumb, reload }: { profile: Profile; crumb: string; r
   const [busy, setBusy] = useState(false);
   const dimensions = useChoices('dimensions');
   const changed = JSON.stringify(document) !== JSON.stringify(object(profile.document));
+  useUnsaved(changed || Object.keys(problems).length > 0);
 
   // The server resolves what is typed, so the values shown are the ones a run would use.
   const [settled, setSettled] = useState(document);

@@ -1,34 +1,64 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Field, FormSummary, useForm, type FieldSpec } from '../components/Form.tsx';
 import Icon from '../components/Icon.tsx';
+import { ALL } from '../components/columns.tsx';
 import PageHeader from '../components/PageHeader.tsx';
 import ResolvedTable from '../components/ResolvedTable.tsx';
 import SettingsEditor, { settingsAt, type SettingValues } from '../components/SettingsEditor.tsx';
 import Badge from '../components/Badge.tsx';
-import { Notice } from '../components/States.tsx';
+import { Empty, ErrorState, Loading, Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
 import { toApiError, type ApiError } from '../api/errors.ts';
-import type { RunMessage, RunPlanPerformance, RunPlanResponse, RunRequest } from '../api/types.ts';
+import type { Run, RunMessage, RunPlanPacks, RunPlanPerformance, RunPlanResponse, RunRequest } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
+import { useRemote } from '../hooks/useRemote.ts';
+import { useUnsaved } from '../hooks/useUnsaved.ts';
 import { formatCompact, formatCurrency, formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { sentenceText } from '../utils/messages.ts';
+import { EARLIER_PROFILE, RUN_STEPS, startFrom, type Missing, type RunStart } from '../utils/newRun.ts';
 import { errorText, fieldErrorText, reasonText } from '../utils/errorText.ts';
 
 export const PRESETS: readonly string[] = ['full', 'quick', 'agent', 'integrity'];
 const COMMON = ['trials', 'minCases', 'concurrency', 'seed', 'maxErrorRate', 'attemptTimeoutSeconds', 'limits.maxCostUsd', 'limits.maxRequests'];
 const MEASURING = ['repetitions', 'warmupIterations', 'inputTokens', 'outputTokens', 'concurrencyLevels'];
-/** The choices for the steps of a run. Null leaves the decision to the profile. */
-const STEPS: Readonly<Record<string, string[] | null>> = { profile: null, behavior: ['behavior'], both: ['behavior', 'performance'], performance: ['performance'] };
+const NOTHING: readonly Missing[] = [];
+const pathsOf = (values: SettingValues): string[] => Object.entries(values).flatMap(([k, v]) => (v !== null && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).map((x) => `${k}.${x}`) : [k]));
+
+/** The form of a new run. With `?from=<run>` it starts with everything that run was started with. */
+export default function NewRun() {
+  const [params] = useSearchParams();
+  const from = params.get('from');
+  const given = useMemo<RunStart>(() => ({
+    values: { subjectId: params.get('subjectId') ?? '', profileId: params.get('profileId') ?? '' }, suiteIds: [], packIds: [], settings: {}, missing: NOTHING,
+    selection: (params.get('selection') ?? '').split(',').filter((x) => /^[A-Za-z0-9_.-]+$/.test(x)),
+  }), [params]);
+  return from ? <Duplicate key={from} from={from} /> : <NewRunForm start={given} />;
+}
+
+function Duplicate({ from }: { from: string }) {
+  const { t } = useText();
+  const { api } = useSession();
+  const { data, error, reload } = useRemote(useCallback(async (s: AbortSignal) => {
+    const all = async <K extends 'subjects' | 'judges' | 'profiles' | 'suites' | 'packs' | 'runners'>(kind: K) => (await api.list(kind, ALL, s)).objects;
+    const [request, run, subjects, judges, profiles, suites, packs, runners, tasks] = await Promise.all([api.runRequest(from, s), api.get('runs', from, s), all('subjects'), all('judges'), all('profiles'), all('suites'), all('packs'), all('runners'), api.runList(from, 'tasks', { maxResults: 1000 }, s)]);
+    const packNames = Object.fromEntries(tasks.objects.flatMap((x) => (x.packId ? [[x.packId, x.packName]] : [])));
+    return { run, start: startFrom(request, run, { subjects, judges, profiles, suites, packs, runners, packNames }, t('resource.copyOf', { name: run.name })) };
+    // A new language must not throw away what was typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, from]));
+  if (error && !data) return error.status === 404 ? <Empty title={t('run.notFound')} icon="search" action={<Link className="btn" to="/runs">{t('nav.runs')}</Link>} /> : <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <Loading />;
+  return <NewRunForm start={data.start} from={data.run} />;
+}
 
 /** Two steps: choose, then review the server's plan. Nothing runs before the plan was seen. */
-export default function NewRun() {
+function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 'id' | 'name'> }) {
   const { t, label } = useText();
   const { api } = useSession();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const subjects = useChoices('subjects').filter((s) => s.active);
   const judges = useChoices('judges').filter((j) => j.active);
   const profiles = useChoices('profiles');
@@ -36,12 +66,13 @@ export default function NewRun() {
   const suites = useChoices('suites').filter((s) => !s.builtIn);
   const packs = useChoices('packs');
   const runners = useChoices('runners').filter((r) => r.state !== 'revoked');
-  const [selection, setSelection] = useState<readonly string[]>(() => (params.get('selection') ?? '').split(',').filter((x) => /^[A-Za-z0-9_.-]+$/.test(x)));
-  const [suiteIds, setSuiteIds] = useState<readonly string[]>([]);
-  const [packIds, setPackIds] = useState<readonly string[]>([]);
-  const [settings, setSettings] = useState<SettingValues>({});
+  const [selection, setSelection] = useState(given.selection);
+  const [suiteIds, setSuiteIds] = useState(given.suiteIds);
+  const [packIds, setPackIds] = useState(given.packIds);
+  const [settings, setSettings] = useState<SettingValues>(given.settings);
   const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
-  const [every, setEvery] = useState(false);
+  // Every setting of an earlier run can be seen, not only the common ones.
+  const [every, setEvery] = useState(() => pathsOf(given.settings).some((x) => !COMMON.includes(x)));
   const [plan, setPlan] = useState<{ request: RunRequest; result: RunPlanResponse } | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,23 +82,35 @@ export default function NewRun() {
 
   const specs: FieldSpec[] = [
     { name: 'subjectId', label: label('field', 'subjectId'), type: 'select', required: true, choices: subjects.map((s) => ({ value: s.id, label: s.model ? `${s.name} (${s.model})` : s.name })) },
-    { name: 'profileId', label: label('field', 'profileId'), type: 'select', choices: profiles.map((p) => ({ value: p.id, label: p.name })), help: t('newRun.profileHelp') },
+    { name: 'profileId', label: label('field', 'profileId'), type: 'select', choices: [...(given.profile ? [{ value: EARLIER_PROFILE, label: t('newRun.earlierProfile') }] : []), ...profiles.map((p) => ({ value: p.id, label: p.name }))], help: t('newRun.profileHelp') },
     { name: 'judgeId', label: label('field', 'judgeId'), type: 'select', choices: judges.map((j) => ({ value: j.id, label: j.name })), help: t('newRun.judgeHelp') },
     { name: 'name', label: label('field', 'name'), type: 'text', maxLength: 256, help: t('newRun.nameHelp') },
-    { name: 'steps', label: label('field', 'steps'), type: 'select', required: true, choices: Object.keys(STEPS).map((v) => ({ value: v, label: label('runSteps', v) })), initial: 'profile', help: t('newRun.stepsHelp') },
+    { name: 'steps', label: label('field', 'steps'), type: 'select', required: true, choices: Object.keys(RUN_STEPS).map((v) => ({ value: v, label: label('runSteps', v) })), initial: 'profile', help: t('newRun.stepsHelp') },
     { name: 'executor', label: label('field', 'executor'), type: 'select', required: true, choices: ['automatic', 'server', 'runner'].map((v) => ({ value: v, label: label('executor', v) })), initial: 'automatic' },
     { name: 'runnerId', label: label('field', 'runnerId'), type: 'select', choices: runners.map((r) => ({ value: r.id, label: `${r.name} (${label('status', r.state)})` })), visible: (v) => v.executor === 'runner' },
     { name: 'runnerLabels', label: t('newRun.runnerLabels'), type: 'list', maxLength: 4000, visible: (v) => v.executor === 'runner', help: t('form.listHelp') },
     { name: 'labels', label: label('field', 'labels'), type: 'pairs', maxLength: 8000, help: t('form.pairsHelp') },
   ];
-  const form = useForm(specs, useMemo(() => ({ subjectId: params.get('subjectId') ?? '', profileId: params.get('profileId') ?? '' }), [params]));
+  const form = useForm(specs, given.values);
+  const release = useUnsaved(form.dirty || selection !== given.selection || suiteIds !== given.suiteIds || packIds !== given.packIds || settings !== given.settings || Object.keys(problems).length > 0);
+  const steps = RUN_STEPS[String(form.values.steps)] ?? null;
+  const measures = steps?.includes('performance') === true;
+  const onlyMeasures = measures && form.values.steps === 'performance';
+  const onlyPacks = form.values.steps === 'packs';
+  const available = settingsAt(onlyPacks ? 'packs' : null, 'run').filter((s) => every || COMMON.includes(s.name) || (measures && MEASURING.includes(s.name)));
+  // Text with a problem never gets into the settings, so a field that is off screen cannot hold up the plan.
+  const blocked = Object.keys(problems).filter((name) => available.some((s) => s.name === name)).length;
+  const noPack = onlyPacks && packIds.length === 0;
+  const subject = subjects.find((s) => s.id === form.values.subjectId);
+  const others = selection.filter((x) => (PRESETS.includes(x) ? selection.length > 1 : dimensions.length > 0 && !dimensions.some((d) => d.id === x)));
 
   const review = async () => {
     setAttempted(true);
     setFailure(null);
     const values = form.submit();
-    if (!values || Object.keys(problems).length > 0) return;
-    const request: RunRequest = { ...values, steps: STEPS[String(values.steps)] ?? null, selection: selection.length > 0 ? [...selection] : null, suiteIds: [...suiteIds], packIds: [...packIds], settings: Object.keys(settings).length > 0 ? settings : undefined };
+    if (!values || blocked > 0 || noPack) return;
+    const request: RunRequest = { ...values, steps: steps ? [...steps] : null, selection: !onlyPacks && selection.length > 0 ? [...selection] : null, suiteIds: onlyPacks ? [] : [...suiteIds], packIds: [...packIds], settings: Object.keys(settings).length > 0 ? settings : undefined };
+    if (values.profileId === EARLIER_PROFILE) { request.profileId = null; request.profile = given.profile; }
     setBusy(true);
     try { setPlan({ request, result: await api.planRun(request) }); setKey(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`); } catch (e) { setFailure(toApiError(e)); form.setServerError(toApiError(e)); } finally { setBusy(false); }
   };
@@ -75,33 +118,37 @@ export default function NewRun() {
     if (!plan) return;
     setBusy(true);
     setFailure(null);
-    try { const run = await api.startRun({ ...plan.request, idempotencyKey: key }); void navigate(`/runs/${run.id}/live`); } catch (e) { setFailure(toApiError(e)); setBusy(false); }
+    try { const run = await api.startRun({ ...plan.request, idempotencyKey: key }); release(true); void navigate(`/runs/${run.id}/live`); } catch (e) { setFailure(toApiError(e)); setBusy(false); }
   };
   const toggle = (list: readonly string[], set: (l: readonly string[]) => void, value: string) => set(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
-  const measures = STEPS[String(form.values.steps)]?.includes('performance') === true;
-  const onlyMeasures = measures && form.values.steps === 'performance';
-  const available = settingsAt(null, 'run').filter((s) => every || COMMON.includes(s.name) || (measures && MEASURING.includes(s.name)));
 
-  if (plan) return <Review plan={plan.result} request={plan.request} busy={busy} failure={failure} subject={subjects.find((s) => s.id === plan.request.subjectId)?.name ?? ''} onBack={() => { setPlan(null); setFailure(null); }} onStart={() => void start()} />;
+  if (plan) return <Review plan={plan.result} busy={busy} failure={failure} subject={subjects.find((s) => s.id === plan.request.subjectId)?.name ?? ''} onBack={() => { setPlan(null); setFailure(null); }} onStart={() => void start()} />;
   return (
     <>
       <PageHeader page="newRun" />
+      {from && <Notice>{t('newRun.fromRun')} <Link to={`/runs/${from.id}`}><bdi>{from.name}</bdi></Link></Notice>}
+      {given.missing.length > 0 && <Notice tone="warning"><strong>{t('newRun.missing')}</strong><ul className="plain">{given.missing.map((m) => <li key={m.field + m.name}>{t(`newRun.missing.${m.reason}`, { what: m.field === 'suites' || m.field === 'packs' ? t(`nav.${m.field}`) : label('field', m.field), name: m.name })}</li>)}</ul></Notice>}
       {subjects.length === 0 && <Notice>{t('newRun.noSubjects')} <Link to="/subjects">{t('nav.subjects')}</Link></Notice>}
       <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); void review(); }}>
         <FormSummary form={form} attempted={attempted} />
         {failure?.fields.filter((f) => !specs.some((s) => s.name === f.field)).map((f) => <Notice key={f.field + f.message} tone="danger"><code className="ltr">{f.field}</code> {fieldErrorText(f)}</Notice>)}
         <section className="panel"><h2>{t('newRun.what')}</h2><div className="form-grid">{specs.slice(0, 5).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
-        {!onlyMeasures && <section className="panel stack-sm">
+        {!onlyMeasures && !onlyPacks && <section className="panel stack-sm">
           <h2>{t('newRun.selection')}</h2>
           <p className="muted">{t('newRun.selectionHelp')}</p>
           <div className="segmented" role="group" aria-label={t('newRun.presets')}>{PRESETS.map((p) => <button key={p} type="button" aria-pressed={selection.length === 1 && selection[0] === p} title={label('presetHelp', p)} onClick={() => setSelection(selection[0] === p ? [] : [p])}>{label('preset', p)}</button>)}</div>
           <div className="choice-grid">{dimensions.map((d) => <label key={d.id} className="check" title={label('dimensionHelp', d.id)}><input type="checkbox" checked={selection.includes(d.id)} onChange={() => toggle(selection.filter((x) => !PRESETS.includes(x)), setSelection, d.id)} /><span>{label('dimension', d.id)}</span></label>)}</div>
+          {others.length > 0 && <fieldset><legend>{t('newRun.others')}</legend><div className="choice-grid">{others.map((x) => <label key={x} className="check"><input type="checkbox" checked onChange={() => toggle(selection, setSelection, x)} /><span className="ltr wrap-anywhere">{x}</span></label>)}</div></fieldset>}
         </section>}
-        {(suites.length > 0 || packs.length > 0) && (
+        {(suites.length > 0 || packs.length > 0 || onlyPacks) && (
           <section className="panel stack-sm">
-            <h2>{t('newRun.extra')}</h2>
-            {suites.length > 0 && <fieldset><legend>{t('nav.suites')}</legend><div className="choice-grid">{suites.map((s) => <label key={s.id} className="check"><input type="checkbox" disabled={!s.valid || (suiteIds.length >= 32 && !suiteIds.includes(s.id))} checked={suiteIds.includes(s.id)} onChange={() => toggle(suiteIds, setSuiteIds, s.id)} /><span>{s.name}</span></label>)}</div></fieldset>}
-            {packs.length > 0 && <fieldset><legend>{t('nav.packs')}</legend><div className="choice-grid">{packs.map((p) => <label key={p.id} className="check"><input type="checkbox" disabled={!p.valid || (packIds.length >= 32 && !packIds.includes(p.id))} checked={packIds.includes(p.id)} onChange={() => toggle(packIds, setPackIds, p.id)} /><span>{p.name}</span></label>)}</div><p className="field-help">{t('pack.runnerNote')}</p></fieldset>}
+            <h2>{t(onlyPacks ? 'nav.packs' : 'newRun.extra')}</h2>
+            {onlyPacks && <p className="muted">{t('newRun.packsOnlyHelp')}</p>}
+            {suites.length > 0 && !onlyPacks && <fieldset><legend>{t('nav.suites')}</legend><div className="choice-grid">{suites.map((s) => <label key={s.id} className="check"><input type="checkbox" disabled={!s.valid || (suiteIds.length >= 32 && !suiteIds.includes(s.id))} checked={suiteIds.includes(s.id)} onChange={() => toggle(suiteIds, setSuiteIds, s.id)} /><span>{s.name}</span></label>)}</div></fieldset>}
+            {packs.length > 0 && <fieldset><legend className={onlyPacks ? 'sr-only' : undefined}>{t('nav.packs')}</legend><div className="choice-grid">{packs.map((p) => <label key={p.id} className="check"><input type="checkbox" disabled={!p.valid || (packIds.length >= 32 && !packIds.includes(p.id))} checked={packIds.includes(p.id)} onChange={() => toggle(packIds, setPackIds, p.id)} /><span>{p.name}</span></label>)}</div><p className="field-help">{t('pack.runnerNote')}</p></fieldset>}
+            {onlyPacks && packs.length === 0 && <Notice>{t('newRun.noPacks')} <Link to="/packs">{t('nav.packs')}</Link></Notice>}
+            {noPack && packs.length > 0 && attempted && <p className="field-error" role="alert"><Icon name="alert" size={12} />{t('newRun.choosePack')}</p>}
+            {(onlyPacks || packIds.length > 0) && subject?.access === 'api' && <Notice tone="warning">{t('newRun.packsNeedAgent')}</Notice>}
           </section>
         )}
         <section className="panel stack-sm">
@@ -110,16 +157,17 @@ export default function NewRun() {
           <SettingsEditor settings={available} values={settings} onChange={setSettings} onProblem={(name, problem) => setProblems((old) => { const next = { ...old }; if (problem) next[name] = problem; else delete next[name]; return next; })} />
         </section>
         <section className="panel"><h2>{t('newRun.where')}</h2><div className="form-grid">{specs.slice(5).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
-        <div className="row"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="eye" />{busy ? t('newRun.planning') : t('newRun.review')}</button>{attempted && Object.keys(problems).length > 0 && <span className="field-error" role="alert">{t('form.problems', { count: Object.keys(problems).length })}</span>}</div>
+        <div className="row"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="eye" />{busy ? t('newRun.planning') : t('newRun.review')}</button>{attempted && blocked > 0 && <span className="field-error" role="alert">{t('form.problems', { count: blocked })}</span>}</div>
       </form>
     </>
   );
 }
 
-function Review({ plan, request, subject, busy, failure, onBack, onStart }: { plan: RunPlanResponse; request: RunRequest; subject: string; busy: boolean; failure: ApiError | null; onBack: () => void; onStart: () => void }) {
+function Review({ plan, subject, busy, failure, onBack, onStart }: { plan: RunPlanResponse; subject: string; busy: boolean; failure: ApiError | null; onBack: () => void; onStart: () => void }) {
   const { t, label } = useText();
   // The plan replaces a long form, so it starts at its top.
   useEffect(() => { document.getElementById('main')?.scrollTo?.(0, 0); }, []);
+  const packsOnly = plan.packs !== null && plan.cases === 0 && plan.performance === null;
   const eligible = plan.executors.some((e) => e.eligible);
   // A run for a runner that is not connected or has no room is accepted and waits. Without any candidate the server refuses it.
   const waits = !eligible && plan.executors.some((e) => e.reason === 'offline' || e.reason === 'atCapacity');
@@ -127,29 +175,48 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
     <>
       <PageHeader title={t('newRun.reviewTitle')} summary={<p>{t('newRun.reviewAbout')}</p>}>
         <button type="button" className="btn" onClick={onBack}>{t('newRun.change')}</button>
-        <button type="button" className="btn btn-primary" disabled={busy || (!eligible && !waits) || (plan.trials === 0 && (request.packIds ?? []).length === 0 && (plan.performance?.estimatedRequests ?? 0) === 0)} onClick={onStart}><Icon name="play" />{t('newRun.start')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || (!eligible && !waits) || (plan.trials === 0 && (plan.packs?.trials ?? 0) === 0 && (plan.performance?.estimatedRequests ?? 0) === 0)} onClick={onStart}><Icon name="play" />{t('newRun.start')}</button>
       </PageHeader>
       {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
       {plan.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{sentenceText(w, plan.messages)}</span></Notice>)}
       {!eligible && <Notice tone="warning">{t(waits ? 'newRun.waitsForRunner' : 'newRun.noExecutor')}</Notice>}
       <div className="tiles">
         <Tile label={label('field', 'subjectId')} value={subject} />
-        <Tile label={t('newRun.cases')} value={formatNumber(plan.applicableCases)} note={plan.cases > plan.applicableCases ? t('newRun.notApplicable', { count: plan.cases - plan.applicableCases }) : undefined} />
+        {plan.packs && <Tile label={label('field', 'packTrials')} value={formatNumber(plan.packs.trials)} />}
+        {!packsOnly && <><Tile label={t('newRun.cases')} value={formatNumber(plan.applicableCases)} note={plan.cases > plan.applicableCases ? t('newRun.notApplicable', { count: plan.cases - plan.applicableCases }) : undefined} />
         <Tile label={label('field', 'trials')} value={formatNumber(plan.trials)} />
         <Tile label={label('field', 'requests')} value={formatCompact(plan.estimatedRequests)} note={label('tokensSource', 'estimated')} />
         <Tile label={t('newRun.tokens')} value={formatCompact(plan.estimatedInputTokens + plan.estimatedOutputTokens)} note={label('tokensSource', 'estimated')} />
-        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(plan.estimatedCostUsd)} note={plan.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
+        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(plan.estimatedCostUsd)} note={plan.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} /></>}
       </div>
       <div className="grid-2">
-        <section className="table-card">
+        {plan.dimensions.length > 0 && <section className="table-card">
           <div className="table-title"><h2>{t('nav.quality')}</h2></div>
           <div className="table-scroll" tabIndex={0} role="region" aria-label={t('nav.quality')}><table className="data"><thead><tr><th>{label('field', 'dimension')}</th><th className="end">{label('field', 'cases')}</th><th className="end">{label('field', 'trials')}</th></tr></thead><tbody>{plan.dimensions.map((d) => <tr key={d.dimension}><td>{label('dimension', d.dimension)}</td><td className="end num">{formatNumber(d.applicableCases)}{d.cases > d.applicableCases && <span className="muted"> / {formatNumber(d.cases)}</span>}</td><td className="end num">{formatNumber(d.trials)}</td></tr>)}</tbody></table></div>
-        </section>
+        </section>}
+        {plan.packs && <PackPlan plan={plan.packs} />}
         <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : reasonText(e.reason ?? '')}</span>{!e.eligible && e.remedy && <span className="small">{t('newRun.runnerRemedy')} <code className="ltr wrap-anywhere">{e.remedy}</code></span>}</li>)}</ul></section>
       </div>
       {plan.performance && <Measurements plan={plan.performance} messages={plan.messages} />}
       <ResolvedTable settings={plan.settings} title={t('newRun.resolved')} />
     </>
+  );
+}
+
+/** The tasks a run would do, by pack. */
+function PackPlan({ plan }: { plan: RunPlanPacks }) {
+  const { t, label } = useText();
+  return (
+    <section className="table-card">
+      <div className="table-title"><h2>{t('nav.packs')}</h2></div>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={t('nav.packs')}>
+        <table className="data">
+          <thead><tr><th>{label('field', 'packName')}</th><th className="end">{label('field', 'taskCount')}</th><th className="end">{label('field', 'trials')}</th></tr></thead>
+          <tbody>{plan.packs.map((p) => <tr key={p.packId}><td className="wrap-anywhere"><bdi>{p.name}</bdi></td><td className="end num">{formatNumber(p.tasks)}</td><td className="end num">{formatNumber(p.trials)}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p className="muted small table-note">{t('newRun.packUsage')}</p>
+    </section>
   );
 }
 

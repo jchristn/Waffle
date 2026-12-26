@@ -1,8 +1,10 @@
-import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent } from 'react';
+import { createBrowserRouter, Navigate, Route, RouterProvider, Routes, useNavigate } from 'react-router-dom';
 import Layout from './components/Layout.tsx';
 import RequireRole from './components/RequireRole.tsx';
+import SignInAgain from './components/SignInAgain.tsx';
 import { Loading } from './components/States.tsx';
+import UnsavedGuard from './components/UnsavedGuard.tsx';
 import { FeedbackProvider } from './context/FeedbackContext.tsx';
 import { SessionProvider, useSession } from './context/SessionContext.tsx';
 import { ThemeProvider } from './context/ThemeContext.tsx';
@@ -47,20 +49,35 @@ const PAGES: readonly (readonly [string, View, Role])[] = [
 const NotFound = page(() => import('./views/NotFound.tsx'));
 
 function Pages() {
-  const { identity, restoring, restoreError } = useSession();
-  if (restoring) return <main className="login"><Loading /></main>;
+  const { identity, restoring, restoreError, expired, person } = useSession();
+  const navigate = useNavigate();
+  // The pages of the person before are taken away first. Only then does the address change, so nothing is read for it.
+  const [shown, setShown] = useState(person);
+  useEffect(() => {
+    if (shown === person) return;
+    void navigate('/home', { replace: true });
+    setShown(person);
+  }, [shown, person, navigate]);
+  if (restoring || shown !== person) return <main className="login"><Loading /></main>;
   if (!identity || restoreError) return <Login />;
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<Navigate to="/home" replace />} />
-        <Route path="/login" element={<Navigate to="/home" replace />} />
-        {PAGES.map(([path, View, role]) => <Route key={path} path={path} element={<RequireRole role={role}><Suspense fallback={<Loading />}><View /></Suspense></RequireRole>} />)}
-        <Route path="*" element={<Suspense fallback={<Loading />}><NotFound /></Suspense>} />
-      </Route>
-    </Routes>
+    <>
+      <UnsavedGuard />
+      {expired && <SignInAgain />}
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Navigate to="/home" replace />} />
+          <Route path="/login" element={<Navigate to="/home" replace />} />
+          {PAGES.map(([path, View, role]) => <Route key={path} path={path} element={<RequireRole role={role}><Suspense fallback={<Loading />}><View /></Suspense></RequireRole>} />)}
+          <Route path="*" element={<Suspense fallback={<Loading />}><NotFound /></Suspense>} />
+        </Route>
+      </Routes>
+    </>
   );
 }
+
+// A data router, because only that can hold a change of page until input is saved or given up.
+const router = createBrowserRouter([{ path: '*', element: <Pages /> }]);
 
 /** The login page keeps the address, so a shared link opens the right page after signing in. */
 export default function App() {
@@ -68,7 +85,7 @@ export default function App() {
     <ThemeProvider>
       <FeedbackProvider>
         <SessionProvider>
-          <BrowserRouter><Pages /></BrowserRouter>
+          <RouterProvider router={router} />
         </SessionProvider>
       </FeedbackProvider>
     </ThemeProvider>

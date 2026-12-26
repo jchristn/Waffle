@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from './Icon.tsx';
 import Modal from './Modal.tsx';
 import PasswordFields, { usePasswordForm } from './PasswordFields.tsx';
 import { Field, FormSummary, useForm } from './Form.tsx';
-import { Notice } from './States.tsx';
+import { Loading, Notice } from './States.tsx';
 import { toApiError, type ApiError } from '../api/errors.ts';
 import type { Subject, SubjectTestResponse } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
+import { useRemote } from '../hooks/useRemote.ts';
 import { useStored } from '../hooks/useStored.ts';
 import { formatDuration } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
@@ -15,6 +16,8 @@ import { errorText } from '../utils/errorText.ts';
 import { endpointFields, subjectRequest } from '../views/subjectFields.ts';
 
 const STEPS = ['password', 'endpoint', 'test', 'run'] as const;
+/** The choice to enter another endpoint. */
+const NEW = '';
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 
 /** Whether this user finished or closed the wizard. It then opens only from the sidebar. */
@@ -36,13 +39,22 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
   const [attempted, setAttempted] = useState(false);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const [subject, setSubject] = useState<Subject | null>(null);
+  // The endpoint saved here. After a reload, or when one was added under Subjects, an existing one takes its place.
+  const [saved, setSaved] = useState<Subject | null>(null);
+  const existing = useRemote(useCallback((s: AbortSignal) => api.list('subjects', { access: 'api', active: true, maxResults: 1000, ordering: 'createdDescending' }, s), [api]));
+  const endpoints = useMemo(() => (existing.data?.objects ?? []).filter((x) => x.id !== saved?.id && !x.runnerOnly), [existing.data, saved]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const choice = picked ?? endpoints[0]?.id ?? NEW;
+  const subject = saved ?? endpoints.find((x) => x.id === choice) ?? null;
   const [result, setResult] = useState<SubjectTestResponse | null>(null);
   const password = usePasswordForm();
   const specs = useMemo(() => endpointFields([], true), []);
   const endpoint = useForm(specs);
   const [key, setKey] = useState('');
   const [stored, setStored] = useState<string | null>(null);
+
+  const entering = saved !== null || choice === NEW;
+  const pick = (id: string) => { setPicked(id); setResult(null); setAttempted(false); };
 
   const close = () => { setDismissed(true); onClose(); };
   const move = (to: number) => { setAttempted(false); setError(null); setAt(to); };
@@ -57,6 +69,8 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
       setAttempted(true);
       const body = password.submit();
       if (body) void work(async () => { await api.changePassword(body); setChanged(true); move(at + 1); });
+    } else if (step === 'endpoint' && !entering) {
+      move(at + 1);
     } else if (step === 'endpoint') {
       setAttempted(true);
       const values = endpoint.submit();
@@ -67,7 +81,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
         setStored(secretId);
         setKey('');
         const request = subjectRequest({ ...values, ...(secretId ? { secretId } : {}) });
-        setSubject(subject ? await api.update('subjects', subject.id, request) : await api.create('subjects', request));
+        setSaved(saved ? await api.update('subjects', saved.id, request) : await api.create('subjects', request));
         setResult(null);
         move(at + 1);
       });
@@ -82,7 +96,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
       });
     } else close();
   };
-  const action = step === 'password' ? t('password.change') : step === 'endpoint' ? t('wizard.saveEndpoint') : step === 'test' ? (result?.succeeded ? t('wizard.continue') : result ? t('wizard.testAgain') : t('wizard.testNow')) : subject ? t('wizard.startRun') : t('wizard.finish');
+  const action = step === 'password' ? t('password.change') : step === 'endpoint' ? t(entering ? 'wizard.saveEndpoint' : 'wizard.useEndpoint') : step === 'test' ? (result?.succeeded ? t('wizard.continue') : result ? t('wizard.testAgain') : t('wizard.testNow')) : subject ? t('wizard.startRun') : t('wizard.finish');
 
   return (
     <Modal
@@ -93,7 +107,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
         <>
           {at > 0 && <button type="button" className="btn" onClick={() => move(at - 1)}>{t('wizard.back')}</button>}
           {(at < steps.length - 1 || subject) && <button type="button" className="btn" data-testid="wizard-skip" disabled={busy} onClick={() => (at < steps.length - 1 ? move(at + 1) : close())}>{step === 'password' ? t('wizard.skipPassword') : t('wizard.skip')}</button>}
-          <button type="button" className="btn btn-primary" disabled={busy || (step === 'test' && !subject)} onClick={next}>{busy ? t('common.loading') : action}</button>
+          <button type="button" className="btn btn-primary" disabled={busy || (step === 'test' && !subject) || (step !== 'password' && existing.loading && !existing.data)} onClick={next}>{busy ? t('common.loading') : action}</button>
         </>
       )}
     >
@@ -105,16 +119,24 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
           <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}><FormSummary form={password.state} attempted={attempted} /><PasswordFields form={password} /><button type="submit" hidden /></form>
         </>
       )}
-      {step === 'endpoint' && (
+      {step === 'endpoint' && existing.loading && !existing.data && <Loading />}
+      {step === 'endpoint' && (existing.data || !existing.loading) && (
         <>
-          <p>{t('wizard.endpointAbout')}</p>
+          {!saved && endpoints.length > 0 && (
+            <div className="field">
+              <label htmlFor="wizard-existing">{t('wizard.existing')}</label>
+              <select id="wizard-existing" value={choice} onChange={(e) => pick(e.target.value)}>{endpoints.map((x) => <option key={x.id} value={x.id}>{x.model ? `${x.name} (${x.model})` : x.name}</option>)}<option value={NEW}>{t('wizard.another')}</option></select>
+              <p className="field-help">{t('wizard.existingHelp')}</p>
+            </div>
+          )}
+          {entering && <><p>{t('wizard.endpointAbout')}</p>
           <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
             <FormSummary form={endpoint} attempted={attempted} />
             <div className="form-grid">{specs.map((s) => <Field key={s.name} spec={s} form={endpoint} />)}
               <div className="field"><label htmlFor="wizard-key">{t('wizard.key')}</label><input id="wizard-key" type="password" autoComplete="off" dir="ltr" maxLength={65536} value={key} onChange={(e) => setKey(e.target.value)} /><p className="field-help">{t('wizard.keyHelp')}</p></div>
             </div>
             <button type="submit" hidden />
-          </form>
+          </form></>}
         </>
       )}
       {step === 'test' && (

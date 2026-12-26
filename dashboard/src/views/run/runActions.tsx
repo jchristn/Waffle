@@ -43,6 +43,7 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
       ...act('pause', 'pause'), ...act('resume', 'play'), ...act('cancel', 'stop'),
       { label: t('run.action.rename'), icon: 'sliders', onSelect: () => setDialog({ kind: 'rename', run }) },
       { label: t('run.action.clone'), icon: 'copy', disabled: run.source === 'import', onSelect: () => setDialog({ kind: 'clone', run }) },
+      { label: t('run.action.duplicate'), icon: 'plus', disabled: run.source !== 'server', onSelect: () => void navigate(`/runs/new?from=${encodeURIComponent(run.id)}`) },
       { label: t('run.action.replay'), icon: 'scale', disabled: !finished, onSelect: () => void attempt(async () => setDialog({ kind: 'replay', run, judges: (await api.list('judges', ALL)).objects }), () => undefined) },
       { label: t(run.pinned ? 'run.action.unpin' : 'run.action.pin'), icon: 'pin', onSelect: () => void attempt(() => api.pinRun(run.id, !run.pinned)) },
       { label: t('run.action.baseline'), icon: 'flag', disabled: run.overallScore === null, onSelect: () => setDialog({ kind: 'baseline', run }) },

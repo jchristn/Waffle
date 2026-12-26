@@ -12,6 +12,7 @@ import { toApiError } from '../api/errors.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
+import { useUnsaved } from '../hooks/useUnsaved.ts';
 import { recordText, useText } from '../i18n/useText.ts';
 
 type Kind = Extract<keyof Lists, keyof Editable>;
@@ -111,6 +112,7 @@ export function ResourceForm({ title, specs, source, note, onSave, onClose, acti
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const fixed = useMemo(() => specs, []);
   const form = useForm(fixed, useMemo(() => Object.fromEntries(fixed.map((s) => [s.name, readPath(source ?? undefined, s.name)])), [fixed, source]));
+  const release = useUnsaved(form.dirty);
   const [busy, setBusy] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const submit = async () => {
@@ -118,7 +120,8 @@ export function ResourceForm({ title, specs, source, note, onSave, onClose, acti
     const values = form.submit();
     if (!values) return;
     setBusy(true);
-    try { await onSave(values); } catch (e) { form.setServerError(toApiError(e)); setBusy(false); }
+    release(true);
+    try { await onSave(values); } catch (e) { release(false); form.setServerError(toApiError(e)); setBusy(false); }
   };
   const close = async () => {
     if (!form.dirty || (await confirm({ title: t('resource.discardTitle'), message: t('resource.discardBody'), action: t('resource.discard'), danger: true }))) onClose();

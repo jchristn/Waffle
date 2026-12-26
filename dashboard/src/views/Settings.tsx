@@ -13,6 +13,7 @@ import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
+import { useUnsaved } from '../hooks/useUnsaved.ts';
 import { formatNumber, formatUnit, unitName } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorText, fieldErrorText } from '../utils/errorText.ts';
@@ -62,6 +63,7 @@ function SettingsForm({ start, reload }: { start: SettingsResponse; reload: () =
   const [busy, setBusy] = useState(false);
   const typed = start.settings.flatMap((info) => { const draft = drafts[info.name]; return draft ? [{ info, ...readDraft(info, draft) }] : []; });
   const changed = typed.filter((x) => x.problem !== null || x.value !== (x.info.value ?? ''));
+  useUnsaved(changed.length > 0);
   const problems = Object.fromEntries(changed.flatMap((x) => (x.problem ? [[x.info.name, x.problem]] : [])));
   for (const s of start.settings) { const refused = failure?.fields.find((f) => f.field.endsWith(s.name)); if (refused) problems[s.name] ??= fieldErrorText(refused); }
   const blocked = typed.some((x) => x.problem !== null);

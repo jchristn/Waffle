@@ -102,6 +102,17 @@ function seedConfiguration(s: Store): void {
 
 interface Seed { name: string; subject: string; daysAgo: number; skill: number; dims: string[]; state?: string; extra?: Record<string, unknown> }
 
+/** A run with task packs as its only step: no cases, no dimensions and no score. */
+function seedPacksOnly(s: Store): void {
+  const mixed = s.find('Run', 'run_1007')!;
+  Object.assign(mixed, { packTrials: 3, completedPackTrials: 3, passedPackTrials: 2 });
+  const at = iso(s.now - 2 * DAY), own = { tenantId: T, runId: 'run_packs' };
+  const outcomes = ['passed', 'failed', 'passed', 'couldNotRun', 'passed', 'notGraded'];
+  s.add('RunPhase', { ...own, position: 0, name: 'packs', status: 'completed', startedUtc: at, startOffsetMs: 200, durationMs: 372000, itemCount: 6, completedCount: 6, createdUtc: at });
+  outcomes.forEach((outcome, i) => s.add('TaskResult', { ...own, packId: 'pack_shop', packName: 'Shop service', packHash: 'sha256:5e5e01', task: ['fix-total', 'add-discount', 'rename-field'][i % 3], trialNumber: Math.floor(i / 3) + 1, outcome, score: outcome === 'passed' ? 1 : outcome === 'failed' ? 0 : null, reason: outcome === 'couldNotRun' ? 'The setup command failed.' : null, mutants: [], durationMs: 62000, createdUtc: at }));
+  s.add('Run', { ...mixed, id: 'run_packs', name: 'Coding agent, tasks only', judgeId: null, judgeModel: null, profileId: null, selection: [], overallScore: null, overallLow: null, overallHigh: null, dimensionCount: 0, caseCount: 0, trialCount: 0, completedTrials: 0, errorCount: 0, notApplicableCount: 0, checksTotal: 0, checksPassed: 0, requests: 0, retries: 0, judgeRequests: 0, inputTokens: 0, outputTokens: 0, strengths: [], weaknesses: [], warnings: [], messages: [], packTrials: 6, completedPackTrials: 6, passedPackTrials: 3, startedUtc: at, completedUtc: iso(s.now - 2 * DAY + 372000), durationMs: 372000, createdUtc: at, updatedUtc: at });
+}
+
 function seedRuns(s: Store): void {
   const all = Object.keys(DIMENSIONS);
   const quick = GROUPS.quick!;
@@ -119,7 +130,8 @@ function seedRuns(s: Store): void {
     { name: 'Coding agent, waiting', subject: 'sub_agent', daysAgo: 0.005, skill: 0, dims: [], state: 'waitingForRunner' },
   ];
   seeds.forEach((seed, i) => seedRun(s, seed, 1000 + i));
-  const done = s.all('Run').filter((r) => r.state === 'completed');
+  seedPacksOnly(s);
+  const done = s.all('Run').filter((r) => r.state === 'completed' && r.overallScore !== null);
   const newest = done.find((r) => r.name === 'Large cloud model, new prompt')!;
   const older = done.find((r) => r.name === 'Large cloud model, full')!;
   const base = s.add('Baseline', { tenantId: T, name: 'Large model, release 1', description: 'Before the prompt change.', runId: older.id, createdUtc: iso(s.now - 24 * DAY), updatedUtc: iso(s.now - 24 * DAY) });

@@ -23,6 +23,10 @@ export interface RunProgress {
   /** Requests of the performance step. An older server does not send them. */
   measurements?: number;
   totalMeasurements?: number;
+  /** Trials of task packs. An older server does not send them. */
+  packTrials?: number;
+  completedPackTrials?: number;
+  passedPackTrials?: number;
   elapsedMs: number;
   message: string | null;
 }

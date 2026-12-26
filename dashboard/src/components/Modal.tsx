@@ -15,6 +15,8 @@ export interface ModalProps {
   role?: 'dialog' | 'alertdialog';
   /** Leave out the close button and ignore Escape and backdrop clicks. For one-time secrets. */
   blocking?: boolean;
+  /** Extra class of the backdrop. */
+  className?: string;
 }
 
 // Open dialogs, topmost last. Only the topmost one answers to the keyboard.
@@ -26,7 +28,7 @@ export function modalIsOpen(): boolean {
 }
 
 /** Dialog that traps focus, closes on Escape and backdrop click, and gives focus back when it closes. */
-export default function Modal({ title, subtitle, size = 'medium', footer, children, onClose, role = 'dialog', blocking = false }: ModalProps) {
+export default function Modal({ title, subtitle, size = 'medium', footer, children, onClose, role = 'dialog', blocking = false, className = '' }: ModalProps) {
   const { t } = useText();
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -65,7 +67,7 @@ export default function Modal({ title, subtitle, size = 'medium', footer, childr
   }, [blocking]);
 
   return createPortal(
-    <div className="backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !blocking) onClose(); }}>
+    <div className={`backdrop ${className}`.trim()} onMouseDown={(e) => { if (e.target === e.currentTarget && !blocking) onClose(); }}>
       <div ref={panel} className={`modal modal-${size}`} role={role} aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="modal-head">
           <div>
