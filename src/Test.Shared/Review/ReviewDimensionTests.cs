@@ -216,7 +216,7 @@ namespace Test.Shared.Review
                     Directory.CreateDirectory(dir);
                     try
                     {
-                        string text = "{\"schemaVersion\":1,\"id\":\"mine\",\"version\":1,\"dimension\":\"review\",\"templates\":[{\"id\":\"review.mine.one\",\"subDimension\":\"review.detection\",\"prompt\":\"Review it.\",\"reference\":\"1. a.py:3 leak\\nVERDICT: FAIL\",\"graders\":[{\"type\":\"seededSet\",\"checks\":[{\"id\":\"r\",\"items\":[{\"id\":\"leak\",\"keywords\":[\"leak\"],\"locations\":[{\"file\":\"a.py\",\"startLine\":3}]}],\"review\":{\"lineTolerance\":TOL}}]}]}]}";
+                        string text = "{\"schemaVersion\":1,\"id\":\"mine\",\"version\":1,\"dimension\":\"review\",\"templates\":[{\"id\":\"review.mine.one\",\"subDimension\":\"review.detection\",\"kind\":\"trap\",\"requires\":[\"text\"],\"prompt\":\"Review it.\",\"reference\":\"1. a.py:3 leak\\nVERDICT: FAIL\",\"graders\":[{\"type\":\"seededSet\",\"checks\":[{\"id\":\"r\",\"items\":[{\"id\":\"leak\",\"keywords\":[\"leak\"],\"locations\":[{\"file\":\"a.py\",\"startLine\":3}]}],\"review\":{\"lineTolerance\":TOL}}]}]}]}";
                         await File.WriteAllTextAsync(Path.Combine(dir, "mine.json"), text.Replace("TOL", "2"), ct).ConfigureAwait(false);
                         WaffleEvaluator ev = new WaffleEvaluator();
                         LoadedSuites good = await ev.LoadSuitesAsync(new EvaluationRequest { SuiteDirectories = new List<string> { dir } }, ct).ConfigureAwait(false);

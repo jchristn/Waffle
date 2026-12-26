@@ -143,6 +143,7 @@ namespace Waffle.Suites
                     errors.Add(sourceName + ": " + path + ": empty suite file.");
                     continue;
                 }
+                foreach (string problem in SuiteFields.Check(doc.Content)) errors.Add(sourceName + ": " + path + ": " + problem);
 
                 LoadedSuite ls = new LoadedSuite();
                 ls.Suite = suite;
