@@ -144,6 +144,25 @@ test('a runner is enrolled in the dashboard, and a run on it shows its progress 
   expect(problems).toEqual([]);
 });
 
+test('settings and the API explorer have words for everything the server sends', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page, { locale: 'ar' });
+  await page.goto('/settings');
+  await expect(page.locator('.setting-key').first()).toBeVisible();
+  const { settings } = await api<{ settings: { name: string }[] }>(page, '/settings');
+  await expect(page.locator('.setting-key')).toHaveText(settings.map((s) => s.name));
+  // A text without a translation is marked as English.
+  await expect(page.locator('.setting-grid [lang=en]')).toHaveCount(0);
+  await page.goto('/api-explorer');
+  const groups = page.locator('.side-list details > summary');
+  await expect(groups.first()).toBeVisible();
+  const names = await groups.allInnerTexts();
+  expect(names.length).toBeGreaterThan(10);
+  expect(names.filter((n) => /[a-z]/i.test(n))).toEqual([]);
+  expect(names.indexOf('النتائج')).toBe(names.indexOf('عمليات التشغيل') + 1);
+  expect(problems).toEqual([]);
+});
+
 test('runs are deleted with their results', async ({ page }) => {
   const problems = watch(page);
   await signIn(page);

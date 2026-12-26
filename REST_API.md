@@ -267,8 +267,8 @@ Answer: `200`
     "/health": {
       "get": {
         "operationId": "getHealth",
-        "summary": "Whether the process runs. Never touches the database.",
-        "description": "Whether the process runs. Never touches the database. No sign-in needed.",
+        "summary": "Whether the process runs.",
+        "description": "Never touches the database. No sign-in needed.",
         "tags": [
           "System"
         ],
@@ -378,10 +378,10 @@ Answer: `200`
 {
   "settings": [
     {
-      "name": "rest.hostname", "group": "rest", "type": "text",
-      "description": "Address to listen on. `0.0.0.0` listens on every address, which needs your own `security.masterKey`.",
-      "value": "127.0.0.1", "defaultValue": "127.0.0.1", "minimum": null, "maximum": null, "allowedValues": [], "secret": false,
-      "isSet": true, "applies": "restart", "environmentVariable": "WAFFLE_REST_HOSTNAME", "overridden": false,
+      "name": "rest.hostname", "group": "rest", "type": "text", "title": "Listen address",
+      "description": "Address the server listens on. `0.0.0.0` listens on every address, which needs your own `security.masterKey`.",
+      "unit": null, "value": "127.0.0.1", "defaultValue": "127.0.0.1", "minimum": null, "maximum": null, "allowedValues": [],
+      "secret": false, "isSet": true, "applies": "restart", "environmentVariable": "WAFFLE_REST_HOSTNAME", "overridden": false,
       "pendingRestart": false
     }
   ],
@@ -421,10 +421,10 @@ Answer: `200`
 {
   "settings": [
     {
-      "name": "rest.hostname", "group": "rest", "type": "text",
-      "description": "Address to listen on. `0.0.0.0` listens on every address, which needs your own `security.masterKey`.",
-      "value": "127.0.0.1", "defaultValue": "127.0.0.1", "minimum": null, "maximum": null, "allowedValues": [], "secret": false,
-      "isSet": true, "applies": "restart", "environmentVariable": "WAFFLE_REST_HOSTNAME", "overridden": false,
+      "name": "rest.hostname", "group": "rest", "type": "text", "title": "Listen address",
+      "description": "Address the server listens on. `0.0.0.0` listens on every address, which needs your own `security.masterKey`.",
+      "unit": null, "value": "127.0.0.1", "defaultValue": "127.0.0.1", "minimum": null, "maximum": null, "allowedValues": [],
+      "secret": false, "isSet": true, "applies": "restart", "environmentVariable": "WAFFLE_REST_HOSTNAME", "overridden": false,
       "pendingRestart": false
     }
   ],

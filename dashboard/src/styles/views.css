@@ -61,6 +61,12 @@ details[open] > summary { margin-bottom: 10px; }
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 7px 14px; }
 .setting-set { border-inline-start: 3px solid var(--accent); padding-inline-start: 9px; }
 .field-title { font-size: var(--fs-sm); font-weight: 600; }
+input.setting-search { width: min(100%, 360px); }
+.setting-grid { gap: 20px 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+.setting-key { justify-self: start; font-size: 0.7rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.with-unit { display: flex; align-items: center; gap: 6px; }
+.with-unit > :first-child { flex: 1; min-width: 0; }
+.with-unit > select:nth-child(2) { flex: none; width: auto; max-width: 45%; }
 .sticky-actions { position: sticky; bottom: 0; z-index: 2; padding: 10px 0; background: var(--bg); }
 .filter-row { align-items: flex-end; gap: 10px 16px; }
 .filter-row .filter { min-width: 150px; }
