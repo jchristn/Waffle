@@ -122,7 +122,6 @@ table.data .btn-link { min-width: 130px; justify-content: flex-start; }
 .data td.cell-actions { background: var(--surface); }
 /* Grows over a number that would only be seen in part, see useCover.ts. */
 .data .cell-actions::before { content: ''; position: absolute; inset-block: 0; inset-inline-end: 100%; width: var(--cover, 0); background: inherit; border-inline-start: var(--cover-line, 0) solid var(--border); }
-.table-scroll:has(.cell-actions) { scroll-padding-inline-end: 48px; }
 .data.cards .cell-actions::before { content: none; }
 /* A number that leads to what it counts. */
 .btn-number { min-width: 28px; min-height: 24px; padding: 2px 6px; border-radius: 4px; color: var(--link, var(--accent)); text-decoration: underline; font-variant-numeric: inherit; }

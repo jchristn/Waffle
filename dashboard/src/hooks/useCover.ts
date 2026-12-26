@@ -37,7 +37,18 @@ export function useCover(scroller: RefObject<HTMLDivElement | null>, enabled: bo
     const observer = typeof ResizeObserver === 'undefined' || !table ? null : new ResizeObserver(measure);
     if (table) observer?.observe(table);
     if (scroller.current) observer?.observe(scroller.current);
-    return () => { window.removeEventListener('resize', measure); observer?.disconnect(); };
+    // Only for the keyboard: a table that moves between press and release of a mouse button would lose the click.
+    // What gets the focus must not stay under the fixed column. Its own menu never moves the table, because a scroll closes a menu.
+    const box = scroller.current;
+    const reveal = (e: FocusEvent) => {
+      const fixed = enabled ? box?.querySelector('thead .cell-actions') : null;
+      if (!box || !fixed || !(e.target instanceof Element) || e.target.closest('.cell-actions') || !e.target.matches(':focus-visible')) return;
+      const target = e.target.getBoundingClientRect(), edge = fixed.getBoundingClientRect();
+      if (getComputedStyle(box).direction === 'rtl') box.scrollLeft -= Math.max(0, edge.right + PADDING - target.left);
+      else box.scrollLeft += Math.max(0, target.right + PADDING - edge.left);
+    };
+    box?.addEventListener('focusin', reveal);
+    return () => { window.removeEventListener('resize', measure); box?.removeEventListener('focusin', reveal); observer?.disconnect(); };
   });
   return measure;
 }

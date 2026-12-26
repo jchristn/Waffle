@@ -103,3 +103,22 @@ test.describe('numbers beside the menu column on a wide page', () => {
     });
   }
 });
+
+test('the menu of a row does not move a wide table, and a covered heading comes into view with the keyboard', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs');
+  const scroller = page.locator('#main .table-scroll').first();
+  const left = () => scroller.evaluate((x) => x.scrollLeft);
+  const menu = page.getByRole('table').getByRole('button', { name: /Actions for/ }).first();
+  await menu.focus();
+  expect(await left()).toBe(0);
+  await menu.click();
+  await expect(page.getByRole('menuitem', { name: 'View' })).toBeVisible();
+  expect(await left()).toBe(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Score/ }).focus();
+  await page.keyboard.press('Tab');
+  const heading = page.getByRole('button', { name: /^Duration/ });
+  await expect(heading).toBeFocused();
+  await expect.poll(() => heading.evaluate((x) => { const b = x.getBoundingClientRect(); return [b.left + 3, b.right - 3].every((at) => x.contains(document.elementFromPoint(at, b.top + b.height / 2))); })).toBe(true);
+});
