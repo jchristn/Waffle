@@ -259,7 +259,6 @@ namespace Waffle.Cli.Tui.Services
             ISubject? subject = null;
             ISubject? judgeSubject = null;
             FileRunJournal? journal = null;
-            FileStream? held = null;
             List<SubjectJudge> named = new List<SubjectJudge>();
             CancellationToken token = run.Cancellation.Token;
             try
@@ -288,7 +287,6 @@ namespace Waffle.Cli.Tui.Services
                     named.Add(judge);
                     request.Judges[name] = judge;
                 }
-                held = run.ResumeFrom == null ? null : JournalFiles.Hold(run.ResumeFrom);
                 journal = OpenJournal(run, request.SecretValues);
                 if (run.ResumeFrom == null) request.Journal = journal;
 
@@ -306,8 +304,7 @@ namespace Waffle.Cli.Tui.Services
                 string path = await WriteReportsAsync(report).ConfigureAwait(false);
                 if (journal != null && report.Complete && !ProfileSteps.Interrupted(request, report, token))
                 {
-                    journal.Dispose();
-                    File.Delete(journal.Path);
+                    journal.Delete();
                 }
                 _Post(() => End(run, token.IsCancellationRequested ? RunStateEnum.Canceled : RunStateEnum.Completed, report, path, null));
             }
@@ -338,7 +335,6 @@ namespace Waffle.Cli.Tui.Services
             finally
             {
                 journal?.Dispose();
-                held?.Dispose();
                 foreach (SubjectJudge judge in named) judge.Dispose();
                 judgeSubject?.Dispose();
                 subject?.Dispose();
@@ -351,12 +347,12 @@ namespace Waffle.Cli.Tui.Services
             if (run.ResumeFrom != null)
             {
                 _Post(() => run.JournalPath = run.ResumeFrom);
-                return new FileRunJournal(run.ResumeFrom);
+                return JournalFiles.Create(run.ResumeFrom);
             }
             if (_Env == null) return null;
             try
             {
-                FileRunJournal journal = new FileRunJournal(JournalFiles.NewPath(_Env, run.Model, run.Draft.Label));
+                FileRunJournal journal = JournalFiles.Create(JournalFiles.NewPath(_Env, run.Model, run.Draft.Label));
                 JournalFiles.Store(_Env, journal, run.Draft.ToArguments(_ResultsDirectory()), run.Model, secrets, new Dictionary<string, string>());
                 _Post(() => run.JournalPath = journal.Path);
                 return journal;

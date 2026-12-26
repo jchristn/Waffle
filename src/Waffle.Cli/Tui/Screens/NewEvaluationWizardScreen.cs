@@ -546,7 +546,7 @@ namespace Waffle.Cli.Tui.Screens
                     + plan.Trials.ToString(CultureInfo.InvariantCulture) + " trials, about "
                     + TuiText.Count(plan.EstimatedRequests) + " requests and "
                     + TuiText.Count(plan.EstimatedInputTokens + plan.EstimatedOutputTokens) + " tokens"
-                    + (plan.EstimatedCostUsd == null ? "" : ", about $" + plan.EstimatedCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture))
+                    + (plan.EstimatedCostUsd == null ? "" : ", about " + CliText.Usd(plan.EstimatedCostUsd.Value))
                     + (models > 1 ? " per model, " + models.ToString(CultureInfo.InvariantCulture) + " models." : ".");
             }
             catch (WaffleException ex)

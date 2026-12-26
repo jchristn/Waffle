@@ -5,6 +5,7 @@ namespace Waffle.Cli.Console
     using System.Globalization;
     using System.Linq;
     using System.Text;
+    using Waffle.Cli.Commands;
     using Waffle.Performance;
 
     /// <summary>
@@ -93,7 +94,7 @@ namespace Waffle.Cli.Console
             if (r.Cache != null) sb.Append(Cache(r.Cache));
             sb.Append(Timeouts(r.Timeouts));
             sb.Append("Usage:           ").Append(Whole(r.Usage.Requests)).Append(" requests, ").Append(Whole(r.Usage.InputTokens)).Append(" input and ").Append(Whole(r.Usage.OutputTokens)).Append(" output tokens")
-                .Append(r.Usage.Estimated ? " (partly estimated)" : "").Append(r.Usage.CostUsd != null ? ", $" + r.Usage.CostUsd.Value.ToString("0.00##", CultureInfo.InvariantCulture) : "").Append('\n');
+                .Append(r.Usage.Estimated ? " (partly estimated)" : "").Append(r.Usage.CostUsd != null ? ", " + CliText.Usd(r.Usage.CostUsd.Value) : "").Append('\n');
             sb.Append("Seed:            ").Append(r.Seed.ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (string w in r.Warnings) sb.Append("Warning: ").Append(w).Append('\n');
             return sb.ToString();

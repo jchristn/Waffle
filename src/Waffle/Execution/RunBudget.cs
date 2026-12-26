@@ -260,7 +260,7 @@ namespace Waffle.Execution
             CultureInfo c = CultureInfo.InvariantCulture;
             List<string> parts = new List<string>();
             if (cap.Limits.MaxTokens != null) parts.Add(Guard.Add(InputTokens, OutputTokens).ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c) + " tokens");
-            if (cap.Limits.MaxCostUsd != null && CostUsd != null) parts.Add("$" + CostUsd.Value.ToString("0.######", c) + " of $" + cap.Limits.MaxCostUsd.Value.ToString("0.######", c));
+            if (cap.Limits.MaxCostUsd != null && CostUsd != null) parts.Add(Reporting.UsdText.Short(CostUsd.Value) + " of " + Reporting.UsdText.Short(cap.Limits.MaxCostUsd.Value));
             if (cap.Limits.MaxRequests != null) parts.Add(Requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c) + " requests");
             if (refusal != null) parts.Add(refusal);
             return String.Join(", ", parts) + (cap.Label.Length > 0 ? ", " + cap.Label : "");
@@ -285,7 +285,7 @@ namespace Waffle.Execution
             }
             if (cap.Limits.MaxCostUsd != null && CostUsd != null)
             {
-                ret["costUsd"] = CostUsd.Value.ToString("0.######", c);
+                ret["costUsd"] = CostUsd.Value.ToString("0.############", c);
                 ret["maxCostUsd"] = cap.Limits.MaxCostUsd.Value.ToString("0.######", c);
             }
             if (cap.Limits.MaxRequests != null)
@@ -404,7 +404,7 @@ namespace Waffle.Execution
                     : new KeyValuePair<string, string>("nextCostUsd", price!.Value.ToString("0.######", c));
                 _Refusal = limit == "maxTokens"
                     ? "the next request could use " + tokens.ToString(c) + (_HeldTokens > 0 ? " besides " + _HeldTokens.ToString(c) + " in flight" : "")
-                    : "the next request could cost $" + price!.Value.ToString("0.######", c) + (_HeldCost > 0 ? " besides $" + _HeldCost.ToString("0.######", c) + " in flight" : "");
+                    : "the next request could cost " + Reporting.UsdText.Short(price!.Value) + (_HeldCost > 0 ? " besides " + Reporting.UsdText.Short(_HeldCost) + " in flight" : "");
                 return !Trip(cap, limit);
             }
             return true;

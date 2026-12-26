@@ -42,7 +42,7 @@ namespace Test.Shared.Cli
                 }, CliIntegration.SkipReason),
                 Case("FailUnderMissedOne", "A missed --fail-under exits 1", async ct =>
                 {
-                    CliRunResult r = await CliHarness.RunAsync(new[] { "run", "--model", "echo", "--dimensions", "output", "--depth", "quick", "--quiet", "--fail-under", "output=1,writing=0.5" },
+                    CliRunResult r = await CliHarness.RunAsync(new[] { "run", "--model", "echo", "--dimensions", "output", "--depth", "quick", "--quiet", "--fail-under", "output=1,output.json=0.5" },
                         env => env.SubjectFactoryOverride = CliHarness.Echo(null, null), ct).ConfigureAwait(false);
                     CliHarness.ExpectExit(r, 1);
                     CliHarness.Assert(r.Stderr.Contains("Below threshold"), "Expected the missed threshold named.");

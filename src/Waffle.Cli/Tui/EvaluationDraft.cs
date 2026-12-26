@@ -449,7 +449,7 @@ namespace Waffle.Cli.Tui
                 + (t.MinPerSubDimension > 0 ? " and " + t.MinPerSubDimension.ToString(CultureInfo.InvariantCulture) + " per sub-dimension" : "")
                 + ", " + Trials.ToString(CultureInfo.InvariantCulture) + " trials each)");
             if (Profile == null) lines.Add("Concurrency: " + Concurrency.ToString(CultureInfo.InvariantCulture));
-            lines.Add("Cost cap: " + (MaxCostUsd == null ? "none" : "$" + MaxCostUsd.Value.ToString("0.00", CultureInfo.InvariantCulture)));
+            lines.Add("Cost cap: " + (MaxCostUsd == null ? "none" : CliText.Usd(MaxCostUsd.Value)));
             lines.Add("Judge: " + (JudgeEnabled ? JudgeProvider + " " + JudgeModel : "none (rubric checks not graded)"));
             if (!String.IsNullOrWhiteSpace(Label)) lines.Add("Label: " + Label);
             return lines;

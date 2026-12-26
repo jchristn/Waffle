@@ -163,19 +163,19 @@ namespace Test.Shared.Cli
             string dir = CliHarness.TempDir();
             string written = await WriteAsync(dir, "written", 40, token).ConfigureAwait(false);
             string held = await WriteAsync(dir, "held", 40, token).ConfigureAwait(false);
-            using (FileStream? hold = JournalFiles.Hold(held))
+            using (FileRunJournal hold = new FileRunJournal(held))
             using (FileRunJournal journal = new FileRunJournal(written))
             {
+                await hold.OpenAsync(token).ConfigureAwait(false);
                 await journal.AppendAsync(new RunJournalEntry { Kind = RunJournalEntryKindEnum.Resumed }, token).ConfigureAwait(false);
                 Age(written, 40);
                 CliRunResult r = await DeleteAsync(dir, token).ConfigureAwait(false);
                 CliHarness.ExpectExit(r, 0);
-                CliHarness.Assert(hold != null && File.Exists(written) && File.Exists(held) && r.Stderr.Split(JournalCleaner.InUse).Length == 3, "both are in use: " + r.Stderr);
+                CliHarness.Assert(File.Exists(written) && File.Exists(held) && r.Stderr.Split(JournalCleaner.InUse).Length == 3, "both are in use: " + r.Stderr);
                 CliHarness.Assert(JournalCleaner.Delete(written, DateTime.UtcNow) == JournalCleaner.InUse, "also when it was listed before the run began");
             }
             CliHarness.ExpectExit(await DeleteAsync(dir, token).ConfigureAwait(false), 0);
             CliHarness.Assert(!File.Exists(written) && !File.Exists(held), "free again");
-            CliHarness.Assert(JournalFiles.Hold(held) == null, "nothing to hold");
         }
 
         private static async Task RealRunAsync(CancellationToken token)
@@ -341,7 +341,7 @@ namespace Test.Shared.Cli
             foreach (Action bad in new Action[]
             {
                 () => JournalCommand.ParseAge(null!), () => JournalCleaner.FolderProblem(null!), () => JournalCleaner.FolderProblem(" "), () => JournalCleaner.List(null!), () => JournalCleaner.List(""), () => JournalCleaner.Delete(null!, DateTime.UtcNow),
-                () => JournalCleaner.Delete(" ", DateTime.UtcNow), () => JournalFiles.Hold(null!), () => JournalFiles.Hold(" "), () => new JournalFileInfo(null!, DateTime.UtcNow, 0, null, null), () => new JournalFileInfo(" ", DateTime.UtcNow, 0, null, null),
+                () => JournalCleaner.Delete(" ", DateTime.UtcNow), () => new JournalFileInfo(null!, DateTime.UtcNow, 0, null, null), () => new JournalFileInfo(" ", DateTime.UtcNow, 0, null, null),
                 () => new JournalFileInfo("a", DateTime.UtcNow, 0, null, " ")
             })
             {

@@ -57,6 +57,7 @@ namespace Waffle.Cli.Commands
             if (String.IsNullOrEmpty(labelsPath)) throw new CliUsageException("judge calibrate needs --labels <file>.");
             if (String.IsNullOrEmpty(a.GetString("--judge-model"))) throw new CliUsageException("judge calibrate needs --judge-model <name>.");
 
+            OutputTargets.Check(env, a, "--output");
             List<string> secrets = new List<string>();
             SubjectJudge? judge = null;
             try

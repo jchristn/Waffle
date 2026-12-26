@@ -83,7 +83,7 @@ namespace Waffle.Reporting
 
         private static string Cost(decimal? usd)
         {
-            return usd == null ? "" : ", $" + usd.Value.ToString("0.0000", CultureInfo.InvariantCulture);
+            return usd == null ? "" : ", " + UsdText.Fixed(usd.Value);
         }
 
         private static string Number(double? value, string format)

@@ -104,6 +104,8 @@ namespace Waffle.Cli.Commands
                     // The path may lead elsewhere by now. Deleting a link would only remove the link, but it is not ours.
                     if (IsLink(file)) return "it is a symbolic link";
                     File.Delete(path);
+                    // Left by a run that was killed.
+                    File.Delete(FileRunJournal.OwnerPath(path));
                     return null;
                 }
             }
