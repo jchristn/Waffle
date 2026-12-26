@@ -258,6 +258,8 @@
   "error.notFound": "Questo record non esiste.",
   "error.packChanged": "Il pacchetto di attività è cambiato dopo l'approvazione del proprietario del runner.",
   "error.packNotAllowed": "Il proprietario del runner non ha approvato questo pacchetto di attività.",
+  "error.pageFailed": "Impossibile caricare questa pagina",
+  "error.pageFailedHelp": "La connessione potrebbe essere assente o il server potrebbe avere una versione più recente.",
   "error.pinned": "Questa esecuzione è fissata. Prima rimuovi il fissaggio.",
   "error.policyUnreadable": "Il runner non riesce a leggere il file dei permessi, quindi non consente nulla.",
   "error.profileInvalid": "Il profilo non è valido.",

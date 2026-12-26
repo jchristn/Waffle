@@ -246,6 +246,8 @@
   "error.notFound": "此记录不存在。",
   "error.packChanged": "任务包在运行器所有者批准后发生了更改。",
   "error.packNotAllowed": "运行器的所有者未批准此任务包。",
+  "error.pageFailed": "无法加载此页面",
+  "error.pageFailedHelp": "连接可能已断开，或服务器有更新的版本。",
   "error.pinned": "此运行已固定。请先取消固定。",
   "error.policyUnreadable": "运行器无法读取其策略文件，因此不允许任何操作。",
   "error.profileInvalid": "配置方案无效。",

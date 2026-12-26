@@ -252,6 +252,8 @@
   "error.notFound": "Diesen Datensatz gibt es nicht.",
   "error.packChanged": "Das Aufgabenpaket wurde nach der Genehmigung durch den Besitzer des Runners geändert.",
   "error.packNotAllowed": "Der Besitzer des Runners hat dieses Aufgabenpaket nicht genehmigt.",
+  "error.pageFailed": "Diese Seite konnte nicht geladen werden",
+  "error.pageFailedHelp": "Vielleicht ist die Verbindung unterbrochen, oder der Server hat eine neuere Version.",
   "error.pinned": "Dieser Lauf ist angeheftet. Lösen Sie ihn zuerst.",
   "error.policyUnreadable": "Der Runner kann seine Richtliniendatei nicht lesen und erlaubt deshalb nichts.",
   "error.profileInvalid": "Das Profil ist nicht gültig.",

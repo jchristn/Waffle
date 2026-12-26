@@ -246,6 +246,8 @@
   "error.notFound": "このレコードは存在しません。",
   "error.packChanged": "ランナーの所有者が承認した後にタスクパックが変更されました。",
   "error.packNotAllowed": "ランナーの所有者がこのタスクパックを承認していません。",
+  "error.pageFailed": "このページを読み込めませんでした",
+  "error.pageFailedHelp": "接続が切れているか、サーバーが新しいバージョンになっている可能性があります。",
   "error.pinned": "この評価は固定されています。先に固定を解除してください。",
   "error.policyUnreadable": "ランナーがポリシーファイルを読み取れないため、何も許可されません。",
   "error.profileInvalid": "プロファイルが有効ではありません。",

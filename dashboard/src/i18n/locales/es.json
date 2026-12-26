@@ -258,6 +258,8 @@
   "error.notFound": "Este registro no existe.",
   "error.packChanged": "El paquete de tareas cambió después de que el propietario del runner lo aprobara.",
   "error.packNotAllowed": "El propietario del runner no ha aprobado este paquete de tareas.",
+  "error.pageFailed": "No se pudo cargar esta página",
+  "error.pageFailedHelp": "Puede que no haya conexión o que el servidor tenga una versión más reciente.",
   "error.pinned": "Esta ejecución está fijada. Desfíjela primero.",
   "error.policyUnreadable": "El runner no puede leer su archivo de permisos, así que no permite nada.",
   "error.profileInvalid": "El perfil no es válido.",

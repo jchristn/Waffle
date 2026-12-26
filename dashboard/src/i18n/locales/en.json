@@ -252,6 +252,8 @@
   "error.notFound": "This record does not exist.",
   "error.packChanged": "The task pack changed after the owner of the runner approved it.",
   "error.packNotAllowed": "The owner of the runner has not approved this task pack.",
+  "error.pageFailed": "This page could not be loaded",
+  "error.pageFailedHelp": "The connection may be away, or the server may have a newer version.",
   "error.pinned": "This run is pinned. Unpin it first.",
   "error.policyUnreadable": "The runner cannot read its policy file, so it allows nothing.",
   "error.profileInvalid": "The profile is not valid.",

@@ -258,6 +258,8 @@
   "error.notFound": "Cet enregistrement n'existe pas.",
   "error.packChanged": "Le lot de tâches a changé après son approbation par le propriétaire du runner.",
   "error.packNotAllowed": "Le propriétaire du runner n'a pas approuvé ce lot de tâches.",
+  "error.pageFailed": "Impossible de charger cette page",
+  "error.pageFailedHelp": "La connexion est peut-être coupée, ou le serveur a une version plus récente.",
   "error.pinned": "Cette exécution est épinglée. Désépinglez-la d'abord.",
   "error.policyUnreadable": "Le runner ne peut pas lire son fichier d'autorisations et n'autorise donc rien.",
   "error.profileInvalid": "Le profil n'est pas valide.",

@@ -165,6 +165,22 @@ test.describe('keyboard and layout', () => {
     await expect(page).toHaveURL(/\/subjects$/);
     await expect(link).not.toBeInViewport();
   });
+  test('a page whose file does not arrive says so, keeps the menu and can be tried again', async ({ page }) => {
+    await signIn(page);
+    await go(page, '/runs');
+    let away = true;
+    await page.route('**/assets/Judges-*.js', (r) => (away ? r.abort() : r.continue()));
+    await page.locator('nav a[href="/judges"]').first().click();
+    await expect(page.locator('#main [role=alert]')).toContainText('This page could not be loaded');
+    expect(await accessibility(page)).toEqual([]);
+    await page.locator('nav a[href="/subjects"]').first().click();
+    await expect(page.locator('#main h1')).toHaveText('Subjects');
+    await page.locator('nav a[href="/judges"]').first().click();
+    await expect(page.locator('#main [role=alert]')).toBeVisible();
+    away = false;
+    await page.locator('#main').getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('#main h1')).toHaveText('Judges');
+  });
   test('changing language keeps the page and its state', async ({ page }) => {
     await signIn(page);
     await go(page, '/runs?size=10');

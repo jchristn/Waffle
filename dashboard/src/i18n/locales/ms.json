@@ -246,6 +246,8 @@
   "error.notFound": "Rekod ini tidak wujud.",
   "error.packChanged": "Pakej tugasan berubah selepas diluluskan oleh pemilik runner.",
   "error.packNotAllowed": "Pemilik runner belum meluluskan pakej tugasan ini.",
+  "error.pageFailed": "Halaman ini tidak dapat dimuatkan",
+  "error.pageFailedHelp": "Sambungan mungkin terputus atau pelayan mungkin mempunyai versi yang lebih baharu.",
   "error.pinned": "Larian ini disemat. Nyahsemat dahulu.",
   "error.policyUnreadable": "Runner tidak dapat membaca fail dasarnya, jadi tiada apa-apa dibenarkan.",
   "error.profileInvalid": "Profil tidak sah.",
