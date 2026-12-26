@@ -353,6 +353,7 @@ namespace Test.Shared.Server.Docs
             yield return Step(f, "Compare a run with a baseline", "POST", "/api/v1/comparisons").Expect(201, 400).Send("{ \"name\": \"First run against the example\", \"baselineId\": \"{{baselineId}}\", \"candidateRunId\": \"{{runId}}\", \"tolerance\": 0.02 }").Save("comparisonId", "id").Say("Answers 400 `comparisonInvalid` when both are the same run, which happens when no model answered in `Start here`.");
             foreach (ApiStep s in Pages(f, "List comparisons", "/api/v1/comparisons", "with a regression", "regression=true", "\"regression\": false")) yield return s;
             yield return Step(f, "Read a comparison", "GET", "/api/v1/comparisons/{{comparisonId}}").Need("comparisonId");
+            yield return Step(f, "Download a comparison", "GET", "/api/v1/comparisons/{{comparisonId}}/content?format=markdown").Need("comparisonId").Say("Anybody can read the Markdown file without Waffle.");
             yield return Step(f, "Rename a comparison", "PUT", "/api/v1/comparisons/{{comparisonId}}").Need("comparisonId").Send("{ \"name\": \"Checked\" }");
             yield return Step(f, "Create a comparison to delete", "POST", "/api/v1/comparisons").Expect(201, 400).Send("{ \"baselineRunId\": \"{{importedRunId}}\", \"candidateRunId\": \"{{runId}}\" }").Save("spareComparisonId", "id");
             yield return Step(f, "Delete the created comparison", "DELETE", "/api/v1/comparisons/{{spareComparisonId}}").Need("spareComparisonId");

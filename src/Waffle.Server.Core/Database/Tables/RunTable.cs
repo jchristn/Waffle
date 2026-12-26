@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Database.Tables
 {
     using System.Collections.Generic;
+    using System.Linq;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
 
@@ -101,7 +102,8 @@ namespace Waffle.Server.Core.Database.Tables
                 { SortKeyEnum.Duration, new SortColumn("duration_ms", SortKindEnum.Number, true) },
                 { SortKeyEnum.Tokens, new SortColumn("output_tokens", SortKindEnum.Number, false) },
                 { SortKeyEnum.Cost, new SortColumn("estimated_cost_usd", SortKindEnum.Money, true) },
-                { SortKeyEnum.Started, new SortColumn("started_utc", SortKindEnum.Time, true) }
+                { SortKeyEnum.Started, new SortColumn("started_utc", SortKindEnum.Time, true) },
+                { SortKeyEnum.Active, new SortColumn("created_utc", SortKindEnum.Time, false, "state", RunStates.Open.Select(s => ServerJson.EnumText(s))) }
             },
             DefaultOrder = EnumerationOrderEnum.CreatedDescending
         };

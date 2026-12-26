@@ -8,7 +8,8 @@ namespace Waffle.Server.Core.Database
     using Waffle.Server.Core.Errors;
 
     /// <summary>
-    /// Position after the last record of a page: the order, the sort value and the id. It keeps working when that record is
+    /// Position after the last record of a page: the order, the sort value, the id and, for an order that puts some records first,
+    /// whether it was one of them. It keeps working when that record is
     /// deleted, and it carries no rights, because every query applies the tenant again.
     /// </summary>
     internal sealed class PageToken
@@ -17,13 +18,16 @@ namespace Waffle.Server.Core.Database
 
         internal string Id { get; }
 
-        internal PageToken(object? value, string id)
+        internal int Rank { get; }
+
+        internal PageToken(object? value, string id, int rank = 0)
         {
             Value = value;
             Id = Require.NotBlank(id, nameof(id));
+            Rank = Require.Range(rank, 0, 1, nameof(rank));
         }
 
-        internal static string Encode(EnumerationOrderEnum order, object? value, string id)
+        internal static string Encode(EnumerationOrderEnum order, object? value, string id, int? rank = null)
         {
             string? text = value switch
             {
@@ -33,7 +37,7 @@ namespace Waffle.Server.Core.Database
                 IFormattable other => other.ToString(null, CultureInfo.InvariantCulture),
                 _ => value.ToString()
             };
-            byte[] json = JsonSerializer.SerializeToUtf8Bytes(new string?[] { order.ToString(), text, id });
+            byte[] json = JsonSerializer.SerializeToUtf8Bytes(rank == null ? new string?[] { order.ToString(), text, id } : new string?[] { order.ToString(), text, id, rank.Value.ToString(CultureInfo.InvariantCulture) });
             return Convert.ToBase64String(json).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         }
 
@@ -43,9 +47,10 @@ namespace Waffle.Server.Core.Database
             {
                 string base64 = token.Replace('-', '+').Replace('_', '/');
                 string?[]? parts = JsonSerializer.Deserialize<string?[]>(Encoding.UTF8.GetString(Convert.FromBase64String(base64.PadRight((base64.Length + 3) / 4 * 4, '='))));
-                if (parts != null && parts.Length == 3 && parts[0] == order.ToString() && !String.IsNullOrEmpty(parts[2]) && (parts[1] != null || column.Nullable))
+                bool ranked = column.RankColumn != null;
+                if (parts != null && parts.Length == (ranked ? 4 : 3) && (!ranked || parts[3] == "0" || parts[3] == "1") && parts[0] == order.ToString() && !String.IsNullOrEmpty(parts[2]) && (parts[1] != null || column.Nullable))
                 {
-                    return new PageToken(Parse(parts[1], column.Kind), parts[2]!);
+                    return new PageToken(Parse(parts[1], column.Kind), parts[2]!, ranked && parts[3] == "1" ? 1 : 0);
                 }
             }
             catch (FormatException)

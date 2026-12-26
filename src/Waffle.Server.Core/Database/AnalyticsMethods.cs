@@ -5,6 +5,8 @@ namespace Waffle.Server.Core.Database
     using System.Diagnostics;
     using System.Globalization;
     using System.Linq;
+    using System.Security.Cryptography;
+    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Server.Core.Errors;
@@ -35,13 +37,14 @@ namespace Waffle.Server.Core.Database
             {
                 Stopwatch watch = Stopwatch.StartNew();
                 long total = await sql.ScalarAsync("SELECT COUNT(*)" + from + where, conditions.Values).ConfigureAwait(false);
-                string text = "SELECT runs.id, runs.name, runs.subject_id, runs.model, s.dimension, s.score, s.low, s.high, s.cases, COALESCE(runs.started_utc, runs.created_utc)" + from + where
+                string text = "SELECT runs.id, runs.name, runs.subject_id, runs.model, s.dimension, s.score, s.low, s.high, s.cases, COALESCE(runs.started_utc, runs.created_utc), runs.selection" + from + where
                     + " ORDER BY COALESCE(runs.started_utc, runs.created_utc) DESC, runs.id DESC, s.position LIMIT " + conditions.Add(filter.MaxResults) + " OFFSET " + conditions.Add(offset);
                 List<ScorePoint> page = await sql.QueryAsync(text, conditions.Values, r => new ScorePoint
                 {
                     RunId = r.Text(0), RunName = r.Text(1), SubjectId = r.TextOrNull(2), Model = r.TextOrNull(3), Dimension = r.Text(4),
-                    Score = r.NumberOrNull(5), Low = r.NumberOrNull(6), High = r.NumberOrNull(7), Cases = r.Int(8), AtUtc = r.Time(9)
+                    Score = r.NumberOrNull(5), Low = r.NumberOrNull(6), High = r.NumberOrNull(7), Cases = r.Int(8), AtUtc = r.Time(9), Selection = r.Texts(10)
                 }).ConfigureAwait(false);
+                await AddHashesAsync(sql, page).ConfigureAwait(false);
                 long next = offset + page.Count;
                 bool more = page.Count > 0 && next < total;
                 return new EnumerationResult<ScorePoint>
@@ -50,6 +53,24 @@ namespace Waffle.Server.Core.Database
                     RecordsRemaining = more ? total - next : 0, ContinuationToken = more ? "o" + next.ToString(CultureInfo.InvariantCulture) : null, TotalMs = watch.Elapsed.TotalMilliseconds
                 };
             }, token);
+        }
+
+        /// <summary>
+        /// Adds what each score covers: the scored sub-dimensions of its dimension, or all of the run for the overall score.
+        /// </summary>
+        private static async Task AddHashesAsync(SqlSession sql, List<ScorePoint> points)
+        {
+            if (points.Count < 1) return;
+            SqlConditions conditions = new SqlConditions();
+            conditions.In("run_id", points.Select(p => p.RunId).Distinct(StringComparer.Ordinal).ToList());
+            conditions.Raw("score IS NOT NULL");
+            List<string[]> rows = await sql.QueryAsync("SELECT run_id, dimension, sub_dimension FROM run_subdimensions" + conditions.Where, conditions.Values, r => new string[] { r.Text(0), r.Text(1), r.Text(2) }).ConfigureAwait(false);
+            ILookup<string, string[]> runs = rows.ToLookup(r => r[0], StringComparer.Ordinal);
+            foreach (ScorePoint point in points)
+            {
+                IEnumerable<string> parts = runs[point.RunId].Where(r => point.Dimension == "overall" || r[1] == point.Dimension).Select(r => r[1] + "/" + r[2]).Order(StringComparer.Ordinal);
+                point.SelectionHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(String.Join('\n', parts))), 0, 8).ToLowerInvariant();
+            }
         }
 
         public async Task<List<LatencyGroup>> LatencyAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)

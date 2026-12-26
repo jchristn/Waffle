@@ -93,18 +93,21 @@ namespace Waffle.Server.Core.Database
             {
                 skip = 0;
                 PageToken token = PageToken.Decode(query.ContinuationToken, order, sort);
-                conditions.Raw("(" + column + ", id) " + (descending ? "<" : ">") + " (" + sql.Dialect.SortValue(sort, token.Value, conditions) + ", " + conditions.Add(token.Id) + ")");
+                string left = sort.RankColumn == null ? "" : sort.RankSql(conditions) + ", ";
+                string right = sort.RankColumn == null ? "" : conditions.Add(token.Rank) + ", ";
+                conditions.Raw("(" + left + column + ", id) " + (descending ? "<" : ">") + " (" + right + sql.Dialect.SortValue(sort, token.Value, conditions) + ", " + conditions.Add(token.Id) + ")");
                 after = await sql.ScalarAsync("SELECT COUNT(*) FROM " + table.Name + conditions.Where, conditions.Values).ConfigureAwait(false);
             }
-            string tail = " ORDER BY " + column + direction + ", id" + direction + " LIMIT " + conditions.Add(query.MaxResults) + " OFFSET " + conditions.Add(skip);
+            string tail = " ORDER BY " + (sort.RankColumn == null ? "" : sort.RankSql(conditions) + direction + ", ") + column + direction + ", id" + direction + " LIMIT " + conditions.Add(query.MaxResults) + " OFFSET " + conditions.Add(skip);
             List<T> page = await SelectAsync(sql, table, conditions, tail, details).ConfigureAwait(false);
             long remaining = Math.Max(after - skip - page.Count, 0);
             bool more = remaining > 0 && page.Count > 0;
+            T? last = more ? page[page.Count - 1] : null;
             return new EnumerationResult<T>
             {
                 MaxResults = query.MaxResults,
                 Skip = skip,
-                ContinuationToken = more ? PageToken.Encode(order, table.Column(sort.Name).Get(page[page.Count - 1]), page[page.Count - 1].Id) : null,
+                ContinuationToken = last == null ? null : PageToken.Encode(order, table.Column(sort.Name).Get(last), last.Id, sort.RankColumn == null ? null : sort.Rank(table.Column(sort.RankColumn).Get(last))),
                 EndOfResults = !more,
                 TotalRecords = total,
                 RecordsRemaining = more ? remaining : 0,

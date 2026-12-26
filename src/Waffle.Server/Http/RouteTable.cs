@@ -416,7 +416,7 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(RunUpdateRequest), ResponseType = typeof(Run)
             },
-            new ApiRoute("Runs", "DELETE", "/api/v1/runs/{id}", RoleEnum.TenantAdministrator, 204, "Delete a run with its results and content. The run must have ended.", new List<string> { "notFound", "invalidState", "pinned" })
+            new ApiRoute("Runs", "DELETE", "/api/v1/runs/{id}", RoleEnum.TenantAdministrator, 204, "Delete a run with its results, content and comparisons. The run must have ended, must not be pinned and must not be the run of a baseline.", new List<string> { "notFound", "invalidState", "pinned", "inUse" })
             {
                 // No body.
             },
@@ -715,6 +715,10 @@ namespace Waffle.Server.Http
             new ApiRoute("Analysis", "GET", "/api/v1/comparisons/{id}", RoleEnum.Viewer, 200, "Read a comparison.", new List<string> { "notFound" })
             {
                 ResponseType = typeof(Comparison)
+            },
+            new ApiRoute("Analysis", "GET", "/api/v1/comparisons/{id}/content", RoleEnum.Viewer, 200, "Download a comparison as a file. Query: format, json (default) or markdown.", new List<string> { "notFound", "invalidState", "validationFailed" })
+            {
+                ResponseMediaType = "application/octet-stream"
             },
             new ApiRoute("Analysis", "PUT", "/api/v1/comparisons/{id}", RoleEnum.TenantAdministrator, 200, "Change a comparison. Absent and null fields keep their value; an empty string clears optional text.", new List<string> { "validationFailed", "notFound", "conflict" })
             {
