@@ -1,3 +1,4 @@
+import { connectionBack, connectionLost } from './connection.ts';
 import { ApiError, errorFrom, isAbort } from './errors.ts';
 import { queryString, type Query } from './query.ts';
 
@@ -70,8 +71,11 @@ export class ApiClient {
       });
     } catch (error) {
       if (isAbort(error)) throw error;
+      connectionLost();
       throw new ApiError(0, 'unreachable', error instanceof Error ? error.message : '');
     }
+    // A proxy answers with these while the server behind it is away.
+    if ([502, 503, 504].includes(response.status)) connectionLost(); else connectionBack();
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
       if (response.status === 401 && this.token) this.onUnauthorized();

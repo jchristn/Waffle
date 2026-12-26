@@ -55,7 +55,7 @@ test('a new user reaches a first run without changing the password', async ({ pa
   await wizard.getByRole('button', { name: 'Save endpoint' }).click();
   await expect(field(page, 'endpoint')).toHaveAttribute('aria-invalid', 'true');
   await field(page, 'endpoint').fill('http://127.0.0.1:11434/v1');
-  await page.locator('#wizard-key').fill('sk-test');
+  await page.locator('input[name="key"]').fill('sk-test');
   await wizard.getByRole('button', { name: 'Save endpoint' }).click();
   await wizard.getByRole('button', { name: 'Test connection' }).click();
   await wizard.getByRole('button', { name: 'Continue' }).click();

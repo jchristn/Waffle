@@ -1,7 +1,8 @@
 import i18next from '../i18n/index.ts';
 import { formatNumber } from '../i18n/formatters.ts';
+import { HEADER_NAME, readHeaderSecrets, writeHeaderSecrets } from './headers.ts';
 
-export type FieldType = 'text' | 'password' | 'number' | 'select' | 'checkbox' | 'textarea' | 'json' | 'list' | 'pairs' | 'numberList';
+export type FieldType = 'text' | 'password' | 'number' | 'select' | 'checkbox' | 'textarea' | 'json' | 'list' | 'pairs' | 'numberList' | 'headerSecrets';
 export type FieldValue = string | boolean;
 
 export interface FieldRules {
@@ -53,15 +54,23 @@ export function parsePairs(text: string): Record<string, string> | null {
   return result;
 }
 
-function checkNumber(text: string, rules: FieldRules): string | null {
-  const n = parseNumber(text);
-  if (n === null) return say('number');
-  if (rules.integer && !Number.isInteger(n)) return say('integer');
-  if (!Number.isSafeInteger(Math.trunc(n))) return say('number');
-  const { min, max } = rules;
+function checkLimits(n: number, { min, max }: FieldRules): string | null {
   if (min !== undefined && max !== undefined && (n < min || n > max)) return say('range', { min: formatNumber(min), max: formatNumber(max) });
   if (min !== undefined && n < min) return say('min', { min: formatNumber(min) });
-  if (max !== undefined && n > max) return say('max', { max: formatNumber(max) });
+  return max !== undefined && n > max ? say('max', { max: formatNumber(max) }) : null;
+}
+
+function checkNumber(text: string, rules: FieldRules): string | null {
+  const n = parseNumber(text);
+  if (n === null) {
+    // Too many digits, or an exponent such as 1e400: a number, so the limits say more than an example of one.
+    const huge = /^[+-]?(\d+(\.\d+)?|\.\d+)(e[+-]?\d+)?$/i.test(text.trim());
+    return (huge ? checkLimits(Number(text.trim()), rules) : null) ?? say('number');
+  }
+  if (rules.integer && !Number.isInteger(n)) return say('integer');
+  const outside = checkLimits(n, rules);
+  if (outside) return outside;
+  if (!Number.isSafeInteger(Math.trunc(n))) return say('tooLarge');
   if (rules.odd && n % 2 === 0) return say('odd');
   return null;
 }
@@ -102,6 +111,14 @@ export function validateField(value: FieldValue | null | undefined, rules: Field
       return rules.options && !rules.options.includes(text) ? say('option') : null;
     case 'pairs':
       return parsePairs(text) === null ? say('pairs') : null;
+    case 'headerSecrets': {
+      const rows = readHeaderSecrets(text);
+      if (rows.some((r) => (r.name.trim() === '') !== (r.secretId === ''))) return say('headerSecret');
+      const given = rows.filter((r) => r.name.trim() !== '');
+      if (given.some((r) => !HEADER_NAME.test(r.name.trim()))) return say('headerName');
+      if (new Set(given.map((r) => r.name.trim().toLowerCase())).size < given.length) return say('headerTwice');
+      return given.some((r) => rules.options && !rules.options.includes(r.secretId)) ? say('option') : null;
+    }
     case 'json': {
       let parsed: unknown;
       try { parsed = JSON.parse(text); } catch (e) { return say('json', { detail: e instanceof Error ? e.message : '' }); }
@@ -127,12 +144,13 @@ export function validateField(value: FieldValue | null | undefined, rules: Field
 export function toWire(value: FieldValue | null | undefined, rules: FieldRules): unknown {
   if (rules.type === 'checkbox') return value === true;
   const text = typeof value === 'string' ? value : '';
-  if (text.trim() === '') return rules.type === 'list' ? [] : rules.type === 'pairs' ? {} : null;
+  if (text.trim() === '') return rules.type === 'list' ? [] : rules.type === 'pairs' || rules.type === 'headerSecrets' ? {} : null;
   switch (rules.type) {
     case 'number': return parseNumber(text);
     case 'numberList': return parseList(text).map((x) => parseNumber(x));
     case 'list': return parseList(text);
     case 'pairs': return parsePairs(text);
+    case 'headerSecrets': return Object.fromEntries(readHeaderSecrets(text).filter((r) => r.name.trim() !== '').map((r) => [r.name.trim(), r.secretId]));
     case 'json': return JSON.parse(text) as unknown;
     case 'password': case 'textarea': return text;
     default: return text.trim();
@@ -144,6 +162,7 @@ export function fromWire(value: unknown, rules: FieldRules): FieldValue {
   if (rules.type === 'checkbox') return value === true;
   if (value === null || value === undefined) return '';
   if (rules.type === 'json') return JSON.stringify(value, null, 2);
+  if (rules.type === 'headerSecrets') return writeHeaderSecrets(typeof value === 'object' && !Array.isArray(value) ? Object.entries(value).map(([name, id]) => ({ name, secretId: String(id) })) : []);
   if (Array.isArray(value)) return value.map(String).join(rules.type === 'numberList' ? ', ' : '\n');
   if (typeof value === 'object') return Object.entries(value).map(([k, v]) => `${k}: ${String(v)}`).join('\n');
   return String(value);

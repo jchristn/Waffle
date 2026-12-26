@@ -89,9 +89,9 @@ describe('names of wire values', () => {
   });
   it('names audit events, also combined ones and new ones', () => {
     expect(eventText('loginSucceeded')).toBe('Signed in');
-    expect(eventText('subjectCreated')).toBe('Subject: created');
-    expect(eventText('runUnpinned')).toBe('Run: unpinned');
-    expect(eventText('runnerEnrollmentCreated')).toBe('Runner enrollment: created');
+    expect(eventText('subjectCreated')).toBe('Subject created');
+    expect(eventText('runUnpinned')).toBe('Run unpinned');
+    expect(eventText('runnerEnrollmentCreated')).toBe('Runner enrollment created');
     expect(eventText('moonLanded')).toBe('Moon Landed');
   });
   it('names every kind of record that a page can open or create', () => {

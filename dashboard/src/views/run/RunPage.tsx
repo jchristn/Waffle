@@ -52,7 +52,7 @@ export default function RunPage() {
         title={run.name} crumbs={[{ label: t('nav.runs'), to: '/runs' }]}
         summary={<div className="row"><Badge status={run.state} />{run.model && <Tag mono>{run.model}</Tag>}{run.pinned && <Tag>{label('field', 'pinned')}</Tag>}{run.source !== 'server' && <Tag>{label('source', run.source)}</Tag>}<span>{formatDateTime(run.startedUtc ?? run.createdUtc)}</span><CopyableId value={run.id} short /></div>}
       >
-        {direct.map((a) => <button key={a.label} type="button" className={a.danger ? 'btn btn-danger' : 'btn'} onClick={a.onSelect}>{a.icon && <Icon name={a.icon} />}{a.label}</button>)}
+        {direct.map((a) => <button key={a.label} type="button" className={a.danger ? 'btn btn-danger' : 'btn'} disabled={a.disabled} onClick={a.onSelect}>{a.icon && <Icon name={a.icon} />}{a.label}</button>)}
         <button type="button" className="btn" disabled={run.overallScore === null} onClick={() => setExplain(true)}><Icon name="info" />{t('explain.title')}</button>
         <ActionMenu name={run.name} actions={actions(run).filter((a) => !direct.includes(a) && !direct.some((d) => d.label === a.label))} />
       </PageHeader>

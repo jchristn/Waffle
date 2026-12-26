@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { choiceFilter, columnsFor, numberFilter, searchFilter, textFilter, timeFilters, withCell, yesNoFilter } from '../components/columns.tsx';
+import { choiceFilter, columnsFor, numberFilter, searchFilter, textFilter, timeFilters, withCell, withTenant, yesNoFilter } from '../components/columns.tsx';
 import DataTable from '../components/DataTable.tsx';
 import Icon from '../components/Icon.tsx';
 import PageHeader from '../components/PageHeader.tsx';
@@ -10,6 +10,7 @@ import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { formatOf, formatPercent } from '../i18n/formatters.ts';
+import { useTenantNames } from '../hooks/useTenantField.ts';
 import { useText } from '../i18n/useText.ts';
 import { useRunActions } from './run/runActions.tsx';
 
@@ -30,6 +31,7 @@ export default function Runs() {
   let columns = columnsFor<Run>('!name=name', 'state', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'inputTokens=tokens', '-outputTokens', 'estimatedCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
   columns = withCell(columns, 'overallScore', (r) => <ScoreCell run={r} />);
   columns = withCell(columns, 'completedTrials', (r) => formatOf(r.completedTrials, r.trialCount), { label: t('run.trials'), numeric: true });
+  columns = withTenant(columns, useTenantNames());
   return (
     <>
       <PageHeader page="runs">{admin && <button type="button" className="btn" onClick={() => setImporting(true)}><Icon name="upload" />{t('run.import')}</button>}{start}</PageHeader>
@@ -44,7 +46,7 @@ export default function Runs() {
         empty={{ title: t('resource.none', { page: t('nav.runs') }), body: t('about.runs'), action: start, icon: 'run' }}
       />
       {dialogs}
-      {importing && <UploadDialog title={t('run.import')} help={t('run.importHelp')} accept=".json,application/json" maxBytes={256 * 1024 * 1024} withDescription={false} onClose={() => setImporting(false)} onSend={async (file, name) => { await api.importReport(file, name); setImporting(false); notify('success', t('run.importStarted')); void navigate('/jobs'); }} />}
+      {importing && <UploadDialog title={t('run.import')} help={t('run.importHelp')} accept=".json,application/json" maxBytes={256 * 1024 * 1024} withDescription={false} onClose={() => setImporting(false)} onSend={async (file, name, _description, tenantId) => { await api.importReport(file, name, tenantId); setImporting(false); notify('success', t('run.importStarted')); void navigate('/jobs'); }} />}
     </>
   );
 }
@@ -53,6 +55,6 @@ export default function Runs() {
 export function ScoreCell({ run }: { run: Run }) {
   const { t } = useText();
   if (run.overallScore === null) return <span className="muted" title={t('run.noScore')}>-</span>;
-  const range = run.overallLow !== null && run.overallHigh !== null ? `${formatPercent(run.overallLow, 0)} - ${formatPercent(run.overallHigh, 0)}` : '';
+  const range = run.overallLow !== null && run.overallHigh !== null ? `${formatPercent(run.overallLow)} - ${formatPercent(run.overallHigh)}` : '';
   return <span className="nowrap"><b>{formatPercent(run.overallScore)}</b> <span className="muted small ltr">{range}</span></span>;
 }

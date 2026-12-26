@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Action } from './ActionMenu.tsx';
 import DataTable, { type Column, type Filter } from './DataTable.tsx';
-import { Field, FormSummary, readPath, useForm, type FieldSpec } from './Form.tsx';
+import { Field, FormSummary, readPath, useForm, type FieldSpec, type FormState } from './Form.tsx';
 import Icon, { type IconName } from './Icon.tsx';
 import Modal from './Modal.tsx';
 import PageHeader from './PageHeader.tsx';
@@ -12,7 +12,9 @@ import { toApiError } from '../api/errors.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
-import { recordText, useText } from '../i18n/useText.ts';
+import { splitTenant, useTenantField, useTenantNames } from '../hooks/useTenantField.ts';
+import { withTenant } from './columns.tsx';
+import { useText } from '../i18n/useText.ts';
 
 type Kind = Extract<keyof Lists, keyof Editable>;
 interface Base { id: string }
@@ -38,62 +40,85 @@ export interface ResourceProps<K extends Kind> {
   onOpen?: (row: Lists[K]) => void;
   tools?: ReactNode;
   onCreated?: (created: unknown) => void;
+  /** Called with every saved record, for a message about what the server did with it. */
+  onSaved?: (saved: Lists[K]) => void;
   events?: readonly string[];
   children?: ReactNode;
   /** Extra content below the fields of the form. */
-  formNote?: (row: Lists[K] | null) => ReactNode;
+  formNote?: (row: Lists[K] | null, form: FormState) => ReactNode;
 }
 
 /** The page of a kind of record: list, form, inspector, copy and deletion. */
 export default function ResourcePage<K extends Kind>(props: ResourceProps<K>) {
-  const { kind, record, page, icon, columns, filters, name, fields, toRequest, extraActions, canEdit = () => true, canDelete = () => true, duplicate = true, onOpen, tools, onCreated, events, children, formNote } = props;
+  const { kind, record, page, icon, columns, filters, name, fields, toRequest, extraActions, canEdit = () => true, canDelete = () => true, duplicate = true, onOpen, tools, onCreated, onSaved, events, children, formNote } = props;
   const { t } = useText();
-  const { api, can } = useSession();
+  const { api, can, reloadTenants } = useSession();
   const { confirm, notify, notifyError } = useFeedback();
+  const tenantField = useTenantField();
+  const tenantNames = useTenantNames();
   const [version, setVersion] = useState(0);
   const [form, setForm] = useState<{ row: Lists[K] | null; source: Lists[K] | null } | null>(null);
   const [view, setView] = useState<Lists[K] | null>(null);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   useLiveReload(events ?? [`${kind.replace(/s$/, '')}.updated`], reload);
   const admin = can('tenantAdministrator');
-  const thing = recordText(record);
+  /** A new record needs its tenant while all are shown. A stored one offers only the records of its own. */
+  const specsOf = (row: Lists[K] | null): readonly FieldSpec[] => {
+    const specs = fields(row);
+    if (row) { const own = (row as { tenantId?: string | null }).tenantId; return specs.map((s) => (s.choices ? { ...s, choices: s.choices.filter((c) => !c.tenantId || !own || c.tenantId === own) } : s)); }
+    return tenantField && kind !== 'tenants' ? [tenantField, ...specs] : specs;
+  };
+
+  const loading = useRef(false);
+  const changed = () => { reload(); if (kind === 'tenants') reloadTenants(); };
 
   const remove = async (row: Lists[K]) => {
     if (!(await confirm({ title: t('resource.deleteTitle', { name: name(row) }), message: t('resource.deleteBody'), action: t('common.delete'), danger: true }))) return;
-    try { await api.remove(kind, (row as Base).id); notify('success', t('resource.deleted', { name: name(row) })); reload(); } catch (e) { notifyError(e); }
+    try { await api.remove(kind, (row as Base).id); notify('success', t('resource.deleted', { name: name(row) })); changed(); } catch (e) { notifyError(e); }
   };
+  // Lists leave out long fields, so a form or a copy made from a row alone would lose them.
+  const whole = async (row: Lists[K], done: (full: Lists[K]) => void) => {
+    if (loading.current) return;
+    loading.current = true;
+    try { done(await api.get(kind, (row as Base).id)); } catch (e) { notifyError(e); } finally { loading.current = false; }
+  };
+  const show = (row: Lists[K]) => void whole(row, setView);
+  const edit = (row: Lists[K]) => void whole(row, (full) => setForm({ row: full, source: full }));
+  const copy = (row: Lists[K]) => void whole(row, (full) => setForm({ row: null, source: { ...full, name: t('resource.copyOf', { name: name(full) }) } }));
   const actions = (row: Lists[K]): Action[] => [
-    { label: t('common.view'), icon: 'eye', onSelect: () => setView(row) },
-    ...(admin && canEdit(row) ? [{ label: t('common.edit'), icon: 'sliders' as const, onSelect: () => setForm({ row, source: row }) }] : []),
-    ...(admin && duplicate ? [{ label: t('common.duplicate'), icon: 'copy' as const, onSelect: () => setForm({ row: null, source: { ...row, name: t('resource.copyOf', { name: name(row) }) } }) }] : []),
+    { label: t('common.view'), icon: 'eye', onSelect: () => show(row) },
+    ...(admin && canEdit(row) ? [{ label: t('common.edit'), icon: 'sliders' as const, onSelect: () => edit(row) }] : []),
+    ...(admin && duplicate ? [{ label: t('common.duplicate'), icon: 'copy' as const, onSelect: () => copy(row) }] : []),
     ...(extraActions?.(row, reload) ?? []),
     ...(admin ? [{ label: t('common.delete'), icon: 'close' as const, danger: true, disabled: !canDelete(row), onSelect: () => void remove(row) }] : []),
   ];
-  const create = admin && <button type="button" className="btn btn-primary" onClick={() => setForm({ row: null, source: null })}><Icon name="plus" />{t('resource.new', { thing })}</button>;
+  const create = admin && <button type="button" className="btn btn-primary" onClick={() => setForm({ row: null, source: null })}><Icon name="plus" />{t(`newRecord.${record}`)}</button>;
 
   return (
     <>
       <PageHeader page={page}>{tools}{create}</PageHeader>
       {children}
       <DataTable
-        id={kind} columns={columns} filters={filters} version={version} defaultSort="-createdUtc"
+        id={kind} columns={kind === 'tenants' ? columns : withTenant(columns, tenantNames)} filters={filters} version={version} defaultSort="-createdUtc"
         load={useCallback((query, signal) => api.list(kind, query, signal), [api, kind])}
         rowId={(r) => (r as Base).id} rowName={name}
-        onOpen={(r) => (onOpen ? onOpen(r) : admin && canEdit(r) ? setForm({ row: r, source: r }) : setView(r))}
+        onOpen={(r) => (onOpen ? onOpen(r) : admin && canEdit(r) ? edit(r) : show(r))}
         actions={actions}
         empty={{ title: t('resource.none', { page: t(`nav.${page}`) }), body: t(`about.${page}`), action: create, icon }}
       />
       {form && (
         <ResourceForm
-          title={form.row ? t('resource.edit', { name: name(form.row) }) : t('resource.new', { thing })}
-          specs={fields(form.row)} source={form.source as Record<string, unknown> | null} note={formNote?.(form.row)}
+          title={form.row ? t('resource.edit', { name: name(form.row) }) : t(`newRecord.${record}`)}
+          specs={specsOf(form.row)} source={form.source as Record<string, unknown> | null} note={formNote && ((state) => formNote(form.row, state))}
           onClose={() => setForm(null)}
           onSave={async (values) => {
-            const request = toRequest ? toRequest(values, form.row) : (values as Editable[K]);
-            const saved = form.row ? await api.update(kind, (form.row as Base).id, request) : await api.create(kind, request);
+            const { tenantId, rest } = splitTenant(values);
+            const request = toRequest ? toRequest(rest, form.row) : (rest as Editable[K]);
+            const saved = form.row ? await api.update(kind, (form.row as Base).id, request) : await api.create(kind, request, tenantId);
             notify('success', t('resource.saved'));
             setForm(null);
-            reload();
+            changed();
+            onSaved?.(saved as Lists[K]);
             if (!form.row) onCreated?.(saved);
           }}
         />
@@ -104,7 +129,7 @@ export default function ResourcePage<K extends Kind>(props: ResourceProps<K>) {
 }
 
 /** Dialog around a list of fields. Stays open, with the server's problems on the fields, when saving fails. */
-export function ResourceForm({ title, specs, source, note, onSave, onClose, action }: { title: string; specs: readonly FieldSpec[]; source: Record<string, unknown> | null; note?: ReactNode; onSave: (values: Record<string, unknown>) => Promise<void>; onClose: () => void; action?: string }) {
+export function ResourceForm({ title, specs, source, note, onSave, onClose, action }: { title: string; specs: readonly FieldSpec[]; source: Record<string, unknown> | null; note?: ReactNode | ((form: FormState) => ReactNode); onSave: (values: Record<string, unknown>) => Promise<void>; onClose: () => void; action?: string }) {
   const { t } = useText();
   const { confirm } = useFeedback();
   // The specs are fixed while the dialog is open.
@@ -123,7 +148,7 @@ export function ResourceForm({ title, specs, source, note, onSave, onClose, acti
   const close = async () => {
     if (!form.dirty || (await confirm({ title: t('resource.discardTitle'), message: t('resource.discardBody'), action: t('resource.discard'), danger: true }))) onClose();
   };
-  const short = fixed.filter((s) => !['textarea', 'json', 'list', 'pairs', 'checkbox'].includes(s.type));
+  const short = fixed.filter((s) => !['textarea', 'json', 'list', 'pairs', 'headerSecrets', 'checkbox'].includes(s.type));
   const long = fixed.filter((s) => !short.includes(s));
   return (
     <Modal title={title} onClose={() => void close()} footer={<><button type="button" className="btn" onClick={() => void close()}>{t('common.cancel')}</button><button type="submit" form="resource-form" className="btn btn-primary" disabled={busy}>{action ?? t('common.save')}</button></>}>
@@ -131,7 +156,7 @@ export function ResourceForm({ title, specs, source, note, onSave, onClose, acti
         <FormSummary form={form} attempted={attempted} />
         <div className="form-grid">{short.map((s) => <Field key={s.name} spec={s} form={form} />)}</div>
         {long.map((s) => <Field key={s.name} spec={s} form={form} />)}
-        {note}
+        {typeof note === 'function' ? note(form) : note}
       </form>
     </Modal>
   );

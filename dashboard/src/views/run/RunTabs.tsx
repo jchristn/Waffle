@@ -45,7 +45,7 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
   return (
     <>
       <div className="tiles">
-        <button type="button" className="tile" onClick={onExplain} disabled={run.overallScore === null}><span className="tile-label">{t('run.overall')}</span><span className="tile-value num">{formatPercent(run.overallScore)}</span><span className="tile-note ltr">{run.overallScore === null ? t('run.noScore') : `${formatPercent(run.overallLow, 0)} - ${formatPercent(run.overallHigh, 0)}`}</span></button>
+        <button type="button" className="tile" onClick={onExplain} disabled={run.overallScore === null}><span className="tile-label">{t('run.overall')}</span><span className="tile-value num">{formatPercent(run.overallScore)}</span><span className="tile-note ltr">{run.overallScore === null ? t('run.noScore') : `${formatPercent(run.overallLow)} - ${formatPercent(run.overallHigh)}`}</span></button>
         <Tile label={label('field', 'caseCount')} value={formatNumber(run.caseCount)} note={run.notApplicableCount > 0 ? t('newRun.notApplicable', { count: run.notApplicableCount }) : undefined} to={`${base}/cases`} />
         <Tile label={label('field', 'trialCount')} value={formatNumber(run.trialCount)} note={t('run.trialsDone', { count: run.completedTrials, value: formatNumber(run.completedTrials) })} to={`${base}/cases`} />
         <Tile label={t('run.checksPassed')} value={formatPercent(rate)} note={formatOf(run.checksPassed, run.checksTotal)} />

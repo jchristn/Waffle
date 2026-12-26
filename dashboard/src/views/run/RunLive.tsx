@@ -10,7 +10,7 @@ import { readAll } from '../../api/waffle.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useLive } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
-import { formatCompact, formatCurrency, formatDuration, formatNumber, formatOf, formatPercent, formatRate, formatTime } from '../../i18n/formatters.ts';
+import { formatCompact, formatCurrency, formatDuration, formatList, formatNumber, formatOf, formatPercent, formatRate, formatTime } from '../../i18n/formatters.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { runEventText } from '../../utils/messages.ts';
 import { isActive } from './runActions.tsx';
@@ -22,6 +22,11 @@ export function mergeEvents(old: readonly RunEvent[], added: readonly RunEvent[]
   const all = new Map(old.map((e) => [e.id, e]));
   for (const e of added) all.set(e.id, e);
   return [...all.values()].sort((a, b) => b.sequence - a.sequence).slice(0, EVENT_LIMIT);
+}
+
+/** The settings that ended a step, by their names. */
+function limitText(names: string): string {
+  return formatList(names.split(',').map((x) => labelFor('settingName', x.trim())));
 }
 
 export function Live({ run }: { run: Run }) {
@@ -79,7 +84,7 @@ export function Live({ run }: { run: Run }) {
         <section className="panel">
           <h2>{t('live.phases')}</h2>
           {phases.error && !phases.data ? <ErrorState error={phases.error} onRetry={phases.reload} /> : !phases.data ? <Loading /> : phases.data.objects.length === 0 ? <Empty title={active ? t('live.noPhases') : t('run.noneOfKind', { title: t('live.phases') })} /> : (
-            <ul className="run-list">{phases.data.objects.map((x) => <li key={x.id}><span><strong>{label('phase', x.name)}</strong> <span className="muted small">{formatOf(x.completedCount, x.itemCount)}{x.limitReached && <>, {t('live.limit', { limit: x.limitReached })}</>}</span></span><span className="num small">{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
+            <ul className="run-list">{phases.data.objects.map((x) => <li key={x.id}><span><strong>{label('phase', x.name)}</strong> <span className="muted small">{formatOf(x.completedCount, x.itemCount)}{x.limitReached && <>, {t('live.limit', { limit: limitText(x.limitReached) })}</>}</span></span><span className="num small">{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
           )}
         </section>
         <section className="panel">

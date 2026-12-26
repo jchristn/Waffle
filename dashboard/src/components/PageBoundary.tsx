@@ -1,9 +1,13 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useEffect, type ReactNode } from 'react';
+import { onReconnect } from '../api/connection.ts';
 import Icon from './Icon.tsx';
+import { modalIsOpen } from './Modal.tsx';
 import { useText } from '../i18n/useText.ts';
 
 function PageFailed() {
   const { t } = useText();
+  // A dialog of the menu may be open above the page, and what was typed there must not get lost.
+  useEffect(() => onReconnect(() => { if (!modalIsOpen()) window.location.reload(); }), []);
   return (
     <div className="state state-error" role="alert">
       <Icon name="alert" size={26} />

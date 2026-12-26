@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Badge from '../components/Badge.tsx';
-import { choiceFilter, columnsFor, searchFilter, textFilter, withCell, yesNoFilter } from '../components/columns.tsx';
+import { choiceFilter, columnsFor, searchFilter, textFilter, withCell, withTenant, yesNoFilter } from '../components/columns.tsx';
 import CodeViewer from '../components/CodeViewer.tsx';
 import DataTable from '../components/DataTable.tsx';
 import FileBrowser from '../components/FileBrowser.tsx';
@@ -17,6 +17,7 @@ import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote } from '../hooks/useRemote.ts';
+import { useTenantNames } from '../hooks/useTenantField.ts';
 import { useText } from '../i18n/useText.ts';
 import { Validation } from './ProfileEditor.tsx';
 
@@ -33,6 +34,7 @@ function SuiteList() {
   const { confirm, notify, notifyError } = useFeedback();
   const navigate = useNavigate();
   const [version, setVersion] = useState(0);
+  const tenantNames = useTenantNames();
   const [uploading, setUploading] = useState(false);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   useLiveReload(['suite.updated'], reload);
@@ -47,13 +49,13 @@ function SuiteList() {
       <PageHeader page="suites">{admin && <button type="button" className="btn btn-primary" onClick={() => setUploading(true)}><Icon name="upload" />{t('suite.upload')}</button>}</PageHeader>
       <DataTable
         id="suites" version={version} title={t('suite.stored')} defaultSort="-createdUtc" load={useCallback((q, s) => api.list('suites', q, s), [api])} rowId={(s) => s.id} rowName={(s) => s.name} onOpen={open}
-        columns={withCell(columnsFor<Suite>('!name=name', 'description', 'builtIn', 'valid', 'suiteCount', 'templateCount', '-dimensions', '-fileCount', '-sizeBytes', '-hash', 'createdUtc=created'), 'valid', (s) => <Badge status={s.valid ? 'valid' : 'invalid'} />)}
+        columns={withTenant(withCell(columnsFor<Suite>('!name=name', 'description', 'builtIn', 'valid', 'suiteCount', 'templateCount', '-dimensions', '-fileCount', '-sizeBytes', '-hash', 'createdUtc=created'), 'valid', (s) => <Badge status={s.valid ? 'valid' : 'invalid'} />), tenantNames)}
         filters={[searchFilter(), yesNoFilter('builtIn'), yesNoFilter('valid')]}
         actions={(s) => [{ label: t('common.view'), icon: 'eye', onSelect: () => open(s) }, ...(admin && !s.builtIn ? [{ label: t('common.delete'), icon: 'close' as const, danger: true, onSelect: () => void remove(s) }] : [])]}
         empty={{ title: t('resource.none', { page: t('nav.suites') }), body: t('about.suites'), icon: 'book' }}
       />
       <Templates title={t('suite.templates')} />
-      {uploading && <UploadDialog title={t('suite.upload')} help={t('suite.uploadHelp')} accept=".zip,application/zip" maxBytes={MAX_ARCHIVE} withDescription onClose={() => setUploading(false)} onSend={async (file, name, description) => { const s = await api.upload('suites', file, name, description); setUploading(false); open(s); }} />}
+      {uploading && <UploadDialog title={t('suite.upload')} help={t('suite.uploadHelp')} accept=".zip,application/zip" maxBytes={MAX_ARCHIVE} withDescription onClose={() => setUploading(false)} onSend={async (file, name, description, tenantId) => { const s = await api.upload('suites', file, name, description, tenantId); setUploading(false); open(s); }} />}
     </>
   );
 }

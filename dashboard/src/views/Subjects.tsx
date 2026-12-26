@@ -4,14 +4,14 @@ import { choiceFilter, columnsFor, searchFilter, textFilter, withCell, yesNoFilt
 import Modal from '../components/Modal.tsx';
 import ResourcePage from '../components/ResourcePage.tsx';
 import { TestResult } from '../components/SetupWizard.tsx';
-import { Loading } from '../components/States.tsx';
+import { Loading, Notice } from '../components/States.tsx';
 import type { Subject, SubjectTestResponse } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
-import { formatRelativeTime } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
-import { endpointFields, subjectRequest } from './subjectFields.ts';
+import { formatList, formatRelativeTime } from '../i18n/formatters.ts';
+import { endpointFields, headersWithKeys, subjectRequest } from './subjectFields.ts';
 
 export default function Subjects() {
   const { t } = useText();
@@ -42,6 +42,7 @@ export default function Subjects() {
         filters={[searchFilter(), choiceFilter('access', 'access', ['api', 'harness', 'command']), choiceFilter('provider', 'provider', ['openai', 'anthropic', 'gemini']), textFilter('model'), yesNoFilter('active')]}
         fields={(s) => endpointFields(secrets).map((f) => (f.name === 'runnerOnly' && s ? { ...f, initial: String(s.runnerOnly) } : f))}
         toRequest={subjectRequest}
+        formNote={(_, form) => { const names = headersWithKeys(form.values); return <div role="status">{names.length > 0 && <Notice tone="warning">{t('subject.headerWarning', { count: names.length, names: formatList(names) })}</Notice>}</div>; }}
         extraActions={(s, reload) => (admin ? [
           { label: t('subject.test'), icon: 'plug', onSelect: () => void run(s, reload) },
           { label: t('subject.models'), icon: 'model', disabled: s.access !== 'api', onSelect: () => void showModels(s) },

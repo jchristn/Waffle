@@ -28,6 +28,14 @@ export function withCell<T>(columns: Column<T>[], key: string, render: Column<T>
   return columns.map((c) => (c.key === key ? { ...c, ...change, render } : c));
 }
 
+/** Adds the tenant of each record after the name, for a table with records of every tenant. */
+export function withTenant<T>(columns: readonly Column<T>[], names: ((id: string | null) => string) | null): Column<T>[] {
+  if (!names) return [...columns];
+  const tenant: Column<T> = { key: 'tenantId', label: i18next.t('shell.tenant'), render: (row) => <span dir="auto">{names((row as { tenantId?: string | null }).tenantId ?? null)}</span> };
+  const rest = columns.filter((c) => c.key !== 'tenantId');
+  return [...rest.slice(0, 1), tenant, ...rest.slice(1)];
+}
+
 export function options(group: string, values: readonly string[]): Option[] {
   return values.map((v) => ({ value: v, label: labelFor(group, v) }));
 }

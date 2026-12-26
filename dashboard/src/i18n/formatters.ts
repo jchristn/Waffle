@@ -154,6 +154,18 @@ export function formatList(values: readonly string[], type: 'conjunction' | 'uni
   return cached('l', tag, options, () => new Intl.ListFormat(tag, options)).format(values);
 }
 
+/** The value of a setting with its unit in the right form: 1 trial, 32,768 tokens, 4,000 and 32,000 tokens. */
+export function formatSetting(value: string, unitName: string | null): string {
+  const numbers = value.split(',').map((x) => (x.trim() === '' ? Number.NaN : Number(x)));
+  if (numbers.some((n) => !Number.isFinite(n))) return value;
+  const last = numbers.at(-1) ?? 0;
+  if (unitName === 'USD') return formatList(numbers.map((n) => formatCurrency(n)), 'unit');
+  const text = numbers.length === 1 ? formatNumber(last, 4) : formatList(numbers.map((n) => formatNumber(n, 4)));
+  if (unitName === null) return text;
+  if (numbers.length === 1 && (unitName === 'seconds' || unitName === 'ms')) return number(last, { style: 'unit', unit: unitName === 'ms' ? 'millisecond' : 'second', unitDisplay: 'long', maximumFractionDigits: 3 });
+  return i18next.exists(`settingCount.${unitName}`, { count: last }) ? i18next.t(`settingCount.${unitName}`, { count: last, value: text }) : text;
+}
+
 export function formatBoolean(value: Maybe<boolean>): string {
   if (value === null || value === undefined) return NO_VALUE;
   return i18next.t(value ? 'common.yes' : 'common.no');

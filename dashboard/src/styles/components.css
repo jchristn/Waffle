@@ -74,6 +74,8 @@
 .check { display: inline-flex; align-items: flex-start; gap: 8px; font-size: var(--fs-sm); }
 .check input { margin-top: 2px; }
 .with-button { display: flex; gap: 4px; }
+.header-secrets { display: grid; gap: 8px; justify-items: start; }
+.header-secret { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; width: 100%; }
 fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px 14px; min-width: 0; }
 legend { padding: 0 6px; font-weight: 650; font-size: var(--fs-sm); }
 .btn-small { min-height: 26px; padding: 2px 9px; font-size: var(--fs-xs); }

@@ -103,7 +103,7 @@ test('a new server: sign in, keep the password and add a model', async ({ page }
   await field(page, 'name').fill('Example model');
   await field(page, 'endpoint').fill(env('WAFFLE_REAL_MODEL'));
   await field(page, 'model').fill('example-model');
-  await page.locator('#wizard-key').fill(env('WAFFLE_REAL_KEY'));
+  await page.locator('input[name="key"]').fill(env('WAFFLE_REAL_KEY'));
   await wizard.getByRole('button', { name: 'Save endpoint' }).click();
   await wizard.getByRole('button', { name: 'Test connection' }).click();
   await expect(wizard).toContainText(/answered in \d/);

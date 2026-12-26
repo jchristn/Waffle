@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { suspiciousHeaders } from '../src/utils/headers.ts';
 import { RUN_SETTINGS } from '../src/config/runSettings.ts';
 import { contract, record, requestProblems, type Route, type Row } from './contract.ts';
 import { measured, compareRuns, DIMENSIONS, Store } from './data.ts';
@@ -49,6 +50,8 @@ function shape(kind: string, row: Row, list: boolean): Row | Record<string, unkn
 }
 
 function withhold(row: Record<string, unknown>, c: Call): Record<string, unknown> {
+  // Values of headers that seem to be keys are not for viewers.
+  if (c.user.role === 'viewer' && Array.isArray(row.headerWarnings) && row.headerWarnings.length > 0) return { ...row, headers: Object.fromEntries(Object.entries(row.headers as Record<string, string>).map(([k, v]) => [k, (row.headerWarnings as string[]).includes(k) ? '[redacted]' : v])) };
   if (canReadContent(c.user)) return row;
   if (!('contentWithheld' in row)) return row;
   const copy: Record<string, unknown> = { ...row };
@@ -98,7 +101,7 @@ function select(rows: Row[], c: Call): Row[] {
   if (after) result = result.filter((r) => Date.parse(String(r.createdUtc ?? r.atUtc)) >= Date.parse(after));
   if (before) result = result.filter((r) => Date.parse(String(r.createdUtc ?? r.atUtc)) < Date.parse(before));
   const search = c.query.get('search')?.toLowerCase();
-  if (search) result = result.filter((r) => ['id', 'name', 'email', 'description', 'caseKey', 'template', 'path', 'model', 'message', 'eventType', 'principal', 'checkKey', 'executable', 'labels'].some((k) => r[k] !== undefined && r[k] !== null && JSON.stringify(r[k]).toLowerCase().includes(search)));
+  if (search) result = result.filter((r) => ['id', 'name', 'email', 'description', 'caseKey', 'template', 'path', 'model', 'message', 'eventType', 'principal', 'resourceName', 'checkKey', 'executable', 'labels'].some((k) => r[k] !== undefined && r[k] !== null && JSON.stringify(r[k]).toLowerCase().includes(search)));
   const ordering = c.query.get('ordering') ?? list.order;
   const parts = /^(\w+?)(Ascending|Descending)$/.exec(ordering);
   if (ordering && (!parts || !list.sorts.includes(parts[1]!))) throw new Failure(400, 'validationFailed', 'This list cannot be sorted that way.', ['ordering']);
@@ -123,14 +126,33 @@ function values(kind: string, body: Record<string, unknown>): Record<string, unk
   return Object.fromEntries(Object.entries(body).filter(([k, v]) => known.has(k) && v !== null && v !== undefined));
 }
 
+/** Tenant of a new record. While there are several, a system administrator has to name one. */
+function writeTenant(c: Call, owner?: Row | null): string {
+  if (c.user.role !== 'systemAdministrator' || c.query.get('tenantId')) return c.tenant;
+  if (owner?.tenantId) return String(owner.tenantId);
+  if (store.all('Tenant').length > 1) throw new Failure(400, 'validationFailed', 'This server has several tenants.', ['tenantId'], 'required');
+  return c.tenant;
+}
+
+/** Trims a pasted key as the server does. */
+const trimKey = (value: unknown): string => String(value ?? '').replace(/^[\s\p{Cc}\u200b\u2060\ufeff]+|[\s\p{Cc}\u200b\u2060\ufeff]+$/gu, '');
+
+/** Tells which readable headers seem to hold a key, and refuses secrets of another tenant. */
+function checkHeaders(row: Row): void {
+  for (const id of Object.values((row.headerSecrets ?? {}) as Record<string, string>)) if (store.find('Secret', id)?.tenantId !== row.tenantId) throw new Failure(400, 'validationFailed', 'No such secret.', ['headerSecrets'], 'notFound');
+  row.headerWarnings = suspiciousHeaders((row.headers ?? {}) as Record<string, string>);
+}
+
 function create(kind: string, c: Call): unknown {
-  const tenantId = c.tenant;
+  const owner = kind === 'Judge' ? store.find('Subject', c.body.subjectId) : kind === 'Credential' ? store.find('User', c.body.userId ?? c.user.id) : null;
+  const tenantId = kind === 'Tenant' ? c.tenant : writeTenant(c, owner);
   if (kind !== 'Comparison' && kind !== 'User' && !String(c.body.name ?? '').trim()) throw new Failure(400, 'validationFailed', 'A name is required.', ['name'], 'required');
   if (kind === 'User' && (!c.body.email || String(c.body.password ?? '').length < 8)) throw new Failure(400, 'validationFailed', 'Email and password are required.', [c.body.email ? 'password' : 'email'], 'required');
-  if (store.all(kind).some((r) => (kind === 'User' ? r.email === c.body.email : r.name === c.body.name && r.name !== '' && c.body.name !== undefined) && (r.tenantId ?? tenantId) === tenantId)) throw new Failure(409, 'conflict');
+  if (store.all(kind).some((r) => (kind === 'User' ? r.email === c.body.email : r.name === c.body.name && r.name !== '' && c.body.name !== undefined) && (r.tenantId ?? tenantId) === tenantId)) throw new Failure(409, 'conflict', 'Taken.', [kind === 'User' ? 'email' : 'name'], 'duplicate');
   if (kind === 'Comparison') { const made = compareRuns(store, c.body, tenantId, nowIso()); if (!made) throw new Failure(400, 'comparisonInvalid'); return made; }
   const row = store.add(kind, { ...values(kind, { active: true, createdUtc: nowIso(), updatedUtc: nowIso(), ...c.body }), ...(kind === 'Tenant' ? {} : { tenantId }) });
-  if (kind === 'Secret') row.last4 = String(c.body.value ?? '').slice(-4);
+  if (kind === 'Secret') { const key = trimKey(c.body.value); row.last4 = key.slice(-4); return { ...row, valueTrimmed: key !== c.body.value }; }
+  if (kind === 'Subject') checkHeaders(row);
   if (kind === 'User') store.passwords.set(row.id, String(c.body.password));
   if (kind === 'Profile' || kind === 'Suite' || kind === 'Pack') Object.assign(row, { hash: 'sha256:new', valid: 'valid' in row ? true : undefined });
   if (kind === 'Credential') { const secret = `was_${randomUUID().replaceAll('-', '')}`; Object.assign(row, { userId: c.body.userId ?? c.user.id, accessKey: `wak_${randomUUID().slice(0, 8)}`, secretLast4: secret.slice(-4), role: c.body.role ?? 'viewer' }); return { credential: shape(kind, row, false), secretKey: secret }; }
@@ -193,8 +215,8 @@ function move(c: Call, from: string[], to: string): unknown {
 }
 
 function newRun(c: Call, subject: Row, source: Partial<Row>): Row {
-  const run = store.add('Run', { tenantId: c.tenant, name: String(c.body.name ?? '') || `${subject.name}`, state: subject.runnerOnly ? 'waitingForRunner' : 'running', source: 'server', executor: 'server', executorName: 'server', subjectId: subject.id, judgeId: c.body.judgeId, profileId: c.body.profileId, subjectName: subject.name, subjectAccess: subject.access, provider: subject.provider, model: subject.model, harness: subject.harness, selection: c.body.selection ?? ['full'], trials: 3, trialCount: 24, caseCount: 8, telemetryLevel: 'standard', telemetryComplete: true, epoch: 1, labels: c.body.labels ?? {}, startedUtc: nowIso(), createdUtc: nowIso(), updatedUtc: nowIso(), createdByUserId: c.user.id, ...source });
-  emit('run.created', c.tenant, run.id, shape('Run', run, false));
+  const run = store.add('Run', { tenantId: subject.tenantId, name: String(c.body.name ?? '') || `${subject.name}`, state: subject.runnerOnly ? 'waitingForRunner' : 'running', source: 'server', executor: 'server', executorName: 'server', subjectId: subject.id, judgeId: c.body.judgeId, profileId: c.body.profileId, subjectName: subject.name, subjectAccess: subject.access, provider: subject.provider, model: subject.model, harness: subject.harness, selection: c.body.selection ?? ['full'], trials: 3, trialCount: 24, caseCount: 8, telemetryLevel: 'standard', telemetryComplete: true, epoch: 1, labels: c.body.labels ?? {}, startedUtc: nowIso(), createdUtc: nowIso(), updatedUtc: nowIso(), createdByUserId: c.user.id, ...source });
+  emit('run.created', String(subject.tenantId), run.id, shape('Run', run, false));
   return run;
 }
 
@@ -275,12 +297,12 @@ const HANDLERS: Record<string, Handler> = {
   },
   'POST /api/v1/server/restart': () => { emit('server.stopping', null, null, {}); downUntil = Date.now() + 1500; setTimeout(() => { instanceId = randomUUID(); store.all('SettingInfo').forEach((s) => { s.pendingRestart = false; }); for (const s of sockets.keys()) s.close(1001); }, 50); return { status: 'restarting', checks: {} }; },
   'GET /api/v1/auth/me': (c) => ({ user: shape('User', c.user, false), tenant: shape('Tenant', store.find('Tenant', c.user.tenantId)!, false), role: c.user.role, credentialId: null, sessionId: 'session', expiresUtc: new Date(Date.now() + 8 * 3600000).toISOString(), canReadContent: canReadContent(c.user) }),
-  'POST /api/v1/auth/password': (c) => { if (store.passwords.get(c.user.id) !== c.body.currentPassword) throw new Failure(400, 'invalidCredentials'); store.passwords.set(c.user.id, String(c.body.newPassword)); return undefined; },
+  'POST /api/v1/auth/password': (c) => { if (store.passwords.get(c.user.id) !== c.body.currentPassword) throw new Failure(400, 'invalidCredentials', 'The current password is wrong.', ['currentPassword'], 'incorrect'); store.passwords.set(c.user.id, String(c.body.newPassword)); return undefined; },
   'POST /api/v1/subjects/{id}/test': (c) => { const s = own('Subject', c.ids[0], c); const works = !s.runnerOnly && !String(s.endpoint).includes('bad'); Object.assign(s, { lastTestUtc: nowIso(), lastTestSucceeded: works, lastTestMessage: works ? 'Answered in 412 ms' : 'The endpoint did not answer.' }); return record0('SubjectTestResponse', works ? { succeeded: true, message: 'It answered.', servedModel: s.model, reply: 'Hello from the model.', durationMs: 412 } : { succeeded: false, message: 'The endpoint did not answer.', errorCode: s.runnerOnly ? 'runnerRequired' : 'endpointUnreachable', durationMs: 5000 }); },
   'GET /api/v1/subjects/{id}/models': (c) => { const s = own('Subject', c.ids[0], c); return page([{ id: s.model }, { id: 'small-3b-instruct' }], c); },
   'POST /api/v1/templates/{id}/preview': (c) => ({ templateId: c.ids[0], seed: c.body.seed ?? 42, cases: [1, 2, 3].slice(0, Number(c.body.count ?? c.body.variants ?? 3)).map((variant) => ({ caseId: `${c.ids[0]}#00${variant}`, variant, system: 'You are a careful assistant.', prompts: [`Look up order ${7740 + variant} and tell me when it ships.`], parameters: { order: String(7740 + variant) }, reference: 'It ships on Friday.' })) }),
-  'POST /api/v1/suites/upload': (c) => store.add('Suite', { tenantId: c.tenant, name: c.query.get('name') || 'Uploaded suite', description: c.query.get('description'), hash: 'sha256:up', fileCount: 1, sizeBytes: 400, suiteCount: 1, templateCount: 2, dimensions: ['grounding'], valid: true, createdUtc: nowIso(), updatedUtc: nowIso() }),
-  'POST /api/v1/packs/upload': (c) => store.add('Pack', { tenantId: c.tenant, name: c.query.get('name') || 'Uploaded pack', description: c.query.get('description'), hash: 'sha256:up', fileCount: 4, sizeBytes: 900, taskCount: 1, valid: true, createdUtc: nowIso(), updatedUtc: nowIso() }),
+  'POST /api/v1/suites/upload': (c) => store.add('Suite', { tenantId: writeTenant(c), name: c.query.get('name') || 'Uploaded suite', description: c.query.get('description'), hash: 'sha256:up', fileCount: 1, sizeBytes: 400, suiteCount: 1, templateCount: 2, dimensions: ['grounding'], valid: true, createdUtc: nowIso(), updatedUtc: nowIso() }),
+  'POST /api/v1/packs/upload': (c) => store.add('Pack', { tenantId: writeTenant(c), name: c.query.get('name') || 'Uploaded pack', description: c.query.get('description'), hash: 'sha256:up', fileCount: 4, sizeBytes: 900, taskCount: 1, valid: true, createdUtc: nowIso(), updatedUtc: nowIso() }),
   'POST /api/v1/suites/validate': () => ({ valid: true, errors: [], warnings: [], itemCount: 1 }), 'POST /api/v1/packs/validate': () => ({ valid: true, errors: [], warnings: [], itemCount: 1 }),
   'POST /api/v1/suites/{id}/validate': (c) => { const s = own('Suite', c.ids[0], c); return { valid: s.valid, errors: s.errors, warnings: [], itemCount: s.templateCount }; },
   'POST /api/v1/packs/{id}/validate': (c) => { const s = own('Pack', c.ids[0], c); return { valid: s.valid, errors: s.errors, warnings: [], itemCount: s.taskCount }; },
@@ -302,11 +324,11 @@ const HANDLERS: Record<string, Handler> = {
   'GET /api/v1/trials/{id}/timeline': timeline,
   'GET /api/v1/payloads/{id}/content': (c) => { const p = own('Payload', c.ids[0], c); if (!canReadContent(c.user)) throw new Failure(403, 'contentForbidden'); const x = store.content.get(p.id)!; return { type: x.type, bytes: x.bytes } satisfies Raw; },
   'GET /api/v1/analytics/scores': (c) => analytics('scores', c), 'GET /api/v1/analytics/latency': (c) => analytics('latency', c), 'GET /api/v1/analytics/usage': (c) => analytics('usage', c), 'GET /api/v1/analytics/errors': (c) => analytics('errors', c),
-  'POST /api/v1/imports': (c) => { if (!('runId' in c.body) && !('schemaVersion' in c.body)) throw new Failure(400, 'reportInvalid'); return job(c, { kind: 'import', fileName: c.query.get('name') }); },
+  'POST /api/v1/imports': (c) => { if (!('runId' in c.body) && !('schemaVersion' in c.body)) throw new Failure(400, 'reportInvalid'); return job(c, { tenantId: writeTenant(c), kind: 'import', fileName: c.query.get('name') }); },
   'POST /api/v1/exports': (c) => job(c, { kind: 'export', runId: (c.body.runIds as string[] | undefined)?.[0] ?? c.body.runId, fileName: 'run.json' }),
   'GET /api/v1/exports/{id}/content': (c) => { own('Job', c.ids[0], c); return { type: 'application/json', bytes: Buffer.from('{"schemaVersion":"1.0"}') } satisfies Raw; },
   'POST /api/v1/jobs/{id}/cancel': (c) => Object.assign(own('Job', c.ids[0], c), { state: 'cancelled', cancelRequested: true }), 'POST /api/v1/jobs/{id}/retry': (c) => Object.assign(own('Job', c.ids[0], c), { state: 'queued', errorCode: null, errorMessage: null }),
-  'POST /api/v1/runner-enrollments': (c) => ({ enrollment: shape('RunnerEnrollment', store.add('RunnerEnrollment', { tenantId: c.tenant, name: c.body.name, expiresUtc: new Date(Date.now() + 900000).toISOString() }), false), token: `wre_${randomUUID().replaceAll('-', '')}` }),
+  'POST /api/v1/runner-enrollments': (c) => ({ enrollment: shape('RunnerEnrollment', store.add('RunnerEnrollment', { tenantId: writeTenant(c), name: c.body.name, expiresUtc: new Date(Date.now() + 900000).toISOString() }), false), token: `wre_${randomUUID().replaceAll('-', '')}` }),
   'POST /api/v1/runners/{id}/revoke': (c) => Object.assign(own('Runner', c.ids[0], c), { state: 'revoked', revokedUtc: nowIso() }),
   'GET /api/v1/request-history/summary': (c) => {
     const allowed = contract.records.RequestHistorySummaryQuery!.fields.map((f) => f.name);
@@ -352,7 +374,9 @@ function general(c: Call): unknown {
       drop(named, row.id);
     } else {
       if (row.protected && c.body.active === false) throw new Failure(409, 'protected');
+      if (c.body.name !== undefined && store.all(named).some((r) => r.id !== row.id && r.tenantId === row.tenantId && r.name === c.body.name)) throw new Failure(409, 'conflict', 'Taken.', ['name'], 'duplicate');
       Object.assign(row, values(named, c.body), { id: row.id, updatedUtc: nowIso() });
+      if (named === 'Subject') checkHeaders(row);
       for (const [k, v] of Object.entries(c.body)) if (v === null && k in row && k !== 'id') row[k] = null;
       result = row;
     }
@@ -436,6 +460,7 @@ function answer(req: http.IncomingMessage, res: http.ServerResponse, bytes: Buff
   const found = match(method, url.pathname);
   if (!found) throw new Failure(404, 'routeNotFound');
   const { route, ids } = found;
+  if (route.path === '/api/v1/auth/options') { send(res, 200, { defaultSignIn: store.passwords.get('usr_admin') === 'password' }); return; }
   if (route.path === '/api/v1/auth/login') { send(res, 200, login(body)); return; }
   const user = identify(req.headers);
   if (!user) throw new Failure(401, 'notAuthenticated');

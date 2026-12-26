@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isAbort, toApiError, type ApiError } from '../api/errors.ts';
+import { onReconnect } from '../api/connection.ts';
 import { modalIsOpen } from '../components/Modal.tsx';
 
 export interface Remote<T> {
@@ -45,6 +46,10 @@ export function useRemote<T>(load: ((signal: AbortSignal) => Promise<T>) | null,
     const timer = setInterval(() => { if (!document.hidden && !modalIsOpen()) reload(); }, refreshMs);
     return () => clearInterval(timer);
   }, [refreshMs, reload]);
+
+  // What failed while the connection was away loads by itself once it is back.
+  const failed = state.error !== null && [0, 502, 503, 504].includes(state.error.status);
+  useEffect(() => (failed ? onReconnect(reload) : undefined), [failed, reload]);
 
   return { ...state, loading, reload };
 }
