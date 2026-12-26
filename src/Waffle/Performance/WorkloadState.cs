@@ -13,6 +13,7 @@ namespace Waffle.Performance
         private int _Interrupted = 0;
         private int _FailuresInARow = 0;
         private volatile ReportMessage? _Stopped = null;
+        private double _HeldMs = 0;
 
         internal PlannedWorkload Plan { get; }
 
@@ -37,6 +38,20 @@ namespace Waffle.Performance
         {
             get { return _FailuresInARow; }
             set { _FailuresInARow = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Whether a measured request was sent. Waits before it are not part of the duration.
+        /// </summary>
+        internal bool Began { get; set; }
+
+        /// <summary>
+        /// Time after the first measured request in which other work held the place of the next one.
+        /// </summary>
+        internal double HeldMs
+        {
+            get { return _HeldMs; }
+            set { _HeldMs = Guard.AtLeastZero(value); }
         }
 
         /// <summary>

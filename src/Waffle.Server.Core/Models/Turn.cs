@@ -122,7 +122,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Time waiting for the model.
+        /// Time the model took to respond, waits inside Waffle left out.
         /// </summary>
         public double? ModelMs
         {

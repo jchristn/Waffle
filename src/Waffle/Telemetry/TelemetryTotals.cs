@@ -49,6 +49,21 @@ namespace Waffle.Telemetry
         internal string? ServedModel { get; private set; }
         internal string? FinishReason { get; private set; }
 
+        /// <summary>
+        /// Time to the first output of the responses that show it, or null when none did.
+        /// </summary>
+        internal double? FirstOutputWait { get; private set; }
+
+        /// <summary>
+        /// Time from the first output to the end of those responses, or null when none showed it.
+        /// </summary>
+        internal double? Generating { get; private set; }
+
+        /// <summary>
+        /// Why the last response that cannot be divided has no time of its first output, or null.
+        /// </summary>
+        internal TelemetryMissingEnum? Undivided { get; private set; }
+
         internal double? Stage(TelemetryStageEnum stage)
         {
             double ms;
@@ -98,7 +113,7 @@ namespace Waffle.Telemetry
                     else
                     {
                         Requests++;
-                        AddStage(TelemetryStageEnum.Model, record.DurationMs ?? 0);
+                        AddRequest((RequestTelemetry)record);
                     }
                     break;
                 case AttemptTelemetry a:
@@ -128,6 +143,30 @@ namespace Waffle.Telemetry
             }
         }
 
+        // A host's own agent may record requests without their attempts. One that was refused or canceled before its first attempt only waited.
+        private void AddRequest(RequestTelemetry r)
+        {
+            if (r.Attempts > 0 || r.RefusedBy != null || r.Status == TelemetryStatusEnum.Canceled) return;
+            AddStage(TelemetryStageEnum.Model, r.DurationMs ?? 0);
+            Undivided = TelemetryMissingEnum.NotMeasuredBySubject;
+        }
+
+        private void AddTimes(AttemptTelemetry a, bool retried)
+        {
+            AddStage(TelemetryStageEnum.RequestWait, (a.LimiterWaitMs ?? 0) + (a.RateLimitWaitMs ?? 0));
+            if (retried) AddStage(TelemetryStageEnum.RetryWait, a.RetryDelayMs ?? 0);
+            double took = a.DurationMs ?? a.TotalMs ?? 0;
+            AddStage(TelemetryStageEnum.Model, took);
+            if (a.FirstOutputMs == null)
+            {
+                Undivided = AttemptMath.ReasonOf(a, "firstOutputMs");
+                return;
+            }
+            double first = Math.Min(a.FirstOutputMs.Value, took);
+            FirstOutputWait = (FirstOutputWait ?? 0) + first;
+            Generating = (Generating ?? 0) + (took - first);
+        }
+
         private void AddAttempt(AttemptTelemetry a, bool judge)
         {
             bool retried = a.RetryDecision == TelemetryRetryEnum.Retried;
@@ -143,6 +182,7 @@ namespace Waffle.Telemetry
             }
             Attempts++;
             if (retried) Retries++;
+            AddTimes(a, retried);
             Input = Sum(Input, a.InputTokens);
             Output = Sum(Output, a.OutputTokens);
             CachedInput = Sum(CachedInput, a.CachedInputTokens);

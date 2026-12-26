@@ -67,10 +67,11 @@ for (const width of [390, 768, 1360]) {
 
 test.describe('cost totals', () => {
   interface Group { costUsd: number | null; pricedRuns: number; unpricedRuns: number; runs: number }
+  // Costs of the cases only. What measurements cost is part of `numbers.spec.ts`.
   const answer = async (page: Page, change: (g: Group, index: number) => Partial<Group>) => page.route('**/api/v1/analytics/usage?*', async (route) => {
     const real = await route.fetch();
     const body = (await real.json()) as { objects: Group[] };
-    await route.fulfill({ response: real, json: { ...body, objects: body.objects.map((g, i) => ({ ...g, ...change(g, i) })) } });
+    await route.fulfill({ response: real, json: { ...body, objects: body.objects.map((g, i) => ({ ...g, measurementCostUsd: null, ...change(g, i) })) } });
   });
   const tile = (page: Page) => page.locator('.tile', { hasText: /cost/i });
 

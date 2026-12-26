@@ -8,7 +8,9 @@ namespace Test.Shared.Server.Support
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.KnownFlaw;
+    using Test.Shared.Runs;
     using Waffle;
+    using Waffle.Judging;
     using Waffle.Reporting;
 
     /// <summary>
@@ -55,6 +57,15 @@ namespace Test.Shared.Server.Support
         }
 
         /// <summary>
+        /// Report with checks of a judge.
+        /// </summary>
+        /// <returns>JSON.</returns>
+        public static Task<byte[]> JudgedAsync()
+        {
+            return _Made.GetOrAdd("judged", _ => new Lazy<Task<byte[]>>(() => EvaluateAsync(new BehaviorModel(), new List<string> { "writing.clarity" }, 1, 1, new VotingJudge("P")))).Value;
+        }
+
+        /// <summary>
         /// Read a report.
         /// </summary>
         /// <param name="json">JSON.</param>
@@ -70,11 +81,12 @@ namespace Test.Shared.Server.Support
             return _Made.GetOrAdd(name, _ => new Lazy<Task<byte[]>>(() => EvaluateAsync(model, dimensions, variants, trials))).Value;
         }
 
-        private static async Task<byte[]> EvaluateAsync(BehaviorModel model, List<string> dimensions, int variants, int trials)
+        private static async Task<byte[]> EvaluateAsync(BehaviorModel model, List<string> dimensions, int variants, int trials, IJudge? judge = null)
         {
             WaffleEvaluator evaluator = new WaffleEvaluator();
             EvaluationRequest request = FlawRunner.Request(dimensions, variants, trials);
             request.Transcripts = TranscriptRetentionEnum.All;
+            request.Judge = judge;
             EvaluationPlan plan = await evaluator.PlanAsync(request, CancellationToken.None).ConfigureAwait(false);
             using BehaviorSubject subject = new BehaviorSubject(model, plan.Cases.Select(c => c.Case));
             request.Subject = subject;

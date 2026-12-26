@@ -1,12 +1,15 @@
 namespace Waffle.Server.Core.Models
 {
     using System;
+    using System.Collections.Generic;
 
     /// <summary>
     /// One attempt at a case.
     /// </summary>
     public class Trial : IEntity, IContentRecord
     {
+        private static readonly string[] _Times = new string[] { "totalMs", "queueMs", "setupMs", "requestWaitMs", "retryWaitMs", "firstOutputWaitMs", "generatingMs", "responseMs", "modelMs", "toolMs", "gradingMs", "cleanupMs", "otherMs" };
+
         private string _Id = Ids.New(Ids.Trial);
         private string _TenantId = "";
         private string _RunId = "";
@@ -26,6 +29,16 @@ namespace Waffle.Server.Core.Models
         private double? _ModelMs = null;
         private double? _ToolMs = null;
         private double? _GradingMs = null;
+        private double? _SetupMs = null;
+        private double? _RequestWaitMs = null;
+        private double? _RetryWaitMs = null;
+        private double? _FirstOutputWaitMs = null;
+        private double? _GeneratingMs = null;
+        private double? _ResponseMs = null;
+        private double? _CleanupMs = null;
+        private double? _OtherMs = null;
+        private double? _TotalMs = null;
+        private Dictionary<string, string> _Missing = new Dictionary<string, string>();
         private long _InputTokens = 0;
         private long _OutputTokens = 0;
         private long? _CachedInputTokens = null;
@@ -164,7 +177,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Duration.
+        /// Duration of the conversation with the model, as the report states it: waits before and between requests included, the queue and grading left out.
         /// </summary>
         public long DurationMs
         {
@@ -182,7 +195,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Time waiting for the model.
+        /// Time the model took to respond. Waits inside Waffle are left out; requestWaitMs and retryWaitMs have them.
         /// </summary>
         public double? ModelMs
         {
@@ -206,6 +219,87 @@ namespace Waffle.Server.Core.Models
         {
             get { return _GradingMs; }
             set { _GradingMs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Time preparing.
+        /// </summary>
+        public double? SetupMs
+        {
+            get { return _SetupMs; }
+            set { _SetupMs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Time requests were held back inside Waffle: for the request rate, for a place among all requests, or for room in a budget.
+        /// </summary>
+        public double? RequestWaitMs
+        {
+            get { return _RequestWaitMs; }
+            set { _RequestWaitMs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Pauses between a failed attempt and the next one.
+        /// </summary>
+        public double? RetryWaitMs
+        {
+            get { return _RetryWaitMs; }
+            set { _RetryWaitMs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Time to the first output, added up over the responses that show it. Part of modelMs.
+        /// </summary>
+        public double? FirstOutputWaitMs
+        {
+            get { return _FirstOutputWaitMs; }
+            set { _FirstOutputWaitMs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Time from the first output to the end of the same responses. Part of modelMs.
+        /// </summary>
+        public double? GeneratingMs
+        {
+            get { return _GeneratingMs; }
+            set { _GeneratingMs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Time of the responses that cannot be divided: not streamed, failed before any output, or from a harness. Part of modelMs.
+        /// </summary>
+        public double? ResponseMs
+        {
+            get { return _ResponseMs; }
+            set { _ResponseMs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Time cleaning up.
+        /// </summary>
+        public double? CleanupMs
+        {
+            get { return _CleanupMs; }
+            set { _CleanupMs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// The rest of totalMs.
+        /// </summary>
+        public double? OtherMs
+        {
+            get { return _OtherMs; }
+            set { _OtherMs = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// The whole time of the trial, from waiting for its turn to the end. It is the sum of queueMs, setupMs, requestWaitMs, retryWaitMs, modelMs, toolMs, gradingMs, cleanupMs and otherMs.
+        /// </summary>
+        public double? TotalMs
+        {
+            get { return _TotalMs; }
+            set { _TotalMs = Require.AtLeastZero(value); }
         }
 
         /// <summary>
@@ -318,6 +412,15 @@ namespace Waffle.Server.Core.Models
             set { _CreatedUtc = Require.Utc(value); }
         }
 
+        /// <summary>
+        /// Field to the reason why it has no value, one of <c>missingReason</c> in the code lists.
+        /// </summary>
+        public Dictionary<string, string> Missing
+        {
+            get { return _Missing; }
+            set { _Missing = Require.NoNulls(value); }
+        }
+
         /// <inheritdoc />
         public bool ContentWithheld { get; set; } = false;
 
@@ -326,6 +429,28 @@ namespace Waffle.Server.Core.Models
         {
             ContentWithheld = !String.IsNullOrEmpty(Error);
             Error = null;
+        }
+
+        /// <summary>
+        /// The reasons that concern the times of a trial.
+        /// </summary>
+        internal static Dictionary<string, string> TimesOf(IReadOnlyDictionary<string, string> missing)
+        {
+            Require.NotNull(missing, nameof(missing));
+            Dictionary<string, string> ret = new Dictionary<string, string>();
+            foreach (string name in _Times)
+                if (missing.TryGetValue(name == "totalMs" ? "durationMs" : name, out string? reason)) ret[name] = reason;
+            return ret;
+        }
+
+        /// <summary>
+        /// The reasons of a trial that is known from its report only, which has no more than the duration.
+        /// </summary>
+        internal static Dictionary<string, string> TimesNotRecorded()
+        {
+            Dictionary<string, string> ret = new Dictionary<string, string>();
+            foreach (string name in _Times) ret[name] = "notRecorded";
+            return ret;
         }
     }
 }
