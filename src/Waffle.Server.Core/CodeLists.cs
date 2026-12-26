@@ -6,6 +6,7 @@ namespace Waffle.Server.Core
     using Waffle.Reporting;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Runs;
+    using Waffle.Server.Core.Settings;
     using Waffle.Subjects;
     using Waffle.Telemetry;
 
@@ -97,6 +98,7 @@ namespace Waffle.Server.Core
             { "reportMessage", ReportMessageCodes.All },
             { "planMessage", RunMessageCodes.Plan },
             { "eventCode", RunMessageCodes.Events },
+            { "serverSettingUnit", SettingUnits.All },
             { "healthStatus", HealthStatuses },
             { "healthCheck", HealthChecks },
             { "healthResult", HealthResults }

@@ -28,11 +28,11 @@ namespace Test.Shared.Server.Docs
             StringBuilder ret = new StringBuilder();
             foreach (IGrouping<string, SettingDefinition> group in SettingsCatalog.All.GroupBy(s => s.Group))
             {
-                ret.Append("\n### Settings of `" + group.Key + "`\n\n| Setting | Default | Limits | Applies | Meaning |\n|---|---|---|---|---|\n");
+                ret.Append("\n### Settings of `" + group.Key + "`\n\n| Setting | Name | Default | Limits | Applies | Meaning |\n|---|---|---|---|---|---|\n");
                 foreach (SettingDefinition setting in group)
                 {
                     string? value = setting.Get(defaults);
-                    ret.Append("| `" + setting.Name + "` | " + (String.IsNullOrEmpty(value) ? "empty" : "`" + value.Replace(",", ", ", StringComparison.Ordinal) + "`") + " | " + Limits(setting) + " | " + (setting.Live ? "at once" : "after a restart") + " | " + setting.Description + (setting.Secret ? " Secret: the API never returns it." : "") + " |\n");
+                    ret.Append("| `" + setting.Name + "` | " + setting.Title + " | " + (String.IsNullOrEmpty(value) ? "empty" : "`" + value.Replace(",", ", ", StringComparison.Ordinal) + "`") + " | " + Limits(setting) + " | " + (setting.Live ? "at once" : "after a restart") + " | " + setting.Description + (setting.Secret ? " Secret: the API never returns it." : "") + " |\n");
                 }
             }
             return ret.Append('\n').ToString();
@@ -84,7 +84,7 @@ namespace Test.Shared.Server.Docs
             if (setting.AllowedValues.Count > 0) return String.Join(", ", setting.AllowedValues.Select(v => "`" + v + "`"));
             if (setting.Type == "boolean") return "`true`, `false`";
             if (setting.Minimum == null || setting.Maximum == null) return setting.Type;
-            return setting.Minimum.Value.ToString("N0", CultureInfo.InvariantCulture) + " to " + setting.Maximum.Value.ToString("N0", CultureInfo.InvariantCulture);
+            return setting.Minimum.Value.ToString("N0", CultureInfo.InvariantCulture) + " to " + setting.Maximum.Value.ToString("N0", CultureInfo.InvariantCulture) + (setting.Unit == null ? "" : " " + setting.Unit);
         }
     }
 }

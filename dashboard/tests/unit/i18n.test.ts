@@ -125,7 +125,8 @@ describe('formatters', () => {
   it.each([[0.4, '0.4 ms'], [420, '420 ms'], [3200, '3.2 sec'], [61_000, '1 min, 1 sec'], [3_600_000, '1 hr'], [90_061_000, '1 day, 1 hr']])('writes %d ms', (ms, text) => expect(f.formatDuration(ms)).toBe(text));
   it('writes sizes, shares and money', () => {
     expect(f.formatBytes(999)).toBe('999 bytes');
-    expect(f.formatBytes(1500)).toBe('1.5 kB');
+    expect(f.formatBytes(1536)).toBe('1.5 kB');
+    expect(f.formatBytes(1023)).toBe('1,023 bytes');
     expect(f.formatPercent(0.1234)).toBe('12.3%');
     expect(f.formatCurrency(0.0123)).toBe('$0.0123');
     expect(f.formatCurrency(12)).toBe('$12.00');
