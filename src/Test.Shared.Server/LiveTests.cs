@@ -121,6 +121,9 @@ namespace Test.Shared.Server
                 active.State = RunnerRunStateEnum.Running;
                 await link.SendAsync(new RunnerHeartbeat { SentUtc = DateTime.UtcNow, Sequence = ++sequence, ActiveRuns = new List<RunnerActiveRun> { active } }, ct).ConfigureAwait(false);
                 await link.ReceiveAsync<RunnerHeartbeatAck>(ct).ConfigureAwait(false);
+                // The answer comes before the counters are taken over. Messages are handled in order, so the next answer proves it.
+                await link.SendAsync(new RunnerHeartbeat { SentUtc = DateTime.UtcNow, Sequence = ++sequence }, ct).ConfigureAwait(false);
+                await link.ReceiveAsync<RunnerHeartbeatAck>(ct).ConfigureAwait(false);
                 return Numbers(await ExecutorApiTests.ReadAsync(host, run.Id, ct).ConfigureAwait(false));
             }
             RunnerActiveRun Counted(int completed)

@@ -29,7 +29,7 @@ namespace Test.Shared.Server.Support
             {
                 n++;
                 // Fields that exist only in answers have no column.
-                if (property.Name == "Id" || property.Name == "ContentWithheld" || property.Name == "TrialsToRepeat" || !property.CanWrite) continue;
+                if (property.Name == "Id" || property.Name == "ContentWithheld" || property.Name == "TrialsToRepeat" || property.Name == "KeyState" || !property.CanWrite) continue;
                 property.SetValue(ret, references.TryGetValue(property.Name, out string? reference) ? reference : Value(property, n));
             }
             return ret;

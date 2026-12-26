@@ -11,6 +11,7 @@ namespace Test.Shared.Server
     using Test.Shared.Server.Support;
     using Touchstone.Core;
     using Waffle.Catalog;
+    using Waffle.Configuration;
     using Waffle.Server;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
@@ -118,6 +119,8 @@ namespace Test.Shared.Server
             }
             RunPlanResponse all = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
             CoreAssert.Equal(Quick(), Names(all), "no selection means quick, as in waffle run");
+            string trials = RunSettingCatalog.Find("trials")!.DefaultText!;
+            CoreAssert.True(all.Settings.Any(s => s.Name == "trials" && s.Value == trials) && all.Trials == all.ApplicableCases * Int32.Parse(trials, System.Globalization.CultureInfo.InvariantCulture), "trials without a setting: " + all.Trials + " of " + all.ApplicableCases + " cases");
             RunPlanResponse every = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = new string[] { "all" } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
             CoreAssert.True(every.Dimensions.Count > 15, "all is still there: " + every.Dimensions.Count);
             RunPlanResponse quick = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = (string[]?)null }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
