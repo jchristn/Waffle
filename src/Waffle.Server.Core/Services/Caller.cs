@@ -48,11 +48,6 @@ namespace Waffle.Server.Core.Services
         public TenantScope Scope { get; }
 
         /// <summary>
-        /// Tenant that new records go to.
-        /// </summary>
-        public string WriteTenantId { get; }
-
-        /// <summary>
         /// Whether the caller may read captured content.
         /// </summary>
         public bool CanReadContent
@@ -97,7 +92,6 @@ namespace Waffle.Server.Core.Services
             if (tenantId != null && role != RoleEnum.SystemAdministrator && tenantId != tenant.Id) throw new ServerException(ErrorCodes.TenantNotFound, "No such tenant.");
             string? single = role == RoleEnum.SystemAdministrator ? tenantId : tenant.Id;
             Scope = single == null ? TenantScope.All : TenantScope.For(single);
-            WriteTenantId = single ?? tenant.Id;
         }
 
         /// <summary>

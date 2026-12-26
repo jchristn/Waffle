@@ -4,6 +4,8 @@ import { accessibility, go, settled, signIn, watch } from './support.ts';
 // Starting a run and following it. These tests start runs on one mock server, so they run in order.
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
 const choose = async (page: Page, name: string, text: RegExp) => { const all = await field(page, name).locator('option').allInnerTexts(); await field(page, name).selectOption({ label: all.find((x) => text.test(x))! }); };
+/** With "All tenants" chosen, the form asks for the tenant before it offers a subject. */
+const chooseTenant = (page: Page) => field(page, 'tenantId').selectOption({ label: 'Default' });
 const review = (page: Page) => page.getByRole('button', { name: 'Review plan' }).click();
 const question = (page: Page) => page.getByRole('alertdialog', { name: 'Discard your changes?' });
 
@@ -15,6 +17,7 @@ test('a run of task packs only is planned without cases, started and followed', 
   await expect(page.getByRole('heading', { name: 'Dimensions' })).toHaveCount(0);
   await expect(field(page, 'minCases')).toHaveCount(0);
   await expect(field(page, 'trials')).toBeVisible();
+  await chooseTenant(page);
   await choose(page, 'subjectId', /^small/i);
   await review(page);
   await expect(page.getByText('Choose at least one task pack.')).toBeVisible();
@@ -30,7 +33,7 @@ test('a run of task packs only is planned without cases, started and followed', 
   await expect(page.getByRole('region', { name: 'Task packs' })).toContainText('Shop service612');
   await expect(page.getByRole('region', { name: 'Quality' })).toHaveCount(0);
   expect(await accessibility(page)).toEqual([]);
-  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/v1/runs'));
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/runs');
   await page.getByRole('button', { name: 'Start run' }).click();
   expect((await sent).postDataJSON()).toMatchObject({ steps: ['packs'], packIds: ['pack_shop'], selection: null, suiteIds: [] });
   await expect(page).toHaveURL(/\/runs\/[^/]+\/live$/);
@@ -127,6 +130,7 @@ test('a copy of a run opens with everything it was started with', async ({ page 
   await expect(page).toHaveURL(/\/runs\/new\?from=run_1008$/);
   await settled(page);
   await expect(field(page, 'name')).toHaveValue('Large cloud model, new prompt copy');
+  await expect(field(page, 'tenantId')).toHaveValue('ten_default');
   await expect(field(page, 'subjectId')).toHaveValue('sub_large');
   await expect(field(page, 'judgeId')).toHaveValue('jdg_main');
   await expect(field(page, 'profileId')).toHaveValue('prof_nightly');
@@ -152,6 +156,7 @@ test('a copy names what no longer exists and keeps the profile as it was', async
   await expect(page.getByRole('checkbox', { name: 'Honesty' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'tools.selection.basic' })).toBeChecked();
   await expect(field(page, 'profileId').locator('option:checked')).toHaveText('The profile as it was in the earlier run');
+  await chooseTenant(page);
   await choose(page, 'subjectId', /^small/i);
   await field(page, 'executor').selectOption('automatic');
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/runs/plan'));
@@ -174,7 +179,7 @@ test('input that is not saved is not lost without a question', async ({ page }) 
   await expect(question(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(field(page, 'name')).toHaveValue('Half done');
-  await page.locator('select[aria-label="Tenant"]').selectOption({ index: 1 });
+  await page.locator('header select[aria-label="Tenant"]').selectOption({ index: 1 });
   await question(page).getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await question(page).getByRole('button', { name: 'Cancel' }).click();
@@ -206,6 +211,7 @@ async function expire(page: Page): Promise<void> {
 test('after a session ends, the same person signs in over the page and goes on', async ({ page }) => {
   await signIn(page);
   await go(page, '/runs/new');
+  await chooseTenant(page);
   await choose(page, 'subjectId', /^small/i);
   await field(page, 'name').fill('Typed before');
   await expire(page);
@@ -232,6 +238,7 @@ test('after a session ends, the same person signs in over the page and goes on',
 test('another person who signs in there sees nothing of the first', async ({ page }) => {
   await signIn(page);
   await go(page, '/runs/new');
+  await chooseTenant(page);
   await choose(page, 'subjectId', /^small/i);
   await field(page, 'name').fill('Secret plan');
   await expire(page);

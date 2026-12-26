@@ -76,7 +76,7 @@ namespace Waffle.Server.Core.Services
             caller.Demand(RoleEnum.SystemAdministrator);
             Tenant ret = new Tenant { Name = Input.Text(request.Name, "name", true)!, Active = request.Active ?? true, AllowViewerContent = request.AllowViewerContent ?? false };
             await _Database.Tenants.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "tenantCreated", "tenant", ret.Id, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "tenantCreated", "tenant", ret.Id, ret.Name, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -98,7 +98,7 @@ namespace Waffle.Server.Core.Services
             ret.AllowViewerContent = request.AllowViewerContent ?? ret.AllowViewerContent;
             ret.UpdatedUtc = Require.Now();
             await _Database.Tenants.UpdateAsync(ret, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "tenantUpdated", "tenant", ret.Id, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "tenantUpdated", "tenant", ret.Id, ret.Name, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -115,8 +115,9 @@ namespace Waffle.Server.Core.Services
             if (tenant.Protected || tenant.Id == caller.Tenant.Id) throw new ServerException(ErrorCodes.Protected, "This tenant cannot be deleted.");
             if (await _Database.Runs.CountAsync(TenantScope.For(id), RunStates.Active, token).ConfigureAwait(false) > 0) throw new ServerException(ErrorCodes.Conflict, "The tenant has active runs. Cancel them first.");
             await _Database.Tenants.DeleteAsync(TenantScope.All, id, token).ConfigureAwait(false);
-            _Content.DeleteTenant(id);
             await _Audit.RecordAsync(caller, "tenantDeleted", "tenant", id, tenant.Name, token: token).ConfigureAwait(false);
+            // Last, because the records are gone already and a job that still writes can keep a folder for a moment.
+            await _Content.DeleteTenantAsync(id, token).ConfigureAwait(false);
         }
 
         /// <summary>List users.</summary>
@@ -159,7 +160,7 @@ namespace Waffle.Server.Core.Services
             CheckRole(caller, role);
             User ret = new User
             {
-                TenantId = caller.WriteTenantId,
+                TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false),
                 Email = Input.Email(request.Email, "email"),
                 PasswordHash = PasswordHasher.Hash(Input.Password(request.Password, "password"), _Settings.PasswordIterations),
                 FirstName = Input.KeepOptional(request.FirstName, null),
@@ -168,7 +169,7 @@ namespace Waffle.Server.Core.Services
                 Active = request.Active ?? true
             };
             await _Database.Users.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "userCreated", "user", ret.Id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "userCreated", "user", ret.Id, ret.Email, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -200,7 +201,7 @@ namespace Waffle.Server.Core.Services
             ret.UpdatedUtc = Require.Now();
             await _Database.Users.UpdateAsync(ret, token).ConfigureAwait(false);
             if (end) await _Database.Sessions.RevokeForUserAsync(ret.Id, caller.Session?.Id, "account changed", token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "userUpdated", "user", ret.Id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "userUpdated", "user", ret.Id, ret.Email, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 
@@ -276,7 +277,7 @@ namespace Waffle.Server.Core.Services
                 ExpiresUtc = Expiry(request.ExpiresUtc)
             };
             await _Database.Credentials.CreateAsync(ret, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "credentialCreated", "credential", ret.Id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "credentialCreated", "credential", ret.Id, ret.Name, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return new CredentialCreatedResponse { Credential = ret, SecretKey = secret };
         }
 
@@ -301,7 +302,7 @@ namespace Waffle.Server.Core.Services
             ret.ExpiresUtc = request.ExpiresUtc == null ? ret.ExpiresUtc : Expiry(request.ExpiresUtc);
             ret.UpdatedUtc = Require.Now();
             await _Database.Credentials.UpdateAsync(ret, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "credentialUpdated", "credential", ret.Id, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "credentialUpdated", "credential", ret.Id, ret.Name, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 

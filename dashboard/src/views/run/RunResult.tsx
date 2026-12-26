@@ -22,7 +22,7 @@ export default function RunResult({ run }: { run: Run }) {
     <section className="panel stack-sm" aria-labelledby="run-result" data-testid="run-result">
       <h2 id="run-result">{t('result.title', { state: label('status', run.state) })}</h2>
       {kind !== 'none' && <p className="result-line"><strong>{resultText(run, t)}</strong></p>}
-      {kind === 'score' && run.overallLow !== null && run.overallHigh !== null && <p>{t('result.range', { low: formatPercent(run.overallLow, 0), high: formatPercent(run.overallHigh, 0) })}</p>}
+      {kind === 'score' && run.overallLow !== null && run.overallHigh !== null && <p>{t('result.range', { low: formatPercent(run.overallLow), high: formatPercent(run.overallHigh) })}</p>}
       <p className="muted">{t(`result.help.${kind}`)}</p>
       {kind === 'score' && run.completedPackTrials > 0 && <p>{t('result.packs', { passed: formatNumber(run.passedPackTrials), total: formatNumber(run.completedPackTrials) })}</p>}
       <div className="row">

@@ -11,7 +11,7 @@ export default function Judges() {
   const nameOf = (id: string) => subjects.find((s) => s.id === id)?.name ?? id;
   const fields: FieldSpec[] = [
     { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128 },
-    { name: 'subjectId', label: label('field', 'subjectId'), type: 'select', required: true, choices: subjects.filter((s) => s.access === 'api').map((s) => ({ value: s.id, label: s.name })), help: t('judge.subjectHelp') },
+    { name: 'subjectId', label: label('field', 'subjectId'), type: 'select', required: true, choices: subjects.filter((s) => s.access === 'api').map((s) => ({ value: s.id, label: s.name, tenantId: s.tenantId })), help: t('judge.subjectHelp') },
     { name: 'family', label: label('field', 'family'), type: 'text', maxLength: 64, help: t('judge.familyHelp') },
     { name: 'kappa', label: label('field', 'kappa'), type: 'number', min: -1, max: 1, help: t('judge.kappaHelp') },
     { name: 'maxTokens', label: label('field', 'maxTokens'), type: 'number', integer: true, required: true, min: 16, max: 100000, initial: '4096' },

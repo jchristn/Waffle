@@ -19,6 +19,19 @@ namespace Waffle.Server.Core.Services
     /// </summary>
     public sealed class AuthService
     {
+        /// <summary>
+        /// Address of the administrator of a new server.
+        /// </summary>
+        public const string DefaultEmail = "admin@waffle";
+
+        /// <summary>
+        /// Password of the administrator of a new server.
+        /// </summary>
+        public const string DefaultPassword = "password";
+
+        private readonly object _DefaultLock = new object();
+        private string? _CheckedHash = null;
+        private bool _CheckedResult = false;
         private readonly IDatabase _Database;
         private readonly SecuritySettings _Settings;
         private readonly LoginLimiter _Limiter;
@@ -55,12 +68,29 @@ namespace Waffle.Server.Core.Services
             await _Database.Users.CreateAsync(new User
             {
                 TenantId = tenant.Id,
-                Email = "admin@waffle",
+                Email = DefaultEmail,
                 Role = RoleEnum.SystemAdministrator,
                 Protected = true,
-                PasswordHash = PasswordHasher.Hash("password", _Settings.PasswordIterations)
+                PasswordHash = PasswordHasher.Hash(DefaultPassword, _Settings.PasswordIterations)
             }, token).ConfigureAwait(false);
             return true;
+        }
+
+        /// <summary>
+        /// What the sign-in page may show. The answer says only whether the address and password of a new server still work, which
+        /// anybody can find out by trying them.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Options.</returns>
+        public async Task<SignInOptions> OptionsAsync(CancellationToken token = default)
+        {
+            foreach (User user in await _Database.Users.ReadByEmailAsync(DefaultEmail, token).ConfigureAwait(false))
+            {
+                if (!user.Active || !HasDefaultPassword(user.PasswordHash)) continue;
+                Tenant? tenant = await _Database.Tenants.ReadAsync(TenantScope.All, user.TenantId, token).ConfigureAwait(false);
+                if (tenant != null && tenant.Active) return new SignInOptions { DefaultSignIn = true };
+            }
+            return new SignInOptions();
         }
 
         /// <summary>
@@ -93,7 +123,7 @@ namespace Waffle.Server.Core.Services
             if (tenants.Count < 1)
             {
                 _Limiter.Fail(email);
-                await _Audit.RecordAsync(info, "loginFailed", "failure", email, users.Count < 1 ? "unknown address" : matches.Count < 1 ? "wrong password" : "not active", users.FirstOrDefault()?.TenantId, users.FirstOrDefault()?.Id, token).ConfigureAwait(false);
+                await _Audit.RecordAsync(info, "loginFailed", "failure", email, users.Count < 1 ? "unknown address" : matches.Count < 1 ? "wrong password" : "not active", users.FirstOrDefault()?.TenantId, users.FirstOrDefault()?.Id, token: token).ConfigureAwait(false);
                 throw new ServerException(ErrorCodes.InvalidCredentials, "The email address or password is wrong.");
             }
             if (tenants.Count > 1) throw new ServerException(ErrorCodes.TenantRequired, "This address belongs to several tenants. Send the tenant id.").With("tenantIds", String.Join(",", tenants.Select(t => t.Id)));
@@ -112,7 +142,7 @@ namespace Waffle.Server.Core.Services
             }, token).ConfigureAwait(false);
             user.LastLoginUtc = Require.Now();
             await _Database.Users.UpdateAsync(user, token).ConfigureAwait(false);
-            await _Audit.RecordAsync(info, "loginSucceeded", "success", email, null, user.TenantId, user.Id, token).ConfigureAwait(false);
+            await _Audit.RecordAsync(info, "loginSucceeded", "success", email, null, user.TenantId, user.Id, token: token).ConfigureAwait(false);
             return new LoginResponse { Token = secret, ExpiresUtc = session.ExpiresUtc, User = user, Tenant = tenants[0] };
         }
 
@@ -199,15 +229,15 @@ namespace Waffle.Server.Core.Services
             if (!PasswordHasher.Verify(request.CurrentPassword, user.PasswordHash))
             {
                 _Limiter.Fail(user.Email);
-                await _Audit.RecordAsync(caller, "passwordChanged", "user", user.Id, "wrong current password", "failure", token: token).ConfigureAwait(false);
-                throw new ServerException(ErrorCodes.InvalidCredentials, "The current password is wrong.", 400);
+                await _Audit.RecordAsync(caller, "passwordChanged", "user", user.Id, user.Email, "wrong current password", "failure", token: token).ConfigureAwait(false);
+                throw new ServerException(ErrorCodes.InvalidCredentials, "The current password is wrong.", 400).Field("currentPassword", "incorrect", "The current password is wrong.");
             }
             _Limiter.Succeed(user.Email);
             user.PasswordHash = PasswordHasher.Hash(next, _Settings.PasswordIterations);
             user.UpdatedUtc = Require.Now();
             await _Database.Users.UpdateAsync(user, token).ConfigureAwait(false);
             await _Database.Sessions.RevokeForUserAsync(user.Id, session.Id, "password changed", token).ConfigureAwait(false);
-            await _Audit.RecordAsync(caller, "passwordChanged", "user", user.Id, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "passwordChanged", "user", user.Id, user.Email, token: token).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -228,6 +258,18 @@ namespace Waffle.Server.Core.Services
                 ExpiresUtc = caller.Session?.ExpiresUtc ?? caller.Credential?.ExpiresUtc,
                 CanReadContent = caller.CanReadContent
             };
+        }
+
+        private bool HasDefaultPassword(string hash)
+        {
+            // Checking a password is slow on purpose, and everybody may ask. So a hash is checked once.
+            lock (_DefaultLock)
+            {
+                if (_CheckedHash == hash) return _CheckedResult;
+                _CheckedResult = PasswordHasher.Verify(DefaultPassword, hash);
+                _CheckedHash = hash;
+                return _CheckedResult;
+            }
         }
 
         private static Session NeedSession(Caller caller)

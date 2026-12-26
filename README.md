@@ -174,7 +174,7 @@ A runner calls API endpoints at first, and everything else has to be allowed on 
 
 ## MCP
 
-The server has an MCP endpoint at `http://127.0.0.1:8840/mcp`. Create a credential on the Credentials page of the
+The server has an MCP endpoint at `http://127.0.0.1:8840/mcp`. Create a credential on the Access keys page of the
 dashboard, and connect a client, for example Claude Code:
 
 ```bash

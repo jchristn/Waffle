@@ -16,6 +16,9 @@ export function reasonText(reason: string): string {
 
 /** The server sends a stable code. Text comes from the catalog, and the server's English only when the code is new. */
 export function errorText(error: ApiError): string {
+  // The field says more than the code: which value exists already, or which of two passwords is wrong.
+  const exact = error.fields.find((f) => f.code === 'duplicate' || f.code === 'incorrect');
+  if (exact) return fieldErrorText(exact);
   if (error.code === 'noExecutor' && typeof error.parameters.reason === 'string') {
     const remedy = typeof error.parameters.remedy === 'string' ? ` ${i18next.t('newRun.runnerRemedy')} \u2066${error.parameters.remedy}\u2069` : '';
     return `${i18next.t('error.noExecutor')} ${reasonText(error.parameters.reason)}${remedy}`;
@@ -26,6 +29,8 @@ export function errorText(error: ApiError): string {
 export function fieldErrorText(problem: FieldProblem): string {
   const key = `validation.${problem.code}`;
   const known: Record<string, string> = { required: 'validation.required', unknown: 'validation.option', notFound: 'error.notFound' };
+  if (problem.code === 'duplicate') return i18next.t(problem.field === 'email' ? 'validation.duplicateEmail' : 'validation.duplicate');
+  if (problem.code === 'incorrect' && problem.field === 'currentPassword') return i18next.t('validation.currentPassword');
   // Codes such as `outOfRange` carry no limits, and the server's message names them.
   const direct = known[problem.code];
   return direct ? i18next.t(direct) : problem.message || (i18next.exists(key) ? i18next.t(key) : i18next.t('error.validationFailed'));

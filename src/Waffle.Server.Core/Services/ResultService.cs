@@ -103,7 +103,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(runId, nameof(runId));
             Run run = await RunAsync(caller, runId, token).ConfigureAwait(false);
             byte[] ret = await _Reports.ReadAsync(run, caller.CanReadContent, caller.CanReadContent, token).ConfigureAwait(false);
-            if (caller.CanReadContent) await _Audit.RecordAsync(caller, "contentRead", "report", runId, tenantId: run.TenantId, token: token).ConfigureAwait(false);
+            if (caller.CanReadContent) await _Audit.RecordAsync(caller, "contentRead", "report", runId, run.Name, tenantId: run.TenantId, token: token).ConfigureAwait(false);
             return ret;
         }
 

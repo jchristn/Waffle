@@ -111,6 +111,7 @@ namespace Waffle.Server.Core.Runs
         {
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            caller = await InRunTenantAsync(caller, request, token).ConfigureAwait(false);
             RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
             EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
             string level = Level(draft, false);
@@ -437,27 +438,33 @@ namespace Waffle.Server.Core.Runs
         {
             Run ret = await ReadAsync(caller, id, token).ConfigureAwait(false);
             _Events.Publish(type, ret.TenantId, id, ret);
-            await _Audit.RecordAsync(caller, audit, "run", id, reason, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, audit, "run", id, ret.Name, reason, tenantId: ret.TenantId, token: token).ConfigureAwait(false);
             return ret;
+        }
+
+        /// <summary>A run belongs to the tenant of its subject, unless the caller works in one tenant.</summary>
+        private async Task<Caller> InRunTenantAsync(Caller caller, RunRequest request, CancellationToken token)
+        {
+            return caller.InTenant(await WriteTenant.OfSubjectAsync(_Database, caller, request.SubjectId, token).ConfigureAwait(false));
         }
 
         private async Task<Run?> RepeatedAsync(Caller caller, string? key, string hash, CancellationToken token)
         {
-            Run? ret = String.IsNullOrEmpty(key) ? null : await _Database.Runs.ReadByIdempotencyKeyAsync(caller.WriteTenantId, key, token).ConfigureAwait(false);
+            Run? ret = String.IsNullOrEmpty(key) ? null : await _Database.Runs.ReadByIdempotencyKeyAsync(caller.Scope.TenantId!, key, token).ConfigureAwait(false);
             if (ret != null && ret.RequestHash != hash) throw new ServerException(ErrorCodes.IdempotencyMismatch, "The idempotency key was used with another request.").With("runId", ret.Id);
             return ret;
         }
 
         private async Task<Judge> JudgeAsync(Caller caller, string id, CancellationToken token)
         {
-            Judge ret = await _Database.Judges.ReadAsync(TenantScope.For(caller.WriteTenantId), id, token).ConfigureAwait(false) ?? throw ServerException.Invalid("judgeId", "notFound", "There is no such judge.");
+            Judge ret = await _Database.Judges.ReadAsync(TenantScope.For(caller.Scope.TenantId!), id, token).ConfigureAwait(false) ?? throw ServerException.Invalid("judgeId", "notFound", "There is no such judge.");
             return ret.Active ? ret : throw ServerException.Invalid("judgeId", "invalid", "The judge " + ret.Name + " is turned off.");
         }
 
         private async Task<RunDraft> DraftAsync(Caller caller, RunRequest request, CancellationToken token)
         {
             Require.NotNull(request, nameof(request));
-            TenantScope scope = TenantScope.For(caller.WriteTenantId);
+            TenantScope scope = TenantScope.For(caller.Scope.TenantId!);
             string subjectId = Input.Text(request.SubjectId, "subjectId", true)!;
             Subject subject = await _Database.Subjects.ReadAsync(scope, subjectId, token).ConfigureAwait(false) ?? throw ServerException.Invalid("subjectId", "notFound", "There is no such subject.");
             if (!subject.Active) throw ServerException.Invalid("subjectId", "invalid", "The subject " + subject.Name + " is turned off.");
@@ -465,23 +472,22 @@ namespace Waffle.Server.Core.Runs
             Subject? judgeSubject = judge == null ? null : await _Database.Subjects.ReadAsync(scope, judge.SubjectId, token).ConfigureAwait(false);
             string executor = Input.Text(request.Executor, "executor", false) ?? "automatic";
             if (executor != "automatic" && executor != "server" && executor != "runner") throw ServerException.Invalid("executor", "invalid", "`executor` must be automatic, server or runner.");
-            Caller inTenant = caller.InTenant(caller.WriteTenantId);
             string? runnerId = Input.Text(request.RunnerId, "runnerId", false);
             if (runnerId != null && await _Database.Runners.ReadAsync(scope, runnerId, token).ConfigureAwait(false) == null) throw ServerException.Invalid("runnerId", "notFound", "There is no such runner.");
             List<Pack> packs = new List<Pack>();
             foreach (string id in Input.Texts(request.PackIds, new List<string>(), "packIds"))
             {
-                Pack pack = await _Catalog.ReadPackAsync(inTenant, id, token).ConfigureAwait(false);
+                Pack pack = await _Catalog.ReadPackAsync(caller, id, token).ConfigureAwait(false);
                 packs.Add(pack.Valid ? pack : throw ServerException.Invalid("packIds", "invalid", "The pack " + pack.Name + " did not pass validation."));
             }
             List<PackOutline> outlines = new List<PackOutline>();
             foreach (Pack pack in packs) outlines.Add(await _Catalog.OutlineAsync(pack, token).ConfigureAwait(false));
             List<string> hashes = outlines.ConvertAll(o => o.Hash);
-            RunProfile? profile = await _Profiles.FindAsync(inTenant, Input.Text(request.ProfileId, "profileId", false), request.Profile, "profile", token).ConfigureAwait(false);
+            RunProfile? profile = await _Profiles.FindAsync(caller, Input.Text(request.ProfileId, "profileId", false), request.Profile, "profile", token).ConfigureAwait(false);
             profile = PerformanceStep.Choose(profile, request.Steps, subject, packs.Count > 0);
             RunSettings? settings = ProfileService.ParseSettings(request.Settings);
             if (settings?.Judge != null) throw ServerException.Invalid("settings", "invalid", "Send the judge of a run as `judgeId`.");
-            Dictionary<string, RunJudge> named = await RunJudge.FindAsync(_Database, caller.WriteTenantId, profile, token).ConfigureAwait(false);
+            Dictionary<string, RunJudge> named = await RunJudge.FindAsync(_Database, caller.Scope.TenantId!, profile, token).ConfigureAwait(false);
             string? missing = RunJudge.Names(profile).FirstOrDefault(n => !named.ContainsKey(n));
             if (missing != null) throw ServerException.Invalid(request.ProfileId != null ? "profileId" : "profile", "invalid", "The profile names the judge " + missing + ", which does not exist or is turned off.");
             List<string> selection = Input.Texts(request.Selection, new List<string>(), "selection", 500);
@@ -489,12 +495,12 @@ namespace Waffle.Server.Core.Runs
             if (request.Selection != null && selection.Count < 1) throw ServerException.Invalid("selection", "required", "`selection` is empty. Name at least one dimension, group or template, or leave the field out to run the profile's selection or `" + DimensionCatalog.DefaultSelection + "`.");
             if (selection.Count < 1) selection = profile?.Selection?.ToList() ?? new List<string>();
             if (selection.Count < 1) selection.Add(DimensionCatalog.DefaultSelection);
-            RunWork work = new RunWork(caller.WriteTenantId) { Subject = subject, JudgeSubject = named.Values.Select(n => n.Subject).FirstOrDefault(n => n.RunnerOnly) ?? judgeSubject, HasPacks = packs.Count > 0, PackHashes = hashes, HasProfile = profile != null, HasPerformance = PerformanceStep.IsOn(profile) && PerformanceStep.CanMeasure(subject), HasSuites = request.SuiteIds?.Count > 0, RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count), Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
+            RunWork work = new RunWork(caller.Scope.TenantId!) { Subject = subject, JudgeSubject = named.Values.Select(n => n.Subject).FirstOrDefault(n => n.RunnerOnly) ?? judgeSubject, HasPacks = packs.Count > 0, PackHashes = hashes, HasProfile = profile != null, HasPerformance = PerformanceStep.IsOn(profile) && PerformanceStep.CanMeasure(subject), HasSuites = request.SuiteIds?.Count > 0, RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count), Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
             Input.Map(request.Labels, new Dictionary<string, string>(), "labels", 256);
             RunDraft ret = new RunDraft(request, subject, work)
             {
                 Judge = judge, JudgeSubject = judgeSubject, Profile = profile, Settings = settings, NamedJudges = named, Selection = selection, Packs = packs, Outlines = outlines,
-                Suites = await _Catalog.SourcesAsync(inTenant, Input.Texts(request.SuiteIds, new List<string>(), "suiteIds"), token).ConfigureAwait(false)
+                Suites = await _Catalog.SourcesAsync(caller, Input.Texts(request.SuiteIds, new List<string>(), "suiteIds"), token).ConfigureAwait(false)
             };
             if (MainStep(ret) == RunStepEnum.Packs && !work.HasPerformance && Packs(ret)!.Trials < 1) throw ServerException.Invalid("packIds", "invalid", "The profile turns off every task of these packs, so the run would do nothing.");
             return ret;
@@ -609,6 +615,7 @@ namespace Waffle.Server.Core.Runs
         {
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            caller = await InRunTenantAsync(caller, request, token).ConfigureAwait(false);
             string? key = Input.Text(request.IdempotencyKey, "idempotencyKey", false);
             request.IdempotencyKey = null;
             string hash = Tokens.Hash((parent?.Id ?? "") + "|" + ServerJson.Serialize(request));
@@ -636,7 +643,7 @@ namespace Waffle.Server.Core.Runs
             string level = Level(draft, warnings.Any(w => w.Code == RunMessageCodes.ContentStorageFull));
             Run run = new Run
             {
-                TenantId = caller.WriteTenantId,
+                TenantId = caller.Scope.TenantId!,
                 Name = Input.Text(request.Name, "name", false) ?? DefaultName(draft),
                 Source = RunSourceEnum.Server,
                 State = Start(option),
@@ -694,7 +701,7 @@ namespace Waffle.Server.Core.Runs
                 return new RunCreated(await RepeatedAsync(caller, run.IdempotencyKey, run.RequestHash!, token).ConfigureAwait(false) ?? throw new InvalidOperationException("The first run is missing.", e), true);
             }
             _Events.Publish("run.created", run.TenantId, run.Id, run);
-            await _Audit.RecordAsync(caller, "runCreated", "run", run.Id, tenantId: run.TenantId, token: token).ConfigureAwait(false);
+            await _Audit.RecordAsync(caller, "runCreated", "run", run.Id, run.Name, tenantId: run.TenantId, token: token).ConfigureAwait(false);
             _Scheduler.Wake();
             return new RunCreated(run, false);
         }

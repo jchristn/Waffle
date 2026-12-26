@@ -85,6 +85,19 @@ namespace Waffle.Server.Core.Database
             _Clauses.Add(Require.NotBlank(clause, nameof(clause)));
         }
 
+        /// <summary>
+        /// The column equals a value, or a JSON map in another column has it as a value. Null adds no condition.
+        /// </summary>
+        internal void EqualOrInMap(string column, string map, string? value)
+        {
+            Require.NotBlank(column, nameof(column));
+            Require.NotBlank(map, nameof(map));
+            if (value == null) return;
+            // Names of the map are header names, and a value follows a colon.
+            string text = ServerJson.Serialize(value).Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
+            _Clauses.Add("(" + column + " = " + Add(value) + " OR " + map + " LIKE " + Add("%:" + text + "%") + " ESCAPE '\\')");
+        }
+
         internal void Below(string column, object? value)
         {
             Compare(column, " < ", value);

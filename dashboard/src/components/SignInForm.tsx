@@ -4,7 +4,7 @@ import { toApiError } from '../api/errors.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useText } from '../i18n/useText.ts';
 
-/** What a new server accepts. Shown on purpose: nothing requires changing it. */
+/** What a new server accepts. Shown on purpose while it works: nothing requires changing it. */
 const DEFAULT_EMAIL = 'admin@waffle';
 const DEFAULT_PASSWORD = 'password';
 

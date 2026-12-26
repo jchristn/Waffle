@@ -61,7 +61,7 @@ namespace Waffle.Server.Core.Requests
             conditions.Equal("access", Access);
             conditions.Equal("provider", Provider);
             conditions.Equal("model", Model);
-            conditions.Equal("secret_id", SecretId);
+            conditions.EqualOrInMap("secret_id", "header_secrets", SecretId);
             conditions.Equal("active", Active);
         }
     }

@@ -4,9 +4,11 @@ import Icon from './Icon.tsx';
 import LanguageSelector from './LanguageSelector.tsx';
 import PageBoundary from './PageBoundary.tsx';
 import PasswordDialog from './PasswordDialog.tsx';
+import TenantChooser from './TenantChooser.tsx';
 import SetupWizard, { useSetupDismissed } from './SetupWizard.tsx';
 import ActionMenu from './ActionMenu.tsx';
 import Tour from './Tour.tsx';
+import { REPOSITORY } from '../config/links.ts';
 import { NAVIGATION, activeItem } from '../config/navigation.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
@@ -14,7 +16,6 @@ import { useRemote } from '../hooks/useRemote.ts';
 import { useStored } from '../hooks/useStored.ts';
 import { useText } from '../i18n/useText.ts';
 
-export const REPOSITORY = 'https://github.com/jchristn/waffle';
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 
 /** Keeps the entry of the open page visible in a long menu. */
@@ -22,7 +23,7 @@ const showInMenu = (link: HTMLAnchorElement | null) => { link?.scrollIntoView?.(
 
 export default function Layout() {
   const { t, label, locale } = useText();
-  const { api, identity, can, signOut, link, tenantId, setTenantId } = useSession();
+  const { api, identity, can, signOut, link, tenantId } = useSession();
   const { theme, toggle } = useTheme();
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useStored('waffle.sidebar.collapsed', false, isBoolean);
@@ -35,8 +36,6 @@ export default function Layout() {
   const item = activeItem(pathname);
 
   const { data: info } = useRemote(useCallback((signal: AbortSignal) => api.serverInfo(signal), [api]), 60000);
-  const isSystem = can('systemAdministrator');
-  const { data: tenants } = useRemote(useCallback((signal: AbortSignal) => (isSystem ? api.list('tenants', { maxResults: 1000, ordering: 'nameAscending' }, signal) : Promise.resolve(null)), [api, isSystem]));
   const canSetUp = can('tenantAdministrator');
   const { data: subjects } = useRemote(useCallback((signal: AbortSignal) => (canSetUp && !setupDismissed ? api.list('subjects', { maxResults: 1 }, signal) : Promise.resolve(null)), [api, canSetUp, setupDismissed]));
 
@@ -100,12 +99,7 @@ export default function Layout() {
           <button type="button" className="icon-btn" aria-label={menuName} title={menuName} aria-controls="sidebar" aria-expanded={open || !collapsed} onClick={toggleSidebar}><Icon name="menu" size={18} /></button>
           <span className="chip" title={linkText} role="status"><span className={`signal ${link === 'live' ? 'signal-good' : link === 'offline' ? 'signal-bad' : ''}`} /><span className="hide-small">{linkText}</span></span>
           <span className="chip hide-medium ltr" title={t('shell.server')}><span>{window.location.host}</span></span>
-          {isSystem && tenants ? (
-            <select className="language hide-small" aria-label={t('shell.tenant')} title={t('shell.tenant')} value={tenantId} onChange={(e) => setTenantId(e.target.value)}>
-              <option value="">{t('shell.allTenants')}</option>
-              {tenants.objects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
-          ) : <span className="chip hide-small" title={t('shell.tenant')}><span>{identity?.tenant.name}</span></span>}
+          <TenantChooser place="topbar" />
         </div>
         <div className="topbar-tools">
           <span className="chip hide-medium" title={identity?.user.email}><span className="ltr">{identity?.user.email}</span></span>
@@ -117,6 +111,7 @@ export default function Layout() {
           <button type="button" className="icon-btn" onClick={() => void signOut()} aria-label={t('shell.signOut')} title={t('shell.signOut')}><Icon name="logout" size={18} /></button>
         </div>
       </header>
+      <TenantChooser place="strip" />
       {/* Another tenant means other records, so the page starts again. */}
       <main id="main" ref={main} className="main" tabIndex={-1} key={tenantId}><div className="page"><PageBoundary address={pathname}><Outlet /></PageBoundary></div></main>
       {wizard && <SetupWizard onClose={() => setWizard(false)} />}

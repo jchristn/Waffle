@@ -19,6 +19,9 @@ namespace Waffle.Server.Core.Database
 
         internal abstract bool IsUniqueViolation(DbException exception);
 
+        /// <summary>Name of the unique index that refused a record, or "" when the database does not say.</summary>
+        internal abstract string UniqueIndex(DbException exception);
+
         internal abstract bool IsForeignKeyViolation(DbException exception);
 
         internal abstract bool IsUnavailable(DbException exception);

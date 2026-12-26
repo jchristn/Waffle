@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { RUN_SETTINGS, type RunSettingInfo, type ScopeName, type StepName } from '../config/runSettings.ts';
 import type { ResolvedSetting } from '../api/types.ts';
 import { fromWire, toWire, validateField, type FieldRules } from '../utils/validate.ts';
-import { formatNumber } from '../i18n/formatters.ts';
+import { formatNumber, formatSetting } from '../i18n/formatters.ts';
 import i18next from '../i18n/index.ts';
 import { labelFor, useText } from '../i18n/useText.ts';
 import { readPath, writePath } from './Form.tsx';
@@ -119,7 +119,7 @@ function SettingInput({ info, value, resolved, readOnly, onChange, onProblem, cl
         {!readOnly && text !== '' && <button type="button" className="icon-btn" aria-label={clearText} title={clearText} onClick={() => { edit(''); setDraft(null); }}><Icon name="close" size={13} /></button>}
       </div>
       <p id={`${id}-h`} className="field-help">{label('settingHelp', info.name)} {range}{!info.affectsResults && <> {t('setting.noEffect')}</>}</p>
-      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span className="ltr">{resolved.value ?? t('setting.unset')}</span> <span className="tag">{originText(resolved)}</span></p>}
+      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span dir="auto">{resolved.value === null ? t('setting.unset') : rules.type === 'select' ? choice(resolved.value) : info.unit ? formatSetting(resolved.value, info.unit) : resolved.value}</span> <span className="tag">{originText(resolved)}</span></p>}
       {problem && <p className="field-error" role="alert"><Icon name="alert" size={12} />{problem}</p>}
     </div>
   );

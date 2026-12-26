@@ -32,6 +32,24 @@ namespace Waffle.Server.Core.Services
             return value == null ? old : String.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
+        /// <summary>
+        /// A pasted key without the white space, line ends and invisible characters around it. Passwords are never changed like this.
+        /// </summary>
+        internal static string Key(string value)
+        {
+            int from = 0;
+            int to = value.Length;
+            while (from < to && IsBlank(value[from])) from++;
+            while (to > from && IsBlank(value[to - 1])) to--;
+            return value.Substring(from, to - from);
+        }
+
+        private static bool IsBlank(char value)
+        {
+            // A zero width space, a word joiner and a byte order mark come with text copied from a page or a file.
+            return Char.IsWhiteSpace(value) || Char.IsControl(value) || value == '\u200B' || value == '\u2060' || value == '\uFEFF';
+        }
+
         internal static string Password(string? value, string field)
         {
             if (String.IsNullOrEmpty(value)) throw ServerException.Invalid(field, "required", "A password is required.");

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Action } from '../../components/ActionMenu.tsx';
 import { ResourceForm } from '../../components/ResourcePage.tsx';
@@ -26,14 +26,24 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const admin = can('tenantAdministrator');
-  const attempt = async (work: () => Promise<unknown>, after: () => void = reload) => { try { await work(); after(); } catch (e) { notifyError(e); } };
+  const attempt = async (work: () => Promise<unknown>, after: () => void = reload): Promise<boolean> => { try { await work(); after(); return true; } catch (e) { notifyError(e); return false; } };
+  // A second click on Pause would ask for a state that the first one has already left. So an action waits until the run on screen has changed.
+  const asked = useRef(new Map<string, string>());
+  const [, redraw] = useState(0);
+  const moving = (run: Run): boolean => asked.current.get(run.id) === `${run.state} ${run.updatedUtc}`;
+  const move = async (run: Run, work: () => Promise<unknown>) => {
+    if (moving(run)) return;
+    asked.current.set(run.id, `${run.state} ${run.updatedUtc}`);
+    redraw((n) => n + 1);
+    if (!(await attempt(work))) { asked.current.delete(run.id); redraw((n) => n + 1); }
+  };
 
   const exportRuns = (ids: string[], done?: () => void) => void attempt(() => api.exportRuns({ runIds: ids, format: 'json' }), () => { notify('success', t('run.exportStarted')); done?.(); void navigate('/jobs'); });
   const actions = (run: Run): Action[] => {
     if (!admin) return [];
-    const act = (action: RunAction, icon: 'pause' | 'play' | 'stop'): Action[] => (canDo(run, action) ? [{ label: t(`run.action.${action}`), icon, danger: action === 'cancel', onSelect: () => void (async () => {
+    const act = (action: RunAction, icon: 'pause' | 'play' | 'stop'): Action[] => (canDo(run, action) ? [{ label: t(`run.action.${action}`), icon, danger: action === 'cancel', disabled: moving(run), onSelect: () => void (async () => {
       if (action === 'cancel' && !(await confirm({ title: t('run.cancelTitle', { name: run.name }), message: t('run.cancelBody'), action: t('run.action.cancel'), danger: true }))) return;
-      await attempt(async () => {
+      await move(run, async () => {
         const { trialsToRepeat } = await api.runAction(run.id, action);
         if (trialsToRepeat) notify('info', t('run.repeating', { value: formatNumber(trialsToRepeat) }));
       });
@@ -64,7 +74,7 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
   } else if (dialog?.kind === 'clone') {
     dialogs = <ResourceForm title={t('run.action.clone')} source={{ name: t('resource.copyOf', { name: dialog.run.name }).slice(0, 256) }} action={t('newRun.start')} onClose={close} specs={[name(false)]} onSave={async (v) => go(await api.cloneRun(dialog.run.id, v))} />;
   } else if (dialog?.kind === 'baseline') {
-    dialogs = <ResourceForm title={t('run.action.baseline')} source={{ name: dialog.run.name.slice(0, 128) }} onClose={close} specs={[{ ...name(true), maxLength: 128 }]} onSave={async (v) => { await api.create('baselines', { ...v, runId: dialog.run.id }); close(); notify('success', t('resource.saved')); }} />;
+    dialogs = <ResourceForm title={t('run.action.baseline')} source={{ name: dialog.run.name.slice(0, 128) }} onClose={close} specs={[{ ...name(true), maxLength: 128 }]} onSave={async (v) => { await api.create('baselines', { ...v, runId: dialog.run.id }, dialog.run.tenantId); close(); notify('success', t('resource.saved')); }} />;
   } else if (dialog?.kind === 'replay') {
     dialogs = <ResourceForm title={t('run.action.replay')} source={null} action={t('newRun.start')} onClose={close} note={<p className="muted">{t('run.replayAbout')}</p>} specs={[{ name: 'judgeId', label: label('field', 'judgeId'), type: 'select', required: true, choices: dialog.judges.map((j) => ({ value: j.id, label: j.name })) }, name(false)]} onSave={async (v) => go(await api.replayRun(dialog.run.id, v))} />;
   }

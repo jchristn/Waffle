@@ -12,7 +12,7 @@ decides what the server may ask for. The messages are described in [RUNNER_PROTO
 
 ## Quick start
 
-1. On the server, add a runner and copy its one-time token.
+1. On the server, add a runner on the Runners page. It shows the commands of the next steps, with the one-time token.
 2. On the computer, enroll it:
 
    ```sh
@@ -97,7 +97,7 @@ computer only when the rule names the port too, as in `--host 192.168.1.20:8000`
 from `keys.env` in the runner folder with one `NAME=value` per line. The file must be readable by you only
 (`chmod 600`). A service does not see the variables of your shell, so use `keys.env` there.
 
-A key that is stored on the server arrives with the offer. The runner keeps it in memory and never writes it to disk. If
+A key that is stored on the server arrives with the offer, and so do extra headers that take their value from a secret. The runner keeps them in memory and never writes them to disk. If
 the runner restarts during such a run, the run waits until the server sends the offer again.
 
 ### Harnesses

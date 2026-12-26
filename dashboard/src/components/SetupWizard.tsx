@@ -3,12 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import Icon from './Icon.tsx';
 import Modal from './Modal.tsx';
 import PasswordFields, { usePasswordForm } from './PasswordFields.tsx';
-import { Field, FormSummary, useForm } from './Form.tsx';
+import { Field, FormSummary, useForm, type FieldSpec } from './Form.tsx';
 import { Loading, Notice } from './States.tsx';
 import { toApiError, type ApiError } from '../api/errors.ts';
 import type { Subject, SubjectTestResponse } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
+import { splitTenant, useTenantField } from '../hooks/useTenantField.ts';
 import { useStored } from '../hooks/useStored.ts';
 import { formatDuration } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
@@ -48,9 +49,12 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
   const subject = saved ?? endpoints.find((x) => x.id === choice) ?? null;
   const [result, setResult] = useState<SubjectTestResponse | null>(null);
   const password = usePasswordForm();
-  const specs = useMemo(() => endpointFields([], true), []);
+  const tenantField = useTenantField();
+  // With a single tenant there is nothing to choose, and most new installations have one.
+  const specs = useMemo(() => [...(tenantField && (tenantField.choices?.length ?? 0) > 1 ? [tenantField] : []), ...endpointFields([], true)], [tenantField]);
+  const keySpecs = useMemo<FieldSpec[]>(() => [{ name: 'key', label: t('wizard.key'), type: 'password', trimmed: true, maxLength: 65536, help: t('wizard.keyHelp') }], [t]);
+  const keyForm = useForm(keySpecs);
   const endpoint = useForm(specs);
-  const [key, setKey] = useState('');
   const [stored, setStored] = useState<string | null>(null);
 
   const entering = saved !== null || choice === NEW;
@@ -74,14 +78,17 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
     } else if (step === 'endpoint') {
       setAttempted(true);
       const values = endpoint.submit();
-      if (!values) return;
+      const secret = keyForm.submit();
+      if (!values || !secret) return;
+      const { tenantId, rest } = splitTenant(values);
+      const key = typeof secret.key === 'string' ? secret.key : '';
       void work(async () => {
         // Kept when saving the endpoint fails, because a second try with the same name would be a conflict.
-        const secretId = key.trim() === '' ? stored : (await api.create('secrets', { name: t('wizard.secretName', { name: String(values.name) }), value: key.trim() })).id;
+        const secretId = key.trim() === '' ? stored : (await api.create('secrets', { name: t('wizard.secretName', { name: String(rest.name) }), value: key }, tenantId)).id;
         setStored(secretId);
-        setKey('');
-        const request = subjectRequest({ ...values, ...(secretId ? { secretId } : {}) });
-        setSaved(saved ? await api.update('subjects', saved.id, request) : await api.create('subjects', request));
+        keyForm.reset();
+        const request = subjectRequest({ ...rest, ...(secretId ? { secretId } : {}) });
+        setSaved(saved ? await api.update('subjects', saved.id, request) : await api.create('subjects', request, tenantId));
         setResult(null);
         move(at + 1);
       });
@@ -90,7 +97,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
       else if (subject) void work(async () => setResult(await api.testSubject(subject.id)));
     } else if (subject) {
       void work(async () => {
-        const run = await api.startRun({ name: t('wizard.runName'), subjectId: subject.id, selection: ['quick'], settings: { trials: 1 } });
+        const run = await api.startRun({ name: t('wizard.runName'), subjectId: subject.id, selection: ['quick'], settings: { trials: 1 } }, subject.tenantId);
         close();
         void navigate(`/runs/${run.id}/live`);
       });
@@ -133,7 +140,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
           <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
             <FormSummary form={endpoint} attempted={attempted} />
             <div className="form-grid">{specs.map((s) => <Field key={s.name} spec={s} form={endpoint} />)}
-              <div className="field"><label htmlFor="wizard-key">{t('wizard.key')}</label><input id="wizard-key" type="password" autoComplete="off" dir="ltr" maxLength={65536} value={key} onChange={(e) => setKey(e.target.value)} /><p className="field-help">{t('wizard.keyHelp')}</p></div>
+              {keySpecs.map((s) => <Field key={s.name} spec={s} form={keyForm} />)}
             </div>
             <button type="submit" hidden />
           </form></>}

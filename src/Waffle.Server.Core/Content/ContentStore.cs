@@ -155,14 +155,29 @@ namespace Waffle.Server.Core.Content
         }
 
         /// <summary>
-        /// Delete everything of a tenant.
+        /// Delete everything of a tenant. A job that is still writing can add a file while the folder is deleted, so this
+        /// tries for up to two seconds.
         /// </summary>
         /// <param name="tenantId">Tenant.</param>
-        public void DeleteTenant(string tenantId)
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="IOException">The folder could not be deleted.</exception>
+        public async Task DeleteTenantAsync(string tenantId, CancellationToken token = default)
         {
             Require.NotNull(tenantId, nameof(tenantId));
             string folder = Path.Combine(_Root, Name(tenantId));
-            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            for (int attempt = 1; Directory.Exists(folder); attempt++)
+            {
+                try
+                {
+                    Directory.Delete(folder, true);
+                    return;
+                }
+                catch (IOException) when (attempt < 20)
+                {
+                    await Task.Delay(100, token).ConfigureAwait(false);
+                }
+            }
         }
 
         private static string Name(string value)

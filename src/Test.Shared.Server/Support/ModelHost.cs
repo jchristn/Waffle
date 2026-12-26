@@ -21,6 +21,9 @@ namespace Test.Shared.Server.Support
         /// <summary>Key the endpoint wants.</summary>
         public const string Key = "sk-server-secret-4711";
 
+        /// <summary>Key the endpoint wants in the header <c>X-Team-Key</c> when <see cref="WantsTeamKey"/> is set.</summary>
+        public const string TeamKey = "team-pass-0815-only-here";
+
         private readonly BehaviorSubject _Oracle;
         private readonly StubModelServer _Server;
         private int _Active = 0;
@@ -38,6 +41,9 @@ namespace Test.Shared.Server.Support
         {
             get { return _Server.OpenAiEndpoint.ToString(); }
         }
+
+        /// <summary>Whether requests without the second key are refused. Default false.</summary>
+        public bool WantsTeamKey { get; set; } = false;
 
         /// <summary>Requests that arrived, by the text of the whole conversation.</summary>
         public ConcurrentQueue<string> Seen { get; } = new ConcurrentQueue<string>();
@@ -147,6 +153,7 @@ namespace Test.Shared.Server.Support
             {
                 if (DelayMs > 0) Thread.Sleep(DelayMs);
                 if (stub.Headers.GetValueOrDefault("Authorization") != "Bearer " + Key) return new StubReply { StatusCode = 401, RawBody = "{\"error\":{\"message\":\"wrong key\"}}" };
+                if (WantsTeamKey && stub.Headers.GetValueOrDefault("X-Team-Key") != TeamKey) return new StubReply { StatusCode = 401, RawBody = "{\"error\":{\"message\":\"wrong team key " + stub.Headers.GetValueOrDefault("X-Team-Key") + "\"}}" };
                 if (Broken) return new StubReply { StatusCode = 500, RawBody = "{\"error\":{\"message\":\"broken\"}}" };
                 TokenUsage usage = new TokenUsage { InputTokens = 10, OutputTokens = 5 };
                 if (stub.Model == "judge")

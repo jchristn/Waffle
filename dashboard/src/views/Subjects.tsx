@@ -9,8 +9,8 @@ import type { Subject, SubjectTestResponse } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
-import { formatRelativeTime } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
+import { formatRelativeTime } from '../i18n/formatters.ts';
 import { endpointFields, subjectRequest } from './subjectFields.ts';
 
 export default function Subjects() {
