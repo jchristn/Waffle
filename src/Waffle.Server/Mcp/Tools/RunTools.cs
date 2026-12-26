@@ -66,6 +66,21 @@ namespace Waffle.Server.Mcp.Tools
             {
                 Errors = new List<string> { ErrorCodes.NotFound }
             };
+            yield return new McpTool(_Group, "waffle_get_run_request", "Get the request of a run", RoleEnum.Viewer,
+                "Returns the request that starts the same run again, to change it first. The fields are arguments of waffle_plan_run and waffle_start_run, except profile: a profile that was changed or deleted since the run comes there as the document it was. steps says what the run did. Subjects, suites and packs it names can be gone by now. An import or a repeated judging has no request.",
+                new List<McpParameter> { McpParameter.Id("runId", "Run that was started on this server, from waffle_enumerate_runs.") },
+                async call =>
+                {
+                    RunRequest request = await call.Services.Runs.ReadRequestAsync(call.Caller, call.Id("runId"), call.Token).ConfigureAwait(false);
+                    JsonObject ret = McpShape.Object(request);
+                    // So that the rest can be given to waffle_start_run as it is. It has no argument for a profile document.
+                    foreach (string empty in ret.Where(f => f.Value == null).Select(f => f.Key).ToList()) ret.Remove(empty);
+                    ret["nextStep"] = request.Profile == null ? "waffle_plan_run with these arguments, changed as needed, shows what the new run would do." : "The profile was changed or deleted since. No tool takes the document in profile: leave it out and give what you need of it in settings, or start the run in the dashboard or with REST.";
+                    return ret;
+                })
+            {
+                Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidState }
+            };
             yield return McpLists.Create<RunFilter, Run>(_Group, "waffle_enumerate_runs", "List runs",
                 "Lists runs with state, scores and usage, newest first. ordering activeDescending puts the runs that have not ended first. Filter by subject, model, state, score or label.",
                 new List<McpParameter>

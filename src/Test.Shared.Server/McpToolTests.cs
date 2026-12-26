@@ -43,6 +43,7 @@ namespace Test.Shared.Server
             { "waffle_plan_run", Row(RoleEnum.TenantAdministrator, "{\"subjectId\":\"@subjects\",\"selection\":[\"ambiguity\"]}") },
             { "waffle_start_run", Row(RoleEnum.TenantAdministrator, "{\"subjectId\":\"@subjects\",\"selection\":[\"ambiguity\"],\"maxTokens\":1000}") },
             { "waffle_get_run", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
+            { "waffle_get_run_request", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") },
             { "waffle_enumerate_runs", Row(RoleEnum.Viewer, "{}") },
             { "waffle_pause_run", Row(RoleEnum.TenantAdministrator, "{\"runId\":\"@runs\"}") },
             { "waffle_resume_run", Row(RoleEnum.TenantAdministrator, "{\"runId\":\"@runs\"}") },
@@ -79,7 +80,9 @@ namespace Test.Shared.Server
         /// </summary>
         private static readonly Dictionary<string, string> _Expected = new Dictionary<string, string>
         {
-            { "waffle_pause_run", ErrorCodes.InvalidState }, { "waffle_resume_run", ErrorCodes.InvalidState }, { "waffle_cancel_run", ErrorCodes.InvalidState }
+            { "waffle_pause_run", ErrorCodes.InvalidState }, { "waffle_resume_run", ErrorCodes.InvalidState }, { "waffle_cancel_run", ErrorCodes.InvalidState },
+            // The run of the sample world is an import. McpApiTests reads the request of runs that started here.
+            { "waffle_get_run_request", ErrorCodes.InvalidState }
         };
 
         /// <summary>
@@ -132,7 +135,7 @@ namespace Test.Shared.Server
             SortedSet<string> table = new SortedSet<string>(McpToolTable.All.Select(t => t.Name + " " + t.Role), StringComparer.Ordinal);
             SortedSet<string> matrix = new SortedSet<string>(_Matrix.Select(m => m.Key + " " + m.Value.Key), StringComparer.Ordinal);
             CoreAssert.Equal(String.Join("\n", table), String.Join("\n", matrix), "tools and roles");
-            CoreAssert.Equal(38, table.Count, "tools of the plan");
+            CoreAssert.Equal(39, table.Count, "tools of the plan");
             foreach (McpTool tool in McpToolTable.All)
             {
                 foreach (string word in new string[] { "secret", "tenant", "user", "credential", "setting", "policy" }) CoreAssert.True(!tool.Name.Contains(word, StringComparison.Ordinal), tool.Name + " must not exist as a tool");
@@ -198,7 +201,7 @@ namespace Test.Shared.Server
                 }
                 else
                 {
-                    low.Good();
+                    Check(entry.Key, low);
                 }
                 Check(entry.Key, await admin.CallAsync(entry.Key, arguments, ct).ConfigureAwait(false));
                 Check(entry.Key, await system.CallAsync(entry.Key, arguments, ct).ConfigureAwait(false));
@@ -344,6 +347,8 @@ namespace Test.Shared.Server
         private static async Task PagingAsync(ServerHost host, SampleWorld world, CancellationToken ct)
         {
             using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+            // The tests before this one started runs. A run that is still at work changes between two readings of a list.
+            await SampleWorld.WaitRunsAsync(host.Admin, ct).ConfigureAwait(false);
             int walkedLists = 0;
             foreach (McpTool tool in McpToolTable.All.Where(t => t.IsList))
             {

@@ -650,7 +650,7 @@ The server exposes `/mcp` on the same port through Voltaic, using Streamable HTT
 | Identity and status | `waffle_whoami`, `waffle_get_server_info` |
 | Catalog | `waffle_enumerate_dimensions`, `waffle_enumerate_templates`, `waffle_enumerate_suites`, `waffle_enumerate_packs`, `waffle_enumerate_profiles`, `waffle_get_profile`, `waffle_resolve_profile` |
 | Subjects | `waffle_enumerate_subjects`, `waffle_get_subject`, `waffle_test_subject`, `waffle_enumerate_judges`, `waffle_enumerate_runners` |
-| Runs | `waffle_plan_run`, `waffle_start_run`, `waffle_get_run`, `waffle_enumerate_runs`, `waffle_pause_run`, `waffle_resume_run`, `waffle_cancel_run` |
+| Runs | `waffle_plan_run`, `waffle_start_run`, `waffle_get_run`, `waffle_get_run_request`, `waffle_enumerate_runs`, `waffle_pause_run`, `waffle_resume_run`, `waffle_cancel_run` |
 | Results | `waffle_get_run_summary`, `waffle_enumerate_dimension_results`, `waffle_enumerate_cases`, `waffle_get_case`, `waffle_enumerate_trials`, `waffle_get_trial`, `waffle_get_performance`, `waffle_enumerate_task_results` |
 | Trace | `waffle_enumerate_requests`, `waffle_get_request`, `waffle_enumerate_tool_calls`, `waffle_enumerate_commands`, `waffle_enumerate_errors`, `waffle_get_payload` |
 | Analysis | `waffle_compare_runs`, `waffle_get_comparison`, `waffle_explain_score` |

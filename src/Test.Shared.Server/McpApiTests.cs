@@ -9,6 +9,7 @@ namespace Test.Shared.Server
     using System.Net.Sockets;
     using System.Text;
     using System.Text.Json;
+    using System.Text.Json.Nodes;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -53,6 +54,7 @@ namespace Test.Shared.Server
             suite.Add("Concurrent", "Calls of several callers at the same time keep their identity", ConcurrentAsync);
             suite.Add("RateLimit", "A client that calls too fast is told so and can go on", RateLimitAsync);
             suite.Add("Evaluate", "A client plans, starts, follows and explains a run", (h, ct) => EvaluateAsync(h, ct));
+            suite.Add("Request", "The request of a run is the one of the REST interface, starts the same run again, and has the same errors", RequestAsync);
             suite.Add("Limit", "A run without a limit that can stop it is not started", LimitAsync);
             suite.Add("Control", "A run can be paused, continued and cancelled", ControlAsync);
             suite.Add("Results", "Results, comparisons and explanations match the REST interface", ResultsAsync);
@@ -277,6 +279,46 @@ namespace Test.Shared.Server
             int limited = replies.Count(McpTestClient.IsLimited);
             CoreAssert.True(limited > 0 && limited < 400 && replies.Where(McpTestClient.IsLimited).All(r => r.GetProperty("isError").GetBoolean()), "calls refused: " + limited);
             (await client.CallAsync("waffle_whoami", null, ct).ConfigureAwait(false)).Good();
+        }
+
+        private static async Task RequestAsync(ServerHost host, CancellationToken ct)
+        {
+            using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
+            using McpTestClient viewer = await McpTestClient.ConnectAsync(host.Viewer, ct).ConfigureAwait(false);
+            using McpTestClient other = await McpTestClient.ConnectAsync(host.OtherAdmin, ct).ConfigureAwait(false);
+            string subject = await SubjectAsync(host.Admin, false, ct).ConfigureAwait(false);
+            string profile = await SampleWorld.IdAsync(host.Admin, "profiles", new { name = "mcp " + Guid.NewGuid().ToString("N"), document = new { schemaVersion = "1.0", name = "mine", defaults = new { trials = 2 } } }, ct).ConfigureAwait(false);
+            string run = (await admin.CallAsync("waffle_start_run", new { subjectId = subject, profileId = profile, selection = new string[] { "ambiguity" }, settings = new { seed = 5 }, maxTokens = 90000, name = "to repeat", labels = new { team = "a" }, idempotencyKey = "request-1" }, ct).ConfigureAwait(false)).Good().Json.GetProperty("runId").GetString()!;
+            await WaitAsync(admin, run, "completed", ct).ConfigureAwait(false);
+
+            async Task<JsonObject> Read()
+            {
+                JsonObject ret = (JsonObject)JsonNode.Parse((await viewer.CallAsync("waffle_get_run_request", new { runId = run }, ct).ConfigureAwait(false)).Good().Json.GetRawText())!;
+                string next = ret["nextStep"]!.GetValue<string>();
+                ret.Remove("nextStep");
+                CoreAssert.True(ret.All(f => f.Value != null), "a field without a value is left out: " + ret.ToJsonString());
+                JsonObject rest = (JsonObject)JsonNode.Parse((await host.Viewer.GetAsync("/api/v1/runs/" + run + "/request", ct).ConfigureAwait(false)).Expect(200).Text)!;
+                foreach (string empty in rest.Where(f => f.Value == null).Select(f => f.Key).ToList()) rest.Remove(empty);
+                CoreAssert.True(JsonNode.DeepEquals(rest, ret), "the same request as in REST: " + ret.ToJsonString());
+                CoreAssert.Equal(ret["profile"] == null, next.StartsWith("waffle_plan_run", StringComparison.Ordinal), "next step: " + next);
+                return ret;
+            }
+            JsonObject request = await Read().ConfigureAwait(false);
+            CoreAssert.True(request["name"]!.GetValue<string>() == "to repeat" && request["profileId"]!.GetValue<string>() == profile && request["idempotencyKey"] == null && request["settings"]!["limits"]!["maxTokens"]!.GetValue<long>() == 90000, "what was asked for: " + request.ToJsonString());
+            string second = (await admin.CallAsync("waffle_start_run", request, ct).ConfigureAwait(false)).Good().Json.GetProperty("runId").GetString()!;
+            JsonElement first = (await admin.CallAsync("waffle_get_run", new { runId = run }, ct).ConfigureAwait(false)).Good().Json;
+            JsonElement again = await WaitAsync(admin, second, "completed", ct).ConfigureAwait(false);
+            foreach (string field in new string[] { "seed", "trials", "caseCount", "maxTokens", "selection", "labels" }) CoreAssert.Equal(first.GetProperty(field).GetRawText(), again.GetProperty(field).GetRawText(), field + " of the repeated run");
+            CoreAssert.True(second != run, "a new run");
+
+            (await host.Admin.SendAsync("PUT", "/api/v1/profiles/" + profile, new { document = new { schemaVersion = "1.0", name = "mine", defaults = new { trials = 5 } } }, ct).ConfigureAwait(false)).Expect(200);
+            request = await Read().ConfigureAwait(false);
+            CoreAssert.True(request["profileId"] == null && request["profile"]!["defaults"]!["trials"]!.GetValue<int>() == 2, "a changed profile comes as it was: " + request.ToJsonString());
+
+            (await other.CallAsync("waffle_get_run_request", new { runId = run }, ct).ConfigureAwait(false)).Fails(ErrorCodes.NotFound);
+            (await admin.CallAsync("waffle_get_run_request", new { runId = "run_gone" }, ct).ConfigureAwait(false)).Fails(ErrorCodes.NotFound);
+            string imported = (await SampleWorld.ImportAsync(host.Admin, await TestReports.OtherAsync().ConfigureAwait(false), "no request", ct).ConfigureAwait(false)).RunId!;
+            (await viewer.CallAsync("waffle_get_run_request", new { runId = imported }, ct).ConfigureAwait(false)).Fails(ErrorCodes.InvalidState);
         }
 
         private static async Task EvaluateAsync(ServerHost host, CancellationToken ct)
