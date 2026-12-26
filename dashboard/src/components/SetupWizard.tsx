@@ -137,6 +137,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
     <Modal
       title={t('wizard.title')}
       subtitle={t('wizard.about')}
+      size="wizard"
       onClose={() => void leave()}
       footer={(
         <>

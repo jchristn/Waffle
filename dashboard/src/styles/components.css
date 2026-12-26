@@ -56,6 +56,10 @@
 .modal-small { max-width: 440px; }
 .modal-medium { max-width: 660px; }
 .modal-large { max-width: 980px; }
+/* Every step has the same height, so the buttons stay where they are. */
+.modal-wizard { max-width: 1096px; height: 933px; }
+.modal-wizard .modal-body { flex: 1; }
+.modal-wizard .model-list ul { max-height: 340px; }
 .modal-full { max-width: 1380px; }
 .modal-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 14px 18px; border-bottom: 1px solid var(--border); }
 .modal-head h2 { overflow-wrap: anywhere; }

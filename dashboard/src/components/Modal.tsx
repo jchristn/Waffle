@@ -8,7 +8,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 export interface ModalProps {
   title: string;
   subtitle?: ReactNode;
-  size?: 'small' | 'medium' | 'large' | 'full';
+  size?: 'small' | 'medium' | 'large' | 'wizard' | 'full';
   footer?: ReactNode;
   children: ReactNode;
   onClose: () => void;

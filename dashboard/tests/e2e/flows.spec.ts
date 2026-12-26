@@ -73,6 +73,24 @@ test('a new user reaches a first run without changing the password', async ({ pa
   expect((await page.request.post('/api/v1/auth/login', { data: { email: 'research@waffle', password: 'password' } })).ok()).toBe(true);
 });
 
+test('the wizard is large, keeps its size and fits a small screen', async ({ page }) => {
+  await signIn(page, { as: 'research', wizard: true });
+  const size = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await go(page, '/home');
+    const wizard = page.getByRole('dialog', { name: 'Setup' });
+    if (!(await wizard.count())) await page.getByRole('button', { name: 'Setup' }).click();
+    const first = (await wizard.boundingBox())!;
+    await page.getByTestId('wizard-skip').click();
+    const second = (await wizard.boundingBox())!;
+    expect(Math.abs(first.height - second.height)).toBeLessThan(1);
+    return second;
+  };
+  expect(await size(1440, 1000)).toMatchObject({ width: 1096, height: 933 });
+  const small = await size(1280, 700);
+  expect(small.y >= 0 && small.y + small.height <= 700).toBe(true);
+});
+
 test('every step of the wizard can be skipped, and it can be opened again', async ({ page }) => {
   await signIn(page, { as: 'research', wizard: true });
   await page.goto('/home');
