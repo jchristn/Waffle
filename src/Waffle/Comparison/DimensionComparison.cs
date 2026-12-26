@@ -97,7 +97,7 @@ namespace Waffle.Comparison
         }
 
         /// <summary>
-        /// True when the interval excludes zero.
+        /// True when the interval excludes zero, enough cases matched, and the sign test gives a value below the limit.
         /// </summary>
         public bool Significant { get; set; } = false;
 
@@ -116,5 +116,11 @@ namespace Waffle.Comparison
         /// Default false.
         /// </summary>
         public bool TooFewCases { get; set; } = false;
+
+        /// <summary>
+        /// Whether the score moved by more than the tolerance without being significant, so that neither a change nor its absence is
+        /// shown. Any value is valid. Default false.
+        /// </summary>
+        public bool Uncertain { get; set; } = false;
     }
 }

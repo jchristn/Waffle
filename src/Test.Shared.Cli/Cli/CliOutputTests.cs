@@ -74,6 +74,20 @@ namespace Test.Shared.Cli
                         CliHarness.Assert(r.Stdout.Contains(format == "json" ? "\"tooFewCases\": true" : "too few cases to tell", StringComparison.Ordinal) && r.Stdout.Contains("At least 6 matched cases are needed", StringComparison.Ordinal), format + ": " + r.Stdout);
                     }
                 }, null),
+                Case("CompareNotCertain", "compare calls a large fall that can be chance not certain, and the exit code stays 0", async ct =>
+                {
+                    string dir = CliHarness.TempDir();
+                    string a = Path.Combine(dir, "a.json");
+                    string b = Path.Combine(dir, "b.json");
+                    await JsonReportWriter.WriteFileAsync(ReportSamples.Make("base", Enumerable.Repeat(1.0, 9).ToList()), a, ct).ConfigureAwait(false);
+                    await JsonReportWriter.WriteFileAsync(ReportSamples.Make("cand", new List<double> { 0, 0, 0, 0, 1, 1, 1, 1, 1 }), b, ct).ConfigureAwait(false);
+                    foreach (string format in new[] { "table", "md", "json" })
+                    {
+                        CliRunResult r = await CliHarness.RunAsync(new[] { "compare", "--baseline", a, "--candidate", b, "--format", format }, null, ct).ConfigureAwait(false);
+                        CliHarness.ExpectExit(r, 0);
+                        CliHarness.Assert(r.Stdout.Contains(format == "json" ? "\"uncertain\": true" : "not certain", StringComparison.Ordinal), format + ": " + r.Stdout);
+                    }
+                }, null),
                 Case("SummaryTableAscii", "The summary table falls back to ASCII when the output cannot show box drawing", ct =>
                 {
                     EvaluationReport report = ReportSamples.Make("m", new List<double> { 1, 0.5 });

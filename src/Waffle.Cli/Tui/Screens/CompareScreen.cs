@@ -92,7 +92,7 @@ namespace Waffle.Cli.Tui.Screens
                 .Column("Delta", r => TuiText.Delta(r.Delta), true)
                 .Column(TuiColumns.Fixed<DimensionComparison>("95% interval", r => TuiText.Interval(r.Low, r.High), false, 16))
                 .Column("Cases", r => r.MatchedCases.ToString(CultureInfo.InvariantCulture), true)
-                .Column("Significant", r => r.Significant ? "yes" : r.TooFewCases ? "too few cases" : "no", true)
+                .Column("Significant", r => r.Significant ? "yes" : r.TooFewCases ? "too few cases" : r.Uncertain ? "not certain" : "no", true)
                 .Column("Marker", r => Marker(r), true);
             table.EmptyText = "Nothing to compare.";
             table.Bind(rows);

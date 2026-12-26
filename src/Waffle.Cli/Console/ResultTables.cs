@@ -178,6 +178,7 @@ namespace Waffle.Cli.Console
             if (d.Significant) return Text.From("significant").Yellow();
             if (d.Delta == null) return Text.From("not compared").Dim();
             if (d.TooFewCases) return Text.From("too few cases to tell").Yellow();
+            if (d.Uncertain) return Text.From("not certain").Yellow();
             return Text.From("not significant").Dim();
         }
 
