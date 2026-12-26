@@ -75,6 +75,8 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
     else if (e.key === 'ArrowLeft') { e.preventDefault(); setZoom(panRange(range, whole, -0.25)); }
   };
   const tool = (icon: 'plus' | 'minus' | 'prev' | 'next', name: string, next: Range | null) => <button type="button" className="icon-btn icon-btn-sm" aria-label={name} title={name} onClick={() => setZoom(next)}><Icon name={icon} size={14} /></button>;
+  // Some work is timed without a place on the clock, such as a check.
+  const unplaced = (b: Bar) => (b.duration === null ? t('missing.notRecorded') : formatDuration(b.duration));
   const chosen = bars.find((b) => b.id === selected);
   return (
     <figure className="chart waterfall">
@@ -96,15 +98,18 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
           <div ref={box} className="wf-body" style={{ maxHeight }} tabIndex={0} role="listbox" aria-label={title} aria-activedescendant={selected ? `wf-${selected}` : undefined} onScroll={(e) => setTop(e.currentTarget.scrollTop)} onKeyDown={key}>
             <div ref={body} style={{ height: bars.length * ROW, position: 'relative' }}>
               {bars.slice(first, last).map((b, i) => {
-                const text = `${label('kind', b.kind)}: ${b.name}, ${b.start === null ? t('missing.notRecorded') : `${formatDuration(b.start - whole.from)} + ${b.duration === null ? t('missing.notRecorded') : formatDuration(b.duration)}`}`;
+                const text = `${label('kind', b.kind)}: ${b.name}, ${b.start === null ? unplaced(b) : `${formatDuration(b.start - whole.from)} + ${b.duration === null ? t('missing.notRecorded') : formatDuration(b.duration)}`}`;
                 const visible = b.start !== null && b.start <= range.to && b.start + (b.duration ?? 0) >= range.from;
                 const left = visible ? Math.max(0, at(b.start!)) : 0;
                 const bad = b.status === 'failed' || b.status === 'error';
                 return (
                   <div key={b.id} id={`wf-${b.id}`} role="option" aria-selected={b.id === selected} aria-label={text} title={text} className="wf-row wf-item" style={{ top: (first + i) * ROW, height: ROW }} onClick={() => onSelect(b.id)}>
                     <span className="wf-name" style={{ paddingInlineStart: (b.depth ?? 0) * 12 }}>{bad && <Icon name="alert" size={12} />}<span dir="auto">{b.name}</span></span>
-                    <span className="wf-track" dir="ltr">
-                      {visible ? <span className={b.duration === null ? 'wf-bar wf-point' : 'wf-bar'} style={{ left: `min(${left}%, calc(100% - ${b.duration === null ? 9 : 3}px))`, width: `max(3px, ${Math.min(100, at(b.start! + (b.duration ?? 0))) - left}%)`, background: KIND_COLOR[b.kind] ?? 'var(--series-8)' }} /> : b.start === null ? <span className="muted small">{t('missing.notRecorded')}</span> : null}
+                    {/* The name of the row says the same in words. */}
+                    {/* The space keeps the name and a duration apart for programs that read the row as one text. */}
+                    {' '}
+                    <span className="wf-track" dir="ltr" aria-hidden="true">
+                      {visible ? <span className={b.duration === null ? 'wf-bar wf-point' : 'wf-bar'} style={{ left: `min(${left}%, calc(100% - ${b.duration === null ? 9 : 3}px))`, width: `max(3px, ${Math.min(100, at(b.start! + (b.duration ?? 0))) - left}%)`, background: KIND_COLOR[b.kind] ?? 'var(--series-8)' }} /> : b.start === null ? <span className="muted small">{unplaced(b)}</span> : null}
                     </span>
                   </div>
                 );

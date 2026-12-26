@@ -982,7 +982,7 @@ Exit: Newman completes the "Start here" flow, and an MCP client plans, starts an
 - [x] Show the trace of a runner's run while it runs.
 - [x] Limit the attempts to redeem an enrollment token.
 - [x] End-to-end tests of a pack run with a broken link, a server restart and a runner restart, and of a harness with a pack.
-- [ ] Decide whether trials of pack tasks stay in the list of trials after the run. They are there while it runs; afterwards only the task results are.
+- [x] Trials of pack tasks stay in the list of trials after the run, and tasks link to them. Scores and analytics leave them out.
 - [x] API, harness and command execution.
 - [x] Pack execution, run profiles, and resuming a run after the runner restarts.
 - [x] Telemetry from runs and packs on a runner. Every record that starts also ends, checked in the runner's tests.
@@ -997,7 +997,8 @@ Exit: the server stops during a run, the runner finishes it, and all records arr
 - [x] Translations for all 12 languages, with the glossary and `docs/I18N.md`.
 - [x] Visual and accessibility checks, including Arabic, Chinese, Japanese and Hindi text.
 - [ ] Have speakers review the 11 translations. All are marked unreviewed.
-- [ ] Pass over every page against the final server, with runners and packs.
+- [x] Pass over every page against the real server, with a runner, packs and performance results. `npm run test:real` repeats the main path.
+- [ ] Left over from that pass: a run of packs only; the misleading warning of a run with only the performance step; `retention.sweepMinutes` applies only after the current wait.
 
 Exit: the catalog coverage test passes, no translation key is missing in any language, and a new user completes a first run using only the browser.
 

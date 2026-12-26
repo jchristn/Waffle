@@ -34,7 +34,8 @@ These checks are not part of the suites. CI runs them too:
 | `scripts/test-docker-scripts.sh` | The build scripts and those in `docker/` against a stand-in for Docker, and the PowerShell one when `pwsh` is installed |
 | `scripts/test-postman.sh [--no-model]` | The Postman collection with Newman against a new server |
 | `scripts/validate-packs.sh --docker` | The shipped task packs, in containers |
-| `npm run check`, `npm run contract:check`, `npm run build`, `npm run test:e2e` in `dashboard/` | Types, lint, translations, unit tests, contract, bundle and browser tests |
+| `npm run check`, `npm run contract:check`, `npm run build`, `npm run test:e2e`, `npm run test:real` in `dashboard/` | Types, lint, translations, unit tests, contract, bundle, browser tests with the mock server, and with the real one after a build of the solution |
+| `npm run test:real` in `dashboard/`, after `dotnet build src/Waffle.sln` | The built dashboard with the real server, a runner and an example model |
 
 Files that are written from code. Change the code, run the command, and commit both:
 

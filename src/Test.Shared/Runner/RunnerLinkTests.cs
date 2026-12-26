@@ -43,6 +43,7 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "UnknownTypes", "Unknown message types never close the link", UnknownTypesAsync),
                 new TestCaseDescriptor(_Suite, "Oversized", "A message above the limit closes the link with status 1009", OversizedAsync),
                 new TestCaseDescriptor(_Suite, "HandlerFails", "A failing handler is reported to the server and the link stays", HandlerFailsAsync),
+                new TestCaseDescriptor(_Suite, "BusyHeartbeats", "Heartbeats come more often while a run is active, and once more after it", BusyHeartbeatsAsync),
                 new TestCaseDescriptor(_Suite, "DeadLink", "A link without heartbeat answers is given up", DeadLinkAsync),
                 new TestCaseDescriptor(_Suite, "CleanStop", "Stopping closes with status 1000, at any moment and without delay", CleanStopAsync),
                 new TestCaseDescriptor(_Suite, "NotFirst", "Another message before the answer to the handshake is a refusal", NotFirstAsync),
@@ -259,6 +260,39 @@ namespace Test.Shared.Runner
                 CoreAssert.True(!(e.Message ?? "").Contains("private", StringComparison.Ordinal), "details stay in the log");
                 CoreAssert.Equal(1, s.Server.Links.Count, "links");
             }
+        }
+
+        private static async Task BusyHeartbeatsAsync(CancellationToken ct)
+        {
+            RunnerTimings t = RunnerFixture.Fast();
+            t.HeartbeatInterval = TimeSpan.FromMinutes(10);
+            t.BusyHeartbeatInterval = TimeSpan.FromMilliseconds(30);
+            using (LinkSession s = new LinkSession(new FakeRunnerServer(), t))
+            {
+                await RunnerFixture.UntilAsync(() => Beats(s).Count == 1, "the first heartbeat").ConfigureAwait(false);
+                await Task.Delay(300, ct).ConfigureAwait(false);
+                CoreAssert.Equal(1, Beats(s).Count, "heartbeats of an idle runner");
+                s.Handler.ActiveRun = "run_1";
+                await RunnerFixture.UntilAsync(() => Beats(s).Count >= 5, "heartbeats of a busy runner").ConfigureAwait(false);
+                s.Handler.ActiveRun = null;
+                await RunnerFixture.UntilAsync(() => Beats(s).Last().ActiveRuns.Count == 0, "a heartbeat without the run").ConfigureAwait(false);
+                int count = Beats(s).Count;
+                await Task.Delay(300, ct).ConfigureAwait(false);
+                CoreAssert.Equal(count, Beats(s).Count, "heartbeats after the run");
+            }
+            // A longer interval for busy runners never makes heartbeats rarer.
+            t = RunnerFixture.Fast();
+            t.HeartbeatInterval = TimeSpan.FromMilliseconds(30);
+            t.BusyHeartbeatInterval = TimeSpan.FromMinutes(10);
+            using (LinkSession s = new LinkSession(new FakeRunnerServer(), t))
+            {
+                await RunnerFixture.UntilAsync(() => Beats(s).Count >= 4, "heartbeats").ConfigureAwait(false);
+            }
+        }
+
+        private static List<RunnerHeartbeat> Beats(LinkSession session)
+        {
+            return session.Server.Messages.OfType<RunnerHeartbeat>().ToList();
         }
 
         private static async Task DeadLinkAsync(CancellationToken ct)

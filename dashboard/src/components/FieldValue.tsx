@@ -5,7 +5,8 @@ import { CopyableId } from './CopyButton.tsx';
 import PayloadButton from './PayloadView.tsx';
 import { RECORDS, type RecordKind } from '../api/records.ts';
 import { formatBoolean, formatBytes, formatCurrency, formatDateTime, formatDuration, formatNumber, formatPercent, formatRate, formatTimestamp } from '../i18n/formatters.ts';
-import { eventText, labelFor } from '../i18n/useText.ts';
+import i18next from '../i18n/index.ts';
+import { dimensionText, eventText, labelFor } from '../i18n/useText.ts';
 
 export interface RecordField { name: string; type: string; nullable: boolean }
 
@@ -30,8 +31,12 @@ const STATUSES: ReadonlySet<string> = new Set(['status', 'state', 'severity', 'o
 const GROUPS: Readonly<Record<string, string>> = { dimension: 'dimension', role: 'role', step: 'step', source: 'source', access: 'access', subjectAccess: 'access', kind: 'kind', purpose: 'purpose', tokensSource: 'tokensSource', operation: 'operation', sensitivity: 'sensitivity', executor: 'executor', telemetryLevel: 'choice', streamingMode: 'choice', auth: 'auth', provider: 'provider', retryDecision: 'retryDecision', errorClass: 'errorClass', stopReason: 'stopReason', refusedBy: 'refusedBy', origin: 'origin', keyState: 'keyState' };
 const LONG_TEXT: ReadonlySet<string> = new Set(['error', 'errorMessage', 'evidence', 'expected', 'observed', 'argumentsPreview', 'resultPreview', 'commandLine', 'requestBody', 'responseBody']);
 
+/** Numbers that name something. Separators would make them another text, and they could not be copied into a form. */
+const NAMES: ReadonlySet<string> = new Set(['seed', 'samplingSeed', 'statusCode', 'exitCode']);
+
 /** Text for a number, by what its name says it measures. */
 export function numberText(name: string, value: number): string {
+  if (NAMES.has(name)) return String(value);
   if (name.endsWith('Ms')) return formatDuration(value);
   if (name.endsWith('Bytes') || name === 'sizeBefore' || name === 'sizeAfter') return formatBytes(value);
   if (name.endsWith('Usd') || name.includes('PricePerMillion')) return formatCurrency(value);
@@ -55,6 +60,12 @@ export function isWithheld(record: Readonly<Record<string, unknown>>, name: stri
   return /^(evidence|expected|observed|.*Preview|arguments|environmentNames)$/.test(name);
 }
 
+/** A part of a selection: a dimension or a group by its name, a sub-dimension or template by its id. */
+export function selectionText(part: string): string {
+  for (const group of ['preset', 'dimension']) if (i18next.exists(`${group}.${part}`)) return i18next.t(`${group}.${part}`);
+  return part;
+}
+
 /** One value, formatted by its name and type. `compact` is for table cells. */
 export default function FieldValue({ name, value, compact = false }: { name: string; value: unknown; compact?: boolean }): ReactNode {
   if (isMissing(value)) return <span className="muted">-</span>;
@@ -62,11 +73,12 @@ export default function FieldValue({ name, value, compact = false }: { name: str
   if (typeof value === 'number') return <span className="num">{numberText(name, value)}</span>;
   if (typeof value === 'string') {
     if (name.endsWith('PayloadId')) return <PayloadButton id={value} name={labelFor('field', name)} />;
-    if (name.endsWith('Utc')) return <time dateTime={value} title={formatTimestamp(value)} className="nowrap">{compact ? formatDateTime(value) : formatTimestamp(value)}</time>;
+    if (name.endsWith('Utc')) return <time dateTime={value} title={formatTimestamp(value)} className={compact ? 'nowrap' : undefined}>{compact ? formatDateTime(value) : formatTimestamp(value)}</time>;
     if (name === 'confidence') return <Badge status={value} group="confidence" />;
     if (STATUSES.has(name)) return <Badge status={value} />;
     if (name === 'eventType') return eventText(value);
     if (name === 'resourceType') return labelFor('resourceType', value);
+    if (name === 'dimension') return dimensionText(value);
     const group = GROUPS[name];
     if (group) return compact ? labelFor(group, value) : <span>{labelFor(group, value)}</span>;
     if (name === 'id' || name.endsWith('Id') || /^(hash|configurationHash|hashBefore|hashAfter|packHash)$/.test(name)) return <CopyableId value={value} short={compact} />;
@@ -75,7 +87,7 @@ export default function FieldValue({ name, value, compact = false }: { name: str
   }
   if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
     const shown = compact ? value.slice(0, 3) : value;
-    return <span className="tags">{shown.map((v, i) => <Tag key={i}>{v}</Tag>)}{value.length > shown.length && <span className="muted small">+{formatNumber(value.length - shown.length)}</span>}</span>;
+    return <span className="tags">{shown.map((v, i) => <Tag key={i}>{name === 'selection' ? selectionText(v) : v}</Tag>)}{value.length > shown.length && <span className="muted small">+{formatNumber(value.length - shown.length)}</span>}</span>;
   }
   if (compact) return <Tag mono>{JSON.stringify(value).slice(0, 60)}</Tag>;
   const flat = !Array.isArray(value) && Object.values(value as object).every((v) => typeof v !== 'object');

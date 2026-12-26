@@ -11,18 +11,21 @@ import { useText } from '../i18n/useText.ts';
 
 const SHOW_LIMIT = 2_000_000;
 
-export interface PayloadText { payload: Payload; text: string }
+export interface PayloadText { payload: Payload; text: string; /** The caller may not read it. */ withheld?: boolean }
 
 /** Loads stored content when it is first shown, never before. */
 export function usePayload(id: string | null | undefined) {
-  const { api } = useSession();
+  const { api, identity } = useSession();
+  const allowed = identity?.canReadContent !== false;
   return useRemote(useCallback(async (signal: AbortSignal): Promise<PayloadText | null> => {
     if (!id) return null;
     const payload = await api.payload(id, signal);
     if (payload.expiredUtc) return { payload, text: '' };
+    // The server would refuse, and a refusal is no news here.
+    if (!allowed) return { payload, text: '', withheld: true };
     const blob = await api.payloadContent(id, signal);
     return { payload, text: await blob.slice(0, SHOW_LIMIT).text() };
-  }, [api, id]));
+  }, [api, id, allowed]));
 }
 
 /** Stored content as text. */
@@ -32,6 +35,7 @@ export function PayloadContent({ id, title, maxHeight }: { id: string; title: st
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Loading />;
   if (data.payload.expiredUtc) return <Notice tone="warning">{t('payload.expired', { date: formatDateTime(data.payload.expiredUtc) })}</Notice>;
+  if (data.withheld) return <Notice>{t('missing.withheld')}</Notice>;
   return <CodeViewer text={data.text} title={title} maxHeight={maxHeight} truncatedFrom={data.payload.sizeBytes > SHOW_LIMIT ? data.payload.sizeBytes : null} />;
 }
 

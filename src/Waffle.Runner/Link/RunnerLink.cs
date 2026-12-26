@@ -5,6 +5,7 @@ namespace Waffle.Runner.Link
     using System.Diagnostics;
     using System.Globalization;
     using System.IO;
+    using System.Linq;
     using System.Net;
     using System.Net.WebSockets;
     using System.Text;
@@ -488,9 +489,20 @@ namespace Waffle.Runner.Link
             TimeSpan dead = _Timings.HeartbeatInterval * 3 > _Timings.DeadLinkTimeout ? _Timings.HeartbeatInterval * 3 : _Timings.DeadLinkTimeout;
             try
             {
+                long sent = 0;
+                bool worked = false;
+                TimeSpan busy = _Timings.BusyHeartbeatInterval < _Timings.HeartbeatInterval ? _Timings.BusyHeartbeatInterval : _Timings.HeartbeatInterval;
                 while (true)
                 {
                     RunnerHeartbeat heartbeat = _Handler.BuildHeartbeat();
+                    // Heartbeats carry the progress of runs. One more after the last run tells the server that the runner is free.
+                    bool works = heartbeat.ActiveRuns.Any(r => !r.Finished);
+                    TimeSpan rest = sent == 0 || works || worked ? TimeSpan.Zero : _Timings.HeartbeatInterval - Stopwatch.GetElapsedTime(sent);
+                    if (rest > TimeSpan.Zero)
+                    {
+                        await Task.Delay(rest < busy ? rest : busy, session).ConfigureAwait(false);
+                        continue;
+                    }
                     lock (_HeartbeatLock)
                     {
                         if (Stopwatch.GetElapsedTime(_LastAnswerAt) >= dead) return Dropped("The server stopped answering.");
@@ -500,7 +512,9 @@ namespace Waffle.Runner.Link
                     }
                     heartbeat.Reconnects = Reconnects;
                     Post(heartbeat);
-                    await Task.Delay(_Timings.HeartbeatInterval, session).ConfigureAwait(false);
+                    sent = Stopwatch.GetTimestamp();
+                    worked = works;
+                    await Task.Delay(busy, session).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)

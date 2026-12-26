@@ -187,6 +187,9 @@ namespace Test.Shared.Server
             List<TaskResult> rows = Waffle.Server.Core.Results.PackRows.From(run, packs, ids);
             CoreAssert.Equal("1,2," + Int32.MaxValue, String.Join(",", rows.Select(r => r.TrialNumber)), "trials");
             CoreAssert.True(rows.All(r => r.PackId == "pck_1" && r.PackName == "p" && r.PackHash!.Length == 128 && r.Reason!.Length == 2000 && r.DurationMs == 5), "values");
+            CoreAssert.True(rows.All(r => r.TrialId == null), "without stored trials there is nothing to name");
+            string second = Waffle.Server.Core.Results.ResultIds.Trial(run.Id, "pack:p/t", 2);
+            CoreAssert.Equal("," + second + ",", String.Join(",", Waffle.Server.Core.Results.PackRows.From(run, packs, ids, new HashSet<string> { second }).Select(r => r.TrialId)), "only a stored trial is named");
             run.CaptureContent = false;
             CoreAssert.True(Waffle.Server.Core.Results.PackRows.From(run, packs).All(r => r.Reason == null && r.PackId == null), "without content and without known packs");
             return Task.CompletedTask;

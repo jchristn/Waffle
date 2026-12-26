@@ -10,6 +10,8 @@
 .rule { border: 0; border-top: 1px solid var(--border); }
 
 /* Badges */
+.id-whole { max-width: 100%; }
+.id-whole code { min-width: 0; overflow-wrap: anywhere; }
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border-radius: 10px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .badge-good { background: var(--success-soft); color: var(--success); }
 .badge-bad { background: var(--danger-soft); color: var(--danger); }
@@ -22,6 +24,7 @@
 .state { display: grid; justify-items: center; align-content: center; gap: 8px; padding: 34px 20px; text-align: center; min-height: 160px; }
 .state > .icon { color: var(--text-muted); }
 .state > div { max-width: 60ch; }
+.state > h1 { font-size: inherit; }
 .state-error > .icon { color: var(--danger); }
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

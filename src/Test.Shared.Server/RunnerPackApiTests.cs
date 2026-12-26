@@ -7,6 +7,7 @@ namespace Test.Shared.Server
     using System.Linq;
     using System.Net;
     using System.Net.Sockets;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -142,7 +143,25 @@ namespace Test.Shared.Server
                 // A trial that was not graded yet is done again as a whole.
                 CoreAssert.True(lines("begin") >= 8 && lines("begin") <= 8 + cut, "work that was done is not done again: " + lines("begin") + " with " + cut + " cut off and " + finished + " finished");
 
-                // The report replaces the rows of the trials, and the results of tasks are in their own list. The trace of the tasks stays.
+                // The results of tasks are in their own list. Their trials stay, so that their trace belongs to something.
+                List<Trial> trials = (await PackTrialsAsync(host, run, ct).ConfigureAwait(false)).ToList();
+                CoreAssert.Equal(8, trials.Count, "trials of tasks after the report");
+                CoreAssert.True(tasks.All(t => trials.Single(x => x.Id == t.TrialId).CaseKey.EndsWith("/" + t.Task, StringComparison.Ordinal) && trials.Single(x => x.Id == t.TrialId).TrialNumber == t.TrialNumber), "every result names its trial");
+                List<Trial> all = await ListAsync<Trial>(host, run, "trials", ct).ConfigureAwait(false);
+                CoreAssert.Equal(all.Count, all.Select(t => t.Position).Distinct().Count(), "every trial has its own place");
+                CoreAssert.Equal(all.Count - 8, done.TrialCount, "the run counts only trials of cases");
+                List<Check> checks = await ListAsync<Check>(host, run, "checks", ct).ConfigureAwait(false);
+                foreach (Trial trial in trials)
+                {
+                    CoreAssert.Equal(1, checks.Count(c => c.TrialId == trial.Id), "the check of a task");
+                    CoreAssert.True((await host.Admin.GetAsync("/api/v1/trials/" + trial.Id + "/timeline", ct).ConfigureAwait(false)).Expect(200).Text.Contains("\"command\"", StringComparison.Ordinal), "timeline of a task");
+                }
+                // Scores and analytics do not change.
+                CoreAssert.True((await ListAsync<RunCase>(host, run, "cases", ct).ConfigureAwait(false)).All(c => !c.CaseKey.StartsWith("pack:", StringComparison.Ordinal)), "cases are those of the report");
+                CoreAssert.True(!(await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/usage", ct).ConfigureAwait(false)).Expect(200).Text.Contains("pack:", StringComparison.Ordinal), "usage counts no task");
+                JsonElement latency = (await host.Admin.GetAsync("/api/v1/analytics/latency?subjectId=" + subject, ct).ConfigureAwait(false)).Expect(200).Json;
+                CoreAssert.Equal(all.Count(t => t.Status == "graded") - 8, latency.GetProperty("objects").EnumerateArray().Where(g => g.GetProperty("source").GetString() == "trials").Sum(g => g.GetProperty("count").GetInt32()), "response times count no task");
+                CoreAssert.Equal(hash, (await host.Admin.GetAsync("/api/v1/packs/" + pack, ct).ConfigureAwait(false)).Expect(200).As<Pack>().Hash, "the pack shows the hash that runners approve");
                 List<WorkspaceCommand> commands = await ListAsync<WorkspaceCommand>(host, run, "commands", ct).ConfigureAwait(false);
                 CoreAssert.Equal("8 8", commands.Count + " " + commands.Select(c => c.TrialId).Distinct().Count(), "one grading command for each trial of a task");
                 List<RunPhase> phases = await ListAsync<RunPhase>(host, run, "phases", ct).ConfigureAwait(false);

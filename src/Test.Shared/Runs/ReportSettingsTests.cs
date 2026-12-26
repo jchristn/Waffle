@@ -141,9 +141,29 @@ namespace Test.Shared.Runs
                 string[] parts = c.Key.Split('|');
                 ComparisonReport r = Compare(plain, await RunAsync(parts[0], token, parts[1].Length == 0 ? "\"votes\":1" : parts[1]).ConfigureAwait(false));
                 CoreAssert.True(r.Warnings.Count == 1 && r.Warnings[0].Contains(c.Value, StringComparison.Ordinal), c.Key + ": " + String.Join(" / ", r.Warnings));
+                CoreAssert.True(r.Messages.Count == 1 && r.Messages[0].Text == r.Warnings[0] && r.Messages[0].Code == ReportMessageCodes.CompareSettings, c.Key + ": code");
+                string words = c.Value.Substring(c.Value.IndexOf('(', StringComparison.Ordinal) + 1).TrimEnd(')');
+                string[] sides = words.Split(" and ");
+                int space = sides[0].StartsWith("dimension", StringComparison.Ordinal) ? "dimension code maxTokens".Length : sides[0].IndexOf(' ', StringComparison.Ordinal);
+                CoreAssert.Equal(sides[0].Substring(0, space) + ": " + sides[0].Substring(space + 1).Replace("not set", "-", StringComparison.Ordinal) + " / " + sides[1], r.Messages[0].Parameters["settings"], c.Key + ": values");
             }
             ComparisonReport quiet = Compare(plain, await RunAsync("\"samplingSeed\":4,\"concurrency\":2,\"maxRetries\":2,\"trialTimeoutSeconds\":50", token, "\"votes\":1").ConfigureAwait(false));
-            CoreAssert.True(quiet.SettingDifferences.Count == 4 && quiet.Warnings.Count == 0, String.Join(" / ", quiet.Warnings));
+            CoreAssert.True(quiet.SettingDifferences.Count == 4 && quiet.Warnings.Count == 0 && quiet.Messages.Count == 0, String.Join(" / ", quiet.Warnings));
+
+            // The other warnings have codes too, in the same order as their sentences.
+            EvaluationReport other = await RunAsync("", token, "\"votes\":1").ConfigureAwait(false);
+            other.Settings.Seed = plain.Settings.Seed + 1;
+            other.Cases.RemoveAt(0);
+            other.Suites.Add(new SuiteInfo { Id = "changed", Version = 1, Sha256 = "b" });
+            other.Suites.Add(new SuiteInfo { Id = "newer", Version = 2 });
+            plain.Suites.Add(new SuiteInfo { Id = "changed", Version = 1, Sha256 = "a" });
+            plain.Suites.Add(new SuiteInfo { Id = "newer", Version = 1 });
+            ComparisonReport all = Compare(plain, other);
+            CoreAssert.Equal("compareUnmatched compareSeeds compareSuiteContent compareSuiteVersion", String.Join(" ", all.Messages.Select(m => m.Code)), "codes");
+            CoreAssert.True(all.Messages.Select(m => m.Text).SequenceEqual(all.Warnings), "the sentences are the warnings");
+            CoreAssert.Equal("1", all.Messages[0].Parameters["cases"], "unmatched cases");
+            CoreAssert.Equal(plain.Settings.Seed + " " + other.Settings.Seed, all.Messages[1].Parameters["baseline"] + " " + all.Messages[1].Parameters["candidate"], "seeds");
+            CoreAssert.Equal("newer 1 2", all.Messages[3].Parameters["suite"] + " " + all.Messages[3].Parameters["baseline"] + " " + all.Messages[3].Parameters["candidate"], "versions");
         }
 
         private static async Task ScopeAgainstBaseAsync(CancellationToken token)

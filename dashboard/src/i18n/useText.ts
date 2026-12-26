@@ -22,6 +22,17 @@ export function labelFor(group: string, value: string | null | undefined, params
   return humanize(value);
 }
 
+/** A kind of record, such as `ModelRequest`. Kinds that the audit log knows too are named there. */
+export function recordText(kind: string): string {
+  const audited = `resourceType.${kind.charAt(0).toLowerCase()}${kind.slice(1)}`;
+  return !i18next.exists(`record.${kind}`) && i18next.exists(audited) ? i18next.t(audited) : labelFor('record', kind);
+}
+
+/** A dimension by its name. The trials of a pack's tasks have the pack in its place. */
+export function dimensionText(id: string): string {
+  return id.startsWith('pack:') ? i18next.t('dimension.ofPack', { name: id.slice(5) }) : labelFor('dimension', id);
+}
+
 /** An audit event. Changes are named after a kind of record and what happened to it, such as `subjectCreated`. */
 export function eventText(type: string): string {
   if (i18next.exists(`eventType.${type}`)) return i18next.t(`eventType.${type}`);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import Icon from './Icon.tsx';
 import LanguageSelector from './LanguageSelector.tsx';
+import PageBoundary from './PageBoundary.tsx';
 import PasswordDialog from './PasswordDialog.tsx';
 import SetupWizard, { useSetupDismissed } from './SetupWizard.tsx';
 import ActionMenu from './ActionMenu.tsx';
@@ -117,7 +118,7 @@ export default function Layout() {
         </div>
       </header>
       {/* Another tenant means other records, so the page starts again. */}
-      <main id="main" ref={main} className="main" tabIndex={-1} key={tenantId}><div className="page"><Outlet /></div></main>
+      <main id="main" ref={main} className="main" tabIndex={-1} key={tenantId}><div className="page"><PageBoundary address={pathname}><Outlet /></PageBoundary></div></main>
       {wizard && <SetupWizard onClose={() => setWizard(false)} />}
       {tour && <Tour onClose={() => setTour(false)} />}
       {password && <PasswordDialog onClose={() => setPassword(false)} />}

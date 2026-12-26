@@ -16,7 +16,7 @@ import { readAll } from '../api/waffle.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
 import { formatCompact, formatDuration, formatNumber, formatOf, formatPercent } from '../i18n/formatters.ts';
-import { labelFor, useText } from '../i18n/useText.ts';
+import { dimensionText, labelFor, recordText, useText } from '../i18n/useText.ts';
 import ExplainScore, { type ScorePath } from './run/ExplainScore.tsx';
 import { AttemptTiming } from './run/RequestInspector.tsx';
 import { FileDiff } from './run/RunTabs.tsx';
@@ -90,14 +90,16 @@ export default function TrialPage() {
   const x = trial.data;
   const r = records.data;
   const turn = selected ? turnOf(selected, r) : null;
+  // Tasks of packs are scored on their own, so there is no path from their trial to the overall score.
+  const task = x.caseKey.startsWith('pack:');
   const path: ScorePath = { dimension: x.dimension, subDimension: x.subDimension, caseId: x.caseId, trialId: x.id };
   return (
     <>
       <PageHeader
         title={`${x.caseKey} #${x.trialNumber}`} crumbs={[{ label: t('nav.runs'), to: '/runs' }, { label: run.data.name, to: `/runs/${id}` }, { label: t('run.tab.cases'), to: `/runs/${id}/cases` }]}
-        summary={<div className="row"><Badge status={x.status} /><span>{label('dimension', x.dimension)}</span><code className="ltr">{x.subDimension}</code></div>}
+        summary={<div className="row"><Badge status={x.status} /><span>{dimensionText(x.dimension)}</span><code className="ltr">{x.subDimension}</code></div>}
       >
-        <button type="button" className="btn" onClick={() => setExplain(path)}><Icon name="info" />{t('explain.title')}</button>
+        {!task && <button type="button" className="btn" onClick={() => setExplain(path)}><Icon name="info" />{t('explain.title')}</button>}
       </PageHeader>
       {(x.error ?? x.errorClass) && <Notice tone="danger"><strong>{label('errorClass', x.errorClass)}</strong> <span dir="auto" className="wrap-anywhere">{x.error ?? missingReason(x as unknown as Record<string, unknown>, 'error')}</span></Notice>}
       {r.hidden > 0 && <Notice tone="warning">{t('common.moreNotShown', { count: r.hidden })}</Notice>}
@@ -116,7 +118,7 @@ export default function TrialPage() {
           {selected && <Detail id={selected} records={r} />}
         </div>
       </div>
-      <Checks records={r} selected={selected} onSelect={select} onExplain={(checkId) => setExplain({ ...path, checkId })} />
+      <Checks records={r} selected={selected} onSelect={select} onExplain={task ? undefined : (checkId) => setExplain({ ...path, checkId })} />
       {r.files.length > 0 && <section className="panel stack-sm"><h2>{t('run.fileChanges')}</h2>{r.files.map((f) => <details key={f.id}><summary><span className="ltr">{f.path}</span> <span className="muted small">{label('operation', f.operation)}</span></summary><LazyDiff change={f} /></details>)}</section>}
       <details className="panel"><summary>{t('inspector.allFields')}</summary><RecordFields kind="Trial" record={x} /></details>
       {explain && <ExplainScore run={run.data as Run} start={explain} onClose={() => setExplain(null)} />}
@@ -184,7 +186,7 @@ function Message({ role, payloadId, size, active, onSelect }: { role: 'user' | '
   return (
     <article className={`message message-${role}${active ? ' message-active' : ''}`}>
       <button type="button" className="message-head" aria-pressed={active} onClick={onSelect}><strong>{label('messageRole', role)}</strong><span className="muted small">{t('trial.characters', { count: size, value: formatNumber(size) })}</span></button>
-      {payloadId === null ? <p className="muted small">{t('payload.none')}</p> : error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? <Loading /> : data?.payload.expiredUtc ? <p className="muted small">{t('error.contentExpired')}</p> : <CodeViewer text={data?.text ?? ''} title={label('messageRole', role)} maxHeight={260} />}
+      {payloadId === null ? <p className="muted small">{t('payload.none')}</p> : error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? <Loading /> : data?.payload.expiredUtc ? <p className="muted small">{t('error.contentExpired')}</p> : data?.withheld ? <p className="muted small">{t('missing.withheld')}</p> : <CodeViewer text={data?.text ?? ''} title={label('messageRole', role)} maxHeight={260} />}
     </article>
   );
 }
@@ -200,7 +202,7 @@ function Detail({ id, records: r }: { id: string; records: TrialRecords }) {
   const bodies = Object.entries(record).filter((e): e is [string, string] => e[0].endsWith('PayloadId') && typeof e[1] === 'string');
   return (
     <section className="panel stack-sm" data-testid="moment">
-      <h2>{label('record', kind)}</h2>
+      <h2>{recordText(kind)}</h2>
       {bodies.length > 0 && <div className="row">{bodies.map(([name, value]) => <span key={name} className="row-tight"><span className="small">{label('field', name)}</span><FieldValue name={name} value={value} /></span>)}</div>}
       {attempts.map((a) => <div key={a.id}><h3>{t('request.attempt', { number: formatNumber(a.number) })}</h3><AttemptTiming attempt={a} /><p className="small muted">{label('field', 'gapMedianMs')}: {formatDuration(a.gapMedianMs)}, {label('field', 'gapP95Ms')}: {formatDuration(a.gapP95Ms)}, {label('field', 'gapMaxMs')}: {formatDuration(a.gapMaxMs)}</p></div>)}
       <details open={attempts.length === 0 || undefined}><summary>{t('inspector.allFields')}</summary><RecordFields key={id} kind={kind} record={record} /></details>
@@ -208,7 +210,7 @@ function Detail({ id, records: r }: { id: string; records: TrialRecords }) {
   );
 }
 
-function Checks({ records, selected, onSelect, onExplain }: { records: TrialRecords; selected: string | null; onSelect: (id: string) => void; onExplain: (id: string) => void }) {
+function Checks({ records, selected, onSelect, onExplain }: { records: TrialRecords; selected: string | null; onSelect: (id: string) => void; onExplain?: (id: string) => void }) {
   const { t, label } = useText();
   const counted = records.checks.filter((c) => c.required && c.status !== 'notGraded').length;
   return (
@@ -222,7 +224,7 @@ function Checks({ records, selected, onSelect, onExplain }: { records: TrialReco
           <article key={c.id} className={selected === c.id ? 'check-card check-active' : 'check-card'}>
             <header className="row spread">
               <button type="button" className="check-name" aria-pressed={selected === c.id} onClick={() => onSelect(c.id)}><Badge status={c.status} /><code className="ltr wrap-anywhere">{c.checkKey}</code></button>
-              <span className="row small"><span className="muted">{label('grader', c.grader)}{c.judged && `, ${t('trial.judged')}`}</span><span>{share === null ? t(c.required ? 'explain.leftOut' : 'explain.notRequired') : t('trial.contribution', { value: formatPercent(share) })}</span><button type="button" className="btn btn-small" onClick={() => onExplain(c.id)}>{t('explain.title')}</button></span>
+              <span className="row small"><span className="muted">{label('grader', c.grader)}{c.judged && `, ${t('trial.judged')}`}</span><span>{share === null ? t(c.required ? 'explain.leftOut' : 'explain.notRequired') : t('trial.contribution', { value: formatPercent(share) })}</span>{onExplain && <button type="button" className="btn btn-small" onClick={() => onExplain(c.id)}>{t('explain.title')}</button>}</span>
             </header>
             {c.contentWithheld ? <p className="muted small">{t('missing.withheld')}</p> : (
               <>

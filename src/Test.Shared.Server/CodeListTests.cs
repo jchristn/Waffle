@@ -9,7 +9,9 @@ namespace Test.Shared.Server
     using System.Threading.Tasks;
     using Test.Shared.Core;
     using Touchstone.Core;
+    using Waffle.Runner.Protocol;
     using Waffle.Server.Core;
+    using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Runs;
 
@@ -32,7 +34,8 @@ namespace Test.Shared.Server
                 Case("Audit", "Every audit event and kind of record in the source is listed, and every listed one is used", AuditAsync),
                 Case("Health", "Every health status and check in the source is listed", HealthAsync),
                 Case("Events", "Events and plan warnings take their code from the list", EventsAsync),
-                Case("Messages", "Messages reject null and take over only sentences that are shown", MessagesAsync)
+                Case("Messages", "Messages reject null and take over only sentences that are shown", MessagesAsync),
+                Case("ErrorTexts", "The dashboard has a sentence for every error code of the server and of the runner protocol", ErrorTextsAsync)
             });
         }
 
@@ -126,6 +129,14 @@ namespace Test.Shared.Server
                 foreach (Match m in Regex.Matches(file.Value, @"new RunEvent\s*\{[^{}]*\bMessage = [^{}]*\}")) CoreAssert.True(m.Value.Contains("Code = ", StringComparison.Ordinal), file.Key + " has an event with a sentence and no code: " + m.Value);
                 foreach (Match m in Regex.Matches(file.Value, @"new RunMessage\(([^,]+),")) CoreAssert.True(m.Groups[1].Value.StartsWith("RunMessageCodes.", StringComparison.Ordinal) || m.Groups[1].Value.StartsWith("ReportMessageCodes.", StringComparison.Ordinal) || m.Groups[1].Value.StartsWith("string ", StringComparison.Ordinal), file.Key + " has a message with the code " + m.Groups[1].Value);
             }
+        }
+
+        private static async Task ErrorTextsAsync(CancellationToken ct)
+        {
+            string english = await File.ReadAllTextAsync(Path.Combine(Root(), "dashboard", "src", "i18n", "locales", "en.json"), ct).ConfigureAwait(false);
+            List<string> codes = new Type[] { typeof(ErrorCodes), typeof(RunnerErrorCodes) }.SelectMany(t => t.GetFields()).Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).Distinct().ToList();
+            CoreAssert.True(codes.Count > 50, "codes: " + codes.Count);
+            CoreAssert.Equal("", String.Join(" ", codes.Where(c => !english.Contains("\"error." + c + "\":", StringComparison.Ordinal))), "codes without a sentence");
         }
 
         private static Task MessagesAsync(CancellationToken ct)

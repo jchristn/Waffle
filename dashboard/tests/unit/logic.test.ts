@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { niceTicks, linear, sampleEvenly, spacedTicks, histogram, seriesColor } from '../../src/charts/scale.ts';
 import { panRange, zoomRange } from '../../src/charts/Waterfall.tsx';
 import { prettyText, revealHidden } from '../../src/components/CodeViewer.tsx';
-import { isMissing, isWithheld, numberText } from '../../src/components/FieldValue.tsx';
+import { isMissing, isWithheld, numberText, selectionText } from '../../src/components/FieldValue.tsx';
 import { readPath, writePath } from '../../src/components/Form.tsx';
 import { missingReason } from '../../src/components/RecordInspector.tsx';
 import { originText, settingProblems, settingsAt, withSetting } from '../../src/components/SettingsEditor.tsx';
@@ -10,9 +10,9 @@ import { activeItem, NAVIGATION } from '../../src/config/navigation.ts';
 import type { ModelRequest, RunEvent, ScorePoint, TimelineItem, Turn } from '../../src/api/types.ts';
 import { diffLines, parseUnified } from '../../src/utils/diff.ts';
 import { buildPath, readOperations, sample, snippet } from '../../src/utils/openapi.ts';
-import { modelSeries } from '../../src/views/analytics/Quality.tsx';
+import { modelSeries, newestRuns } from '../../src/views/analytics/Quality.tsx';
 import { isSensitive, parameterRules } from '../../src/views/ApiExplorer.tsx';
-import { pointsText } from '../../src/views/Compare.tsx';
+import { chanceText, pointsText } from '../../src/views/Compare.tsx';
 import { readServices } from '../../src/views/Home.tsx';
 import { requiredArguments } from '../../src/views/McpExplorer.tsx';
 import { placesIn, problemsIn, valuesAt, writeAt } from '../../src/views/ProfileEditor.tsx';
@@ -254,5 +254,26 @@ describe('trial timeline', () => {
       requests: [{ id: 'req', turnId: 't2' }] as ModelRequest[], tools: [{ id: 'tool', turnIndex: 0, sessionId: null }] as TrialRecords['tools'],
     };
     expect(['t1', 'req', 'att', 'tool', 'check', 'none', 'nowhere'].map((x) => turnOf(x, r))).toEqual(['t1', 't2', 't2', 't1', 't2', null, null]);
+  });
+});
+
+describe('texts found wrong with the real server', () => {
+  it('writes numbers that name something without separators', () => {
+    expect([numberText('seed', 1234), numberText('samplingSeed', -2147483648), numberText('statusCode', 503), numberText('trialCount', 1234)]).toEqual(['1234', '-2147483648', '503', '1,234']);
+  });
+  it('never shows a chance of zero', () => {
+    expect([chanceText(0), chanceText(0.00048), chanceText(0.001), chanceText(0.25), chanceText(null)]).toEqual(['< 0.001', '< 0.001', '0.001', '0.25', '-']);
+  });
+  it('names dimensions and groups of a selection, and leaves ids', () => {
+    expect(['full', 'context', 'honesty.tests', 'own'].map(selectionText)).toEqual(['Full', 'Long context', 'honesty.tests', 'own']);
+  });
+  it('calls an empty list empty and not unrecorded', () => {
+    expect([missingReason({ errors: [] }, 'errors'), missingReason({ errors: null }, 'errors'), missingReason({ errors: [], missing: { errors: 'notApplicable' } }, 'errors')]).toEqual(['None', 'Not recorded', 'Does not apply here']);
+  });
+  it('compares the newest runs that have dimensions, one for each model', () => {
+    const point = (model: string, dimension: string, atUtc: string): ScorePoint => ({ runId: `${model} ${atUtc}`, model, dimension, atUtc, score: 1, low: 1, high: 1 }) as ScorePoint;
+    const points = [point('a', 'overall', '2026-01-09'), point('b', 'tools', '2026-01-02'), point('b', 'tools', '2026-01-04'), point('c', 'tools', '2026-01-03'), point('d', 'tools', '2026-01-01')];
+    expect(newestRuns(points, 2).map((p) => p.runId)).toEqual(['b 2026-01-04', 'c 2026-01-03']);
+    expect(newestRuns([], 3)).toEqual([]);
   });
 });

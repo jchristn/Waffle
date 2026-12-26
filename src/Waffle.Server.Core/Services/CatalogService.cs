@@ -633,7 +633,7 @@ namespace Waffle.Server.Core.Services
 
         private static void Describe(Pack pack, FileSet files, SuiteInspection found)
         {
-            pack.Hash = files.Hash;
+            pack.Hash = found.Hash ?? files.Hash;
             pack.FileCount = files.Files.Count;
             pack.SizeBytes = files.SizeBytes;
             pack.TaskCount = found.ItemCount;

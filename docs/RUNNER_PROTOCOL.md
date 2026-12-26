@@ -278,6 +278,7 @@ No decision depends on the two clocks agreeing. The runner reports a difference 
 | Handshake and its answer | 15 seconds each |
 | Connection attempt | 15 seconds |
 | Heartbeat interval | 15 seconds |
+| Heartbeat interval while a run is active | 2 seconds |
 | Link considered dead without `heartbeatAck` | 45 seconds or 3 intervals |
 | Retry after a drop | 3 seconds |
 | Retry after a refusal | 10 seconds, doubling to 5 minutes |

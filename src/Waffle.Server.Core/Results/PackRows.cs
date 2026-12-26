@@ -13,13 +13,29 @@ namespace Waffle.Server.Core.Results
     public static class PackRows
     {
         /// <summary>
+        /// Start of the case key and of the dimension of every task of a pack.
+        /// </summary>
+        public const string CasePrefix = "pack:";
+
+        /// <summary>
+        /// Whether a trial belongs to a task of a pack.
+        /// </summary>
+        /// <param name="trial">Trial.</param>
+        /// <returns>True when it does.</returns>
+        public static bool IsTask(Trial trial)
+        {
+            return Require.NotNull(trial, nameof(trial)).CaseKey.StartsWith(CasePrefix, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// One row for each trial of a task.
         /// </summary>
         /// <param name="run">Run. Explanations are left out when it keeps no content.</param>
         /// <param name="packs">Results.</param>
         /// <param name="ids">Stored packs by content hash, or null when they are not known.</param>
+        /// <param name="trials">Ids of the stored trials of the run, or null when none are stored. A result names its trial only when it is one of them.</param>
         /// <returns>Rows.</returns>
-        public static List<TaskResult> From(Run run, PackEvaluation packs, IReadOnlyDictionary<string, string>? ids = null)
+        public static List<TaskResult> From(Run run, PackEvaluation packs, IReadOnlyDictionary<string, string>? ids = null, IReadOnlySet<string>? trials = null)
         {
             Require.NotNull(run, nameof(run));
             Require.NotNull(packs, nameof(packs));
@@ -29,9 +45,11 @@ namespace Waffle.Server.Core.Results
                 // Packs count trials from 0, the server from 1.
                 foreach (Waffle.Packs.TaskResult trial in pack.Tasks.SelectMany(t => t.Trials))
                 {
+                    int number = Math.Min(trial.Trial, Int32.MaxValue - 1) + 1;
+                    string trialId = ResultIds.Trial(run.Id, CasePrefix + pack.Id + "/" + trial.Task, number);
                     ret.Add(new TaskResult
                     {
-                        TenantId = run.TenantId, RunId = run.Id, PackId = ids?.GetValueOrDefault(pack.ContentHash), PackName = Name(pack.Name.Length > 0 ? pack.Name : pack.Id), PackHash = String.IsNullOrWhiteSpace(pack.ContentHash) ? null : Cut(pack.ContentHash, 128), Task = Name(trial.Task), TrialNumber = Math.Min(trial.Trial, Int32.MaxValue - 1) + 1,
+                        TenantId = run.TenantId, RunId = run.Id, PackId = ids?.GetValueOrDefault(pack.ContentHash), PackName = Name(pack.Name.Length > 0 ? pack.Name : pack.Id), PackHash = String.IsNullOrWhiteSpace(pack.ContentHash) ? null : Cut(pack.ContentHash, 128), Task = Name(trial.Task), TrialNumber = number, TrialId = trials != null && trials.Contains(trialId) ? trialId : null,
                         Outcome = ServerJson.EnumText(trial.Outcome), Score = trial.Score, Reason = run.CaptureContent && trial.Reason.Length > 0 ? Cut(trial.Reason, 2000) : null, DurationMs = trial.SubjectMs + trial.GradingMs,
                         Mutants = TaskMutant.From(trial.Mutants, run.CaptureContent)
                     });

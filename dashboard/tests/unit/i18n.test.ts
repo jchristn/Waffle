@@ -8,7 +8,7 @@ import { LOCALES, matchLocale, selectableLocales } from '../../src/i18n/localeRe
 import { expandText, mirrorText } from '../../src/i18n/pseudo.ts';
 import { ENGLISH, loadCatalog } from '../../src/i18n/resources.ts';
 import status from '../../src/i18n/status.json';
-import { eventText, humanize, labelFor } from '../../src/i18n/useText.ts';
+import { dimensionText, eventText, humanize, labelFor, recordText } from '../../src/i18n/useText.ts';
 
 const scan = checks.scan as (name: string, text: string) => { used: Set<string>; groups: Set<string>; hard: string[] };
 
@@ -94,6 +94,20 @@ describe('names of wire values', () => {
     expect(eventText('runnerEnrollmentCreated')).toBe('Runner enrollment: created');
     expect(eventText('moonLanded')).toBe('Moon Landed');
   });
+  it('names every kind of record that a page can open or create', () => {
+    const pages = Object.values(import.meta.glob('../../src/{views,components}/**/*.tsx', { eager: true, query: '?raw', import: 'default' })) as string[];
+    const kinds = new Set(pages.flatMap((text) => [...text.matchAll(/(?:record|kind)(?:=|: )['"]([A-Z]\w+)['"]/g)].map((m) => m[1]!)));
+    expect(kinds.size).toBeGreaterThan(20);
+    const camel = (kind: string) => kind.charAt(0).toLowerCase() + kind.slice(1);
+    expect([...kinds].filter((k) => k !== 'ServerInfo' && !i18next.exists(`record.${k}`) && !i18next.exists(`resourceType.${camel(k)}`))).toEqual([]);
+    expect([recordText('Credential'), recordText('ModelRequest')]).toEqual(['Access key', i18next.t('record.ModelRequest')]);
+  });
+  it('counts in the numbers of the language', async () => {
+    await setActiveLocale('de');
+    expect(i18next.t('compare.unmatched', { count: 1216 })).toContain('1.216');
+    expect(i18next.t('common.pageTitle', { page: '1216' })).toContain('1216');
+  });
+  it('names the pack of a task', () => expect([dimensionText('pack:shop'), dimensionText('tools')]).toEqual(['Task pack shop', 'Tool use']));
   it('keeps every translated enumeration in Arabic apart from English', async () => {
     await setActiveLocale('ar');
     expect(eventText('subjectCreated')).not.toMatch(/[a-z]/i);

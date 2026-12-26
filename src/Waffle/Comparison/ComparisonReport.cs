@@ -1,6 +1,7 @@
 namespace Waffle.Comparison
 {
     using System.Collections.Generic;
+    using Waffle.Reporting;
 
     /// <summary>
     /// The result of comparing two reports.
@@ -17,6 +18,7 @@ namespace Waffle.Comparison
         private List<DimensionComparison> _SubDimensions = new List<DimensionComparison>();
         private List<string> _UnmatchedCases = new List<string>();
         private List<string> _Warnings = new List<string>();
+        private List<ReportMessage> _Messages = new List<ReportMessage>();
         private List<SettingDifference> _SettingDifferences = new List<SettingDifference>();
         private string _Result = "PASS";
 
@@ -108,6 +110,16 @@ namespace Waffle.Comparison
         {
             get { return _Warnings; }
             set { _Warnings = value ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// The warnings with their codes and values, so that they can be shown in another language.
+        /// Null becomes empty.
+        /// </summary>
+        public List<ReportMessage> Messages
+        {
+            get { return _Messages; }
+            set { _Messages = value ?? new List<ReportMessage>(); }
         }
 
         /// <summary>

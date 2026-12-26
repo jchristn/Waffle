@@ -184,6 +184,9 @@ A job deletes old data every `retention.sweepMinutes`:
 | Audit events | `retention.auditDays`, 365 | |
 | Finished jobs and exported files | `retention.jobDays`, 30 | |
 
+The same text is stored once for a tenant. A prompt that a newer or pinned run also used therefore stays readable, in the older run too,
+until the last of these runs loses its content.
+
 Pin a run to keep its content. A run that has lost its journal cannot be resumed, so continue a paused run in time. With
 `retention.pausedRunDays`, runs that stay paused for that long are cancelled. The default, 0, never does that.
 

@@ -13,6 +13,8 @@ namespace Waffle.Server.Core.Database
 
     internal sealed class AnalyticsMethods : IAnalyticsMethods
     {
+        // Tasks of packs are scored on their own. Their trials are kept for their trace and are not counted with those of the cases.
+        private const string _NoTasks = "t.dimension NOT LIKE 'pack:%'";
         private const string _Statistics = "COUNT(*), MIN(ms), AVG(CASE WHEN rn * 2 IN (n, n + 1, n + 2) THEN ms END), AVG(ms), MIN(CASE WHEN rn * 100 >= n * 95 THEN ms END), MAX(ms)";
         private readonly DatabaseBase _Database;
 
@@ -59,6 +61,7 @@ namespace Waffle.Server.Core.Database
             string attemptText = Latency("t.total_ms", "request_attempts t JOIN model_requests q ON q.id = t.request_id JOIN runs ON runs.id = t.run_id", attempts.Where);
             SqlConditions trials = Runs(scope, filter);
             trials.Equal("t.status", "graded");
+            trials.Raw(_NoTasks);
             string trialText = Latency("t.duration_ms", "trials t JOIN runs ON runs.id = t.run_id", trials.Where);
             return await _Database.ReadAsync(async sql =>
             {
@@ -88,6 +91,7 @@ namespace Waffle.Server.Core.Database
             SqlConditions conditions = Runs(scope, filter);
             conditions.Equal("t.status", "error");
             conditions.Equal("t.dimension", filter.Dimension);
+            conditions.Raw(_NoTasks);
             string text = "SELECT COALESCE(t.error_class, 'unknown'), runs.model, COUNT(*), COUNT(DISTINCT t.run_id), MAX(runs.created_utc), MIN(t.error) FROM trials t JOIN runs ON runs.id = t.run_id" + conditions.Where
                 + " GROUP BY COALESCE(t.error_class, 'unknown'), runs.model ORDER BY COUNT(*) DESC, 1, 2";
             return _Database.ReadAsync(sql => sql.QueryAsync(text, conditions.Values, r => new ErrorGroup
@@ -105,7 +109,7 @@ namespace Waffle.Server.Core.Database
                 RunUsage ret = new RunUsage();
                 foreach (string column in new string[] { "dimension", "template" })
                 {
-                    List<UsageGroup> groups = await sql.QueryAsync("SELECT " + column + ", COUNT(*), SUM(requests), SUM(input_tokens), SUM(output_tokens) FROM trials WHERE run_id = @p0 GROUP BY " + column + " ORDER BY SUM(input_tokens) + SUM(output_tokens) DESC, " + column + " LIMIT 100", values,
+                    List<UsageGroup> groups = await sql.QueryAsync("SELECT " + column + ", COUNT(*), SUM(requests), SUM(input_tokens), SUM(output_tokens) FROM trials t WHERE t.run_id = @p0 AND " + _NoTasks + " GROUP BY " + column + " ORDER BY SUM(input_tokens) + SUM(output_tokens) DESC, " + column + " LIMIT 100", values,
                         r => new UsageGroup { Key = r.Text(0), Runs = 1, Trials = r.Long(1), Requests = r.Long(2), InputTokens = r.Long(3), OutputTokens = r.Long(4) }).ConfigureAwait(false);
                     if (column == "dimension") ret.ByDimension = groups;
                     else ret.ByTemplate = groups;

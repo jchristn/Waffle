@@ -3,6 +3,8 @@ namespace Waffle.Server.Core.Catalog
     using System;
     using System.Collections.Generic;
     using System.Text.Json;
+    using Waffle.Packs;
+    using Waffle.Runner.Policy;
     using Waffle.Server.Core.Errors;
 
     /// <summary>
@@ -57,6 +59,8 @@ namespace Waffle.Server.Core.Catalog
                     else if (!ids.Add(id)) ret.Errors.Add("The task id " + id + " appears twice.");
                 }
                 if (ret.ItemCount < 1) ret.Errors.Add("The pack has no tasks.");
+                // The same as `waffle pack show` prints and as runners compare with their policy.
+                if (ret.Errors.Count < 1) ret.Hash = RunnerPackFiles.Sha256(TaskPackLoader.FromFiles(files.Files));
             }
             catch (JsonException e)
             {
