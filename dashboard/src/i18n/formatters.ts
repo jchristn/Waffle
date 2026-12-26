@@ -137,7 +137,7 @@ export function formatUnit(value: Maybe<number>, name: string, locale?: string):
 /** The name of a unit alone, as after a number of several: `GB`, `days`. */
 export function unitName(name: string, locale?: string): string {
   const tag = intl(locale);
-  const options: Intl.NumberFormatOptions = { style: 'unit', unit: name, unitDisplay: /.byte/.test(name) ? 'short' : 'long' };
+  const options: Intl.NumberFormatOptions = { style: 'unit', unit: name, unitDisplay: /.byte|percent/.test(name) ? 'short' : 'long' };
   return cached('n', tag, options, () => new Intl.NumberFormat(tag, options)).formatToParts(5).filter((p) => p.type === 'unit').map((p) => p.value.trim()).join(' ');
 }
 

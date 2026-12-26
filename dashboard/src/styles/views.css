@@ -61,7 +61,7 @@ details[open] > summary { margin-bottom: 10px; }
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 7px 14px; }
 .setting-set { border-inline-start: 3px solid var(--accent); padding-inline-start: 9px; }
 .field-title { font-size: var(--fs-sm); font-weight: 600; }
-.setting-search { width: min(100%, 360px); }
+input.setting-search { width: min(100%, 360px); }
 .setting-grid { gap: 20px 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
 .setting-key { justify-self: start; font-size: 0.7rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .with-unit { display: flex; align-items: center; gap: 6px; }

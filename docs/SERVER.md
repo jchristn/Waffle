@@ -325,8 +325,12 @@ share these places, so measure while the server has nothing else to do.
 the name with an underscore before each capital letter, in capitals: `rest.maxBodyBytes` is
 `WAFFLE_REST_MAX_BODY_BYTES`. Lists are separated by commas.
 
+The Settings page of the dashboard shows the same names and descriptions in its 12 languages. It shows sizes and times in larger
+units, where 1 KB is 1,024 bytes, and always stores the whole numbers of this table.
+
 The table is written from `SettingsCatalog`. After a change there, run
 `WAFFLE_UPDATE_SETTINGS_DOC=1 dotnet run --project src/Test.Automated -f net10.0 -- --suite ServerSettingsDocument`.
+It also writes the English texts of the dashboard, which then need a [translation](I18N.md#names-and-descriptions-of-settings).
 
 <!-- settings:begin -->
 

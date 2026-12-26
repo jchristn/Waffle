@@ -64,8 +64,8 @@ export function readDraft(s: SettingInfo, draft: SettingDraft): { value: string;
   return { value: joined.value, problem: null };
 }
 
-/** Lower case without accents, so `delai` finds `Délai`. */
-const fold = (text: string) => text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Lower case without accents, so `delai` finds `Délai` and `grosse` finds `Größe`. */
+const fold = (text: string) => text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replaceAll('ß', 'ss');
 
 /** Whether every word is in the name, the description, the group or the key of a setting, as shown now. */
 export function settingMatches(s: SettingInfo, search: string): boolean {
