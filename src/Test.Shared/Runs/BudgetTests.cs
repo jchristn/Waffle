@@ -233,6 +233,13 @@ namespace Test.Shared.Runs
             CoreAssert.True(await b.ReserveAsync(10, 5, false, token).ConfigureAwait(false) != null && await b.ReserveAsync(1, 5, false, token).ConfigureAwait(false) == null, "cost in flight counts");
             CoreAssert.True(b.Describe().Contains("besides $0.01 in flight", StringComparison.Ordinal), b.Describe());
 
+            // A tiny spend is not shown as nothing.
+            b = new RunBudget(null, 0.01m, new PricingSettings { InputPerMillionTokens = 0.01m });
+            BudgetReservation? tiny = await b.ReserveAsync(3, 0, false, token).ConfigureAwait(false);
+            tiny!.Settle(3, 0);
+            CoreAssert.True(await b.ReserveAsync(5000000, 0, false, token).ConfigureAwait(false) == null, "far too much");
+            CoreAssert.True(b.Describe().StartsWith("less than $0.000001 of $0.01", StringComparison.Ordinal), b.Describe());
+
             b = new RunBudget(100, null, null);
             b.Restore(90, 0, 3);
             CoreAssert.True(await b.ReserveAsync(0, 11, false, token).ConfigureAwait(false) == null, "restored use counts");

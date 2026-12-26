@@ -114,11 +114,17 @@ namespace Test.Shared.Cli
                 {
                     CliRunResult r = await RunAsync(ct, "trace", "check", path).ConfigureAwait(false);
                     CliHarness.Assert(r.ExitCode == 0 && r.Stdout.StartsWith("VALID", StringComparison.Ordinal), r.Stdout + r.Stderr);
+                    string summary = (await RunAsync(ct, "trace", path).ConfigureAwait(false)).Stdout;
+                    string records = System.Text.RegularExpressions.Regex.Match(summary, @"Records\s+(\d+)").Groups[1].Value;
+                    CliHarness.Assert(records.Length > 0 && r.Stdout.Contains("VALID: " + records + " records in ", StringComparison.Ordinal), "summary counts " + records + ", check says " + r.Stdout);
                     string cut = Path.Combine(Path.GetDirectoryName(path)!, "cut.gz");
                     byte[] all = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
                     await File.WriteAllBytesAsync(cut, all.AsSpan(0, all.Length / 2).ToArray(), ct).ConfigureAwait(false);
                     r = await RunAsync(ct, "trace", "check", cut).ConfigureAwait(false);
                     CliHarness.Assert(r.ExitCode == 1 && r.Stdout.Contains("did not finish", StringComparison.Ordinal), r.Stdout);
+                    summary = (await RunAsync(ct, "trace", cut).ConfigureAwait(false)).Stdout;
+                    records = System.Text.RegularExpressions.Regex.Match(summary, @"Records\s+(\d+)").Groups[1].Value;
+                    CliHarness.Assert(records.Length > 0 && r.Stdout.Contains("INVALID: " + records + " records", StringComparison.Ordinal), "a cut trace: summary counts " + records + ", check says " + r.Stdout);
                     await File.WriteAllTextAsync(cut, "garbage\n", ct).ConfigureAwait(false);
                     r = await RunAsync(ct, "trace", cut).ConfigureAwait(false);
                     CliHarness.Assert(r.ExitCode == 1 && r.Stderr.Contains("no records", StringComparison.Ordinal), "Garbage gave " + r.ExitCode + ": " + r.Stderr);

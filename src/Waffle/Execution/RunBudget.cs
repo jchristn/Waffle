@@ -260,7 +260,7 @@ namespace Waffle.Execution
             CultureInfo c = CultureInfo.InvariantCulture;
             List<string> parts = new List<string>();
             if (cap.Limits.MaxTokens != null) parts.Add(Guard.Add(InputTokens, OutputTokens).ToString(c) + " of " + cap.Limits.MaxTokens.Value.ToString(c) + " tokens");
-            if (cap.Limits.MaxCostUsd != null && CostUsd != null) parts.Add(Reporting.UsdText.Short(CostUsd.Value) + " of " + Reporting.UsdText.Short(cap.Limits.MaxCostUsd.Value));
+            if (cap.Limits.MaxCostUsd != null && CostUsd != null) parts.Add(Reporting.UsdText.Short(Spent()) + " of " + Reporting.UsdText.Short(cap.Limits.MaxCostUsd.Value));
             if (cap.Limits.MaxRequests != null) parts.Add(Requests.ToString(c) + " of " + cap.Limits.MaxRequests.Value.ToString(c) + " requests");
             if (refusal != null) parts.Add(refusal);
             return String.Join(", ", parts) + (cap.Label.Length > 0 ? ", " + cap.Label : "");
@@ -285,7 +285,7 @@ namespace Waffle.Execution
             }
             if (cap.Limits.MaxCostUsd != null && CostUsd != null)
             {
-                ret["costUsd"] = CostUsd.Value.ToString("0.############", c);
+                ret["costUsd"] = Spent().ToString("0.############", c);
                 ret["maxCostUsd"] = cap.Limits.MaxCostUsd.Value.ToString("0.######", c);
             }
             if (cap.Limits.MaxRequests != null)
@@ -311,6 +311,12 @@ namespace Waffle.Execution
             output = Guard.AtLeastZero(output);
             if (priceIn == null && priceOut == null) return null;
             return Math.Round(Guard.Add(Part(input, priceIn), Part(output, priceOut)), 6);
+        }
+
+        // CostUsd before it is rounded to six digits, so that a tiny spend does not read as nothing.
+        private decimal Spent()
+        {
+            return Guard.Add(Part(InputTokens, _PriceIn), Part(OutputTokens, _PriceOut));
         }
 
         /// <summary>
