@@ -354,6 +354,7 @@ test('a size is typed in its unit, and saving sends only what was changed', asyn
 test('the plan folds the settings of steps that do not run', async ({ page }) => {
   await signIn(page);
   await go(page, '/runs/new');
+  await field(page, 'tenantId').selectOption('ten_default');
   const choices = await field(page, 'subjectId').locator('option').allInnerTexts();
   await field(page, 'subjectId').selectOption({ label: choices.find((c) => /^large/i.test(c))! });
   await page.getByRole('button', { name: 'Review plan' }).click();
