@@ -193,11 +193,12 @@ namespace Test.Shared.Server
 
         private static async Task<Run> CutAsync(ServerHost host, ModelHost model, string subject, string? runner, CancellationToken ct, long? maxRequests = null)
         {
-            model.DelayMs = 60;
+            // It must not get to the end, or to a limit, before the cancellation arrives.
+            model.HoldAfter(6);
             Run run = await StartAsync(host, subject, runner, ct, maxRequests).ConfigureAwait(false);
             await UntilAsync(host, run.Id, r => r.State == RunStateEnum.Running && r.Requests >= 4, "some requests", ct).ConfigureAwait(false);
             run = await ActAsync(host, run.Id, "cancel", RunStateEnum.Cancelled, ct).ConfigureAwait(false);
-            model.DelayMs = 0;
+            model.Release();
             return run;
         }
 

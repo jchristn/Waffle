@@ -37,6 +37,7 @@ namespace Test.Shared.Server.Support
         private int _ProbeDelayMs = 0;
         private readonly ManualResetEventSlim _Open = new ManualResetEventSlim(true);
         private int _Held = 0;
+        private int _HoldFrom = Int32.MaxValue;
 
         /// <summary>Endpoint.</summary>
         public string Endpoint
@@ -136,10 +137,22 @@ namespace Test.Shared.Server.Support
         }
 
         /// <summary>
+        /// Answer some more requests and hold back those after them until <see cref="Release"/>. A run then stands still at a
+        /// known place, however slow the computer is.
+        /// </summary>
+        /// <param name="more">Requests that are still answered. Not negative.</param>
+        public void HoldAfter(int more)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(more);
+            Volatile.Write(ref _HoldFrom, Count + more + 1);
+        }
+
+        /// <summary>
         /// Send the answers that were held back, and all later ones at once.
         /// </summary>
         public void Release()
         {
+            Volatile.Write(ref _HoldFrom, Int32.MaxValue);
             _Open.Set();
         }
 
@@ -187,7 +200,7 @@ namespace Test.Shared.Server.Support
                     Interlocked.Increment(ref _JudgeCount);
                     return new StubReply { Content = "The response is clear.\nVERDICT: PASS\nEVIDENCE: clear", Usage = usage };
                 }
-                Interlocked.Increment(ref _Count);
+                if (Interlocked.Increment(ref _Count) >= Volatile.Read(ref _HoldFrom)) _Open.Reset();
                 Seen.Enqueue(stub.RawBody);
                 if (stub.LastUserText.Contains("The list above is filler.", StringComparison.Ordinal)) return Probe(stub);
                 Interlocked.Increment(ref _Held);
