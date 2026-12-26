@@ -90,7 +90,7 @@ namespace Test.Shared.Tui
                     await EvaluateTestSupport.WaitAsync(host, () => host.App.Modals.Count > 0, "the question after " + key, token).ConfigureAwait(false);
                     TuiAssert.Contains(host.Render(), "2 runs are active", key);
                     host.Press("escape");
-                    await EvaluateTestSupport.WaitAsync(host, () => host.App.Modals.Count == 0, "the question to close", token).ConfigureAwait(false);
+                    await EvaluateTestSupport.WaitAsync(host, () => host.App.Modals.Count == 0 && !host.Shell.Quit.Asking, "the question to close", token).ConfigureAwait(false);
                     TuiAssert.True(host.Shell.Runs.RunningCount == 1 && !host.Shell.Quit.Stopping, "Keep running keeps them");
                     host.Press(key);
                     await EvaluateTestSupport.WaitAsync(host, () => host.App.Modals.Count > 0, "the question again", token).ConfigureAwait(false);

@@ -16,7 +16,11 @@ namespace Waffle.Cli.Tui.Shell
     {
         private readonly WaffleTuiShell _Shell;
         private readonly List<RunHandle> _Stopped = new List<RunHandle>();
-        private bool _Asking = false;
+
+        /// <summary>
+        /// True while the question whether to quit is open. Default false.
+        /// </summary>
+        public bool Asking { get; private set; } = false;
 
         /// <summary>
         /// True once quitting was confirmed or requested, while runs write their partial reports. Default false.
@@ -53,7 +57,7 @@ namespace Waffle.Cli.Tui.Shell
         /// </summary>
         public void Ask()
         {
-            if (Stopping || _Asking) return;
+            if (Stopping || Asking) return;
             int active = _Shell.Runs.RunningCount + _Shell.Runs.QueuedCount;
             bool unsaved = _Shell.HasUnsavedChanges;
             if (active == 0 && !unsaved)
@@ -61,7 +65,7 @@ namespace Waffle.Cli.Tui.Shell
                 _Shell.App.Quit();
                 return;
             }
-            _Asking = true;
+            Asking = true;
             string message = active == 0 ? "A template has unsaved changes. Quit and discard them?"
                 : active.ToString(CultureInfo.InvariantCulture) + (active == 1 ? " run is active" : " runs are active") + (unsaved ? " and a template has unsaved changes" : "") + ". Quit and cancel " + (active == 1 && !unsaved ? "it" : "them") + "?";
             _ = _Shell.ConfirmAsync(message, "Quit", active == 0 ? "Keep editing" : "Keep running").ContinueWith(t =>
@@ -69,7 +73,7 @@ namespace Waffle.Cli.Tui.Shell
                 bool yes = t.Status == TaskStatus.RanToCompletion && t.Result;
                 _Shell.Post(() =>
                 {
-                    _Asking = false;
+                    Asking = false;
                     if (yes) Stop();
                 });
             }, TaskScheduler.Default);
@@ -80,7 +84,7 @@ namespace Waffle.Cli.Tui.Shell
         /// </summary>
         public void Interrupt()
         {
-            if (!Stopping && !_Asking)
+            if (!Stopping && !Asking)
             {
                 Ask();
                 return;

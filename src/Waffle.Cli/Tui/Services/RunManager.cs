@@ -275,6 +275,7 @@ namespace Waffle.Cli.Tui.Services
             FileRunJournal? journal = null;
             List<SubjectJudge> named = new List<SubjectJudge>();
             CancellationToken token = run.Cancellation.Token;
+            Action? end = null;
             try
             {
                 string? problem = OutputTargets.Problem(_ResultsDirectory(), true);
@@ -325,31 +326,31 @@ namespace Waffle.Cli.Tui.Services
                 {
                     journal.Delete();
                 }
-                _Post(() => End(run, token.IsCancellationRequested ? RunStateEnum.Canceled : RunStateEnum.Completed, report, path, null));
+                end = () => End(run, token.IsCancellationRequested ? RunStateEnum.Canceled : RunStateEnum.Completed, report, path, null);
             }
             catch (OperationCanceledException)
             {
-                _Post(() => End(run, RunStateEnum.Canceled, null, null, null));
+                end = () => End(run, RunStateEnum.Canceled, null, null, null);
             }
             catch (WaffleException ex)
             {
-                _Post(() => End(run, RunStateEnum.Failed, null, null, ex.Message));
+                end = () => End(run, RunStateEnum.Failed, null, null, ex.Message);
             }
             catch (CliUsageException ex)
             {
-                _Post(() => End(run, RunStateEnum.Failed, null, null, ex.Message));
+                end = () => End(run, RunStateEnum.Failed, null, null, ex.Message);
             }
             catch (IOException ex)
             {
-                _Post(() => End(run, RunStateEnum.Failed, null, null, "Could not write the report: " + ex.Message));
+                end = () => End(run, RunStateEnum.Failed, null, null, "Could not write the report: " + ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
-                _Post(() => End(run, RunStateEnum.Failed, null, null, "Could not write the report: " + ex.Message));
+                end = () => End(run, RunStateEnum.Failed, null, null, "Could not write the report: " + ex.Message);
             }
             catch (InvalidOperationException ex)
             {
-                _Post(() => End(run, RunStateEnum.Failed, null, null, ex.Message));
+                end = () => End(run, RunStateEnum.Failed, null, null, ex.Message);
             }
             finally
             {
@@ -358,6 +359,8 @@ namespace Waffle.Cli.Tui.Services
                 judgeSubject?.Dispose();
                 subject?.Dispose();
             }
+            // Only now is the journal free, so that the run can be resumed as soon as it shows as ended.
+            if (end != null) _Post(end);
         }
 
         // A run without a journal still runs; it just cannot be resumed.

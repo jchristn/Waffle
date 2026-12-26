@@ -216,6 +216,7 @@ namespace Test.Shared.Cli
                 await w.WriteLineAsync("x").ConfigureAwait(false);
                 w.Flush();
             }
+            CliHarness.Assert(CliEnvironment.FromProcess().Stderr is MessageWriter, "the tool writes its messages this way");
             StringWriter closed = new StringWriter();
             await closed.DisposeAsync().ConfigureAwait(false);
             CoreAssert.Throws<ObjectDisposedException>(() => new MessageWriter(closed).Write("x"), "refused");
