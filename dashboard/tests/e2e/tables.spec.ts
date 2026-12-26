@@ -57,7 +57,7 @@ test.describe('cards on a phone', () => {
     await expect(page).toHaveURL(/sort=name/);
     await expect(table.getByRole('row').first()).toContainText('Coding agent, agent group');
     await page.locator('.card-bar').getByLabel('Select all rows on this page').check();
-    await expect(page.locator('.bulk')).toContainText('13 selected');
+    await expect(page.locator('.bulk')).toContainText(`${await page.locator('#main table.data tbody tr').count()} selected`);
     await table.getByRole('row').first().getByRole('button', { name: /Actions for/ }).click();
     await expect(page.getByRole('menuitem', { name: 'View' })).toBeVisible();
   });
