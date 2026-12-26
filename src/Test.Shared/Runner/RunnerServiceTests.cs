@@ -60,7 +60,7 @@ namespace Test.Shared.Runner
             {
                 Executable = "/opt/my tools/waffle",
                 Arguments = new List<string> { "runner", "run", "--runner-dir", _Odd },
-                RunnerFolder = Path.Combine(home, "cfg"),
+                RunnerFolder = home + "/cfg",
                 HomeFolder = home,
                 User = "OFFICE\\sam",
                 Environment = new Dictionary<string, string> { { "PATH", "/usr/bin:/x y/%h/$bin" } }

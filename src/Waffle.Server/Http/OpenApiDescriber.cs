@@ -58,9 +58,9 @@ namespace Waffle.Server.Http
         public static OpenApiRouteMetadata Describe(ApiRoute route)
         {
             Require.NotNull(route, nameof(route));
-            OpenApiRouteMetadata ret = OpenApiRouteMetadata.Create(route.Description, route.Area);
+            OpenApiRouteMetadata ret = OpenApiRouteMetadata.Create(Summary(route), route.Area);
             ret.OperationId = OperationId(route);
-            ret.Description = route.Description + (route.Role == null ? " No sign-in needed." : " Needs the role " + ServerJson.EnumText(route.Role.Value) + ".");
+            ret.Description = (route.Description.Substring(ret.Summary!.Length) + (route.Role == null ? " No sign-in needed." : " Needs the role " + ServerJson.EnumText(route.Role.Value) + ".")).Trim();
             if (route.Role != null) ret.Security = new List<string> { "bearer", "accessKey", "secretKey" };
             foreach (Match match in Regex.Matches(route.Path, @"\{(\w+)\}")) ret.WithParameter(OpenApiParameterMetadata.Path(match.Groups[1].Value, "Record id.", OpenApiSchemaMetadata.String()));
             if (route.QueryType != null)
@@ -99,6 +99,15 @@ namespace Waffle.Server.Http
             Require.NotNull(type, nameof(type));
             if (type.IsGenericType) return "EnumerationResultOf" + Name(type.GetGenericArguments()[0]);
             return type.IsEnum && type.Name.EndsWith("Enum", StringComparison.Ordinal) ? type.Name.Substring(0, type.Name.Length - 4) : type.Name;
+        }
+
+        /// <summary>
+        /// First sentence of a route's description. The description in the document has the rest, so nothing is said twice.
+        /// </summary>
+        private static string Summary(ApiRoute route)
+        {
+            int end = route.Description.IndexOf(". ", StringComparison.Ordinal);
+            return end < 0 ? route.Description : route.Description.Substring(0, end + 1);
         }
 
         private static string OperationId(ApiRoute route)

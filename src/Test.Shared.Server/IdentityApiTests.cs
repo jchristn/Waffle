@@ -365,8 +365,15 @@ namespace Test.Shared.Server
             ApiClient client = await ApiClient.LoginAsync(host.Server.BaseUrl, "tenantadministrator@a", ServerHost.Password, ct).ConfigureAwait(false);
             client.Headers["x-request-id"] = "history-1";
             (await client.PostAsync("/api/v1/users", new { email = "h@a", password = "a secret password" }, ct).ConfigureAwait(false)).Expect(201);
-            await host.Server.Services.History.FlushAsync(ct).ConfigureAwait(false);
-            RequestHistoryEntry listed = (await host.Admin.GetAsync("/api/v1/request-history?requestId=history-1", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RequestHistoryEntry>>().Objects.Single();
+            // The server records a request after it has sent the answer.
+            List<RequestHistoryEntry> found = new List<RequestHistoryEntry>();
+            for (int i = 0; i < 400 && found.Count < 1; i++)
+            {
+                if (i > 0) await Task.Delay(25, ct).ConfigureAwait(false);
+                await host.Server.Services.History.FlushAsync(ct).ConfigureAwait(false);
+                found = (await host.Admin.GetAsync("/api/v1/request-history?requestId=history-1", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RequestHistoryEntry>>().Objects;
+            }
+            RequestHistoryEntry listed = found.Single();
             CoreAssert.True(listed.RequestBody == null && listed.RequestHeaders.Count == 0 && listed.StatusCode == 201 && listed.Path == "/api/v1/users" && listed.DurationMs > 0, "list without bodies");
             ApiReply full = (await host.Admin.GetAsync("/api/v1/request-history/" + listed.Id, ct).ConfigureAwait(false)).Expect(200);
             CoreAssert.True(!full.Text.Contains("a secret password", StringComparison.Ordinal) && !full.Text.Contains(client.Token!, StringComparison.Ordinal), "no secrets: " + full.Text);
@@ -399,7 +406,7 @@ namespace Test.Shared.Server
             {
                 ApiReply refused = await host.System.PutAsync("/api/v1/settings", new { values = new Dictionary<string, string?> { { bad.Key, bad.Value }, { "retention.jobDays", "12" } } }, ct).ConfigureAwait(false);
                 refused.Fails(400, "validationFailed", bad.Key);
-                CoreAssert.True(refused.Text.Contains(bad.Value, StringComparison.Ordinal), "the value is named: " + refused.Text);
+                CoreAssert.True(refused.Json.GetProperty("message").GetString()!.Contains(bad.Value, StringComparison.Ordinal), "the value is named: " + refused.Text);
             }
             SettingsResponse kept = (await host.System.GetAsync("/api/v1/settings", ct).ConfigureAwait(false)).Expect(200).As<SettingsResponse>();
             CoreAssert.True(!kept.RestartRequired && kept.Settings.First(s => s.Name == "retention.jobDays").Value != "12", "nothing was saved");
