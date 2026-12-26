@@ -167,8 +167,8 @@ tool calls and commands. The runner sends them about once a second. A few things
 - Times are placed on the server's clock, also when the clock of the runner is wrong.
 - When the link is away, nothing new appears until it is back. Then the rest arrives.
 - When the runner has to start a run over, what the abandoned attempt showed goes away.
-- Scores, and the results of tasks under Tasks, come with the report at the end. Until then, the trials of tasks are
-  listed with the other trials.
+- Scores, and the results of tasks under Tasks, come with the report at the end. The trials of tasks are listed with
+  the other trials, during the run and after it, and each task links to its trial.
 
 ## When something goes wrong
 

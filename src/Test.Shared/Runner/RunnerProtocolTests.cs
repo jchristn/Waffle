@@ -162,16 +162,17 @@ namespace Test.Shared.Runner
         private static Task TimingsAsync(CancellationToken ct)
         {
             RunnerTimings t = new RunnerTimings();
-            string actual = String.Join(" ", new TimeSpan[] { t.HandshakeTimeout, t.ConnectTimeout, t.HeartbeatInterval, t.DeadLinkTimeout, t.DropDelay, t.FirstRefusalDelay, t.LongestRefusalDelay, t.AcknowledgementTimeout, t.CloseTimeout, t.BatchInterval, t.TestTimeout, t.MinuteLength, t.StopTimeout }
+            string actual = String.Join(" ", new TimeSpan[] { t.HandshakeTimeout, t.ConnectTimeout, t.HeartbeatInterval, t.BusyHeartbeatInterval, t.DeadLinkTimeout, t.DropDelay, t.FirstRefusalDelay, t.LongestRefusalDelay, t.AcknowledgementTimeout, t.CloseTimeout, t.BatchInterval, t.TestTimeout, t.MinuteLength, t.StopTimeout }
                 .Select(x => x.TotalSeconds.ToString(CultureInfo.InvariantCulture)));
-            CoreAssert.Equal("15 15 15 45 3 10 300 60 5 1 60 60 30", actual, "seconds");
+            CoreAssert.Equal("15 15 15 2 45 3 10 300 60 5 1 60 60 30", actual, "seconds");
             string table = Between("Timings and limits", "Keys and policy");
-            foreach (string line in new string[] { "| Handshake and its answer | 15 seconds each |", "| Heartbeat interval | 15 seconds |", "| Retry after a drop | 3 seconds |", "| Retry after a refusal | 10 seconds, doubling to 5 minutes |", "| Unacknowledged messages sent again | after 60 seconds |", "| Largest message | 2 MiB |" })
+            foreach (string line in new string[] { "| Handshake and its answer | 15 seconds each |", "| Heartbeat interval | 15 seconds |", "| Heartbeat interval while a run is active | 2 seconds |", "| Retry after a drop | 3 seconds |", "| Retry after a refusal | 10 seconds, doubling to 5 minutes |", "| Unacknowledged messages sent again | after 60 seconds |", "| Largest message | 2 MiB |" })
                 CoreAssert.True(table.Contains(line, StringComparison.Ordinal), "the document lacks: " + line);
             CoreAssert.Equal(2097152, RunnerProtocol.MaxMessageBytes, "message limit");
             CoreAssert.Equal(2147483648L, new Waffle.Runner.Policy.RunnerPolicy().MaxSpoolBytes, "spool limit");
             CoreAssert.Throws<ArgumentOutOfRangeException>(() => t.DropDelay = TimeSpan.Zero, "zero");
             CoreAssert.Throws<ArgumentOutOfRangeException>(() => t.HeartbeatInterval = TimeSpan.FromDays(2), "two days");
+            CoreAssert.Throws<ArgumentOutOfRangeException>(() => t.BusyHeartbeatInterval = TimeSpan.Zero, "zero while busy");
             return Task.CompletedTask;
         }
 

@@ -84,6 +84,11 @@ export function formatTimestamp(value: Maybe<string | number | Date>, locale?: s
   return dateText(value, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3, timeZoneName: 'short' }, locale);
 }
 
+/** A day on an axis. */
+export function formatAxisDay(value: Maybe<string | number | Date>, locale?: string): string {
+  return dateText(value, { month: 'short', day: 'numeric', timeZone: 'UTC' }, locale);
+}
+
 /** Axis text: the clock for spans under two days, otherwise the day. */
 export function formatAxisTime(value: Maybe<string | number | Date>, spanMs: number, locale?: string): string {
   return spanMs <= 2 * 86400000

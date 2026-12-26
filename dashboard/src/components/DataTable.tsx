@@ -264,7 +264,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
 
 /** Rows open with a click. This button gives the keyboard the same thing. */
 function PrimaryCell({ children, onOpen }: { children: ReactNode; onOpen: () => void }) {
-  return typeof children === 'string' || typeof children === 'number' ? <button type="button" className="btn btn-link" onClick={onOpen}>{children}</button> : <>{children}</>;
+  return typeof children === 'string' || typeof children === 'number' ? <button type="button" className="btn btn-link" onClick={onOpen}><bdi>{children}</bdi></button> : <>{children}</>;
 }
 
 function PageJump({ page, pages, onJump }: { page: number; pages: number; onJump: (page: number) => void }) {

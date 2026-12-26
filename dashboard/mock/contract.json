@@ -289,7 +289,12 @@
     "stepStopped",
     "stepFailed",
     "stepIncomplete",
-    "telemetryIncomplete"
+    "telemetryIncomplete",
+    "compareUnmatched",
+    "compareSeeds",
+    "compareSettings",
+    "compareSuiteVersion",
+    "compareSuiteContent"
    ]
   },
   "planMessage": {
@@ -4771,7 +4776,7 @@
      "name": "report",
      "type": "JSON",
      "nullable": true,
-     "text": "Comparison report. Empty in lists."
+     "text": "Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`."
     },
     {
      "name": "updatedUtc",

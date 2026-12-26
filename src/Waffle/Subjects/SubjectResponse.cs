@@ -78,6 +78,15 @@ namespace Waffle.Subjects
         }
 
         /// <summary>
+        /// Whether the reply has neither text nor a tool call, not even one that could not be parsed. Reasoning alone is no answer.
+        /// </summary>
+        [JsonIgnore]
+        public bool IsEmpty
+        {
+            get { return String.IsNullOrWhiteSpace(Content) && ToolCalls.Count < 1 && MalformedToolCalls < 1; }
+        }
+
+        /// <summary>
         /// Measurements of the attempt, or null when the subject does not measure.
         /// </summary>
         public SubjectExchange? Exchange { get; set; }

@@ -5,7 +5,7 @@ import type { Option } from './Form.tsx';
 import i18next from '../i18n/index.ts';
 import { eventText, labelFor } from '../i18n/useText.ts';
 
-const NUMERIC = /(Ms|Bytes|Usd|Count|Tokens|PerSecond|Score|Total|Passed)$|^(score|trials|requests|retries|kappa|statusCode|seed|taskCount)$/;
+const NUMERIC = /(Ms|Bytes|Usd|Count|Tokens|PerSecond|Score|Total|Passed|Number|Before|After|Added|Removed)$|^(score|low|high|tolerance|agreement|confidence|count|runs|cases|trials|requests|attempts|number|concurrency|retries|kappa|statusCode|exitCode|seed|suites|templates|tasks|activeRuns)$/;
 
 /** Table columns from field names. `!name` is always shown and opens the row, `-name` starts hidden, `name=sort` can be sorted. */
 export function columnsFor<T extends object>(...specs: string[]): Column<T>[] {

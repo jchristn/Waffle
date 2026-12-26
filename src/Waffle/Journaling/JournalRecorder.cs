@@ -61,6 +61,7 @@ namespace Waffle.Journaling
                 InputTokens = attempt.InputTokens,
                 OutputTokens = attempt.OutputTokens,
                 TokensEstimated = attempt.TokensEstimated ? true : null,
+                EmptyAnswer = attempt.Error == null && !attempt.Canceled ? attempt.EmptyAnswer : null,
                 ServedModel = attempt.ServedModel
             });
         }

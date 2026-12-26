@@ -29,6 +29,15 @@ test('settings of a run show where each value came from, and its unit', async ({
   await expect(row('Temperature')).toContainText('Set for this run');
 });
 
+test('performance samples name their measurement in words', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs/run_1008/performance');
+  const samples = page.locator('section', { has: page.getByRole('heading', { name: 'Samples' }) }).last();
+  await expect(samples.locator('table.data tbody tr').first()).toBeVisible();
+  await expect(samples.locator('table.data tbody')).toContainText('Latency');
+  await expect(samples.locator('table.data tbody')).not.toContainText(/latency|inputScaling|contextWindow/);
+});
+
 test('a changed file shows the difference the server stored', async ({ page }) => {
   await signIn(page);
   await go(page, '/runs/run_1007/tools');

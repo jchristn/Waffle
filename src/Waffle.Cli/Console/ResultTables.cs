@@ -177,6 +177,7 @@ namespace Waffle.Cli.Console
             if (d.Improvement) return Text.From("improvement").Green().Bold();
             if (d.Significant) return Text.From("significant").Yellow();
             if (d.Delta == null) return Text.From("not compared").Dim();
+            if (d.TooFewCases) return Text.From("too few cases to tell").Yellow();
             return Text.From("not significant").Dim();
         }
 

@@ -10,7 +10,7 @@ import { CATALOG_KINDS } from '../config/catalogKinds.ts';
 import type { ModelRequest, TelemetryField } from '../api/types.ts';
 import type { Lists } from '../api/waffle.ts';
 import { useSession } from '../context/SessionContext.tsx';
-import { useText } from '../i18n/useText.ts';
+import { recordText, useText } from '../i18n/useText.ts';
 import i18next from '../i18n/index.ts';
 import RequestInspector from './run/RequestInspector.tsx';
 
@@ -66,13 +66,13 @@ function Catalog() {
   const [view, setView] = useState<TelemetryField | null>(null);
   let columns = columnsFor<TelemetryField>('!name', 'recordKind', 'type', 'unit', 'sensitivity', 'description');
   columns = withCell(columns, 'name', (f) => <><strong>{label('field', f.name)}</strong> <code className="ltr small">{f.name}</code></>);
-  columns = withCell(columns, 'recordKind', (f) => label('record', CATALOG_KINDS[f.recordKind] ?? f.recordKind));
+  columns = withCell(columns, 'recordKind', (f) => recordText(CATALOG_KINDS[f.recordKind] ?? f.recordKind));
   columns = withCell(columns, 'description', (f) => <span className="wrap-anywhere">{i18next.exists(`fieldHelp.${f.name}`) ? t(`fieldHelp.${f.name}`) : <span lang="en">{f.description}</span>}</span>);
   return (
     <>
       <DataTable
         id="catalog" title={t('telemetry.catalog')} load={useCallback((q, s) => api.list('telemetry/catalog', q, s), [api])} rowId={(f) => `${f.recordKind}.${f.name}`} rowName={(f) => f.name} onOpen={setView} columns={columns}
-        filters={[searchFilter(), { name: 'recordKind', label: label('field', 'recordKind'), type: 'select', choices: Object.entries(CATALOG_KINDS).map(([value, record]) => ({ value, label: label('record', record) })) }]}
+        filters={[searchFilter(), { name: 'recordKind', label: label('field', 'recordKind'), type: 'select', choices: Object.entries(CATALOG_KINDS).map(([value, record]) => ({ value, label: recordText(record) })) }]}
         empty={{ title: t('table.none') }}
       />
       {view && <RecordInspector kind="TelemetryField" record={view} title={label('field', view.name)} onClose={() => setView(null)} />}

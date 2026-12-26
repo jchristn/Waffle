@@ -75,7 +75,7 @@ namespace Waffle.Comparison
 
         private static void Row(StringBuilder sb, DimensionComparison d)
         {
-            string verdict = d.Regression ? "regression" : d.Improvement ? "improvement" : d.Significant ? "significant, within tolerance" : "no significant change";
+            string verdict = d.Regression ? "regression" : d.Improvement ? "improvement" : d.Significant ? "significant, within tolerance" : d.TooFewCases ? "too few cases to tell" : "no significant change";
             sb.Append("| ").Append(d.Id).Append(" | ").Append(F(d.Baseline)).Append(" | ").Append(F(d.Candidate)).Append(" | ").Append(Signed(d.Delta))
                 .Append(" | ").Append(d.Low == null || d.High == null ? "n/a" : "[" + Signed(d.Low) + ", " + Signed(d.High) + "]")
                 .Append(" | ").Append(d.MatchedCases).Append(" | ").Append(verdict).Append(" |\n");

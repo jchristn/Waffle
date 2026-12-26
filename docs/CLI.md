@@ -282,7 +282,8 @@ waffle check --model <name> [subject options] [judge options]
 
 Sends one tiny request to the subject and prints the model, the served model, the latency, the response and the
 token usage. When tools are enabled and the subject supports simulated tools, a second request offers one tool and
-reports whether the model called it. With `--judge-model`, the judge is probed the same way, and a warning is printed
+reports whether the model called it. An empty reply is a failed probe with its own explanation,
+because a connection that returns nothing would look like a weak model. With `--judge-model`, the judge is probed the same way, and a warning is printed
 when the judge is from the same model family as the subject. Exits 0 when every probe succeeded, 1 otherwise; a
 model or endpoint that rejects a request with tools counts as a failed probe (in a run, cases that need tools are then
 reported as not applicable). Failures go to stderr.
@@ -330,7 +331,9 @@ waffle compare --baseline <a.json> --candidate <b.json> [options]
 | `--format table\|md\|json` | `table` on a terminal, else `md` | Format printed to stdout. `table` shows the dimensions and the sub-dimensions whose change is significant; `md` has every sub-dimension. Both end with `RESULT: PASS` or `RESULT: REGRESSION`. |
 | `--no-color` | off | No ANSI colors in the table. |
 
-Exits 1 on a regression, or when the case sets differ without `--allow-partial`.
+Exits 1 on a regression, or when the case sets differ without `--allow-partial`. `too few cases to tell` means that no
+change could be significant with so few matched cases. It is a warning and does not change the exit code
+(`docs/SCORING.md`).
 
 ## report
 

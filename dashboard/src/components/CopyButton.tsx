@@ -46,12 +46,12 @@ export default function CopyButton({ value, name }: { value: string; name?: stri
   );
 }
 
-/** An id that never wraps, with a copy button. */
+/** An id with a copy button. A short one never wraps; a whole hash wraps where its place is narrower. */
 export function CopyableId({ value, short = false }: { value: string | null | undefined; short?: boolean }) {
   if (!value) return <span className="muted">-</span>;
   const shown = short && value.length > 14 ? `${value.slice(0, 6)}...${value.slice(-5)}` : value;
   return (
-    <span className="row-tight nowrap">
+    <span className={short ? 'row-tight nowrap' : 'row-tight id-whole'}>
       <code className="ltr" title={value}>{shown}</code>
       <CopyButton value={value} />
     </span>

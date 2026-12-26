@@ -154,8 +154,15 @@ stratified bootstrap interval of the delta (candidate minus baseline), seeded wi
   a handful of cases is overconfident (one case gives a point interval), so the sign test guards against calling a
   one- or two-case difference significant. At least six cases must move in the same direction before any change can be
   significant. Each row reports `discordant` (cases that changed) and `signTestP`.
+- Too few cases to tell: so few cases matched that no change could be significant, not even when every one of them changed.
+  With the default `Alpha` that is fewer than six. The row has `tooFewCases`, its verdict is `too few cases to tell` instead of
+  `no significant change`, and a warning (`compareTooFewCases`) says how many dimensions are concerned and how many cases
+  are needed. The result and the exit code do not change: such a row is never a regression, so a gate that must notice
+  small changes needs more cases, for example more `--variants`.
 - Regression: the delta is below minus the tolerance (default 0.02) and significant.
 - Improvement: the delta is above the tolerance and significant.
 
 Graded case sets that differ fail the comparison unless partial comparison is allowed. Differing suite versions,
-suite content or seeds produce warnings. The result is `REGRESSION` when any dimension regressed, otherwise `PASS`.
+suite content or seeds produce warnings. With different seeds, cases with the same id can have different content, so a
+difference can come from the cases instead of the model. Use the same seed for both runs. The result is `REGRESSION` when
+any dimension regressed, otherwise `PASS`.

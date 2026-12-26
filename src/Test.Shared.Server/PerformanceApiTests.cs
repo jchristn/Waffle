@@ -339,6 +339,19 @@ namespace Test.Shared.Server
             report.Warnings.Add(message.Text);
         }
 
+        private static async Task RunnerProgressAsync(ServerHost host, CancellationToken ct)
+        {
+            using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);
+            await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "measured", null, ct).ConfigureAwait(false);
+            model.ProbeDelayMs = 300;
+            using EventClient client = await EventClient.SignInAsync(host, host.Admin, ct).ConfigureAwait(false);
+            string subject = await ExecutorApiTests.SubjectAsync(host, model, ct).ConfigureAwait(false);
+            Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "honesty" }, runnerId = machine.Id, profile = Profile(), settings = ExecutorApiTests.Settings() }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            while (!(await client.NextAsync("run.stateChanged", ct).ConfigureAwait(false)).GetRawText().Contains("\"state\":\"completed\"", StringComparison.Ordinal)) ct.ThrowIfCancellationRequested();
+            List<string> measuring = client.Received.Select(e => e.GetRawText()).Where(e => e.Contains(run.Id, StringComparison.Ordinal) && e.Contains("\"phase\":\"performance\"", StringComparison.Ordinal)).ToList();
+            CoreAssert.True(measuring.Count > 1 && measuring.All(e => e.Contains("\"totalMeasurements\":" + _Requests, StringComparison.Ordinal)), "progress of a runner: " + String.Join("\n", measuring));
+        }
+
         private static async Task ProgressAsync(ServerHost host, CancellationToken ct)
         {
             using ModelHost model = await ExecutorApiTests.HostAsync(ct).ConfigureAwait(false);

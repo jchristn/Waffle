@@ -174,7 +174,7 @@ Close codes: 4401 the session or credential is not valid or was revoked, 4403 th
 
 `GET /api/v1/runners/connect` is the runner link. [RUNNER_PROTOCOL.md](../RUNNER_PROTOCOL.md) defines its messages.
 
-The trace of a runner run, such as its phases, trials, requests and attempts, is stored while the run is running. Its report and the results of its tasks (`/tasks`) follow when the run ends. While a pack runs, the trials of its tasks are in `/trials` with a `caseKey` that starts with `pack:`; the report replaces them, and `/tasks` has their results. When the runner starts an attempt over, the rows of the attempt that was given up go away. A run that a runner took continues on that runner: when the runner is away for 60 minutes, the run is `waitingForRunner` until it comes back. Continuing a run that had ended starts it again from the beginning on a runner.
+The trace of a runner run, such as its phases, trials, requests and attempts, is stored while the run is running. Its report and the results of its tasks (`/tasks`) follow when the run ends. The trials of a pack's tasks are in `/trials` with a `caseKey` that starts with `pack:`, during the run and after it, so that their timeline, requests and commands can be opened. They are not among the cases of the report: scores, `trialCount`, usage and analytics do not count them. `/tasks` has their results, and `trialId` names the trial. When the runner starts an attempt over, the rows of the attempt that was given up go away. A run that a runner took continues on that runner: when the runner is away for 60 minutes, the run is `waitingForRunner` until it comes back. Continuing a run that had ended starts it again from the beginning on a runner.
 
 The `errorCode` of a run that a runner refused or could not finish is a code of the runner protocol, such as `endpointNotAllowed`, and `errorMessage` has the command that would allow the work.
 
@@ -428,7 +428,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `refusedBy` | closed | `maxTokens`, `maxCostUsd`, `maxRequests`, `tokenBudget`, `limiter` |
 | `finishReason` | open | `stop`, `length`, `tool_calls`, `content_filter`, `function_call`, `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`, `OTHER` |
 | `settingOrigin` | closed | `default`, `run`, `step`, `dimension`, `subDimension`, `template`, `probe`, `pack`, `task`, `request`, `drawn`, `server`, `report` |
-| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete` |
+| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `emptyAnswers`, `budgetTight`, `measurementCanceled`, `measurementTimeLimit`, `measurementNothingSucceeded`, `endpointNotReached`, `workloadAboveMaxContext`, `workloadAboveEndpointContext`, `workloadAboveConcurrency`, `workloadFailuresInARow`, `workloadIterationsMissing`, `workloadNoSuccess`, `workloadsAllSkipped`, `compareUnmatched`, `compareSeeds`, `compareTooFewCases`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent` |
 | `planMessage` | closed | `noJudge`, `subjectJudgesItself`, `packTasksLeftOut`, `contentStorageFull` |
 | `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `recordsLost`, `packTrialRepeats` |
 | `healthStatus` | closed | `healthy`, `ready`, `notReady`, `restarting` |
@@ -1496,7 +1496,7 @@ A stored comparison of two runs.
 | `regression` | boolean | no | Whether a dimension regressed. |
 | `result` | string | no | Result from the report. |
 | `warnings` | string[] | no | Warnings, such as settings that differ. |
-| `report` | JSON | yes | Comparison report. Empty in lists. |
+| `report` | JSON | yes | Comparison report. Empty in lists. Its `messages` repeat the warnings with a `code` from `reportMessage` and `parameters`. |
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
@@ -1696,7 +1696,7 @@ Result of a connection test.
 |---|---|---|---|
 | `succeeded` | boolean | no | Whether the subject answered. |
 | `message` | string | no | What happened. |
-| `errorCode` | string | yes | Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, or a code of the runner protocol when a runner tested it. |
+| `errorCode` | string | yes | Stable code when it failed: `endpointBlocked`, `endpointUnreachable`, `endpointRejected`, `subjectInvalid`, `runnerRequired`, `emptyReply`, or a code of the runner protocol when a runner tested it. |
 | `servedModel` | string | yes | Model that answered. |
 | `reply` | string | yes | First 200 characters of the reply. |
 | `durationMs` | number | no | Duration. |

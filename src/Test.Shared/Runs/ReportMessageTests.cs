@@ -13,9 +13,11 @@ namespace Test.Shared.Runs
     using Test.Shared.Grading;
     using Touchstone.Core;
     using Waffle;
+    using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Journaling;
     using Waffle.Reporting;
+    using Waffle.Runner.Execution;
     using Waffle.Subjects;
 
     /// <summary>
@@ -36,6 +38,8 @@ namespace Test.Shared.Runs
                 Case("Incomplete", "Every reason to stop has its code and numbers", IncompleteAsync),
                 Case("Strengths", "Strengths and weaknesses name id, counts, confidence and the knee", StrengthsAsync),
                 Case("Warnings", "Warnings of a run and its plan have codes, each sentence once", WarningsAsync),
+                Case("Empty", "Mostly empty answers are a warning, also over a resume, and change no score", EmptyAsync),
+                Case("EmptyReply", "A connection test explains an empty reply", EmptyReplyAsync),
                 Case("Replay", "A replay keeps codes of the old report and adds its own", ReplayAsync),
                 Case("Json", "Codes survive a round trip, older reports have none, and secrets are removed from values", JsonAsync),
                 Case("Codes", "Codes are unique, and types reject or replace null", CodesAsync),
@@ -116,6 +120,63 @@ namespace Test.Shared.Runs
                 q.Concurrency = 1;
                 Values(Of(await RunFixture.RunAsync(q, source.Token).ConfigureAwait(false), "canceled"), "");
             }
+        }
+
+        private static bool Has(EvaluationReport report)
+        {
+            return report.Messages != null && report.Messages.Any(m => m.Code == "emptyAnswers");
+        }
+
+        // The first replies are empty, and the rest are red.
+        private static RecordingSubject Silent(int empty, SubjectResponse? silence = null)
+        {
+            int sent = 0;
+            return new RecordingSubject((q, t) => Task.FromResult(Interlocked.Increment(ref sent) <= empty ? silence ?? new SubjectResponse { Content = " \n" } : RecordingSubject.Red()));
+        }
+
+        private static async Task EmptyAsync(CancellationToken token)
+        {
+            foreach (int empty in new[] { 0, 1, 3, 4, 6 })
+            {
+                EvaluationReport report = await RunFixture.RunAsync(RunFixture.Request(Silent(empty)), token).ConfigureAwait(false);
+                CoreAssert.True(report.Usage.Requests == 6 && report.Complete, "six answers");
+                if (empty > 3) Values(Of(report, "emptyAnswers"), "answers=6;empty=" + empty);
+                else CoreAssert.True(!Has(report), empty + " of 6 is not most");
+            }
+
+            // The same replies with a word that is wrong give the same scores without the warning.
+            EvaluationReport silent = await RunFixture.RunAsync(RunFixture.Request(Silent(6)), token).ConfigureAwait(false);
+            EvaluationReport wrong = await RunFixture.RunAsync(RunFixture.Request(Silent(6, new SubjectResponse { Content = "blue" })), token).ConfigureAwait(false);
+            CoreAssert.True(silent.Overall.Score == wrong.Overall.Score && silent.ConfigurationHash == wrong.ConfigurationHash && !Has(wrong), "scores stay");
+
+            // Four empty answers before the limit, and two good ones after it.
+            MemoryJournal journal = new MemoryJournal();
+            EvaluationRequest q = RunFixture.Request(Silent(6));
+            q.Concurrency = 1;
+            q.MaxRequests = 4;
+            q.Journal = journal;
+            CoreAssert.True(!(await RunFixture.RunAsync(q, token).ConfigureAwait(false)).Complete, "stopped");
+            EvaluationRequest rest = RunFixture.Request(Silent(0));
+            rest.MaxRequests = 100;
+            Values(Of(await SuiteValidationTests.Evaluator().ResumeAsync(rest, journal, null, token).ConfigureAwait(false), "emptyAnswers"), "answers=6;empty=4");
+
+            // Failures are no answers.
+            EvaluationReport failed = await RunFixture.RunAsync(RunFixture.Request(Failing("no")), token).ConfigureAwait(false);
+            CoreAssert.True(!Has(failed), "failed requests");
+        }
+
+        private static Task EmptyReplyAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            CoreAssert.True(EmptyReply.Explain(new SubjectResponse { Content = "ready" }) == null, "text");
+            CoreAssert.True(EmptyReply.Explain(new SubjectResponse { ToolCalls = new List<ToolCall> { new ToolCall { Name = "t" } } }) == null, "a tool call");
+            CoreAssert.True(EmptyReply.Explain(new SubjectResponse { MalformedToolCalls = 1 }) == null, "a tool call that could not be parsed");
+            CoreAssert.Equal(EmptyReply.Text, EmptyReply.Explain(new SubjectResponse { Content = "\t", FinishReason = "stop" }), "blank");
+            CoreAssert.True(EmptyReply.Explain(new SubjectResponse { FinishReason = "length", Reasoning = "hm" })!.Contains("limit on output tokens", StringComparison.Ordinal), "cut");
+            CoreAssert.True(EmptyReply.Explain(new SubjectResponse { FinishReason = "max_tokens" })!.Contains("limit on output tokens", StringComparison.Ordinal), "cut, in the words of another API");
+            CoreAssert.True(EmptyReply.Explain(new SubjectResponse { Reasoning = "hm" })!.Contains("reasoning only", StringComparison.Ordinal), "reasoning");
+            CoreAssert.Throws<ArgumentNullException>(() => EmptyReply.Explain(null!), "null");
+            return Task.CompletedTask;
         }
 
         private static Task StrengthsAsync(CancellationToken token)

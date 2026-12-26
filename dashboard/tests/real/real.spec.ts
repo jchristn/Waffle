@@ -1,0 +1,156 @@
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { expect, test, type Page } from '@playwright/test';
+import { settled, signIn, watch } from '../e2e/support.ts';
+
+// One story on one new server: each test goes on where the last one ended.
+test.describe.configure({ mode: 'serial' });
+const env = (name: string): string => process.env[name] ?? '';
+test.use({ baseURL: env('WAFFLE_REAL_URL') });
+
+const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
+const progress = async (page: Page): Promise<number> => Number(await page.locator('#main [role=progressbar]').first().getAttribute('aria-valuenow'));
+const save = (page: Page) => page.locator('.modal .modal-foot .btn-primary').last().click();
+const run = { server: '', runner: '' };
+let runner: ChildProcess | null = null;
+
+interface Stored { state: string; trialCount: number; completedTrials: number; overallScore: number; requests: number; telemetryComplete: boolean }
+async function api<T>(page: Page, path: string): Promise<T> {
+  const token = await page.evaluate(() => localStorage.getItem('waffle.token'));
+  const answer = await page.request.get(`/api/v1${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  expect(answer.status(), path).toBe(200);
+  return (await answer.json()) as T;
+}
+
+/** Fill the form of a new run that takes a few seconds, start it and return its id. */
+async function startRun(page: Page, name: string, onRunner: string | null): Promise<string> {
+  await page.goto('/runs/new');
+  await settled(page);
+  const subject = (await api<{ objects: { id: string }[] }>(page, '/subjects')).objects[0]!;
+  await field(page, 'subjectId').selectOption(subject.id);
+  await field(page, 'name').fill(name);
+  if (onRunner) {
+    await field(page, 'executor').selectOption('runner');
+    await field(page, 'runnerId').selectOption({ label: `${onRunner} (Online)` });
+  }
+  await page.locator('.choice-grid label', { hasText: 'Ambiguity' }).click();
+  await page.getByLabel('Show all settings').check();
+  for (const [setting, value] of Object.entries({ seed: '1234', trials: '1', concurrency: '1', minCases: '8', pauseBetweenTrialsMs: '700' })) await field(page, setting).fill(value);
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await expect(page).toHaveURL(/\/runs\/run_[^/]+\/live$/);
+  return page.url().split('/').at(-2)!;
+}
+
+/** The bar moves while the run works, and the page shows the end without being loaded again. */
+async function followRun(page: Page, id: string): Promise<Stored> {
+  await expect(page.locator('.page-head')).toContainText('Running');
+  await expect.poll(() => progress(page), { timeout: 20000 }).toBeGreaterThan(0);
+  const first = await progress(page);
+  expect((await api<Stored>(page, `/runs/${id}`)).state).toBe('running');
+  await expect.poll(() => progress(page), { timeout: 20000 }).toBeGreaterThan(first);
+  await expect(page.locator('.page-head')).toContainText('Completed', { timeout: 60000 });
+  const stored = await api<Stored>(page, `/runs/${id}`);
+  expect(stored).toMatchObject({ state: 'completed', completedTrials: stored.trialCount, telemetryComplete: true });
+  expect(stored.trialCount).toBeGreaterThanOrEqual(8);
+  // The example model knows most cases of this seed, so a page that shows 0% or 100% is wrong.
+  expect(stored.overallScore).toBeGreaterThan(0.5);
+  expect(stored.overallScore).toBeLessThan(1);
+  expect(await progress(page)).toBe(stored.trialCount);
+  return stored;
+}
+
+/** The overview, the cases and a trial show what the server stored. */
+async function readResults(page: Page, id: string, stored: Stored): Promise<void> {
+  await page.goto(`/runs/${id}`);
+  await settled(page);
+  await expect(page.locator('#main .tiles').first()).toContainText(new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 }).format(stored.overallScore));
+  await expect(page.locator('#main .tiles').first()).toContainText(String(stored.trialCount));
+  await page.getByRole('link', { name: 'Cases', exact: true }).click();
+  await expect(page.locator('table.data tbody tr').first()).toContainText('Ambiguity');
+  const trial = (await api<{ objects: { id: string }[] }>(page, `/runs/${id}/trials?maxResults=1`)).objects[0]!;
+  await page.goto(`/runs/${id}/trials/${trial.id}`);
+  await settled(page);
+  await expect(page.locator('#main')).toContainText('Conversation');
+  await expect(page.locator('#main')).toContainText('Assistant');
+}
+
+async function deleteRun(page: Page, name: string, id: string): Promise<void> {
+  await page.goto('/runs');
+  await settled(page);
+  const row = page.locator('table.data tbody tr', { hasText: name });
+  await row.locator('.cell-actions button').first().click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(row).toHaveCount(0);
+  const list = await api<{ objects: { id: string }[] }>(page, '/runs?maxResults=100');
+  expect(list.objects.map((r) => r.id)).not.toContain(id);
+}
+
+test.afterAll(async () => {
+  if (!runner || runner.exitCode !== null) return;
+  const ended = new Promise((done) => runner!.once('exit', done));
+  runner.kill();
+  await ended;
+});
+
+test('a new server: sign in, keep the password and add a model', async ({ page }) => {
+  const problems = watch(page);
+  await page.goto('/');
+  await page.getByTestId('default-sign-in').getByRole('button').click();
+  await page.locator('button[type=submit].btn-primary').click();
+  const wizard = page.getByRole('dialog', { name: 'Setup' });
+  await wizard.getByTestId('wizard-skip').click();
+  await field(page, 'name').fill('Example model');
+  await field(page, 'endpoint').fill(env('WAFFLE_REAL_MODEL'));
+  await field(page, 'model').fill('example-model');
+  await page.locator('#wizard-key').fill(env('WAFFLE_REAL_KEY'));
+  await wizard.getByRole('button', { name: 'Save endpoint' }).click();
+  await wizard.getByRole('button', { name: 'Test connection' }).click();
+  await expect(wizard).toContainText(/answered in \d/);
+  await page.reload();
+  expect((await api<{ objects: { name: string }[] }>(page, '/subjects')).objects.map((s) => s.name)).toEqual(['Example model']);
+  expect(problems).toEqual([]);
+});
+
+test('a run on the server shows its progress and its results', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  run.server = await startRun(page, 'Real server run', null);
+  const stored = await followRun(page, run.server);
+  await readResults(page, run.server, stored);
+  expect(problems).toEqual([]);
+});
+
+test('a runner is enrolled in the dashboard, and a run on it shows its progress and its results', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await page.goto('/runners');
+  await settled(page);
+  await page.getByRole('button', { name: 'Enroll a runner' }).first().click();
+  await field(page, 'name').fill('Real runner');
+  await save(page);
+  await expect(page.locator('.modal')).toContainText('--token');
+  const token = /--token (\S+)/.exec(await page.locator('.modal').innerText())?.[1] ?? '';
+  const options = { env: { ...process.env, WAFFLE_CONFIG_DIR: env('WAFFLE_REAL_CONFIG') } };
+  const cli = (...args: string[]) => execFileSync(env('WAFFLE_REAL_CLI'), ['runner', ...args], { ...options, stdio: 'pipe' });
+  cli('enroll', '--server', env('WAFFLE_REAL_URL'), '--token', token);
+  runner = spawn(env('WAFFLE_REAL_CLI'), ['runner', 'run'], { ...options, stdio: 'ignore' });
+  await page.locator('.modal-foot button').last().click();
+  await expect(page.locator('table.data tbody tr', { hasText: 'Real runner' }).first()).toContainText('Online', { timeout: 30000 });
+
+  run.runner = await startRun(page, 'Real runner run', 'Real runner');
+  const stored = await followRun(page, run.runner);
+  await readResults(page, run.runner, stored);
+  expect(problems).toEqual([]);
+});
+
+test('runs are deleted with their results', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await deleteRun(page, 'Real server run', run.server);
+  await deleteRun(page, 'Real runner run', run.runner);
+  await page.goto(`/runs/${run.server}`);
+  await expect(page.locator('#main')).toContainText('This run does not exist');
+  // Reading the deleted run is the only call that fails.
+  expect(problems.filter((p) => !p.startsWith('404') || !p.includes(run.server))).toEqual([]);
+});

@@ -28,6 +28,8 @@ namespace Waffle.Execution
         private readonly SeededRandom _Jitter = new SeededRandom((ulong)DateTime.UtcNow.Ticks);
         private string? _ServedModel = null;
         private int _TokensEstimated = 0;
+        private long _Answers = 0;
+        private long _EmptyAnswers = 0;
 
         /// <summary>
         /// Called on every retry with a message (no secrets).
@@ -78,6 +80,17 @@ namespace Waffle.Execution
         public bool TokensEstimated
         {
             get { return Volatile.Read(ref _TokensEstimated) == 1; }
+        }
+
+        // Answers of the subject, and how many of them had neither text nor a tool call.
+        internal long Answers
+        {
+            get { return Interlocked.Read(ref _Answers); }
+        }
+
+        internal long EmptyAnswers
+        {
+            get { return Interlocked.Read(ref _EmptyAnswers); }
         }
 
         /// <summary>
@@ -134,6 +147,7 @@ namespace Waffle.Execution
             return RequestAsync(reserve, t => _Subject.SendAsync(request, t), (response, m) =>
             {
                 m.Exchange = response.Exchange;
+                m.EmptyAnswer = response.IsEmpty;
                 m.FinishReason = response.FinishReason;
                 m.ServedModel = response.ServedModel;
                 if (response.Usage != null)
@@ -182,6 +196,7 @@ namespace Waffle.Execution
             return RequestAsync(reserve, t => EpisodeRecorder.RunAsync(subject, request, t), (result, m) =>
             {
                 m.ServedModel = result.ServedModel;
+                m.EmptyAnswer = String.IsNullOrWhiteSpace(result.FinalMessage) && (result.ToolCalls ?? 0) < 1;
                 if (result.Usage != null)
                 {
                     m.InputTokens = result.Usage.InputTokens;
@@ -306,6 +321,7 @@ namespace Waffle.Execution
                 {
                     counters.InputTokens = Guard.Add(counters.InputTokens, m.InputTokens);
                     counters.OutputTokens = Guard.Add(counters.OutputTokens, m.OutputTokens);
+                    NoteAnswers(1, m.EmptyAnswer ? 1 : 0);
                     if (m.TokensEstimated)
                     {
                         counters.Estimated = true;
@@ -378,6 +394,12 @@ namespace Waffle.Execution
         internal void NoteServedModel(string model)
         {
             lock (_Lock) _ServedModel ??= model;
+        }
+
+        internal void NoteAnswers(long answers, long empty)
+        {
+            Interlocked.Add(ref _Answers, Guard.AtLeastZero(answers));
+            Interlocked.Add(ref _EmptyAnswers, Guard.AtLeastZero(empty));
         }
 
         internal void NoteEstimated()

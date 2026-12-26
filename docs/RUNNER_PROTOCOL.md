@@ -279,6 +279,7 @@ No decision depends on the two clocks agreeing. The runner reports a difference 
 | Handshake and its answer | 15 seconds each |
 | Connection attempt | 15 seconds |
 | Heartbeat interval | 15 seconds |
+| Heartbeat interval while a run is active | 2 seconds |
 | Link considered dead without `heartbeatAck` | 45 seconds or 3 intervals |
 | Retry after a drop | 3 seconds |
 | Retry after a refusal | 10 seconds, doubling to 5 minutes |
@@ -348,6 +349,7 @@ answers. Treat an unknown code like `internalError`.
 | `policyUnreadable` | The local policy file cannot be read, so nothing is allowed. |
 | `invalidConfiguration` | The subject or the run settings are invalid. |
 | `subjectFailed` | The model or endpoint returned an error. |
+| `emptyReply` | The model answered a connection test with an empty reply. |
 | `timeout` | The work took longer than its limit. |
 | `timeLimit` | The run reached the longest run time that the owner allows. |
 | `tooManyRestarts` | The runner restarted too often while the run was active. |

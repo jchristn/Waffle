@@ -12,7 +12,7 @@ import { toApiError } from '../api/errors.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
-import { useText } from '../i18n/useText.ts';
+import { recordText, useText } from '../i18n/useText.ts';
 
 type Kind = Extract<keyof Lists, keyof Editable>;
 interface Base { id: string }
@@ -47,7 +47,7 @@ export interface ResourceProps<K extends Kind> {
 /** The page of a kind of record: list, form, inspector, copy and deletion. */
 export default function ResourcePage<K extends Kind>(props: ResourceProps<K>) {
   const { kind, record, page, icon, columns, filters, name, fields, toRequest, extraActions, canEdit = () => true, canDelete = () => true, duplicate = true, onOpen, tools, onCreated, events, children, formNote } = props;
-  const { t, label } = useText();
+  const { t } = useText();
   const { api, can } = useSession();
   const { confirm, notify, notifyError } = useFeedback();
   const [version, setVersion] = useState(0);
@@ -56,7 +56,7 @@ export default function ResourcePage<K extends Kind>(props: ResourceProps<K>) {
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   useLiveReload(events ?? [`${kind.replace(/s$/, '')}.updated`], reload);
   const admin = can('tenantAdministrator');
-  const thing = label('record', record);
+  const thing = recordText(record);
 
   const remove = async (row: Lists[K]) => {
     if (!(await confirm({ title: t('resource.deleteTitle', { name: name(row) }), message: t('resource.deleteBody'), action: t('common.delete'), danger: true }))) return;

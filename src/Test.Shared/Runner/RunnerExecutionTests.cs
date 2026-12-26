@@ -316,7 +316,7 @@ namespace Test.Shared.Runner
 
         private static async Task SubjectRequestsAsync(CancellationToken ct)
         {
-            using (StubModelServer model = new StubModelServer(r => r.Model == "broken" ? new StubReply { StatusCode = 404 } : StubReply.Text("ready")))
+            using (StubModelServer model = new StubModelServer(r => r.Model == "broken" ? new StubReply { StatusCode = 404 } : r.Model == "silent" ? StubReply.Text(" ") : StubReply.Text("ready")))
             using (RunnerFixture f = new RunnerFixture { Executor = null })
             {
                 await f.StartAsync().ConfigureAwait(false);
@@ -329,6 +329,10 @@ namespace Test.Shared.Runner
                 subject.Model = "broken";
                 await f.SendAsync(new RunnerSubjectTestRequest { CorrelationId = "bad", Subject = subject }).ConfigureAwait(false);
                 RunnerSubjectTestResult bad = await f.ReceivedAsync<RunnerSubjectTestResult>(r => r.CorrelationId == "bad").ConfigureAwait(false);
+                subject.Model = "silent";
+                await f.SendAsync(new RunnerSubjectTestRequest { CorrelationId = "silent", Subject = subject }).ConfigureAwait(false);
+                RunnerSubjectTestResult silent = await f.ReceivedAsync<RunnerSubjectTestResult>(r => r.CorrelationId == "silent").ConfigureAwait(false);
+                CoreAssert.True(!silent.Success && silent.Code == RunnerErrorCodes.EmptyReply && silent.Reason == EmptyReply.Text, silent.Code + " " + silent.Reason);
                 CoreAssert.True(!bad.Success && bad.Code == RunnerErrorCodes.SubjectFailed && (bad.Reason ?? "").Contains("404", StringComparison.Ordinal), bad.Code + " " + bad.Reason);
             }
         }

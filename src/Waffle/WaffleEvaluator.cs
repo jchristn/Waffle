@@ -1165,6 +1165,7 @@ namespace Waffle
                 }
             if (history.ServedModel != null) gateway.NoteServedModel(history.ServedModel);
             if (history.TokensEstimated) gateway.NoteEstimated();
+            gateway.NoteAnswers(history.Answers, history.EmptyAnswers);
             gateway.Budget.AddRetries(history.Finished.Values.Sum(e => (long)e.Result!.Retries) + history.RepeatedRetries);
             if (gateway.Budget.Restore(history.InputTokens, history.OutputTokens, history.Requests)) gateway.OnBudgetExceeded?.Invoke();
         }
@@ -1359,6 +1360,7 @@ namespace Waffle
                 TokensEstimated = gateway.TokensEstimated
             };
             if (gateway.TokensEstimated) Warn(report, ReportMessages.TokensEstimated());
+            if (gateway.EmptyAnswers > gateway.Answers / 2) Warn(report, ReportMessages.EmptyAnswers(gateway.EmptyAnswers, gateway.Answers));
             lock (warnings)
             {
                 report.Warnings.AddRange(warnings.Distinct().Take(200));

@@ -13,7 +13,8 @@ namespace Waffle.Runner.Execution
 
         internal RunnerMeasureProgress(Action<PerformanceProgress> handler)
         {
-            _Handler = RunnerGuard.NotNull(handler, nameof(handler));
+            ArgumentNullException.ThrowIfNull(handler);
+            _Handler = handler;
         }
 
         public void Report(PerformanceProgress value)

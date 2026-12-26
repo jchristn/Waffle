@@ -109,10 +109,12 @@ namespace Waffle.Runner.Execution
             ArgumentNullException.ThrowIfNull(secrets);
             using (ISubject subject = Create(spec, environment, secrets, _Transport, null))
             {
-                SubjectRequest request = new SubjectRequest { Sampling = new SamplingSettings { MaxTokens = 32, Temperature = 0 } };
+                SubjectRequest request = new SubjectRequest { Sampling = new SamplingSettings { MaxTokens = EmptyReply.TestMaxTokens, Temperature = subject.Capabilities.Sampling ? 0 : null } };
                 request.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = "Reply with the single word: ready" });
                 Stopwatch sw = Stopwatch.StartNew();
                 SubjectResponse response = await subject.SendAsync(request, token).ConfigureAwait(false);
+                string? problem = EmptyReply.Explain(response);
+                if (problem != null) return new RunnerSubjectTestResult { Code = RunnerErrorCodes.EmptyReply, Reason = problem, DurationMs = sw.ElapsedMilliseconds, ServedModel = Short(response.ServedModel ?? subject.Info.ServedModel) };
                 return new RunnerSubjectTestResult { Success = true, DurationMs = sw.ElapsedMilliseconds, ServedModel = Short(response.ServedModel ?? subject.Info.ServedModel), Reply = response.Content };
             }
         }

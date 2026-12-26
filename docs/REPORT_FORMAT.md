@@ -105,7 +105,8 @@ not fully pass. `replay` needs `all`. A transcript has one entry per session wit
 Reports write their findings in English. `messages` repeats each of those sentences as `text` with a `code` and
 `parameters`, so a program can act on it or show it in another language. To translate a sentence, look for the message with
 the same `text`. Sentences without a message, and all sentences of a 1.0 report, have only their text. Values are strings;
-numbers have a decimal point and no separators. A newer version may add codes.
+numbers have a decimal point and no separators. A newer version may add codes. `performance.messages` does the same for the
+reasons in the performance result; there the parameter `workload` names the workload when the sentence does.
 
 | Code | Meaning and parameters |
 |---|---|
@@ -143,6 +144,25 @@ numbers have a decimal point and no separators. A newer version may add codes.
 | `stepFailed` | Warning: a step failed. Parameters `step` and `error`. |
 | `stepIncomplete` | Warning: a step has results, but not all of them. Parameters `step` and `error`. |
 | `telemetryIncomplete` | Warning: telemetry was lost. Parameters `records` and `contents`, the records without their content. |
+| `workloadAboveMaxContext` | Reason of a performance result: a workload was skipped, because it needs more context than the setting maxContextTokens. Parameters `needed` and `limit`. |
+| `workloadAboveEndpointContext` | Reason of a performance result: a workload was skipped, because it needs more context than the endpoint reports. Parameters `needed`, `limit` and `source`. |
+| `workloadAboveConcurrency` | Reason of a performance result: a workload was skipped, because it needs more simultaneous requests than are allowed. Parameters `needed` and `limit`. |
+| `measurementCanceled` | Reason of a performance result: canceled. No parameters. |
+| `measurementTimeLimit` | Reason of a performance result: a time limit was reached. Parameters `setting` (`stepTimeoutSeconds` or `runTimeoutSeconds`) and `seconds`. |
+| `measurementNothingSucceeded` | Reason of a performance result: the first iterations all failed. Parameters `failures` and `error`. |
+| `endpointNotReached` | Reason of a performance result: the endpoint cannot be reached at all. Parameters `attempts` and `error`. |
+| `workloadFailuresInARow` | Reason of a performance result: a workload stopped, because too many iterations failed in a row. Parameters `failures` and `error`. |
+| `workloadIterationsMissing` | Reason of a performance result: not every iteration of a workload ran. No parameters. |
+| `workloadNoSuccess` | Reason of a performance result: no request succeeded. No parameters. |
+| `workloadsAllSkipped` | Reason of a performance result: every workload was skipped. No parameters. |
+| `emptyAnswers` | Warning: most answers of the subject were empty. Parameters `empty` and `answers`. |
+| `budgetTight` | Warning of a plan: the estimate is near or above a limit. Parameters as in `budgetReached`, with the estimate as the use. |
+| `compareUnmatched` | Comparison: some cases are only in one report. Parameter `cases`. |
+| `compareSeeds` | Comparison: the reports have different seeds. Parameters `baseline` and `candidate`. |
+| `compareTooFewCases` | Comparison: some dimensions have so few matched cases that no change could be significant. Parameters `few`, `dimensions` and `needed`. |
+| `compareSettings` | Comparison: settings that can change scores differ. Parameters `kind` (`sampling`, `tool`, `judging` or `streaming`) and `settings`, each as `name: baseline / candidate`. |
+| `compareSuiteVersion` | Comparison: a suite has another version. Parameters `suite`, `baseline` and `candidate`. |
+| `compareSuiteContent` | Comparison: a suite has other content under the same version. Parameter `suite`. |
 
 ## Markdown
 

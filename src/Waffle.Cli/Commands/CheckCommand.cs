@@ -10,6 +10,7 @@ namespace Waffle.Cli.Commands
     using Waffle.Cli.Arguments;
     using Waffle.Exceptions;
     using Waffle.Judging;
+    using Waffle.Runner.Execution;
     using Waffle.Subjects;
 
     /// <summary>
@@ -98,6 +99,13 @@ namespace Waffle.Cli.Commands
                 sw.Stop();
                 await env.Stdout.WriteLineAsync("  Served model:  " + (response.ServedModel ?? info.ServedModel ?? "not reported")).ConfigureAwait(false);
                 await env.Stdout.WriteLineAsync("  Latency:       " + sw.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms").ConfigureAwait(false);
+                string? empty = EmptyReply.Explain(response);
+                if (empty != null)
+                {
+                    await env.Stdout.FlushAsync(token).ConfigureAwait(false);
+                    await env.Stderr.WriteLineAsync("  FAILED:        " + empty).ConfigureAwait(false);
+                    return false;
+                }
                 await env.Stdout.WriteLineAsync("  Response:      " + Trim(response.Content)).ConfigureAwait(false);
                 if (response.Usage != null)
                     await env.Stdout.WriteLineAsync("  Usage:         " + response.Usage.InputTokens.ToString(CultureInfo.InvariantCulture) + " in, " + response.Usage.OutputTokens.ToString(CultureInfo.InvariantCulture) + " out").ConfigureAwait(false);

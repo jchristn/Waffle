@@ -16,6 +16,7 @@ namespace Test.Shared.Runner
         private readonly object _Lock = new object();
         private readonly List<string> _States = new List<string>();
         private readonly List<RunnerMessage> _Received = new List<RunnerMessage>();
+        private string? _ActiveRun = null;
 
         /// <summary>
         /// States with their code.
@@ -43,6 +44,15 @@ namespace Test.Shared.Runner
         /// </summary>
         public Action? OnConnected { get; set; } = null;
 
+        /// <summary>
+        /// Id of a run that heartbeats report as active, or null.
+        /// </summary>
+        public string? ActiveRun
+        {
+            get { lock (_Lock) return _ActiveRun; }
+            set { lock (_Lock) _ActiveRun = value; }
+        }
+
         /// <inheritdoc />
         public RunnerHandshake BuildHandshake()
         {
@@ -67,7 +77,10 @@ namespace Test.Shared.Runner
         /// <inheritdoc />
         public RunnerHeartbeat BuildHeartbeat()
         {
-            return new RunnerHeartbeat { SentUtc = DateTime.UtcNow };
+            RunnerHeartbeat ret = new RunnerHeartbeat { SentUtc = DateTime.UtcNow };
+            string? run = ActiveRun;
+            if (run != null) ret.ActiveRuns.Add(new RunnerActiveRun { RunId = run, LeaseEpoch = 1 });
+            return ret;
         }
 
         /// <inheritdoc />

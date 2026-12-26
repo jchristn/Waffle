@@ -635,7 +635,7 @@ namespace Waffle.Server.Core.Services
         private static void Describe(Pack pack, FileSet files, SuiteInspection found)
         {
             // The hash that waffle pack and a runner show for the same files, because people approve a pack by it.
-            pack.Hash = RunnerPackFiles.Sha256(TaskPackLoader.FromFiles(files.Files));
+            pack.Hash = found.Hash ?? files.Hash;
             pack.FileCount = files.Files.Count;
             pack.SizeBytes = files.SizeBytes;
             pack.TaskCount = found.ItemCount;

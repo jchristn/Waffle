@@ -151,7 +151,7 @@ namespace Test.Shared.Server
 
         private static async Task SubjectTestAsync(ServerHost host, CancellationToken ct)
         {
-            using StubModelServer stub = new StubModelServer(r => r.Model == "slow" ? new StubReply { Content = "late", DelayMs = 5000 } : r.Model == "wrong" ? new StubReply { StatusCode = 401, RawBody = "{\"error\":{\"message\":\"bad key " + _Key + "\"}}" } : StubReply.Text("ready"));
+            using StubModelServer stub = new StubModelServer(r => r.Model == "slow" ? new StubReply { Content = "late", DelayMs = 5000 } : r.Model == "wrong" ? new StubReply { StatusCode = 401, RawBody = "{\"error\":{\"message\":\"bad key " + _Key + "\"}}" } : r.Model == "silent" ? StubReply.Text("") : StubReply.Text("ready"));
             string secret = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "test key", value = _Key }, ct).ConfigureAwait(false);
             Dictionary<string, object> body = SubjectBody("tested", stub.OpenAiEndpoint.ToString());
             body["secretId"] = secret;
@@ -165,6 +165,9 @@ namespace Test.Shared.Server
             await host.Admin.PutAsync("/api/v1/subjects/" + id, new { model = "wrong" }, ct).ConfigureAwait(false);
             ApiReply wrong = (await host.Admin.PostAsync("/api/v1/subjects/" + id + "/test", null, ct).ConfigureAwait(false)).Expect(200);
             CoreAssert.True(wrong.As<SubjectTestResponse>().ErrorCode == "endpointRejected" && !wrong.Text.Contains(_Key, StringComparison.Ordinal), "a rejected key is not repeated: " + wrong.Text);
+            await host.Admin.PutAsync("/api/v1/subjects/" + id, new { model = "silent" }, ct).ConfigureAwait(false);
+            SubjectTestResponse silent = (await host.Admin.PostAsync("/api/v1/subjects/" + id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>();
+            CoreAssert.True(!silent.Succeeded && silent.ErrorCode == "emptyReply" && silent.Message.Contains("empty", StringComparison.Ordinal), "an empty reply: " + silent.Message);
             await host.Admin.PutAsync("/api/v1/subjects/" + id, new { model = "slow", timeoutSeconds = 1 }, ct).ConfigureAwait(false);
             CoreAssert.Equal("endpointUnreachable", (await host.Admin.PostAsync("/api/v1/subjects/" + id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>().ErrorCode, "a slow model");
             await host.Admin.PutAsync("/api/v1/subjects/" + id, new { endpoint = "http://127.0.0.1:9/v1" }, ct).ConfigureAwait(false);
