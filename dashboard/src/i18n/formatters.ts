@@ -56,15 +56,32 @@ export function formatCompact(value: Maybe<number>, locale?: string): string {
   return number(value, { notation: 'compact', maximumFractionDigits: 1 }, locale);
 }
 
-/** A ratio from 0 to 1 as a percentage. */
 /** Done of total. Kept together, because a right-to-left page would otherwise show "79 / 81" as "81 / 79". */
 export function formatOf(done: Maybe<number>, total: Maybe<number>, locale?: string): string {
   const text = `${formatNumber(done, undefined, locale)} / ${formatNumber(total, undefined, locale)}`;
   return localeMeta(locale ?? i18next.language).dir === 'rtl' ? `\u2066${text}\u2069` : text;
 }
 
+/** A ratio from 0 to 1 as a percentage. */
 export function formatPercent(ratio: Maybe<number>, digits = 1, locale?: string): string {
   return finite(ratio) ? number(ratio, { style: 'percent', maximumFractionDigits: digits }, locale) : NO_VALUE;
+}
+
+/** The percent sign of a language, without marks for the writing direction. */
+export function percentSign(locale?: string): string {
+  const tag = intl(locale);
+  return cached('%', tag, {}, () => (new Intl.NumberFormat(tag, { style: 'percent' }).formatToParts(0).find((p) => p.type === 'percentSign')?.value ?? '%').replace(/[\u200e\u200f\u061c]/g, ''));
+}
+
+/** A ratio as the text of an input: 0.025 is 2.5 or 2,5. Neither grouped nor followed by the sign, which stands in the label. */
+export function percentInput(ratio: Maybe<number>, locale?: string): string {
+  // Twelve digits are more than anybody types, and hide that 0.07 * 100 is 7.000000000000001.
+  return finite(ratio) ? number(Number((ratio * 100).toPrecision(12)), { useGrouping: false, maximumFractionDigits: 10 }, locale) : '';
+}
+
+/** The name of an input that takes percent. The unit is part of the name, so a screen reader says it too. */
+export function percentLabel(text: string): string {
+  return `${text} (${percentSign()})`;
 }
 
 export function formatDate(value: Maybe<string | number | Date>, locale?: string): string {

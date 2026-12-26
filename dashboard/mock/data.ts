@@ -290,16 +290,22 @@ export function compareRuns(s: Store, body: Record<string, unknown>, tenantId: s
   const a = s.find('Run', baselineRunId), b = s.find('Run', body.candidateRunId);
   if (!a || !b || a.id === b.id || a.overallScore === null || b.overallScore === null) return null;
   const tolerance = Number(body.tolerance ?? 0.05);
-  const list = (kind: string, name: string) => s.all(kind).filter((x) => x.runId === a.id).flatMap((x) => {
+  const own = (run: Row) => new Map(s.all('RunCase').filter((x) => x.runId === run.id && x.score !== null).map((x) => [x.caseKey, x]));
+  const before = own(a);
+  const changedCases = [...own(b)].flatMap(([key, y]) => { const x = before.get(key); return x && x.score !== y.score ? [{ caseId: key, dimension: y.dimension, subDimension: y.subDimension, kind: y.kind, baseline: x.score, candidate: y.score }] : []; });
+  const list = (kind: string, name: 'dimension' | 'subDimension') => s.all(kind).filter((x) => x.runId === a.id).flatMap((x) => {
     const y = s.all(kind).find((z) => z.runId === b.id && z[name] === x[name]);
     if (!y) return [];
     const delta = Number(y.score) - Number(x.score);
-    return [{ id: x[name], baseline: x.score, candidate: y.score, delta, low: delta - 0.09, high: delta + 0.09, matchedCases: x.cases, discordant: 2, signTestP: Math.abs(delta) > 0.09 ? 0.03 : 0.5, significant: Math.abs(delta) > 0.09, regression: delta < -tolerance, improvement: delta > tolerance, tooFewCases: Number(x.cases) < 6 }];
+    // Six changes in one direction are the fewest that can be more than chance, as in the library.
+    const matched = Number(x.cases), discordant = changedCases.filter((c) => c[name] === x[name]).length, enough = matched >= 6;
+    const significant = enough && Math.abs(delta) > 0.09;
+    return [{ id: x[name], baseline: x.score, candidate: y.score, delta, low: delta - 0.09, high: delta + 0.09, matchedCases: matched, discordant, signTestP: significant ? 0.03 : 0.5, significant, regression: significant && delta < -tolerance, improvement: significant && delta > tolerance, uncertain: Math.abs(delta) > tolerance && !significant, tooFewCases: !enough }];
   });
   const dimensions = list('RunDimension', 'dimension');
   if (dimensions.length === 0) return null;
   const worse = dimensions.some((d) => d.regression);
-  return s.add('Comparison', { tenantId, name: body.name ?? `${b.name} / ${a.name}`, baselineRunId: a.id, candidateRunId: b.id, baselineId: body.baselineId, tolerance, regression: worse, result: worse ? 'REGRESSION' : 'PASS', warnings: [UNMATCHED], report: { messages: [{ code: 'compareUnmatched', text: UNMATCHED, parameters: { cases: '1' } }], baselineModel: a.model, candidateModel: b.model, dimensions, subDimensions: list('RunSubDimension', 'subDimension'), unmatchedCases: ['context.needle.basic#004'] }, createdUtc, updatedUtc: createdUtc });
+  return s.add('Comparison', { tenantId, name: body.name ?? `${b.name} / ${a.name}`, baselineRunId: a.id, candidateRunId: b.id, baselineId: body.baselineId, tolerance, regression: worse, result: worse ? 'REGRESSION' : 'PASS', warnings: [UNMATCHED], report: { messages: [{ code: 'compareUnmatched', text: UNMATCHED, parameters: { cases: '1' } }], baselineModel: a.model, candidateModel: b.model, dimensions, changedCases, neededChanges: 6, subDimensions: list('RunSubDimension', 'subDimension'), unmatchedCases: ['context.needle.basic#004'] }, createdUtc, updatedUtc: createdUtc });
 }
 
 const TOO_MANY = { code: 'workloadAboveConcurrency', text: 'needs 64 simultaneous requests, and 16 are allowed', parameters: { needed: '64', limit: '16' } };

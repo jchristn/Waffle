@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { choiceFilter, columnsFor, numberFilter, searchFilter, textFilter, timeFilters, withCell, yesNoFilter } from '../components/columns.tsx';
+import { choiceFilter, columnsFor, percentFilter, searchFilter, textFilter, timeFilters, withCell, yesNoFilter } from '../components/columns.tsx';
 import DataTable from '../components/DataTable.tsx';
 import Icon from '../components/Icon.tsx';
 import PageHeader from '../components/PageHeader.tsx';
@@ -24,22 +24,22 @@ export default function Runs() {
   const [importing, setImporting] = useState(false);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   useLiveReload(['run.created', 'run.updated', 'run.stateChanged', 'run.deleted'], reload);
-  const { actions, dialogs, exportRuns } = useRunActions(reload);
+  const { actions, dialogs, exportRuns, removeRuns } = useRunActions(reload);
   const admin = can('tenantAdministrator');
   const start = admin && <Link className="btn btn-primary" to="/runs/new"><Icon name="plus" />{t('nav.newRun')}</Link>;
-  let columns = columnsFor<Run>('!name=name', 'state', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'inputTokens=tokens', '-outputTokens', 'estimatedCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
+  let columns = columnsFor<Run>('!name=name', 'state=active', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'inputTokens=tokens', '-outputTokens', 'estimatedCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
   columns = withCell(columns, 'overallScore', (r) => <ScoreCell run={r} />);
   columns = withCell(columns, 'completedTrials', (r) => formatOf(r.completedTrials, r.trialCount), { label: t('run.trials'), numeric: true });
   return (
     <>
       <PageHeader page="runs">{admin && <button type="button" className="btn" onClick={() => setImporting(true)}><Icon name="upload" />{t('run.import')}</button>}{start}</PageHeader>
       <DataTable
-        id="runs" version={version} defaultSort="-startedUtc" load={useCallback((q, s) => api.list('runs', q, s), [api])} rowId={(r) => r.id} rowName={(r) => r.name} onOpen={(r) => void navigate(`/runs/${r.id}`)} columns={columns}
-        filters={[searchFilter(), choiceFilter('state', 'status', RUN_STATES), textFilter('model'), textFilter('provider'), choiceFilter('source', 'source', ['server', 'import', 'replay']), numberFilter('minOverallScore', 0, 1), numberFilter('maxOverallScore', 0, 1), yesNoFilter('complete'), yesNoFilter('pinned'), textFilter('labelName'), textFilter('labelValue'), textFilter('configurationHash'), ...timeFilters()]}
+        id="runs" version={version} defaultSort="-state" load={useCallback((q, s) => api.list('runs', q, s), [api])} rowId={(r) => r.id} rowName={(r) => r.name} onOpen={(r) => void navigate(`/runs/${r.id}`)} columns={columns}
+        filters={[searchFilter(), choiceFilter('state', 'status', RUN_STATES), textFilter('model'), textFilter('provider'), choiceFilter('source', 'source', ['server', 'import', 'replay']), percentFilter('minOverallScore'), percentFilter('maxOverallScore'), yesNoFilter('complete'), yesNoFilter('pinned'), textFilter('labelName'), textFilter('labelValue'), textFilter('configurationHash'), ...timeFilters()]}
         actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => void navigate(`/runs/${r.id}`) }, ...actions(r)]}
         bulk={[
-          { label: t('run.action.compare'), icon: 'compare', min: 2, max: 2, onSelect: ([a, b]) => void navigate(`/compare?new=1&baselineRunId=${a ?? ''}&candidateRunId=${b ?? ''}`) },
-          ...(admin ? [{ label: t('run.action.export'), icon: 'download' as const, max: 100, onSelect: (ids: string[], done: () => void) => exportRuns(ids, done) }] : []),
+          { label: t('run.action.compare'), icon: 'compare', min: 2, max: 2, onSelect: ([a, b]) => void navigate(`/compare?new=1&baselineRunId=${a?.id ?? ''}&candidateRunId=${b?.id ?? ''}`) },
+          ...(admin ? [{ label: t('run.action.export'), icon: 'download' as const, max: 100, onSelect: (rows: Run[], done: () => void) => exportRuns(rows, done) }, { label: t('common.delete'), icon: 'close' as const, danger: true, onSelect: (rows: Run[], done: () => void) => void removeRuns(rows, done) }] : []),
         ]}
         empty={{ title: t('resource.none', { page: t('nav.runs') }), body: t('about.runs'), action: start, icon: 'run' }}
       />

@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { RUN_SETTINGS, type RunSettingInfo, type ScopeName, type StepName } from '../config/runSettings.ts';
 import type { ResolvedSetting } from '../api/types.ts';
 import { fromWire, toWire, validateField, type FieldRules } from '../utils/validate.ts';
-import { formatNumber } from '../i18n/formatters.ts';
+import { formatNumber, formatPercent, percentLabel } from '../i18n/formatters.ts';
 import i18next from '../i18n/index.ts';
 import { labelFor, useText } from '../i18n/useText.ts';
 import { readPath, writePath } from './Form.tsx';
@@ -12,10 +12,16 @@ export type SettingValues = Record<string, unknown>;
 
 export function settingRules(s: RunSettingInfo): FieldRules {
   const limits = { min: s.min, max: s.max };
+  if (s.percent) return { type: 'percent', ...limits };
   if (s.type === 'integer' || s.type === 'number') return { type: 'number', integer: s.type === 'integer', odd: s.name === 'votes', ...limits };
   if (s.type === 'integerList') return { type: 'numberList', integer: true, ...limits };
   if (s.type === 'boolean') return { type: 'select', options: ['true', 'false'] };
   return s.choices ? { type: 'select', options: s.choices } : { type: 'text', maxLength: 256 };
+}
+
+/** A value of a resolved setting as people read it. */
+export function settingText(info: RunSettingInfo | undefined, value: string): string {
+  return info?.percent && Number.isFinite(Number(value)) ? formatPercent(Number(value), 3) : value;
 }
 
 /** The settings that can be given at a place in a profile. A null step means the run-level defaults. */
@@ -102,11 +108,11 @@ function SettingInput({ info, value, resolved, readOnly, onChange, onProblem, cl
   };
   const choice = (v: string) => (info.type === 'boolean' ? t(v === 'true' ? 'common.yes' : 'common.no') : label('choice', v));
   const inherited = resolved ? resolved.value : (info.initial ?? null);
-  const inheritedText = inherited === null || inherited === '' ? t('setting.unset') : rules.type === 'select' ? choice(inherited) : inherited;
-  const range = info.min !== undefined && info.max !== undefined && info.max < 1e12 ? t('setting.range', { min: formatNumber(info.min), max: formatNumber(info.max) }) : '';
+  const inheritedText = inherited === null || inherited === '' ? t('setting.unset') : rules.type === 'select' ? choice(inherited) : settingText(info, inherited);
+  const range = info.min !== undefined && info.max !== undefined && info.max < 1e12 ? t('setting.range', info.percent ? { min: formatPercent(info.min), max: formatPercent(info.max) } : { min: formatNumber(info.min), max: formatNumber(info.max) }) : '';
   return (
     <div className={stored !== '' ? 'field setting-set' : 'field'}>
-      <label htmlFor={id}>{label('settingName', info.name)}{info.unit && <span className="muted small"> ({label('settingUnit', info.unit)})</span>}</label>
+      <label htmlFor={id}>{info.percent ? percentLabel(label('settingName', info.name)) : label('settingName', info.name)}{info.unit && <span className="muted small"> ({label('settingUnit', info.unit)})</span>}</label>
       <div className="with-button">
         {rules.type === 'select' ? (
           <select id={id} name={info.name} value={text} disabled={readOnly} aria-describedby={`${id}-h`} onChange={(e) => edit(e.target.value)}>
@@ -114,12 +120,12 @@ function SettingInput({ info, value, resolved, readOnly, onChange, onProblem, cl
             {rules.options?.map((o) => <option key={o} value={o}>{choice(o)}</option>)}
           </select>
         ) : (
-          <input id={id} name={info.name} type="text" dir="ltr" inputMode={rules.type === 'number' ? 'decimal' : undefined} readOnly={readOnly} value={text} placeholder={inheritedText} aria-invalid={problem ? true : undefined} aria-describedby={`${id}-h`} onChange={(e) => edit(e.target.value)} onBlur={() => { if (!problem) setDraft(null); }} />
+          <input id={id} name={info.name} type="text" dir="ltr" inputMode={rules.type === 'number' || rules.type === 'percent' ? 'decimal' : undefined} readOnly={readOnly} value={text} placeholder={inheritedText} aria-invalid={problem ? true : undefined} aria-describedby={`${id}-h`} onChange={(e) => edit(e.target.value)} onBlur={() => { if (!problem) setDraft(null); }} />
         )}
         {!readOnly && text !== '' && <button type="button" className="icon-btn" aria-label={clearText} title={clearText} onClick={() => { edit(''); setDraft(null); }}><Icon name="close" size={13} /></button>}
       </div>
       <p id={`${id}-h`} className="field-help">{label('settingHelp', info.name)} {range}{!info.affectsResults && <> {t('setting.noEffect')}</>}</p>
-      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span className="ltr">{resolved.value ?? t('setting.unset')}</span> <span className="tag">{originText(resolved)}</span></p>}
+      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span className="ltr">{resolved.value === null ? t('setting.unset') : settingText(info, resolved.value)}</span> <span className="tag">{originText(resolved)}</span></p>}
       {problem && <p className="field-error" role="alert"><Icon name="alert" size={12} />{problem}</p>}
     </div>
   );

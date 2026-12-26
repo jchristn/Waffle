@@ -24,7 +24,7 @@ export default function ConfirmDialog({ request, onAnswer }: { request: ConfirmR
         </>
       }
     >
-      <p className="wrap-anywhere">{request.message}</p>
+      <p className="wrap-anywhere pre-line">{request.message}</p>
     </Modal>
   );
 }

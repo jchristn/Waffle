@@ -17,6 +17,7 @@ import { useSession } from '../context/SessionContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
 import { formatCompact, formatDuration, formatNumber, formatOf, formatPercent } from '../i18n/formatters.ts';
 import { dimensionText, labelFor, recordText, useText } from '../i18n/useText.ts';
+import { trialStatus } from '../utils/verdict.ts';
 import ExplainScore, { type ScorePath } from './run/ExplainScore.tsx';
 import { AttemptTiming } from './run/RequestInspector.tsx';
 import { FileDiff } from './run/RunTabs.tsx';
@@ -97,7 +98,7 @@ export default function TrialPage() {
     <>
       <PageHeader
         title={`${x.caseKey} #${x.trialNumber}`} crumbs={[{ label: t('nav.runs'), to: '/runs' }, { label: run.data.name, to: `/runs/${id}` }, { label: t('run.tab.cases'), to: `/runs/${id}/cases` }]}
-        summary={<div className="row"><Badge status={x.status} /><span>{dimensionText(x.dimension)}</span><code className="ltr">{x.subDimension}</code></div>}
+        summary={<div className="row"><Badge status={trialStatus(x)} /><span>{dimensionText(x.dimension)}</span><code className="ltr">{x.subDimension}</code></div>}
       >
         {!task && <button type="button" className="btn" onClick={() => setExplain(path)}><Icon name="info" />{t('explain.title')}</button>}
       </PageHeader>
@@ -139,7 +140,7 @@ function LazyDiff({ change }: { change: FileChange }) {
   return <div ref={ref}>{open && <FileDiff change={change} />}</div>;
 }
 
-function Conversation({ records, selected, turn, onSelect }: { records: TrialRecords; selected: string | null; turn: string | null; onSelect: (id: string) => void }) {
+export function Conversation({ records, selected, turn, onSelect }: { records: TrialRecords; selected: string | null; turn: string | null; onSelect: (id: string) => void }) {
   const { t, label } = useText();
   const box = useRef<HTMLDivElement>(null);
   const [transcript, setTranscript] = useState<string | null>(null);

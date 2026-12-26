@@ -4,6 +4,7 @@ import { Notice } from './States.tsx';
 import type { ApiError } from '../api/errors.ts';
 import { errorText, fieldErrorText } from '../utils/errorText.ts';
 import { fromWire, toWire, validateField, type FieldRules, type FieldValue } from '../utils/validate.ts';
+import { percentLabel } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 
 export interface Option { value: string; label: string; disabled?: boolean }
@@ -167,14 +168,14 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
     const technical = spec.type !== 'text' || spec.format === 'url' || spec.format === 'email' || spec.format === 'id';
     control = (
       <>
-        <input {...common} type="text" inputMode={spec.type === 'number' ? 'decimal' : spec.format === 'email' ? 'email' : undefined} dir={technical ? 'ltr' : 'auto'} autoComplete={spec.autoComplete ?? 'off'} list={spec.suggestions ? `${id}-list` : undefined} value={text} onChange={(e) => form.set(spec.name, e.target.value)} />
+        <input {...common} type="text" inputMode={spec.type === 'number' || spec.type === 'percent' ? 'decimal' : spec.format === 'email' ? 'email' : undefined} dir={technical ? 'ltr' : 'auto'} autoComplete={spec.autoComplete ?? 'off'} list={spec.suggestions ? `${id}-list` : undefined} value={text} onChange={(e) => form.set(spec.name, e.target.value)} />
         {spec.suggestions && <datalist id={`${id}-list`}>{spec.suggestions.map((s) => <option key={s} value={s} />)}</datalist>}
       </>
     );
   }
   return (
     <div className="field">
-      <label htmlFor={id}>{spec.label}{spec.required ? <span className="required" title={t('form.required')} aria-hidden="true"> *</span> : null}</label>
+      <label htmlFor={id}>{spec.type === 'percent' ? percentLabel(spec.label) : spec.label}{spec.required ? <span className="required" title={t('form.required')} aria-hidden="true"> *</span> : null}</label>
       {control}
       {spec.help && <p id={`${id}-help`} className="field-help">{spec.help}</p>}
       {problem && <p id={`${id}-error`} className="field-error"><Icon name="alert" size={12} />{problem}</p>}

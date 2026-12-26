@@ -10,9 +10,9 @@ import { activeItem, NAVIGATION } from '../../src/config/navigation.ts';
 import type { ModelRequest, RunEvent, ScorePoint, TimelineItem, Turn } from '../../src/api/types.ts';
 import { diffLines, parseUnified } from '../../src/utils/diff.ts';
 import { buildPath, readOperations, sample, snippet } from '../../src/utils/openapi.ts';
-import { modelSeries, newestRuns } from '../../src/views/analytics/Quality.tsx';
+import { modelSeries, newestRuns, scoreGroups } from '../../src/views/analytics/scores.ts';
 import { isSensitive, parameterRules } from '../../src/views/ApiExplorer.tsx';
-import { chanceText, pointsText } from '../../src/views/Compare.tsx';
+import { chanceText, pointsText } from '../../src/views/compare/report.ts';
 import { readServices } from '../../src/views/Home.tsx';
 import { requiredArguments } from '../../src/views/McpExplorer.tsx';
 import { placesIn, problemsIn, valuesAt, writeAt } from '../../src/views/ProfileEditor.tsx';
@@ -231,13 +231,31 @@ describe('pages', () => {
     const many = mergeEvents([], Array.from({ length: 700 }, (_, i) => e(i)));
     expect([many.length, many[0]!.sequence]).toEqual([500, 699]);
   });
+  const p = (model: string | null, dimension: string, atUtc: string, selectionHash = 'h', score: number | null = 0.5) => ({ runId: `${model} ${atUtc}`, model, dimension, atUtc, score, low: 0.4, high: 0.6, selection: ['quick'], selectionHash }) as ScorePoint;
   it('gives a model the same color in every dimension', () => {
-    const p = (model: string, dimension: string, atUtc: string) => ({ model, dimension, atUtc, score: 0.5, low: 0.4, high: 0.6 }) as ScorePoint;
     const points = [p('b', 'x', '2026-01-02T00:00:00Z'), p('a', 'y', '2026-01-01T00:00:00Z'), p('b', 'x', '2026-01-01T00:00:00Z')];
-    expect(modelSeries(points, 'y').map((s) => [s.name, s.slot])).toEqual([['a', 0]]);
-    expect(modelSeries(points, 'x').map((s) => [s.name, s.slot])).toEqual([['b', 1]]);
-    const xs = modelSeries(points, 'x')[0]!.points.map((q) => q.x);
+    const drawn = (dimension: string) => modelSeries(scoreGroups(points, dimension)[0]!.points, points);
+    expect(drawn('y').map((s) => [s.name, s.slot])).toEqual([['a', 0]]);
+    expect(drawn('x').map((s) => [s.name, s.slot])).toEqual([['b', 1]]);
+    const xs = drawn('x')[0]!.points.map((q) => q.x);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
+  });
+  it('gives the places in a chart to the models with the most scores', () => {
+    // Ten models that never had a score come first by name, and `m9` has the most scores.
+    const empty = Array.from({ length: 10 }, (_, i) => p(`a${i}`, 'overall', '2026-01-01', 'h', null));
+    const scored = Array.from({ length: 10 }, (_, m) => Array.from({ length: m + 1 }, (_x, day) => p(`m${m}`, 'overall', `2026-02-${String(day + 1).padStart(2, '0')}`))).flat();
+    const lines = modelSeries(scoreGroups([...empty, ...scored], 'overall')[0]!.points, [...empty, ...scored]);
+    expect(lines.map((l) => l.name)).toEqual(['m2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9']);
+    expect(new Set(lines.map((l) => l.slot)).size).toBe(8);
+    expect(lines.every((l) => l.points.length > 0)).toBe(true);
+    expect(modelSeries([], empty)).toEqual([]);
+  });
+  it('never joins runs that measured different things', () => {
+    const points = [p('a', 'overall', '2026-01-01', 'small'), p('a', 'overall', '2026-01-02', 'full'), p('a', 'overall', '2026-01-03', 'small'), p('b', 'overall', '2026-01-04', 'full'), p('b', 'overall', '2026-01-05', 'other')];
+    const groups = scoreGroups(points, 'overall');
+    expect(groups.map((g) => [g.hash, g.points.length])).toEqual([['full', 2], ['small', 2], ['other', 1]]);
+    expect(modelSeries(groups[1]!.points, points).map((l) => l.points.length)).toEqual([2]);
+    expect(scoreGroups(points, 'tools')).toEqual([]);
   });
 });
 
@@ -270,10 +288,12 @@ describe('texts found wrong with the real server', () => {
   it('calls an empty list empty and not unrecorded', () => {
     expect([missingReason({ errors: [] }, 'errors'), missingReason({ errors: null }, 'errors'), missingReason({ errors: [], missing: { errors: 'notApplicable' } }, 'errors')]).toEqual(['None', 'Not recorded', 'Does not apply here']);
   });
-  it('compares the newest runs that have dimensions, one for each model', () => {
-    const point = (model: string, dimension: string, atUtc: string): ScorePoint => ({ runId: `${model} ${atUtc}`, model, dimension, atUtc, score: 1, low: 1, high: 1 }) as ScorePoint;
-    const points = [point('a', 'overall', '2026-01-09'), point('b', 'tools', '2026-01-02'), point('b', 'tools', '2026-01-04'), point('c', 'tools', '2026-01-03'), point('d', 'tools', '2026-01-01')];
-    expect(newestRuns(points, 2).map((p) => p.runId)).toEqual(['b 2026-01-04', 'c 2026-01-03']);
+  it('compares the newest runs that have dimensions and measured the same, one for each model', () => {
+    const point = (model: string, dimension: string, atUtc: string, selectionHash = 'h'): ScorePoint => ({ runId: `${model} ${atUtc}`, model, dimension, atUtc, score: 1, low: 1, high: 1, selection: [] as string[], selectionHash }) as ScorePoint;
+    const run = (model: string, atUtc: string, hash?: string) => [point(model, 'overall', atUtc, hash), point(model, 'tools', atUtc, 'tools')];
+    const points = [point('a', 'overall', '2026-01-09'), ...run('b', '2026-01-02'), ...run('b', '2026-01-04'), ...run('c', '2026-01-03'), ...run('d', '2026-01-01'), ...run('e', '2026-01-08', 'other')];
+    expect(newestRuns(points, 2).map((x) => x.runId)).toEqual(['b 2026-01-04', 'c 2026-01-03']);
+    expect(newestRuns(points, 2, new Set(['e 2026-01-08'])).map((x) => x.runId)).toEqual(['e 2026-01-08']);
     expect(newestRuns([], 3)).toEqual([]);
   });
 });

@@ -5,7 +5,8 @@ import { Empty, ErrorState, Loading, Notice } from './States.tsx';
 import { PAGE_SIZES, pageQuery, type Query } from '../api/query.ts';
 import type { Page } from '../api/types.ts';
 import { errorText } from '../utils/errorText.ts';
-import { validateField } from '../utils/validate.ts';
+import { fromWire, toWire, validateField } from '../utils/validate.ts';
+import { useNarrow } from '../hooks/useNarrow.ts';
 import { useRemote } from '../hooks/useRemote.ts';
 import { isStringList, useStored } from '../hooks/useStored.ts';
 import { useTableState } from '../hooks/useTableState.ts';
@@ -30,14 +31,15 @@ export interface Column<T> {
 export interface Filter {
   name: string;
   label: string;
-  type: 'text' | 'select' | 'number' | 'datetime';
+  type: 'text' | 'select' | 'number' | 'percent' | 'datetime';
   choices?: readonly { value: string; label: string }[];
   min?: number;
   max?: number;
   integer?: boolean;
 }
 
-export interface BulkAction { label: string; icon?: IconName; danger?: boolean; min?: number; max?: number; onSelect: (ids: string[], done: () => void) => void }
+/** An action for the chosen rows. `done` clears the choice and loads the table again. */
+export interface BulkAction<T> { label: string; icon?: IconName; danger?: boolean; min?: number; max?: number; onSelect: (rows: T[], done: () => void) => void }
 
 export interface DataTableProps<T> {
   /** Identifies saved columns and page size. */
@@ -50,7 +52,7 @@ export interface DataTableProps<T> {
   rowName: (row: T) => string;
   onOpen?: (row: T) => void;
   actions?: (row: T) => Action[];
-  bulk?: readonly BulkAction[];
+  bulk?: readonly BulkAction<T>[];
   defaultSort?: string;
   empty: { title: string; body?: string; action?: ReactNode; icon?: IconName };
   tools?: ReactNode;
@@ -66,25 +68,46 @@ const WINDOW_FROM = 120;
 const OVERSCAN = 12;
 const INTERACTIVE = 'a, button, input, select, textarea, label, [data-no-row]';
 
-/** Problem with a filter value, whether it was typed or came with a link. */
+/** The text of a filter's input for a value of the address. */
+function filterText(filter: Filter, value: string): string {
+  if (filter.type === 'datetime') return value === '' ? '' : toLocalInput(value);
+  return filter.type === 'percent' && value.trim() !== '' ? String(fromWire(value, { type: 'percent' })) : value;
+}
+
+/** The value for the address from the text of an input without a problem. */
+function filterValue(filter: Filter, text: string): string {
+  if (filter.type === 'datetime') return text === '' ? '' : new Date(text).toISOString();
+  return filter.type === 'percent' ? String(toWire(text, { type: 'percent' }) ?? '') : text.trim();
+}
+
+/** Problem with what is typed at a filter. */
 function filterProblem(filter: Filter, value: string): string | null {
   if (filter.type === 'datetime') return value !== '' && Number.isNaN(Date.parse(value)) ? i18next.t('error.validationFailed') : null;
-  return validateField(value, { type: filter.type === 'number' ? 'number' : 'text', min: filter.min, max: filter.max, integer: filter.integer, maxLength: 500 });
+  return validateField(value, { type: filter.type === 'select' || filter.type === 'text' ? 'text' : filter.type, min: filter.min, max: filter.max, integer: filter.integer, maxLength: 500 });
+}
+
+/** Problem with a value of the address. A link can hold anything, and an address has ratios where people type percent. */
+function addressProblem(filter: Filter, value: string): string | null {
+  return filterProblem(filter.type === 'percent' ? { ...filter, type: 'number' } : filter, value);
 }
 
 function FilterInput({ filter, value, onChange }: { filter: Filter; value: string; onChange: (v: string) => void }) {
   const { t } = useText();
-  const local = filter.type === 'datetime' && value !== '' ? toLocalInput(value) : value;
+  const local = filterText(filter, value);
   const [draft, setDraft] = useState(local);
-  const [problem, setProblem] = useState<string | null>(() => (filter.type === 'datetime' ? null : filterProblem(filter, value)));
+  const [problem, setProblem] = useState<string | null>(() => (filter.type === 'datetime' ? null : addressProblem(filter, value)));
   const sent = useRef(local);
-  useEffect(() => { if (local !== sent.current) { sent.current = local; setDraft(local); setProblem(filter.type === 'datetime' ? null : filterProblem(filter, local)); } }, [local, filter]);
+  // The address holds what this input sent. Then "90.0" stays as typed, although the address has no zero to give back.
+  const given = useRef(value);
+  useEffect(() => { if (local !== sent.current && value !== given.current) { given.current = value; sent.current = local; setDraft(local); setProblem(filter.type === 'datetime' ? null : addressProblem(filter, value)); } }, [local, value, filter]);
   const commit = (text: string) => {
     const issue = filterProblem(filter, text);
     setProblem(issue);
     if (issue || text === sent.current) return;
     sent.current = text;
-    onChange(filter.type === 'datetime' && text !== '' ? new Date(text).toISOString() : text.trim());
+    const next = filterValue(filter, text);
+    given.current = next;
+    onChange(next);
   };
   // Typing waits a moment before asking the server.
   useEffect(() => {
@@ -105,7 +128,7 @@ function FilterInput({ filter, value, onChange }: { filter: Filter; value: strin
       ) : (
         <input
           type={filter.type === 'datetime' ? 'datetime-local' : 'text'}
-          inputMode={filter.type === 'number' ? 'decimal' : undefined}
+          inputMode={filter.type === 'number' || filter.type === 'percent' ? 'decimal' : undefined}
           value={draft}
           aria-invalid={problem ? true : undefined}
           onChange={(e) => setDraft(e.target.value)}
@@ -130,7 +153,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   const state = useTableState(id, filters.map((f) => f.name), defaultSort, prefix);
   const { page, size, sort } = state;
   // A link can hold anything. Values that are not valid stay visible at their filter and are not sent.
-  const filterKey = JSON.stringify(Object.fromEntries(filters.map((f) => { const value = state.filters[f.name] ?? ''; return [f.name, filterProblem(f, value) ? '' : value]; })));
+  const filterKey = JSON.stringify(Object.fromEntries(filters.map((f) => { const value = state.filters[f.name] ?? ''; return [f.name, addressProblem(f, value) ? '' : value]; })));
 
   const fetchPage = useCallback((signal: AbortSignal) => {
     void version;
@@ -157,14 +180,19 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   const active = Object.values(state.filters).filter((v) => v !== '').length;
   useEffect(() => { if (data && page > pages) state.setPage(pages); }, [data, page, pages, state]);
 
-  // Long pages draw only the rows in view.
+  // On a phone each row is a card. Columns side by side would hide numbers behind the edge or the row menu.
+  const cards = useNarrow();
+  const sortable = visible.filter((c) => c.sort);
+  // Long pages draw only the rows in view. Cards differ in height, so the browser skips those out of view instead.
   const scroller = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, height: 700 });
-  const windowed = rows.length > WINDOW_FROM;
+  const windowed = !cards && rows.length > WINDOW_FROM;
   const from = windowed ? Math.max(0, Math.floor(view.top / ROW) - OVERSCAN) : 0;
   const to = windowed ? Math.min(rows.length, Math.ceil((view.top + view.height) / ROW) + OVERSCAN) : rows.length;
   const onScroll = () => { if (windowed && scroller.current) setView({ top: scroller.current.scrollTop, height: scroller.current.clientHeight }); };
 
+  // A row that left the page since it was chosen is not acted on, so the number in a question is right.
+  const chosen = rows.filter((r) => selected.has(rowId(r)));
   const allIds = rows.map(rowId);
   const allSelected = allIds.length > 0 && allIds.every((x) => selected.has(x));
   const toggle = (key: string) => setSelected((old) => { const next = new Set(old); if (!next.delete(key)) next.add(key); return next; });
@@ -212,10 +240,23 @@ export default function DataTable<T>(props: DataTableProps<T>) {
           {active > 0 && <button type="button" className="btn btn-small" onClick={state.clearFilters}><Icon name="close" size={13} />{t('table.clearFilters')}</button>}
         </div>
       )}
-      {bulk && selected.size > 0 && (
+      {cards && rows.length > 0 && (bulk || sortable.length > 0) && (
+        <div className="card-bar">
+          {bulk && <label className="check"><input type="checkbox" checked={allSelected} onChange={() => setSelected(new Set(allSelected ? [] : allIds))} /><span>{t('table.selectAll')}</span></label>}
+          {sortable.length > 0 && (
+            <label className="row-tight"><span className="muted">{t('table.sort')}</span>
+              <select value={sort} onChange={(e) => state.setSort(e.target.value)}>
+                {!sortable.some((c) => c.key === sort.replace(/^-/, '')) && <option value={sort}>{t('form.choose')}</option>}
+                {sortable.flatMap((c) => [<option key={c.key} value={c.key}>{t('table.ascending', { name: c.label })}</option>, <option key={`-${c.key}`} value={`-${c.key}`}>{t('table.descending', { name: c.label })}</option>])}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+      {bulk && chosen.length > 0 && (
         <div className="bulk" role="status">
-          <span>{t('table.selected', { count: selected.size, value: formatNumber(selected.size) })}</span>
-          {bulk.map((b) => <button key={b.label} type="button" className={`btn btn-small ${b.danger ? 'btn-danger' : ''}`} disabled={selected.size < (b.min ?? 1) || selected.size > (b.max ?? Infinity)} onClick={() => b.onSelect([...selected], () => { setSelected(new Set()); reload(); })}>{b.icon && <Icon name={b.icon} size={13} />}{b.label}</button>)}
+          <span>{t('table.selected', { count: chosen.length, value: formatNumber(chosen.length) })}</span>
+          {bulk.map((b) => <button key={b.label} type="button" className={`btn btn-small ${b.danger ? 'btn-danger' : ''}`} disabled={chosen.length < (b.min ?? 1) || chosen.length > (b.max ?? Infinity)} onClick={() => b.onSelect(chosen, () => { setSelected(new Set()); reload(); })}>{b.icon && <Icon name={b.icon} size={13} />}{b.label}</button>)}
           <button type="button" className="btn btn-small btn-ghost" onClick={() => setSelected(new Set())}>{t('table.clearSelection')}</button>
         </div>
       )}
@@ -226,7 +267,8 @@ export default function DataTable<T>(props: DataTableProps<T>) {
           : <Empty title={empty.title} icon={empty.icon} action={empty.action}>{empty.body}</Empty>
       ) : (
         <div ref={scroller} className={windowed ? 'table-scroll table-windowed' : 'table-scroll'} onScroll={onScroll} aria-busy={loading} tabIndex={0} role="region" aria-label={title ?? t('table.rows')}>
-          <table className="data">
+          {/* The roles keep the meaning of a table for screen readers when its parts are laid out as cards. */}
+          <table className={cards ? `data cards${bulk ? ' cards-check' : ''}` : 'data'} role={cards ? 'table' : undefined}>
             <thead>
               <tr>
                 {bulk && <th scope="col" className="cell-check"><input type="checkbox" aria-label={t('table.selectAll')} checked={allSelected} onChange={() => setSelected(new Set(allSelected ? [] : allIds))} /></th>}
@@ -241,15 +283,15 @@ export default function DataTable<T>(props: DataTableProps<T>) {
                 {actions && <th scope="col" className="cell-actions"><span className="sr-only">{t('table.actions')}</span></th>}
               </tr>
             </thead>
-            <tbody>
+            <tbody role={cards ? 'rowgroup' : undefined}>
               {from > 0 && <tr aria-hidden="true"><td colSpan={span} style={{ height: from * ROW, padding: 0 }} /></tr>}
               {rows.slice(from, to).map((row) => {
                 const key = rowId(row);
                 return (
-                  <tr key={key} className={onOpen ? 'clickable' : undefined} aria-selected={bulk ? selected.has(key) : undefined} onClick={(e) => open(e, row)}>
-                    {bulk && <td className="cell-check"><input type="checkbox" aria-label={t('table.select', { name: rowName(row) })} checked={selected.has(key)} onChange={() => toggle(key)} /></td>}
-                    {visible.map((c) => <td key={c.key} className={c.numeric ? 'end num' : undefined}>{c.pinned && onOpen ? <PrimaryCell onOpen={() => onOpen(row)}>{c.render(row)}</PrimaryCell> : c.render(row)}</td>)}
-                    {actions && <td className="cell-actions"><ActionMenu name={rowName(row)} actions={actions(row)} /></td>}
+                  <tr key={key} role={cards ? 'row' : undefined} className={onOpen ? 'clickable' : undefined} aria-selected={bulk ? selected.has(key) : undefined} onClick={(e) => open(e, row)}>
+                    {bulk && <td role={cards ? 'cell' : undefined} className="cell-check"><input type="checkbox" aria-label={t('table.select', { name: rowName(row) })} checked={selected.has(key)} onChange={() => toggle(key)} /></td>}
+                    {visible.map((c) => <td key={c.key} role={cards ? 'cell' : undefined} data-label={cards && !c.pinned ? c.label : undefined} className={cards ? (c.pinned ? 'cell-main' : undefined) : c.numeric ? 'end num' : undefined}>{c.pinned && onOpen ? <PrimaryCell onOpen={() => onOpen(row)}>{c.render(row)}</PrimaryCell> : c.render(row)}</td>)}
+                    {actions && <td role={cards ? 'cell' : undefined} className="cell-actions"><ActionMenu name={rowName(row)} actions={actions(row)} /></td>}
                   </tr>
                 );
               })}

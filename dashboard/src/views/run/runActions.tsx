@@ -9,9 +9,11 @@ import { useFeedback } from '../../context/FeedbackContext.tsx';
 import { useSession } from '../../context/SessionContext.tsx';
 import { formatNumber } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
+import { useExports } from '../../hooks/useExports.tsx';
+import { deleteProblem, deleteRuns, failureText, keptReason, namesOf } from './deleteRuns.ts';
+import { isActive } from './runState.ts';
 
-const ACTIVE: ReadonlySet<RunState> = new Set<RunState>(['queued', 'waitingForRunner', 'running', 'pausing', 'paused', 'cancelling']);
-export const isActive = (run: Pick<Run, 'state'>): boolean => ACTIVE.has(run.state);
+export { isActive };
 const ALLOWED: Readonly<Record<RunAction, readonly RunState[]>> = { pause: ['queued', 'waitingForRunner', 'running'], resume: ['paused', 'incomplete', 'failed', 'cancelled'], cancel: ['queued', 'waitingForRunner', 'running', 'pausing', 'paused'] };
 /** Whether an action is possible now. Imported results have no journal to continue from. */
 export const canDo = (run: Pick<Run, 'state' | 'source'>, action: RunAction): boolean => ALLOWED[action].includes(run.state) && !(action === 'resume' && run.source === 'import');
@@ -19,7 +21,7 @@ export const canDo = (run: Pick<Run, 'state' | 'source'>, action: RunAction): bo
 type Dialog = { kind: 'rename' | 'clone' | 'baseline'; run: Run } | { kind: 'replay'; run: Run; judges: Judge[] };
 
 /** What can be done with a run, for its page and for the list. Render `dialogs` once on the page. */
-export function useRunActions(reload: () => void, onDeleted: () => void = reload): { actions: (run: Run) => Action[]; dialogs: ReactNode; exportRuns: (ids: string[], done?: () => void) => void } {
+export function useRunActions(reload: () => void, onDeleted: () => void = reload): { actions: (run: Run) => Action[]; dialogs: ReactNode; exportRuns: ReturnType<typeof useExports>['exportRuns']; removeRuns: (runs: readonly Run[], done: () => void) => Promise<void> } {
   const { t, label } = useText();
   const { api, can } = useSession();
   const { confirm, notify, notifyError } = useFeedback();
@@ -28,7 +30,19 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
   const admin = can('tenantAdministrator');
   const attempt = async (work: () => Promise<unknown>, after: () => void = reload) => { try { await work(); after(); } catch (e) { notifyError(e); } };
 
-  const exportRuns = (ids: string[], done?: () => void) => void attempt(() => api.exportRuns({ runIds: ids, format: 'json' }), () => { notify('success', t('run.exportStarted')); done?.(); void navigate('/jobs'); });
+  const { dialog: exporting, exportRuns } = useExports();
+  const removeRuns = async (runs: readonly Run[], done: () => void) => {
+    const kept = runs.flatMap((r) => { const reason = keptReason(r); return reason === null ? [] : [{ name: r.name, reason }]; });
+    const going = runs.filter((r) => keptReason(r) === null);
+    if (going.length === 0) { notify('error', `${t('run.deleteNone')} ${failureText(kept)}`); return; }
+    const question = { title: t('run.deleteManyTitle', { count: going.length, value: formatNumber(going.length) }), action: t('run.deleteMany', { count: going.length, value: formatNumber(going.length) }), danger: true };
+    const message = [`${namesOf(going.map((r) => r.name))}.`, t('run.deleteManyBody'), ...(kept.length > 0 ? [`${t('run.deleteKept', { count: kept.length, value: formatNumber(kept.length) })} ${failureText(kept)}`] : [])].join('\n\n');
+    if (!(await confirm({ ...question, message }))) return;
+    const { deleted, failed } = await deleteRuns(going, (id) => api.remove('runs', id));
+    if (deleted > 0) notify('success', t('run.deletedMany', { count: deleted, value: formatNumber(deleted) }));
+    if (failed.length > 0) notify('error', `${t('run.notDeleted', { count: failed.length, value: formatNumber(failed.length) })} ${failureText(failed)}`);
+    done();
+  };
   const actions = (run: Run): Action[] => {
     if (!admin) return [];
     const act = (action: RunAction, icon: 'pause' | 'play' | 'stop'): Action[] => (canDo(run, action) ? [{ label: t(`run.action.${action}`), icon, danger: action === 'cancel', onSelect: () => void (async () => {
@@ -47,9 +61,11 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
       { label: t(run.pinned ? 'run.action.unpin' : 'run.action.pin'), icon: 'pin', onSelect: () => void attempt(() => api.pinRun(run.id, !run.pinned)) },
       { label: t('run.action.baseline'), icon: 'flag', disabled: run.overallScore === null, onSelect: () => setDialog({ kind: 'baseline', run }) },
       { label: t('run.action.compare'), icon: 'compare', disabled: run.overallScore === null, onSelect: () => void navigate(`/compare?new=1&candidateRunId=${run.id}`) },
-      { label: t('run.action.export'), icon: 'download', disabled: !finished, onSelect: () => exportRuns([run.id]) },
+      { label: t('run.action.export'), icon: 'download', disabled: !finished, onSelect: () => exportRuns([run]) },
       { label: t('common.delete'), icon: 'close', danger: true, disabled: run.pinned || !finished, onSelect: () => void (async () => {
-        if (await confirm({ title: t('resource.deleteTitle', { name: run.name }), message: t('run.deleteBody'), action: t('common.delete'), danger: true })) await attempt(() => api.remove('runs', run.id), onDeleted);
+        if (await confirm({ title: t('resource.deleteTitle', { name: run.name }), message: t('run.deleteBody'), action: t('common.delete'), danger: true })) {
+          try { await api.remove('runs', run.id); onDeleted(); } catch (e) { notify('error', deleteProblem(e)); }
+        }
       })() },
     ];
   };
@@ -67,5 +83,5 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
   } else if (dialog?.kind === 'replay') {
     dialogs = <ResourceForm title={t('run.action.replay')} source={null} action={t('newRun.start')} onClose={close} note={<p className="muted">{t('run.replayAbout')}</p>} specs={[{ name: 'judgeId', label: label('field', 'judgeId'), type: 'select', required: true, choices: dialog.judges.map((j) => ({ value: j.id, label: j.name })) }, name(false)]} onSave={async (v) => go(await api.replayRun(dialog.run.id, v))} />;
   }
-  return { actions, dialogs, exportRuns };
+  return { actions, dialogs: <>{dialogs}{exporting}</>, exportRuns, removeRuns };
 }

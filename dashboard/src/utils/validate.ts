@@ -1,7 +1,8 @@
 import i18next from '../i18n/index.ts';
-import { formatNumber } from '../i18n/formatters.ts';
+import { formatNumber, formatPercent, percentInput } from '../i18n/formatters.ts';
 
-export type FieldType = 'text' | 'password' | 'number' | 'select' | 'checkbox' | 'textarea' | 'json' | 'list' | 'pairs' | 'numberList';
+/** `percent` is a ratio for the server and a percentage for people. Its limits are ratios, such as 0 and 1. */
+export type FieldType = 'text' | 'password' | 'number' | 'percent' | 'select' | 'checkbox' | 'textarea' | 'json' | 'list' | 'pairs' | 'numberList';
 export type FieldValue = string | boolean;
 
 export interface FieldRules {
@@ -35,6 +36,21 @@ export function parseNumber(text: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * Read a percentage typed by a person, as a ratio: 90, 2.5, 2,5, 90 % and digits of other scripts. A comma can only be the
+ * decimal mark, because no percentage here has thousands to group.
+ */
+export function parsePercent(text: string): number | null {
+  const plain = text
+    .replace(/[\u200e\u200f\u061c\u2066-\u2069]/g, '')
+    .replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\uff10-\uff19]/g, (d) => String((d.charCodeAt(0) - (d >= '\uff10' ? 0xff10 : d >= '\u0966' ? 0x0966 : d >= '\u06f0' ? 0x06f0 : 0x0660))))
+    .replace(/[,\u066b\uff0c\uff0e]/g, '.').replace(/[\u2212\uff0d]/g, '-').replace(/[\u066a\uff05]/g, '%')
+    .trim().replace(/^%\s*|\s*%$/, '');
+  const n = parseNumber(plain);
+  // The decimal point moves in the text, so 57.1 gives the same number as 0.571 in a link or a request.
+  return n === null ? null : Number(`${n}e-2`);
+}
+
 /** Entries of a list field: one per line or separated by commas. */
 export function parseList(text: string): string[] {
   return text.split(/[\n,]/).map((x) => x.trim()).filter((x) => x !== '');
@@ -66,6 +82,13 @@ function checkNumber(text: string, rules: FieldRules): string | null {
   return null;
 }
 
+function checkPercent(text: string, rules: FieldRules): string | null {
+  const ratio = parsePercent(text);
+  if (ratio === null || !Number.isFinite(ratio)) return say('percent', { example: percentInput(0.025) });
+  const { min = 0, max = 1 } = rules;
+  return ratio < min || ratio > max ? say('range', { min: formatPercent(min), max: formatPercent(max) }) : null;
+}
+
 function checkFormat(text: string, format: NonNullable<FieldRules['format']>): string | null {
   if (format === 'email') return /^[^\s@]+@[^\s@]+$/.test(text) ? null : say('email');
   if (format === 'name') return /^[\p{L}\p{N}][\p{L}\p{N} ._:/()-]*$/u.test(text) ? null : say('name');
@@ -92,6 +115,8 @@ export function validateField(value: FieldValue | null | undefined, rules: Field
   switch (rules.type) {
     case 'number':
       return checkNumber(text, rules);
+    case 'percent':
+      return checkPercent(text, rules);
     case 'numberList':
       for (const part of parseList(text)) {
         const problem = checkNumber(part, rules);
@@ -130,6 +155,7 @@ export function toWire(value: FieldValue | null | undefined, rules: FieldRules):
   if (text.trim() === '') return rules.type === 'list' ? [] : rules.type === 'pairs' ? {} : null;
   switch (rules.type) {
     case 'number': return parseNumber(text);
+    case 'percent': return parsePercent(text);
     case 'numberList': return parseList(text).map((x) => parseNumber(x));
     case 'list': return parseList(text);
     case 'pairs': return parsePairs(text);
@@ -144,6 +170,7 @@ export function fromWire(value: unknown, rules: FieldRules): FieldValue {
   if (rules.type === 'checkbox') return value === true;
   if (value === null || value === undefined) return '';
   if (rules.type === 'json') return JSON.stringify(value, null, 2);
+  if (rules.type === 'percent' && Number.isFinite(Number(value))) return percentInput(Number(value));
   if (Array.isArray(value)) return value.map(String).join(rules.type === 'numberList' ? ', ' : '\n');
   if (typeof value === 'object') return Object.entries(value).map(([k, v]) => `${k}: ${String(v)}`).join('\n');
   return String(value);

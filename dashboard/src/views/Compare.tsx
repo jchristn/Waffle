@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Badge from '../components/Badge.tsx';
 import { columnsFor, searchFilter, withCell, yesNoFilter } from '../components/columns.tsx';
+import ExportDialog from '../components/ExportDialog.tsx';
 import type { FieldSpec } from '../components/Form.tsx';
 import Icon from '../components/Icon.tsx';
 import { ResourceForm } from '../components/ResourcePage.tsx';
@@ -11,31 +12,19 @@ import { RecordFields } from '../components/RecordInspector.tsx';
 import { ErrorState, Loading, Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
 import ScorePlot from '../charts/ScorePlot.tsx';
-import type { Comparison, RunMessage } from '../api/types.ts';
+import type { Comparison, ExportFormat } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote } from '../hooks/useRemote.ts';
-import { formatNumber, formatPercent, NO_VALUE } from '../i18n/formatters.ts';
+import { useNarrow } from '../hooks/useNarrow.ts';
+import { formatNumber, formatPercent, NO_VALUE, percentInput } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { sentenceText } from '../utils/messages.ts';
-
-/** One row of the library's comparison report. */
-export interface Difference { id: string; baseline: number | null; candidate: number | null; delta: number | null; low: number | null; high: number | null; matchedCases: number; discordant: number; signTestP: number | null; significant: boolean; regression: boolean; improvement: boolean; tooFewCases?: boolean }
-interface Report { baselineModel?: string; candidateModel?: string; dimensions?: Difference[]; subDimensions?: Difference[]; unmatchedCases?: string[]; messages?: RunMessage[] }
-
-/** Points, not percent of a percent: 0.8 to 0.9 is +10 points. */
-export function pointsText(delta: number | null): string {
-  if (delta === null) return NO_VALUE;
-  const text = formatNumber(Math.abs(delta) * 100, 1);
-  return `${delta > 0 ? '+' : delta < 0 ? '-' : ''}${text}`;
-}
-
-/** A probability. Zero would claim a certainty that no test has. */
-export function chanceText(p: number | null): string {
-  return p !== null && p < 0.001 ? `< ${formatNumber(0.001, 3)}` : formatNumber(p, 3);
-}
+import { saveBlob } from '../utils/save.ts';
+import ChangedCases from './compare/ChangedCases.tsx';
+import { chanceText, pointsText, verdictOf, type ComparisonReport, type Difference } from './compare/report.ts';
 
 export default function Compare() {
   const { id } = useParams();
@@ -65,7 +54,7 @@ function ComparisonList() {
     { name: 'against', label: t('compare.against'), type: 'select', required: true, choices: [{ value: 'run', label: t('compare.aRun') }, { value: 'baseline', label: t('compare.aBaseline') }], initial: against },
     { name: 'baselineRunId', label: label('field', 'baselineRunId'), type: 'select', required: true, choices: scored, visible: (v) => v.against === 'run' },
     { name: 'baselineId', label: label('field', 'baselineId'), type: 'select', required: true, choices: baselines.map((b) => ({ value: b.id, label: b.name })), visible: (v) => v.against === 'baseline' },
-    { name: 'tolerance', label: label('field', 'tolerance'), type: 'number', required: true, min: 0, max: 1, initial: '0.02', help: t('compare.toleranceHelp') },
+    { name: 'tolerance', label: label('field', 'tolerance'), type: 'percent', required: true, min: 0, max: 1, initial: percentInput(0.02), help: t('compare.toleranceHelp') },
     { name: 'name', label: label('field', 'name'), type: 'text', maxLength: 256 },
   ];
   const remove = async (c: Comparison) => {
@@ -73,7 +62,7 @@ function ComparisonList() {
     try { await api.remove('comparisons', c.id); notify('success', t('resource.deleted', { name: c.name })); reload(); } catch (e) { notifyError(e); }
   };
   let columns = columnsFor<Comparison>('!name=name', 'result', 'baselineRunId', 'candidateRunId', 'tolerance', 'createdUtc=created');
-  columns = withCell(columns, 'result', (c) => <Badge status={c.regression ? 'regressed' : 'ok'} />);
+  columns = withCell(columns, 'result', (c) => <Badge status={c.regression ? 'regressed' : 'noRegression'} />);
   columns = withCell(columns, 'baselineRunId', (c) => nameOf(c.baselineRunId));
   columns = withCell(columns, 'candidateRunId', (c) => nameOf(c.candidateRunId));
   return (
@@ -100,19 +89,37 @@ function ComparisonList() {
 function ComparisonPage({ id }: { id: string }) {
   const { t, label } = useText();
   const { api } = useSession();
+  const { notifyError } = useFeedback();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [asked, setAsked] = useState(0);
+  const [exporting, setExporting] = useState(false);
   const runs = useChoices('runs');
   const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => api.get('comparisons', id, s), [api, id]));
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Loading />;
-  const report = (data.report ?? {}) as Report;
+  const report = (data.report ?? {}) as ComparisonReport;
   const dims = report.dimensions ?? [];
   const subs = report.subDimensions ?? [];
   const nameOf = (runId: string) => runs.find((r) => r.id === runId)?.name ?? runId;
+  // A comparison of an older server says how many cases changed, but not which.
+  const changed = report.changedCases;
+  const only = params.get('changed') ?? '';
+  const show = (name: string) => setParams((old) => { const next = new URLSearchParams(old); if (name === '') next.delete('changed'); else next.set('changed', name); return next; }, { replace: true });
+  const onChanged = changed && ((name: string) => { show(name); setAsked((n) => n + 1); });
+  const verdicts = [...dims, ...subs].map((d) => verdictOf(d, data.tolerance));
+  const unsure = subs.concat(dims).filter((d) => verdictOf(d, data.tolerance) === 'uncertain').length;
+  const save = async (format: ExportFormat) => {
+    setExporting(false);
+    try { saveBlob(await api.comparisonContent(id, format), `${data.name}.${format === 'markdown' ? 'md' : 'json'}`); } catch (e) { notifyError(e); }
+  };
   const matched = dims.reduce((n, d) => n + d.matchedCases, 0);
   return (
     <>
-      <PageHeader title={data.name} crumbs={[{ label: t('nav.compare'), to: '/compare' }]} summary={<div className="row"><Badge status={data.regression ? 'regressed' : 'ok'} /><span>{t('compare.verdict', { tolerance: formatNumber(data.tolerance * 100, 1) })}</span></div>} />
+      <PageHeader title={data.name} crumbs={[{ label: t('nav.compare'), to: '/compare' }]} summary={<div className="row"><Badge status={data.regression ? 'regressed' : 'noRegression'} /><span>{t('compare.verdict', { tolerance: formatNumber(data.tolerance * 100, 1) })}</span></div>}>
+        <button type="button" className="btn" onClick={() => setExporting(true)}><Icon name="download" />{t('compare.export')}</button>
+      </PageHeader>
+      {unsure > 0 && <Notice tone="warning">{t('compare.unsure', { count: unsure, value: formatNumber(unsure) })}</Notice>}
       {data.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{sentenceText(w, report.messages)}</span></Notice>)}
       <div className="tiles">
         <Tile label={label('field', 'baselineRunId')} value={nameOf(data.baselineRunId)} note={report.baselineModel} to={`/runs/${data.baselineRunId}`} />
@@ -125,31 +132,43 @@ function ComparisonPage({ id }: { id: string }) {
         title={t('compare.scores')} note={t('compare.scoresNote')} series={[t('compare.baseline'), t('compare.candidate')]}
         rows={dims.map((d) => ({ key: d.id, name: label('dimension', d.id), entries: [{ score: d.baseline, low: null, high: null }, { score: d.candidate, low: null, high: null }], onPick: () => void navigate(`/runs/${data.candidateRunId}/cases?dimension=${encodeURIComponent(d.id)}`) }))}
       />
-      <Differences title={t('compare.byDimension')} rows={dims} group="dimension" />
-      {subs.length > 0 && <Differences title={t('compare.bySubDimension')} rows={subs} />}
+      <Differences title={t('compare.byDimension')} rows={dims} tolerance={data.tolerance} group="dimension" onChanged={onChanged} />
+      {subs.length > 0 && <Differences title={t('compare.bySubDimension')} rows={subs} tolerance={data.tolerance} onChanged={onChanged} />}
+      {verdicts.some((v) => v === 'uncertain' || v === 'tooFewCases') && <p className="muted small">{t('compare.uncertainHelp')}{report.neededChanges ? ` ${t('compare.neededChanges', { count: report.neededChanges, value: formatNumber(report.neededChanges) })}` : ''}</p>}
+      {changed && <ChangedCases comparisonId={id} cases={changed} only={only} asked={asked} onClear={() => show('')} />}
       {report.unmatchedCases && report.unmatchedCases.length > 0 && <details className="panel"><summary>{t('compare.unmatched', { count: report.unmatchedCases.length })}</summary><ul className="plain ltr">{report.unmatchedCases.slice(0, 500).map((c) => <li key={c}><code>{c}</code></li>)}</ul></details>}
       <details className="panel"><summary>{t('inspector.allFields')}</summary><RecordFields kind="Comparison" record={data} /></details>
+      {exporting && <ExportDialog title={t('compare.export')} subtitle={data.name} onExport={(format) => void save(format)} onClose={() => setExporting(false)} />}
     </>
   );
 }
 
-function Differences({ title, rows, group }: { title: string; rows: readonly Difference[]; group?: string }) {
+function Differences({ title, rows, tolerance, group, onChanged }: { title: string; rows: readonly Difference[]; tolerance: number; group?: string; onChanged?: (id: string) => void }) {
   const { t, label } = useText();
+  const cards = useNarrow();
+  const role = cards ? 'cell' : undefined;
+  const heads = [t('compare.baseline'), t('compare.candidate'), t('compare.difference'), t('compare.interval'), t('compare.matched'), t('compare.changedCases'), t('compare.p')];
+  const cell = (i: number) => ({ role, 'data-label': cards ? heads[i] : undefined, className: 'end num' });
   return (
     <section className="table-card" aria-label={title}>
       <div className="table-title"><h2>{title}</h2><span className="muted small">{t('compare.points')}</span></div>
       <div className="table-scroll" tabIndex={0} role="region" aria-label={title}>
-        <table className="data">
-          <thead><tr><th scope="col">{label('field', group ?? 'subDimension')}</th>{[t('compare.baseline'), t('compare.candidate'), t('compare.difference'), t('compare.interval'), t('compare.matched'), t('compare.changedCases'), t('compare.p')].map((h) => <th key={h} scope="col" className="end">{h}</th>)}<th scope="col">{label('field', 'result')}</th></tr></thead>
-          <tbody>{rows.map((d) => (
-            <tr key={d.id}>
-              <td>{group ? label(group, d.id) : <span className="ltr">{d.id}</span>}</td>
-              <td className="end num">{formatPercent(d.baseline)}</td><td className="end num">{formatPercent(d.candidate)}</td><td className="end num"><span className="ltr">{pointsText(d.delta)}</span></td>
-              <td className="end num nowrap"><span className="ltr">{d.low === null || d.high === null ? NO_VALUE : `${pointsText(d.low)} ... ${pointsText(d.high)}`}</span></td>
-              <td className="end num">{formatNumber(d.matchedCases)}</td><td className="end num">{formatNumber(d.discordant)}</td><td className="end num"><span className="ltr">{chanceText(d.signTestP)}</span></td>
-              <td><Badge status={d.regression ? 'regressed' : d.improvement ? 'improved' : d.tooFewCases ? 'tooFewCases' : 'noChange'} />{d.significant && <span className="muted small"> {t('compare.significant')}</span>}</td>
-            </tr>
-          ))}</tbody>
+        <table className={cards ? 'data cards' : 'data'} role={cards ? 'table' : undefined}>
+          <thead><tr><th scope="col">{label('field', group ?? 'subDimension')}</th>{heads.map((h) => <th key={h} scope="col" className="end">{h}</th>)}<th scope="col">{label('field', 'result')}</th></tr></thead>
+          <tbody role={cards ? 'rowgroup' : undefined}>{rows.map((d) => {
+            const name = group ? label(group, d.id) : d.id;
+            return (
+              <tr key={d.id} role={cards ? 'row' : undefined}>
+                <td role={role} className="cell-main">{group ? name : <span className="ltr">{name}</span>}</td>
+                <td {...cell(0)}>{formatPercent(d.baseline)}</td><td {...cell(1)}>{formatPercent(d.candidate)}</td><td {...cell(2)}><span className="ltr">{pointsText(d.delta)}</span></td>
+                <td {...cell(3)}><span className="ltr">{d.low === null || d.high === null ? NO_VALUE : `${pointsText(d.low)} ... ${pointsText(d.high)}`}</span></td>
+                <td {...cell(4)}>{formatNumber(d.matchedCases)}</td>
+                <td {...cell(5)}>{onChanged && d.discordant > 0 ? <button type="button" className="btn-number" aria-label={t('compare.showChanged', { count: d.discordant, value: formatNumber(d.discordant), name })} onClick={() => onChanged(d.id)}>{formatNumber(d.discordant)}</button> : formatNumber(d.discordant)}</td>
+                <td {...cell(6)}><span className="ltr">{chanceText(d.signTestP)}</span></td>
+                <td role={role} data-label={cards ? label('field', 'result') : undefined}><Badge status={verdictOf(d, tolerance)} />{d.significant && <span className="muted small"> {t('compare.significant')}</span>}</td>
+              </tr>
+            );
+          })}</tbody>
         </table>
       </div>
     </section>
