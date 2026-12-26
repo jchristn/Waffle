@@ -5,6 +5,7 @@ namespace Test.Shared.Server.Support
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
+    using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
@@ -27,6 +28,9 @@ namespace Test.Shared.Server.Support
 
         /// <summary>Second id of a route by its first segment.</summary>
         public Dictionary<string, string> FileIds { get; } = new Dictionary<string, string>();
+
+        /// <summary>When everything was there. Records from before no longer change and are all stored.</summary>
+        public DateTime CreatedUtc { get; private set; } = DateTime.UtcNow;
 
         /// <summary>
         /// Create it.
@@ -73,6 +77,7 @@ namespace Test.Shared.Server.Support
             ret.Ids["audit-events"] = (await admin.GetAsync("/api/v1/audit-events?maxResults=1", token).ConfigureAwait(false)).Expect(200).Json.GetProperty("objects")[0].GetProperty("id").GetString()!;
             await host.Server.Services.History.FlushAsync(token).ConfigureAwait(false);
             ret.Ids["request-history"] = (await admin.GetAsync("/api/v1/request-history?maxResults=1", token).ConfigureAwait(false)).Expect(200).Json.GetProperty("objects")[0].GetProperty("id").GetString()!;
+            ret.CreatedUtc = DateTime.UtcNow;
             return ret;
         }
 
@@ -103,6 +108,25 @@ namespace Test.Shared.Server.Support
             ArgumentNullException.ThrowIfNull(client);
             Job job = (await client.PostAsync("/api/v1/imports?name=" + Uri.EscapeDataString(name), report, token).ConfigureAwait(false)).Expect(202).As<Job>();
             return await WaitJobAsync(client, job.Id, token).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Wait until no run waits for its turn or is at work.
+        /// </summary>
+        /// <param name="client">Client of the tenant.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public static async Task WaitRunsAsync(ApiClient client, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(client);
+            for (int i = 0; i < 2400; i++)
+            {
+                EnumerationResult<Run> runs = (await client.GetAsync("/api/v1/runs?maxResults=1000", token).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>();
+                if (!runs.EndOfResults) throw new InvalidOperationException("The tenant has more runs than this can check.");
+                if (runs.Objects.All(r => r.State != RunStateEnum.Queued && !RunStates.Active.Contains(r.State))) return;
+                await Task.Delay(50, token).ConfigureAwait(false);
+            }
+            throw new InvalidOperationException("The runs did not end.");
         }
 
         /// <summary>

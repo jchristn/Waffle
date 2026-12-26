@@ -182,9 +182,10 @@ namespace Waffle.Server.Http
             catch (Exception e)
             {
                 ServerException error = Translate(e, info);
+                // Before the answer, so whoever gets the answer finds the event in the audit log.
+                if (caller != null && error.Status == 403) await _Services.Audit.RecordAsync(caller, "accessDenied", null, null, null, error.Code, "denied").ConfigureAwait(false);
                 sent = await SendErrorAsync(http, info, error, caller?.User.Id).ConfigureAwait(false);
                 sentBytes = sent.Length;
-                if (caller != null && error.Status == 403) await _Services.Audit.RecordAsync(caller, "accessDenied", null, null, null, error.Code, "denied").ConfigureAwait(false);
             }
             finally
             {
