@@ -66,6 +66,8 @@ namespace Waffle.Packs
             List<PackProblem> problems = new List<PackProblem>();
             foreach (string path in files.Keys)
             {
+                // Left out here as in a folder, or an uploaded folder would have another hash than the same folder on a disk.
+                if (path.Split('/').Any(PackFileReader.IsClutter)) continue;
                 byte[] content = files[path] ?? throw new ArgumentNullException(nameof(files), "File '" + path + "' has no content.");
                 copy[path] = content.ToArray();
             }

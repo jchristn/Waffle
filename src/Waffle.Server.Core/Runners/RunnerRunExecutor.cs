@@ -12,6 +12,7 @@ namespace Waffle.Server.Core.Runners
     using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Runner.Execution;
+    using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
@@ -88,6 +89,7 @@ namespace Waffle.Server.Core.Runners
                     option.Reason = Refusal(work, runner, _Hub.Find(runner.Id), active.Count(r => r.RunnerId == runner.Id));
                 }
                 option.Eligible = option.Reason == null;
+                if (option.Reason != null) option.Remedy = Remedy(work, runner, option.Reason);
                 ret.Add(option);
             }
             return ret;
@@ -141,6 +143,29 @@ namespace Waffle.Server.Core.Runners
             }
             if (runner.State != RunnerStateEnum.Online) return ExecutorRouter.OfflineReason;
             return Math.Max(running, runner.ActiveRuns) >= runner.MaxRuns ? AtCapacityReason : null;
+        }
+
+        /// <summary>
+        /// The command that removes a reason of Refusal on the computer of the runner.
+        /// </summary>
+        /// <param name="work">Work.</param>
+        /// <param name="runner">Runner.</param>
+        /// <param name="reason">Reason.</param>
+        /// <returns>Command, or null when no command does.</returns>
+        internal static string? Remedy(RunWork work, Runner runner, string reason)
+        {
+            Require.NotNull(work, nameof(work));
+            Require.NotNull(runner, nameof(runner));
+            Require.NotNull(reason, nameof(reason));
+            if (reason == RunnerErrorCodes.HarnessNotAllowed) return RunnerRemedy.Harness(work.Subject?.Harness);
+            if (reason == RunnerErrorCodes.CommandNotAllowed) return RunnerRemedy.Command(work.Subject?.Command);
+            if (reason == RunnerErrorCodes.PackNotAllowed) return RunnerRemedy.Pack();
+            if (reason != "unsupported" || work.RunnerBlocker != null || work.Subject == null) return null;
+            // A runner names these abilities only while its policy allows something of the kind.
+            if (work.Subject.Access == SubjectAccessEnum.Api && !runner.Capabilities.Contains(RunnerCapabilities.Api)) return RunnerRemedy.Endpoint(RunnerRemedy.Host(work.Subject.Endpoint));
+            if (work.JudgeSubject != null && !runner.Capabilities.Contains(RunnerCapabilities.Judge)) return RunnerRemedy.Endpoint(RunnerRemedy.Host(work.JudgeSubject.Endpoint));
+            if (work.HasSuites && !runner.Capabilities.Contains(RunnerCapabilities.Suites)) return null;
+            return work.HasPacks && !runner.Capabilities.Contains(RunnerCapabilities.Packs) && work.Subject.Access != SubjectAccessEnum.Api ? RunnerRemedy.Pack() : null;
         }
 
         private async Task<RunOutcome> FollowAsync(RunExecution execution, RunnerLease lease, CancellationToken token)

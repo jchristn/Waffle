@@ -266,8 +266,9 @@ The server marks a run `waitingForRunner` when its runner has been away for 60 m
 another runner by itself, because that could repeat paid work. If a user moves the run, the server raises the epoch and
 answers the old runner with `discard`.
 
-`credentialRevoked` cancels the runner's runs, because their results could no longer be delivered. Other refusals leave
-them running.
+`credentialRevoked`, as a message, as the code of a refused handshake or as close status 4001, cancels the runner's runs, because
+their results could no longer be delivered. The runner then ends and does not connect again. Other refusals leave the runs
+running, and the runner tries again. That includes HTTP status 401 at connecting, which a proxy can send as well.
 
 No decision depends on the two clocks agreeing. The runner reports a difference of more than 5 minutes in its log.
 
@@ -328,7 +329,7 @@ answers. Treat an unknown code like `internalError`.
 | `handshakeTimeout` | No handshake or answer came within 15 seconds. |
 | `versionMismatch` | The major protocol versions differ. |
 | `credentialInvalid` | The credential is missing, unknown, expired or belongs to another runner. |
-| `credentialRevoked` | The credential was revoked. The runner cancels its runs. |
+| `credentialRevoked` | The credential was revoked. The runner cancels its runs and ends. |
 | `tokenInvalid` | The enrollment token is unknown, used or expired. |
 | `tooManyAttempts` | Too many attempts to enroll came from one address. Wait and try again. |
 | `atCapacity` | The runner has no free run. |

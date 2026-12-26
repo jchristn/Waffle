@@ -95,7 +95,8 @@ namespace Waffle.Runner.Service
             sb.Append("    </dict>\n");
             sb.Append("    <key>WorkingDirectory</key>\n    <string>" + Xml(o.HomeFolder) + "</string>\n");
             sb.Append("    <key>RunAtLoad</key>\n    <true/>\n");
-            sb.Append("    <key>KeepAlive</key>\n    <true/>\n");
+            // Not without a credential: a runner that was revoked stops, and starts again once it is enrolled.
+            sb.Append("    <key>KeepAlive</key>\n    <dict>\n        <key>PathState</key>\n        <dict>\n            <key>" + Xml(o.RunnerFolder.TrimEnd('/') + "/credential.json") + "</key>\n            <true/>\n        </dict>\n    </dict>\n");
             sb.Append("    <key>ThrottleInterval</key>\n    <integer>10</integer>\n");
             // Longer than the 30 seconds that the runner gives its work to stop.
             sb.Append("    <key>ExitTimeOut</key>\n    <integer>45</integer>\n");
@@ -108,7 +109,9 @@ namespace Waffle.Runner.Service
         private static string Systemd(RunnerServiceOptions o)
         {
             StringBuilder sb = new StringBuilder();
-            sb.Append("[Unit]\nDescription=Waffle runner\nStartLimitIntervalSec=0\n\n[Service]\nType=exec\n");
+            sb.Append("[Unit]\nDescription=Waffle runner\nStartLimitIntervalSec=0\n");
+            // Not without a credential: a runner that was revoked stops, and starts again once it is enrolled.
+            sb.Append("ConditionPathExists=" + UnitPath(o.RunnerFolder.TrimEnd('/') + "/credential.json") + "\n\n[Service]\nType=exec\n");
             sb.Append("ExecStart=" + String.Join(" ", new List<string> { Unit(o.Executable, false) }.Concat(o.Arguments.Select(a => Unit(a, true)))) + "\n");
             foreach (KeyValuePair<string, string> p in o.Environment.OrderBy(p => p.Key, StringComparer.Ordinal)) sb.Append("Environment=" + Unit(p.Key + "=" + p.Value, false) + "\n");
             sb.Append("Restart=always\nRestartSec=10\n");
@@ -145,6 +148,12 @@ namespace Waffle.Runner.Service
             string ret = text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal).Replace("%", "%%", StringComparison.Ordinal);
             if (command) ret = ret.Replace("$", "$$", StringComparison.Ordinal);
             return "\"" + ret + "\"";
+        }
+
+        private static string UnitPath(string path)
+        {
+            // A condition takes the rest of the line as it is, without quotes, and only specifiers are special.
+            return path.Replace("%", "%%", StringComparison.Ordinal);
         }
 
         private static string WindowsArgument(string text)

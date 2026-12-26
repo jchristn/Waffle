@@ -73,5 +73,25 @@ namespace Waffle.Runner.Enrollment
             RunnerFiles.WriteAtomic(FilePath + ".check", "", false);
             File.Delete(FilePath + ".check");
         }
+
+        /// <summary>
+        /// Delete a credential that the server revoked. Another one, which was stored meanwhile, stays.
+        /// </summary>
+        /// <param name="credential">The revoked credential. Not null.</param>
+        /// <exception cref="ArgumentNullException">Credential is null.</exception>
+        public void Remove(RunnerCredential credential)
+        {
+            ArgumentNullException.ThrowIfNull(credential);
+            RunnerCredential? stored;
+            try
+            {
+                stored = Load();
+            }
+            catch (WaffleConfigurationException)
+            {
+                return;
+            }
+            if (stored != null && String.Equals(stored.Secret, credential.Secret, StringComparison.Ordinal)) File.Delete(FilePath);
+        }
     }
 }

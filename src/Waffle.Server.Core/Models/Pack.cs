@@ -62,7 +62,7 @@ namespace Waffle.Server.Core.Models
         public string? Language { get; set; }
 
         /// <summary>
-        /// SHA-256 over all files. Runners approve packs by this hash.
+        /// Content hash of the pack: the one that <c>waffle pack validate</c> and the policy of a runner show, without its prefix <c>sha256:</c>. Runners approve packs by it.
         /// </summary>
         public string Hash
         {

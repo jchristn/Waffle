@@ -63,6 +63,7 @@ namespace Waffle.Runner.Agent
         private double? _ClockDifference = null;
         private int _NextRun = 0;
         private volatile bool _Stopping = false;
+        private readonly TaskCompletionSource<string?> _Revoked = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _Used = 0;
         private bool _Disposed = false;
 
@@ -121,10 +122,10 @@ namespace Waffle.Runner.Agent
                     Task link = _Link.RunAsync(linkStop.Token);
                     try
                     {
-                        while (!token.IsCancellationRequested)
+                        while (!token.IsCancellationRequested && !_Revoked.Task.IsCompleted)
                         {
                             Tick();
-                            await Task.Delay(_Timings.HeartbeatInterval, token).ConfigureAwait(false);
+                            await Task.WhenAny(Task.Delay(_Timings.HeartbeatInterval, token), _Revoked.Task).ConfigureAwait(false);
                         }
                     }
                     catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -140,6 +141,19 @@ namespace Waffle.Runner.Agent
                 {
                     foreach (RunnerRun run in _Runs.Values) run.Dispose();
                     _Runs.Clear();
+                }
+                if (_Revoked.Task.IsCompleted)
+                {
+                    lock (_Lock)
+                    {
+                        _LinkState = RunnerLinkStateEnum.Refused;
+                        _LinkCode = RunnerErrorCodes.CredentialRevoked;
+                        _LinkReason = "The server revoked the credential of this runner. Enroll again to use it.";
+                    }
+                    SaveStatus();
+                    // Without the file, a service does not start the runner again until it is enrolled.
+                    new RunnerCredentialStore(_Options.Folder).Remove(_Credential);
+                    throw new RunnerProtocolException(RunnerErrorCodes.CredentialRevoked, "The server revoked the credential of this runner. Enroll again to use it.");
                 }
             }
         }
@@ -269,9 +283,9 @@ namespace Waffle.Runner.Agent
                 case RunnerPackValidateRequest pack:
                     StartTest(pack, token, _Validations, _Timings.PackValidateTimeout, ValidatePackAsync, (d) => new RunnerPackValidateResult { Code = d.Code, Reason = d.Reason, Remedy = d.Remedy });
                     break;
-                case RunnerCredentialRevoked:
-                    _Log.Write(RunnerLogLevelEnum.Error, "The server revoked the credential of this runner. Its runs are cancelled. Enroll again to use it.");
-                    foreach (RunnerRun run in Snapshot()) Cancel(run, RunnerStopReasonEnum.CredentialRevoked);
+                case RunnerCredentialRevoked revoked:
+                    _Log.Write(RunnerLogLevelEnum.Error, "The server revoked the credential of this runner. Its runs are cancelled, and it stops.");
+                    Revoke(revoked.Reason);
                     break;
                 case RunnerHeartbeatAck:
                     break;
@@ -331,6 +345,8 @@ namespace Waffle.Runner.Agent
                 }
                 if (state != RunnerLinkStateEnum.Connected) _ConnectedUtc = null;
             }
+            // The server can also say it when it refuses or closes the link, for example after the runner was away.
+            if (code == RunnerErrorCodes.CredentialRevoked) Revoke(null);
             SaveStatus();
         }
 
@@ -357,6 +373,13 @@ namespace Waffle.Runner.Agent
         #endregion
 
         #region Private-Methods
+
+        // The server knows this credential and will never take it again, so trying on would last for ever.
+        private void Revoke(string? reason)
+        {
+            foreach (RunnerRun run in Snapshot()) Cancel(run, RunnerStopReasonEnum.CredentialRevoked);
+            _Revoked.TrySetResult(reason);
+        }
 
         private static string Text(RunnerPolicy policy)
         {

@@ -12,7 +12,9 @@ namespace Test.Shared.Runner
     using Waffle.Exceptions;
     using Waffle.Runner;
     using Waffle.Runner.Agent;
+    using Waffle.Runner.Enrollment;
     using Waffle.Runner.Execution;
+    using Waffle.Runner.Link;
     using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
 
@@ -53,7 +55,10 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "CancelUnknown", "Cancel, pause and resume of an unknown run or lease get unknownRun", CancelUnknownAsync),
                 new TestCaseDescriptor(_Suite, "CancelRace", "Cancel at random moments always gives exactly one end", CancelRaceAsync),
                 new TestCaseDescriptor(_Suite, "PauseResume", "Pause and resume report their states, can be repeated and survive a restart", PauseResumeAsync),
-                new TestCaseDescriptor(_Suite, "Revoked", "A revoked credential cancels the runs", RevokedAsync),
+                new TestCaseDescriptor(_Suite, "Revoked", "A revoked credential cancels the runs and ends the runner", RevokedAsync),
+                new TestCaseDescriptor(_Suite, "RevokedAway", "A runner that was revoked while it was away ends when it returns", RevokedAwayAsync),
+                new TestCaseDescriptor(_Suite, "NotRevoked", "A credential that is only refused does not end the runner", NotRevokedAsync),
+                new TestCaseDescriptor(_Suite, "RevokedStore", "Only the revoked credential is deleted", RevokedStoreAsync),
                 new TestCaseDescriptor(_Suite, "TimeLimit", "The local time limit ends a run as incomplete", TimeLimitAsync),
                 new TestCaseDescriptor(_Suite, "ExecutorFails", "An unexpected failure ends the run and the runner goes on", ExecutorFailsAsync),
                 new TestCaseDescriptor(_Suite, "PolicyDenials", "Work outside the policy is refused with a code, a reason and a remedy", PolicyDenialsAsync),
@@ -591,13 +596,74 @@ namespace Test.Shared.Runner
                 await f.StartAsync().ConfigureAwait(false);
                 await f.SendAsync(RunnerFixture.Offer("r1")).ConfigureAwait(false);
                 await f.ReceivedAsync<RunnerRunStateMessage>().ConfigureAwait(false);
-                f.Server.RefuseWith = 401;
                 await f.SendAsync(new RunnerCredentialRevoked { Reason = "removed by an admin" }).ConfigureAwait(false);
-                await RunnerFixture.UntilAsync(() => stopped, "the run stops").ConfigureAwait(false);
-                await RunnerFixture.UntilAsync(() => f.Agent!.GetStatus().Code == RunnerErrorCodes.CredentialInvalid, "refused afterwards").ConfigureAwait(false);
+                await EndsAsync(f).ConfigureAwait(false);
+                CoreAssert.True(stopped, "the run stops");
                 CoreAssert.True(f.Log.Lines.Exists(l => l.Contains("removed by an admin", StringComparison.Ordinal)), "the reason is logged");
-                CoreAssert.True(f.Agent!.GetStatus().Runs.Single().Finished, "the run ended");
             }
+        }
+
+        private static async Task EndsAsync(RunnerFixture f)
+        {
+            try
+            {
+                await f.Running.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+            }
+            catch (RunnerProtocolException ex)
+            {
+                CoreAssert.True(ex.Code == RunnerErrorCodes.CredentialRevoked && ex.Message.Contains("Enroll again", StringComparison.Ordinal), ex.Message);
+                RunnerStatus? status = new RunnerStatusStore(f.Folder).Load();
+                CoreAssert.True(status != null && status.Code == RunnerErrorCodes.CredentialRevoked && status.Reason != null, "the last status: " + status?.Code);
+                CoreAssert.True(new RunnerCredentialStore(f.Folder).Load() == null, "the credential is deleted, so a service does not start the runner again");
+                return;
+            }
+            throw new InvalidOperationException("The runner ended as if nothing had happened.");
+        }
+
+        private static async Task RevokedAwayAsync(CancellationToken ct)
+        {
+            using (RunnerFixture f = new RunnerFixture())
+            {
+                f.Server.EditAck = (_, ack) =>
+                {
+                    ack.Accepted = false;
+                    ack.Code = RunnerErrorCodes.CredentialRevoked;
+                    ack.Reason = "The credential was revoked.";
+                };
+                await f.StartAsync(false).ConfigureAwait(false);
+                await EndsAsync(f).ConfigureAwait(false);
+            }
+        }
+
+        private static async Task NotRevokedAsync(CancellationToken ct)
+        {
+            using (RunnerFixture f = new RunnerFixture())
+            {
+                f.Server.RefuseWith = 401;
+                await f.StartAsync(false).ConfigureAwait(false);
+                await RunnerFixture.UntilAsync(() => f.Agent!.GetStatus().Code == RunnerErrorCodes.CredentialInvalid, "refused").ConfigureAwait(false);
+                await Task.Delay(300, ct).ConfigureAwait(false);
+                CoreAssert.True(!f.Running.IsCompleted && new RunnerCredentialStore(f.Folder).Load() != null, "a proxy can answer like this too, so the runner tries again");
+                f.Server.RefuseWith = null;
+                await RunnerFixture.UntilAsync(() => f.Agent!.GetStatus().Link == RunnerLinkStateEnum.Connected, "connected").ConfigureAwait(false);
+            }
+        }
+
+        private static Task RevokedStoreAsync(CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            using (RunnerFixture f = new RunnerFixture())
+            {
+                RunnerCredentialStore store = new RunnerCredentialStore(f.Folder);
+                RunnerCredential old = store.Load()!;
+                f.Enroll(f.Folder, old.RunnerId, "wfr_another_credential");
+                store.Remove(old);
+                CoreAssert.Equal("wfr_another_credential", store.Load()!.Secret, "a new enrollment stays");
+                store.Remove(store.Load()!);
+                store.Remove(old);
+                CoreAssert.True(store.Load() == null, "deleted, and deleting again is fine");
+            }
+            return Task.CompletedTask;
         }
 
         private static async Task TimeLimitAsync(CancellationToken ct)

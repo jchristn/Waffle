@@ -138,7 +138,9 @@ trials of one task are not independent. Pack results never change the dimension 
 
 ## Content hash
 
-The hash covers the path and bytes of every file in the pack. Results with the same hash used the same pack. Line
+The hash covers the path and bytes of every file in the pack, without the `.DS_Store` and `Thumbs.db` of file managers. The
+command line, the policy of a runner, the server and the dashboard all show this one hash; the server and the policy leave
+out its prefix `sha256:`. Results with the same hash used the same pack. Line
 endings count, so keep packs byte exact in Git with `packs/** -text` in `.gitattributes`. Links are refused.
 
 ## Validation

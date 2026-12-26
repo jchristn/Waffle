@@ -181,6 +181,14 @@ namespace Test.Shared.Runner
         }
 
         /// <summary>
+        /// The agent started last, until it ends by itself.
+        /// </summary>
+        public Task Running
+        {
+            get { return _Agents[_Agents.Count - 1]; }
+        }
+
+        /// <summary>
         /// Stop the agent started last, cleanly.
         /// </summary>
         /// <returns>Task.</returns>

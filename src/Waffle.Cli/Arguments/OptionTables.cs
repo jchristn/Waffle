@@ -390,7 +390,7 @@ namespace Waffle.Cli.Arguments
             {
                 OptionDefinition.Str("--server", "<url>", "enroll: address of the Waffle server."),
                 new OptionDefinition { Name = "--token", Kind = OptionKindEnum.String, ValueName = "<token>", Help = "enroll: one-time token from the server.", DefaultText = "WAFFLE_RUNNER_TOKEN", Secret = true },
-                OptionDefinition.Str("--name", "<name>", "enroll: name shown on the server.", "computer name"),
+                OptionDefinition.Str("--name", "<name>", "enroll: name of this runner, when it was given none on the server.", "computer name"),
                 OptionDefinition.Flag("--allow-insecure", "enroll: allow http to another computer. The credential and results then travel unprotected."),
                 OptionDefinition.Flag("--replace", "enroll: replace an earlier enrollment."),
                 OptionDefinition.Str("--labels", "<list>", "enroll, run: comma-separated labels, for example gpu,office."),

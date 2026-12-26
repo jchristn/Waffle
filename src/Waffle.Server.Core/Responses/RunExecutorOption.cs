@@ -40,5 +40,10 @@ namespace Waffle.Server.Core.Responses
         /// Why not.
         /// </summary>
         public string? Reason { get; set; }
+
+        /// <summary>
+        /// Command that allows the work, to run on the computer of the runner, or null when no command does.
+        /// </summary>
+        public string? Remedy { get; set; }
     }
 }

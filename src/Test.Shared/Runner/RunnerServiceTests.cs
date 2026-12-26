@@ -94,7 +94,7 @@ namespace Test.Shared.Runner
             CoreAssert.Equal("eval.waffle.runner", After(dict, "Label").Value, "label");
             CoreAssert.Equal(String.Join("|", "/opt/my tools/waffle", "runner", "run", "--runner-dir", _Odd), String.Join("|", Strings(After(dict, "ProgramArguments"))), "arguments");
             CoreAssert.Equal("/usr/bin:/x y/%h/$bin", After(After(dict, "EnvironmentVariables"), "PATH").Value, "path");
-            CoreAssert.Equal("true true 45", After(dict, "RunAtLoad").Name + " " + After(dict, "KeepAlive").Name + " " + After(dict, "ExitTimeOut").Value, "behavior");
+            CoreAssert.Equal("true /Users/sam/cfg/credential.json true 45", After(dict, "RunAtLoad").Name + " " + After(After(dict, "KeepAlive"), "PathState").Element("key")!.Value + " " + After(After(dict, "KeepAlive"), "PathState").Element("true")!.Name + " " + After(dict, "ExitTimeOut").Value, "behavior");
             CoreAssert.Equal("/Users/sam/Library/LaunchAgents/eval.waffle.runner.plist", RunnerServiceFile.PathFor(RunnerServiceKindEnum.Launchd, Options("/Users/sam")), "file");
             return Task.CompletedTask;
         }
@@ -134,8 +134,10 @@ namespace Test.Shared.Runner
             RunnerServiceOptions odd = Options("/home/sam");
             odd.Executable = "/opt/$x 5%/waffle";
             string command = RunnerServiceFile.Render(RunnerServiceKindEnum.Systemd, odd).Split('\n').Single(l => l.StartsWith("ExecStart", StringComparison.Ordinal));
+            odd.RunnerFolder = "/a b/5%/";
+            CoreAssert.True(RunnerServiceFile.Render(RunnerServiceKindEnum.Systemd, odd).Contains("\nConditionPathExists=/a b/5%%/credential.json\n", StringComparison.Ordinal), "the condition takes a path without quotes");
             CoreAssert.True(command.StartsWith("ExecStart=\"/opt/$x 5%%/waffle\" ", StringComparison.Ordinal), "systemd replaces no variables in the path of the program: " + command);
-            foreach (string l in new string[] { "Restart=always", "RestartSec=10", "KillMode=mixed", "TimeoutStopSec=45", "UMask=0077", "WantedBy=default.target" }) CoreAssert.True(lines.Contains(l), l);
+            foreach (string l in new string[] { "ConditionPathExists=/home/sam/cfg/credential.json", "Restart=always", "RestartSec=10", "KillMode=mixed", "TimeoutStopSec=45", "UMask=0077", "WantedBy=default.target" }) CoreAssert.True(lines.Contains(l), l);
             CoreAssert.Equal("/home/sam/.config/systemd/user/waffle-runner.service", RunnerServiceFile.PathFor(RunnerServiceKindEnum.Systemd, Options("/home/sam")), "file");
             return Task.CompletedTask;
         }

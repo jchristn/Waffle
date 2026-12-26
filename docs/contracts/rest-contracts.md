@@ -109,7 +109,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 409 | `pinned` | The run is pinned. |
 | 409 | `idempotencyMismatch` | The key was used with a different request. |
 | 409 | `settingOverridden` | The environment sets this value. |
-| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported` or `performanceUnsupported`. A runner that is `offline` or `atCapacity` is waited for. |
+| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported` or `performanceUnsupported`. A runner that is `offline` or `atCapacity` is waited for. When a command on the runner would allow the work, `parameters.remedy` has it and `parameters.runner` names the runner. |
 | 410 | `contentExpired` | Retention deleted the content. |
 
 ## Events
@@ -672,7 +672,7 @@ A task pack. The server stores packs and never runs their commands.
 | `description` | string | yes | Description. |
 | `version` | string | yes | Version from the pack. |
 | `language` | string | yes | Toolchain or language from the pack. |
-| `hash` | string | no | SHA-256 over all files. Runners approve packs by this hash. |
+| `hash` | string | no | Content hash of the pack, 64 hexadecimal digits: the one that `waffle pack validate` shows after `sha256:`. Runners approve packs by it. |
 | `fileCount` | integer | no | Files. |
 | `sizeBytes` | integer | no | Total size. |
 | `taskCount` | integer | no | Tasks. |
@@ -1972,6 +1972,7 @@ An executor and whether it can do the run.
 | `name` | string | no | Name. |
 | `eligible` | boolean | no | Whether it can run it now. |
 | `reason` | string | yes | Why not. |
+| `remedy` | string | yes | Command that allows the work, to run on the computer of the runner, or null when no command does. |
 
 ### RunMessage
 
@@ -2227,7 +2228,7 @@ Runner to enroll.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
-| `name` | string | yes | Runner name. Required. At most 128 characters. |
+| `name` | string | yes | Runner name. Required. At most 128 characters. It wins over a name that the runner sends when it enrolls. |
 | `labels` | string[] | yes | Labels, at most 32. |
 | `expiresMinutes` | integer | yes | Lifetime of the token. Default 60. 1 to 1440. |
 

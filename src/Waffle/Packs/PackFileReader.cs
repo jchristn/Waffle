@@ -115,7 +115,7 @@ namespace Waffle.Packs
             }
         }
 
-        private static bool IsClutter(string name)
+        internal static bool IsClutter(string name)
         {
             return name == ".DS_Store" || name == "Thumbs.db";
         }

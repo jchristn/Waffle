@@ -47,7 +47,8 @@ decides what the server may ask for. The messages are described in [RUNNER_PROTO
 Options of `enroll`:
 
 - `--token` can be left out when `WAFFLE_RUNNER_TOKEN` is set, which keeps the token out of the shell history.
-- `--name` is the name shown on the server. The default is the computer name.
+- `--name` is a name for this runner, the computer name by default. It counts only when the server has none: the name that was
+  given with the token on the server wins, and `enroll` says so when both were given and differ.
 - `--labels gpu,office` helps the server to choose a runner.
 - One address can try 60 times in a minute (server setting `security.loginMaxPerMinute`). After that the server answers
   `tooManyAttempts`; wait a minute and try again. Behind a proxy, set `rest.trustedProxies` on the server, or all computers
@@ -62,7 +63,8 @@ Every command accepts `--runner-dir <dir>` to use another folder, for example to
 
 Changes apply to the next offer, without a restart. A connected runner tells the server about them within 15 seconds.
 Runs that already started are not stopped. When the server asks for something that is not allowed, the refusal shows
-the command that would allow it.
+the command that would allow it: in the log of the runner, in the error `noExecutor` of the server and on the page of a new
+run. A name with characters that a shell could read as something else is shown as `<name>`.
 
 ### Endpoints
 
@@ -176,7 +178,7 @@ tool calls and commands. The runner sends them about once a second. A few things
 | The runner stops or crashes | Unfinished runs continue at the next start. Finished trials are not repeated; the ones that were active are. Programs and folders that were left behind are removed. |
 | The journal of a run is damaged | The run starts over, which repeats its requests and their cost. The log and the server say so. |
 | The server refuses the credential | The runner waits 10 seconds, then longer each time, up to 5 minutes. Runs go on. |
-| An administrator revokes the runner | Its runs fail. Enroll again to use it. |
+| An administrator revokes the runner | Its runs fail. The runner deletes its credential and ends with exit code 1. Enroll again to use it. |
 | The disk space for unsent results runs low | Prompts and replies are dropped first, then other details. The report comes last. The server shows that the details are incomplete. |
 | The clocks differ by more than 5 minutes | The log says so. Nothing depends on it, but times will not line up. |
 
@@ -212,6 +214,9 @@ Known key values are replaced with `***` in messages, results and logs.
 | Linux | systemd user unit `~/.config/systemd/user/waffle-runner.service` | `journalctl --user -u waffle-runner` |
 | Windows | scheduled task `WaffleRunner` at logon | `runner.log` in the runner folder |
 
+- The service runs only while there is a credential. After a runner was revoked it stays stopped. When you enroll again, launchd
+  starts it by itself; on Linux and Windows run `waffle runner install-service` again. Services that were installed by an earlier
+  version need this once for the new rule.
 - The service starts at login. On Linux, `loginctl enable-linger` keeps it running while nobody is logged in.
 - On Windows, the task runs in a console window, because running without one needs administrator rights.
 - `PATH` and `DOTNET_ROOT` are copied into the service file on macOS and Linux, so that harnesses are found. Nothing else
