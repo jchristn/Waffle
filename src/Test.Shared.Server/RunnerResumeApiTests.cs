@@ -209,11 +209,10 @@ namespace Test.Shared.Server
             long tokens = run.TotalTokens;
             decimal cost = run.TotalCostUsd!.Value;
             long requests = run.Requests;
-            await machine.DisconnectAsync().ConfigureAwait(false);
-            machine.Forget();
+            await machine.ForgetAsync().ConfigureAwait(false);
             await machine.ConnectAsync(ct).ConfigureAwait(false);
             run = await ExecutorApiTests.ReadAsync(host, run.Id, ct).ConfigureAwait(false);
-            CoreAssert.True(run.Resume!.Possible && run.Resume.StartsOver && run.Resume.Reason!.Code == RunMessageCodes.ResumeTrialsLost && run.Resume.Reason.Parameters["runner"] == "forgetful", "it says that it starts over");
+            CoreAssert.True(run.Resume!.Possible && run.Resume.StartsOver && run.Resume.Reason!.Code == RunMessageCodes.ResumeTrialsLost && run.Resume.Reason.Parameters["runner"] == "forgetful", "it says that it starts over: " + run.Resume.Possible + " " + run.Resume.StartsOver + " " + run.Resume.Reason?.Code);
             CoreAssert.True((await host.Viewer.GetAsync("/api/v1/runs?maxResults=100", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().Objects.Single(r => r.Id == run.Id).Resume!.StartsOver, "the list says it too");
             await ActAsync(host, run.Id, "resume", null, ct).ConfigureAwait(false);
             run = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
@@ -232,8 +231,7 @@ namespace Test.Shared.Server
             using ModelHost model = await ModelHost.StartAsync(FlawRunner.Request(_Selection, 2, 1), ct).ConfigureAwait(false);
             await using RunnerMachine machine = await RunnerMachine.StartAsync(host, "limited", null, ct).ConfigureAwait(false);
             Run run = await CutAsync(host, model, await PricedAsync(host, model, ct).ConfigureAwait(false), machine.Id, ct, 9).ConfigureAwait(false);
-            await machine.DisconnectAsync().ConfigureAwait(false);
-            machine.Forget();
+            await machine.ForgetAsync().ConfigureAwait(false);
             await machine.ConnectAsync(ct).ConfigureAwait(false);
             await ActAsync(host, run.Id, "resume", null, ct).ConfigureAwait(false);
             run = await UntilAsync(host, run.Id, r => r.State == RunStateEnum.Incomplete || r.State == RunStateEnum.Completed || r.State == RunStateEnum.Failed, "the end", ct).ConfigureAwait(false);
@@ -247,7 +245,14 @@ namespace Test.Shared.Server
             using ModelHost model = await ModelHost.StartAsync(FlawRunner.Request(_Selection, 2, 1), ct).ConfigureAwait(false);
             string subject = await PricedAsync(host, model, ct).ConfigureAwait(false);
             await using RunnerMachine first = await RunnerMachine.StartAsync(host, "first", null, ct).ConfigureAwait(false);
-            // No runner is named, so the scheduler chooses.
+            // No runner is named, so the scheduler chooses. It must not choose one of an earlier test whose link the server still takes for open.
+            for (int i = 0; ; i++)
+            {
+                List<Runner> online = (await host.Admin.GetAsync("/api/v1/runners?maxResults=100", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Runner>>().Objects.Where(r => r.State == RunnerStateEnum.Online).ToList();
+                if (online.Count == 1 && online[0].Id == first.Id) break;
+                CoreAssert.True(i < 1200, "only the first runner is online: " + String.Join(", ", online.Select(r => r.Name)));
+                await Task.Delay(25, ct).ConfigureAwait(false);
+            }
             model.DelayMs = 60;
             Run run = (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = _Selection, executor = "runner", settings = ExecutorApiTests.Settings(2, 1) }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
             await UntilAsync(host, run.Id, r => r.State == RunStateEnum.Running && r.CompletedTrials >= 3, "some trials", ct).ConfigureAwait(false);

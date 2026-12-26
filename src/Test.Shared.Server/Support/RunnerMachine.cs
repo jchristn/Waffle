@@ -15,6 +15,7 @@ namespace Test.Shared.Server.Support
     using Waffle.Runner.Protocol;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Runners;
 
     /// <summary>
     /// The real runner agent on a folder of its own, enrolled with a test server.
@@ -98,6 +99,8 @@ namespace Test.Shared.Server.Support
             RunnerCredential credential = store.Load()!;
             credential.Server = _Host.Server.BaseUrl;
             store.Save(credential);
+            // The server may not have noticed yet that the link before this one is closed.
+            RunnerSession? before = _Host.Server.Services.RunnerHub.Find(credential.RunnerId);
             RunnerAgent agent = new RunnerAgent(new RunnerAgentOptions { Folder = _Folder, Timings = RunnerFixture.Fast(), Executor = Executor, Log = Log, Environment = n => null });
             _Current = agent;
             CancellationTokenSource stop = new CancellationTokenSource();
@@ -106,7 +109,9 @@ namespace Test.Shared.Server.Support
             {
                 using (agent) await agent.RunAsync(stop.Token).ConfigureAwait(false);
             }, CancellationToken.None);
-            if (wait) await UntilStateAsync(RunnerStateEnum.Online, ct).ConfigureAwait(false);
+            if (!wait) return;
+            await RunnerFixture.UntilAsync(() => _Host.Server.Services.RunnerHub.Find(credential.RunnerId) is RunnerSession now && now != before, "the server uses the new link").ConfigureAwait(false);
+            await UntilStateAsync(RunnerStateEnum.Online, ct).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -174,12 +179,15 @@ namespace Test.Shared.Server.Support
         }
 
         /// <summary>
-        /// Lose the finished trials that the stopped runner kept, as after a full disk or a cleaned folder.
+        /// Stop the runner and lose the finished trials that it kept, as after a full disk or a cleaned folder. Waits until it
+        /// has put them aside, because the server knows earlier that the run ended.
         /// </summary>
-        public void Forget()
+        /// <returns>Task.</returns>
+        public async Task ForgetAsync()
         {
             string kept = Path.Combine(_Folder, "kept");
-            CoreAssert.True(_Stop == null && Directory.Exists(kept), "a stopped runner that kept something in " + kept);
+            await RunnerFixture.UntilAsync(() => Directory.EnumerateDirectories(kept).Any() && _Current!.GetStatus().Runs.Count < 1, "the runner puts the finished trials aside").ConfigureAwait(false);
+            await DisconnectAsync().ConfigureAwait(false);
             Directory.Delete(kept, true);
         }
 
