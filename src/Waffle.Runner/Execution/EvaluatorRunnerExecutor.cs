@@ -482,18 +482,6 @@ namespace Waffle.Runner.Execution
                 RetryBaseDelayMs = given.RetryBaseDelayMs,
                 RequestsPerMinute = given.RequestsPerMinute
             };
-            // Read before the limits, because a run that has nothing left still has the trials from before.
-            if (given.MaxTokensTotal != null || given.MaxCostUsd != null || given.MaxRequests != null)
-            {
-                // The limits hold for the whole run, and the measurements are a part of it.
-                PerformanceUsage? measured = report?.Performance?.Usage;
-                long? tokens = given.MaxTokensTotal - (report == null ? 0 : report.Usage.InputTokens + report.Usage.OutputTokens) - (measured == null ? 0 : measured.InputTokens + measured.OutputTokens);
-                decimal? cost = given.MaxCostUsd - (report?.Usage.EstimatedCostUsd ?? 0) - (measured?.EstimatedCostUsd ?? 0);
-                long? requests = given.MaxRequests - (report?.Usage.Requests ?? 0) - (measured?.Requests ?? 0);
-                if (tokens < 1 || cost <= 0 || requests < 1) return new PackEvaluation { Complete = false, StopReason = "a token, cost or request limit of the run was reached" };
-                settings.Limits = new RunLimits { MaxTokens = tokens, MaxCostUsd = cost, MaxRequests = requests };
-            }
-
             using (ISubject subject = Build(context.Subject, context, behavior.SecretValues))
             using (SubjectJudge? judge = BuildJudge(context, limiter, behavior.SecretValues))
             using (RunnerCommandAgent? command = subject is IEpisodeSubject ? null : new RunnerCommandAgent(subject))
@@ -512,6 +500,17 @@ namespace Waffle.Runner.Execution
                     journal = new RunnerPackJournal(journals.PacksPath, identity, context.Secrets);
                     finished = new List<TaskResult>();
                     context.StartedOver?.Invoke(false, "The task packs start over, because their journal cannot be used: " + ex.Message);
+                }
+                if (given.MaxTokensTotal != null || given.MaxCostUsd != null || given.MaxRequests != null)
+                {
+                    // The limits hold for the whole run, and the measurements are a part of it.
+                    PerformanceUsage? measured = report?.Performance?.Usage;
+                    long? tokens = given.MaxTokensTotal - (report == null ? 0 : report.Usage.InputTokens + report.Usage.OutputTokens) - (measured == null ? 0 : measured.InputTokens + measured.OutputTokens);
+                    decimal? cost = given.MaxCostUsd - (report?.Usage.EstimatedCostUsd ?? 0) - (measured?.CostUsd ?? 0);
+                    long? requests = given.MaxRequests - (report?.Usage.Requests ?? 0) - (measured?.Requests ?? 0);
+                    // With trials from before, the evaluation sees by itself that nothing is left, and names them.
+                    if (finished.Count < 1 && (tokens < 1 || cost <= 0 || requests < 1)) return new PackEvaluation { Complete = false, StopReason = "a token, cost or request limit of the run was reached" };
+                    settings.Limits = new RunLimits { MaxTokens = tokens < 1 ? 1 : tokens, MaxCostUsd = cost <= 0 ? 0.000000001m : cost, MaxRequests = requests < 1 ? 1 : requests };
                 }
                 string start = journals.PacksStart;
                 foreach (TaskResult done in finished) WritePackTrial(context, start, done);

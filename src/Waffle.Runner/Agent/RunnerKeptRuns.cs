@@ -14,10 +14,17 @@ namespace Waffle.Runner.Agent
     /// Journals of runs that ended before they were complete, so that a later lease of the same run continues instead of paying for
     /// the finished trials again. The oldest are deleted when there are too many, they are too large or too old. Thread safe.
     /// </summary>
-    internal sealed class RunnerKeptRuns
+    public sealed class RunnerKeptRuns
     {
-        internal const int MaxRuns = 50;
-        internal static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
+        /// <summary>
+        /// Most runs that are kept.
+        /// </summary>
+        public const int MaxRuns = 50;
+
+        /// <summary>
+        /// How long a run is kept.
+        /// </summary>
+        public static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
         private const string _FileName = "kept.json";
         private const string _NewSuffix = ".new";
         private readonly object _Lock = new object();
@@ -25,7 +32,13 @@ namespace Waffle.Runner.Agent
         private readonly string _RunnerId;
         private readonly Dictionary<string, RunnerKeptFile> _Runs = new Dictionary<string, RunnerKeptFile>(StringComparer.Ordinal);
 
-        internal RunnerKeptRuns(string folder, string runnerId)
+        /// <summary>
+        /// Read what is kept in a folder of a runner. What is damaged is deleted.
+        /// </summary>
+        /// <param name="folder">Folder of the runner. Not empty.</param>
+        /// <param name="runnerId">Enrollment whose runs count. Those of another one are left alone.</param>
+        /// <exception cref="ArgumentException">An argument is invalid.</exception>
+        public RunnerKeptRuns(string folder, string runnerId)
         {
             _Root = Path.Combine(RunnerGuard.Text(folder, 4096, nameof(folder)), "kept");
             _RunnerId = RunnerGuard.Id(runnerId, nameof(runnerId));
@@ -42,7 +55,8 @@ namespace Waffle.Runner.Agent
         /// <summary>
         /// The runs, newest first.
         /// </summary>
-        internal List<RunnerKeptRun> List()
+        /// <returns>Runs.</returns>
+        public List<RunnerKeptRun> List()
         {
             lock (_Lock) return _Runs.Values.OrderByDescending(r => r.KeptUtc).Select(r => new RunnerKeptRun { RunId = r.RunId, LeaseEpoch = r.LeaseEpoch }).ToList();
         }
@@ -54,7 +68,7 @@ namespace Waffle.Runner.Agent
         /// <param name="workFolder">Folder with the journals. It may be missing.</param>
         /// <param name="maxBytes">Most bytes of all kept runs together, 0 or more.</param>
         /// <exception cref="IOException">They could not be copied. The originals are untouched.</exception>
-        internal void Keep(RunnerKeptFile file, string workFolder, long maxBytes)
+        public void Keep(RunnerKeptFile file, string workFolder, long maxBytes)
         {
             RunnerGuard.NotNull(file, nameof(file));
             RunnerGuard.Text(workFolder, 4096, nameof(workFolder));
@@ -83,7 +97,7 @@ namespace Waffle.Runner.Agent
         /// <param name="workFolder">New work folder.</param>
         /// <returns>What was remembered, or null when there is nothing to continue.</returns>
         /// <exception cref="IOException">They could not be copied.</exception>
-        internal RunnerKeptFile? CopyTo(string runId, long leaseEpoch, string workFolder)
+        public RunnerKeptFile? CopyTo(string runId, long leaseEpoch, string workFolder)
         {
             RunnerGuard.Id(runId, nameof(runId));
             RunnerGuard.Range(leaseEpoch, 1, Int64.MaxValue, nameof(leaseEpoch));
@@ -108,7 +122,9 @@ namespace Waffle.Runner.Agent
         /// <summary>
         /// Whether the journals of a run are here.
         /// </summary>
-        internal bool Has(string runId)
+        /// <param name="runId">Run. Not null.</param>
+        /// <returns>True when they are.</returns>
+        public bool Has(string runId)
         {
             RunnerGuard.NotNull(runId, nameof(runId));
             lock (_Lock) return _Runs.ContainsKey(runId);
@@ -117,7 +133,8 @@ namespace Waffle.Runner.Agent
         /// <summary>
         /// Delete the journals of a run, because it is complete or gone.
         /// </summary>
-        internal void Forget(string runId)
+        /// <param name="runId">Run. It may be unknown.</param>
+        public void Forget(string runId)
         {
             RunnerGuard.Id(runId, nameof(runId));
             lock (_Lock) if (_Runs.Remove(runId)) RunnerFolders.TryDelete(FolderOf(runId));
