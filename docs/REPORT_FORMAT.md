@@ -143,6 +143,11 @@ numbers have a decimal point and no separators. A newer version may add codes.
 | `stepFailed` | Warning: a step failed. Parameters `step` and `error`. |
 | `stepIncomplete` | Warning: a step has results, but not all of them. Parameters `step` and `error`. |
 | `telemetryIncomplete` | Warning: telemetry was lost. Parameters `records` and `contents`, the records without their content. |
+| `compareUnmatched` | Comparison: some cases are only in one report. Parameter `cases`. |
+| `compareSeeds` | Comparison: the reports have different seeds. Parameters `baseline` and `candidate`. |
+| `compareSettings` | Comparison: settings that can change scores differ. Parameters `kind` (`sampling`, `tool`, `judging` or `streaming`) and `settings`, each as `name: baseline / candidate`. |
+| `compareSuiteVersion` | Comparison: a suite has another version. Parameters `suite`, `baseline` and `candidate`. |
+| `compareSuiteContent` | Comparison: a suite has other content under the same version. Parameter `suite`. |
 
 ## Markdown
 

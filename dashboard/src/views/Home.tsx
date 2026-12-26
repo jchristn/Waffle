@@ -13,7 +13,7 @@ import type { Page, Run } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote, type Remote } from '../hooks/useRemote.ts';
-import { formatBytes, formatCompact, formatDate, formatNumber, formatOf, formatRelativeTime } from '../i18n/formatters.ts';
+import { formatAxisDay, formatBytes, formatCompact, formatDate, formatNumber, formatOf, formatRelativeTime } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { ScoreCell } from './Runs.tsx';
 
@@ -72,7 +72,7 @@ export default function Home() {
         <ColumnChart
           title={t('home.usage')} note={t('home.usageNote')} xName={t('chart.day')} format={(v) => formatCompact(v)}
           parts={[{ name: label('field', 'inputTokens'), color: 'var(--series-1)' }, { name: label('field', 'outputTokens'), color: 'var(--series-2)' }]}
-          data={days.map((d) => { const g = byDay.get(d); return { key: d, label: formatDate(`${d}T12:00:00Z`), axis: d.slice(5), values: [g?.inputTokens ?? 0, g?.outputTokens ?? 0] }; })}
+          data={days.map((d) => { const g = byDay.get(d); return { key: d, label: formatDate(`${d}T12:00:00Z`), axis: formatAxisDay(`${d}T12:00:00Z`), values: [g?.inputTokens ?? 0, g?.outputTokens ?? 0] }; })}
         />
         <div className="stack">
           <RunCard title={t('home.failures')} state={problems} rows={problems.data ? bad.slice(0, 6) : undefined} empty={t('home.noFailures')} />

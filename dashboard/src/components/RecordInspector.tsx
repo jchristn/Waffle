@@ -6,7 +6,7 @@ import Modal from './Modal.tsx';
 import type { RecordKind } from '../api/records.ts';
 import i18next from '../i18n/index.ts';
 import { formatNumber } from '../i18n/formatters.ts';
-import { useText } from '../i18n/useText.ts';
+import { recordText, useText } from '../i18n/useText.ts';
 
 const HIDDEN: ReadonlySet<string> = new Set(['missing', 'contentWithheld', 'report']);
 
@@ -16,6 +16,8 @@ export function missingReason(record: Readonly<Record<string, unknown>>, name: s
   const reason = reasons !== null && typeof reasons === 'object' ? (reasons as Record<string, unknown>)[name] : undefined;
   if (typeof reason === 'string' && reason !== '') return i18next.exists(`missing.${reason}`) ? i18next.t(`missing.${reason}`) : reason;
   if (isWithheld(record, name)) return i18next.t('missing.withheld');
+  // An empty list was recorded: there is nothing in it.
+  if (Array.isArray(record[name])) return i18next.t('run.noItems');
   return i18next.t('missing.notRecorded');
 }
 
@@ -48,10 +50,10 @@ export function RecordFields({ kind, record }: { kind: RecordKind; record: objec
 
 /** Dialog with every field and the JSON as the server sent it. */
 export default function RecordInspector({ kind, record, title, onClose }: { kind: RecordKind; record: object; title: string; onClose: () => void }) {
-  const { t, label } = useText();
+  const { t } = useText();
   const [json, setJson] = useState(false);
   return (
-    <Modal title={title} subtitle={label('record', kind)} size="large" onClose={onClose}>
+    <Modal title={title} subtitle={recordText(kind)} size="large" onClose={onClose}>
       <div className="segmented" role="group" aria-label={t('inspector.view')}>
         <button type="button" aria-pressed={!json} onClick={() => setJson(false)}>{t('inspector.fields')}</button>
         <button type="button" aria-pressed={json} onClick={() => setJson(true)}>JSON</button>

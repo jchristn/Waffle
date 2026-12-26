@@ -10,6 +10,8 @@
 .rule { border: 0; border-top: 1px solid var(--border); }
 
 /* Badges */
+.id-whole { max-width: 100%; }
+.id-whole code { min-width: 0; overflow-wrap: anywhere; }
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border-radius: 10px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .badge-good { background: var(--success-soft); color: var(--success); }
 .badge-bad { background: var(--danger-soft); color: var(--danger); }

@@ -59,10 +59,10 @@ namespace Waffle.Comparison
             return ret;
         }
 
-        internal static List<string> Warnings(List<SettingDifference> differences)
+        internal static List<ReportMessage> Warnings(List<SettingDifference> differences)
         {
             ArgumentNullException.ThrowIfNull(differences);
-            List<string> ret = new List<string>();
+            List<ReportMessage> ret = new List<ReportMessage>();
             Warn(ret, differences, "sampling", d => d.Step != "judging" && Group(d) == "Sampling" && d.Setting != "samplingSeed");
             Warn(ret, differences, "tool", d => Group(d) == "Tools");
             Warn(ret, differences, "judging", d => d.Step == "judging" && d.AffectsResults && d.Setting != "streaming");
@@ -70,13 +70,28 @@ namespace Waffle.Comparison
             return ret;
         }
 
-        private static void Warn(List<string> warnings, List<SettingDifference> differences, string kind, Func<SettingDifference, bool> where)
+        private static void Warn(List<ReportMessage> warnings, List<SettingDifference> differences, string kind, Func<SettingDifference, bool> where)
         {
             List<SettingDifference> found = differences.Where(where).ToList();
             if (found.Count < 1) return;
-            List<string> shown = found.Take(5).Select(d => (String.IsNullOrEmpty(d.Scope) ? "" : d.Scope + " " + d.Name + " ") + d.Setting + " " + (d.Baseline ?? "not set") + " and " + (d.Candidate ?? "not set")).ToList();
-            if (found.Count > shown.Count) shown.Add((found.Count - shown.Count).ToString(CultureInfo.InvariantCulture) + " more");
-            warnings.Add("The reports use different " + kind + " settings (" + String.Join("; ", shown) + "), which can change scores on their own.");
+            List<string> shown = found.Take(5).Select(d => Name(d) + " " + (d.Baseline ?? "not set") + " and " + (d.Candidate ?? "not set")).ToList();
+            // The same without words, for other languages.
+            List<string> values = found.Take(5).Select(d => Name(d) + ": " + (d.Baseline ?? "-") + " / " + (d.Candidate ?? "-")).ToList();
+            if (found.Count > shown.Count)
+            {
+                string left = (found.Count - shown.Count).ToString(CultureInfo.InvariantCulture);
+                shown.Add(left + " more");
+                values.Add("+" + left);
+            }
+            ReportMessage message = new ReportMessage(ReportMessageCodes.CompareSettings, "The reports use different " + kind + " settings (" + String.Join("; ", shown) + "), which can change scores on their own.");
+            message.Parameters["kind"] = kind;
+            message.Parameters["settings"] = String.Join("; ", values);
+            warnings.Add(message);
+        }
+
+        private static string Name(SettingDifference d)
+        {
+            return (String.IsNullOrEmpty(d.Scope) ? "" : d.Scope + " " + d.Name + " ") + d.Setting;
         }
 
         private static string? Group(SettingDifference d)

@@ -1,9 +1,19 @@
-import i18next from 'i18next';
+import i18next, { type FormatterModule } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, localeMeta, matchLocale } from './localeRegistry.ts';
+import { formatNumber } from './formatters.ts';
 import { ENGLISH, loadCatalog } from './resources.ts';
 
 const NAMESPACE = 'translation';
+
+/** A bare number in a sentence is a count and is written as the language writes numbers. Texts such as ids are passed as strings. */
+const COUNTS: FormatterModule = {
+  type: 'formatter',
+  init: () => undefined,
+  add: () => undefined,
+  addCached: () => undefined,
+  format: (value: unknown) => (typeof value === 'number' ? formatNumber(value) : (value as string)),
+};
 
 function readStored(): string | null {
   try { return localStorage.getItem(LOCALE_STORAGE_KEY); } catch { return null; }
@@ -51,14 +61,14 @@ export async function setActiveLocale(code: string): Promise<void> {
 /** Start translation. `main.tsx` waits for this, so the first paint is already in the right language. */
 export async function startI18n(locale?: string): Promise<void> {
   if (!i18next.isInitialized) {
-    await i18next.use(initReactI18next).init({
+    await i18next.use(COUNTS).use(initReactI18next).init({
       lng: DEFAULT_LOCALE,
       fallbackLng: DEFAULT_LOCALE,
       resources: { [DEFAULT_LOCALE]: { [NAMESPACE]: ENGLISH } },
       keySeparator: false,
       nsSeparator: false,
       returnNull: false,
-      interpolation: { escapeValue: false },
+      interpolation: { escapeValue: false, alwaysFormat: true },
       react: { useSuspense: false },
     });
   }

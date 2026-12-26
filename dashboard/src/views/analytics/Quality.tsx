@@ -21,6 +21,12 @@ export function modelSeries(points: readonly ScorePoint[], dimension: string): L
   return models.slice(0, MOST).map((m, slot) => ({ name: m, slot, points: points.filter((p) => p.dimension === dimension && (p.model ?? '-') === m).map((p) => ({ x: Date.parse(p.atUtc), y: p.score, low: p.low, high: p.high })).sort((a, b) => a.x - b.x) })).filter((s) => s.points.length > 0);
 }
 
+/** The newest scored run of each model, those with the most recent runs first. A run without a dimension has nothing to compare. */
+export function newestRuns(points: readonly ScorePoint[], most: number): ScorePoint[] {
+  const seen = new Set<string>();
+  return [...points].filter((p) => p.dimension !== 'overall').sort((a, b) => b.atUtc.localeCompare(a.atUtc)).filter((p) => { const m = p.model ?? '-'; if (seen.has(m)) return false; seen.add(m); return true; }).slice(0, most);
+}
+
 export default function Quality() {
   const { t, label } = useText();
   const { api } = useSession();
@@ -34,8 +40,9 @@ export default function Quality() {
   const points = useMemo(() => data?.objects ?? [], [data]);
   const series = useMemo(() => modelSeries(points, dimension), [points, dimension]);
   const models = [...new Set(points.map((p) => p.model ?? '-'))].sort();
-  // The newest run of each model, for a comparison by dimension.
-  const newest = models.slice(0, 3).map((m) => points.filter((p) => (p.model ?? '-') === m).sort((a, b) => b.atUtc.localeCompare(a.atUtc))[0]);
+  const newest = newestRuns(points, 3);
+  const times = series.flatMap((s) => s.points.map((p) => p.x));
+  const span = times.length > 1 ? Math.max(...times) - Math.min(...times) : filter.days * 86400000;
   const at = (x: number) => points.filter((p) => p.dimension === dimension && Date.parse(p.atUtc) === x);
   return (
     <>
@@ -49,8 +56,8 @@ export default function Quality() {
         <>
           {data.total > data.objects.length && <Notice tone="warning">{t('common.moreNotShown', { count: data.total - data.objects.length })}</Notice>}
           {models.length > MOST && <Notice>{t('analytics.modelsCut', { count: MOST })}</Notice>}
-          <LineChart title={t('analytics.scoreOverTime', { name: label('dimension', dimension) })} note={t('analytics.scoreNote')} xName={label('field', 'startedUtc')} range={[0, 1]} series={series} formatX={(x) => formatDateTime(x)} formatXAxis={(x) => formatAxisTime(x, filter.days * 86400000)} formatY={(y) => formatPercent(y, 0)} height={300} onPick={(x) => { const p = at(x)[0]; if (p) void navigate(`/runs/${p.runId}`); }} />
-          <ScorePlot title={t('analytics.latest')} note={t('analytics.latestNote')} series={newest.map((p) => p?.model ?? '-')} rows={[...new Set(points.map((p) => p.dimension))].filter((d) => d !== 'overall').map((d) => ({ key: d, name: label('dimension', d), entries: newest.map((n) => points.find((p) => p.runId === n?.runId && p.dimension === d) ?? null), onPick: () => filter.set('dimension', d) }))} />
+          <LineChart title={t('analytics.scoreOverTime', { name: label('dimension', dimension) })} note={t('analytics.scoreNote')} xName={label('field', 'startedUtc')} range={[0, 1]} series={series} formatX={(x) => formatDateTime(x)} formatXAxis={(x) => formatAxisTime(x, span)} formatY={(y) => formatPercent(y, 0)} height={300} onPick={(x) => { const p = at(x)[0]; if (p) void navigate(`/runs/${p.runId}`); }} />
+          <ScorePlot title={t('analytics.latest')} note={t('analytics.latestNote')} series={newest.map((p) => p.model ?? '-')} rows={[...new Set(points.map((p) => p.dimension))].filter((d) => d !== 'overall').map((d) => ({ key: d, name: label('dimension', d), entries: newest.map((n) => points.find((p) => p.runId === n.runId && p.dimension === d) ?? null), onPick: () => filter.set('dimension', d) }))} />
         </>
       )}
     </>

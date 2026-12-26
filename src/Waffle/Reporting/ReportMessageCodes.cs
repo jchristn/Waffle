@@ -178,6 +178,31 @@ namespace Waffle.Reporting
         public const string TelemetryIncomplete = "telemetryIncomplete";
 
         /// <summary>
+        /// Comparison: some cases are only in one report. Parameter `cases`.
+        /// </summary>
+        public const string CompareUnmatched = "compareUnmatched";
+
+        /// <summary>
+        /// Comparison: the reports have different seeds. Parameters `baseline` and `candidate`.
+        /// </summary>
+        public const string CompareSeeds = "compareSeeds";
+
+        /// <summary>
+        /// Comparison: settings that can change scores differ. Parameters `kind` (`sampling`, `tool`, `judging` or `streaming`) and `settings`, each as `name: baseline / candidate`.
+        /// </summary>
+        public const string CompareSettings = "compareSettings";
+
+        /// <summary>
+        /// Comparison: a suite has another version. Parameters `suite`, `baseline` and `candidate`.
+        /// </summary>
+        public const string CompareSuiteVersion = "compareSuiteVersion";
+
+        /// <summary>
+        /// Comparison: a suite has other content under the same version. Parameter `suite`.
+        /// </summary>
+        public const string CompareSuiteContent = "compareSuiteContent";
+
+        /// <summary>
         /// Every code.
         /// </summary>
         public static IReadOnlyList<string> All { get; } = new List<string>
@@ -186,7 +211,8 @@ namespace Waffle.Reporting
             Strong, Weak, WeakFrom, ToolsUnsupported, NothingApplicable, NothingEnabled,
             TrialsRepeated, JudgeFailed, TokensEstimated, SuiteMissing, SuiteChanged, Replayed,
             SubDimensionShort, DimensionShort, DimensionEmpty, JudgesMissing, SamplingUnsupported, JournalFailed,
-            GraderUnknown, GraderFailed, StepNotEnabled, StepNotGiven, StepLeftOut, StepSkipped, StepStopped, StepFailed, StepIncomplete, TelemetryIncomplete
+            GraderUnknown, GraderFailed, StepNotEnabled, StepNotGiven, StepLeftOut, StepSkipped, StepStopped, StepFailed, StepIncomplete, TelemetryIncomplete,
+            CompareUnmatched, CompareSeeds, CompareSettings, CompareSuiteVersion, CompareSuiteContent
         };
     }
 }
