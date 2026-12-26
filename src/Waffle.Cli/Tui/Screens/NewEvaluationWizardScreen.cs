@@ -61,6 +61,8 @@ namespace Waffle.Cli.Tui.Screens
         private readonly RadioGroup _Depth;
         private readonly TextField _Concurrency;
         private readonly TextField _MaxCost;
+        private readonly TextField _PriceInput;
+        private readonly TextField _PriceOutput;
         private readonly TextField _Label;
         private readonly TextField _RunProfile;
 
@@ -234,15 +236,20 @@ namespace Waffle.Cli.Tui.Screens
             _Depth = Radio(_Depths, initial.Depth);
             _Concurrency = Field(initial.Concurrency.ToString(CultureInfo.InvariantCulture), "1 to 64");
             _MaxCost = Field("", "optional, USD");
+            _PriceInput = Field("", "USD per 1M input tokens, needed for a cost cap");
+            _PriceOutput = Field("", "USD per 1M output tokens");
             _Label = Field("", "optional run label");
             _RunProfile = Field("", "optional: " + String.Join(", ", RunProfileFiles.OwnNames(shell.Context.Options.Env).Concat(RunProfileLibrary.Names).Distinct()) + " or a file");
             Form limits = new Form { LabelPlacement = FormLabelPlacement.Left, ShowFieldErrors = true };
             limits.Add("Depth", _Depth, null);
             limits.Add("Concurrency", _Concurrency, () => ParseConcurrency() == null ? "Enter a whole number from 1 to 64" : null);
             limits.Add("Cost cap", _MaxCost, () => String.IsNullOrWhiteSpace(_MaxCost.Value) || ParseCost() != null ? null : "Enter an amount in USD or leave it empty");
+            // The first price field also refuses a cap that has no price, in this step and not after the start.
+            limits.Add("Input price", _PriceInput, () => PriceProblem(_PriceInput) ?? (PriceProblem(_PriceOutput) == null ? Collect().CostProblem() : null));
+            limits.Add("Output price", _PriceOutput, () => PriceProblem(_PriceOutput));
             limits.Add("Label", _Label, null);
             limits.Add("Run profile", _RunProfile, () => ProfileProblem());
-            limits.SetFieldHint(4, "a run profile replaces the depth and the concurrency above");
+            limits.SetFieldHint(6, "a run profile replaces the depth and the concurrency above");
             limits.SetFieldHint(0, "quick: 1 variant x 1 trial, standard: 3 x 3, thorough: 5 x 5");
 
             _JudgeForm = new Form { LabelPlacement = FormLabelPlacement.Left, ShowFieldErrors = true };
@@ -305,6 +312,8 @@ namespace Waffle.Cli.Tui.Screens
             d.Depth = _Depths[Math.Max(0, _Depth.SelectedIndex)];
             d.Concurrency = ParseConcurrency() ?? 4;
             d.MaxCostUsd = ParseCost();
+            d.PriceInput = ParsePrice(_PriceInput);
+            d.PriceOutput = ParsePrice(_PriceOutput);
             d.Label = _Label.Value;
             d.RunProfileName = _RunProfile.Value.Trim();
             string? problem;
@@ -663,8 +672,21 @@ namespace Waffle.Cli.Tui.Screens
         {
             decimal value;
             string text = _MaxCost.Value.Trim().TrimStart('$');
-            if (text.Length > 0 && Decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out value) && value > 0) return value;
+            if (text.Length > 0 && Decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out value) && value > 0 && value <= 1000000000m) return value;
             return null;
+        }
+
+        private static decimal? ParsePrice(TextField field)
+        {
+            decimal value;
+            string text = field.Value.Trim().TrimStart('$');
+            if (text.Length > 0 && Decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out value) && value >= 0 && value <= 1000000000m) return value;
+            return null;
+        }
+
+        private static string? PriceProblem(TextField field)
+        {
+            return String.IsNullOrWhiteSpace(field.Value) || ParsePrice(field) != null ? null : "Enter a price in USD or leave it empty";
         }
 
         private static List<SelectionNode> BuildRoots()

@@ -20,6 +20,7 @@ namespace Waffle.Cli.Tui.Services
         private readonly Dictionary<string, EvaluationReport> _Cache = new Dictionary<string, EvaluationReport>(StringComparer.Ordinal);
         private readonly List<string> _CacheOrder = new List<string>();
         private List<ReportSummary> _Items = new List<ReportSummary>();
+        private List<string> _Unreadable = new List<string>();
         private int _Generation = 0;
         private int _MaxReports = 1000;
         private int _CacheSize = 6;
@@ -55,6 +56,25 @@ namespace Waffle.Cli.Tui.Services
         public IReadOnlyList<ReportSummary> Items
         {
             get { return _Items; }
+        }
+
+        /// <summary>
+        /// JSON files of the results folder that are no report or cannot be read, as full paths. Never null.
+        /// </summary>
+        public IReadOnlyList<string> Unreadable
+        {
+            get { return _Unreadable; }
+        }
+
+        /// <summary>
+        /// A note about the files that cannot be read, naming the first.
+        /// </summary>
+        /// <returns>Text such as "2 files cannot be read as reports (broken.json, ...)", or null when there are none.</returns>
+        public string? UnreadableNote()
+        {
+            if (_Unreadable.Count < 1) return null;
+            return (_Unreadable.Count == 1 ? "1 file cannot be read as a report (" : _Unreadable.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " files cannot be read as reports (")
+                + Commands.CliText.Printable(System.IO.Path.GetFileName(_Unreadable[0])) + (_Unreadable.Count == 1 ? ")" : ", ...)");
         }
 
         /// <summary>
@@ -97,12 +117,14 @@ namespace Waffle.Cli.Tui.Services
             Loading = true;
             LastLoad = Task.Run(async () =>
             {
-                List<ReportSummary> list = await ReportLibrary.LoadAsync(dir, max, CancellationToken.None).ConfigureAwait(false);
+                List<string> unreadable = new List<string>();
+                List<ReportSummary> list = await ReportLibrary.LoadAsync(dir, max, CancellationToken.None, unreadable).ConfigureAwait(false);
                 foreach (ReportSummary s in list) s.Report = null;
                 _Post(() =>
                 {
                     if (generation != _Generation) return;
                     _Items = list;
+                    _Unreadable = unreadable;
                     Loaded = true;
                     Loading = false;
                     Raise();
@@ -126,6 +148,7 @@ namespace Waffle.Cli.Tui.Services
                 s.Report = null;
             }
             _Items = list;
+            _Unreadable = new List<string>();
             Loaded = true;
             Loading = false;
             Raise();

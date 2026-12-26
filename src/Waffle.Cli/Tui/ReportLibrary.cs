@@ -22,8 +22,10 @@ namespace Waffle.Cli.Tui
         /// <param name="directory">Results folder. A missing folder yields an empty list.</param>
         /// <param name="max">Maximum reports to read, at least 1.</param>
         /// <param name="token">Cancellation token.</param>
+        /// <param name="unreadable">Receives the path of each JSON file that is no report or cannot be read, and of the folder when it
+        /// cannot be listed. Null when nobody asks.</param>
         /// <returns>Summaries.</returns>
-        public static async Task<List<ReportSummary>> LoadAsync(string? directory, int max, CancellationToken token)
+        public static async Task<List<ReportSummary>> LoadAsync(string? directory, int max, CancellationToken token, List<string>? unreadable = null)
         {
             List<ReportSummary> ret = new List<ReportSummary>();
             if (String.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return ret;
@@ -38,10 +40,12 @@ namespace Waffle.Cli.Tui
             }
             catch (IOException)
             {
+                unreadable?.Add(directory);
                 return ret;
             }
             catch (UnauthorizedAccessException)
             {
+                unreadable?.Add(directory);
                 return ret;
             }
 
@@ -51,6 +55,7 @@ namespace Waffle.Cli.Tui
                 if (ret.Count >= max) break;
                 EvaluationReport? report = await TryReadAsync(file.FullName, token).ConfigureAwait(false);
                 if (report != null) ret.Add(ReportSummary.From(file.FullName, report));
+                else if (File.Exists(file.FullName)) unreadable?.Add(file.FullName);
             }
             return ret.OrderByDescending(r => r.StartedUtc).ToList();
         }

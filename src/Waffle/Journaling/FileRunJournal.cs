@@ -179,6 +179,12 @@ namespace Waffle.Journaling
                     TryTruncate(_Stream, before);
                     throw;
                 }
+                catch (ArgumentOutOfRangeException ex)
+                {
+                    // What .NET throws when the file reaches the largest size that the file system or a limit allows.
+                    TryTruncate(_Stream, before);
+                    throw new IOException("The file " + Path + " has reached the largest size it may have.", ex);
+                }
             }
             finally
             {

@@ -203,7 +203,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--price-input <usd per MTok>` | none | Enables cost estimates. |
 | `--price-output <usd per MTok>` | none | Enables cost estimates. |
 | `--keep-sandboxes` | off | Keep harness sandboxes for inspection. |
-| `--yes` | off | Skip the harness confirmation prompt. Required for harness runs when stdin is not interactive. |
+| `--yes` | off | Skip the confirmation of a harness run and of task packs with a harness or a command. Required for them when stdin is not interactive. |
 
 ### Judge
 

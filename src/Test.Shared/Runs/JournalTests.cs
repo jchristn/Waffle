@@ -702,6 +702,15 @@ namespace Test.Shared.Runs
             r.Journal = j;
             EvaluationReport report = await RunFixture.RunAsync(r, token).ConfigureAwait(false);
             CoreAssert.True(report.Complete && j.Lines.Count == 5 && report.Warnings.Count(w => w.Contains("disk full", StringComparison.Ordinal)) == 1, String.Join(" / ", report.Warnings));
+            // A journal of the application may throw anything. The other trials must not wait forever for the place of a failed one.
+            foreach (Func<Exception> failure in new Func<Exception>[] { () => new InvalidOperationException("odd"), () => new ArgumentOutOfRangeException("odd"), () => new OperationCanceledException("odd") })
+            {
+                r = Request(Model());
+                r.Concurrency = 1;
+                r.Journal = new MemoryJournal(3, failure);
+                report = await RunFixture.RunAsync(r, token).WaitAsync(TimeSpan.FromSeconds(60), token).ConfigureAwait(false);
+                CoreAssert.True(report.Complete && report.Warnings.Count(w => w.Contains("odd", StringComparison.Ordinal)) == 1, "goes on: " + String.Join(" / ", report.Warnings));
+            }
             RecordingSubject s = Model();
             r = Request(s);
             r.Journal = new MemoryJournal(0);

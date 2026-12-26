@@ -112,7 +112,6 @@ namespace Waffle.Cli.Tui
             string configDir = !String.IsNullOrEmpty(options.ConfigDirectory) ? options.ConfigDirectory : options.Env.ResolveConfigDirectory();
             TuiContext context = new TuiContext(options, new ProfileStore(configDir), new CliSettingsStore(configDir), null);
             Shell.QuitControl quit;
-            RunManager runs;
             using (ConsoleBackend backend = new ConsoleBackend())
             using (TuiApplication app = new TuiApplication(backend))
             {
@@ -143,28 +142,38 @@ namespace Waffle.Cli.Tui
                     }
                 }
                 quit = shell.Quit;
-                runs = shell.Runs;
-                // A signal lets the runs write their partial reports first, like Quit.
-                using (token.Register(shell.Quit.Request))
-                {
-                    try
-                    {
-                        await app.RunAsync(CancellationToken.None).ConfigureAwait(false);
-                    }
-                    catch (System.IO.IOException) when (token.IsCancellationRequested)
-                    {
-                        // The terminal is gone, which is what SIGHUP says.
-                    }
-                }
-            }
-            if (!quit.AtOnce)
-            {
-                // The UI may have ended with its terminal, before the runs did.
-                foreach (RunHandle run in runs.Runs.Where(r => r.IsActive)) run.Cancellation.Cancel();
-                await runs.WaitAsync(_LastWait).ConfigureAwait(false);
+                await LoopAsync(shell, token).ConfigureAwait(false);
             }
             await DescribeAsync(options.Env, quit.Stopped).ConfigureAwait(false);
             return 0;
+        }
+
+        /// <summary>
+        /// Run the shell until the user quits, and until the runs that quitting stopped have written their partial reports.
+        /// </summary>
+        /// <param name="shell">Shell. Not null.</param>
+        /// <param name="token">Canceling it ends the TUI as Quit does, without a question.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="ArgumentNullException">shell is null.</exception>
+        public static async Task LoopAsync(WaffleTuiShell shell, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(shell);
+            // A signal lets the runs write their partial reports first, like Quit.
+            using (token.Register(shell.Quit.Request))
+            {
+                try
+                {
+                    await shell.App.RunAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (System.IO.IOException) when (token.IsCancellationRequested)
+                {
+                    // The terminal is gone, which is what SIGHUP says.
+                }
+            }
+            if (shell.Quit.AtOnce) return;
+            // The UI may have ended with its terminal, before the runs did.
+            shell.Quit.Abandon();
+            await shell.Runs.WaitAsync(_LastWait).ConfigureAwait(false);
         }
 
         /// <summary>

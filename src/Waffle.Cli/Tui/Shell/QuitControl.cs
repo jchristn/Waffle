@@ -115,6 +115,15 @@ namespace Waffle.Cli.Tui.Shell
             _Shell.Post(Stop);
         }
 
+        /// <summary>
+        /// Cancel what still runs after the UI has ended. Nothing else uses the runs then.
+        /// </summary>
+        public void Abandon()
+        {
+            Remember();
+            foreach (RunHandle run in _Shell.Runs.Runs.Where(r => r.State == RunStateEnum.Running)) run.Cancellation.Cancel();
+        }
+
         private void Remember()
         {
             foreach (RunHandle run in _Shell.Runs.Runs.Where(r => r.IsActive && !_Stopped.Contains(r))) _Stopped.Add(run);

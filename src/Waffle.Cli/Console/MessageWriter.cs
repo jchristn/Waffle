@@ -46,6 +46,9 @@ namespace Waffle.Cli.Console
         public override void Write(char[] buffer, int index, int count)
         {
             ArgumentNullException.ThrowIfNull(buffer);
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(count, buffer.Length - index);
             Try(() => _Inner.Write(buffer, index, count));
         }
 

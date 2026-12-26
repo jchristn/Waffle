@@ -28,6 +28,7 @@ namespace Test.Shared
                 CliProfileStepTests.Suite(),
                 CliJournalTests.Suite(),
                 CliTargetsTests.Suite(),
+                CliProcessTests.Suite(),
                 CliGuardTests.Suite(),
                 LibraryGuardTests.Suite(),
                 CliTraceTests.Suite(),
