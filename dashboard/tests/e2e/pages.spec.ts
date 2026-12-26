@@ -87,10 +87,12 @@ test.describe('tables', () => {
   test('a link shows the same rows, order and filter', async ({ page, context }) => {
     await signIn(page);
     await go(page, '/runs');
-    await page.locator('.filters .filter select').first().selectOption({ index: 1 });
+    await page.locator('.filters .filter select').first().selectOption('completed');
     await expect(page).toHaveURL(/\?.+=/);
-    await settled(page);
+    // The rows from before stay until the new ones arrive.
+    await expect(page.locator('table.data tbody tr', { hasNotText: 'Completed' })).toHaveCount(0);
     const names = await page.locator('table.data tbody tr td:nth-child(2)').allInnerTexts();
+    expect(names.length).toBeGreaterThan(3);
     const other = await context.newPage();
     await signIn(other);
     await other.goto(page.url());
