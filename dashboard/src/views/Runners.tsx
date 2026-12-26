@@ -11,8 +11,12 @@ import type { Runner, RunnerEnrollment, RunnerEvent } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
+import { formatList, formatNumber } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 import { OneTimeSecret } from './Credentials.tsx';
+
+/** Runs in these states are lost when their runner goes. */
+const WORKING = ['running', 'pausing', 'cancelling'] as const;
 
 export default function Runners() {
   const { t, label } = useText();
@@ -27,8 +31,19 @@ export default function Runners() {
   const admin = can('tenantAdministrator');
   const enroll = admin && <button type="button" className="btn btn-primary" onClick={() => setEnrolling(true)}><Icon name="plus" />{t('runner.enroll')}</button>;
   const revoke = async (r: Runner) => {
-    if (!(await confirm({ title: t('runner.revokeTitle', { name: r.name }), message: t('runner.revokeBody'), action: t('runner.revoke'), danger: true }))) return;
+    let body = t('runner.revokeBody');
+    try {
+      const pages = await Promise.all(WORKING.map((state) => api.list('runs', { state, runnerId: r.id, maxResults: 5 })));
+      const count = pages.reduce((n, p) => n + p.totalRecords, 0);
+      const names = pages.flatMap((p) => p.objects.map((x) => x.name)).slice(0, 5);
+      if (count > 0) body = `${t('runner.revokeActive', { count, value: formatNumber(count), names: formatList(names) })} ${body}`;
+    } catch (e) { notifyError(e); return; }
+    if (!(await confirm({ title: t('runner.revokeTitle', { name: r.name }), message: body, action: t('runner.revoke'), danger: true }))) return;
     try { await api.revokeRunner(r.id); reload(); } catch (e) { notifyError(e); }
+  };
+  const remove = async (r: Runner) => {
+    if (!(await confirm({ title: t('resource.deleteTitle', { name: r.name }), message: t('runner.deleteBody'), action: t('common.delete'), danger: true }))) return;
+    try { await api.remove('runners', r.id); reload(); } catch (e) { notifyError(e); }
   };
   return (
     <>
@@ -37,7 +52,7 @@ export default function Runners() {
         id="runners" version={version} defaultSort="-createdUtc" load={useCallback((q, s) => api.list('runners', q, s), [api])} rowId={(r) => r.id} rowName={(r) => r.name} onOpen={setView}
         columns={columnsFor<Runner>('!name=name', 'state', 'activeRuns', '-maxRuns', 'labels', 'capabilities', 'version', 'platform', 'lastSeenUtc', '-connectedUtc', 'createdUtc=created')}
         filters={[searchFilter(), choiceFilter('state', 'status', ['online', 'offline', 'revoked'])]}
-        actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => setView(r) }, ...(admin ? [{ label: t('runner.revoke'), icon: 'close' as const, danger: true, disabled: r.state === 'revoked', onSelect: () => void revoke(r) }] : [])]}
+        actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => setView(r) }, ...(admin ? [r.state === 'revoked' ? { label: t('common.delete'), icon: 'close' as const, danger: true, onSelect: () => void remove(r) } : { label: t('runner.revoke'), icon: 'close' as const, danger: true, onSelect: () => void revoke(r) }] : [])]}
         empty={{ title: t('resource.none', { page: t('nav.runners') }), body: t('about.runners'), action: enroll, icon: 'server' }}
       />
       {admin && <Enrollments version={version} />}

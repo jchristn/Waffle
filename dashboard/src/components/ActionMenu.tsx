@@ -8,6 +8,8 @@ export interface Action {
   icon?: IconName;
   danger?: boolean;
   disabled?: boolean;
+  /** Why the action is not possible. The item stays reachable by keyboard, so that the reason can be read. */
+  reason?: string;
   onSelect: () => void;
 }
 
@@ -70,8 +72,8 @@ export default function ActionMenu({ actions, name }: { actions: readonly Action
       {place && createPortal(
         <div ref={menu} className="menu" role="menu" tabIndex={-1} aria-label={title} style={{ top: place.top, left: place.left, width: WIDTH }} onKeyDown={onKey}>
           {actions.map((a) => (
-            <button key={a.label} type="button" role="menuitem" disabled={a.disabled} className={a.danger ? 'menu-item menu-danger' : 'menu-item'} onClick={() => { setPlace(null); trigger.current?.focus(); a.onSelect(); }}>
-              {a.icon && <Icon name={a.icon} size={14} />}<span>{a.label}</span>
+            <button key={a.label} type="button" role="menuitem" disabled={a.disabled && !a.reason} aria-disabled={a.reason ? true : undefined} className={a.danger ? 'menu-item menu-danger' : 'menu-item'} onClick={() => { if (a.reason) return; setPlace(null); trigger.current?.focus(); a.onSelect(); }}>
+              {a.icon && <Icon name={a.icon} size={14} />}<span>{a.label}{a.reason && <span className="menu-reason">{a.reason}</span>}</span>
             </button>
           ))}
         </div>,
