@@ -86,7 +86,7 @@ namespace Waffle.Server.Core.Runners
             if (first > _First)
             {
                 // With a mark after the new start, the rows from before it are gone already.
-                if (_Mark.Position <= first) await ClearAsync().ConfigureAwait(false);
+                if (_Mark.Position <= first) await StartOverAsync(_Lease.Repeats).ConfigureAwait(false);
                 _Sink = Restart(first);
             }
             // What could not be stored the last time.
@@ -124,12 +124,34 @@ namespace Waffle.Server.Core.Runners
         }
 
         /// <summary>
-        /// Remove the rows of an attempt that was given up, because the run starts over.
+        /// Remove the rows of all that was given up, because the run starts over, and keep what it used as the earlier part of the run.
+        /// Both happen at once, so a crash neither loses nor doubles it.
         /// </summary>
+        /// <param name="repeats">Whether this lease had started the run before. Otherwise only what earlier leases left counts.</param>
         /// <returns>Task.</returns>
-        internal async Task ClearAsync()
+        internal async Task StartOverAsync(bool repeats)
         {
-            await _Execution.WriteAsync(new WriteBatch().DeleteTelemetry(_Lease.RunId, _Lease.OpenedUtc), new List<string> { "phases", "trials", "sessions", "turns", "requests", "attempts", "tool-calls", "commands", "file-changes", "harness-events", "checks", "judge-votes", "performance" }).ConfigureAwait(false);
+            Run run = _Execution.Run;
+            Run? stored = await _Leases.ReadRunAsync(_Lease).ConfigureAwait(false);
+            // Without it the run was deleted.
+            if (stored == null) return;
+            if (repeats)
+            {
+                (_Execution.Most ?? RunProgress.From(stored)).CopyAtLeastTo(stored);
+                await _Leases.CountStoredAsync(stored).ConfigureAwait(false);
+                _Execution.Price(stored);
+            }
+            stored.GiveUp(stored);
+            stored.ClearCounts();
+            run.EarlierRequests = stored.EarlierRequests;
+            run.EarlierInputTokens = stored.EarlierInputTokens;
+            run.EarlierOutputTokens = stored.EarlierOutputTokens;
+            run.EarlierCostUsd = stored.EarlierCostUsd;
+            run.ClearCounts();
+            WriteBatch batch = new WriteBatch().DeleteTelemetry(_Lease.RunId, DateTime.UnixEpoch).DeleteChildren<Waffle.Server.Core.Models.TaskResult>(_Lease.RunId).UpdateResult(stored);
+            await _Execution.WriteAsync(batch, new List<string> { "phases", "trials", "sessions", "turns", "requests", "attempts", "tool-calls", "commands", "file-changes", "harness-events", "checks", "judge-votes", "performance", "tasks" }).ConfigureAwait(false);
+            // What the runner said since then is about the new start.
+            _Execution.ForgetProgress(!repeats);
         }
 
         /// <summary>

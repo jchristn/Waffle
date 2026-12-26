@@ -2,6 +2,8 @@ namespace Waffle.Server.Core.Runners
 {
     using System;
     using System.Collections.Concurrent;
+    using System.Collections.Generic;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Runner.Protocol;
@@ -13,6 +15,8 @@ namespace Waffle.Server.Core.Runners
     public sealed class RunnerSession
     {
         private int _Ready = 0;
+        private readonly object _Lock = new object();
+        private HashSet<string> _Held = new HashSet<string>(StringComparer.Ordinal);
         private Runner _Runner;
 
         /// <summary>
@@ -72,6 +76,46 @@ namespace Waffle.Server.Core.Runners
             Handshake = Require.NotNull(handshake, nameof(handshake));
             _Runner = Require.NotNull(runner, nameof(runner));
             Measure(handshake.SentUtc);
+            Hold(handshake.ActiveRuns, handshake.KeptRuns);
+        }
+
+        /// <summary>
+        /// Whether the runner has the finished trials of a run, because it works on it or kept them.
+        /// </summary>
+        /// <param name="runId">Run.</param>
+        /// <returns>True when it has.</returns>
+        public bool Holds(string runId)
+        {
+            Require.NotBlank(runId, nameof(runId));
+            lock (_Lock) return _Held.Contains(runId);
+        }
+
+        /// <summary>
+        /// Note which runs the runner says it has.
+        /// </summary>
+        /// <param name="active">Runs it works on or has not delivered.</param>
+        /// <param name="kept">Runs that ended before they were complete.</param>
+        internal void Hold(IEnumerable<RunnerActiveRun> active, IEnumerable<RunnerKeptRun> kept)
+        {
+            HashSet<string> held = new HashSet<string>(Require.NotNull(kept, nameof(kept)).Select(k => k.RunId), StringComparer.Ordinal);
+            held.UnionWith(Require.NotNull(active, nameof(active)).Where(a => !a.Finished).Select(a => a.RunId));
+            lock (_Lock) _Held = held;
+        }
+
+        /// <summary>
+        /// Note how a run ended, before the next heartbeat says it.
+        /// </summary>
+        /// <param name="end">End.</param>
+        internal void Ended(RunnerRunCompleted end)
+        {
+            Require.NotNull(end, nameof(end));
+            lock (_Lock)
+            {
+                HashSet<string> held = new HashSet<string>(_Held, StringComparer.Ordinal);
+                if (end.CanContinue) held.Add(end.RunId);
+                else held.Remove(end.RunId);
+                _Held = held;
+            }
         }
 
         /// <summary>

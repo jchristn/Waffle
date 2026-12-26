@@ -154,28 +154,35 @@ namespace Waffle.Server.Core.Services
             ret.MeasurementCostUsd = run.MeasurementCostUsd;
             ret.JudgeInputTokens = run.JudgeInputTokens;
             ret.JudgeOutputTokens = run.JudgeOutputTokens;
-            if (run.Source == RunSourceEnum.Replay || run.JudgeInputTokens != null)
+            ret.JudgeCostUsd = run.JudgeCostUsd;
+            ret.PackRequests = run.PackRequests;
+            ret.PackInputTokens = run.PackInputTokens;
+            ret.PackOutputTokens = run.PackOutputTokens;
+            ret.PackCostUsd = run.PackCostUsd;
+            ret.EarlierRequests = run.EarlierRequests;
+            ret.EarlierInputTokens = run.EarlierInputTokens;
+            ret.EarlierOutputTokens = run.EarlierOutputTokens;
+            ret.EarlierCostUsd = run.EarlierCostUsd;
+            ret.TotalTokens = run.TotalTokens;
+            ret.TotalCostUsd = run.TotalCostUsd;
+            if (run.Source == RunSourceEnum.Replay)
             {
                 // Its trials repeat what the original run used. Here only the judge was asked.
                 ret.ByDimension.Clear();
                 ret.ByTemplate.Clear();
-                ret.ByPurpose.Clear();
-                if (run.JudgeRequests > 0) ret.ByPurpose.Add(Group("judge", run.JudgeRequests, run.JudgeInputTokens ?? 0, run.JudgeOutputTokens ?? 0, run.EstimatedCostUsd));
-                return ret;
             }
-            // Without records of requests, the totals of the run still say what the subject and the judge used.
-            if (ret.ByPurpose.Count < 1)
+            // The parts of the record add up to its total. The recorded requests can be fewer, for example at a low telemetry level.
+            ret.ByPurpose.Clear();
+            if (run.EarlierRequests > 0 || run.EarlierInputTokens + run.EarlierOutputTokens > 0) ret.ByPurpose.Add(Group("earlier", run.EarlierRequests, run.EarlierInputTokens, run.EarlierOutputTokens, run.EarlierCostUsd));
+            if (run.JudgeRequests > 0 || run.JudgeInputTokens > 0) ret.ByPurpose.Add(Group("judge", run.JudgeRequests, run.JudgeInputTokens ?? 0, run.JudgeOutputTokens ?? 0, run.JudgeCostUsd));
+            if (run.PackRequests > 0 || run.PackInputTokens + run.PackOutputTokens > 0) ret.ByPurpose.Add(Group("packs", run.PackRequests, run.PackInputTokens, run.PackOutputTokens, run.PackCostUsd));
+            if (run.MeasurementRequests > 0) ret.ByPurpose.Add(Group("performance", run.MeasurementRequests, run.MeasurementInputTokens, run.MeasurementOutputTokens, run.MeasurementCostUsd));
+            if (run.Requests > 0 || run.InputTokens + run.OutputTokens > 0)
             {
-                if (run.JudgeRequests > 0) ret.ByPurpose.Add(new UsageGroup { Key = "judge", Runs = 1, Requests = run.JudgeRequests });
-                if (run.Requests > 0)
-                {
-                    UsageGroup subject = Group("subject", run.Requests, run.InputTokens, run.OutputTokens, run.EstimatedCostUsd);
-                    subject.Trials = run.CompletedTrials;
-                    ret.ByPurpose.Add(subject);
-                }
+                UsageGroup subject = Group("subject", run.Requests, run.InputTokens, run.OutputTokens, run.EstimatedCostUsd);
+                subject.Trials = run.CompletedTrials;
+                ret.ByPurpose.Add(subject);
             }
-            if (run.MeasurementRequests > 0 && !ret.ByPurpose.Exists(g => g.Key == "performance")) ret.ByPurpose.Add(Group("performance", run.MeasurementRequests, run.MeasurementInputTokens, run.MeasurementOutputTokens, run.MeasurementCostUsd));
-            ret.ByPurpose = ret.ByPurpose.OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
             return ret;
         }
 

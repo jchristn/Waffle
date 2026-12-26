@@ -165,6 +165,16 @@ namespace Test.Shared.Server.Support
             return runner;
         }
 
+        /// <summary>
+        /// Lose the finished trials that the stopped runner kept, as after a full disk or a cleaned folder.
+        /// </summary>
+        public void Forget()
+        {
+            string kept = Path.Combine(_Folder, "kept");
+            CoreAssert.True(_Stop == null && Directory.Exists(kept), "a stopped runner that kept something in " + kept);
+            Directory.Delete(kept, true);
+        }
+
         /// <inheritdoc />
         public async ValueTask DisposeAsync()
         {

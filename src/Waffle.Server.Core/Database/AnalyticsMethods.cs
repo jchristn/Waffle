@@ -107,15 +107,19 @@ namespace Waffle.Server.Core.Database
             if (group != "model" && group != "day") throw ServerException.Invalid("groupBy", "invalid", "Group by `model` or `day`.");
             string key = group == "day" ? _Database.Dialect.Day("runs.created_utc") : "COALESCE(runs.model, 'unknown')";
             // A run has a cost when all it used has prices. What one part cost still counts when the other part has none.
-            string unpriced = "((estimated_cost_usd IS NULL AND input_tokens + output_tokens + COALESCE(judge_input_tokens, 0) + COALESCE(judge_output_tokens, 0) > 0) OR (measurement_cost_usd IS NULL AND measurement_input_tokens + measurement_output_tokens > 0))";
-            string known = "(estimated_cost_usd IS NOT NULL OR measurement_cost_usd IS NOT NULL)";
-            string text = "SELECT " + key + ", COUNT(*), SUM(CASE WHEN " + _NoReplays + " THEN completed_trials ELSE 0 END), SUM(requests + measurement_requests), SUM(input_tokens + measurement_input_tokens), SUM(output_tokens + measurement_output_tokens), "
-                + "SUM(CASE WHEN " + known + " THEN COALESCE(estimated_cost_usd, 0) + COALESCE(measurement_cost_usd, 0) END), SUM(CASE WHEN " + known + " AND NOT " + unpriced + " THEN 1 ELSE 0 END), SUM(CASE WHEN " + unpriced + " THEN 1 ELSE 0 END), "
-                + "SUM(measurement_requests), SUM(measurement_input_tokens), SUM(measurement_output_tokens), SUM(measurement_cost_usd) FROM runs" + conditions.Where + " GROUP BY " + key + " ORDER BY " + key + (group == "day" ? " DESC" : "");
+            // These are the parts of Run.TotalTokens and Run.TotalCostUsd.
+            string unpriced = "((estimated_cost_usd IS NULL AND input_tokens + output_tokens > 0) OR (measurement_cost_usd IS NULL AND measurement_input_tokens + measurement_output_tokens > 0) OR (pack_cost_usd IS NULL AND pack_input_tokens + pack_output_tokens > 0)"
+                + " OR (judge_cost_usd IS NULL AND judge_requests + COALESCE(judge_input_tokens, 0) + COALESCE(judge_output_tokens, 0) > 0) OR (earlier_cost_usd IS NULL AND earlier_input_tokens + earlier_output_tokens > 0))";
+            string known = "COALESCE(estimated_cost_usd, measurement_cost_usd, pack_cost_usd, judge_cost_usd, earlier_cost_usd) IS NOT NULL";
+            string text = "SELECT " + key + ", COUNT(*), SUM(CASE WHEN " + _NoReplays + " THEN completed_trials ELSE 0 END), SUM(requests + measurement_requests + pack_requests + judge_requests + earlier_requests), "
+                + "SUM(input_tokens + measurement_input_tokens + pack_input_tokens + COALESCE(judge_input_tokens, 0) + earlier_input_tokens), SUM(output_tokens + measurement_output_tokens + pack_output_tokens + COALESCE(judge_output_tokens, 0) + earlier_output_tokens), "
+                + "SUM(CASE WHEN " + known + " THEN COALESCE(estimated_cost_usd, 0) + COALESCE(measurement_cost_usd, 0) + COALESCE(pack_cost_usd, 0) + COALESCE(judge_cost_usd, 0) + COALESCE(earlier_cost_usd, 0) END), SUM(CASE WHEN " + known + " AND NOT " + unpriced + " THEN 1 ELSE 0 END), SUM(CASE WHEN " + unpriced + " THEN 1 ELSE 0 END), "
+                + "SUM(measurement_requests), SUM(measurement_input_tokens), SUM(measurement_output_tokens), SUM(measurement_cost_usd), SUM(judge_requests), SUM(COALESCE(judge_input_tokens, 0)), SUM(COALESCE(judge_output_tokens, 0)), SUM(judge_cost_usd) FROM runs" + conditions.Where + " GROUP BY " + key + " ORDER BY " + key + (group == "day" ? " DESC" : "");
             return _Database.ReadAsync(sql => sql.QueryAsync(text, conditions.Values, r => new UsageGroup
             {
                 Key = r.Text(0), Runs = r.Long(1), Trials = r.Long(2), Requests = r.Long(3), InputTokens = r.Long(4), OutputTokens = r.Long(5), CostUsd = r.MoneyOrNull(6), PricedRuns = r.Long(7), UnpricedRuns = r.Long(8),
-                MeasurementRequests = r.Long(9), MeasurementInputTokens = r.Long(10), MeasurementOutputTokens = r.Long(11), MeasurementCostUsd = r.MoneyOrNull(12)
+                MeasurementRequests = r.Long(9), MeasurementInputTokens = r.Long(10), MeasurementOutputTokens = r.Long(11), MeasurementCostUsd = r.MoneyOrNull(12),
+                JudgeRequests = r.Long(13), JudgeInputTokens = r.Long(14), JudgeOutputTokens = r.Long(15), JudgeCostUsd = r.MoneyOrNull(16)
             }), token);
         }
 
@@ -154,6 +158,38 @@ namespace Waffle.Server.Core.Database
                     run.Retries = Math.Max(run.Retries, r.Long(7));
                     return true;
                 }).ConfigureAwait(false);
+                // Trials that were cut off have requests too.
+                await sql.QueryAsync("SELECT CASE WHEN q.purpose = 'judge' THEN 'judge' WHEN t.dimension LIKE 'pack:%' THEN 'packs' ELSE 'cases' END, COUNT(*), COALESCE(SUM(q.input_tokens), 0), COALESCE(SUM(q.output_tokens), 0), SUM(q.cost_usd), COUNT(q.cost_usd) FROM model_requests q LEFT JOIN trials t ON t.id = q.trial_id WHERE q.run_id = @p0 AND q.purpose <> 'performance' GROUP BY 1", values, r =>
+                {
+                    if (r.Text(0) == "judge")
+                    {
+                        // The cost of some requests is not the cost of all.
+                        if (r.Long(1) > run.JudgeRequests || run.JudgeCostUsd == null) run.JudgeCostUsd = r.Long(5) == r.Long(1) ? r.MoneyOrNull(4) : null;
+                        run.JudgeRequests = Math.Max(run.JudgeRequests, r.Long(1));
+                        run.JudgeInputTokens = Math.Max(run.JudgeInputTokens ?? 0, r.Long(2));
+                        run.JudgeOutputTokens = Math.Max(run.JudgeOutputTokens ?? 0, r.Long(3));
+                    }
+                    else if (r.Text(0) == "packs")
+                    {
+                        run.PackRequests = Math.Max(run.PackRequests, r.Long(1));
+                        run.PackInputTokens = Math.Max(run.PackInputTokens, r.Long(2));
+                        run.PackOutputTokens = Math.Max(run.PackOutputTokens, r.Long(3));
+                    }
+                    else
+                    {
+                        run.Requests = Math.Max(run.Requests, r.Long(1));
+                        run.InputTokens = Math.Max(run.InputTokens, r.Long(2));
+                        run.OutputTokens = Math.Max(run.OutputTokens, r.Long(3));
+                    }
+                    return true;
+                }).ConfigureAwait(false);
+                await sql.QueryAsync("SELECT COALESCE(SUM(t.input_tokens), 0), COALESCE(SUM(t.output_tokens), 0), COALESCE(SUM(t.requests), 0) FROM trials t WHERE t.run_id = @p0 AND NOT (" + _NoTasks + ")", values, r =>
+                {
+                    run.PackInputTokens = Math.Max(run.PackInputTokens, r.Long(0));
+                    run.PackOutputTokens = Math.Max(run.PackOutputTokens, r.Long(1));
+                    run.PackRequests = Math.Max(run.PackRequests, r.Long(2));
+                    return true;
+                }).ConfigureAwait(false);
                 await sql.QueryAsync("SELECT COUNT(*), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0) FROM performance_samples WHERE run_id = @p0", values, r =>
                 {
                     run.MeasurementRequests = Math.Max(run.MeasurementRequests, r.Long(0));
@@ -179,8 +215,6 @@ namespace Waffle.Server.Core.Database
                     if (column == "dimension") ret.ByDimension = groups;
                     else ret.ByTemplate = groups;
                 }
-                ret.ByPurpose = await sql.QueryAsync("SELECT purpose, COUNT(DISTINCT trial_id), COUNT(*), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), SUM(cost_usd), CASE WHEN COUNT(cost_usd) > 0 THEN 1 ELSE 0 END, CASE WHEN COUNT(cost_usd) = 0 AND COALESCE(SUM(input_tokens), 0) + COALESCE(SUM(output_tokens), 0) > 0 THEN 1 ELSE 0 END FROM model_requests WHERE run_id = @p0 GROUP BY purpose ORDER BY purpose", values,
-                    r => new UsageGroup { Key = r.Text(0), Runs = 1, Trials = r.Long(1), Requests = r.Long(2), InputTokens = r.Long(3), OutputTokens = r.Long(4), CostUsd = r.MoneyOrNull(5), PricedRuns = r.Long(6), UnpricedRuns = r.Long(7) }).ConfigureAwait(false);
                 return ret;
             }, token);
         }

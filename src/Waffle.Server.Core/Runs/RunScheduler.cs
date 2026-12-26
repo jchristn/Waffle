@@ -176,8 +176,9 @@ namespace Waffle.Server.Core.Runs
                 HasPerformance = PerformanceStep.IsOn(ProfileOf(request)) && run.Source != RunSourceEnum.Replay && run.SubjectAccess != ServerJson.EnumText(SubjectAccessEnum.Harness),
                 HasSuites = request?.SuiteIds?.Count > 0,
                 RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count),
-                Executor = run.Executor,
-                RunnerId = request?.RunnerId,
+                // A run stays with whoever has its finished trials.
+                Executor = RunResumeCheck.HasWork(run) && run.RunnerId == null && run.Source != RunSourceEnum.Replay ? "server" : run.Executor,
+                RunnerId = RunResumeCheck.HasWork(run) ? run.RunnerId ?? request?.RunnerId : request?.RunnerId,
                 RunnerLabels = request?.RunnerLabels ?? new List<string>()
             };
         }
@@ -449,12 +450,19 @@ namespace Waffle.Server.Core.Runs
             // Without a report, these are the only counters of this attempt.
             if (outcome?.Report == null)
             {
-                execution?.Latest?.CopyTo(stored);
+                (execution?.Latest ?? RunProgress.From(stored)).CopyTo(stored);
                 // The last progress can be older than the trials that arrived, for example those of a runner that was revoked.
                 await _Database.Analytics.CountStoredAsync(stored).ConfigureAwait(false);
-                Subject? priced = execution?.Subject;
-                stored.EstimatedCostUsd ??= RunBudget.Cost(stored.InputTokens, stored.OutputTokens, priced?.InputPricePerMillionTokens, priced?.OutputPricePerMillionTokens);
-                stored.MeasurementCostUsd = stored.MeasurementRequests < 1 ? null : RunBudget.Cost(stored.MeasurementInputTokens, stored.MeasurementOutputTokens, priced?.InputPricePerMillionTokens, priced?.OutputPricePerMillionTokens);
+                execution?.Price(stored);
+                if (outcome?.Packs != null)
+                {
+                    // It names what every task used, those from before too, so nothing that was counted on the way is added to it.
+                    stored.JudgeRequests = 0;
+                    stored.JudgeInputTokens = null;
+                    stored.JudgeOutputTokens = null;
+                    stored.JudgeCostUsd = null;
+                    PackRows.AddUsage(stored, outcome.Packs);
+                }
             }
             else
             {
@@ -471,7 +479,7 @@ namespace Waffle.Server.Core.Runs
                 WriteBatch batch = execution.LastBatch();
                 // A completed run cannot be continued, and its journal repeats what the report holds.
                 if (state == RunStateEnum.Completed) batch.DeleteChildren<RunJournalEntry>(run.Id);
-                BatchOutcomeEnum result = await _Reports.StoreAsync(stored, outcome.Report, json, false, batch).ConfigureAwait(false);
+                BatchOutcomeEnum result = await _Reports.StoreAsync(stored, outcome.Report, json, false, batch, outcome.Packs).ConfigureAwait(false);
                 if (result != BatchOutcomeEnum.Applied) return;
                 _Events.Publish("run.results", run.TenantId, run.Id, new Dictionary<string, object> { { "id", run.Id }, { "kinds", new List<string> { "dimensions", "subdimensions", "cases", "trials", "checks", "performance", "report" } } });
             }

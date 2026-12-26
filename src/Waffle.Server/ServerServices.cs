@@ -176,7 +176,7 @@ namespace Waffle.Server
             Router = new ExecutorRouter(current.Runs, executors);
             Scheduler = new RunScheduler(Database, Content, Reports, Catalog, Router, RunnerHub.Leases, current.Runs, Events, Metrics, Logging);
             Results = new ResultService(Database, Reports, Audit, Scheduler);
-            Runs = new RunService(Database, Subjects, Catalog, Profiles, Reports, Router, Scheduler, RunnerHub.Leases, current, Audit, Events);
+            Runs = new RunService(Database, Subjects, Catalog, Profiles, Reports, Router, Scheduler, RunnerHub, current, Audit, Events);
             RunnerHub.Changed = Scheduler.Wake;
             Load = new LoadSampler(Database, current.Metrics, Metrics, Logging, _Delays);
             _Limiters = executors.OfType<ServerRunExecutor>().Select(e => e.Limiter).ToList();

@@ -210,8 +210,8 @@ namespace Waffle.Server.Core.Runners
                     }
                     else if (lease.IsLost)
                     {
-                        await execution.RecordAsync(new RunEvent { Kind = "warning", Severity = "warning", Code = RunMessageCodes.RunnerStartsOver, Message = "The runner does not have this run any more, so it starts over." }, token).ConfigureAwait(false);
-                        await trace.ClearAsync().ConfigureAwait(false);
+                        await execution.RecordAsync(new RunEvent { Kind = "warning", Severity = "warning", Code = RunMessageCodes.RunnerStartsOver, Message = "The runner does not have this run any more, so it starts over. What it used so far stays counted." }, token).ConfigureAwait(false);
+                        await trace.StartOverAsync(true).ConfigureAwait(false);
                         await _Hub.Leases.DropAsync(lease.RunId, lease.Epoch, token).ConfigureAwait(false);
                         return new RunOutcome(RunStateEnum.WaitingForRunner, null);
                     }
@@ -223,6 +223,9 @@ namespace Waffle.Server.Core.Runners
                         if (runner == null || runner.State == RunnerStateEnum.Revoked)
                         {
                             await StopAsync(execution, lease, trace, RunStateEnum.Failed).ConfigureAwait(false);
+                            RunEvent gone = new RunEvent { Kind = "error", Severity = "error", Code = RunMessageCodes.RunnerRevoked, Message = "The runner of this run was revoked, so its report cannot arrive. The trials that came before are kept." };
+                            if (execution.Run.ExecutorName != null) gone.Parameters["runner"] = execution.Run.ExecutorName;
+                            await execution.RecordAsync(gone, token).ConfigureAwait(false);
                             return new RunOutcome(RunStateEnum.Failed, null) { ErrorCode = RunnerErrorCodes.CredentialRevoked, ErrorMessage = "The runner of this run was revoked, so its results cannot arrive." };
                         }
                         if (DateTime.UtcNow - away.Value > _Hub.Times.Away) return await StopAsync(execution, lease, trace, RunStateEnum.WaitingForRunner).ConfigureAwait(false);
@@ -310,7 +313,11 @@ namespace Waffle.Server.Core.Runners
                 Pack pack = await _Database.Packs.ReadAsync(TenantScope.For(lease.TenantId), id, token).ConfigureAwait(false) ?? throw new ServerException(ErrorCodes.SubjectInvalid, "A pack of this run was deleted.").With("reason", "packMissing");
                 packs.Add(new RunnerPackRef { Name = pack.Name, Sha256 = await _Catalog.RunnerHashAsync(pack, token).ConfigureAwait(false) });
             }
-            return await RunnerOfferBuilder.BuildAsync(execution, _Subjects, packs, lease.Epoch, token).ConfigureAwait(false);
+            // Parts that were given up count toward the limits. When the runner lost the trials, so does the last part.
+            Run run = execution.Run;
+            Run spent = new Run { EarlierRequests = run.EarlierRequests, EarlierInputTokens = run.EarlierInputTokens, EarlierOutputTokens = run.EarlierOutputTokens, EarlierCostUsd = run.EarlierCostUsd };
+            if (_Hub.Find(lease.RunnerId)?.Holds(run.Id) != true) spent.GiveUp(run);
+            return await RunnerOfferBuilder.BuildAsync(execution, _Subjects, packs, lease.Epoch, spent, token).ConfigureAwait(false);
         }
 
         // Made from what is stored, so it works the same after a restart, and again after the database was away.
@@ -337,11 +344,11 @@ namespace Waffle.Server.Core.Runners
             }
             // An error text can quote a prompt or a reply. The code says what happened.
             string? reason = run.CaptureContent ? Short(end.Reason, 2000) : null;
-            if (end.Outcome == RunnerRunOutcomeEnum.Cancelled) return new RunOutcome(RunStateEnum.Cancelled, report) { ErrorCode = Short(end.Code, 64), ErrorMessage = reason };
-            if (end.Outcome == RunnerRunOutcomeEnum.Failed) return new RunOutcome(RunStateEnum.Failed, report) { ErrorCode = Short(end.Code, 64) ?? ErrorCodes.InternalError, ErrorMessage = reason ?? "The run failed on the runner." };
-            if (report == null && packs != null && damage == null) return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && packs.Complete ? RunStateEnum.Completed : RunStateEnum.Incomplete, null, true) { ErrorMessage = Short(packs.StopReason, 2000) };
+            if (end.Outcome == RunnerRunOutcomeEnum.Cancelled) return new RunOutcome(RunStateEnum.Cancelled, report) { Packs = packs, ErrorCode = Short(end.Code, 64), ErrorMessage = reason };
+            if (end.Outcome == RunnerRunOutcomeEnum.Failed) return new RunOutcome(RunStateEnum.Failed, report) { Packs = packs, ErrorCode = Short(end.Code, 64) ?? ErrorCodes.InternalError, ErrorMessage = reason ?? "The run failed on the runner." };
+            if (report == null && packs != null && damage == null) return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && packs.Complete ? RunStateEnum.Completed : RunStateEnum.Incomplete, null, true) { Packs = packs, ErrorMessage = Short(packs.StopReason, 2000) };
             if (report == null) return new RunOutcome(RunStateEnum.Failed, null) { ErrorCode = ErrorCodes.ReportInvalid, ErrorMessage = "The runner ended the run, but its report is missing or damaged." + (damage == null ? "" : " " + Short(damage, 500)) };
-            return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && report.Complete && PerformanceOutcome.Problem(report) == null && packs?.Complete != false ? RunStateEnum.Completed : RunStateEnum.Incomplete, report);
+            return new RunOutcome(end.Outcome == RunnerRunOutcomeEnum.Completed && report.Complete && PerformanceOutcome.Problem(report) == null && packs?.Complete != false ? RunStateEnum.Completed : RunStateEnum.Incomplete, report) { Packs = packs };
         }
 
         private async Task StorePacksAsync(RunExecution execution, PackEvaluation packs)

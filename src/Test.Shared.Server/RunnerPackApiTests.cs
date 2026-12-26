@@ -65,7 +65,7 @@ namespace Test.Shared.Server
             return (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/" + list + "?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<T>>().Objects;
         }
 
-        private static async Task<string> UploadAsync(ServerHost host, string folder, string hash, CancellationToken ct)
+        internal static async Task<string> UploadAsync(ServerHost host, string folder, string hash, CancellationToken ct)
         {
             List<object> files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => (object)new { path = Path.GetRelativePath(folder, f).Replace('\\', '/'), content = Convert.ToBase64String(File.ReadAllBytes(f)), encoding = "base64" }).ToList();
             // Finder leaves such files in a folder. They are no part of a pack, on a disk or uploaded.

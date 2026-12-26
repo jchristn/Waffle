@@ -80,7 +80,11 @@ namespace Test.Shared.Server
             using ModelHost model = await ModelHost.StartAsync(FlawRunner.Request(_Judged, 1, 1), ct).ConfigureAwait(false);
             string name = "replay-" + Guid.NewGuid().ToString("N");
             Run parent = await FinishedAsync(host, await PricedAsync(host, model, "priced", 1000, 1000, name, ct).ConfigureAwait(false), ct, _Judged, await JudgeAsync(host, model, 100, ct).ConfigureAwait(false)).ConfigureAwait(false);
-            CoreAssert.True(parent.InputTokens > 0 && parent.EstimatedCostUsd > 0 && parent.ReplayBlockedBy == null && parent.JudgeInputTokens == null, "a run that can be judged again");
+            CoreAssert.True(parent.InputTokens > 0 && parent.EstimatedCostUsd > 0 && parent.ReplayBlockedBy == null, "a run that can be judged again");
+            CoreAssert.Equal(model.Judged + " " + model.Judged * 10 + " " + model.Judged * 5 + " " + (model.Judged * 15 * 100m / 1000000m).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture), parent.JudgeRequests + " " + parent.JudgeInputTokens + " " + parent.JudgeOutputTokens + " " + parent.JudgeCostUsd!.Value.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture), "what the judge used from the start");
+            CoreAssert.True(parent.TotalTokens == (parent.Requests + parent.JudgeRequests) * 15 && parent.TotalCostUsd == parent.EstimatedCostUsd + parent.JudgeCostUsd, "the judge is in the total once");
+            RunUsage own = await UsageOfAsync(host, parent.Id, ct).ConfigureAwait(false);
+            CoreAssert.True(own.TotalTokens == parent.TotalTokens && own.TotalCostUsd == parent.TotalCostUsd && own.ByPurpose.Sum(g => g.InputTokens + g.OutputTokens) == parent.TotalTokens && own.ByPurpose.Sum(g => g.CostUsd) == parent.TotalCostUsd, "usage of the run adds up to its total");
             UsageGroup before = await UsageAsync(host, name, "model", ct).ConfigureAwait(false);
             int asked = model.Judged;
 
@@ -90,27 +94,30 @@ namespace Test.Shared.Server
             CoreAssert.True(judged > 0, "the judge was asked");
             CoreAssert.Equal("0 0 0 0", replay.InputTokens + " " + replay.OutputTokens + " " + replay.Requests + " " + replay.Retries, "nothing was sent to the model");
             CoreAssert.Equal(judged + " " + judged * 10 + " " + judged * 5, replay.JudgeRequests + " " + replay.JudgeInputTokens + " " + replay.JudgeOutputTokens, "what the judge used");
-            CoreAssert.Equal(judged * 15 * 2000m / 1000000m, replay.EstimatedCostUsd!.Value, "the cost is that of the judge");
+            CoreAssert.Equal(judged * 15 * 2000m / 1000000m, replay.JudgeCostUsd!.Value, "the cost is that of the judge");
+            CoreAssert.True(replay.EstimatedCostUsd == null && replay.TotalCostUsd == replay.JudgeCostUsd && replay.TotalTokens == judged * 15, "the model cost nothing this time");
             CoreAssert.True(replay.CompletedTrials == parent.CompletedTrials && replay.ParentRunId == parent.Id && replay.ReplayBlockedBy == null, "results and original");
 
             RunUsage usage = await UsageOfAsync(host, replay.Id, ct).ConfigureAwait(false);
             CoreAssert.True(usage.ByDimension.Count == 0 && usage.ByTemplate.Count == 0 && usage.InputTokens == 0, "no usage of cases");
             UsageGroup only = usage.ByPurpose.Single();
-            CoreAssert.True(only.Key == "judge" && only.Requests == judged && only.InputTokens == judged * 10 && only.CostUsd == replay.EstimatedCostUsd && only.PricedRuns == 1, "usage by purpose");
+            CoreAssert.True(only.Key == "judge" && only.Requests == judged && only.InputTokens == judged * 10 && only.CostUsd == replay.JudgeCostUsd && only.PricedRuns == 1, "usage by purpose");
             CoreAssert.True((await UsageOfAsync(host, parent.Id, ct).ConfigureAwait(false)).ByPurpose.Any(g => g.Key == "subject" && g.InputTokens == parent.InputTokens), "the original has the usage of the model");
 
             foreach (string by in new string[] { "model", "day" })
             {
                 UsageGroup after = await UsageAsync(host, name, by, ct).ConfigureAwait(false);
-                CoreAssert.Equal(before.Requests + " " + before.InputTokens + " " + before.OutputTokens + " " + before.Trials, after.Requests + " " + after.InputTokens + " " + after.OutputTokens + " " + after.Trials, "usage of the model by " + by);
-                CoreAssert.Equal(before.CostUsd!.Value + replay.EstimatedCostUsd.Value, after.CostUsd!.Value, "cost by " + by);
+                CoreAssert.Equal((before.Requests + judged) + " " + (before.InputTokens + judged * 10) + " " + (before.OutputTokens + judged * 5) + " " + before.Trials, after.Requests + " " + after.InputTokens + " " + after.OutputTokens + " " + after.Trials, "usage of the model by " + by);
+                CoreAssert.Equal(before.CostUsd!.Value + replay.JudgeCostUsd.Value, after.CostUsd!.Value, "cost by " + by);
+                CoreAssert.Equal((parent.JudgeRequests + judged) + " " + (parent.JudgeInputTokens + judged * 10) + " " + (parent.JudgeCostUsd + replay.JudgeCostUsd), after.JudgeRequests + " " + after.JudgeInputTokens + " " + after.JudgeCostUsd, "the part of the judge by " + by);
+                CoreAssert.Equal(parent.TotalTokens + replay.TotalTokens, after.InputTokens + after.OutputTokens, "runs and usage agree by " + by);
                 CoreAssert.True(after.Runs == 2 && after.PricedRuns == 2, "runs by " + by);
             }
 
             // Without prices, the cost of the judge is unknown and not nothing.
             Run free = (await host.Admin.PostAsync("/api/v1/runs/" + parent.Id + "/replay", new { judgeId = await JudgeAsync(host, model, null, ct).ConfigureAwait(false) }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
             free = await ExecutorApiTests.WaitAsync(host, free.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
-            CoreAssert.True(free.EstimatedCostUsd == null && free.JudgeInputTokens > 0 && (await UsageAsync(host, name, "model", ct).ConfigureAwait(false)).UnpricedRuns == 1, "a judge without prices");
+            CoreAssert.True(free.TotalCostUsd == null && free.JudgeCostUsd == null && free.JudgeInputTokens > 0 && (await UsageAsync(host, name, "model", ct).ConfigureAwait(false)).UnpricedRuns == 1, "a judge without prices");
         }
 
         private static async Task BlockedAsync(ServerHost host, CancellationToken ct)
@@ -207,7 +214,7 @@ namespace Test.Shared.Server
                 new Run { Name = "input", InputTokens = 900, OutputTokens = 1, EstimatedCostUsd = 0.5m },
                 new Run { Name = "output", InputTokens = 1, OutputTokens = 300, EstimatedCostUsd = 3 },
                 new Run { Name = "measured", InputTokens = 1, OutputTokens = 2, EstimatedCostUsd = 0.1m, MeasurementRequests = 5, MeasurementInputTokens = 5000, MeasurementOutputTokens = 100, MeasurementCostUsd = 9 },
-                new Run { Name = "judged", JudgeInputTokens = 400, JudgeOutputTokens = 40, EstimatedCostUsd = 0.000001m },
+                new Run { Name = "judged", JudgeInputTokens = 400, JudgeOutputTokens = 40, JudgeCostUsd = 0.000001m },
                 new Run { Name = "only", MeasurementRequests = 1, MeasurementInputTokens = 600, MeasurementCostUsd = 1 },
                 new Run { Name = "unpriced", InputTokens = 50, OutputTokens = 5, EstimatedCostUsd = 7, MeasurementRequests = 1 },
                 new Run { Name = "nothing" }
@@ -279,7 +286,7 @@ namespace Test.Shared.Server
             {
                 Run made = await host.Server.Services.Database.Runs.CreateAsync(new Run { TenantId = host.Admin.TenantId, Name = "promised", State = RunStateEnum.Running, TrialCount = 5000 }, ct).ConfigureAwait(false);
                 report.Complete = complete;
-                await host.Server.Services.Reports.StoreAsync(made, report, Encoding.UTF8.GetBytes(JsonReportWriter.Serialize(report)), false, null, ct).ConfigureAwait(false);
+                await host.Server.Services.Reports.StoreAsync(made, report, Encoding.UTF8.GetBytes(JsonReportWriter.Serialize(report)), false, null, null, ct).ConfigureAwait(false);
                 CoreAssert.Equal(complete ? report.Cases.Sum(c => c.Trials.Count) : 5000, (await ExecutorApiTests.ReadAsync(host, made.Id, ct).ConfigureAwait(false)).TrialCount, "trials of a run that is complete: " + complete);
             }
         }

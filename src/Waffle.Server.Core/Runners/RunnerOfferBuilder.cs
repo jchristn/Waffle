@@ -39,9 +39,10 @@ namespace Waffle.Server.Core.Runners
         /// <param name="subjects">Gives keys and addresses.</param>
         /// <param name="packs">Packs of the run.</param>
         /// <param name="epoch">Number of the lease.</param>
+        /// <param name="spent">What parts of the run that were given up used. Only its earlier part counts.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Offer.</returns>
-        public static async Task<RunnerRunOffer> BuildAsync(RunExecution execution, SubjectService subjects, IReadOnlyList<RunnerPackRef> packs, int epoch, CancellationToken token = default)
+        public static async Task<RunnerRunOffer> BuildAsync(RunExecution execution, SubjectService subjects, IReadOnlyList<RunnerPackRef> packs, int epoch, Run spent, CancellationToken token = default)
         {
             Require.NotNull(execution, nameof(execution));
             Require.NotNull(subjects, nameof(subjects));
@@ -55,13 +56,13 @@ namespace Waffle.Server.Core.Runners
                 Group = run.TenantId,
                 LeaseEpoch = Require.Range(epoch, 1, Int32.MaxValue, nameof(epoch)),
                 Subject = await SubjectAsync(subject, subjects, token).ConfigureAwait(false),
-                Settings = Settings(execution, subject),
+                Settings = Settings(execution, subject, spent),
                 Profile = PerformanceStep.IsOn(execution.Profile) ? JsonDocument.Parse(RunProfileJson.Serialize(PerformanceStep.ForRunner(execution.Profile, execution.Settings)!, false)).RootElement.Clone() : execution.Request?.Profile,
                 Packs = packs.ToList(),
                 TelemetryLevel = Enum.TryParse(run.TelemetryLevel, true, out RunnerTelemetryLevelEnum level) ? level : RunnerTelemetryLevelEnum.Standard,
                 CaptureContent = run.CaptureContent
             };
-            if (execution.Judge != null && execution.JudgeSubject != null) ret.Judge = new RunnerJudge { Subject = await SubjectAsync(execution.JudgeSubject, subjects, token).ConfigureAwait(false), Family = execution.Judge.Family, Kappa = execution.Judge.Kappa };
+            if (execution.Judge != null && execution.JudgeSubject != null) ret.Judge = new RunnerJudge { Subject = await SubjectAsync(execution.JudgeSubject, subjects, token).ConfigureAwait(false), Family = execution.Judge.Family, Kappa = execution.Judge.Kappa, InputPerMillionTokens = execution.JudgeSubject.InputPricePerMillionTokens, OutputPerMillionTokens = execution.JudgeSubject.OutputPricePerMillionTokens };
             foreach (ISuiteSource source in execution.Suites)
                 foreach (SuiteDocument file in await source.ReadAllAsync(token).ConfigureAwait(false)) ret.Settings.Suites.Add(new RunnerSuiteFile { Name = file.Path, Content = file.Content });
             return ret;
@@ -97,7 +98,7 @@ namespace Waffle.Server.Core.Runners
             return new RunnerHeader { Name = line.Substring(0, at), Value = line.Substring(at + 1).Trim() };
         }
 
-        private static RunnerRunSettings Settings(RunExecution execution, Subject subject)
+        private static RunnerRunSettings Settings(RunExecution execution, Subject subject, Run spent)
         {
             Run run = execution.Run;
             RunnerRunSettings ret = new RunnerRunSettings
@@ -138,9 +139,10 @@ namespace Waffle.Server.Core.Runners
             ret.VotePolicy = s.VotePolicy;
             ret.OnTrialTimeout = s.OnTrialTimeout;
             if (s.Streaming != null) ret.Streaming = Enum.Parse<StreamingModeEnum>(s.Streaming, true);
-            ret.MaxRequests = s.Limits?.MaxRequests;
-            ret.MaxTokensTotal = s.Limits?.MaxTokens;
-            ret.MaxCostUsd = s.Limits?.MaxCostUsd;
+            // At least the smallest limit, because none at all would mean that there is no limit.
+            if (s.Limits?.MaxRequests != null) ret.MaxRequests = Math.Max(1, s.Limits.MaxRequests.Value - spent.EarlierRequests);
+            if (s.Limits?.MaxTokens != null) ret.MaxTokensTotal = Math.Max(1, s.Limits.MaxTokens.Value - RunTotals.Sum(spent.EarlierInputTokens, spent.EarlierOutputTokens));
+            if (s.Limits?.MaxCostUsd != null) ret.MaxCostUsd = Math.Max(0.000001m, s.Limits.MaxCostUsd.Value - (spent.EarlierCostUsd ?? 0));
             return ret;
         }
     }
