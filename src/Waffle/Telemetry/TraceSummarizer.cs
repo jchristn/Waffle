@@ -10,7 +10,7 @@ namespace Waffle.Telemetry
     /// </summary>
     public sealed class TraceSummarizer
     {
-        private static readonly string[] _Stages = new string[] { "queueMs", "setupMs", "modelMs", "toolMs", "workspaceMs", "gradingMs", "cleanupMs" };
+        private static readonly string[] _Stages = new string[] { "queueMs", "setupMs", "requestWaitMs", "retryWaitMs", "modelMs", "toolMs", "workspaceMs", "gradingMs", "cleanupMs", "otherMs" };
         private static readonly string[] _Timings = new string[] { "limiterWaitMs", "headersMs", "firstOutputMs", "totalMs", "gapP95Ms", "outputTokensPerSecond" };
 
         private readonly TraceSummary _Summary = new TraceSummary();

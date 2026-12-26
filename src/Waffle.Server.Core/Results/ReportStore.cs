@@ -346,7 +346,7 @@ namespace Waffle.Server.Core.Results
                     if (!numbers.Add(t.Trial)) throw new ServerException(ErrorCodes.ReportInvalid, "The case " + c.CaseId + " has two trials with the number " + t.Trial + ".");
                     string id = ResultIds.Trial(run.Id, c.CaseId, t.Trial);
                     // Timing comes from telemetry, which arrives before the report.
-                    Trial trial = timed.GetValueOrDefault(id) ?? new Trial { Id = id, TenantId = run.TenantId, RunId = run.Id };
+                    Trial trial = timed.GetValueOrDefault(id) ?? new Trial { Id = id, TenantId = run.TenantId, RunId = run.Id, Missing = Trial.TimesNotRecorded() };
                     trial.Position = trials.Count;
                     trial.CaseId = row.Id;
                     trial.CaseKey = c.CaseId;

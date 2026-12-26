@@ -2754,7 +2754,7 @@
      "name": "durationMs",
      "type": "integer",
      "nullable": false,
-     "text": "Duration."
+     "text": "Duration of the conversation with the model, as the report states it: waits before and between requests included, the queue and grading left out."
     },
     {
      "name": "queueMs",
@@ -2766,7 +2766,7 @@
      "name": "modelMs",
      "type": "number",
      "nullable": true,
-     "text": "Time waiting for the model."
+     "text": "Time the model took to respond. Waits inside Waffle are left out; requestWaitMs and retryWaitMs have them."
     },
     {
      "name": "toolMs",
@@ -2779,6 +2779,60 @@
      "type": "number",
      "nullable": true,
      "text": "Time grading."
+    },
+    {
+     "name": "setupMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time preparing."
+    },
+    {
+     "name": "requestWaitMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time requests were held back inside Waffle: for the request rate, for a place among all requests, or for room in a budget."
+    },
+    {
+     "name": "retryWaitMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Pauses between a failed attempt and the next one."
+    },
+    {
+     "name": "firstOutputWaitMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time to the first output, added up over the responses that show it. Part of modelMs."
+    },
+    {
+     "name": "generatingMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time from the first output to the end of the same responses. Part of modelMs."
+    },
+    {
+     "name": "responseMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time of the responses that cannot be divided: not streamed, failed before any output, or from a harness. Part of modelMs."
+    },
+    {
+     "name": "cleanupMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Time cleaning up."
+    },
+    {
+     "name": "otherMs",
+     "type": "number",
+     "nullable": true,
+     "text": "The rest of totalMs."
+    },
+    {
+     "name": "totalMs",
+     "type": "number",
+     "nullable": true,
+     "text": "The whole time of the trial, from waiting for its turn to the end. It is the sum of queueMs, setupMs, requestWaitMs, retryWaitMs, modelMs, toolMs, gradingMs, cleanupMs and otherMs."
     },
     {
      "name": "inputTokens",
@@ -2857,6 +2911,12 @@
      "type": "boolean",
      "nullable": false,
      "text": "Whether its conversation was kept."
+    },
+    {
+     "name": "missing",
+     "type": "map of string",
+     "nullable": false,
+     "text": "Field to the reason why it has no value, one of `missingReason` in the code lists."
     },
     {
      "name": "contentWithheld",
@@ -3647,7 +3707,7 @@
      "name": "modelMs",
      "type": "number",
      "nullable": true,
-     "text": "Time waiting for the model."
+     "text": "Time the model took to respond, waits inside Waffle left out."
     },
     {
      "name": "toolMs",
@@ -7068,7 +7128,7 @@
      "name": "source",
      "type": "string",
      "nullable": false,
-     "text": "`attempts` when attempt timing was recorded, otherwise `trials`."
+     "text": "`attempts`: the time of each request. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out."
     },
     {
      "name": "count",

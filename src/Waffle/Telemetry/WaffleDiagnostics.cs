@@ -103,6 +103,8 @@ namespace Waffle.Telemetry
             Stage(trial.WorkspaceMs, TelemetryStageEnum.Workspace, d);
             Stage(trial.GradingMs, TelemetryStageEnum.Grading, d);
             Stage(trial.CleanupMs, TelemetryStageEnum.Cleanup, d);
+            Stage(trial.RequestWaitMs, TelemetryStageEnum.RequestWait, d);
+            Stage(trial.RetryWaitMs, TelemetryStageEnum.RetryWait, d);
         }
 
         internal static void RequestEnded(RequestTelemetry request)

@@ -869,16 +869,34 @@ export interface Trial {
   startedUtc: string | null;
   /** Milliseconds from the start of the run. */
   startOffsetMs: number | null;
-  /** Duration. */
+  /** Duration of the conversation with the model, as the report states it: waits before and between requests included, the queue and grading left out. */
   durationMs: number;
   /** Time waiting to start. */
   queueMs: number | null;
-  /** Time waiting for the model. */
+  /** Time the model took to respond. Waits inside Waffle are left out; requestWaitMs and retryWaitMs have them. */
   modelMs: number | null;
   /** Time in tools. */
   toolMs: number | null;
   /** Time grading. */
   gradingMs: number | null;
+  /** Time preparing. */
+  setupMs: number | null;
+  /** Time requests were held back inside Waffle: for the request rate, for a place among all requests, or for room in a budget. */
+  requestWaitMs: number | null;
+  /** Pauses between a failed attempt and the next one. */
+  retryWaitMs: number | null;
+  /** Time to the first output, added up over the responses that show it. Part of modelMs. */
+  firstOutputWaitMs: number | null;
+  /** Time from the first output to the end of the same responses. Part of modelMs. */
+  generatingMs: number | null;
+  /** Time of the responses that cannot be divided: not streamed, failed before any output, or from a harness. Part of modelMs. */
+  responseMs: number | null;
+  /** Time cleaning up. */
+  cleanupMs: number | null;
+  /** The rest of totalMs. */
+  otherMs: number | null;
+  /** The whole time of the trial, from waiting for its turn to the end. It is the sum of queueMs, setupMs, requestWaitMs, retryWaitMs, modelMs, toolMs, gradingMs, cleanupMs and otherMs. */
+  totalMs: number | null;
   /** Input tokens. */
   inputTokens: number;
   /** Output tokens. */
@@ -905,6 +923,8 @@ export interface Trial {
   checksPassed: number;
   /** Whether its conversation was kept. */
   hasTranscript: boolean;
+  /** Field to the reason why it has no value, one of `missingReason` in the code lists. */
+  missing: Record<string, string>;
   /** Whether content fields were removed for this caller. */
   contentWithheld: boolean;
   /** When the record was created. */
@@ -1183,7 +1203,7 @@ export interface Turn {
   startOffsetMs: number | null;
   /** Duration. */
   durationMs: number | null;
-  /** Time waiting for the model. */
+  /** Time the model took to respond, waits inside Waffle left out. */
   modelMs: number | null;
   /** Time in tools. */
   toolMs: number | null;
@@ -2461,7 +2481,7 @@ export interface ScorePoint {
 export interface LatencyGroup {
   /** Model. */
   key: string;
-  /** `attempts` when attempt timing was recorded, otherwise `trials`. */
+  /** `attempts`: the time of each request. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out. */
   source: string;
   /** Measurements. */
   count: number;

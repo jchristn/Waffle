@@ -22,7 +22,7 @@ namespace Waffle.Cli.Console
             { TelemetryRecordKindEnum.Run, "id,status,requestedModel,durationMs,trials,attempts,totalTokens,costUsd,score" },
             { TelemetryRecordKindEnum.Phase, "id,status,durationMs,itemsPlanned,itemsCompleted,itemsFailed" },
             { TelemetryRecordKindEnum.Case, "caseId,dimension,status,durationMs,trialsPlanned,promptTokens,applicabilityReason" },
-            { TelemetryRecordKindEnum.Trial, "caseId,trial,status,durationMs,modelMs,gradingMs,score,totalTokens,error" },
+            { TelemetryRecordKindEnum.Trial, "caseId,trial,status,durationMs,requestWaitMs,modelMs,gradingMs,score,totalTokens,error" },
             { TelemetryRecordKindEnum.Session, "id,status,durationMs,turns" },
             { TelemetryRecordKindEnum.Turn, "id,status,durationMs,modelMs,toolMs,toolCalls,outputBytes" },
             { TelemetryRecordKindEnum.Request, "id,status,purpose,durationMs,attempts,inputTokens,outputTokens,finishReason" },

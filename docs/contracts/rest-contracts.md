@@ -1029,11 +1029,20 @@ One attempt at a case.
 | `score` | number | no | Score, 0 to 1. |
 | `startedUtc` | time | yes | Start. |
 | `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
-| `durationMs` | integer | no | Duration. |
+| `durationMs` | integer | no | Duration of the conversation with the model, as the report states it: waits before and between requests included, the queue and grading left out. |
 | `queueMs` | number | yes | Time waiting to start. |
-| `modelMs` | number | yes | Time waiting for the model. |
+| `modelMs` | number | yes | Time the model took to respond. Waits inside Waffle are left out; requestWaitMs and retryWaitMs have them. |
 | `toolMs` | number | yes | Time in tools. |
 | `gradingMs` | number | yes | Time grading. |
+| `setupMs` | number | yes | Time preparing. |
+| `requestWaitMs` | number | yes | Time requests were held back inside Waffle: for the request rate, for a place among all requests, or for room in a budget. |
+| `retryWaitMs` | number | yes | Pauses between a failed attempt and the next one. |
+| `firstOutputWaitMs` | number | yes | Time to the first output, added up over the responses that show it. Part of modelMs. |
+| `generatingMs` | number | yes | Time from the first output to the end of the same responses. Part of modelMs. |
+| `responseMs` | number | yes | Time of the responses that cannot be divided: not streamed, failed before any output, or from a harness. Part of modelMs. |
+| `cleanupMs` | number | yes | Time cleaning up. |
+| `otherMs` | number | yes | The rest of totalMs. |
+| `totalMs` | number | yes | The whole time of the trial, from waiting for its turn to the end. It is the sum of queueMs, setupMs, requestWaitMs, retryWaitMs, modelMs, toolMs, gradingMs, cleanupMs and otherMs. |
 | `inputTokens` | integer | no | Input tokens. |
 | `outputTokens` | integer | no | Output tokens. |
 | `cachedInputTokens` | integer | yes | Input tokens read from a cache. |
@@ -1047,6 +1056,7 @@ One attempt at a case.
 | `checksTotal` | integer | no | Checks. |
 | `checksPassed` | integer | no | Checks passed. |
 | `hasTranscript` | boolean | no | Whether its conversation was kept. |
+| `missing` | map of string | no | Field to the reason why it has no value, one of `missingReason` in the code lists. |
 | `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
 | `createdUtc` | time | no | When the record was created. |
 
@@ -1235,7 +1245,7 @@ One user turn and the reply to it.
 | `toolSteps` | integer | no | Tool steps. |
 | `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
 | `durationMs` | number | yes | Duration. |
-| `modelMs` | number | yes | Time waiting for the model. |
+| `modelMs` | number | yes | Time the model took to respond, waits inside Waffle left out. |
 | `toolMs` | number | yes | Time in tools. |
 | `iterationLimitReached` | boolean | no | Whether the tool loop hit its limit. |
 | `inputPayloadId` | string | yes | Message. |
@@ -2195,7 +2205,7 @@ Latency of a group of requests or trials.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `key` | string | no | Model. |
-| `source` | string | no | `attempts` when attempt timing was recorded, otherwise `trials`. |
+| `source` | string | no | `attempts`: the time of each request. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out. |
 | `count` | integer | no | Measurements. |
 | `minimumMs` | number | yes | Minimum. |
 | `medianMs` | number | yes | Median. |

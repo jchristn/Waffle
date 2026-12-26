@@ -80,6 +80,7 @@ namespace Test.Shared
                 TelemetryMappingTests.Suite(),
                 TelemetryDiagnosticsTests.Suite(),
                 TelemetryRunTests.Suite(),
+                TrialTimesTests.Suite(),
                 HostTelemetryTests.Suite(),
                 RunStepTests.Suite(),
                 TelemetryVolumeTests.Suite()

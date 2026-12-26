@@ -358,7 +358,9 @@ namespace Waffle.Execution
                 using (CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(token, Stopping))
                 {
                     if (policy?.Pacer != null) return await policy.Pacer.AdmitAsync(m, wait.Token).ConfigureAwait(false);
+                    long asked = Stopwatch.GetTimestamp();
                     await _Limiter.WaitAsync(wait.Token).ConfigureAwait(false);
+                    m.RateLimitWaitMs += Stopwatch.GetElapsedTime(asked).TotalMilliseconds;
                     return null;
                 }
             }

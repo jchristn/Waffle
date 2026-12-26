@@ -15,6 +15,7 @@ namespace Waffle.Server.Core.Database
     {
         // Tasks of packs are scored on their own. Their trials are kept for their trace and are not counted with those of the cases.
         private const string _NoTasks = "t.dimension NOT LIKE 'pack:%'";
+        private const string _NoReplays = "runs.source <> 'replay'";
         private const string _Statistics = "COUNT(*), MIN(ms), AVG(CASE WHEN rn * 2 IN (n, n + 1, n + 2) THEN ms END), AVG(ms), MIN(CASE WHEN rn * 100 >= n * 95 THEN ms END), MAX(ms)";
         private readonly DatabaseBase _Database;
 
@@ -59,14 +60,19 @@ namespace Waffle.Server.Core.Database
             attempts.Raw("t.total_ms IS NOT NULL");
             attempts.Equal("q.purpose", "subject");
             string attemptText = Latency("t.total_ms", "request_attempts t JOIN model_requests q ON q.id = t.request_id JOIN runs ON runs.id = t.run_id", attempts.Where);
+            // A replay has the trials of its parent, whose time counts there. Model time leaves out waits inside Waffle, which a report cannot tell.
             SqlConditions trials = Runs(scope, filter);
             trials.Equal("t.status", "graded");
             trials.Raw(_NoTasks);
-            string trialText = Latency("t.duration_ms", "trials t JOIN runs ON runs.id = t.run_id", trials.Where);
+            trials.Raw(_NoReplays);
+            string known = "trials t JOIN runs ON runs.id = t.run_id";
+            string trialText = Latency("t.model_ms", known, trials.Where + " AND t.model_ms IS NOT NULL");
+            string reportText = Latency("t.duration_ms", known, trials.Where + " AND t.model_ms IS NULL");
             return await _Database.ReadAsync(async sql =>
             {
                 List<LatencyGroup> ret = await sql.QueryAsync(attemptText, attempts.Values, r => ReadLatency(r, "attempts")).ConfigureAwait(false);
                 ret.AddRange(await sql.QueryAsync(trialText, trials.Values, r => ReadLatency(r, "trials")).ConfigureAwait(false));
+                ret.AddRange(await sql.QueryAsync(reportText, trials.Values, r => ReadLatency(r, "reports")).ConfigureAwait(false));
                 return ret.OrderBy(g => g.Key, StringComparer.Ordinal).ThenBy(g => g.Source, StringComparer.Ordinal).ToList();
             }, token).ConfigureAwait(false);
         }
