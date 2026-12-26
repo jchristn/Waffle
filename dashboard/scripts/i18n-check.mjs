@@ -1,6 +1,6 @@
 // Checks the catalogs and the code against each other. Fails on:
 //   keys used in code that English does not have, English keys no code uses, text written into components,
-//   missing or extra keys, wrong plural forms, lost placeholders, empty text or em dashes in a language,
+//   missing or extra keys, wrong plural forms, lost placeholders or words between backticks, empty text or em dashes in a language,
 //   and a translation whose English source changed since it was written.
 // `--used` prints the keys the code names. `--groups` prints the groups that are read with values from the server.
 import fs from 'node:fs';
@@ -18,6 +18,8 @@ const ATTRIBUTES = new Set(['title', 'label', 'aria-label', 'placeholder', 'alt'
 
 export const sourceHash = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
 export const baseKey = (key) => key.replace(PLURAL, '');
+/** Technical words between backticks. They are the same in every language. */
+export const codeWords = (text) => [...text.matchAll(/`([^`]*)`/g)].map((m) => m[1]).sort();
 export const placeholders = (text) => [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort();
 
 function files(dir) {
@@ -66,7 +68,7 @@ export function scan(name, text) {
 }
 
 /** Groups whose name is itself a variable in the code: FieldValue and the option helpers. */
-const DYNAMIC = ['dimension', 'role', 'step', 'source', 'access', 'kind', 'purpose', 'tokensSource', 'operation', 'sensitivity', 'status', 'provider', 'auth', 'confidence', 'record', 'probe', 'errorClass', 'template', 'eventType', 'retryDecision', 'choice', 'executor', 'stopReason', 'refusedBy', 'stepReason', 'origin', 'keyState'];
+const DYNAMIC = ['dimension', 'role', 'step', 'source', 'access', 'kind', 'purpose', 'tokensSource', 'operation', 'sensitivity', 'status', 'provider', 'auth', 'confidence', 'record', 'probe', 'errorClass', 'template', 'eventType', 'retryDecision', 'choice', 'executor', 'stopReason', 'refusedBy', 'stepReason', 'origin', 'keyState', 'serverSetting', 'serverSettingHelp', 'serverSettingValue'];
 
 export function check() {
   const problems = [];
@@ -109,6 +111,7 @@ export function check() {
       const full = placeholders(source).join();
       const known = placeholders(english[`${baseKey(key)}_other`] ?? source);
       if (PLURAL.test(key) && plurals.has(baseKey(key)) ? placeholders(value).some((p) => !known.includes(p) && p !== 'count') : mine !== full) problems.push(`${code}: placeholders of ${key} are [${mine}], English has [${full}]`);
+      if (codeWords(value).join('|') !== codeWords(source).join('|') || value.split('`').length % 2 === 0) problems.push(`${code}: words between backticks of ${key} are [${codeWords(value).join('|')}], English has [${codeWords(source).join('|')}]`);
       if (value.includes('\u2014')) problems.push(`${code}: em dash in ${key}`);
     }
     for (const key of Object.keys(catalog)) if (!wanted.has(key)) problems.push(`${code}: extra ${key}`);

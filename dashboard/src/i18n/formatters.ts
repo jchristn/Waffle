@@ -128,12 +128,26 @@ export function formatDuration(ms: Maybe<number>, locale?: string): string {
   return formatList(shown, 'unit', locale);
 }
 
+/** A number with its unit, exact to two digits: `20 GB`, `14 days`. The word follows the number in the language. */
+export function formatUnit(value: Maybe<number>, name: string, locale?: string): string {
+  if (!finite(value)) return NO_VALUE;
+  return number(value, { style: 'unit', unit: name, unitDisplay: /.byte/.test(name) ? 'short' : 'long', maximumFractionDigits: 2 }, locale);
+}
+
+/** The name of a unit alone, as after a number of several: `GB`, `days`. */
+export function unitName(name: string, locale?: string): string {
+  const tag = intl(locale);
+  const options: Intl.NumberFormatOptions = { style: 'unit', unit: name, unitDisplay: /.byte/.test(name) ? 'short' : 'long' };
+  return cached('n', tag, options, () => new Intl.NumberFormat(tag, options)).formatToParts(5).filter((p) => p.type === 'unit').map((p) => p.value.trim()).join(' ');
+}
+
+/** A size in the largest unit that reads well. One kilobyte has 1,024 bytes, as in the settings of the server. */
 export function formatBytes(value: Maybe<number>, locale?: string): string {
   if (!finite(value)) return NO_VALUE;
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
   let amount = value;
   let i = 0;
-  while (Math.abs(amount) >= 1000 && i < units.length - 1) { amount /= 1000; i += 1; }
+  while (Math.abs(amount) >= 1024 && i < units.length - 1) { amount /= 1024; i += 1; }
   return unit(amount, units[i]!, i === 0 ? 0 : 1, locale);
 }
 
