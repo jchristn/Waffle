@@ -66,7 +66,7 @@ namespace Test.Shared.Tui
                     string text = host.Render();
                     TuiAssert.True(dash.IsEmpty, "The dashboard must start empty.");
                     TuiAssert.Contains(text, "Get started", "Dashboard empty state");
-                    TuiAssert.Contains(text, "No reports in ./results yet.", "Dashboard empty state");
+                    TuiAssert.Contains(text, "No reports in ." + System.IO.Path.DirectorySeparatorChar + "results yet.", "Dashboard empty state");
                     TuiAssert.Contains(text, "Ctrl+N", "Dashboard empty state");
                     TuiAssert.Contains(text, "Open report file", "Dashboard empty actions");
                     host.AssertFocusClean("Dashboard empty");

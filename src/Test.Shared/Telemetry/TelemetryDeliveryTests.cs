@@ -292,6 +292,29 @@ namespace Test.Shared.Telemetry
             }).ConfigureAwait(false);
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        private static async Task LockedAsync(JsonLinesTelemetrySink sink, string path, CancellationToken token)
+        {
+            // Nobody else can write to the file on Windows, but a locked range makes a write fail.
+            CoreAssert.Throws<IOException>(() => new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite).Dispose(), "a second writer");
+            using (FileStream other = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                long end = other.Length;
+                other.Lock(end, 1048576);
+                bool failed = false;
+                try
+                {
+                    await sink.WriteAsync(new List<TelemetryRecord> { new EventTelemetry { Id = "e", ParentId = "r", Sequence = 2 } }, token).ConfigureAwait(false);
+                }
+                catch (IOException)
+                {
+                    failed = true;
+                }
+                other.Unlock(end, 1048576);
+                CoreAssert.True(failed, "writing to a locked range was accepted");
+            }
+        }
+
         private static async Task FileRetryAsync(CancellationToken token)
         {
             await TelemetryAssert.InFolderAsync(async folder =>
@@ -300,7 +323,14 @@ namespace Test.Shared.Telemetry
                 JsonLinesTelemetrySink sink = new JsonLinesTelemetrySink(path);
                 List<TelemetryRecord> one = new List<TelemetryRecord> { new RunTelemetry { Id = "r", Sequence = 1, Status = TelemetryStatusEnum.Running } };
                 await sink.WriteAsync(one, token).ConfigureAwait(false);
-                using (FileStream damage = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) damage.Write(new byte[] { 0x1f, 0x8b, 8, 0, 1, 2 });
+                if (OperatingSystem.IsWindows())
+                {
+                    await LockedAsync(sink, path, token).ConfigureAwait(false);
+                }
+                else
+                {
+                    using (FileStream damage = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) damage.Write(new byte[] { 0x1f, 0x8b, 8, 0, 1, 2 });
+                }
                 await sink.WriteAsync(new List<TelemetryRecord> { new EventTelemetry { Id = "e", ParentId = "r", Sequence = 2 } }, token).ConfigureAwait(false);
                 await sink.CompleteAsync(token).ConfigureAwait(false);
                 CoreAssert.Equal(2, (await TelemetryAssert.ReadAsync(path, true, token).ConfigureAwait(false)).Count, "records after half a member was written");

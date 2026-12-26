@@ -28,6 +28,8 @@ namespace Waffle.Runner.Service
         /// </summary>
         public const string TaskName = "WaffleRunner";
 
+        private static readonly char[] _RefusedBySystemd = new char[] { '"', '\'', '\\' };
+
         /// <summary>
         /// Where the file goes.
         /// </summary>
@@ -42,8 +44,8 @@ namespace Waffle.Runner.Service
             options.Validate(kind);
             switch (kind)
             {
-                case RunnerServiceKindEnum.Launchd: return Path.Combine(options.HomeFolder, "Library", "LaunchAgents", LaunchdLabel + ".plist");
-                case RunnerServiceKindEnum.Systemd: return Path.Combine(options.HomeFolder, ".config", "systemd", "user", SystemdUnit);
+                case RunnerServiceKindEnum.Launchd: return Below(options.HomeFolder, "Library/LaunchAgents/" + LaunchdLabel + ".plist");
+                case RunnerServiceKindEnum.Systemd: return Below(options.HomeFolder, ".config/systemd/user/" + SystemdUnit);
                 default: return Path.Combine(options.RunnerFolder, TaskName + ".xml");
             }
         }
@@ -100,7 +102,7 @@ namespace Waffle.Runner.Service
             // Longer than the 30 seconds that the runner gives its work to stop.
             sb.Append("    <key>ExitTimeOut</key>\n    <integer>45</integer>\n");
             sb.Append("    <key>StandardOutPath</key>\n    <string>/dev/null</string>\n");
-            sb.Append("    <key>StandardErrorPath</key>\n    <string>" + Xml(o.RunnerFolder.TrimEnd('/') + "/service-errors.log") + "</string>\n");
+            sb.Append("    <key>StandardErrorPath</key>\n    <string>" + Xml(Below(o.RunnerFolder, "service-errors.log")) + "</string>\n");
             sb.Append("</dict>\n</plist>\n");
             return sb.ToString();
         }
@@ -109,7 +111,7 @@ namespace Waffle.Runner.Service
         {
             StringBuilder sb = new StringBuilder();
             sb.Append("[Unit]\nDescription=Waffle runner\nStartLimitIntervalSec=0\n\n[Service]\nType=exec\n");
-            sb.Append("ExecStart=" + String.Join(" ", new List<string> { Unit(o.Executable, false) }.Concat(o.Arguments.Select(a => Unit(a, true)))) + "\n");
+            sb.Append("ExecStart=" + Program(o.Executable) + String.Concat(o.Arguments.Select(a => " " + Unit(a, true))) + "\n");
             foreach (KeyValuePair<string, string> p in o.Environment.OrderBy(p => p.Key, StringComparer.Ordinal)) sb.Append("Environment=" + Unit(p.Key + "=" + p.Value, false) + "\n");
             sb.Append("Restart=always\nRestartSec=10\n");
             // The runner stops its own children, so only it gets the first signal.
@@ -136,6 +138,20 @@ namespace Waffle.Runner.Service
         private static string Xml(string text)
         {
             return SecurityElement.Escape(text) ?? "";
+        }
+
+        private static string Below(string folder, string path)
+        {
+            // These systems separate with a slash, whatever the system is that makes the file.
+            return folder.TrimEnd('/') + "/" + path;
+        }
+
+        private static string Program(string path)
+        {
+            // systemd refuses a program whose path has a quote or a backslash, however it is written, but takes them in an
+            // argument. exec replaces the shell, so the runner keeps the process id, the signals and the exit code.
+            if (path.IndexOfAny(_RefusedBySystemd) < 0) return Unit(path, false);
+            return "/bin/sh -c " + Unit("exec \"$0\" \"$@\"", true) + " " + Unit(path, true);
         }
 
         private static string Unit(string text, bool command)

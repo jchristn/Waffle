@@ -438,9 +438,8 @@ namespace Test.Shared.Telemetry
             CoreAssert.Equal(report.Packs!.PlannedTrials, packs.Count, "pack trials");
             CoreAssert.True(packs.All(t => t.Status == TelemetryStatusEnum.Ok && t.SetupMs > 0 && t.CleanupMs > 0 && t.GradingMs > 0), "pack stages");
             CoreAssert.True(TelemetryAssert.Final<FileChangeTelemetry>(sink.Records()).Any(f => f.Path == "added.txt" && f.LineEndingsAfter == LineEndingEnum.CrLf && f.LinesAdded == 2), "file change");
-            if (!PackBuilder.HasShell) return;
             WorkspaceCommandTelemetry command = TelemetryAssert.Final<WorkspaceCommandTelemetry>(sink.Records()).Single();
-            CoreAssert.True(ById(sink.Records())[command.ParentId!] is CheckTelemetry && command.Executable == "sh" && command.ExitCode == 0 && command.StdoutBytes == 4 && command.StderrBytes > 0 && command.Output!.Count == 2, "command " + RecordedRuns.Text(new[] { command }));
+            CoreAssert.True(ById(sink.Records())[command.ParentId!] is CheckTelemetry && command.Executable == (PackBuilder.HasShell ? "sh" : "cmd") && command.ExitCode == 0 && command.StdoutBytes == (PackBuilder.HasShell ? 4 : 5) && command.StderrBytes > 0 && command.Output!.Count == 2, "command " + RecordedRuns.Text(new[] { command }));
         }
 
         private static async Task ResumedAsync(CancellationToken token)

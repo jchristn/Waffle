@@ -45,7 +45,7 @@ namespace Waffle.Execution
             {
                 _Lock.Release();
             }
-            if (wait > TimeSpan.Zero) await Task.Delay(wait, token).ConfigureAwait(false);
+            await FullWait.RunAsync(wait, TimeProvider.System, token).ConfigureAwait(false);
         }
     }
 }
