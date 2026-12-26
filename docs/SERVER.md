@@ -332,101 +332,101 @@ The table is written from `SettingsCatalog`. After a change there, run
 
 ### Settings of `rest`
 
-| Setting | Default | Limits | Applies | Meaning |
-|---|---|---|---|---|
-| `rest.hostname` | `127.0.0.1` | text | after a restart | Address to listen on. `0.0.0.0` listens on every address, which needs your own `security.masterKey`. |
-| `rest.port` | `8840` | 0 to 65,535 | after a restart | Port. 0 picks a free port. |
-| `rest.maxBodyBytes` | `4194304` | 1,024 to 1,073,741,824 | at once | Largest JSON request body in bytes. |
-| `rest.maxUploadBytes` | `268435456` | 1,024 to 2,147,483,648 | after a restart | Largest upload in bytes, for imports, suites and packs. |
-| `rest.corsOrigins` | `http://127.0.0.1:8841, http://localhost:8841` | list | at once | Origins whose pages may call the API. `*` allows every origin. |
-| `rest.trustedProxies` | empty | list | at once | Addresses of proxies whose `X-Forwarded-For` header is believed. |
+| Setting | Name | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|---|
+| `rest.hostname` | Listen address | `127.0.0.1` | text | after a restart | Address the server listens on. `0.0.0.0` listens on every address, which needs your own `security.masterKey`. |
+| `rest.port` | Port | `8840` | 0 to 65,535 | after a restart | Port the server listens on. 0 picks a free port. |
+| `rest.maxBodyBytes` | Largest request body | `4194304` | 1,024 to 1,073,741,824 bytes | at once | Largest JSON body that a request may have. |
+| `rest.maxUploadBytes` | Largest upload | `268435456` | 1,024 to 2,147,483,648 bytes | after a restart | Largest file for imports, suites and packs. |
+| `rest.corsOrigins` | Allowed web origins | `http://127.0.0.1:8841, http://localhost:8841` | list | at once | Origins whose pages may call the API. `*` allows every origin. |
+| `rest.trustedProxies` | Trusted proxies | empty | list | at once | Addresses of proxies whose `X-Forwarded-For` header is believed. |
 
 ### Settings of `database`
 
-| Setting | Default | Limits | Applies | Meaning |
-|---|---|---|---|---|
-| `database.type` | `sqlite` | `sqlite`, `postgresql` | after a restart | `sqlite` or `postgresql`. |
-| `database.filename` | `data/waffle.db` | text | after a restart | SQLite file. |
-| `database.hostname` | `localhost` | text | after a restart | PostgreSQL host. |
-| `database.port` | `5432` | 1 to 65,535 | after a restart | PostgreSQL port. |
-| `database.name` | `waffle` | text | after a restart | PostgreSQL database. |
-| `database.username` | empty | text | after a restart | PostgreSQL user. |
-| `database.password` | empty | text | after a restart | PostgreSQL password. Secret: the API never returns it. |
-| `database.requireEncryption` | `false` | `true`, `false` | after a restart | Whether PostgreSQL must use TLS. |
-| `database.maxConnections` | `50` | 5 to 1,000 | after a restart | Largest number of PostgreSQL connections. |
+| Setting | Name | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|---|
+| `database.type` | Database type | `sqlite` | `sqlite`, `postgresql` | after a restart | SQLite keeps everything in one file. PostgreSQL is a server of its own. |
+| `database.filename` | SQLite file | `data/waffle.db` | text | after a restart | Path of the database file. Used only with SQLite. |
+| `database.hostname` | PostgreSQL host | `localhost` | text | after a restart | Name or address of the PostgreSQL server. |
+| `database.port` | PostgreSQL port | `5432` | 1 to 65,535 | after a restart | Port of the PostgreSQL server. |
+| `database.name` | PostgreSQL database | `waffle` | text | after a restart | Name of the database on the PostgreSQL server. |
+| `database.username` | PostgreSQL user | empty | text | after a restart | User name on the PostgreSQL server. |
+| `database.password` | PostgreSQL password | empty | text | after a restart | Password of the PostgreSQL user. Secret: the API never returns it. |
+| `database.requireEncryption` | Require TLS for PostgreSQL | `false` | `true`, `false` | after a restart | Whether connections to PostgreSQL must use TLS. |
+| `database.maxConnections` | PostgreSQL connections | `50` | 5 to 1,000 | after a restart | Most connections to PostgreSQL at the same time. |
 
 ### Settings of `security`
 
-| Setting | Default | Limits | Applies | Meaning |
-|---|---|---|---|---|
-| `security.masterKey` | empty | text | after a restart | Key that encrypts stored secrets, 32 to 1,024 characters. Empty uses the development key, which works only on this computer. Secret: the API never returns it. |
-| `security.previousMasterKey` | empty | text | after a restart | Former master key, so that secrets encrypted with it can still be read. Secret: the API never returns it. |
-| `security.passwordIterations` | `600000` | 100,000 to 10,000,000 | at once | PBKDF2 iterations of new password hashes. |
-| `security.sessionHours` | `24` | 1 to 720 | at once | Lifetime of a session in hours. |
-| `security.loginMaxFailures` | `10` | 1 to 1,000 | at once | Failed sign-ins of one account before it has to wait. |
-| `security.loginLockoutMinutes` | `15` | 1 to 1,440 | at once | Minutes an account waits, and the time over which failures count. |
-| `security.loginMaxPerMinute` | `60` | 1 to 100,000 | at once | Sign-in attempts from one address in a minute. Attempts to enroll a runner have the same limit and are counted on their own. |
-| `security.allowedEndpointHosts` | empty | list | at once | Hosts that subjects may use. Empty allows every host except link-local and metadata addresses. `*.example.com` allows subdomains. |
+| Setting | Name | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|---|
+| `security.masterKey` | Master key | empty | text | after a restart | Key that encrypts stored secrets, 32 to 1,024 characters. Empty uses the development key, which works only on this computer. Secret: the API never returns it. |
+| `security.previousMasterKey` | Previous master key | empty | text | after a restart | Former master key, so that secrets encrypted with it can still be read. Secret: the API never returns it. |
+| `security.passwordIterations` | Password hash iterations | `600000` | 100,000 to 10,000,000 | at once | PBKDF2 iterations of new password hashes. |
+| `security.sessionHours` | Session lifetime | `24` | 1 to 720 hours | at once | How long a session lasts after signing in. |
+| `security.loginMaxFailures` | Failed sign-ins before a wait | `10` | 1 to 1,000 | at once | Failed sign-ins of one account before it has to wait. |
+| `security.loginLockoutMinutes` | Wait after failed sign-ins | `15` | 1 to 1,440 minutes | at once | How long an account waits, and the time over which failures count. |
+| `security.loginMaxPerMinute` | Sign-in attempts per minute | `60` | 1 to 100,000 | at once | Most sign-in attempts from one address in a minute. Attempts to enroll a runner have the same limit and are counted on their own. |
+| `security.allowedEndpointHosts` | Allowed endpoint hosts | empty | list | at once | Hosts that subjects may use. Empty allows every host except link-local and metadata addresses. `*.example.com` allows subdomains. |
 
 ### Settings of `runs`
 
-| Setting | Default | Limits | Applies | Meaning |
-|---|---|---|---|---|
-| `runs.serverExecutor` | `true` | `true`, `false` | at once | Whether the server itself runs evaluations. When false, only runners do. |
-| `runs.maxActive` | `4` | 1 to 1,000 | at once | Runs in progress at the same time. |
-| `runs.maxActivePerTenant` | `2` | 1 to 1,000 | at once | Runs in progress at the same time for one tenant. |
-| `runs.maxModelRequests` | `16` | 1 to 10,000 | at once | Model requests in flight over all runs. |
-| `runs.maxModelRequestsPerHost` | `4` | 1 to 10,000 | at once | Model requests in flight to one host. |
-| `runs.telemetryLevel` | `full` | `summary`, `standard`, `full` | at once | Highest telemetry level a run may ask for, and the level of runs that name none. A request above it is refused. |
+| Setting | Name | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|---|
+| `runs.serverExecutor` | Run evaluations on the server | `true` | `true`, `false` | at once | Whether the server itself runs evaluations. If not, only runners do. |
+| `runs.maxActive` | Runs at once | `4` | 1 to 1,000 | at once | Most runs in progress at the same time. |
+| `runs.maxActivePerTenant` | Runs at once per tenant | `2` | 1 to 1,000 | at once | Most runs in progress at the same time for one tenant. |
+| `runs.maxModelRequests` | Model requests at once | `16` | 1 to 10,000 | at once | Most model requests in flight over all runs. |
+| `runs.maxModelRequestsPerHost` | Model requests at once per host | `4` | 1 to 10,000 | at once | Most model requests in flight to one host. |
+| `runs.telemetryLevel` | Highest telemetry level | `full` | `summary`, `standard`, `full` | at once | Highest telemetry level a run may ask for, and the level of runs that name none. A request above it is refused. |
 
 ### Settings of `content`
 
-| Setting | Default | Limits | Applies | Meaning |
-|---|---|---|---|---|
-| `content.directory` | `data/content` | text | after a restart | Folder for captured content, reports and exports. |
-| `content.limitBytes` | `21474836480` | 1,048,576 to 1,125,899,906,842,624 | at once | Storage limit in bytes. At the limit, new runs capture at `standard`. |
-| `content.warnPercent` | `80` | 1 to 100 | at once | Share of the limit at which the server warns, in percent. |
+| Setting | Name | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|---|
+| `content.directory` | Content folder | `data/content` | text | after a restart | Folder for captured content, reports and exports. |
+| `content.limitBytes` | Storage limit | `21474836480` | 1,048,576 to 1,125,899,906,842,624 bytes | at once | Most storage that content may use. At the limit, new runs capture at `standard`. |
+| `content.warnPercent` | Storage warning | `80` | 1 to 100 percent | at once | Share of the storage limit at which the server warns. |
 
 ### Settings of `retention`
 
-| Setting | Default | Limits | Applies | Meaning |
-|---|---|---|---|---|
-| `retention.contentDays` | `30` | 1 to 3,650 | at once | Days to keep captured content of runs that are not pinned, with the journal that an unfinished run is continued from. |
-| `retention.telemetryDays` | `365` | 1 to 3,650 | at once | Days to keep detailed telemetry rows. Scores, checks and performance results are kept. |
-| `retention.requestHistoryDays` | `30` | 1 to 3,650 | at once | Days to keep request history. |
-| `retention.auditDays` | `365` | 1 to 3,650 | at once | Days to keep audit events. |
-| `retention.jobDays` | `30` | 1 to 3,650 | at once | Days to keep finished jobs and exported files. |
-| `retention.pausedRunDays` | `0` | 0 to 3,650 | at once | Days after which a run that is still paused is cancelled, so that its journal can be deleted. 0 never cancels one. |
-| `retention.sweepMinutes` | `60` | 1 to 1,440 | at once | Minutes between clean-ups. |
+| Setting | Name | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|---|
+| `retention.contentDays` | Keep captured content | `30` | 1 to 3,650 days | at once | How long to keep captured content of runs that are not pinned, with the journal that an unfinished run is continued from. |
+| `retention.telemetryDays` | Keep detailed telemetry | `365` | 1 to 3,650 days | at once | How long to keep detailed telemetry rows. Scores, checks and performance results are kept. |
+| `retention.requestHistoryDays` | Keep request history | `30` | 1 to 3,650 days | at once | How long to keep request history. |
+| `retention.auditDays` | Keep audit events | `365` | 1 to 3,650 days | at once | How long to keep audit events. |
+| `retention.jobDays` | Keep finished jobs | `30` | 1 to 3,650 days | at once | How long to keep finished jobs and exported files. |
+| `retention.pausedRunDays` | Cancel paused runs after | `0` | 0 to 3,650 days | at once | Time after which a run that is still paused is cancelled, so that its journal can be deleted. 0 never cancels one. |
+| `retention.sweepMinutes` | Time between clean-ups | `60` | 1 to 1,440 minutes | at once | How often the server deletes what is past its time. |
 
 ### Settings of `requestHistory`
 
-| Setting | Default | Limits | Applies | Meaning |
-|---|---|---|---|---|
-| `requestHistory.enabled` | `true` | `true`, `false` | at once | Whether requests to this server are recorded. |
-| `requestHistory.maxBodyBytes` | `65536` | 0 to 1,048,576 | at once | Largest part of a body to record in bytes. 0 records no bodies. |
+| Setting | Name | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|---|
+| `requestHistory.enabled` | Record requests | `true` | `true`, `false` | at once | Whether requests to this server are recorded. |
+| `requestHistory.maxBodyBytes` | Recorded part of a body | `65536` | 0 to 1,048,576 bytes | at once | Largest part of a body to record. 0 records no bodies. |
 
 ### Settings of `logging`
 
-| Setting | Default | Limits | Applies | Meaning |
-|---|---|---|---|---|
-| `logging.level` | `info` | `debug`, `info`, `warn`, `error` | at once | Lowest severity to log: `debug`, `info`, `warn` or `error`. |
-| `logging.console` | `true` | `true`, `false` | after a restart | Whether to log to the console. |
-| `logging.filename` | empty | text | after a restart | Log file. Empty writes no file. A date is added to the name. |
-| `logging.syslogHost` | empty | text | after a restart | Syslog server. Empty sends nothing. |
-| `logging.syslogPort` | `514` | 1 to 65,535 | after a restart | Syslog port. |
-| `logging.retentionDays` | `30` | 1 to 3,650 | after a restart | Days to keep log files. |
+| Setting | Name | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|---|
+| `logging.level` | Log level | `info` | `debug`, `info`, `warn`, `error` | at once | Lowest severity to log. |
+| `logging.console` | Log to the console | `true` | `true`, `false` | after a restart | Whether to log to the console. |
+| `logging.filename` | Log file | empty | text | after a restart | Path of the log file. A date is added to the name. Empty writes no file. |
+| `logging.syslogHost` | Syslog server | empty | text | after a restart | Name or address of a syslog server. Empty sends nothing. |
+| `logging.syslogPort` | Syslog port | `514` | 1 to 65,535 | after a restart | Port of the syslog server. |
+| `logging.retentionDays` | Keep log files | `30` | 1 to 3,650 days | after a restart | How long to keep log files. |
 
 ### Settings of `metrics`
 
-| Setting | Default | Limits | Applies | Meaning |
-|---|---|---|---|---|
-| `metrics.enabled` | `true` | `true`, `false` | at once | Whether `/metrics` answers. |
-| `metrics.otlpEndpoint` | empty | text | after a restart | OTLP endpoint of a collector, such as `http://127.0.0.1:4317`. Empty sends nothing. |
-| `metrics.otlpProtocol` | `grpc` | `grpc`, `http` | after a restart | `grpc`, usually on port 4317, or `http`, usually on port 4318. |
-| `metrics.otlpMetrics` | `true` | `true`, `false` | after a restart | Whether metrics go to the OTLP endpoint. Turn it off when Prometheus reads `/metrics`. |
-| `metrics.otlpTraces` | `true` | `true`, `false` | after a restart | Whether traces go to the OTLP endpoint. |
-| `metrics.otlpLogs` | `true` | `true`, `false` | after a restart | Whether log lines go to the OTLP endpoint. |
-| `metrics.sampleSeconds` | `15` | 1 to 3,600 | at once | Seconds between two counts of runs, jobs, runners and storage for the metrics. |
+| Setting | Name | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|---|
+| `metrics.enabled` | Metrics page | `true` | `true`, `false` | at once | Whether `/metrics` answers. |
+| `metrics.otlpEndpoint` | OTLP endpoint | empty | text | after a restart | Address of a collector, such as `http://127.0.0.1:4317`. Empty sends nothing. |
+| `metrics.otlpProtocol` | OTLP protocol | `grpc` | `grpc`, `http` | after a restart | gRPC usually uses port 4317, and HTTP port 4318. |
+| `metrics.otlpMetrics` | Send metrics to OTLP | `true` | `true`, `false` | after a restart | Whether metrics go to the OTLP endpoint. Turn it off when Prometheus reads `/metrics`. |
+| `metrics.otlpTraces` | Send traces to OTLP | `true` | `true`, `false` | after a restart | Whether traces go to the OTLP endpoint. |
+| `metrics.otlpLogs` | Send logs to OTLP | `true` | `true`, `false` | after a restart | Whether log lines go to the OTLP endpoint. |
+| `metrics.sampleSeconds` | Time between counts | `15` | 1 to 3,600 seconds | at once | Time between two counts of runs, jobs, runners and storage for the metrics. |
 
 <!-- settings:end -->

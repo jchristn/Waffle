@@ -31,9 +31,19 @@ namespace Waffle.Server.Core.Settings
         public string Type { get; }
 
         /// <summary>
-        /// Description.
+        /// Name in words, in English. The dashboard translates it.
+        /// </summary>
+        public string Title { get; }
+
+        /// <summary>
+        /// Description in English, with technical words between backticks. The dashboard translates it.
         /// </summary>
         public string Description { get; }
+
+        /// <summary>
+        /// What a number counts: one of <see cref="SettingUnits.All"/>. Null when the title says it, or for other types.
+        /// </summary>
+        public string? Unit { get; private init; }
 
         /// <summary>
         /// Smallest value of a number.
@@ -68,12 +78,13 @@ namespace Waffle.Server.Core.Settings
             get { return "WAFFLE_" + Regex.Replace(Name, "(?<=[a-z])([A-Z])", "_$1", RegexOptions.CultureInvariant).Replace('.', '_').ToUpperInvariant(); }
         }
 
-        private SettingDefinition(string name, string type, string description, bool live, Func<ServerSettings, string?> get, Action<ServerSettings, string> set)
+        private SettingDefinition(string name, string type, string title, string description, bool live, Func<ServerSettings, string?> get, Action<ServerSettings, string> set)
         {
             Name = Require.NotBlank(name, nameof(name));
             Group = name.Split('.')[0];
             Type = type;
-            Description = description;
+            Title = Require.NotBlank(title, nameof(title));
+            Description = Require.NotBlank(description, nameof(description));
             Live = live;
             _Get = get;
             _Set = set;
@@ -102,37 +113,37 @@ namespace Waffle.Server.Core.Settings
             _Set(settings, value);
         }
 
-        internal static SettingDefinition Number(string name, string description, long min, long max, bool live, Func<ServerSettings, long> get, Action<ServerSettings, long> set)
+        internal static SettingDefinition Number(string name, string title, string description, string? unit, long min, long max, bool live, Func<ServerSettings, long> get, Action<ServerSettings, long> set)
         {
-            return new SettingDefinition(name, "integer", description, live, s => get(s).ToString(CultureInfo.InvariantCulture), (s, v) =>
+            return new SettingDefinition(name, "integer", title, description, live, s => get(s).ToString(CultureInfo.InvariantCulture), (s, v) =>
             {
                 if (!Int64.TryParse(v.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long number)) throw new FieldException(name, "invalid", name + " must be a whole number.");
                 set(s, Require.Range(number, min, max, name));
             })
-            { Minimum = min, Maximum = max };
+            { Minimum = min, Maximum = max, Unit = unit == null || SettingUnits.All.Contains(unit) ? unit : throw new ArgumentException("There is no unit " + unit + ".", nameof(unit)) };
         }
 
-        internal static SettingDefinition Flag(string name, string description, bool live, Func<ServerSettings, bool> get, Action<ServerSettings, bool> set)
+        internal static SettingDefinition Flag(string name, string title, string description, bool live, Func<ServerSettings, bool> get, Action<ServerSettings, bool> set)
         {
-            return new SettingDefinition(name, "boolean", description, live, s => get(s) ? "true" : "false", (s, v) =>
+            return new SettingDefinition(name, "boolean", title, description, live, s => get(s) ? "true" : "false", (s, v) =>
             {
                 if (!Boolean.TryParse(v, out bool flag)) throw new FieldException(name, "invalid", name + " must be true or false.");
                 set(s, flag);
             });
         }
 
-        internal static SettingDefinition List(string name, string description, bool live, Func<ServerSettings, List<string>> get, Action<ServerSettings, List<string>> set)
+        internal static SettingDefinition List(string name, string title, string description, bool live, Func<ServerSettings, List<string>> get, Action<ServerSettings, List<string>> set)
         {
-            return new SettingDefinition(name, "list", description, live, s => String.Join(",", get(s)), (s, v) =>
+            return new SettingDefinition(name, "list", title, description, live, s => String.Join(",", get(s)), (s, v) =>
             {
                 Require.MaxLength(v, 16384, name);
                 set(s, v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal).ToList());
             });
         }
 
-        internal static SettingDefinition Text(string name, string description, bool live, bool secret, List<string> allowed, Func<ServerSettings, string?> get, Action<ServerSettings, string?> set)
+        internal static SettingDefinition Text(string name, string title, string description, bool live, bool secret, List<string> allowed, Func<ServerSettings, string?> get, Action<ServerSettings, string?> set)
         {
-            return new SettingDefinition(name, "text", description, live, get, set) { Secret = secret, AllowedValues = allowed };
+            return new SettingDefinition(name, "text", title, description, live, get, set) { Secret = secret, AllowedValues = allowed };
         }
     }
 }

@@ -2637,8 +2637,12 @@ export interface SettingInfo {
   group: string;
   /** `text`, `integer`, `number`, `boolean` or `list`. */
   type: string;
-  /** Description. */
+  /** Name in words, in English. */
+  title: string;
+  /** Description in English. Technical words stand between backticks. */
   description: string;
+  /** Unit of the number: `bytes`, `percent`, `seconds`, `minutes`, `hours` or `days`. Null when the value has none. */
+  unit: string | null;
   /** Current value as text; lists are separated by commas. Always null for a secret. */
   value: string | null;
   /** Default as text. */
