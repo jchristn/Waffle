@@ -83,7 +83,8 @@ namespace Waffle.Generators.Output
                     w.WriteEndArray();
                     w.WriteEndObject();
                 }
-                string json = Encoding.UTF8.GetString(ms.ToArray());
+                // The same case on every system: the writer uses the line endings of the computer.
+                string json = Encoding.UTF8.GetString(ms.ToArray()).Replace("\r\n", "\n", StringComparison.Ordinal);
                 string schema = Schema(count);
                 string prompt = "Extract every person in the text below into JSON that follows this JSON Schema exactly. "
                     + "Use lowercase skill names. Reply with the JSON only, no prose and no code fence.\n\nSchema:\n" + schema + "\n\nText:\n" + prose.ToString().Trim();

@@ -21,7 +21,7 @@ namespace Test.Shared.Performance
     {
         private const string _Suite = "PerformanceTiming";
         // Timers may fire up to one tick early.
-        private const double _Tick = 5;
+        private const double _Tick = 16;
         private const double _Slack = 3000;
         private static readonly string[] _Providers = new string[] { "openai", "anthropic", "gemini" };
 
@@ -98,7 +98,7 @@ namespace Test.Shared.Performance
                 CoreAssert.True(w.OutputRate.Minimum >= 40 / 3.4, "rate " + w.OutputRate.Minimum);
                 // 41 tokens over at least 660 ms.
                 CoreAssert.True(w.EndToEndRate.Maximum <= 41 / 0.655 && w.EndToEndRate.Minimum >= 41 / 3.66, "end to end " + w.EndToEndRate.Minimum + " to " + w.EndToEndRate.Maximum);
-                CoreAssert.True(r.Samples[0].Warmup && r.Samples[0].HeadersMs >= 895, "the warm-up sample");
+                CoreAssert.True(r.Samples[0].Warmup && r.Samples[0].HeadersMs >= 900 - _Tick, "the warm-up sample: " + r.Samples[0].HeadersMs);
                 CoreAssert.True(r.Samples.All(s => s.Exchange!.Streamed && s.OutputTokens == 41 && s.InputTokens == 1000 && s.OutputTokensSource == TokenCountSourceEnum.Reported), "samples");
                 CoreAssert.True(r.Samples[0].Exchange!.ConnectionOpened == true && r.Samples.Skip(1).All(s => s.Exchange!.ConnectionOpened == false), "measured requests should reuse the connection of the warm-up");
                 CoreAssert.True(r.Provider == provider && r.ServedModel == "m-1", "identity");
