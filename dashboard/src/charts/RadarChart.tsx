@@ -42,7 +42,7 @@ export default function RadarChart({ title, note, axes, series }: { title: strin
   const { t } = useText();
   const [ref, width] = useWidth(420);
   const [at, setAt] = useState<number | null>(null);
-  const height = Math.min(400, Math.max(300, width * 0.75));
+  const height = Math.min(520, Math.max(300, width * 0.6));
   const cx = width / 2, cy = height / 2, radius = Math.max(40, Math.min(width / 2 - 92, height / 2 - 38));
   // Without room for the names, the axes have numbers and a list below says what they mean.
   const named = namePlaces(axes.map((a) => a.name), cx, cy, radius, width);

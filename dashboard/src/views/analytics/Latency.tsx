@@ -25,7 +25,7 @@ export default function Latency() {
     <>
       <PageHeader page="performance" />
       <AnalyticsFilters filter={filter} selects={[{ name: 'subjectId', label: label('field', 'subjectId'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) }]} />
-      {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : <div className="grid-2">{chart('medianMs')}{chart('p95Ms')}</div>}
+      {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : <div className="charts">{chart('medianMs')}{chart('p95Ms')}</div>}
       <DataTable
         id="latency" title={t('analytics.latency')} load={useCallback((q, s) => api.list('analytics/latency', { ...q, createdAfterUtc, subjectId }, s), [api, createdAfterUtc, subjectId])} rowId={(g) => `${g.key} ${g.source}`} rowName={(g) => g.key}
         columns={withCell(withCell(columnsFor<LatencyGroup>('!key', 'source', 'count', 'minimumMs', 'medianMs', 'meanMs', 'p95Ms', 'maximumMs'), 'key', (g) => g.key, { label: label('field', 'model') }), 'source', (g) => label('latencySource', g.source))}

@@ -229,3 +229,21 @@ for (const [width, locale, theme] of [[1280, 'en', 'dark'], [1280, 'ar', 'light'
     }
   });
 }
+
+for (const width of [1280, 1920]) {
+  test(`every chart in Analytics has the full width at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    for (const route of [PLACE, ...VIEWS.map((v) => `${PLACE}?view=${v}`), '/analytics/quality', '/analytics/performance', '/analytics/usage', '/analytics/errors']) {
+      await go(page, route);
+      await expect(page.locator('#main .chart').first(), route).toBeVisible();
+      const narrow = await page.locator('#main .chart').evaluateAll((charts) => charts.flatMap((x) => {
+        const page = document.querySelector('#main')!, style = getComputedStyle(page);
+        const room = page.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const card = x.closest('.card') ?? x, own = card.getBoundingClientRect().width;
+        return own < room * 0.95 ? [`${x.querySelector('h2, h3')?.textContent}: ${Math.round(own)} of ${Math.round(room)}`] : [];
+      }));
+      expect(narrow, route).toEqual([]);
+    }
+  });
+}

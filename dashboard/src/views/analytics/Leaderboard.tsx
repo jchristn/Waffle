@@ -119,7 +119,7 @@ export default function Leaderboard() {
             : view === 'side' ? <SideBySide key={profiles.map(entryKey).join()} profiles={profiles} entries={ranked} />
             : (
               <>
-                <div className="grid-2"><MeasureBars profiles={profiles} of="speed" /><MeasureBars profiles={profiles} of="answer" /><MeasureBars profiles={profiles} of="tokensPerSolved" /><MeasureBars profiles={profiles} of="solved" /></div>
+                <div className="charts"><MeasureBars profiles={profiles} of="speed" /><MeasureBars profiles={profiles} of="answer" /><MeasureBars profiles={profiles} of="tokensPerSolved" /><MeasureBars profiles={profiles} of="solved" /></div>
                 {profiles.some((p) => p.tokensPerSecond !== null) && <Weigh profiles={profiles} x={measure('speed')} y={measure('score')} />}
               </>
             )}

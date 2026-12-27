@@ -107,13 +107,13 @@ export function QualityCharts({ profiles, entries }: Props & { entries: readonly
       <StackBars title={t('charts.outcomes')} note={t('charts.outcomesNote')} share nameHead={label('field', 'model')} format={(v) => formatNumber(v)} endText={(r) => formatPercent(r.values[0]! / Math.max(1, r.values.reduce((a, b) => a + b, 0)))}
         parts={[{ name: t('outcome.solved'), color: 'var(--status-good)' }, { name: t('outcome.partial'), color: 'var(--status-warning)' }, { name: t('outcome.failed'), color: 'var(--status-critical)' }, { name: t('outcome.error'), color: 'var(--chart-muted)' }]}
         rows={ranked(shown, measure('solved')).map(({ profile: p }) => ({ key: entryKey(p), name: entryName(p), values: [p.solved, p.partial, p.failed, p.errors], details: facts(p, t).slice(0, 1), onPick: open(p) }))} />
-      <div className="grid-2">
+      <div className="charts">
         {dimensions.map((id) => <ScorePlot key={id} title={label('dimension', id)} rows={entries.flatMap((e) => { const d = e.dimensions.find((x) => x.dimension === id && x.ranked); return d ? [{ e, d }] : []; }).sort((a, b) => b.d.score - a.d.score).slice(0, MODELS).map(({ e, d }) => ({ key: entryKey(e), name: entryName(e), entries: [d], details: [{ name: label('field', 'cases'), value: formatNumber(d.cases) }], onPick: () => void navigate(`/runs/${d.runId}/cases?dimension=${encodeURIComponent(id)}`) }))} />)}
       </div>
       <PartGrid profiles={shown} rows={parts} by="subDimension" title={t('charts.behaviors')} note={t('leaderboard.tableNote')} />
       <PartGrid profiles={shown} rows={apart} by="template" title={t('charts.apart')} note={t('charts.apartNote')} />
       {tests.length > 0 && <BarList title={t('charts.hardest')} note={t('charts.hardestNote')} nameHead={label('field', 'template')} valueHead={t('charts.meanScore')} max={1} format={(v) => formatPercent(v)} rows={[...tests].sort((a, b) => a.mean - b.mean).slice(0, TESTS).map((r) => ({ key: r.id, name: r.id, value: r.mean, details: [{ name: label('field', 'dimension'), value: label('dimension', r.dimension) }, { name: t('charts.gap'), value: formatPercent(r.gap) }] }))} />}
-      <div className="grid-2">
+      <div className="charts">
         <MeasureBars profiles={profiles} of="checks" />
         <MeasureBars profiles={profiles} of="steady" note={t('charts.steadyNote')} />
       </div>
@@ -131,7 +131,7 @@ export function SpeedCharts({ profiles }: Props) {
   return (
     <>
       {otherHosts(profiles) && <Notice>{t('charts.hosts', { names: formatList([...new Set(profiles.flatMap((p) => p.endpointHosts))].sort()) })}</Notice>}
-      <div className="grid-2">
+      <div className="charts">
         <MeasureBars profiles={profiles} of="speed" note={t('charts.speedNote')} />
         <SpreadPlot profiles={profiles} title={label('field', 'answerTokensPerSecond')} of={(p) => p.answerTokensPerSecond} format={(v) => formatNumber(v, 1)} more />
         <SpreadPlot profiles={profiles} title={label('field', 'answerMs')} of={(p) => p.answerMs} format={(v) => formatDuration(v)} more={false} time />
@@ -155,7 +155,7 @@ export function UseCharts({ profiles }: Props) {
   const parts = [{ name: label('field', 'inputTokens'), color: seriesColor(0) }, { name: label('field', reasoning ? 'reasoningTokens' : 'outputTokens'), color: seriesColor(1) }, ...(reasoning ? [{ name: t('charts.otherOutput'), color: seriesColor(2) }] : [])];
   return (
     <>
-      <div className="grid-2">
+      <div className="charts">
         <SpreadPlot profiles={profiles} title={label('field', 'answerTokens')} of={(p) => p.answerTokens} format={(v) => formatCompact(v)} more={false} />
         <MeasureBars profiles={profiles} of="tokensPerSolved" note={t('charts.tokensPerSolvedNote')} />
         <StackBars title={t('charts.split')} note={t('charts.splitNote')} parts={parts} nameHead={label('field', 'model')} format={(v) => formatCompact(v)}
@@ -183,7 +183,7 @@ export function WeighCharts({ profiles, value, set }: Props & { value: (name: st
     <>
       <div className="row filter-row">{choice('x', x)}{choice('y', y)}</div>
       <Weigh profiles={profiles} x={x} y={y} height={460} />
-      {others.length > 0 && <div className="grid-2">{others.map(([a, b]) => <Weigh key={`${a} ${b}`} profiles={profiles} x={measure(a)} y={measure(b)} height={300} />)}</div>}
+      {others.length > 0 && <div className="charts">{others.map(([a, b]) => <Weigh key={`${a} ${b}`} profiles={profiles} x={measure(a)} y={measure(b)} height={400} />)}</div>}
     </>
   );
 }
@@ -214,7 +214,7 @@ export function SideBySide({ profiles, entries }: Props & { entries: readonly Le
       </section>
       {chosen.length === 0 ? <Notice>{t('charts.chooseFirst')}</Notice> : (
         <>
-          <div className="grid-2">
+          <div className="charts">
             {ids.length > 2 && <RadarChart title={t('leaderboard.table')} axes={ids.map((id) => ({ key: id, name: label('dimension', id) }))} series={shape((x) => ids.map((id) => { const d = score(x, id); return d && { place: d.score, value: d.score, text: formatPercent(d.score) }; }))} />}
             {traits.length > 2 && <RadarChart title={t('charts.traits')} note={t('charts.traitsNote')} axes={traits.map((m) => ({ key: m.key, name: m.text(t) }))} series={shape(({ p }) => traits.map((m) => { const v = m.value(p); return v === null ? null : { place: ofBest(m, v, profiles), value: v, text: m.format(v) }; }))} />}
           </div>

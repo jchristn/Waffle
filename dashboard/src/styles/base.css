@@ -31,6 +31,8 @@ code, pre, .mono { font-family: var(--mono); font-size: 0.8125rem; }
 .stack { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); align-content: start; }
 .stack-sm { display: grid; gap: var(--sp-2); grid-template-columns: minmax(0, 1fr); }
 .grid-2 { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+/* Charts in Analytics stand one below the other, each over the full width. */
+.charts { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); }
 .grid-3 { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
 .skip-link { position: absolute; inset-inline-start: 8px; top: -60px; z-index: 100; background: var(--accent); color: var(--on-accent); padding: 8px 14px; border-radius: var(--radius); }
 .skip-link:focus { top: 8px; }

@@ -105,7 +105,7 @@ dimension in a table. A score opens the cases behind it. The rules:
 
 The same list is at `GET /api/v1/analytics/leaderboard`, and in MCP as `waffle_get_leaderboard`.
 
-The buttons above the charts switch between six views:
+Every chart in Analytics takes the full width of the page. The buttons above the charts switch between six views:
 
 | View | Shows |
 |---|---|
