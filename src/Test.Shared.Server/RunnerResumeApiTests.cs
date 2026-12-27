@@ -123,8 +123,10 @@ namespace Test.Shared.Server
             }
             run = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             int sent = model.Count - before;
-            // A request that a cancellation cut off is sent again, and there is at most one, because the run does one at a time.
-            CoreAssert.True(sent >= before && sent <= before + 2, "requests at the model: " + sent + " instead of " + before + " and at most two that were cut off");
+            // The run does one trial at a time. One that a cancellation cut off starts again from its first request.
+            int longest = (await host.Viewer.GetAsync("/api/v1/runs/" + whole.Id + "/trials?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Trial>>().Objects.Max(t => t.Requests);
+            CoreAssert.True(longest > 1, "a trial with several requests");
+            CoreAssert.True(sent >= before && sent <= before + 2 * longest, "requests at the model: " + sent + " instead of " + before + " and at most twice the " + longest + " of the longest trial");
             CoreAssert.True(run.Requests >= whole.Requests && run.Requests <= sent, "requests of the run: " + run.Requests + " of " + sent);
             CoreAssert.True(run.EarlierRequests == 0 && run.EarlierInputTokens == 0, "nothing was given up");
             // A request that was answered just before the cancellation is counted, and so is the one that repeats it.

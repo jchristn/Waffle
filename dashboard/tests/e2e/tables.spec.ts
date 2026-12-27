@@ -149,8 +149,9 @@ const cutAtEdges = (page: Page): Promise<{ start: number; end: number; seen: str
           if (gone) column.hidden.push(text);
           for (const r of Array.from(range.getClientRects())) {
             const atLeft = r.left < left - 0.6 && r.right > left + 0.6, atRight = r.left < right - 0.6 && r.right > right + 0.6;
+            // The page hides from half a pixel on. What lies between the two limits may be hidden or not.
+            if ((r.left < left - 0.4 && r.right > left + 0.4) || (r.left < right - 0.4 && r.right > right + 0.4)) column.cut = true;
             if (!atLeft && !atRight) continue;
-            column.cut = true;
             if (!numeric && !/\p{Nd}/u.test(text)) continue;
             result[atLeft !== rtl ? 'start' : 'end']++;
             // Beside the menus the menu column itself lies over the numbers, which another test measures.
