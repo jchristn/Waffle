@@ -132,7 +132,6 @@ namespace Waffle.Cli.Tui.Screens
 
             _Kpis = new LinesView();
             _Top = new DataTable<ReportSummary>()
-                .Column(TuiColumns.Fixed<ReportSummary>("#", r => (_TopRows.IndexOf(r) + 1).ToString(CultureInfo.InvariantCulture), false, 3))
                 .Column(TuiColumns.Of<ReportSummary>("Model", r => r.Model, false, 3, 10))
                 .Column(Score())
                 .Column(TuiColumns.Of<ReportSummary>("Weakest", r => r.Weakest, false, 3, 18));

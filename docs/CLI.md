@@ -24,15 +24,16 @@ options are checked against the ranges listed below; a value out of range exits 
 6. [list](#list)
 7. [validate](#validate)
 8. [compare](#compare)
-9. [report](#report)
-10. [replay](#replay)
-11. [judge calibrate](#judge-calibrate)
-12. [view and tui](#view-and-tui)
-13. [profile](#profile)
-14. [resume](#resume)
-15. [journal](#journal)
-16. [run-profile](#run-profile)
-17. [Files and environment variables](#files-and-environment-variables)
+9. [rank](#rank)
+10. [report](#report)
+11. [replay](#replay)
+12. [judge calibrate](#judge-calibrate)
+13. [view and tui](#view-and-tui)
+14. [profile](#profile)
+15. [resume](#resume)
+16. [journal](#journal)
+17. [run-profile](#run-profile)
+18. [Files and environment variables](#files-and-environment-variables)
 18. [Examples](#examples)
 
 ## Install
@@ -80,6 +81,7 @@ new terminal afterwards. The WSL scripts ignore the Windows PATH, so the Linux `
 | `waffle runner <action>` | Connects this computer to a Waffle server and runs evaluations for it. See [Runner](RUNNER.md). |
 | `waffle validate [--suite-dir <dir>]` | Validates a suite folder (or the built-in suites) against the case format. |
 | `waffle compare --baseline <a.json> --candidate <b.json>` | Paired comparison with significance; exits 1 on regression. |
+| `waffle rank <report.json> <report.json> ...` | Ranks the models of several reports. Those that cannot be told apart share a range of ranks. |
 | `waffle report <report.json> --format table\|md\|json` | Re-renders a report. |
 | `waffle replay <report.json>` | Re-grades stored transcripts with the current graders, without calling the model. |
 | `waffle judge calibrate --labels <file>` | Reports the judge's Cohen's kappa against human labels. |
@@ -348,6 +350,24 @@ Exits 1 on a regression, or when the case sets differ without `--allow-partial`.
 change could be significant with so few matched cases. It is a warning and does not change the exit code
 (`docs/SCORING.md`). `not certain` means that the score moved by more than the tolerance, but too few cases changed in one
 direction to rule out chance. `md` and `json` also list every case that changed, with both scores.
+
+## rank
+
+```
+waffle run --run-profile ranking --model <model> --output <model>.json     # once for each model
+waffle rank <report.json> <report.json> ... [options]
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--dimension <id>` | the ten of the selection `ranking` | Rank by this dimension alone. |
+| `--tests` | off | Check the tests instead of the models: the share of models that solve each template, its discrimination and its flags. Needs reports of at least five models. |
+| `--format md\|json` | `md` | Output format. `json` also has every pair of models with its p-value, and with `--tests` every case. |
+| `--output <file>` | stdout | Write to a file. |
+
+A rank is a range, such as 2 to 5: models that cannot be told apart share it, and a model is first alone only when it is better than every
+other one beyond chance. A report that does not qualify is listed without a rank and with the reason, for example too few trials. A `quick` run
+never qualifies. [Validity](VALIDITY.md) explains the statistics, the conditions, and what a rank does not say. The exit code is 0 whatever the ranking is.
 
 ## report
 

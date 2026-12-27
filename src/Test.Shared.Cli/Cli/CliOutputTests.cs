@@ -60,6 +60,34 @@ namespace Test.Shared.Cli
                     CliHarness.Assert(r.Stdout.Contains("\u2502 Dimension") && r.Stdout.Contains("regression"), "Expected the table with a regression row: " + r.Stdout);
                     CliHarness.Assert(r.Stdout.TrimEnd().EndsWith("RESULT: REGRESSION", StringComparison.Ordinal), "Expected a final RESULT line.");
                 }, null),
+                Case("Rank", "rank shows ranges, groups and reasons, and with --tests the quality of the tests", async ct =>
+                {
+                    string dir = CliHarness.TempDir();
+                    List<string> paths = new List<string>();
+                    for (int m = 0; m < 5; m++)
+                    {
+                        // Models 0 and 1 are equally good, and the others solve fewer cases.
+                        EvaluationReport report = ReportSamples.Make("model-" + m, Enumerable.Range(0, 60).Select(i => i % 10 < 10 - 2 * Math.Max(1, m) ? 1.0 : 0.0).ToList());
+                        report.Settings.Trials = 3;
+                        for (int i = 0; i < report.Cases.Count; i++) report.Cases[i].Template = "t" + (i / 5);
+                        string path = Path.Combine(dir, m + ".json");
+                        await JsonReportWriter.WriteFileAsync(report, path, ct).ConfigureAwait(false);
+                        paths.Add(path);
+                    }
+                    string dimension = (await JsonReportWriter.ReadFileAsync(paths[0], ct).ConfigureAwait(false)).Cases[0].Dimension;
+                    CliRunResult all = await CliHarness.RunAsync(new[] { "rank" }.Concat(paths).ToArray(), null, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(all, 0);
+                    CliHarness.Assert(all.Stdout.Contains("Without a rank", StringComparison.Ordinal) && all.Stdout.Contains("Dimensions that count were not measured", StringComparison.Ordinal), "Expected reasons: " + all.Stdout);
+                    CliRunResult one = await CliHarness.RunAsync(new[] { "rank", "--dimension", dimension }.Concat(paths).ToArray(), null, ct).ConfigureAwait(false);
+                    CliHarness.Assert(one.Stdout.Contains("| 1 to 2 | model-0 |", StringComparison.Ordinal) && one.Stdout.Contains("| 1 to 2 | model-1 |", StringComparison.Ordinal) && one.Stdout.Contains("| 5 | model-4 |", StringComparison.Ordinal), "Expected a shared range: " + one.Stdout);
+                    CliRunResult json = await CliHarness.RunAsync(new[] { "rank", "--format", "json", "--dimension", dimension }.Concat(paths).ToArray(), null, ct).ConfigureAwait(false);
+                    CliHarness.Assert(json.Stdout.Contains("\"adjustedPValue\"", StringComparison.Ordinal) && json.Stdout.Contains("\"rankTo\": 2", StringComparison.Ordinal), "Expected pairs: " + json.Stdout);
+                    CliRunResult tests = await CliHarness.RunAsync(new[] { "rank", "--tests", "--output", Path.Combine(dir, "tests.md") }.Concat(paths).ToArray(), null, ct).ConfigureAwait(false);
+                    CliHarness.ExpectExit(tests, 0);
+                    CliHarness.Assert((await File.ReadAllTextAsync(Path.Combine(dir, "tests.md"), ct).ConfigureAwait(false)).Contains("| t0 | 5 | 5 |", StringComparison.Ordinal), "Expected the templates.");
+                    CliHarness.ExpectExit(await CliHarness.RunAsync(new[] { "rank", paths[0] }, null, ct).ConfigureAwait(false), 2);
+                    CliHarness.ExpectExit(await CliHarness.RunAsync(new[] { "rank", paths[0], paths[1], "--dimension", "nothing" }, null, ct).ConfigureAwait(false), 2);
+                }, null),
                 Case("CompareTooFew", "compare says when there are too few cases to tell, and the exit code stays 0", async ct =>
                 {
                     string dir = CliHarness.TempDir();

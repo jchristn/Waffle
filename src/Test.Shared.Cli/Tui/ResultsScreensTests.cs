@@ -215,6 +215,8 @@ namespace Test.Shared.Tui
                     TuiAssert.True(screen.Rows[2].StartedUtc.Day == 6, "The incomplete report must be left out by default.");
                     TuiAssert.Contains(text, "Settings differ", "Leaderboard warning");
                     TuiAssert.Contains(text, "Sorted by overall", "Leaderboard sort");
+                    TuiAssert.Contains(text, "No model qualifies for a rank", "Leaderboard without ranks");
+                    TuiAssert.True(screen.Rows.All(r => screen.RankText(r) == "-" && screen.Note(r).Length > 0), "Each model without a rank needs a reason.");
                     TuiAssert.True(screen.Map.Rows == 3 && screen.Map.Columns == 3, "The heat map must have 3 models by overall and 2 dimensions.");
                     TuiAssert.True(screen.Dimensions.SequenceEqual(new[] { "instructions", "context" }), "Dimensions in report order expected.");
 
