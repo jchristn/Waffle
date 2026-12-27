@@ -18,7 +18,7 @@ namespace Test.Shared.Docs
         private static readonly Regex _Option = new Regex(@"(?<![\w=-])--[a-z][a-z0-9-]*", RegexOptions.CultureInvariant);
         private static readonly Regex _RepoPath = new Regex(@"^(?:\./)?((?:\.github|assets|baselines|dashboard|docker|docs|labels|packs|run-profiles|schemas|scripts|src|suites)/[\w./-]+)$", RegexOptions.CultureInvariant);
         // Commands whose first word after the name is an action.
-        private static readonly string[] _WithActions = new string[] { "journal", "list", "trace", "judge", "profile", "pack", "run-profile", "runner" };
+        private static readonly string[] _WithActions = new string[] { "journal", "list", "trace", "judge", "profile", "pack", "run-profile", "runner", "benchmark" };
         // Options of other programs that the documents name on their own.
         private static readonly string[] _Foreign = new string[]
         {
@@ -234,7 +234,7 @@ namespace Test.Shared.Docs
         private static bool TakesModel(string name, string[] words)
         {
             string action = words.Length > 1 ? words[1] : "";
-            return name == "run" || name == "check" || name == "perf" || (name == "pack" && action == "run") || (name == "profile" && action == "save");
+            return name == "run" || name == "check" || name == "perf" || ((name == "pack" || name == "benchmark") && action == "run") || (name == "profile" && action == "save");
         }
 
         // The options that are missing, or null.

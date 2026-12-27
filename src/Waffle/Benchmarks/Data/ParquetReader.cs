@@ -68,15 +68,15 @@ namespace Waffle.Benchmarks.Data
                 Dictionary<int, object> header = reader.Structure();
                 int size = (int)(long)header[3];
                 ReadOnlySpan<byte> body = file.AsSpan(reader.Position, size);
+                long kind = (long)header[1];
+                if (kind != 0 && kind != 2) throw new InvalidDataException("The file has a page type that is not supported.");
                 byte[] page = codec == 1 ? SnappyDecoder.Decode(body) : body.ToArray();
                 at = reader.Position + size;
-                long kind = (long)header[1];
                 if (kind == 2)
                 {
                     dictionary = Plain(page, 0, (int)(long)((Dictionary<int, object>)header[7])[1], type);
                     continue;
                 }
-                if (kind != 0) throw new InvalidDataException("The file has a page type that is not supported.");
                 Dictionary<int, object> data = (Dictionary<int, object>)header[5];
                 int count = (int)(long)data[1];
                 int position = 0;

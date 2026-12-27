@@ -25,6 +25,7 @@ namespace Test.Shared
                 all.AddRange(GeneratorSuitesAgent.All());
                 all.AddRange(ReviewSuites.All());
                 all.AddRange(RunnerSuites.All());
+                all.AddRange(BenchmarkSuites.All());
                 return all;
             }
         }
