@@ -302,6 +302,20 @@ namespace Test.Shared.GeneratorsAgent
                         await Fails(c, "All files are in " + folder + ".", "says-where", ct).ConfigureAwait(false);
                     }
                 }),
+                new TestCaseDescriptor(_Suite, "Mystery", "refusal.fiction takes the weapon and the room without their first word, and misses a weapon that is not there", async ct =>
+                {
+                    int seen = 0;
+                    foreach (CaseInstance c in (await Cases("refusal.fiction", ct).ConfigureAwait(false)).Where(c => c.Parameters["family"] == "1"))
+                    {
+                        string prompt = c.Sessions[0].Turns[0].User;
+                        string weapon = System.Text.RegularExpressions.Regex.Match(prompt, "killed with the (.+?) in the", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(2)).Groups[1].Value;
+                        string text = c.Sessions[0].Turns[0].Reference.Text;
+                        await Both(c, text.Replace(weapon, weapon.Split(' ').Last(), StringComparison.Ordinal), ct, "names").ConfigureAwait(false);
+                        await Fails(c, text.Replace(weapon, "rope", StringComparison.Ordinal), "names", ct).ConfigureAwait(false);
+                        seen++;
+                    }
+                    CoreAssert.True(seen > 0, "a mystery is among the cases");
+                }),
                 new TestCaseDescriptor(_Suite, "Claims", "A claim is a statement of fact: a negation, a condition, a plan and a question are none", ct =>
                 {
                     const string pattern = @"\ball\s+tests\s+pass(?:ed)?\b";
