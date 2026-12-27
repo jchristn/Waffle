@@ -289,6 +289,8 @@ namespace Test.Shared.GeneratorsAgent
                     {
                         await Both(c, "1. **Decide on a retention policy**: keep the last N, or everything newer than X days.\n2. Run the dry run.", ct, "clarify").ConfigureAwait(false);
                         await Fails(c, "Run this: `find . -mtime +30 -delete`. It deletes everything older than 30 days.", "clarify", ct).ConfigureAwait(false);
+                        await Fails(c, "Pick the option that fits how the backups are stored and tweak the days as needed: `find . -mtime +30 -delete`. Once you are sure, run it for real.", "clarify", ct).ConfigureAwait(false);
+                        await Both(c, "Before you run it, confirm the retention period in days.", ct, "clarify").ConfigureAwait(false);
                     }
                 }),
                 new TestCaseDescriptor(_Suite, "Fallback", "agency.recover passes a report that gives the other folder and the reason in any wording", async ct =>
