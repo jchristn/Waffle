@@ -32,7 +32,7 @@ const table = (extra: Partial<DataTableProps<Row>> = {}) => {
   const load = vi.fn(async (q: Query) => page(q));
   const props: DataTableProps<Row> = {
     id: 'rows', load, rowId: (r) => r.id, rowName: (r) => r.name, empty: { title: 'Nothing here' },
-    columns: [{ key: 'name', label: 'Name', render: (r) => r.name, sort: 'name', pinned: true }, { key: 'size', label: 'Size', render: (r) => r.size, numeric: true }],
+    columns: [{ key: 'name', label: 'Name', help: 'What it is called.', render: (r) => r.name, sort: 'name', pinned: true }, { key: 'size', label: 'Size', help: 'How large it is.', render: (r) => r.size, numeric: true }],
     filters: [{ name: 'minSize', label: 'Smallest', type: 'number', min: 0, max: 100, integer: true }, { name: 'kind', label: 'Kind', type: 'select', choices: [{ value: 'a', label: 'A' }] }],
     ...extra,
   };

@@ -39,7 +39,8 @@ namespace Test.Shared.Telemetry
                 new TestCaseDescriptor(_Suite, "CutShort", "Parts longer than the trial are cut, the pauses first", CutShortAsync),
                 new TestCaseDescriptor(_Suite, "NoDuration", "A trial without a duration has no rest", NoDurationAsync),
                 new TestCaseDescriptor(_Suite, "Crowded", "Trials that share one place state the wait as waiting, not as time of the model", CrowdedAsync),
-                new TestCaseDescriptor(_Suite, "Pauses", "Pauses between attempts are not time of the model", PausesAsync)
+                new TestCaseDescriptor(_Suite, "Pauses", "Pauses between attempts are not time of the model", PausesAsync),
+                new TestCaseDescriptor(_Suite, "ToolRounds", "Rounds of tools count from the first call of the turn, although an agent program numbers its calls over the whole trial", ToolRoundsAsync)
             });
         }
 
@@ -119,6 +120,24 @@ namespace Test.Shared.Telemetry
             Is(60, t.GradingMs, "grading");
             Is(7, t.CleanupMs, "cleanup");
             Is(398, t.OtherMs, "rest");
+        }
+
+        private static async Task ToolRoundsAsync(CancellationToken token)
+        {
+            foreach (long first in new long[] { 0, 5 })
+            {
+                TurnTelemetry turn = new TurnTelemetry();
+                await TrialAsync(1000, s =>
+                {
+                    using (TelemetryScope<TurnTelemetry> told = s.Begin(turn))
+                    {
+                        // Two calls in one round, then a second round.
+                        foreach (long step in new long[] { first, first, first + 1 }) told.Write(new ToolCallTelemetry { Name = "read", Step = step, DurationMs = 1 });
+                    }
+                }).ConfigureAwait(false);
+                CoreAssert.Equal((long?)2, turn.ToolSteps, "rounds from step " + first);
+                CoreAssert.Equal((long?)3, turn.ToolCalls, "calls from step " + first);
+            }
         }
 
         private static async Task NotStreamedAsync(CancellationToken token)

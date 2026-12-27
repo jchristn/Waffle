@@ -46,8 +46,8 @@ export default function CodeViewer({ text, title, pretty = true, truncatedFrom, 
         <span>{title ?? t('code.content')}</span>
         <span className="row-tight">
           <span className="muted small hide-small">{t('code.lines', { count: lines.length, value: formatNumber(lines.length) })}</span>
-          {formatted !== text && <button type="button" className="btn btn-ghost btn-small" aria-pressed={exact} onClick={() => setExact((v) => !v)}>{exact ? t('code.formatted') : t('code.exact')}</button>}
-          <button type="button" className="btn btn-ghost btn-small" aria-pressed={wrap} onClick={() => setWrap((v) => !v)}>{t('code.wrap')}</button>
+          {formatted !== text && <button type="button" className="btn btn-ghost btn-small" data-hint={t('hint.codeExact')} aria-pressed={exact} onClick={() => setExact((v) => !v)}>{exact ? t('code.formatted') : t('code.exact')}</button>}
+          <button type="button" className="btn btn-ghost btn-small" data-hint={t('hint.codeWrap')} aria-pressed={wrap} onClick={() => setWrap((v) => !v)}>{t('code.wrap')}</button>
           <CopyButton value={text} name={title} />
         </span>
       </figcaption>
@@ -55,7 +55,7 @@ export default function CodeViewer({ text, title, pretty = true, truncatedFrom, 
       <pre className={wrap ? 'code-body code-wrap' : 'code-body'} style={{ maxHeight }} tabIndex={0} role="region" aria-label={title ?? t('code.content')} dir="auto">{cut ? lines.slice(0, FIRST_LINES).join('\n') : shown}</pre>
       {(cut || truncatedFrom) && (
         <div className="code-foot">
-          {cut && <button type="button" className="btn btn-small" onClick={() => setAll(true)}>{t('code.showAll', { value: formatNumber(lines.length) })}</button>}
+          {cut && <button type="button" className="btn btn-small" data-hint={t('hint.codeAll')} onClick={() => setAll(true)}>{t('code.showAll', { value: formatNumber(lines.length) })}</button>}
           {truncatedFrom ? <span className="row-tight"><Icon name="alert" size={13} />{t('code.truncated', { size: formatBytes(truncatedFrom) })}</span> : null}
         </div>
       )}
@@ -81,7 +81,7 @@ export function DiffViewer(props: DiffProps) {
       <figcaption className="code-head">
         <span className="wrap-anywhere ltr">{title}</span>
         <span className="row-tight">
-          <span className="diff-count" title={t('code.diffSummary', { added: formatNumber(added), removed: formatNumber(removed) })}><b className="diff-plus">+{formatNumber(added)}</b> <b className="diff-minus">-{formatNumber(removed)}</b></span>
+          <span className="diff-count" data-hint={t('code.diffSummary', { added: formatNumber(added), removed: formatNumber(removed) })}><b className="diff-plus">+{formatNumber(added)}</b> <b className="diff-minus">-{formatNumber(removed)}</b></span>
           <CopyButton value={unified ?? after ?? ''} name={title} />
         </span>
       </figcaption>
@@ -89,7 +89,7 @@ export function DiffViewer(props: DiffProps) {
         <table>
           <tbody>
             {lines.slice(0, 5000).map((l, i) => (
-              <tr key={i} className={`diff-${l.kind}`}>
+              <tr key={i} className={`diff-${l.kind}`} data-hint={t(l.kind === 'add' ? 'hint.diffAdd' : l.kind === 'del' ? 'hint.diffDel' : 'hint.diffSame')}>
                 <td className="diff-num">{l.before}</td><td className="diff-num">{l.after}</td>
                 <td className="diff-sign">{l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : ' '}</td>
                 <td className="diff-text">{revealHidden(l.text)}</td>

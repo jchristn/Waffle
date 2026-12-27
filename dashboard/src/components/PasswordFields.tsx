@@ -11,7 +11,7 @@ export function usePasswordForm(): PasswordForm {
   const specs = useMemo<FieldSpec[]>(() => [
     { name: 'currentPassword', label: label('field', 'currentPassword'), type: 'password', required: true, maxLength: 1024, autoComplete: 'current-password' },
     { name: 'newPassword', label: label('field', 'newPassword'), type: 'password', required: true, minLength: 8, maxLength: 1024, autoComplete: 'new-password', help: t('password.rule') },
-    { name: 'repeat', label: t('password.repeat'), type: 'password', required: true, maxLength: 1024, autoComplete: 'new-password' },
+    { name: 'repeat', label: t('password.repeat'), hint: t('hint.repeatPassword'), type: 'password', required: true, maxLength: 1024, autoComplete: 'new-password' },
   ], [t, label]);
   const state = useForm(specs);
   const mismatch = state.values.repeat && state.values.repeat !== state.values.newPassword ? t('password.mismatch') : null;

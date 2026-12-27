@@ -11,10 +11,10 @@ function PageFailed() {
   return (
     <div className="state state-error" role="alert">
       <Icon name="alert" size={26} />
-      <h1>{t('error.pageFailed')}</h1>
+      <h1 data-hint={t('hint.pageFailed')}>{t('error.pageFailed')}</h1>
       <div className="muted">{t('error.pageFailedHelp')}</div>
       {/* The browser remembers a file that did not arrive, so only a new start of the page asks for it again. */}
-      <button type="button" className="btn" onClick={() => window.location.reload()}><Icon name="refresh" />{t('common.retry')}</button>
+      <button type="button" className="btn" data-hint={t('hint.reload')} onClick={() => window.location.reload()}><Icon name="refresh" />{t('common.retry')}</button>
     </div>
   );
 }

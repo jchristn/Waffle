@@ -18,6 +18,7 @@ export type SubjectAccess = 'api' | 'harness' | 'command';
 export type RunnerState = 'offline' | 'online' | 'revoked';
 export type SecretKeyState = 'current' | 'previous' | 'development' | 'missing';
 export type RunState = 'queued' | 'waitingForRunner' | 'running' | 'pausing' | 'paused' | 'cancelling' | 'completed' | 'incomplete' | 'failed' | 'cancelled';
+export type RunStateGroup = 'open' | 'unsuccessful';
 export type RunSource = 'server' | 'import' | 'replay';
 export type JobState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type ExportFormat = 'json' | 'markdown';
@@ -529,15 +530,15 @@ export interface Run {
   passedPackTrials: number;
   /** Cases that did not apply. */
   notApplicableCount: number;
-  /** Checks. */
+  /** Checks that count for the score. */
   checksTotal: number;
-  /** Checks passed. */
+  /** Those that passed. */
   checksPassed: number;
   /** Input tokens. */
   inputTokens: number;
   /** Output tokens. */
   outputTokens: number;
-  /** Requests. */
+  /** Requests that were sent, each retry included. */
   requests: number;
   /** Retries. */
   retries: number;
@@ -697,7 +698,7 @@ export interface RunProgress {
   retries: number;
   /** Requests to judges. */
   judgeRequests: number;
-  /** Checks of the trials that ended. */
+  /** Checks of the trials that ended, those that count for the score. */
   checksTotal: number;
   /** Those that passed. */
   checksPassed: number;
@@ -863,9 +864,9 @@ export interface RunDimension {
   cases: number;
   /** Graded trials. */
   trials: number;
-  /** Checks. */
+  /** Checks that count for the score. */
   checksTotal: number;
-  /** Checks passed. */
+  /** Those that passed. */
   checksPassed: number;
   /** Checks graded mechanically. */
   checksDeterministic: number;
@@ -1011,9 +1012,9 @@ export interface Trial {
   status: string;
   /** Score, 0 to 1. */
   score: number;
-  /** Start. */
+  /** When it was ready to start. Its work began `queueMs` later. */
   startedUtc: string | null;
-  /** Milliseconds from the start of the run. */
+  /** Milliseconds from the start of the run until it was ready to start. Its work began `queueMs` later. */
   startOffsetMs: number | null;
   /** Duration of the conversation with the model, as the report states it: waits before and between requests included, the queue and grading left out. */
   durationMs: number;
@@ -1053,7 +1054,7 @@ export interface Trial {
   cacheWriteTokens: number | null;
   /** Reasoning tokens. */
   reasoningTokens: number | null;
-  /** Requests. */
+  /** Requests that were sent, each retry included. */
   requests: number;
   /** Retries. */
   retries: number;
@@ -1063,9 +1064,9 @@ export interface Trial {
   errorClass: string | null;
   /** Why the trial ended early, one of `stopReason` in the code lists. */
   stopReason: string | null;
-  /** Checks. */
+  /** Checks that count for the score. */
   checksTotal: number;
-  /** Checks passed. */
+  /** Those that passed. */
   checksPassed: number;
   /** Whether its conversation was kept. */
   hasTranscript: boolean;
@@ -1589,7 +1590,7 @@ export interface WorkspaceCommand {
   executable: string;
   /** Arguments. Withheld from callers who may not read content. */
   arguments: string[];
-  /** Relative working directory. */
+  /** Working directory, on the machine that ran the command. */
   workingDirectory: string | null;
   /** Names of environment variables that were set. */
   environmentNames: string[];
@@ -1683,7 +1684,7 @@ export interface HarnessEvent {
   sequence: number;
   /** Event type. */
   eventType: string;
-  /** Milliseconds from the start of the trial. */
+  /** Milliseconds from the start of the agent program. */
   offsetMs: number | null;
   /** Event as received. */
   payloadId: string | null;
@@ -2543,9 +2544,9 @@ export interface RunPerformance {
   contextComparison: string | null;
   /** Why the endpoint's context size is not known, in English, or null when it is known or was not looked up. */
   contextReason: string | null;
-  /** Median total time of new prompts, or null when the cache was not measured. */
+  /** Median time to the first output, or in total when the replies were not streamed, of new prompts, or null when the cache was not measured. */
   cacheColdMedianMs: number | null;
-  /** Median total time of repeated prompts, or null when the cache was not measured. */
+  /** Median time to the first output, or in total when the replies were not streamed, of repeated prompts, or null when the cache was not measured. */
   cacheWarmMedianMs: number | null;
   /** Runs of the same tenant that used the host during the measurement and made it wait, at most 10, with their present names. Runs that were deleted are left out. Empty when there were none, and when the other work belongs to another tenant: nothing tells that. */
   sharedRuns: RunReference[];
@@ -2845,7 +2846,7 @@ export interface ModelProfile {
   failed: number;
   /** Trials that ended with an error. They are not graded. */
   errors: number;
-  /** Checks of the graded trials. */
+  /** Checks of the graded trials that count for the score. */
   checksTotal: number;
   /** Checks that passed. */
   checksPassed: number;
@@ -2917,7 +2918,7 @@ export interface ValueSpread {
   median: number;
   /** 75th percentile. */
   p75: number;
-  /** 95th percentile, or null below 20 trials. */
+  /** 95th percentile by nearest rank, or null below 20 trials. */
   p95: number | null;
   /** Largest value. */
   maximum: number;
@@ -2961,7 +2962,7 @@ export interface ScorePoint {
 export interface LatencyGroup {
   /** Model. */
   key: string;
-  /** `attempts`: the time of each request. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out. */
+  /** `attempts`: the time of each request that was answered, without those that failed. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out. */
   source: string;
   /** Measurements. */
   count: number;

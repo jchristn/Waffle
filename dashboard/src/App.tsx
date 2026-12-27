@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes, useNavigate } from 'react-router-dom';
+import Hints from './components/Hints.tsx';
 import Layout from './components/Layout.tsx';
 import RequireRole from './components/RequireRole.tsx';
 import SignInAgain from './components/SignInAgain.tsx';
@@ -115,6 +116,7 @@ export default function App() {
       <FeedbackProvider>
         <SessionProvider>
           <RouterProvider router={router} />
+          <Hints />
         </SessionProvider>
       </FeedbackProvider>
     </ThemeProvider>

@@ -32,7 +32,7 @@ export default function Telemetry() {
   return (
     <>
       <PageHeader page="telemetry" />
-      <TabLinks name={t('telemetry.kinds')} active={kind} tabs={KINDS.map((k) => ({ key: k, to: `/telemetry/${k}`, label: t(`telemetry.${k}`) }))} />
+      <TabLinks name={t('telemetry.kinds')} active={kind} tabs={KINDS.map((k) => ({ key: k, to: `/telemetry/${k}`, label: t(`telemetry.${k}`), hint: t(`hint.telemetry.${k}`) }))} />
       {kind === 'catalog' ? <Catalog /> : <Search key={kind} kind={kind} />}
     </>
   );
@@ -50,8 +50,8 @@ function Search({ kind }: { kind: Exclude<Kind, 'catalog'> }) {
   return (
     <>
       <DataTable
-        id={`telemetry.${kind}`} title={t(`telemetry.${kind}`)} defaultSort="-createdUtc" load={load} rowId={(r) => r.id} rowName={nameOf} onOpen={setView} columns={columnsFor<Found>(...specs)} filters={[...filters(), ...timeFilters()]}
-        actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => setView(r) }, { label: t('request.openTrial'), icon: 'run', disabled: !r.trialId, onSelect: () => void navigate(`/runs/${r.runId}/trials/${r.trialId ?? ''}?at=${r.id}`) }, { label: t('baseline.openRun'), icon: 'run', onSelect: () => void navigate(`/runs/${r.runId}`) }]}
+        id={`telemetry.${kind}`} title={t(`telemetry.${kind}`)} about={t(`hint.telemetry.${kind}`)} defaultSort="-createdUtc" load={load} rowId={(r) => r.id} rowName={nameOf} onOpen={setView} columns={columnsFor<Found>(...specs)} filters={[...filters(), ...timeFilters()]}
+        actions={(r) => [{ label: t('common.view'), hint: t('hint.viewTelemetry'), icon: 'eye', onSelect: () => setView(r) }, { label: t('request.openTrial'), hint: t('hint.telemetryTrial'), icon: 'run', disabled: !r.trialId, onSelect: () => void navigate(`/runs/${r.runId}/trials/${r.trialId ?? ''}?at=${r.id}`) }, { label: t('baseline.openRun'), hint: t('hint.openRun'), icon: 'run', onSelect: () => void navigate(`/runs/${r.runId}`) }]}
         empty={{ title: t('telemetry.none'), body: t('telemetry.noneHelp'), icon: 'search' }}
       />
       {view && (kind === 'requests' ? <RequestInspector request={view as unknown as ModelRequest} onClose={() => setView(null)} /> : <RecordInspector kind={record} record={view} title={nameOf(view)} onClose={() => setView(null)} />)}
@@ -71,8 +71,8 @@ function Catalog() {
   return (
     <>
       <DataTable
-        id="catalog" title={t('telemetry.catalog')} load={useCallback((q, s) => api.list('telemetry/catalog', q, s), [api])} rowId={(f) => `${f.recordKind}.${f.name}`} rowName={(f) => f.name} onOpen={setView} columns={columns}
-        filters={[searchFilter(), { name: 'recordKind', label: label('field', 'recordKind'), type: 'select', choices: Object.entries(CATALOG_KINDS).map(([value, record]) => ({ value, label: recordText(record) })) }]}
+        id="catalog" title={t('telemetry.catalog')} about={t('hint.telemetry.catalog')} load={useCallback((q, s) => api.list('telemetry/catalog', q, s), [api])} rowId={(f) => `${f.recordKind}.${f.name}`} rowName={(f) => f.name} onOpen={setView} columns={columns}
+        filters={[searchFilter(), { name: 'recordKind', label: label('field', 'recordKind'), help: t('hint.catalogRecord'), type: 'select', choices: Object.entries(CATALOG_KINDS).map(([value, record]) => ({ value, label: recordText(record) })) }]}
         empty={{ title: t('table.none') }}
       />
       {view && <RecordInspector kind="TelemetryField" record={view} title={label('field', view.name)} onClose={() => setView(null)} />}

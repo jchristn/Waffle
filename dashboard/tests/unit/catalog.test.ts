@@ -36,6 +36,13 @@ describe('records', () => {
     const missing = (Object.keys(RECORDS) as RecordKind[]).flatMap((k) => fieldsOf(k).filter((f) => !(`field.${f.name}` in ENGLISH)).map((f) => `${k}.${f.name}`));
     expect(missing).toEqual([]);
   });
+  it('have an explanation for every field and every status', () => {
+    const missing = (Object.keys(RECORDS) as RecordKind[]).flatMap((k) => fieldsOf(k).filter((f) => !(`fieldHelp.${f.name}` in ENGLISH)).map((f) => `${k}.${f.name}`));
+    expect(missing).toEqual([]);
+    const statuses = Object.keys(ENGLISH).filter((k) => /^status\.\w+$/.test(k)).map((k) => k.slice(7));
+    expect(statuses.length).toBeGreaterThan(20);
+    expect(statuses.filter((n) => !(`statusHelp.${n}` in ENGLISH))).toEqual([]);
+  });
   it('contain every column the tables ask for', () => {
     const problems: string[] = [];
     let found = 0;

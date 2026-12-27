@@ -12,14 +12,14 @@ export interface ScoreRow { key: string; name: string; entries: readonly (ScoreE
 const pct = (v: number) => `${Math.min(100, Math.max(0, v * 100))}%`;
 
 /** Scores from 0 to 100% with their 95% intervals. One entry per run, so the same plot compares runs. */
-export default function ScorePlot({ title, note, rows, series, slots }: { title: string; note?: string; rows: readonly ScoreRow[]; series?: readonly string[]; /** Color slots of the series, when another chart of the page shows the same ones. */ slots?: readonly number[] }) {
+export default function ScorePlot({ title, note, help, rows, series, slots }: { title: string; note?: string; help?: string; rows: readonly ScoreRow[]; series?: readonly string[]; /** Color slots of the series, when another chart of the page shows the same ones. */ slots?: readonly number[] }) {
   const { t, label } = useText();
   const text = (e: ScoreEntry | null | undefined) => (e && e.score !== null ? `${formatPercent(e.score)}${e.low !== null && e.high !== null ? ` (${formatPercent(e.low)} - ${formatPercent(e.high)})` : ''}` : NO_VALUE);
   const { on, tip } = useTip();
   const names = series ?? [t('chart.score')];
   const color = (i: number) => seriesColor(slots?.[i] ?? i);
   return (
-    <ChartFrame title={title} note={note} legend={names.map((n, i) => ({ name: n, color: color(i) }))} table={{ head: [t('chart.name'), ...names], rows: rows.map((r) => [r.name, ...r.entries.map(text)]), values: rows.map((r) => [r.name, ...r.entries.map((e) => e?.score ?? null)]) }}>
+    <ChartFrame title={title} note={note} help={help} legend={names.map((n, i) => ({ name: n, color: color(i) }))} table={{ head: [t('chart.name'), ...names], rows: rows.map((r) => [r.name, ...r.entries.map(text)]), values: rows.map((r) => [r.name, ...r.entries.map((e) => e?.score ?? null)]) }}>
       <div className="scores">
         <div className="score-axis" aria-hidden="true"><span /><span className="score-scale" dir="ltr">{[0, 0.25, 0.5, 0.75, 1].map((v) => <span key={v} style={{ left: pct(v) }}>{formatPercent(v, 0)}</span>)}</span><span /></div>
         {rows.map((r) => {

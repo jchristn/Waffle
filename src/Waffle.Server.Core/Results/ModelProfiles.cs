@@ -81,7 +81,7 @@ namespace Waffle.Server.Core.Results
             bool tails = known.Count >= TailCount;
             return new ValueSpread
             {
-                Count = known.Count, Mean = known.Average(), Minimum = known[0], P05 = tails ? At(known, 0.05) : null, P25 = At(known, 0.25), Median = At(known, 0.5), P75 = At(known, 0.75), P95 = tails ? At(known, 0.95) : null, Maximum = known[known.Count - 1]
+                Count = known.Count, Mean = known.Average(), Minimum = known[0], P05 = tails ? Rank(known, 5) : null, P25 = At(known, 0.25), Median = At(known, 0.5), P75 = At(known, 0.75), P95 = tails ? Rank(known, 95) : null, Maximum = known[known.Count - 1]
             };
         }
 
@@ -92,6 +92,14 @@ namespace Waffle.Server.Core.Results
                 Id = id(g[0]), Dimension = g[0].Dimension, Score = score(g), Trials = g.Count, Solved = g.Count(t => t.Solved),
                 MedianAnswerMs = Spread(g.Select(t => t.AnswerMs))?.Median, MeanOutputTokens = Spread(g.Select(t => t.OutputTokens > 0 ? (double?)t.OutputTokens : null))?.Mean
             }).OrderBy(p => p.Dimension, StringComparer.Ordinal).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
+        }
+
+        /// <summary>
+        /// Percentile of sorted values by nearest rank, as in the performance step and the analytics.
+        /// </summary>
+        private static double Rank(List<double> sorted, int percent)
+        {
+            return sorted[Math.Clamp((int)Math.Ceiling(sorted.Count * percent / 100m) - 1, 0, sorted.Count - 1)];
         }
 
         /// <summary>

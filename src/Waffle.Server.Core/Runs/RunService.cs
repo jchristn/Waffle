@@ -122,7 +122,7 @@ namespace Waffle.Server.Core.Runs
             RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
             EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
             string level = Level(draft, false);
-            List<RunMessage> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);
+            List<RunMessage> warnings = await WarningsAsync(draft, plan, token).ConfigureAwait(false);
             List<RunMessage> measuring = new List<RunMessage>();
             RunPlanPerformance? performance = Performance(draft, warnings, measuring);
             RunPlanPacks? packs = Packs(draft);
@@ -598,7 +598,7 @@ namespace Waffle.Server.Core.Runs
             }
         }
 
-        private async Task<List<RunMessage>> WarningsAsync(RunDraft draft, CancellationToken token)
+        private async Task<List<RunMessage>> WarningsAsync(RunDraft draft, EvaluationPlan plan, CancellationToken token)
         {
             List<RunMessage> ret = new List<RunMessage>();
             if (draft.Subject.Access == SubjectAccessEnum.Harness && PerformanceStep.IsOn(draft.Profile))
@@ -606,7 +606,7 @@ namespace Waffle.Server.Core.Runs
                 ret.Add(new RunMessage(ReportMessageCodes.StepLeftOut, "The performance step will not run: " + PerformanceStep.HarnessReason + ".") { Parameters = new Dictionary<string, string> { { "step", PerformanceStep.Name }, { "error", PerformanceStep.HarnessReason } } });
             }
             bool judged = PerformanceStep.HasCases(draft.Profile) || JudgesTasks(draft);
-            if (judged && draft.Judge == null) ret.Add(new RunMessage(RunMessageCodes.NoJudge, "Without a judge, rubric checks are not graded."));
+            if (draft.Judge == null && (JudgesTasks(draft) || (PerformanceStep.HasCases(draft.Profile) && plan.JudgedChecks > 0))) ret.Add(new RunMessage(RunMessageCodes.NoJudge, "Without a judge, rubric checks are not graded."));
             if (judged && draft.Judge != null && draft.JudgeSubject?.Id == draft.Subject.Id) ret.Add(new RunMessage(RunMessageCodes.SubjectJudgesItself, "The subject judges its own answers."));
             if (draft.Packs.Count > 0)
             {
@@ -682,7 +682,7 @@ namespace Waffle.Server.Core.Runs
             Performance(draft, new List<RunMessage>(), new List<RunMessage>());
             RunExecutorOption option = await _Router.ChooseAsync(draft.Work, token).ConfigureAwait(false);
             RunSettings main = Main(draft);
-            List<RunMessage> warnings = await WarningsAsync(draft, token).ConfigureAwait(false);
+            List<RunMessage> warnings = await WarningsAsync(draft, plan, token).ConfigureAwait(false);
             string? profileId = request.ProfileId ?? parent?.ProfileId;
             // The run keeps the profile as it is now. A later change must not alter a resumed or cloned run.
             if (draft.Profile != null)

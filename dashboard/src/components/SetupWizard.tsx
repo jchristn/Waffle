@@ -17,6 +17,7 @@ import { splitTenant, useTenantField } from '../hooks/useTenantField.ts';
 import { useStored } from '../hooks/useStored.ts';
 import { useUnsaved } from '../hooks/useUnsaved.ts';
 import { formatDuration } from '../i18n/formatters.ts';
+import { fieldHint, hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorText } from '../utils/errorText.ts';
 import { endpointFields, subjectRequest } from '../views/subjectFields.ts';
@@ -135,6 +136,12 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
     } else close();
   };
   const action = step === 'password' ? t('password.change') : step === 'endpoint' ? t(entering ? 'wizard.saveEndpoint' : 'wizard.useEndpoint') : step === 'test' ? (result?.succeeded ? t('wizard.continue') : result ? t('wizard.testAgain') : t('wizard.testNow')) : subject ? t('wizard.startRun') : t('wizard.finish');
+  const actionHelp = {
+    password: t('hint.wizardPassword'),
+    endpoint: t(entering ? 'hint.wizardSave' : 'hint.wizardUse'),
+    test: t(result?.succeeded ? 'hint.wizardContinue' : 'hint.wizardTest'),
+    run: t(subject ? 'hint.wizardRun' : 'hint.wizardFinish'),
+  }[step];
 
   return (
     <Modal
@@ -144,13 +151,13 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
       onClose={() => void leave()}
       footer={(
         <>
-          {at > 0 && <button type="button" className="btn" onClick={() => move(at - 1)}>{t('wizard.back')}</button>}
-          {(at < steps.length - 1 || subject) && <button type="button" className="btn" data-testid="wizard-skip" disabled={busy} onClick={() => void skip()}>{step === 'password' ? t('wizard.skipPassword') : t('wizard.skip')}</button>}
-          <button type="button" className="btn btn-primary" disabled={busy || (step === 'test' && !subject) || (step !== 'password' && existing.loading && !existing.data)} onClick={next}>{busy ? t('common.loading') : action}</button>
+          {at > 0 && <button type="button" className="btn" data-hint={t('hint.wizardBack')} onClick={() => move(at - 1)}>{t('wizard.back')}</button>}
+          {(at < steps.length - 1 || subject) && <button type="button" className="btn" data-testid="wizard-skip" data-hint={t(step === 'password' ? 'hint.wizardSkipPassword' : at < steps.length - 1 ? 'hint.wizardSkip' : 'hint.wizardSkipRun')} disabled={busy} onClick={() => void skip()}>{step === 'password' ? t('wizard.skipPassword') : t('wizard.skip')}</button>}
+          <button type="button" className="btn btn-primary" {...hint(actionHelp, action)} disabled={busy || (step === 'test' && !subject) || (step !== 'password' && existing.loading && !existing.data)} onClick={next}>{busy ? t('common.loading') : action}</button>
         </>
       )}
     >
-      <ol className="steps">{steps.map((s, i) => <li key={s} aria-current={i === at ? 'step' : undefined} className={i < at ? 'step-done' : undefined}><span aria-hidden="true">{i < at ? <Icon name="check" size={12} /> : i + 1}</span>{t(`wizard.step.${s}`)}</li>)}</ol>
+      <ol className="steps">{steps.map((s, i) => <li key={s} {...hint(t(`wizardStepHelp.${s}`), t(`wizard.step.${s}`))} aria-current={i === at ? 'step' : undefined} className={i < at ? 'step-done' : undefined}><span aria-hidden="true">{i < at ? <Icon name="check" size={12} /> : i + 1}</span>{t(`wizard.step.${s}`)}</li>)}</ol>
       {error && <Notice tone="danger">{errorText(error)}</Notice>}
       {step === 'password' && (
         <>
@@ -163,8 +170,8 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
         <>
           {!saved && endpoints.length > 0 && (
             <div className="field">
-              <label htmlFor="wizard-existing">{t('wizard.existing')}</label>
-              <select id="wizard-existing" value={choice} onChange={(e) => pick(e.target.value)}>{endpoints.map((x) => <option key={x.id} value={x.id}>{x.model ? `${x.name} (${x.model})` : x.name}</option>)}<option value={NEW}>{t('wizard.another')}</option></select>
+              <label htmlFor="wizard-existing" {...hint(t('hint.wizardExisting'), t('wizard.existing'))}>{t('wizard.existing')}</label>
+              <select id="wizard-existing" {...hint(t('hint.wizardExisting'), t('wizard.existing'))} value={choice} onChange={(e) => pick(e.target.value)}>{endpoints.map((x) => <option key={x.id} value={x.id}>{x.model ? `${x.name} (${x.model})` : x.name}</option>)}<option value={NEW}>{t('wizard.another')}</option></select>
               <p className="field-help">{t('wizard.existingHelp')}</p>
             </div>
           )}
@@ -197,7 +204,7 @@ function EndpointFacts({ subject }: { subject: Subject }) {
   const { label } = useText();
   return (
     <dl className="record endpoint-facts">
-      {(['name', 'provider', 'endpoint', 'model'] as const).map((name) => <div key={name}><dt>{label('field', name)}</dt><dd className="wrap-anywhere"><FieldValue name={name} value={subject[name]} /></dd></div>)}
+      {(['name', 'provider', 'endpoint', 'model'] as const).map((name) => <div key={name} {...fieldHint(name)}><dt>{label('field', name)}</dt><dd className="wrap-anywhere"><FieldValue name={name} value={subject[name]} /></dd></div>)}
     </dl>
   );
 }
@@ -208,8 +215,8 @@ function TestFacts({ result }: { result: SubjectTestResponse }) {
   const names = (['durationMs', 'firstOutputMs', 'outputTokensPerSecond', 'inputTokens', 'outputTokens', 'reasoningTokens'] as const).filter((n) => result[n] !== null && result[n] !== undefined);
   return (
     <dl className="test-facts">
-      {names.map((n) => <div key={n}><dt>{label('field', n)}</dt><dd><FieldValue name={n} value={result[n]} /></dd></div>)}
-      {result.toolCalling && <div><dt>{label('field', 'toolCalling')}</dt><dd>{label('toolCalling', result.toolCalling)}</dd></div>}
+      {names.map((n) => <div key={n} {...fieldHint(n)}><dt>{label('field', n)}</dt><dd><FieldValue name={n} value={result[n]} /></dd></div>)}
+      {result.toolCalling && <div {...fieldHint('toolCalling')}><dt>{label('field', 'toolCalling')}</dt><dd>{label('toolCalling', result.toolCalling)}</dd></div>}
     </dl>
   );
 }

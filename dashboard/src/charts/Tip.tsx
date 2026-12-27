@@ -21,6 +21,8 @@ export function TipBody({ title, rows, note }: TipContent) {
 export const tipText = ({ title, rows, note }: TipContent): string => `${title}: ${rows.map((r) => (r.name ? `${r.name} ${r.value}` : r.value)).join(', ')}${note ? `. ${note}` : ''}`;
 
 export interface TipHandlers {
+  /** Tells `Hints` that this mark explains itself. */
+  'data-tip': '';
   onPointerEnter: (e: PointerEvent<Element>) => void;
   onPointerMove: (e: PointerEvent<Element>) => void;
   onPointerLeave: (e: PointerEvent<Element>) => void;
@@ -64,6 +66,7 @@ export function useTip(): { on: (content: TipContent) => TipHandlers; tip: React
   const on = useCallback((content: TipContent): TipHandlers => {
     const follow = (e: PointerEvent<Element>) => setOpen({ content, x: e.clientX, y: e.clientY, mark: e.currentTarget });
     return {
+      'data-tip': '',
       onPointerEnter: follow,
       onPointerMove: follow,
       // A finger leaves as soon as it is lifted. Its readout stays until the next touch elsewhere.

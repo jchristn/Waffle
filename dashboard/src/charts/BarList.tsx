@@ -5,11 +5,11 @@ import { tipText, useTip, type TipRow } from './Tip.tsx';
 export interface BarRow { key: string; name: string; value: number; /** More values for the readout, below the one of the bar. */ details?: readonly TipRow[]; /** A sentence for the readout. */ hint?: string; onPick?: () => void }
 
 /** Ranked horizontal bars in one color. Each bar carries its value, and its readout the details. */
-export default function BarList({ title, note, rows, format, formatFull = format, nameHead, valueHead, max, tools }: { title: string; note?: string; rows: readonly BarRow[]; format: (v: number) => string; /** Longer form of the value for the readout. */ formatFull?: (v: number) => string; nameHead: string; valueHead: string; max?: number; tools?: ReactNode }) {
+export default function BarList({ title, note, help, rows, format, formatFull = format, nameHead, valueHead, max, tools }: { title: string; note?: string; help?: string; rows: readonly BarRow[]; format: (v: number) => string; /** Longer form of the value for the readout. */ formatFull?: (v: number) => string; nameHead: string; valueHead: string; max?: number; tools?: ReactNode }) {
   const top = max ?? Math.max(...rows.map((r) => r.value), 0);
   const { on, tip } = useTip();
   return (
-    <ChartFrame title={title} note={note} tools={tools} table={{ head: [nameHead, valueHead], rows: rows.map((r) => [r.name, format(r.value)]), values: rows.map((r) => [r.name, r.value]) }}>
+    <ChartFrame title={title} note={note} help={help} tools={tools} table={{ head: [nameHead, valueHead], rows: rows.map((r) => [r.name, format(r.value)]), values: rows.map((r) => [r.name, r.value]) }}>
       <ul className="bars">
         {rows.map((r) => {
           const body = (

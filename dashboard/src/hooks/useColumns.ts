@@ -4,6 +4,8 @@ import { isStringList, useStored } from './useStored.ts';
 export interface ColumnChoice {
   key: string;
   label: string;
+  /** What the column holds. */
+  help: string;
   /** Always shown. */
   pinned?: boolean;
   /** Left out until somebody chooses it. */

@@ -14,14 +14,14 @@ export default function ExportDialog({ title, subtitle, count = 1, onExport, onC
   return (
     <Modal
       title={title} subtitle={subtitle} size="small" onClose={onClose}
-      footer={<><button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button><button type="submit" form={`${id}-form`} className="btn btn-primary">{t('export.start')}</button></>}
+      footer={<><button type="button" className="btn" data-hint={t('hint.cancel')} onClick={onClose}>{t('common.cancel')}</button><button type="submit" form={`${id}-form`} className="btn btn-primary" data-hint={t('hint.exportStart')}>{t('export.start')}</button></>}
     >
       <form id={`${id}-form`} className="form" onSubmit={(e) => { e.preventDefault(); onExport(format); }}>
         <fieldset className="stack-sm">
-          <legend>{t('export.format')}</legend>
+          <legend data-hint={t('hint.exportFormat')}>{t('export.format')}</legend>
           {FORMATS.map((f) => (
             <div key={f} className="field">
-              <label className="check"><input type="radio" name="format" value={f} checked={format === f} data-autofocus={format === f || undefined} aria-describedby={`${id}-${f}`} onChange={() => setFormat(f)} /><strong>{t(`export.${f}`)}</strong></label>
+              <label className="check" data-hint={t(`export.${f}Help`)}><input type="radio" name="format" value={f} checked={format === f} data-autofocus={format === f || undefined} aria-describedby={`${id}-${f}`} onChange={() => setFormat(f)} /><strong>{t(`export.${f}`)}</strong></label>
               <p id={`${id}-${f}`} className="field-help">{t(`export.${f}Help`)}</p>
             </div>
           ))}

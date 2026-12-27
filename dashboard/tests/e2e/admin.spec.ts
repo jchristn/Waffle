@@ -30,7 +30,7 @@ test('the chosen tenant stays after a reload, for this person only', async ({ pa
   await field(page, 'password').fill('password');
   await page.locator('button[type=submit].btn-primary').click();
   await settled(page);
-  await expect(page.locator('header .chip[title="Tenant"]')).toHaveText('Default');
+  await expect(page.locator('header .chip[data-hint-title="Tenant"]')).toHaveText('Default');
   await expect(chooser(page)).toHaveCount(0);
   expect(problems).toEqual([]);
 });

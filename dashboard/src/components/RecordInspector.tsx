@@ -6,6 +6,7 @@ import Modal from './Modal.tsx';
 import type { RecordKind } from '../api/records.ts';
 import i18next from '../i18n/index.ts';
 import { formatNumber } from '../i18n/formatters.ts';
+import { fieldHelp, hint } from '../i18n/hints.ts';
 import { recordText, useText } from '../i18n/useText.ts';
 
 const HIDDEN: ReadonlySet<string> = new Set(['missing', 'contentWithheld', 'report']);
@@ -22,6 +23,9 @@ export function missingReason(record: Readonly<Record<string, unknown>>, name: s
 }
 
 /** Every field of a record, including those without a value and the reason they have none. */
+/** For a run this field limits input and output together, for a judge only what it writes. */
+const nameOf = (kind: RecordKind, name: string) => (kind === 'Run' && name === 'maxTokens' ? 'totalTokenLimit' : name);
+
 export function RecordFields({ kind, record }: { kind: RecordKind; record: object }) {
   const { t, label } = useText();
   const [showEmpty, setShowEmpty] = useState(true);
@@ -30,16 +34,16 @@ export function RecordFields({ kind, record }: { kind: RecordKind; record: objec
   const empty = fields.filter((f) => isMissing(values[f.name]));
   return (
     <div className="stack-sm">
-      {empty.length > 0 && <label className="check"><input type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} /><span>{t('inspector.showEmpty', { count: empty.length, value: formatNumber(empty.length) })}</span></label>}
+      {empty.length > 0 && <label className="check" data-hint={t('hint.showEmpty')}><input type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} /><span>{t('inspector.showEmpty', { count: empty.length, value: formatNumber(empty.length) })}</span></label>}
       <dl className="record">
         {fields.filter((f) => showEmpty || !isMissing(values[f.name])).map((f) => {
           const absent = isMissing(values[f.name]);
-          const help = i18next.exists(`fieldHelp.${f.name}`) ? t(`fieldHelp.${f.name}`) : '';
+          const help = fieldHelp(f.name);
           const estimated = values.tokensSource === 'estimated' && /^(inputTokens|outputTokens)$/.test(f.name) && !absent;
           return (
             <div key={f.name} data-field={f.name}>
-              <dt><span>{label('field', f.name)}</span><code className="ltr">{f.name}</code>{help && <span className="muted small">{help}</span>}</dt>
-              <dd>{absent ? <span className="missing"><Icon name="minus" size={12} />{missingReason(values, f.name)}</span> : <><FieldValue name={f.name} value={values[f.name]} />{estimated && <span className="tag">{label('tokensSource', 'estimated')}</span>}</>}</dd>
+              <dt {...hint(help, label('field', nameOf(kind, f.name)))}><span>{label('field', nameOf(kind, f.name))}</span><code className="ltr">{f.name}</code></dt>
+              <dd {...hint(help, label('field', nameOf(kind, f.name)))}>{absent ? <span className="missing"><Icon name="minus" size={12} />{missingReason(values, f.name)}</span> : <><FieldValue name={f.name} value={values[f.name]} />{estimated && <span className="tag" data-hint={t('hint.estimated')}>{label('tokensSource', 'estimated')}</span>}</>}</dd>
             </div>
           );
         })}
@@ -53,10 +57,10 @@ export default function RecordInspector({ kind, record, title, onClose }: { kind
   const { t } = useText();
   const [json, setJson] = useState(false);
   return (
-    <Modal title={title} subtitle={recordText(kind)} size="large" onClose={onClose}>
+    <Modal title={title} subtitle={recordText(kind)} about={t('hint.inspector')} size="large" onClose={onClose}>
       <div className="segmented" role="group" aria-label={t('inspector.view')}>
-        <button type="button" aria-pressed={!json} onClick={() => setJson(false)}>{t('inspector.fields')}</button>
-        <button type="button" aria-pressed={json} onClick={() => setJson(true)}>JSON</button>
+        <button type="button" aria-pressed={!json} data-hint={t('hint.inspectorFields')} onClick={() => setJson(false)}>{t('inspector.fields')}</button>
+        <button type="button" aria-pressed={json} data-hint={t('hint.inspectorJson')} onClick={() => setJson(true)}>JSON</button>
       </div>
       {json ? <JsonViewer value={record} title={title} maxHeight={640} /> : <RecordFields kind={kind} record={record} />}
     </Modal>

@@ -375,8 +375,8 @@ namespace Waffle.Execution
 
         private void CountChecks(TrialResult result, int sign)
         {
-            _Checks += sign * result.Checks.Count;
-            _ChecksPassed += sign * result.Checks.Count(c => c.Status == CheckStatusEnum.Passed);
+            _Checks += sign * result.Checks.Count(c => c.Required);
+            _ChecksPassed += sign * result.Checks.Count(c => c.Required && c.Status == CheckStatusEnum.Passed);
         }
 
         private static Func<CaseInstance, int> Always(int trials)

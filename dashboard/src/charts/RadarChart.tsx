@@ -38,7 +38,7 @@ export function namePlaces(names: readonly string[], cx: number, cy: number, rad
 }
 
 /** The shape of a few models over the same axes. The rim is always the better end. */
-export default function RadarChart({ title, note, axes, series }: { title: string; note?: string; axes: readonly RadarAxis[]; series: readonly RadarSeries[] }) {
+export default function RadarChart({ title, note, help, axes, series }: { title: string; note?: string; help?: string; axes: readonly RadarAxis[]; series: readonly RadarSeries[] }) {
   const { t } = useText();
   const [ref, width] = useWidth(420);
   const [at, setAt] = useState<number | null>(null);
@@ -53,7 +53,7 @@ export default function RadarChart({ title, note, axes, series }: { title: strin
   const readout = (i: number) => ({ title: axes[i]!.name, rows: series.map((s) => ({ name: s.name, value: s.points[i]?.text ?? NO_VALUE, color: s.color })) });
   const drawn = axes.length > 2 && series.some((s) => s.points.some((p) => p !== null));
   return (
-    <ChartFrame title={title} note={note} legend={series.map((s) => ({ name: s.name, color: s.color, shape: 'line' }))}
+    <ChartFrame title={title} note={note} help={help} legend={series.map((s) => ({ name: s.name, color: s.color, shape: 'line' }))}
       table={{ head: [t('chart.name'), ...series.map((s) => s.name)], rows: drawn ? axes.map((a, i) => [a.name, ...series.map((s) => s.points[i]?.text ?? NO_VALUE)]) : [], values: axes.map((a, i) => [a.name, ...series.map((s) => s.points[i]?.value ?? null)]) }}>
       <div className="plot" ref={ref} dir="ltr">
         <svg width={width} height={height} role="group" aria-label={title}>

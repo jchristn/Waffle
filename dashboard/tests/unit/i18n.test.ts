@@ -122,7 +122,8 @@ describe('formatters', () => {
     expect(f.formatDateTime('not a date')).toBe('-');
     expect(f.formatBoolean(null)).toBe('-');
   });
-  it.each([[0.4, '0.4 ms'], [420, '420 ms'], [3200, '3.2 sec'], [61_000, '1 min, 1 sec'], [3_600_000, '1 hr'], [90_061_000, '1 day, 1 hr']])('writes %d ms', (ms, text) => expect(f.formatDuration(ms)).toBe(text));
+  it.each([[1, 0, '100%'], [0.9992, 0, '>99%'], [0.9996, 1, '>99.9%'], [0.9992, 1, '99.9%'], [0.994, 0, '99%'], [1 - 1e-12, 0, '100%'], [0, 1, '0%'], [0.0004, 1, '<0.1%'], [0.004, 0, '<1%'], [0.0005, 1, '0.1%'], [1.2, 0, '120%'], [-0.0001, 1, '-0%']])('never rounds %d to all or nothing', (ratio, digits, text) => expect(f.formatPercent(ratio, digits)).toBe(text));
+  it.each([[0.4, '0.4 ms'], [420, '420 ms'], [3200, '3.2 sec'], [61_000, '1 min, 1 sec'], [3_600_000, '1 hr'], [999.4, '999 ms'], [999.7, '1 sec'], [59_940, '59.9 sec'], [59_968, '1 min'], [90_061_000, '1 day, 1 hr']])('writes %d ms', (ms, text) => expect(f.formatDuration(ms)).toBe(text));
   it('writes sizes, shares and money', () => {
     expect(f.formatBytes(999)).toBe('999 bytes');
     expect(f.formatBytes(1536)).toBe('1.5 kB');

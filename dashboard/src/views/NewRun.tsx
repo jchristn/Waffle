@@ -18,10 +18,12 @@ import { useChoices } from '../hooks/useChoices.ts';
 import { useRemote } from '../hooks/useRemote.ts';
 import { useUnsaved } from '../hooks/useUnsaved.ts';
 import { splitTenant, useTenantField } from '../hooks/useTenantField.ts';
-import { formatCompact, formatCurrency, formatNumber } from '../i18n/formatters.ts';
+import { formatCompactCount, formatCompact, formatCount, formatCurrency, formatNumber } from '../i18n/formatters.ts';
+import { fieldHelp, hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 import { sentenceText } from '../utils/messages.ts';
 import { EARLIER_PROFILE, RUN_STEPS, startFrom, type Missing, type RunStart } from '../utils/newRun.ts';
+import { costHint, countHint } from './run/exact.ts';
 import { errorText, reasonText } from '../utils/errorText.ts';
 
 export const PRESETS: readonly string[] = ['full', 'quick', 'agent', 'integrity'];
@@ -59,7 +61,7 @@ function Duplicate({ from, subCases }: { from: string; subCases: number | null }
     // A new language must not throw away what was typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, from, subCases]));
-  if (error && !data) return error.status === 404 ? <Empty title={t('run.notFound')} icon="search" action={<Link className="btn" to="/runs">{t('nav.runs')}</Link>} /> : <ErrorState error={error} onRetry={reload} />;
+  if (error && !data) return error.status === 404 ? <Empty title={t('run.notFound')} icon="search" action={<Link className="btn" to="/runs" data-hint={t('hint.allRuns')}>{t('nav.runs')}</Link>} /> : <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Loading />;
   return <NewRunForm start={data.start} from={data.run} />;
 }
@@ -96,15 +98,15 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
 
   const specs: FieldSpec[] = [
     ...(tenantField ? [tenantField] : []),
-    { name: 'subjectId', label: label('field', 'subjectId'), type: 'select', required: true, choices: subjects.map((s) => ({ value: s.id, label: s.model ? `${s.name} (${s.model})` : s.name, tenantId: s.tenantId })) },
+    { name: 'subjectId', label: label('field', 'subjectId'), type: 'select', hint: t('hint.runSubject'), required: true, choices: subjects.map((s) => ({ value: s.id, label: s.model ? `${s.name} (${s.model})` : s.name, tenantId: s.tenantId })) },
     { name: 'profileId', label: label('field', 'profileId'), type: 'select', choices: [...(given.profile ? [{ value: EARLIER_PROFILE, label: t('newRun.earlierProfile') }] : []), ...profiles.map((p) => ({ value: p.id, label: p.name, tenantId: p.tenantId }))], help: t('newRun.profileHelp') },
     { name: 'judgeId', label: label('field', 'judgeId'), type: 'select', choices: judges.map((j) => ({ value: j.id, label: j.name, tenantId: j.tenantId })), help: t('newRun.judgeHelp') },
-    { name: 'name', label: label('field', 'name'), type: 'text', maxLength: 256, help: t('newRun.nameHelp') },
+    { name: 'name', label: label('field', 'name'), type: 'text', maxLength: 256, hint: `${t('hint.runName')} ${t('newRun.nameHelp')}`, help: t('newRun.nameHelp') },
     { name: 'steps', label: label('field', 'steps'), type: 'select', required: true, choices: Object.keys(RUN_STEPS).map((v) => ({ value: v, label: label('runSteps', v) })), initial: 'profile', help: t('newRun.stepsHelp') },
-    { name: 'executor', label: label('field', 'executor'), type: 'select', required: true, choices: ['automatic', 'server', 'runner'].map((v) => ({ value: v, label: label('executor', v) })), initial: 'automatic' },
-    { name: 'runnerId', label: label('field', 'runnerId'), type: 'select', choices: runners.map((r) => ({ value: r.id, label: `${r.name} (${label('status', r.state)})`, tenantId: r.tenantId })), visible: (v) => v.executor === 'runner' },
-    { name: 'runnerLabels', label: t('newRun.runnerLabels'), type: 'list', maxLength: 4000, visible: (v) => v.executor === 'runner', help: t('form.listHelp') },
-    { name: 'labels', label: label('field', 'labels'), type: 'pairs', maxLength: 8000, help: t('form.pairsHelp') },
+    { name: 'executor', label: label('field', 'executor'), hint: t('hint.runExecutor'), type: 'select', required: true, choices: ['automatic', 'server', 'runner'].map((v) => ({ value: v, label: label('executor', v) })), initial: 'automatic' },
+    { name: 'runnerId', label: label('field', 'runnerId'), hint: t('hint.runRunner'), type: 'select', choices: runners.map((r) => ({ value: r.id, label: `${r.name} (${label('status', r.state)})`, tenantId: r.tenantId })), visible: (v) => v.executor === 'runner' },
+    { name: 'runnerLabels', label: t('newRun.runnerLabels'), type: 'list', maxLength: 4000, hint: t('hint.wantedRunnerLabels'), visible: (v) => v.executor === 'runner', help: t('form.listHelp') },
+    { name: 'labels', label: label('field', 'labels'), type: 'pairs', maxLength: 8000, hint: fieldHelp('labels'), help: t('form.pairsHelp') },
   ];
   const form = useForm(specs, given.values);
   const release = useUnsaved(form.dirty || selection !== given.selection || suiteIds !== given.suiteIds || packIds !== given.packIds || settings !== given.settings || Object.keys(problems).length > 0);
@@ -162,36 +164,36 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
   return (
     <>
       <PageHeader page="newRun" />
-      {from && <Notice>{t('newRun.fromRun')} <Link to={`/runs/${from.id}`}><bdi>{from.name}</bdi></Link> <ForeignTenant tenantId={from.tenantId} /></Notice>}
+      {from && <Notice>{t('newRun.fromRun')} <Link to={`/runs/${from.id}`} data-hint={t('hint.openRun')}><bdi>{from.name}</bdi></Link> <ForeignTenant tenantId={from.tenantId} /></Notice>}
       {given.missing.length > 0 && <Notice tone="warning"><strong>{t('newRun.missing')}</strong><ul className="plain">{given.missing.map((m) => <li key={m.field + m.name}>{t(`newRun.missing.${m.reason}`, { what: m.field === 'suites' || m.field === 'packs' ? t(`nav.${m.field}`) : label('field', m.field), name: m.name })}</li>)}</ul></Notice>}
-      {subjects.length === 0 && <Notice>{t('newRun.noSubjects')} <Link to="/subjects">{t('nav.subjects')}</Link></Notice>}
+      {subjects.length === 0 && <Notice>{t('newRun.noSubjects')} <Link to="/subjects" data-hint={t('hint.openSubjects')}>{t('nav.subjects')}</Link></Notice>}
       <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); void review(); }}>
         <FormSummary form={form} attempted={attempted} />
-        <section className="panel"><h2>{t('newRun.what')}</h2><div className="form-grid">{specs.slice(0, asked).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
+        <section className="panel"><h2 {...hint(t('hint.newRunWhat'), t('newRun.what'))}>{t('newRun.what')}</h2><div className="form-grid">{specs.slice(0, asked).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
         {!onlyMeasures && !onlyPacks && <section className="panel stack-sm">
-          <h2>{t('newRun.selection')}</h2>
+          <h2 {...hint(t('hint.newRunSelection'), t('newRun.selection'))}>{t('newRun.selection')}</h2>
           <p className="muted">{t('newRun.selectionHelp')}</p>
-          <div className="segmented" role="group" aria-label={t('newRun.presets')}>{PRESETS.map((p) => <button key={p} type="button" aria-pressed={selection.length === 1 && selection[0] === p} title={label('presetHelp', p)} onClick={() => setSelection(selection[0] === p ? [] : [p])}>{label('preset', p)}</button>)}</div>
-          <div className="choice-grid">{dimensions.map((d) => <label key={d.id} className="check" title={label('dimensionHelp', d.id)}><input type="checkbox" checked={selection.includes(d.id)} onChange={() => toggle(selection.filter((x) => !PRESETS.includes(x)), setSelection, d.id)} /><span>{label('dimension', d.id)}</span></label>)}</div>
-          {others.length > 0 && <fieldset><legend>{t('newRun.others')}</legend><div className="choice-grid">{others.map((x) => <label key={x} className="check"><input type="checkbox" checked onChange={() => toggle(selection, setSelection, x)} /><span className="ltr wrap-anywhere">{x}</span></label>)}</div></fieldset>}
+          <div className="segmented" role="group" aria-label={t('newRun.presets')}>{PRESETS.map((p) => <button key={p} type="button" aria-pressed={selection.length === 1 && selection[0] === p} {...hint(label('presetHelp', p), label('preset', p))} onClick={() => setSelection(selection[0] === p ? [] : [p])}>{label('preset', p)}</button>)}</div>
+          <div className="choice-grid">{dimensions.map((d) => <label key={d.id} className="check" {...hint(label('dimensionHelp', d.id), label('dimension', d.id))}><input type="checkbox" checked={selection.includes(d.id)} onChange={() => toggle(selection.filter((x) => !PRESETS.includes(x)), setSelection, d.id)} /><span>{label('dimension', d.id)}</span></label>)}</div>
+          {others.length > 0 && <fieldset><legend {...hint(t('hint.otherSelected'), t('newRun.others'))}>{t('newRun.others')}</legend><div className="choice-grid">{others.map((x) => <label key={x} className="check" {...hint(t('hint.otherSelected'), x)}><input type="checkbox" checked onChange={() => toggle(selection, setSelection, x)} /><span className="ltr wrap-anywhere">{x}</span></label>)}</div></fieldset>}
         </section>}
         {(suites.length > 0 || packs.length > 0 || onlyPacks) && (
           <section className="panel stack-sm">
-            <h2>{t(onlyPacks ? 'nav.packs' : 'newRun.extra')}</h2>
+            <h2 {...hint(t(onlyPacks ? 'about.packs' : 'hint.newRunExtra'), t(onlyPacks ? 'nav.packs' : 'newRun.extra'))}>{t(onlyPacks ? 'nav.packs' : 'newRun.extra')}</h2>
             {onlyPacks && <p className="muted">{t('newRun.packsOnlyHelp')}</p>}
-            {suites.length > 0 && !onlyPacks && <fieldset><legend>{t('nav.suites')}</legend><div className="choice-grid">{suites.map((s) => <label key={s.id} className="check"><input type="checkbox" disabled={!s.valid || (suiteIds.length >= 32 && !suiteIds.includes(s.id))} checked={suiteIds.includes(s.id)} onChange={() => toggle(suiteIds, setSuiteIds, s.id)} /><span>{s.name}</span></label>)}</div></fieldset>}
-            {packs.length > 0 && <fieldset><legend className={onlyPacks ? 'sr-only' : undefined}>{t('nav.packs')}</legend><div className="choice-grid">{packs.map((p) => <label key={p.id} className="check"><input type="checkbox" disabled={!p.valid || (packIds.length >= 32 && !packIds.includes(p.id))} checked={packIds.includes(p.id)} onChange={() => toggle(packIds, setPackIds, p.id)} /><span>{p.name}</span></label>)}</div><p className="field-help">{t('pack.runnerNote')}</p></fieldset>}
-            {onlyPacks && packs.length === 0 && <Notice>{t('newRun.noPacks')} <Link to="/packs">{t('nav.packs')}</Link></Notice>}
+            {suites.length > 0 && !onlyPacks && <fieldset><legend {...hint(t('about.suites'), t('nav.suites'))}>{t('nav.suites')}</legend><div className="choice-grid">{suites.map((s) => <label key={s.id} className="check" {...hint(!s.valid ? t('hint.invalidSuite') : suiteIds.length >= 32 && !suiteIds.includes(s.id) ? t('hint.mostSuites', { value: formatNumber(32) }) : s.description || t('hint.addSuite'), s.name)}><input type="checkbox" disabled={!s.valid || (suiteIds.length >= 32 && !suiteIds.includes(s.id))} checked={suiteIds.includes(s.id)} onChange={() => toggle(suiteIds, setSuiteIds, s.id)} /><span>{s.name}</span></label>)}</div></fieldset>}
+            {packs.length > 0 && <fieldset><legend className={onlyPacks ? 'sr-only' : undefined} {...hint(t('about.packs'), t('nav.packs'))}>{t('nav.packs')}</legend><div className="choice-grid">{packs.map((p) => <label key={p.id} className="check" {...hint(!p.valid ? t('hint.invalidPack') : packIds.length >= 32 && !packIds.includes(p.id) ? t('hint.mostPacks', { value: formatNumber(32) }) : p.description || t('hint.addPack'), p.name)}><input type="checkbox" disabled={!p.valid || (packIds.length >= 32 && !packIds.includes(p.id))} checked={packIds.includes(p.id)} onChange={() => toggle(packIds, setPackIds, p.id)} /><span>{p.name}</span></label>)}</div><p className="field-help">{t('pack.runnerNote')}</p></fieldset>}
+            {onlyPacks && packs.length === 0 && <Notice>{t('newRun.noPacks')} <Link to="/packs" data-hint={t('hint.openPacks')}>{t('nav.packs')}</Link></Notice>}
             {(onlyPacks || packIds.length > 0) && subject?.access === 'api' && <Notice tone="warning">{t('newRun.packsNeedAgent')}</Notice>}
           </section>
         )}
         <section className="panel stack-sm">
-          <div className="row spread"><h2>{t('newRun.settings')}</h2><label className="check"><input type="checkbox" checked={every} onChange={(e) => setEvery(e.target.checked)} /><span>{t('newRun.allSettings')}</span></label></div>
+          <div className="row spread"><h2 {...hint(t('newRun.settingsHelp'), t('newRun.settings'))}>{t('newRun.settings')}</h2><label className="check" data-hint={t('hint.allSettings')}><input type="checkbox" checked={every} onChange={(e) => setEvery(e.target.checked)} /><span>{t('newRun.allSettings')}</span></label></div>
           <p className="muted">{t('newRun.settingsHelp')}</p>
           <SettingsEditor settings={available} values={settings} onChange={setSettings} onProblem={(name, problem) => setProblems((old) => { const next = { ...old }; if (problem) next[name] = problem; else delete next[name]; return next; })} />
         </section>
-        <section className="panel"><h2>{t('newRun.where')}</h2><div className="form-grid">{specs.slice(asked).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
-        <div className="row"><button type="submit" className="btn btn-primary" disabled={busy}><Icon name="eye" />{busy ? t('newRun.planning') : t('newRun.review')}</button>{attempted && blocked > 0 && <span className="field-error" role="alert">{t('form.problems', { count: blocked })}</span>}{attempted && noPack && <span className="field-error" role="alert">{t('newRun.choosePack')}</span>}</div>
+        <section className="panel"><h2 {...hint(t('hint.newRunWhere'), t('newRun.where'))}>{t('newRun.where')}</h2><div className="form-grid">{specs.slice(asked).map((s) => <Field key={s.name} spec={s} form={form} />)}</div></section>
+        <div className="row"><button type="submit" className="btn btn-primary" data-hint={t('hint.reviewPlan')} disabled={busy}><Icon name="eye" />{busy ? t('newRun.planning') : t('newRun.review')}</button>{attempted && blocked > 0 && <span className="field-error" role="alert">{t('form.problems', { count: blocked })}</span>}{attempted && noPack && <span className="field-error" role="alert">{t('newRun.choosePack')}</span>}</div>
       </form>
     </>
   );
@@ -214,38 +216,40 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
   const estimated = (value: string) => (judged ? `${label('tokensSource', 'estimated')}, ${t('usage.withJudge', { value })}` : label('tokensSource', 'estimated'));
   // A run for a runner that is not connected or has no room is accepted and waits. Without any candidate the server refuses it.
   const waits = !eligible && plan.executors.some((e) => e.reason === 'offline' || e.reason === 'atCapacity');
+  const nothing = plan.trials === 0 && (plan.packs?.trials ?? 0) === 0 && (plan.performance?.estimatedRequests ?? 0) === 0;
+  const tokens = plan.estimatedInputTokens + plan.estimatedOutputTokens, judgeTokens = plan.estimatedJudgeInputTokens + plan.estimatedJudgeOutputTokens;
   return (
     <>
       <PageHeader title={t('newRun.reviewTitle')} summary={<p>{t('newRun.reviewAbout')}</p>}>
-        <button type="button" className="btn" onClick={onBack}>{t('newRun.change')}</button>
-        <button type="button" className="btn btn-primary" disabled={busy || (!eligible && !waits) || (plan.trials === 0 && (plan.packs?.trials ?? 0) === 0 && (plan.performance?.estimatedRequests ?? 0) === 0)} onClick={onStart}><Icon name="play" />{t('newRun.start')}</button>
+        <button type="button" className="btn" data-hint={t('hint.changePlan')} onClick={onBack}>{t('newRun.change')}</button>
+        <button type="button" className="btn btn-primary" data-hint={t(!eligible && !waits ? 'newRun.noExecutor' : nothing ? 'hint.nothingToRun' : 'hint.startRun')} disabled={busy || (!eligible && !waits) || nothing} onClick={onStart}><Icon name="play" />{t('newRun.start')}</button>
       </PageHeader>
       {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
       {plan.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{sentenceText(w, plan.messages)}</span></Notice>)}
       {!eligible && <Notice tone="warning">{t(waits ? 'newRun.waitsForRunner' : 'newRun.noExecutor')}</Notice>}
       <div className="tiles">
-        <Tile label={label('field', 'subjectId')} value={subject} />
-        {plan.packs && <Tile label={label('field', 'packTrials')} value={formatNumber(plan.packs.trials)} />}
-        {!packsOnly && <><Tile label={t('newRun.cases')} value={formatNumber(plan.applicableCases)} note={plan.cases > plan.applicableCases ? t('newRun.notApplicable', { count: plan.cases - plan.applicableCases }) : undefined} />
-        <Tile label={label('field', 'trials')} value={formatNumber(plan.trials)} />
-        <Tile label={label('field', 'requests')} value={formatCompact(plan.estimatedRequests)} note={estimated(formatCompact(plan.estimatedRequests + plan.estimatedJudgeRequests))} />
-        <Tile label={t('newRun.tokens')} value={formatCompact(plan.estimatedInputTokens + plan.estimatedOutputTokens)} note={estimated(formatCompact(plan.estimatedInputTokens + plan.estimatedOutputTokens + plan.estimatedJudgeInputTokens + plan.estimatedJudgeOutputTokens))} />
-        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(plan.estimatedCostUsd)} note={plan.estimatedCostUsd === null ? t('newRun.noPrices') : judged && plan.estimatedJudgeCostUsd === null ? `${label('tokensSource', 'estimated')}. ${t('usage.judgeNoPrices')}` : estimated(formatCurrency(plan.estimatedCostUsd + (plan.estimatedJudgeCostUsd ?? 0)))} /></>}
+        <Tile label={label('field', 'subjectId')} hint={t('hint.planSubject')} value={subject} />
+        {plan.packs && <Tile label={label('field', 'packTrials')} hint={t('hint.planPackTrials')} value={formatNumber(plan.packs.trials)} />}
+        {!packsOnly && <><Tile label={t('newRun.cases')} hint={t('hint.planCases')} value={formatNumber(plan.applicableCases)} note={plan.cases > plan.applicableCases ? t('newRun.notApplicable', { count: plan.cases - plan.applicableCases }) : undefined} />
+        <Tile label={label('field', 'trials')} hint={t('hint.planTrials')} value={formatNumber(plan.trials)} />
+        <Tile label={label('field', 'requests')} hint={countHint(plan.estimatedRequests, 'requests', t('hint.planRequests'))} value={formatCompact(plan.estimatedRequests)} note={estimated(formatCompact(plan.estimatedRequests + plan.estimatedJudgeRequests))} />
+        <Tile label={t('newRun.tokens')} hint={countHint(tokens, 'tokens', t('hint.planTokens'))} value={formatCompactCount(tokens, 'tokens')} note={estimated(formatCompactCount(tokens + judgeTokens, 'tokens'))} />
+        <Tile label={label('field', 'estimatedCostUsd')} hint={costHint(plan.estimatedCostUsd, t('hint.planCost'))} value={formatCurrency(plan.estimatedCostUsd)} note={plan.estimatedCostUsd === null ? t('newRun.noPrices') : judged && plan.estimatedJudgeCostUsd === null ? `${label('tokensSource', 'estimated')}. ${t('usage.judgeNoPrices')}` : estimated(formatCurrency(plan.estimatedCostUsd + (plan.estimatedJudgeCostUsd ?? 0)))} /></>}
       </div>
       <div className="grid-2">
         {plan.dimensions.length > 0 && <section className="table-card">
-          <div className="table-title"><h2>{t('nav.quality')}</h2></div>
+          <div className="table-title"><h2 {...hint(t('hint.planDimensions'), t('nav.quality'))}>{t('nav.quality')}</h2></div>
           <LocalTable
             id="planDimensions" label={t('nav.quality')} rows={plan.dimensions} rowId={(d) => d.dimension}
             columns={[
-              { key: 'dimension', label: label('field', 'dimension'), pinned: true, render: (d) => label('dimension', d.dimension) },
-              { key: 'cases', label: label('field', 'cases'), numeric: true, render: (d) => <>{formatNumber(d.applicableCases)}{d.cases > d.applicableCases && <span className="muted"> / {formatNumber(d.cases)}</span>}</> },
-              { key: 'trials', label: label('field', 'trials'), numeric: true, render: (d) => formatNumber(d.trials) },
+              { key: 'dimension', label: label('field', 'dimension'), help: fieldHelp('dimension'), hint: (d) => label('dimensionHelp', d.dimension), pinned: true, render: (d) => label('dimension', d.dimension) },
+              { key: 'cases', label: label('field', 'cases'), help: t('hint.planDimensionCases'), numeric: true, render: (d) => <>{formatNumber(d.applicableCases)}{d.cases > d.applicableCases && <span className="muted"> / {formatNumber(d.cases)}</span>}</> },
+              { key: 'trials', label: label('field', 'trials'), help: t('hint.planTrials'), numeric: true, render: (d) => formatNumber(d.trials) },
             ]}
           />
         </section>}
         {plan.packs && <PackPlan plan={plan.packs} />}
-        <section className="panel"><h2>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row"><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : reasonText(e.reason ?? '')}</span>{!e.eligible && e.remedy && <span className="small">{t('newRun.runnerRemedy')} <code className="ltr wrap-anywhere">{e.remedy}</code></span>}</li>)}</ul></section>
+        <section className="panel"><h2 {...hint(t('hint.executors'), t('newRun.executors'))}>{t('newRun.executors')}</h2><ul className="plain">{plan.executors.map((e) => <li key={e.executor + (e.runnerId ?? '')} className="row" {...hint(t(e.eligible ? 'hint.executorReady' : 'hint.executorRefused'), e.name)}><Icon name={e.eligible ? 'check' : 'close'} /><strong>{e.name}</strong><span className="muted">{e.eligible ? t('newRun.eligible') : reasonText(e.reason ?? '')}</span>{!e.eligible && e.remedy && <span className="small">{t('newRun.runnerRemedy')} <code className="ltr wrap-anywhere">{e.remedy}</code></span>}</li>)}</ul></section>
       </div>
       {plan.performance && <Measurements plan={plan.performance} messages={plan.messages} />}
       <ResolvedTable settings={plan.settings} title={t('newRun.resolved')} running={runningSteps(plan, request)} />
@@ -258,13 +262,13 @@ function PackPlan({ plan }: { plan: RunPlanPacks }) {
   const { t, label } = useText();
   return (
     <section className="table-card">
-      <div className="table-title"><h2>{t('nav.packs')}</h2></div>
+      <div className="table-title"><h2 {...hint(t('hint.planPacks'), t('nav.packs'))}>{t('nav.packs')}</h2></div>
       <LocalTable
         id="planPacks" label={t('nav.packs')} rows={plan.packs} rowId={(p) => p.packId}
         columns={[
-          { key: 'name', label: label('field', 'packName'), pinned: true, render: (p) => <bdi className="wrap-anywhere">{p.name}</bdi> },
-          { key: 'tasks', label: label('field', 'taskCount'), numeric: true, render: (p) => formatNumber(p.tasks) },
-          { key: 'trials', label: label('field', 'trials'), numeric: true, render: (p) => formatNumber(p.trials) },
+          { key: 'name', label: label('field', 'packName'), help: fieldHelp('packName'), pinned: true, render: (p) => <bdi className="wrap-anywhere">{p.name}</bdi> },
+          { key: 'tasks', label: label('field', 'taskCount'), help: t('hint.packTasks'), numeric: true, render: (p) => formatNumber(p.tasks) },
+          { key: 'trials', label: label('field', 'trials'), help: t('hint.planPackTrials'), numeric: true, render: (p) => formatNumber(p.trials) },
         ]}
       />
       <p className="muted small table-note">{t('newRun.packUsage')}</p>
@@ -277,21 +281,21 @@ function Measurements({ plan, messages }: { plan: RunPlanPerformance; messages: 
   const { t, label } = useText();
   return (
     <section className="table-card">
-      <div className="table-title"><h2>{t('newRun.measurements')}</h2></div>
+      <div className="table-title"><h2 {...hint(t('hint.planMeasurements'), t('newRun.measurements'))}>{t('newRun.measurements')}</h2></div>
       <p className="muted">{t('newRun.measurementsHelp')}</p>
       <div className="tiles">
-        <Tile label={label('field', 'requests')} value={formatNumber(plan.estimatedRequests)} note={label('tokensSource', 'estimated')} />
-        <Tile label={t('newRun.tokens')} value={formatCompact(plan.estimatedInputTokens + plan.estimatedOutputTokens)} note={label('tokensSource', 'estimated')} />
-        <Tile label={label('field', 'estimatedCostUsd')} value={formatCurrency(plan.estimatedCostUsd)} note={plan.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
+        <Tile label={label('field', 'requests')} hint={t('hint.planMeasurementRequests')} value={formatNumber(plan.estimatedRequests)} note={label('tokensSource', 'estimated')} />
+        <Tile label={t('newRun.tokens')} hint={countHint(plan.estimatedInputTokens + plan.estimatedOutputTokens, 'tokens', t('hint.planMeasurementTokens'))} value={formatCompactCount(plan.estimatedInputTokens + plan.estimatedOutputTokens, 'tokens')} note={label('tokensSource', 'estimated')} />
+        <Tile label={label('field', 'estimatedCostUsd')} hint={costHint(plan.estimatedCostUsd, t('hint.planMeasurementCost'))} value={formatCurrency(plan.estimatedCostUsd)} note={plan.estimatedCostUsd === null ? t('newRun.noPrices') : label('tokensSource', 'estimated')} />
       </div>
       <LocalTable
         id="planWorkloads" label={t('newRun.measurements')} rows={plan.workloads} rowId={(w, i) => `${i} ${w.name}`}
         columns={[
-          { key: 'probe', label: label('field', 'probe'), pinned: true, render: (w) => label('probe', w.probe) },
-          { key: 'targetInputTokens', label: label('field', 'targetInputTokens'), numeric: true, render: (w) => formatNumber(w.targetInputTokens) },
-          { key: 'concurrency', label: label('field', 'concurrency'), numeric: true, render: (w) => formatNumber(w.concurrency) },
-          { key: 'requests', label: label('field', 'requests'), numeric: true, render: (w) => formatNumber(w.requests) },
-          { key: 'status', label: label('field', 'status'), render: (w) => <><Badge status={w.skipReason === null ? 'ready' : 'skipped'} />{w.skipReason && <span className="muted small wrap-anywhere" dir="auto"> {sentenceText(w.skipReason, messages)}</span>}</> },
+          { key: 'probe', label: label('field', 'probe'), help: fieldHelp('probe'), hint: (w) => label('probeHelp', w.probe), pinned: true, render: (w) => label('probe', w.probe) },
+          { key: 'targetInputTokens', label: label('field', 'targetInputTokens'), help: fieldHelp('targetInputTokens'), numeric: true, render: (w) => formatCount(w.targetInputTokens, 'tokens') },
+          { key: 'concurrency', label: label('field', 'concurrency'), help: t('hint.workloadConcurrency'), numeric: true, render: (w) => formatNumber(w.concurrency) },
+          { key: 'requests', label: label('field', 'requests'), help: t('hint.planWorkloadRequests'), numeric: true, render: (w) => formatNumber(w.requests) },
+          { key: 'status', label: label('field', 'status'), help: t('hint.planWorkloadStatus'), render: (w) => <><Badge status={w.skipReason === null ? 'ready' : 'skipped'} />{w.skipReason && <span className="muted small wrap-anywhere" dir="auto"> {sentenceText(w.skipReason, messages)}</span>}</> },
         ]}
       />
     </section>

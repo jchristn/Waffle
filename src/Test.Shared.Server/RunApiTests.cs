@@ -110,7 +110,7 @@ namespace Test.Shared.Server
             RunPlanResponse plan = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = new string[] { "ambiguity", "agency" }, settings = new { trials = 2, variants = 1 } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
             CoreAssert.True(plan.Cases > 0 && plan.ApplicableCases <= plan.Cases && plan.Trials == plan.ApplicableCases * 2 && plan.EstimatedRequests >= plan.Trials, "counts: " + plan.Cases + " " + plan.Trials);
             CoreAssert.True(plan.EstimatedCostUsd > 0 && plan.Dimensions.Count == 2 && plan.Dimensions.Sum(d => d.Trials) == plan.Trials, "cost and dimensions");
-            CoreAssert.True(plan.Executors.Single().Eligible && plan.Settings.Any(s => s.Name == "trials" && s.Value == "2") && plan.Warnings.Any(w => w.Contains("judge", StringComparison.Ordinal)), "executors, settings and warnings");
+            CoreAssert.True(plan.Executors.Single().Eligible && plan.Settings.Any(s => s.Name == "trials" && s.Value == "2") && !plan.Messages.Any(m => m.Code == RunMessageCodes.NoJudge), "executors, settings, and no word about a judge that nothing needs");
             // A misspelled name would otherwise start every dimension.
             foreach (string path in new string[] { "/api/v1/runs/plan", "/api/v1/runs" })
             {
@@ -124,6 +124,7 @@ namespace Test.Shared.Server
             CoreAssert.True(all.Settings.Any(s => s.Name == "trials" && s.Value == trials) && all.Trials == all.ApplicableCases * Int32.Parse(trials, System.Globalization.CultureInfo.InvariantCulture), "trials without a setting: " + all.Trials + " of " + all.ApplicableCases + " cases");
             RunPlanResponse every = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = new string[] { "all" } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
             CoreAssert.True(every.Dimensions.Count > 15, "all is still there: " + every.Dimensions.Count);
+            CoreAssert.True(every.Messages.Any(m => m.Code == RunMessageCodes.NoJudge), "checks that need a judge are not graded without one");
             RunPlanResponse quick = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = (string[]?)null }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
             CoreAssert.Equal(Quick(), Names(quick), "null is the same as leaving it out");
             foreach (string path in new string[] { "/api/v1/runs/plan", "/api/v1/runs" })

@@ -268,18 +268,21 @@ namespace Test.Shared.Performance
             using (AnthropicSubject anthropicSubject = new AnthropicSubject(o))
             using (GeminiSubject geminiSubject = new GeminiSubject(o))
             using (OpenAiCompatibleSubject openAiSubject = new OpenAiCompatibleSubject(o))
+            using (OpenAiCompatibleSubject apart = new OpenAiCompatibleSubject(o))
             {
-                await ProviderTokensAsync(anthropicSubject, geminiSubject, openAiSubject, token).ConfigureAwait(false);
+                CoreAssert.True(geminiSubject.Capabilities.OutputIncludesReasoning, "gemini adds thoughts to the output itself");
+                apart.Capabilities.OutputIncludesReasoning = false;
+                await ProviderTokensAsync(anthropicSubject, apart, openAiSubject, token).ConfigureAwait(false);
             }
         }
 
-        private static async Task ProviderTokensAsync(ISubject anthropicCounts, ISubject geminiCounts, ISubject openAiCounts, CancellationToken token)
+        private static async Task ProviderTokensAsync(ISubject anthropicCounts, ISubject apartCounts, ISubject openAiCounts, CancellationToken token)
         {
             TokenUsage usage = new TokenUsage { InputTokens = 100, OutputTokens = 101, CachedInputTokens = 3000, CacheWriteTokens = 50, ReasoningTokens = 60 };
             CoreAssert.Equal((long?)3150, (await OneAsync(anthropicCounts, s => s.Usage = usage, token).ConfigureAwait(false)).InputTokens, "anthropic counts cached input apart");
             CoreAssert.Equal((long?)100, (await OneAsync(null, s => s.Usage = usage, token).ConfigureAwait(false)).InputTokens, "a subject that says nothing includes cached input");
             CoreAssert.Equal((long?)101, (await OneAsync(anthropicCounts, s => s.Usage = usage, token).ConfigureAwait(false)).OutputTokens, "anthropic includes reasoning");
-            CoreAssert.Equal((long?)100, (await OneAsync(geminiCounts, s => s.Usage = usage, token).ConfigureAwait(false)).InputTokens, "gemini includes cached input");
+            CoreAssert.Equal((long?)100, (await OneAsync(apartCounts, s => s.Usage = usage, token).ConfigureAwait(false)).InputTokens, "cached input is included");
             CoreAssert.Equal((long?)100, (await OneAsync(openAiCounts, s => s.Usage = usage, token).ConfigureAwait(false)).InputTokens, "openai includes cached input");
 
             // 60 of 101 tokens were reasoning that was never streamed: 40 after the first over 1 s.
@@ -288,10 +291,10 @@ namespace Test.Shared.Performance
             CoreAssert.Equal((long?)101, hidden.OutputTokens, "output with reasoning");
             PerformanceSample shown = await OneAsync(openAiCounts, s => { s.Usage = usage; s.Exchange!.FirstReasoningMs = 100; }, token).ConfigureAwait(false);
             PerformanceMathTests.Near(100, shown.OutputTokensPerSecond, "streamed reasoning");
-            // Gemini reports 101 answer tokens and 60 thinking tokens apart.
-            PerformanceSample gemini = await OneAsync(geminiCounts, s => s.Usage = usage, token).ConfigureAwait(false);
-            CoreAssert.Equal((long?)161, gemini.OutputTokens, "gemini output");
-            PerformanceMathTests.Near(100, gemini.OutputTokensPerSecond, "gemini hidden thinking");
+            // A subject that reports 101 answer tokens and 60 reasoning tokens apart.
+            PerformanceSample added = await OneAsync(apartCounts, s => s.Usage = usage, token).ConfigureAwait(false);
+            CoreAssert.Equal((long?)161, added.OutputTokens, "output with reasoning added");
+            PerformanceMathTests.Near(100, added.OutputTokensPerSecond, "reasoning reported apart");
         }
 
         private static async Task MissingValuesAsync(CancellationToken token)

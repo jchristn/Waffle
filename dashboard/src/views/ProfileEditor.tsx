@@ -14,6 +14,7 @@ import type { ScopeName, StepName } from '../config/runSettings.ts';
 import { useChoices } from '../hooks/useChoices.ts';
 import { useRemote } from '../hooks/useRemote.ts';
 import { useUnsaved } from '../hooks/useUnsaved.ts';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorHead, errorText } from '../utils/errorText.ts';
 import { parseList, validateField } from '../utils/validate.ts';
@@ -97,6 +98,7 @@ function Editor({ profile, crumb, reload }: { profile: Profile; crumb: string; r
   }, [document, added]);
   const settings = settingsAt(place.step, place.scope);
   const nameOf = (p: Place) => (p.step === null ? t('profile.everyStep') : p.scope === 'step' ? label('step', p.step) : `${label('scope', p.scope)}: ${p.key}`);
+  const aboutOf = (p: Place) => (p.step === null ? t('hint.placeRun') : p.scope === 'step' ? t(`hint.place.${p.step}`) : t('hint.placeNarrow'));
 
   const run = async (work: () => Promise<void>) => { setBusy(true); setFailure(null); try { await work(); } catch (e) { setFailure(toApiError(e)); } finally { setBusy(false); } };
   const all = Object.values(problems).length > 0;
@@ -105,30 +107,30 @@ function Editor({ profile, crumb, reload }: { profile: Profile; crumb: string; r
   return (
     <>
       <PageHeader title={profile.name} summary={<p dir="auto">{profile.description ?? t('about.profiles')}</p>} crumbs={[{ label: crumb, to: '/profiles' }]}>
-        <button type="button" className="btn" disabled={busy || all} onClick={() => void run(async () => setCheck(await api.validateProfile({ name: profile.name, document })))}><Icon name="check" />{t('profile.validate')}</button>
-        <button type="button" className="btn" onClick={() => void navigate(`/runs/new?profileId=${profile.id}`)}><Icon name="run" />{t('profile.use')}</button>
-        {!readOnly && <button type="button" className="btn btn-primary" disabled={busy || !changed || all} onClick={() => void run(async () => { await api.update('profiles', profile.id, { document }); notify('success', t('resource.saved')); reload(); })}>{t('common.save')}</button>}
+        <button type="button" className="btn" {...hint(t('hint.profileValidate'), t('profile.validate'))} disabled={busy || all} onClick={() => void run(async () => setCheck(await api.validateProfile({ name: profile.name, document })))}><Icon name="check" />{t('profile.validate')}</button>
+        <button type="button" className="btn" {...hint(t('hint.profileUse'), t('profile.use'))} onClick={() => void navigate(`/runs/new?profileId=${profile.id}`)}><Icon name="run" />{t('profile.use')}</button>
+        {!readOnly && <button type="button" className="btn btn-primary" {...hint(t('hint.profileSave'), t('common.save'))} disabled={busy || !changed || all} onClick={() => void run(async () => { await api.update('profiles', profile.id, { document }); notify('success', t('resource.saved')); reload(); })}>{t('common.save')}</button>}
       </PageHeader>
       {profile.builtIn && <Notice>{t('profile.builtIn')}</Notice>}
       {failure && <Notice tone="danger">{failure.fields.length > 0 ? errorHead(failure) : errorText(failure)}{failure.fields.map((f) => <div key={f.field + f.message} className="small"><code className="ltr">{f.field}</code> <span dir="auto">{f.message}</span></div>)}</Notice>}
       {check && <Validation result={check} />}
       <div className="tabs" role="tablist" aria-label={t('profile.views')}>
-        {(['settings', 'resolved', 'json'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{t(`profile.tab.${x}`)}</button>)}
+        {(['settings', 'resolved', 'json'] as const).map((x) => <button key={x} type="button" role="tab" {...hint(t(`hint.profile.tab.${x}`), t(`profile.tab.${x}`))} aria-selected={tab === x} onClick={() => setTab(x)}>{t(`profile.tab.${x}`)}</button>)}
       </div>
       {tab === 'settings' && (
         <div className="split">
           <nav className="panel side-list" aria-label={t('profile.places')}>
-            <button type="button" className="nav-item" aria-current={place.step === null ? 'page' : undefined} onClick={() => setPlace(RUN)}>{t('profile.everyStep')}</button>
+            <button type="button" className="nav-item" {...hint(aboutOf(RUN), t('profile.everyStep'))} aria-current={place.step === null ? 'page' : undefined} onClick={() => setPlace(RUN)}>{t('profile.everyStep')}</button>
             {STEPS.map((step) => (
               <div key={step}>
-                <button type="button" className="nav-item" aria-current={same(place, { step, scope: 'step', key: '' }) ? 'page' : undefined} onClick={() => setPlace({ step, scope: 'step', key: '' })}>{label('step', step)}</button>
-                {places.filter((p) => p.step === step).map((p) => <button key={p.scope + p.key} type="button" className="nav-item nested" aria-current={same(place, p) ? 'page' : undefined} onClick={() => setPlace(p)}><span className="wrap-anywhere">{nameOf(p)}</span></button>)}
+                <button type="button" className="nav-item" {...hint(aboutOf({ step, scope: 'step', key: '' }), label('step', step))} aria-current={same(place, { step, scope: 'step', key: '' }) ? 'page' : undefined} onClick={() => setPlace({ step, scope: 'step', key: '' })}>{label('step', step)}</button>
+                {places.filter((p) => p.step === step).map((p) => <button key={p.scope + p.key} type="button" className="nav-item nested" {...hint(aboutOf(p), nameOf(p))} aria-current={same(place, p) ? 'page' : undefined} onClick={() => setPlace(p)}><span className="wrap-anywhere">{nameOf(p)}</span></button>)}
               </div>
             ))}
             {!readOnly && <AddPlace dimensions={dimensions.map((d) => d.id)} onAdd={(p) => { setAdded((l) => [...l, p]); setPlace(p); }} />}
           </nav>
           <div className="stack">
-            <div className="row spread"><h2>{nameOf(place)}</h2><span className="muted small">{t('profile.inheritHelp')}</span></div>
+            <div className="row spread"><h2 {...hint(aboutOf(place), nameOf(place))}>{nameOf(place)}</h2><span className="muted small">{t('profile.inheritHelp')}</span></div>
             {resolved.error && <Notice tone="warning">{errorText(resolved.error)}</Notice>}
             {place.step === null && <Selection value={selection} readOnly={readOnly} onChange={(list) => setDocument((d) => { const next = { ...d, selection: list }; if (list.length === 0) delete (next as Json).selection; return next; })} />}
             <SettingsEditor
@@ -154,14 +156,14 @@ export function problemsIn(document: Json): Record<string, string> {
 
 function JsonDocument({ document, readOnly, onApply }: { document: Json; readOnly: boolean; onApply: (d: Json) => void }) {
   const { t, label } = useText();
-  const specs = useMemo<FieldSpec[]>(() => [{ name: 'document', label: label('field', 'document'), type: 'json', root: 'object', required: true, rows: 26, readOnly }], [label, readOnly]);
+  const specs = useMemo<FieldSpec[]>(() => [{ name: 'document', label: label('field', 'document'), type: 'json', root: 'object', required: true, rows: 26, readOnly, hint: t('hint.profile.tab.json') }], [t, label, readOnly]);
   const form = useForm(specs, useMemo(() => ({ document }), [document]));
   const [attempted, setAttempted] = useState(false);
   return (
     <form className="form panel" noValidate onSubmit={(e) => { e.preventDefault(); setAttempted(true); const v = form.submit(); if (v) onApply(v.document as Json); }}>
       <FormSummary form={form} attempted={attempted} />
       <Field spec={specs[0]!} form={form} />
-      {!readOnly && <div><button type="submit" className="btn btn-primary" disabled={!form.dirty}>{t('profile.apply')}</button></div>}
+      {!readOnly && <div><button type="submit" className="btn btn-primary" {...hint(t('hint.applyJson'), t('profile.apply'))} disabled={!form.dirty}>{t('profile.apply')}</button></div>}
     </form>
   );
 }
@@ -171,7 +173,7 @@ function Selection({ value, readOnly, onChange }: { value: string[]; readOnly: b
   const [draft, setDraft] = useState(value.join(', '));
   const problem = validateField(draft, { type: 'list', format: 'id', maxLength: 4000 });
   return (
-    <div className="field">
+    <div className="field" {...hint(`${t('hint.profileSelection')}\n${t('profile.selectionHelp')}`, label('field', 'selection'))}>
       <label htmlFor="profile-selection">{label('field', 'selection')}</label>
       <input id="profile-selection" dir="ltr" readOnly={readOnly} value={draft} aria-invalid={problem ? true : undefined} onChange={(e) => { setDraft(e.target.value); if (!validateField(e.target.value, { type: 'list', format: 'id', maxLength: 4000 })) onChange(parseList(e.target.value)); }} />
       <p className="field-help">{t('profile.selectionHelp')}</p>
@@ -189,14 +191,14 @@ function AddPlace({ dimensions, onAdd }: { dimensions: string[]; onAdd: (p: Plac
   const problem = validateField(key, { type: 'text', required: true, maxLength: 256, format: 'id' });
   return (
     <form className="form add-place" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (!problem) { onAdd({ step, scope, key: key.trim() }); setKey(''); setTried(false); } }}>
-      <h3>{t('profile.addPlace')}</h3>
-      <select aria-label={t('profile.placeKind')} value={kind} onChange={(e) => setKind(e.target.value)}>
+      <h3 {...hint(t('hint.addPlace'), t('profile.addPlace'))}>{t('profile.addPlace')}</h3>
+      <select {...hint(t('hint.placeKind'), t('profile.placeKind'))} aria-label={t('profile.placeKind')} value={kind} onChange={(e) => setKind(e.target.value)}>
         {STEPS.map((s) => <optgroup key={s} label={label('step', s)}>{SCOPES[s].map((x) => <option key={x} value={`${s}/${x}`}>{label('scope', x)}</option>)}</optgroup>)}
       </select>
-      <input dir="ltr" aria-label={t('profile.placeName')} placeholder={t('profile.placeName')} list="places" value={key} aria-invalid={tried && problem ? true : undefined} onChange={(e) => setKey(e.target.value)} />
+      <input dir="ltr" {...hint(t('hint.placeName'), t('profile.placeName'))} aria-label={t('profile.placeName')} placeholder={t('profile.placeName')} list="places" value={key} aria-invalid={tried && problem ? true : undefined} onChange={(e) => setKey(e.target.value)} />
       <datalist id="places">{scope === 'dimension' && dimensions.map((d) => <option key={d} value={d} />)}</datalist>
       {tried && problem && <p className="field-error" role="alert">{problem}</p>}
-      <button type="submit" className="btn btn-small"><Icon name="plus" size={13} />{t('common.add')}</button>
+      <button type="submit" className="btn btn-small" {...hint(t('hint.placeAdd'), t('common.add'))}><Icon name="plus" size={13} />{t('common.add')}</button>
     </form>
   );
 }

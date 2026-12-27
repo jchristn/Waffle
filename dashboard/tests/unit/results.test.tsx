@@ -43,7 +43,7 @@ describe('percent', () => {
   it('is part of the name of the field', () => expect(percentLabel('Tolerance')).toBe('Tolerance (%)'));
 
   function Table({ load }: { load: (q: Query) => Promise<Page<{ id: string }>> }) {
-    return <DataTable id="t" columns={[{ key: 'id', label: 'Id', render: (r: { id: string }) => r.id }]} filters={[percentFilter('minScore')]} load={load} rowId={(r) => r.id} rowName={(r) => r.id} empty={{ title: 'None' }} />;
+    return <DataTable id="t" columns={[{ key: 'id', label: 'Id', help: 'Its id.', render: (r: { id: string }) => r.id }]} filters={[percentFilter('minScore')]} load={load} rowId={(r) => r.id} rowName={(r) => r.id} empty={{ title: 'None' }} />;
   }
   const open = (address: string) => {
     const load = vi.fn(() => Promise.resolve({ success: true, objects: [{ id: 'a' }], totalRecords: 1 } as unknown as Page<{ id: string }>));

@@ -18,7 +18,7 @@ describe('sorting', () => {
   });
   const names = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0]!.textContent);
   it('of a table starts in the order of its rows and turns with each click', () => {
-    render(<LocalTable label="T" rowId={(r) => r.n} rows={[{ n: 'b', v: 3 }, { n: 'a', v: 2 }, { n: 'c', v: 1 }]} defaultSort="-v" columns={[{ key: 'n', label: 'Name', render: (r) => r.n, sortBy: (r) => r.n }, { key: 'v', label: 'Value', numeric: true, render: (r) => r.v, sortBy: (r) => r.v }, { key: 'x', label: 'Plain', render: () => '' }]} />);
+    render(<LocalTable label="T" rowId={(r) => r.n} rows={[{ n: 'b', v: 3 }, { n: 'a', v: 2 }, { n: 'c', v: 1 }]} defaultSort="-v" columns={[{ key: 'n', label: 'Name', help: 'What it is called.', render: (r) => r.n, sortBy: (r) => r.n }, { key: 'v', label: 'Value', help: 'How much it is.', numeric: true, render: (r) => r.v, sortBy: (r) => r.v }, { key: 'x', label: 'Plain', help: 'Nothing.', render: () => '' }]} />);
     const head = (name: string) => screen.getByRole('columnheader', { name });
     expect(names()).toEqual(['b', 'a', 'c']);
     expect([head('Value').getAttribute('aria-sort'), head('Name').getAttribute('aria-sort'), head('Plain').getAttribute('aria-sort')]).toEqual(['descending', 'none', null]);

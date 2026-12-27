@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import Icon from './Icon.tsx';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 
 export interface SearchOption {
@@ -14,7 +15,7 @@ export interface SearchOption {
 const PAGE = 8;
 
 /** A dropdown over the whole width that opens a list with a search. For more entries than a plain select can show. */
-export default function SearchSelect({ label, placeholder, options, value, onPick }: { label: string; placeholder: string; options: readonly SearchOption[]; /** Key of the chosen entry. */ value: string; onPick: (key: string) => void }) {
+export default function SearchSelect({ label, help, placeholder, options, value, onPick }: { label: string; /** What the choice is for. */ help?: string; placeholder: string; options: readonly SearchOption[]; /** Key of the chosen entry. */ value: string; onPick: (key: string) => void }) {
   const { t } = useText();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -47,16 +48,17 @@ export default function SearchSelect({ label, placeholder, options, value, onPic
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
     else if (e.key === 'Tab') setOpen(false);
   };
+  const about = hint([help, t('hint.searchSelect')].filter(Boolean).join('\n'), label);
   return (
     <div ref={box} className="search-select">
-      <span id={`${id}-label`} className="search-select-label">{label}</span>
-      <button ref={button} type="button" className="search-select-button" aria-haspopup="listbox" aria-expanded={open} aria-labelledby={`${id}-label ${id}-value`} onClick={() => (open ? setOpen(false) : show())}>
+      <span id={`${id}-label`} className="search-select-label" {...about}>{label}</span>
+      <button ref={button} type="button" className="search-select-button" {...about} aria-haspopup="listbox" aria-expanded={open} aria-labelledby={`${id}-label ${id}-value`} onClick={() => (open ? setOpen(false) : show())}>
         <span id={`${id}-value`} className="search-select-value">{chosen ? chosen.show : <span className="muted">{placeholder}</span>}</span><Icon name="down" size={14} />
       </button>
       {open && (
         <div className="search-select-list">
           <input
-            type="text" role="combobox" autoFocus autoComplete="off" spellCheck={false} maxLength={200} aria-label={t('table.search')} placeholder={t('table.search')} aria-expanded="true" aria-controls={`${id}-list`} aria-autocomplete="list"
+            type="text" role="combobox" {...hint(t('hint.searchList'), t('table.search'))} autoFocus autoComplete="off" spellCheck={false} maxLength={200} aria-label={t('table.search')} placeholder={t('table.search')} aria-expanded="true" aria-controls={`${id}-list`} aria-autocomplete="list"
             aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined} value={search} onChange={(e) => { setSearch(e.target.value); setAt(0); }} onKeyDown={onKey}
           />
           <div ref={list} id={`${id}-list`} role="listbox" aria-label={label} tabIndex={-1}>

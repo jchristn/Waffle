@@ -9,5 +9,5 @@ export default function RequireRole({ role, children }: { role: Role; children: 
   const { can } = useSession();
   const { t, label } = useText();
   if (can(role)) return children;
-  return <PageHeader title={t('error.accessDenied')} summary={<p>{t('common.needsRole', { role: label('role', role) })}</p>} />;
+  return <PageHeader title={t('error.accessDenied')} about={t('hint.accessDenied')} summary={<p>{t('common.needsRole', { role: label('role', role) })}</p>} />;
 }

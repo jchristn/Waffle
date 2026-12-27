@@ -179,8 +179,8 @@ test('has charts for speed, use and trade-offs, one click away', async ({ page }
   await page.getByRole('button', { name: '90 days' }).click();
   await expect(chart('Characteristics')).toBeVisible();
   await views.getByRole('button', { name: 'Trade-offs' }).click();
-  await page.locator('label.filter', { hasText: 'Across' }).locator('select').selectOption({ label: 'Median response time' });
-  await expect(chart('Score against Median response time').first()).toBeVisible();
+  await page.locator('label.filter', { hasText: 'Across' }).locator('select').selectOption({ label: 'Median response time per trial' });
+  await expect(chart('Score against Median response time per trial').first()).toBeVisible();
   await expect(page).toHaveURL(/x=answer/);
   await page.locator('.spot').first().click();
   await expect(page).toHaveURL(/\/runs\/run_/);

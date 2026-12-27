@@ -407,6 +407,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | `RunnerState` | `offline`, `online`, `revoked` |
 | `SecretKeyState` | `current`, `previous`, `development`, `missing` |
 | `RunState` | `queued`, `waitingForRunner`, `running`, `pausing`, `paused`, `cancelling`, `completed`, `incomplete`, `failed`, `cancelled` |
+| `RunStateGroup` | `open` (has not ended), `unsuccessful` (failed or incomplete) |
 | `RunSource` | `server`, `import`, `replay` |
 | `JobState` | `queued`, `running`, `completed`, `failed`, `cancelled` |
 | `ExportFormat` | `json`, `markdown` |
@@ -816,11 +817,11 @@ One evaluation, started here or imported.
 | `completedPackTrials` | integer | no | Trials of task packs finished, live while the run is in progress. |
 | `passedPackTrials` | integer | no | Trials of task packs that passed. |
 | `notApplicableCount` | integer | no | Cases that did not apply. |
-| `checksTotal` | integer | no | Checks. |
-| `checksPassed` | integer | no | Checks passed. |
+| `checksTotal` | integer | no | Checks that count for the score. |
+| `checksPassed` | integer | no | Those that passed. |
 | `inputTokens` | integer | no | Input tokens. |
 | `outputTokens` | integer | no | Output tokens. |
-| `requests` | integer | no | Requests. |
+| `requests` | integer | no | Requests that were sent, each retry included. |
 | `retries` | integer | no | Retries. |
 | `judgeRequests` | integer | no | Judge requests. When stored conversations were judged again, those of the new judge. |
 | `tokensEstimated` | boolean | no | Whether some token counts are estimates. |
@@ -889,7 +890,7 @@ One evaluation, started here or imported.
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
-`RunFilter`: `state`, `source`, `step`, `runnerId`, `subjectId`, `parentRunId`, `provider`, `model`, `configurationHash`, `reportRunId`, `minOverallScore`, `maxOverallScore`, `complete`, `pinned`, `labelName`, `labelValue`. `step` finds the runs that do this step, alone or with others. Sorts by `created`, `name`, `score`, `duration`, `tokens`, `cost`, `started`, `active`; default `createdDescending`. `search` covers `name`, `model`, `subjectName`. `activeDescending` puts the runs that have not ended first, with the newest first in both groups.
+`RunFilter`: `state`, `stateGroup`, `source`, `step`, `runnerId`, `subjectId`, `parentRunId`, `provider`, `model`, `configurationHash`, `reportRunId`, `minOverallScore`, `maxOverallScore`, `complete`, `pinned`, `labelName`, `labelValue`. `step` finds the runs that do this step, alone or with others. Sorts by `created`, `name`, `score`, `duration`, `tokens`, `cost`, `started`, `active`; default `createdDescending`. `search` covers `name`, `model`, `subjectName`. `activeDescending` puts the runs that have not ended first, with the newest first in both groups.
 
 `tokens` sorts by `totalTokens` and `cost` by `totalCostUsd`. A run whose cost is not known comes before all others in ascending order.
 
@@ -909,7 +910,7 @@ How far a run is. It is also the data of `run.progress` events.
 | `requests` | integer | no | Requests of the cases so far. |
 | `retries` | integer | no | Retries. It rises at once. |
 | `judgeRequests` | integer | no | Requests to judges. |
-| `checksTotal` | integer | no | Checks of the trials that ended. |
+| `checksTotal` | integer | no | Checks of the trials that ended, those that count for the score. |
 | `checksPassed` | integer | no | Those that passed. |
 | `estimatedCostUsd` | number | yes | Estimated cost of the cases so far in US dollars. |
 | `elapsedMs` | number | no | Time since the run first started, including pauses. |
@@ -1023,8 +1024,8 @@ Result of one dimension.
 | `high` | number | yes | Upper bound of the interval. |
 | `cases` | integer | no | Graded cases. |
 | `trials` | integer | no | Graded trials. |
-| `checksTotal` | integer | no | Checks. |
-| `checksPassed` | integer | no | Checks passed. |
+| `checksTotal` | integer | no | Checks that count for the score. |
+| `checksPassed` | integer | no | Those that passed. |
 | `checksDeterministic` | integer | no | Checks graded mechanically. |
 | `checksJudged` | integer | no | Checks graded by a judge. |
 | `checksNotGraded` | integer | no | Checks that could not be graded. |
@@ -1118,8 +1119,8 @@ One attempt at a case.
 | `trialNumber` | integer | no | Trial number, from 1. |
 | `status` | string | no | `graded`, `error`, `notApplicable` or `notRun`. |
 | `score` | number | no | Score, 0 to 1. |
-| `startedUtc` | time | yes | Start. |
-| `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
+| `startedUtc` | time | yes | When it was ready to start. Its work began `queueMs` later. |
+| `startOffsetMs` | number | yes | Milliseconds from the start of the run until it was ready to start. Its work began `queueMs` later. |
 | `durationMs` | integer | no | Duration of the conversation with the model, as the report states it: waits before and between requests included, the queue and grading left out. |
 | `queueMs` | number | yes | Time waiting to start. |
 | `modelMs` | number | yes | Time the model took to respond. Waits inside Waffle are left out; requestWaitMs and retryWaitMs have them. |
@@ -1139,13 +1140,13 @@ One attempt at a case.
 | `cachedInputTokens` | integer | yes | Input tokens read from a cache. |
 | `cacheWriteTokens` | integer | yes | Input tokens written to a cache. |
 | `reasoningTokens` | integer | yes | Reasoning tokens. |
-| `requests` | integer | no | Requests. |
+| `requests` | integer | no | Requests that were sent, each retry included. |
 | `retries` | integer | no | Retries. |
 | `error` | string | yes | Error message. Withheld from callers who may not read content. |
 | `errorClass` | string | yes | Kind of error, one of `errorClass` in the code lists. |
 | `stopReason` | string | yes | Why the trial ended early, one of `stopReason` in the code lists. |
-| `checksTotal` | integer | no | Checks. |
-| `checksPassed` | integer | no | Checks passed. |
+| `checksTotal` | integer | no | Checks that count for the score. |
+| `checksPassed` | integer | no | Those that passed. |
 | `hasTranscript` | boolean | no | Whether its conversation was kept. |
 | `missing` | map of string | no | Field to the reason why it has no value, one of `missingReason` in the code lists. |
 | `contentWithheld` | boolean | no | Whether content fields were removed for this caller. |
@@ -1484,7 +1485,7 @@ One command run in a workspace.
 | `position` | integer | no | Order within the trial. |
 | `executable` | string | no | Executable. |
 | `arguments` | string[] | no | Arguments. Withheld from callers who may not read content. |
-| `workingDirectory` | string | yes | Relative working directory. |
+| `workingDirectory` | string | yes | Working directory, on the machine that ran the command. |
 | `environmentNames` | string[] | no | Names of environment variables that were set. |
 | `exitCode` | integer | yes | Exit code. |
 | `startOffsetMs` | number | yes | Milliseconds from the start of the run. |
@@ -1545,7 +1546,7 @@ One event reported by a harness.
 | `trialId` | string | no | Trial. |
 | `sequence` | integer | no | Order within the trial. |
 | `eventType` | string | no | Event type. |
-| `offsetMs` | number | yes | Milliseconds from the start of the trial. |
+| `offsetMs` | number | yes | Milliseconds from the start of the agent program. |
 | `payloadId` | string | yes | Event as received. |
 | `createdUtc` | time | no | When the record was created. |
 
@@ -2234,8 +2235,8 @@ What the performance step of a run found out besides its statistics and samples.
 | `contextSource` | string | yes | Where the endpoint reports it, or null. |
 | `contextComparison` | string | yes | `notReported`, `equal`, `reportedSmaller` or `reportedLarger`, or null when it was not looked up. |
 | `contextReason` | string | yes | Why the endpoint's context size is not known, in English, or null when it is known or was not looked up. |
-| `cacheColdMedianMs` | number | yes | Median total time of new prompts, or null when the cache was not measured. |
-| `cacheWarmMedianMs` | number | yes | Median total time of repeated prompts, or null when the cache was not measured. |
+| `cacheColdMedianMs` | number | yes | Median time to the first output, or in total when the replies were not streamed, of new prompts, or null when the cache was not measured. |
+| `cacheWarmMedianMs` | number | yes | Median time to the first output, or in total when the replies were not streamed, of repeated prompts, or null when the cache was not measured. |
 | `sharedRuns` | `RunReference[]` | no | Runs of the same tenant that used the host during the measurement and made it wait, at most 10, with their present names. Runs that were deleted are left out. Empty when there were none, and when the other work belongs to another tenant: nothing tells that. |
 | `workloads` | `RunPerformanceWorkload[]` | no | What was measured. |
 | `contentWithheld` | boolean | no | Whether error texts are left out because the caller may not read content. |
@@ -2444,7 +2445,7 @@ The trials are those of the dimensions that count on the leaderboard, from the r
 | `partial` | integer | no | Graded trials with a part of the score. |
 | `failed` | integer | no | Graded trials with a score of 0. |
 | `errors` | integer | no | Trials that ended with an error. They are not graded. |
-| `checksTotal` | integer | no | Checks of the graded trials. |
+| `checksTotal` | integer | no | Checks of the graded trials that count for the score. |
 | `checksPassed` | integer | no | Checks that passed. |
 | `repeatedCases` | integer | no | Cases with two or more graded trials. |
 | `steadyCases` | integer | no | Repeated cases with the same score in every trial. |
@@ -2492,7 +2493,7 @@ Percentiles lie on a line between the two values next to them.
 | `p25` | number | no | 25th percentile. |
 | `median` | number | no | Median. |
 | `p75` | number | no | 75th percentile. |
-| `p95` | number | yes | 95th percentile, or null below 20 trials. |
+| `p95` | number | yes | 95th percentile by nearest rank, or null below 20 trials. |
 | `maximum` | number | no | Largest value. |
 
 ### ScorePoint
@@ -2524,7 +2525,7 @@ Latency of a group of requests or trials.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `key` | string | no | Model. |
-| `source` | string | no | `attempts`: the time of each request. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out. |
+| `source` | string | no | `attempts`: the time of each request that was answered, without those that failed. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out. |
 | `count` | integer | no | Measurements. |
 | `minimumMs` | number | yes | Minimum. |
 | `medianMs` | number | yes | Median. |

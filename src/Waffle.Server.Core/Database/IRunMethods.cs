@@ -67,6 +67,14 @@ namespace Waffle.Server.Core.Database
         Task<bool> UpdateDetailsAsync(Run run, CancellationToken token = default);
 
         /// <summary>
+        /// Store the counters of a run that is in progress. Nothing changes when it was started again or is no longer in progress.
+        /// </summary>
+        /// <param name="run">Run with its counters of this moment.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>False when nothing was changed.</returns>
+        Task<bool> UpdateCountersAsync(Run run, CancellationToken token = default);
+
+        /// <summary>
         /// Pin or unpin a run.
         /// </summary>
         /// <param name="id">Run.</param>

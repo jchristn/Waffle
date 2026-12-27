@@ -31,12 +31,17 @@ export function useSumNote(): (measured: number | null, judged: number | null, f
   return (measured, judged, format, without) => [...(measured ? [t('usage.ofMeasurements', { value: format(measured) })] : []), ...(judged ? [t('usage.fromJudge', { value: format(judged) })] : []), ...(without ? [t('usage.withoutJudge', { value: format(without) })] : [])].join(', ');
 }
 
+/** A cost without rounding to cents. */
+export const exactCost = (value: number): string => `${formatNumber(value, 6)} USD`;
+
 /** The cost of several runs. Runs without prices are named instead of counted as free. */
 export default function CostTile({ label, groups, to }: { label: string; groups: readonly UsageGroup[] | null; to?: string }) {
+  const { t } = useText();
   const note = useCostNote();
   const parts = useSumNote();
   const known = groups !== null && totalCost(groups).value !== null;
   const without = groups?.some((g) => g.judgeRequests > 0) ? partCost(groups, 'costWithoutJudgeUsd') : null;
   const named = parts(known ? partCost(groups, 'measurementCostUsd') : null, known ? partCost(groups, 'judgeCostUsd') : null, formatCurrency, without);
-  return <Tile label={label} value={formatCurrency(groups && totalCost(groups).value)} note={groups ? <>{note(groups)}{named !== '' && <><br />{named}</>}</> : undefined} to={to} />;
+  const sum = groups && totalCost(groups).value;
+  return <Tile label={label} hint={`${sum ? `${t('hint.exactly', { value: exactCost(sum) })}\n` : ''}${t('hint.costTotal')}`} value={formatCurrency(sum)} note={groups ? <>{note(groups)}{named !== '' && <><br />{named}</>}</> : undefined} to={to} />;
 }

@@ -14,7 +14,7 @@ export const LANGUAGES = ['es', 'pt-BR', 'fr', 'it', 'de', 'zh-Hans', 'ar', 'ru'
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 /** Proper names, code and formats that read the same in every language. */
 const LITERALS = new Set(['Waffle', 'JSON', 'openapi.json', 'mcp.json', '+', '/', '#', '-', '*', ';', ',', '. ', ':', '(', ')', '%', '/ ', ' /']);
-const ATTRIBUTES = new Set(['title', 'label', 'aria-label', 'placeholder', 'alt', 'help', 'note', 'summary', 'subtitle', 'description']);
+const ATTRIBUTES = new Set(['title', 'label', 'aria-label', 'placeholder', 'alt', 'help', 'hint', 'data-hint', 'data-hint-title', 'note', 'summary', 'subtitle', 'description']);
 
 export const sourceHash = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
 export const baseKey = (key) => key.replace(PLURAL, '');
@@ -60,7 +60,7 @@ export function scan(name, text) {
     if (ts.isJsxText(node) && words(node.text)) hard.push(`${where(node)} ${node.text.trim().slice(0, 60)}`);
     if (ts.isJsxAttribute(node) && ATTRIBUTES.has(node.name.getText()) && node.initializer && ts.isStringLiteral(node.initializer) && words(node.initializer.text)) hard.push(`${where(node)} ${node.name.getText()}="${node.initializer.text}"`);
     if (ts.isJsxExpression(node) && node.expression && ts.isStringLiteralLike(node.expression) && node.parent && ts.isJsxElement(node.parent) && words(node.expression.text)) hard.push(`${where(node)} ${node.expression.text}`);
-    if (ts.isPropertyAssignment(node) && /^(title|label|help|placeholder|note)$/.test(node.name.getText()) && ts.isStringLiteralLike(node.initializer) && / /.test(node.initializer.text) && words(node.initializer.text)) hard.push(`${where(node)} ${node.initializer.text}`);
+    if (ts.isPropertyAssignment(node) && /^(title|label|help|hint|placeholder|note)$/.test(node.name.getText()) && ts.isStringLiteralLike(node.initializer) && / /.test(node.initializer.text) && words(node.initializer.text)) hard.push(`${where(node)} ${node.initializer.text}`);
     ts.forEachChild(node, visit);
   };
   visit(tree);
@@ -68,7 +68,7 @@ export function scan(name, text) {
 }
 
 /** Groups whose name is itself a variable in the code: FieldValue and the option helpers. */
-const DYNAMIC = ['dimension', 'role', 'step', 'source', 'access', 'kind', 'purpose', 'tokensSource', 'operation', 'sensitivity', 'status', 'provider', 'auth', 'confidence', 'record', 'probe', 'errorClass', 'template', 'eventType', 'retryDecision', 'choice', 'executor', 'stopReason', 'refusedBy', 'stepReason', 'origin', 'keyState', 'serverSetting', 'serverSettingHelp', 'serverSettingValue'];
+const DYNAMIC = ['dimension', 'role', 'step', 'source', 'access', 'kind', 'purpose', 'tokensSource', 'operation', 'sensitivity', 'status', 'provider', 'auth', 'confidence', 'record', 'probe', 'errorClass', 'template', 'eventType', 'retryDecision', 'choice', 'executor', 'stopReason', 'refusedBy', 'stepReason', 'origin', 'keyState', 'serverSetting', 'serverSettingHelp', 'serverSettingValue', 'fieldHelp', 'statusHelp', 'roleHelp', 'confidenceHelp'];
 
 export function check() {
   const problems = [];

@@ -106,7 +106,7 @@ test.describe('the numbers of a run', () => {
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await go(page, '/runs/run_1002');
-    await expect(tile(page, 'Tokens per second').locator('.tile-value')).toHaveText(/^[\d,.]+$/);
+    await expect(tile(page, 'Tokens per second').locator('.tile-value')).toHaveText(/^[\d,.]+ tokens\/s$/);
     const rate = await tile(page, 'Tokens per second').locator('.tile-value').innerText();
     await go(page, '/runs/run_1002/live');
     await expect(tile(page, 'Tokens per second').locator('.tile-value')).toHaveText(rate);
@@ -216,4 +216,27 @@ test.describe('the numbers of a run', () => {
     }
     await expect(page.getByText('from measurements').first()).toBeVisible();
   });
+});
+
+test('the tiles of runs on the home page count the runs of the list they open', async ({ page }) => {
+  await signIn(page);
+  for (const [name, address] of [['Active runs', /\/runs\?stateGroup=open$/], ['Failed or incomplete in 14 days', /\/runs\?stateGroup=unsuccessful&createdAfterUtc=\d{4}-/]] as const) {
+    await go(page, '/home');
+    const tile = page.locator('.tile', { hasText: name });
+    const listed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/runs' && new URL(r.url()).searchParams.has('stateGroup') && new URL(page.url()).pathname === '/runs');
+    const count = Number(await tile.locator('.tile-value').innerText());
+    expect(count).toBeGreaterThan(0);
+    await tile.click();
+    await expect(page).toHaveURL(address);
+    expect((await (await listed).json() as { totalRecords: number }).totalRecords).toBe(count);
+  }
+});
+
+test('a shortened number of tokens has its unit, and its exact value in the explanation', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/analytics/usage');
+  const tile = page.locator('.tile', { hasText: 'Output tokens' });
+  await expect(tile.locator('.tile-value')).toHaveText(/^[\d.,]+[KMB]? tokens$/);
+  expect(await tile.evaluate((x) => x.closest<HTMLElement>('[data-hint]')?.dataset.hint ?? x.querySelector<HTMLElement>('[data-hint]')?.dataset.hint)).toMatch(/^[\d,]+ tokens\n/);
+  await expect(page.getByText('Every run counts on the day it was created, in UTC.').first()).toBeVisible();
 });

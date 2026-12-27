@@ -18,6 +18,7 @@ namespace Waffle
         private long _EstimatedInputTokens = 0;
         private long _EstimatedOutputTokens = 0;
         private decimal? _EstimatedCostUsd = null;
+        private long _JudgedChecks = 0;
         private long _EstimatedJudgeRequests = 0;
         private long _EstimatedJudgeInputTokens = 0;
         private long _EstimatedJudgeOutputTokens = 0;
@@ -111,6 +112,16 @@ namespace Waffle
         {
             get { return _EstimatedCostUsd; }
             set { _EstimatedCostUsd = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Checks of the selected cases that only a judge can decide, also those of cases that are left out because no judge is set.
+        /// Without a judge they are not graded. Negative values become 0.
+        /// </summary>
+        public long JudgedChecks
+        {
+            get { return _JudgedChecks; }
+            set { _JudgedChecks = Guard.AtLeastZero(value); }
         }
 
         /// <summary>

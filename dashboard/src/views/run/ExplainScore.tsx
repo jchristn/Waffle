@@ -8,7 +8,11 @@ import type { Run } from '../../api/types.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useRemote } from '../../hooks/useRemote.ts';
 import { formatNumber, formatPercent } from '../../i18n/formatters.ts';
+import { hint } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
+import { ratioHint } from './exact.ts';
+import { isActive } from './runState.ts';
+import { isUnscored } from './timelineStatus.ts';
 
 export interface ScorePath { dimension?: string; subDimension?: string; caseId?: string; trialId?: string; checkId?: string }
 
@@ -53,8 +57,8 @@ export default function ExplainScore({ run, start = {}, onClose }: { run: Run; s
       )}
       {path.subDimension && (
         <Level name={path.subDimension} value={sub?.score ?? null} rule={sub?.calibration ? t('explain.calibrationRule') : t('explain.subRule')} state={cases}>
-          {kindMeans.map((k) => <li key={k.kind} className="explain-kind">{t('explain.kindMean', { kind: label('kind', k.kind), count: k.count, value: formatPercent(k.mean) })}</li>)}
-          {cases.data?.objects.map((c) => <Input key={c.id} name={c.caseKey} value={c.score} note={c.status === 'graded' ? label('kind', c.kind) : label('status', c.status)} chosen={c.id === path.caseId} onPick={() => setPath({ dimension: path.dimension, subDimension: path.subDimension, caseId: c.id })} />)}
+          {kindMeans.map((k) => <li key={k.kind} className="explain-kind" {...hint(`${label('kindHelp', k.kind)}\n${t('hint.kindMean')}`, label('kind', k.kind))}>{t('explain.kindMean', { kind: label('kind', k.kind), count: k.count, value: formatPercent(k.mean) })}</li>)}
+          {cases.data?.objects.map((c) => <Input key={c.id} name={c.caseKey} value={c.score} note={isUnscored(isActive(run), c) ? t('run.notScoredYet') : c.status === 'graded' ? label('kind', c.kind) : label('status', c.status)} chosen={c.id === path.caseId} onPick={() => setPath({ dimension: path.dimension, subDimension: path.subDimension, caseId: c.id })} />)}
         </Level>
       )}
       {path.caseId && (
@@ -64,8 +68,8 @@ export default function ExplainScore({ run, start = {}, onClose }: { run: Run; s
       )}
       {path.trialId && (
         <Level name={t('explain.trial', { number: formatNumber(trial?.trialNumber ?? 0) })} value={trial?.score ?? null} rule={trial?.status === 'error' ? t('explain.errorRule') : t('explain.trialRule', { passed: formatNumber(counted.filter((c) => c.status === 'passed').length), count: counted.length })} state={checks}>
-          {checks.data?.objects.map((c) => <li key={c.id} className={c.id === path.checkId ? 'explain-check explain-chosen' : 'explain-check'}><Badge status={c.status} /><code className="ltr wrap-anywhere">{c.checkKey}</code><span className="muted small">{!c.required ? t('explain.notRequired') : c.status === 'notGraded' ? t('explain.leftOut') : ''}</span></li>)}
-          <li><Link to={`/runs/${run.id}/trials/${path.trialId}`} onClick={onClose}>{t('request.openTrial')}</Link></li>
+          {checks.data?.objects.map((c) => <li key={c.id} className={c.id === path.checkId ? 'explain-check explain-chosen' : 'explain-check'} {...hint(t('hint.explainCheck'), c.checkKey)}><Badge status={c.status} /><code className="ltr wrap-anywhere">{c.checkKey}</code><span className="muted small">{!c.required ? t('explain.notRequired') : c.status === 'notGraded' ? t('explain.leftOut') : ''}</span></li>)}
+          <li><Link to={`/runs/${run.id}/trials/${path.trialId}`} {...hint(t('hint.goTrial'), t('request.openTrial'))} onClick={onClose}>{t('request.openTrial')}</Link></li>
         </Level>
       )}
       <Notice>{t('explain.source')}</Notice>
@@ -74,9 +78,10 @@ export default function ExplainScore({ run, start = {}, onClose }: { run: Run; s
 }
 
 function Level({ name, value, rule, state, children }: { name: string; value: number | null; rule: string; state: { data: unknown; error: import('../../api/errors.ts').ApiError | null; reload: () => void }; children: ReactNode }) {
+  const { t } = useText();
   return (
     <section className="explain-level">
-      <header><h3 className="wrap-anywhere">{name}</h3><strong className="num">{formatPercent(value, 2)}</strong></header>
+      <header {...hint(ratioHint(value, t('hint.explainLevel')), name)}><h3 className="wrap-anywhere">{name}</h3><strong className="num">{formatPercent(value, 2)}</strong></header>
       <p className="muted small">{rule}</p>
       {state.error ? <ErrorState error={state.error} onRetry={state.reload} /> : !state.data ? <Loading /> : <ul className="explain-inputs">{children}</ul>}
     </section>
@@ -84,5 +89,6 @@ function Level({ name, value, rule, state, children }: { name: string; value: nu
 }
 
 function Input({ name, value, note, chosen, onPick }: { name: string; value: number | null; note?: string; chosen: boolean; onPick: () => void }) {
-  return <li><button type="button" className={chosen ? 'explain-input explain-chosen' : 'explain-input'} aria-pressed={chosen} onClick={onPick}><span className="wrap-anywhere">{name}</span>{note && <span className="muted small">{note}</span>}<span className="num">{formatPercent(value)}</span><Icon name="next" size={12} /></button></li>;
+  const { t } = useText();
+  return <li><button type="button" className={chosen ? 'explain-input explain-chosen' : 'explain-input'} aria-pressed={chosen} {...hint(ratioHint(value, t('hint.explainInput')), name)} onClick={onPick}><span className="wrap-anywhere">{name}</span>{note && <span className="muted small">{note}</span>}<span className="num">{formatPercent(value)}</span><Icon name="next" size={12} /></button></li>;
 }

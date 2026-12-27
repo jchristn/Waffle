@@ -1,4 +1,5 @@
 import Modal from './Modal.tsx';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 
 export interface ConfirmRequest {
@@ -14,13 +15,14 @@ export default function ConfirmDialog({ request, onAnswer }: { request: ConfirmR
   return (
     <Modal
       title={request.title}
+      about={t('hint.confirmTitle')}
       size="small"
       role="alertdialog"
       onClose={() => onAnswer(false)}
       footer={
         <>
-          <button type="button" className="btn" data-autofocus onClick={() => onAnswer(false)}>{t('common.cancel')}</button>
-          <button type="button" className={`btn ${request.danger ? 'btn-danger' : 'btn-primary'}`} onClick={() => onAnswer(true)}>{request.action}</button>
+          <button type="button" className="btn" data-hint={t('hint.cancel')} data-autofocus onClick={() => onAnswer(false)}>{t('common.cancel')}</button>
+          <button type="button" className={`btn ${request.danger ? 'btn-danger' : 'btn-primary'}`} {...hint(t('hint.confirm'), request.action)} onClick={() => onAnswer(true)}>{request.action}</button>
         </>
       }
     >

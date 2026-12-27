@@ -89,13 +89,13 @@ export default function ResourcePage<K extends Kind>(props: ResourceProps<K>) {
   const edit = (row: Lists[K]) => void whole(row, (full) => setForm({ row: full, source: full }));
   const copy = (row: Lists[K]) => void whole(row, (full) => setForm({ row: null, source: { ...full, name: t('resource.copyOf', { name: name(full) }) } }));
   const actions = (row: Lists[K]): Action[] => [
-    { label: t('common.view'), icon: 'eye', onSelect: () => show(row) },
-    ...(admin && canEdit(row) ? [{ label: t('common.edit'), icon: 'sliders' as const, onSelect: () => edit(row) }] : []),
-    ...(admin && duplicate ? [{ label: t('common.duplicate'), icon: 'copy' as const, onSelect: () => copy(row) }] : []),
+    { label: t('common.view'), hint: t('hint.view'), icon: 'eye', onSelect: () => show(row) },
+    ...(admin && canEdit(row) ? [{ label: t('common.edit'), hint: t('hint.edit'), icon: 'sliders' as const, onSelect: () => edit(row) }] : []),
+    ...(admin && duplicate ? [{ label: t('common.duplicate'), hint: t('hint.duplicate'), icon: 'copy' as const, onSelect: () => copy(row) }] : []),
     ...(extraActions?.(row, reload) ?? []),
-    ...(admin ? [{ label: t('common.delete'), icon: 'close' as const, danger: true, disabled: !canDelete(row), onSelect: () => void remove(row) }] : []),
+    ...(admin ? [{ label: t('common.delete'), hint: t(canDelete(row) ? 'hint.deleteRecord' : 'hint.deleteRefused'), icon: 'close' as const, danger: true, disabled: !canDelete(row), onSelect: () => void remove(row) }] : []),
   ];
-  const create = admin && <button type="button" className="btn btn-primary" onClick={() => setForm({ row: null, source: null })}><Icon name="plus" />{t(`newRecord.${record}`)}</button>;
+  const create = admin && <button type="button" className="btn btn-primary" data-hint={t('hint.create')} onClick={() => setForm({ row: null, source: null })}><Icon name="plus" />{t(`newRecord.${record}`)}</button>;
 
   return (
     <>
@@ -155,7 +155,7 @@ export function ResourceForm({ title, specs, source, note, remedy, onSave, onClo
   };
   const sections = [...new Set(fixed.flatMap((s) => s.section ?? []))];
   return (
-    <Modal title={title} onClose={() => void close()} footer={<><button type="button" className="btn" onClick={() => void close()}>{t('common.cancel')}</button><button type="submit" form="resource-form" className="btn btn-primary" disabled={busy}>{action ?? t('common.save')}</button></>}>
+    <Modal title={title} onClose={() => void close()} footer={<><button type="button" className="btn" data-hint={t('hint.cancel')} onClick={() => void close()}>{t('common.cancel')}</button><button type="submit" form="resource-form" className="btn btn-primary" data-hint={t('hint.save')} disabled={busy}>{action ?? t('common.save')}</button></>}>
       <form id="resource-form" className="form" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <FormSummary form={form} attempted={attempted} />
         {form.serverError && remedy?.(form.serverError)}

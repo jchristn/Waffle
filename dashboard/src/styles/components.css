@@ -227,7 +227,7 @@ table.data .btn-link { min-width: 96px; justify-content: flex-start; }
 .tile .badge { max-width: 100%; white-space: normal; }
 a.tile:hover { border-color: var(--accent); color: var(--text); }
 .tile-label { font-size: var(--fs-xs); color: var(--text-muted); overflow-wrap: anywhere; }
-.tile-value { font-size: 1.45rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.tile-value { font-size: 1.45rem; font-weight: 650; line-height: 1.25; overflow-wrap: break-word; }
 .tile-note { font-size: var(--fs-xs); color: var(--text-muted); overflow-wrap: anywhere; }
 .meter { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
 .meter > span { display: block; height: 100%; background: var(--series-1); border-radius: 4px; }
@@ -254,6 +254,10 @@ a.tile:hover { border-color: var(--accent); color: var(--text); }
 .column:hover path, .column:focus path { filter: brightness(1.12); }
 .tip { position: absolute; top: 6px; z-index: 5; pointer-events: none; display: grid; grid-template-columns: auto minmax(0, auto) auto; gap: 3px 8px; width: max-content; max-width: min(360px, 100%); padding: 9px 12px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow); font-size: var(--fs-xs); line-height: 1.35; }
 .tip-floating { position: fixed; top: auto; z-index: 95; max-width: 360px; }
+.hint { position: fixed; z-index: 120; display: grid; gap: 3px; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 8px 11px; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 0.22)); font-size: var(--fs-sm); line-height: 1.4; }
+.hint-title { font-weight: 650; overflow-wrap: anywhere; }
+.hint-text { white-space: pre-line; overflow-wrap: anywhere; }
+.hint-title + .hint-text { color: var(--text-muted); }
 .tip-title { grid-column: 1 / -1; font-weight: 650; font-size: var(--fs-sm); padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid var(--border); }
 .tip-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .tip-row > span:nth-child(2) { color: var(--text-muted); }

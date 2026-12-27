@@ -14,9 +14,9 @@ export default function Secrets() {
       columns={withCell(columnsFor<Secret>('!name=name', 'last4', 'keyState', 'description', 'updatedUtc', 'createdUtc=created'), 'last4', (s) => <code className="ltr">{s.last4 ? `****${s.last4}` : '****'}</code>)}
       filters={[searchFilter()]}
       fields={(row) => [
-        { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128 },
+        { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128, hint: t('hint.secretName') },
         { name: 'value', label: label('field', 'value'), type: 'password', trimmed: true, required: row === null, maxLength: 65536, help: row ? t('secret.keep') : t('secret.help') },
-        { name: 'description', label: label('field', 'description'), type: 'textarea', maxLength: 1024 },
+        { name: 'description', label: label('field', 'description'), type: 'textarea', maxLength: 1024, hint: t('hint.recordDescription') },
       ]}
       toRequest={(v) => v as SecretRequest}
       onSaved={(s) => { if (s.valueTrimmed) notify('info', t('secret.trimmed')); }}

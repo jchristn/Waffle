@@ -71,7 +71,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Milliseconds from the start of the trial.
+        /// Milliseconds from the start of the agent program.
         /// </summary>
         public double? OffsetMs
         {

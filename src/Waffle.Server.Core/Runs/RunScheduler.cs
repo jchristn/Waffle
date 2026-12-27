@@ -3,6 +3,7 @@ namespace Waffle.Server.Core.Runs
     using System;
     using System.Collections.Concurrent;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.Linq;
     using System.Text;
     using System.Threading;
@@ -45,6 +46,17 @@ namespace Waffle.Server.Core.Runs
         private readonly SemaphoreSlim _Signal = new SemaphoreSlim(0);
         private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
         private Task _Loop = Task.CompletedTask;
+        private long _Counted = Stopwatch.GetTimestamp();
+        private TimeSpan _CountInterval = TimeSpan.FromSeconds(10);
+
+        /// <summary>
+        /// Time between two stores of the counters of runs in progress, which the analytics read.
+        /// </summary>
+        internal TimeSpan CountInterval
+        {
+            get { return _CountInterval; }
+            set { _CountInterval = value < TimeSpan.Zero ? TimeSpan.Zero : value; }
+        }
 
         /// <summary>
         /// Runs in progress in this process.
@@ -117,8 +129,8 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
-        /// Give a run that is in progress the counters of this moment. The database gets them only when the run stops. Other runs
-        /// are not changed.
+        /// Give a run that is in progress the counters of this moment. The database gets them only now and then and when the run
+        /// stops. Other runs are not changed.
         /// </summary>
         /// <param name="run">Run as it is stored.</param>
         /// <returns>The same run.</returns>
@@ -260,6 +272,7 @@ namespace Waffle.Server.Core.Runs
                 try
                 {
                     await FillAsync().ConfigureAwait(false);
+                    await CountAsync().ConfigureAwait(false);
                     await _Signal.WaitAsync(TimeSpan.FromSeconds(2), _Stop.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (_Stop.IsCancellationRequested)
@@ -272,6 +285,20 @@ namespace Waffle.Server.Core.Runs
                     _Logging.Error("[Runs] " + e.Message);
                     await Task.Delay(1000).ConfigureAwait(false);
                 }
+            }
+        }
+
+        private async Task CountAsync()
+        {
+            if (Stopwatch.GetElapsedTime(_Counted) < CountInterval) return;
+            _Counted = Stopwatch.GetTimestamp();
+            foreach (KeyValuePair<string, ActiveRun> active in _Active)
+            {
+                await active.Value.SaveAsync(async () =>
+                {
+                    Run? run = await _Database.Runs.ReadAsync(TenantScope.All, active.Key, _Stop.Token).ConfigureAwait(false);
+                    if (run != null && CountLive(run).Progress != null) await _Database.Runs.UpdateCountersAsync(run, _Stop.Token).ConfigureAwait(false);
+                }, _Stop.Token).ConfigureAwait(false);
             }
         }
 
@@ -373,6 +400,7 @@ namespace Waffle.Server.Core.Runs
                 outcome = new RunOutcome(RunStateEnum.Failed, null) { ErrorCode = known?.Code ?? ErrorCodes.InternalError, ErrorMessage = clear ? e.Message : "Something went wrong. The log has details under the run id." };
                 _Logging.Error("[Runs] " + run.Id + " failed: " + (clear ? e.Message : e.ToString()));
             }
+            await active.EndAsync().ConfigureAwait(false);
             try
             {
                 await FinishAsync(run, execution, outcome).ConfigureAwait(false);

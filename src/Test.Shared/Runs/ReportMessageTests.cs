@@ -293,6 +293,8 @@ namespace Test.Shared.Runs
             await SuiteValidationTests.Evaluator().RunAsync(q, progress, source.Token).ConfigureAwait(false);
             CoreAssert.True(seen.Any(p => p.ActiveTrials == 1) && seen.All(p => p.ActiveTrials <= 2) && seen[^1].ActiveTrials == 0, "active trials: " + String.Join(",", seen.Select(p => p.ActiveTrials)));
             CoreAssert.True(seen[^1].Retries >= 2 && seen[^1].Requests >= 4, "requests and retries: " + seen[^1].Requests + ", " + seen[^1].Retries);
+            CoreAssert.True(seen.Any(p => p.ActiveTrials == 2), "both places are busy at some time");
+            CoreAssert.True(seen.Zip(seen.Skip(1)).Any(p => p.Second.Retries > p.First.Retries && p.Second.CompletedTrials == p.First.CompletedTrials), "a retry is reported before its trial ends");
             int before = seen[^1].CompletedTrials;
 
             List<EvaluationProgress> again = new List<EvaluationProgress>();

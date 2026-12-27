@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.tsx';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 
 async function copy(value: string): Promise<boolean> {
@@ -32,7 +33,7 @@ export default function CopyButton({ value, name, text: words }: { value: string
       type="button"
       className={words ? 'btn btn-small' : 'icon-btn icon-btn-sm'}
       aria-label={text}
-      title={text}
+      {...hint(t('hint.copy'), text)}
       onClick={() => {
         void copy(value).then((ok) => {
           setDone(ok);
@@ -52,7 +53,7 @@ export function CopyableId({ value, short = false }: { value: string | null | un
   const shown = short && value.length > 14 ? `${value.slice(0, 6)}...${value.slice(-5)}` : value;
   return (
     <span className={short ? 'row-tight nowrap' : 'row-tight id-whole'}>
-      <code className="ltr" title={value}>{shown}</code>
+      <code className="ltr" data-hint={shown === value ? undefined : value}>{shown}</code>
       <CopyButton value={value} />
     </span>
   );

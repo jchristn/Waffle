@@ -13,10 +13,11 @@ import { useSession } from '../../context/SessionContext.tsx';
 import { useChoices } from '../../hooks/useChoices.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
 import { formatDateTime, formatList, formatNumber, formatPercent, formatRate } from '../../i18n/formatters.ts';
+import { hint, valueHelp } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
 import { AnalyticsFilters, useAnalyticsFilter } from './common.tsx';
 import { measure } from './measures.ts';
-import { BestTiles, MeasureBars, QualityCharts, SideBySide, SpeedCharts, UseCharts, Weigh, WeighCharts } from './ModelCharts.tsx';
+import { BestTiles, HostsNotice, MeasureBars, QualityCharts, SideBySide, SpeedCharts, UseCharts, Weigh, WeighCharts } from './ModelCharts.tsx';
 import { closeRace, countedDimensions, entryKey, entryName, notCounted, scoreOf, shownDimensions } from './leaderboard.ts';
 
 /** Rows of the plot. The table has every model. */
@@ -84,31 +85,32 @@ export default function Leaderboard() {
     return <Link className={`heat-cell${d.ranked ? '' : ' heat-apart'}`} to={`/runs/${d.runId}/cases?dimension=${encodeURIComponent(id)}`} aria-description={tipText(content)} {...on(content)}>{formatPercent(d.score, 0)}</Link>;
   };
   const columns: LocalColumn<LeaderboardEntry>[] = [
-    { key: 'model', label: label('field', 'model'), pinned: true, sortBy: entryName, render: (e) => <strong>{placed(e)}</strong> },
-    { key: 'score', label: label('field', 'score'), numeric: true, sortBy: (e) => e.score, render: (e) => <strong>{formatPercent(e.score)}</strong> },
-    ...shownDimensions(all).map((id) => ({ key: `dimension ${id}`, label: label('dimension', id), numeric: true, sortBy: (e: LeaderboardEntry) => scoreOf(e, id)?.score ?? null, style: (e: LeaderboardEntry) => { const d = scoreOf(e, id); return d ? { background: heat(d.score) } : undefined; }, render: (e: LeaderboardEntry) => cell(e, id) })),
-    { key: 'tokensPerSecond', label: label('field', 'tokensPerSecond'), numeric: true, sortBy: (e) => e.tokensPerSecond, render: (e) => (e.tokensPerSecond === null ? '-' : formatRate(e.tokensPerSecond)) },
-    { key: 'runs', label: label('field', 'runs'), numeric: true, sortBy: (e) => e.runs, render: (e) => formatNumber(e.runs) },
-    { key: 'lastUtc', label: label('field', 'lastUtc'), sortBy: (e) => Date.parse(e.lastUtc), render: (e) => formatDateTime(e.lastUtc) },
+    { key: 'model', label: label('field', 'model'), help: t('hint.leaderboardName'), pinned: true, sortBy: entryName, render: (e) => <strong>{placed(e)}</strong> },
+    { key: 'score', label: label('field', 'score'), help: chosen ? t('hint.leaderboardScoreOf', { name: chosen }) : `${t('hint.leaderboardScore')}\n${t('hint.leaderboardInterval')}`, numeric: true, sortBy: (e) => e.score, render: (e) => <strong>{formatPercent(e.score)}</strong> },
+    ...shownDimensions(all).map((id) => ({ key: `dimension ${id}`, label: label('dimension', id), help: `${valueHelp('dimension', id)} ${t('leaderboard.tableNote')}`.trim(), numeric: true, sortBy: (e: LeaderboardEntry) => scoreOf(e, id)?.score ?? null, style: (e: LeaderboardEntry) => { const d = scoreOf(e, id); return d ? { background: heat(d.score) } : undefined; }, render: (e: LeaderboardEntry) => cell(e, id) })),
+    { key: 'tokensPerSecond', label: label('field', 'tokensPerSecond'), help: t('hint.measure.speed'), numeric: true, sortBy: (e) => e.tokensPerSecond, render: (e) => (e.tokensPerSecond === null ? '-' : formatRate(e.tokensPerSecond)) },
+    { key: 'runs', label: label('field', 'runs'), help: t('hint.leaderboardRuns'), numeric: true, sortBy: (e) => e.runs, render: (e) => formatNumber(e.runs) },
+    { key: 'lastUtc', label: label('field', 'lastUtc'), help: t('hint.leaderboardLast'), sortBy: (e) => Date.parse(e.lastUtc), render: (e) => formatDateTime(e.lastUtc) },
   ];
   return (
     <>
-      <PageHeader page="leaderboard">{can('tenantAdministrator') && <Link className="btn btn-primary" to="/runs/new"><Icon name="plus" />{t('nav.newRun')}</Link>}</PageHeader>
+      <PageHeader page="leaderboard">{can('tenantAdministrator') && <Link className="btn btn-primary" to="/runs/new" {...hint(t('hint.newRun'), t('nav.newRun'))}><Icon name="plus" />{t('nav.newRun')}</Link>}</PageHeader>
       <AnalyticsFilters filter={filter} selects={[
-        { name: 'dimension', label: label('field', 'dimension'), any: t('leaderboard.shared'), choices: dimensions.map((d) => ({ value: d.id, label: label('dimension', d.id) })) },
-        { name: 'subjectId', label: label('field', 'subjectId'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) },
-        { name: 'model', label: label('field', 'model'), choices: [...new Set(all.map((e) => e.model))].sort().map((m) => ({ value: m, label: m })) },
+        { name: 'dimension', label: label('field', 'dimension'), hint: t('hint.leaderboardDimension'), any: t('leaderboard.shared'), choices: dimensions.map((d) => ({ value: d.id, label: label('dimension', d.id) })) },
+        { name: 'subjectId', label: label('field', 'subjectId'), hint: t('hint.filterSubject'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) },
+        { name: 'model', label: label('field', 'model'), hint: t('hint.leaderboardModel'), choices: [...new Set(all.map((e) => e.model))].sort().map((m) => ({ value: m, label: m })) },
       ]} />
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : entries.length === 0 ? <Empty title={t('analytics.none')} icon="star">{t('analytics.noneHelp')}</Empty> : (
         <>
           {data.total > all.length && <Notice tone="warning">{t('common.moreNotShown', { count: data.total - all.length })}</Notice>}
           {all.length === 1 && <Notice>{t('leaderboard.one')}</Notice>}
           {closeRace(ranked) && <Notice>{t('leaderboard.close')}</Notice>}
-          <div className="segmented view-switch" role="group" aria-label={t('charts.views')}>{VIEWS.map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => filter.set('view', v === 'overview' ? '' : v)}>{t(`charts.view.${v}`)}</button>)}</div>
+          <div className="segmented view-switch" role="group" aria-label={t('charts.views')}>{VIEWS.map((v) => <button key={v} type="button" {...hint(t(`hint.view.${v}`), t(`charts.view.${v}`))} aria-pressed={view === v} onClick={() => filter.set('view', v === 'overview' ? '' : v)}>{t(`charts.view.${v}`)}</button>)}</div>
+          {view === 'overview' && <HostsNotice profiles={profiles} />}
           {view === 'overview' && <BestTiles profiles={profiles} />}
           {view === 'overview' && ranked.length > 0 && <ScorePlot
             title={chosen ? t('leaderboard.rankingBy', { name: chosen }) : t('leaderboard.ranking')}
-            note={chosen ? undefined : t('leaderboard.mean', { names: names(counted) })}
+            help={chosen ? t('hint.rankingOf', { name: chosen }) : `${t('hint.leaderboard.ranking')}\n${t('hint.leaderboardInterval')}`} note={chosen ? undefined : t('leaderboard.mean', { names: names(counted) })}
             rows={ranked.slice(0, PLOTTED).map((e) => ({ key: entryKey(e), name: placed(e), entries: [{ score: e.score, low: e.low, high: e.high }], details: details(e), onPick: () => void navigate(`/runs/${(e.dimensions.find((d) => d.ranked) ?? e.dimensions[0]!).runId}`) }))}
           />}
           {profiled.error && !profiled.data ? <ErrorState error={profiled.error} onRetry={profiled.reload} /> : !profiled.data ? <Loading /> : profiles.length === 0 ? view !== 'overview' && <Notice>{t('charts.noRank')}</Notice>
@@ -124,11 +126,11 @@ export default function Leaderboard() {
               </>
             )}
           {view === 'overview' && <section className="table-card" aria-label={t('leaderboard.table')}>
-            <div className="table-title"><h2>{t('leaderboard.table')}</h2></div>
+            <div className="table-title"><h2 {...hint(t('hint.leaderboard.table'), t('leaderboard.table'))}>{t('leaderboard.table')}</h2></div>
             <p className="muted small">{t('leaderboard.tableNote')}{all.some((e) => e.dimensions.some((d) => !d.ranked)) && ` ${t('leaderboard.starred')}`}</p>
             <LocalTable label={t('leaderboard.table')} rows={entries} rowId={entryKey} columns={columns} tableClass="heat" defaultSort="-score" />
           </section>}
-          {others.length > 0 && <section className="panel stack-sm"><h2>{t('leaderboard.unranked')}</h2><ul className="plain small">{others.map((e) => <li key={entryKey(e)}><strong>{entryName(e)}</strong>: {t('leaderboard.missing', { names: names(e.missingDimensions) })}</li>)}</ul></section>}
+          {others.length > 0 && <section className="panel stack-sm"><h2 {...hint(t('hint.leaderboard.unranked'), t('leaderboard.unranked'))}>{t('leaderboard.unranked')}</h2><ul className="plain small">{others.map((e) => <li key={entryKey(e)}><strong>{entryName(e)}</strong>: {t('leaderboard.missing', { names: names(e.missingDimensions) })}</li>)}</ul></section>}
           {tip}
         </>
       )}

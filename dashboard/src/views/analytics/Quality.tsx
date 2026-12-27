@@ -59,18 +59,18 @@ export default function Quality() {
     <>
       <PageHeader page="quality" />
       <AnalyticsFilters filter={filter} selects={[
-        { name: 'dimension', label: label('field', 'dimension'), any: label('dimension', 'overall'), choices: dimensions.map((d) => ({ value: d.id, label: label('dimension', d.id) })) },
-        { name: 'subjectId', label: label('field', 'subjectId'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) },
-        { name: 'model', label: label('field', 'model'), choices: [...new Set([...models, filter.value('model')])].filter((m) => m !== '' && m !== '-').map((m) => ({ value: m, label: m })) },
-        ...(groups.length > 1 ? [{ name: 'group', label: label('field', 'selection'), any: names[0], value: group === groups[0] ? '' : group!.hash, choices: groups.slice(1).map((g, i) => ({ value: g.hash, label: names[i + 1]! })) }] : []),
+        { name: 'dimension', label: label('field', 'dimension'), hint: t('hint.qualityDimension'), any: label('dimension', 'overall'), choices: dimensions.map((d) => ({ value: d.id, label: label('dimension', d.id) })) },
+        { name: 'subjectId', label: label('field', 'subjectId'), hint: t('hint.filterSubject'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) },
+        { name: 'model', label: label('field', 'model'), hint: t('hint.filterModel'), choices: [...new Set([...models, filter.value('model')])].filter((m) => m !== '' && m !== '-').map((m) => ({ value: m, label: m })) },
+        ...(groups.length > 1 ? [{ name: 'group', label: label('field', 'selection'), hint: t('hint.qualityGroup'), any: names[0], value: group === groups[0] ? '' : group!.hash, choices: groups.slice(1).map((g, i) => ({ value: g.hash, label: names[i + 1]! })) }] : []),
       ]} />
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : points.length === 0 ? <Empty title={t('analytics.none')} icon="star">{t('analytics.noneHelp')}</Empty> : (
         <>
           {data.total > data.objects.length && <Notice tone="warning">{t('common.moreNotShown', { count: data.total - data.objects.length })}</Notice>}
           {others > 0 && <Notice>{t('analytics.otherRuns', { count: others, value: formatNumber(others) })}</Notice>}
           {inGroup.size > MOST && <Notice>{t('analytics.modelsCut', { count: MOST })}</Notice>}
-          <LineChart title={t('analytics.scoreOverTime', { name: label('dimension', dimension) })} note={t('analytics.scoreNote')} xName={label('field', 'startedUtc')} range={[0, 1]} series={series} formatX={(x) => formatDateTime(x)} formatXAxis={(x) => formatAxisTime(x, span)} formatY={(y) => formatPercent(y, 0)} formatFull={(y) => formatPercent(y)} height={300} onPick={(x) => { const p = at(x)[0]; if (p) void navigate(`/runs/${p.runId}`); }} />
-          <ScorePlot title={t('analytics.latest')} note={t('analytics.latestNote')} series={newest.map(modelOf)} slots={newest.map((p) => series.find((l) => l.name === modelOf(p))?.slot ?? 0)} rows={[...new Set(points.map((p) => p.dimension))].filter((d) => d !== 'overall').map((d) => ({ key: d, name: label('dimension', d), entries: newest.map((n) => points.find((p) => p.runId === n.runId && p.dimension === d) ?? null), onPick: () => filter.set('dimension', d) })).filter((r) => r.entries.some((e) => e !== null))} />
+          <LineChart title={t('analytics.scoreOverTime', { name: label('dimension', dimension) })} help={t('hint.scoreOverTime')} note={t('analytics.scoreNote')} xName={label('field', 'startedUtc')} range={[0, 1]} series={series} formatX={(x) => formatDateTime(x)} formatXAxis={(x) => formatAxisTime(x, span)} formatY={(y) => formatPercent(y, 0)} formatFull={(y) => formatPercent(y)} height={300} onPick={(x) => { const p = at(x)[0]; if (p) void navigate(`/runs/${p.runId}`); }} />
+          <ScorePlot title={t('analytics.latest')} help={t('hint.latestScores')} note={t('analytics.latestNote')} series={newest.map(modelOf)} slots={newest.map((p) => series.find((l) => l.name === modelOf(p))?.slot ?? 0)} rows={[...new Set(points.map((p) => p.dimension))].filter((d) => d !== 'overall').map((d) => ({ key: d, name: label('dimension', d), entries: newest.map((n) => points.find((p) => p.runId === n.runId && p.dimension === d) ?? null), onPick: () => filter.set('dimension', d) })).filter((r) => r.entries.some((e) => e !== null))} />
         </>
       )}
     </>

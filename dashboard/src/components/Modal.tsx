@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon.tsx';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -8,6 +9,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 export interface ModalProps {
   title: string;
   subtitle?: ReactNode;
+  /** What the dialog is for, shown on its title. */
+  about?: string;
   size?: 'small' | 'medium' | 'large' | 'wizard' | 'full';
   footer?: ReactNode;
   children: ReactNode;
@@ -28,7 +31,7 @@ export function modalIsOpen(): boolean {
 }
 
 /** Dialog that traps focus, closes on Escape and backdrop click, and gives focus back when it closes. */
-export default function Modal({ title, subtitle, size = 'medium', footer, children, onClose, role = 'dialog', blocking = false, className = '' }: ModalProps) {
+export default function Modal({ title, subtitle, about, size = 'medium', footer, children, onClose, role = 'dialog', blocking = false, className = '' }: ModalProps) {
   const { t } = useText();
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -71,10 +74,10 @@ export default function Modal({ title, subtitle, size = 'medium', footer, childr
       <div ref={panel} className={`modal modal-${size}`} role={role} aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="modal-head">
           <div>
-            <h2 id={titleId}>{title}</h2>
+            <h2 id={titleId} {...hint(about ?? (typeof subtitle === 'string' && subtitle !== title ? subtitle : t(blocking ? 'hint.dialogBlocking' : 'hint.dialog')), title)}>{title}</h2>
             {subtitle && <div className="muted small">{subtitle}</div>}
           </div>
-          {!blocking && <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')} title={t('common.close')}><Icon name="close" /></button>}
+          {!blocking && <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')} data-hint={t('hint.close')}><Icon name="close" /></button>}
         </header>
         <div className="modal-body">{children}</div>
         {footer && <footer className="modal-foot">{footer}</footer>}

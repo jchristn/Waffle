@@ -41,14 +41,14 @@ export default function SignInForm({ email = '', tenantId = '', offerDefault = f
       {note}
       <FormSummary form={form} attempted={attempted} />
       {specs.map((s) => <Field key={s.name} spec={s} form={form} />)}
-      <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t('login.signingIn') : t('login.signIn')}</button>
+      <button type="submit" className="btn btn-primary" data-hint={t('hint.signIn')} disabled={busy}>{busy ? t('login.signingIn') : t('login.signIn')}</button>
       {extra}
       {offerDefault && (
         <div className="login-default" data-testid="default-sign-in">
           <div className="small muted">{t('login.default')}</div>
           <div className="row spread">
-            <code className="ltr">{DEFAULT_EMAIL} / {DEFAULT_PASSWORD}</code>
-            <button type="button" className="btn btn-small" onClick={() => { form.set('email', DEFAULT_EMAIL); form.set('password', DEFAULT_PASSWORD); }}>{t('login.fill')}</button>
+            <code className="ltr" data-hint={t('hint.defaultAccount')}>{DEFAULT_EMAIL} / {DEFAULT_PASSWORD}</code>
+            <button type="button" className="btn btn-small" data-hint={t('hint.fillDefault')} onClick={() => { form.set('email', DEFAULT_EMAIL); form.set('password', DEFAULT_PASSWORD); }}>{t('login.fill')}</button>
           </div>
         </div>
       )}

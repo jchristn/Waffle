@@ -2,6 +2,7 @@ import { Tag } from '../../components/Badge.tsx';
 import { selectionText } from '../../components/FieldValue.tsx';
 import type { Run } from '../../api/types.ts';
 import { formatNumber, formatOf } from '../../i18n/formatters.ts';
+import { valueHelp } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
 import { hasCases } from '../../utils/compareRuns.ts';
 
@@ -14,12 +15,14 @@ export function useRanParts(): (run: Pick<Run, 'selection' | 'steps'>) => string
 }
 
 export function RanCell({ run }: { run: Pick<Run, 'selection' | 'steps'> }) {
+  const { t } = useText();
   const parts = useRanParts()(run);
   if (parts.length === 0) return <span className="muted">-</span>;
   // The other steps are never among those left out, because they tell runs apart.
-  const last = run.steps.filter((s) => s !== 'behavior').length;
+  const others = run.steps.filter((s) => s !== 'behavior'), last = others.length;
   const first = parts.slice(0, parts.length - last), shown = first.slice(0, SHOWN);
-  return <span className="tags">{shown.map((p) => <Tag key={p}>{p}</Tag>)}{first.length > shown.length && <span className="muted small">+{formatNumber(first.length - shown.length)}</span>}{parts.slice(parts.length - last).map((p) => <Tag key={p}>{p}</Tag>)}</span>;
+  const about = (id: string | undefined) => valueHelp('preset', id) || valueHelp('dimension', id) || t('hint.ranPart');
+  return <span className="tags">{shown.map((p, i) => <Tag key={p} help={about(run.selection[i])}>{p}</Tag>)}{first.length > shown.length && <span className="muted small" data-hint={first.slice(SHOWN).join(', ')}>+{formatNumber(first.length - shown.length)}</span>}{parts.slice(parts.length - last).map((p, i) => <Tag key={p} help={t(others[i] === 'packs' ? 'hint.ranPacks' : 'hint.ranPerformance')}>{p}</Tag>)}</span>;
 }
 
 /** Finished and planned work: trials of the cases, tasks of packs, or both in two lines. */

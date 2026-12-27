@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import type { PackFile, SuiteFile } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
-import { formatBytes } from '../i18n/formatters.ts';
+import { formatBytes, formatUnit } from '../i18n/formatters.ts';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 import CodeViewer from './CodeViewer.tsx';
 import { Empty, ErrorState, Loading, Notice } from './States.tsx';
@@ -27,7 +28,7 @@ export default function FileBrowser({ kind, id }: { kind: 'suites' | 'packs'; id
   return (
     <div className="split">
       <nav className="panel side-list" aria-label={t('files.title')}>
-        {data.objects.map((f) => <button key={f.id} type="button" className="nav-item" aria-current={f.id === chosen ? 'page' : undefined} onClick={() => setFile(f)}><span className="wrap-anywhere ltr">{f.path}</span><span className="muted small nowrap">{formatBytes(f.sizeBytes)}</span></button>)}
+        {data.objects.map((f) => <button key={f.id} type="button" className="nav-item" {...hint(`${t('hint.file')}\n${formatUnit(f.sizeBytes, 'byte')}`, f.path)} aria-current={f.id === chosen ? 'page' : undefined} onClick={() => setFile(f)}><span className="wrap-anywhere ltr">{f.path}</span><span className="muted small nowrap">{formatBytes(f.sizeBytes)}</span></button>)}
         {data.recordsRemaining > 0 && <Notice tone="warning">{t('common.moreNotShown', { count: data.recordsRemaining })}</Notice>}
       </nav>
       <div>

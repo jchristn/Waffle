@@ -40,7 +40,7 @@ describe('runs that cannot be compared or exported', () => {
     const chosen = vi.fn();
     const rows = [run('a'), run('b')];
     const load = async (): Promise<Page<Run>> => ({ success: true, maxResults: 25, skip: 0, continuationToken: null, endOfResults: true, totalRecords: 2, recordsRemaining: 0, totalMs: 0, objects: rows });
-    const table = <FeedbackProvider><DataTable<Run> id="reasons" load={load} rowId={(r) => r.id} rowName={(r) => r.name} empty={{ title: '-' }} columns={[{ key: 'name', label: 'Name', render: (r) => r.name }]} bulk={[{ label: 'Compare', problem: compareProblem, onSelect: chosen }]} /></FeedbackProvider>;
+    const table = <FeedbackProvider><DataTable<Run> id="reasons" load={load} rowId={(r) => r.id} rowName={(r) => r.name} empty={{ title: '-' }} columns={[{ key: 'name', label: 'Name', help: 'What it is called.', render: (r) => r.name }]} bulk={[{ label: 'Compare', hint: 'Puts two runs side by side.', problem: compareProblem, onSelect: chosen }]} /></FeedbackProvider>;
     render(<RouterProvider router={createMemoryRouter([{ path: '*', element: table }])} />);
     fireEvent.click(await screen.findByLabelText('Select Run a'));
     const action = screen.getByRole('button', { name: 'Compare' });

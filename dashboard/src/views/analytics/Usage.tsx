@@ -9,7 +9,7 @@ import type { UsageGroup } from '../../api/types.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useChoices } from '../../hooks/useChoices.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
-import { formatCompact, formatCurrency, formatDate, formatNumber } from '../../i18n/formatters.ts';
+import { formatCompact, formatCompactCount, formatCount, formatCurrency, formatDate, formatNumber } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
 import { totalCost } from '../../utils/cost.ts';
 import { partCost } from '../../utils/runNumbers.ts';
@@ -29,7 +29,10 @@ export default function Usage() {
   const costNote = useCostNote();
   const tokens = useTokenColumns(data?.model ?? []);
   const sumNote = useSumNote();
-  const of = (all: (g: UsageGroup) => number, measured: (g: UsageGroup) => number, judged: (g: UsageGroup) => number) => sumNote(sum(measured), sum(judged), formatCompact, sum(judged) ? sum((g) => all(g) - judged(g)) : null) || undefined;
+  const tile = (name: string, unit: 'tokens' | 'requests', help: string, all: (g: UsageGroup) => number, measured: (g: UsageGroup) => number, judged: (g: UsageGroup) => number) => {
+    const parts = (format: (n: number) => string) => sumNote(sum(measured), sum(judged), format, sum(judged) ? sum((g) => all(g) - judged(g)) : null);
+    return <Tile label={name} hint={[formatCount(sum(all), unit), parts((n) => formatCount(n, unit)), help].filter((x) => x !== '').join('\n')} value={unit === 'tokens' ? formatCompactCount(sum(all), unit) : formatCompact(sum(all))} note={parts((n) => formatCompactCount(n, unit)) || undefined} />;
+  };
   // The cost of a day in its parts. Without prices there is none to divide.
   const costNames = ([['measurementCostUsd', t('newRun.measurements'), 'var(--series-3)'], ['judgeCostUsd', t('purpose.judge'), 'var(--series-4)']] as const).filter(([part]) => (partCost(data?.model ?? [], part) ?? 0) > 0);
   const costs = (groups: readonly UsageGroup[]) => { const all = totalCost(groups).value; const parts = costNames.map(([part]) => partCost(groups, part)); return [all === null ? null : Math.max(0, all - parts.reduce<number>((n, x) => n + (x ?? 0), 0)), ...parts]; };
@@ -41,20 +44,20 @@ export default function Usage() {
   return (
     <>
       <PageHeader page="usage" />
-      <AnalyticsFilters filter={filter} selects={[{ name: 'subjectId', label: label('field', 'subjectId'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) }]} />
+      <AnalyticsFilters filter={filter} selects={[{ name: 'subjectId', label: label('field', 'subjectId'), hint: t('hint.filterSubject'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) }]} />
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : (
         <>
           <div className="tiles">
-            <Tile label={t('nav.runs')} value={formatNumber(sum((g) => g.runs))} to="/runs" />
-            <Tile label={label('field', 'requests')} value={formatCompact(sum((g) => g.requests))} note={of((g) => g.requests, (g) => g.measurementRequests, (g) => g.judgeRequests)} />
-            <Tile label={label('field', 'inputTokens')} value={formatCompact(sum((g) => g.inputTokens))} note={of((g) => g.inputTokens, (g) => g.measurementInputTokens, (g) => g.judgeInputTokens)} />
-            <Tile label={label('field', 'outputTokens')} value={formatCompact(sum((g) => g.outputTokens))} note={of((g) => g.outputTokens, (g) => g.measurementOutputTokens, (g) => g.judgeOutputTokens)} />
+            <Tile label={t('nav.runs')} hint={t('hint.usageRuns')} value={formatNumber(sum((g) => g.runs))} to="/runs" />
+            {tile(label('field', 'requests'), 'requests', t('hint.usageRequests'), (g) => g.requests, (g) => g.measurementRequests, (g) => g.judgeRequests)}
+            {tile(label('field', 'inputTokens'), 'tokens', t('hint.usageInput'), (g) => g.inputTokens, (g) => g.measurementInputTokens, (g) => g.judgeInputTokens)}
+            {tile(label('field', 'outputTokens'), 'tokens', t('hint.usageOutput'), (g) => g.outputTokens, (g) => g.measurementOutputTokens, (g) => g.judgeOutputTokens)}
             <CostTile label={label('field', 'estimatedCostUsd')} groups={data.model} />
           </div>
-          <ColumnChart title={t('usage.tokens')} xName={t('chart.day')} format={(v) => formatCompact(v)} formatFull={(v) => formatNumber(v)} parts={tokens.parts} data={column(tokens.values)} />
+          <ColumnChart title={t('usage.tokens')} help={t('hint.usage.tokens')} note={t('usage.dayNote')} xName={t('chart.day')} format={(v) => formatCompact(v)} formatFull={(v) => formatCount(v, 'tokens')} parts={tokens.parts} data={column(tokens.values)} />
           <div className="charts">
-            <ColumnChart title={label('field', 'estimatedCostUsd')} note={costNote(data.day)} xName={t('chart.day')} format={(v) => formatCurrency(v)} parts={[{ name: costNames.length > 0 ? t('purpose.subject') : label('field', 'estimatedCostUsd'), color: 'var(--series-1)' }, ...costNames.map(([, name, color]) => ({ name, color }))]} data={column(costs)} />
-            <BarList title={t('usage.byModel')} nameHead={label('field', 'model')} valueHead={t('newRun.tokens')} format={(v) => formatCompact(v)} formatFull={(v) => formatNumber(v)} rows={[...data.model].sort((a, b) => b.inputTokens + b.outputTokens - a.inputTokens - a.outputTokens).slice(0, 20).map((g) => ({ key: g.key, name: g.key, value: g.inputTokens + g.outputTokens, details: [{ name: label('field', 'inputTokens'), value: formatNumber(g.inputTokens) }, { name: label('field', 'outputTokens'), value: formatNumber(g.outputTokens) }, { name: label('field', 'requests'), value: formatNumber(g.requests) }, { name: label('field', 'costUsd'), value: formatCurrency(g.costUsd) }], hint: costNote([g]) }))} />
+            <ColumnChart title={label('field', 'estimatedCostUsd')} help={t('hint.usageCost')} note={`${t('usage.dayNote')} ${t('usage.costNote', { note: costNote(data.day) })}`} xName={t('chart.day')} format={(v) => formatCurrency(v)} parts={[{ name: costNames.length > 0 ? t('purpose.subject') : label('field', 'estimatedCostUsd'), color: 'var(--series-1)' }, ...costNames.map(([, name, color]) => ({ name, color }))]} data={column(costs)} />
+            <BarList title={t('usage.byModel')} help={t('hint.usage.byModel')} nameHead={label('field', 'model')} valueHead={t('newRun.tokens')} format={(v) => formatCompactCount(v, 'tokens')} formatFull={(v) => formatCount(v, 'tokens')} rows={[...data.model].sort((a, b) => b.inputTokens + b.outputTokens - a.inputTokens - a.outputTokens).slice(0, 20).map((g) => ({ key: g.key, name: g.key, value: g.inputTokens + g.outputTokens, details: [{ name: label('field', 'inputTokens'), value: formatCount(g.inputTokens, 'tokens') }, { name: label('field', 'outputTokens'), value: formatCount(g.outputTokens, 'tokens') }, { name: label('field', 'requests'), value: formatNumber(g.requests) }, { name: label('field', 'costUsd'), value: formatCurrency(g.costUsd) }], hint: costNote([g]) }))} />
           </div>
         </>
       )}

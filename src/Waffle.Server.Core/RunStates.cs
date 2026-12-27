@@ -31,6 +31,21 @@ namespace Waffle.Server.Core
         public static IReadOnlyList<RunStateEnum> Open { get; } = Enum.GetValues<RunStateEnum>().Where(s => !Ended.Contains(s)).ToList();
 
         /// <summary>
+        /// Ended without all of its results.
+        /// </summary>
+        public static IReadOnlyList<RunStateEnum> Unsuccessful { get; } = new List<RunStateEnum> { RunStateEnum.Failed, RunStateEnum.Incomplete };
+
+        /// <summary>
+        /// States of a group.
+        /// </summary>
+        /// <param name="group">Group.</param>
+        /// <returns>States.</returns>
+        public static IReadOnlyList<RunStateEnum> Of(RunStateGroupEnum group)
+        {
+            return Require.Defined(group, nameof(group)) == RunStateGroupEnum.Open ? Open : Unsuccessful;
+        }
+
+        /// <summary>
         /// Can be resumed.
         /// </summary>
         public static IReadOnlyList<RunStateEnum> Resumable { get; } = new List<RunStateEnum> { RunStateEnum.Paused, RunStateEnum.Incomplete, RunStateEnum.Failed, RunStateEnum.Cancelled };

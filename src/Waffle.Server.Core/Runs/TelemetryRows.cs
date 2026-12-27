@@ -293,7 +293,7 @@ namespace Waffle.Server.Core.Runs
                 Missing = Trial.TimesOf(Missing(r)),
                 InputTokens = r.InputTokens ?? 0, OutputTokens = r.OutputTokens ?? 0, CachedInputTokens = r.CachedInputTokens, CacheWriteTokens = r.CacheWriteTokens, ReasoningTokens = r.ReasoningTokens,
                 Requests = Int(r.Requests), Retries = Int(r.Retries), Error = Content(r.Error), ErrorClass = status == "error" ? state.ErrorClass ?? "unknown" : null, StopReason = r.StopReason,
-                ChecksTotal = Int((r.ChecksPassed ?? 0) + (r.ChecksFailed ?? 0) + (r.ChecksNotGraded ?? 0)), ChecksPassed = Int(r.ChecksPassed)
+                ChecksTotal = Int((r.ChecksPassed ?? 0) + (r.ChecksFailed ?? 0) + (r.ChecksNotGraded ?? 0) - state.Unscored.Count), ChecksPassed = Int((r.ChecksPassed ?? 0) - state.Unscored.Values.Count(p => p))
             };
             _Kinds.Add("trials");
         }
@@ -489,6 +489,7 @@ namespace Waffle.Server.Core.Runs
             string id = Row(Ids.Check, r.Id);
             CaseTelemetry? c = _Cases.GetValueOrDefault(r.CaseId!);
             int position = state.Place("check", r.Id);
+            if (r.Required == false) state.Unscored[r.Id] = r.Status == TelemetryStatusEnum.Ok;
             _Checks[id] = new Check
             {
                 Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, Position = position, TrialId = trialId, CaseId = ResultIds.Case(_Run.Id, r.CaseId!), Template = c?.Template ?? "", Dimension = c?.Dimension ?? "", SubDimension = c?.SubDimension ?? "",

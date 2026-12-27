@@ -93,6 +93,8 @@ namespace Waffle.Server.Core.Database
             Require.NotNull(filter, nameof(filter));
             SqlConditions attempts = Runs(scope, filter);
             attempts.Raw("t.total_ms IS NOT NULL");
+            // A request that failed has no response to time. One that ran into a time limit would count as the slowest of all.
+            attempts.Raw("t.error_class IS NULL");
             attempts.Equal("q.purpose", "subject");
             string attemptText = Latency("t.total_ms", "request_attempts t JOIN model_requests q ON q.id = t.request_id JOIN runs ON runs.id = t.run_id", attempts.Where);
             // A replay has the trials of its parent, whose time counts there. Model time leaves out waits inside Waffle, which a report cannot tell.

@@ -92,7 +92,7 @@ Test.Xunit3 runs the same descriptors under `dotnet test src/Test.Xunit3`; CI bu
 - A sentence that a report, a run event or an error shows to people needs a code and parameters. Codes of reports are in `ReportMessageCodes`,
   codes of runs in `RunMessageCodes`, and both, with every other closed list, in `CodeLists`. Add a new code to the contract, and a report code to
   `docs/REPORT_FORMAT.md` too.
-- Each code needs the text `message.<code>` in all 12 languages of the dashboard, and each new field `field.<name>`. `docs/I18N.md` explains
+- Each code needs the text `message.<code>` in all 12 languages of the dashboard, and each new field `field.<name>` and `fieldHelp.<name>`. `docs/I18N.md` explains
   the steps with `npm run i18n:merge`. Never change a translation file without them, because they also store the hash of the English text.
 - `ServerGuards` and `NullSweep` call every public method of the server and the tool with null. Start a new method with its guard clauses.
 

@@ -83,7 +83,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Relative working directory.
+        /// Working directory, on the machine that ran the command.
         /// </summary>
         public string? WorkingDirectory { get; set; }
 

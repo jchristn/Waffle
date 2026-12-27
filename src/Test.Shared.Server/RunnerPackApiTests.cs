@@ -289,10 +289,11 @@ namespace Test.Shared.Server
                     return (plan.Cases > 0 ? "cases" : "none") + " " + (plan.Packs == null ? "-" : plan.Packs.Tasks + "x" + plan.Packs.Trials) + (plan.Messages.Any(m => m.Code == "noJudge") ? " noJudge" : "") + (plan.Messages.Any(m => m.Code == "nothingEnabled") ? " nothing" : "");
                 }
                 string[] selection = new string[] { "output" };
-                CoreAssert.Equal("cases - noJudge", await Plan(new { subjectId = agent, selection }).ConfigureAwait(false), "without packs");
-                CoreAssert.Equal("cases 2x6 noJudge", await Plan(new { subjectId = agent, selection, packIds = packs }).ConfigureAwait(false), "packs beside the cases");
-                CoreAssert.Equal("cases 2x6 noJudge", await Plan(new { subjectId = agent, selection, packIds = packs, steps = new string[] { "behavior", "packs" } }).ConfigureAwait(false), "both named");
-                CoreAssert.Equal("cases 2x6 noJudge", await Plan(new { subjectId = agent, selection, packIds = packs, profile = Profile(new { }, false) }).ConfigureAwait(false), "a pack that the request names runs although the profile turns the step off");
+                CoreAssert.Equal("cases - noJudge", await Plan(new { subjectId = agent, selection = new string[] { "summarization" } }).ConfigureAwait(false), "cases that need a judge");
+                CoreAssert.Equal("cases -", await Plan(new { subjectId = agent, selection }).ConfigureAwait(false), "without packs");
+                CoreAssert.Equal("cases 2x6", await Plan(new { subjectId = agent, selection, packIds = packs }).ConfigureAwait(false), "packs beside the cases");
+                CoreAssert.Equal("cases 2x6", await Plan(new { subjectId = agent, selection, packIds = packs, steps = new string[] { "behavior", "packs" } }).ConfigureAwait(false), "both named");
+                CoreAssert.Equal("cases 2x6", await Plan(new { subjectId = agent, selection, packIds = packs, profile = Profile(new { }, false) }).ConfigureAwait(false), "a pack that the request names runs although the profile turns the step off");
                 CoreAssert.Equal("none 1x5", await Plan(new { subjectId = agent, packIds = packs, steps = only, profile = Profile(new { a = new { trials = 5 }, b = new { enabled = false } }, true) }).ConfigureAwait(false), "settings of single tasks");
                 object off = new { schemaVersion = "1.0", name = "no cases", defaults = new { }, steps = new { behavior = new { enabled = false } } };
                 CoreAssert.Equal("none 2x6", await Plan(new { subjectId = agent, packIds = packs, profile = off, settings = new { trials = 3 } }).ConfigureAwait(false), "a profile without cases");

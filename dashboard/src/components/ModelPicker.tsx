@@ -4,6 +4,7 @@ import { Notice } from './States.tsx';
 import { isAbort, toApiError, type ApiError } from '../api/errors.ts';
 import type { SubjectModelsRequest } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 import { dockerAddress, privateHost } from '../utils/address.ts';
 import { errorText } from '../utils/errorText.ts';
@@ -100,7 +101,7 @@ export default function ModelPicker({ children, inputId, request, problem, tenan
     <div className="model-picker">
       <div className="with-button">
         {children}
-        <button ref={button} type="button" className="btn" disabled={problem !== null} aria-disabled={loading || undefined} aria-busy={loading || undefined} aria-expanded={open} aria-controls={open ? `${id}-list` : undefined} aria-describedby={problem ? `${id}-problem` : undefined} onClick={() => (open ? close() : void ask())}>
+        <button ref={button} type="button" className="btn" {...hint(problem ?? t('hint.listModels'), t('subject.models'))} disabled={problem !== null} aria-disabled={loading || undefined} aria-busy={loading || undefined} aria-expanded={open} aria-controls={open ? `${id}-list` : undefined} aria-describedby={problem ? `${id}-problem` : undefined} onClick={() => (open ? close() : void ask())}>
           {loading ? <span className="spinner" aria-hidden="true" /> : <Icon name="model" size={14} />}{t('subject.models')}
         </button>
       </div>
@@ -108,7 +109,7 @@ export default function ModelPicker({ children, inputId, request, problem, tenan
       {open && (
         <div className="model-list">
           <input
-            ref={search} type="text" role="combobox" dir="ltr" autoComplete="off" spellCheck={false} aria-label={t('models.search')} placeholder={t('models.search')} aria-expanded="true" aria-controls={`${id}-list`} aria-autocomplete="list"
+            ref={search} {...hint(t('hint.searchList'), t('models.search'))} type="text" role="combobox" dir="ltr" autoComplete="off" spellCheck={false} aria-label={t('models.search')} placeholder={t('models.search')} aria-expanded="true" aria-controls={`${id}-list`} aria-autocomplete="list"
             aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined} value={filter} onChange={(e) => { setFilter(e.target.value); setAt(0); }} onKeyDown={onKey}
           />
           <ul ref={list} id={`${id}-list`} role="listbox" aria-label={t('models.list')} tabIndex={-1}>

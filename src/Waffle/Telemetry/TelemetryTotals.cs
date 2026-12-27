@@ -10,6 +10,8 @@ namespace Waffle.Telemetry
     {
         private readonly Dictionary<TelemetryStageEnum, double> _Stages = new Dictionary<TelemetryStageEnum, double>();
         private Dictionary<string, long>? _Calls = null;
+        private long? _FirstStep = null;
+        private long? _LastStep = null;
 
         internal long Cases { get; private set; }
         internal long Trials { get; private set; }
@@ -25,7 +27,10 @@ namespace Waffle.Telemetry
         internal long JudgeAttempts { get; private set; }
         internal long JudgeRetries { get; private set; }
         internal long ToolCalls { get; private set; }
-        internal long ToolSteps { get; private set; }
+        /// <summary>
+        /// Rounds of tool calls. An agent program numbers its calls over the whole trial, so a later turn does not begin at 0.
+        /// </summary>
+        internal long ToolSteps { get { return _LastStep == null ? 0 : _LastStep.Value - _FirstStep!.Value + 1; } }
         internal long ChecksPassed { get; private set; }
         internal long ChecksFailed { get; private set; }
         internal long ChecksNotGraded { get; private set; }
@@ -121,7 +126,8 @@ namespace Waffle.Telemetry
                     break;
                 case ToolCallTelemetry t:
                     ToolCalls++;
-                    ToolSteps = Math.Max(ToolSteps, (t.Step ?? 0) + 1);
+                    _FirstStep = Math.Min(_FirstStep ?? Int64.MaxValue, t.Step ?? 0);
+                    _LastStep = Math.Max(_LastStep ?? 0, t.Step ?? 0);
                     AddStage(TelemetryStageEnum.Tool, record.DurationMs ?? 0);
                     break;
                 case WorkspaceCommandTelemetry:

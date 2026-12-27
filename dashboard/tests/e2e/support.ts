@@ -89,3 +89,20 @@ export async function accessibility(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   return violations.flatMap((v) => v.nodes.slice(0, 5).map((n) => `${v.id}: ${n.target.join(' ')} ${(n.any[0] ?? n.all[0] ?? n.none[0])?.message ?? ''}`));
 }
+
+/** Everything that a person can read as a name or a value, or use. */
+const PARTS = 'button, a[href], input, select, textarea, summary, label, legend, h1, h2, h3, th, td, dt, dd, .tile, .badge, .tag, .chip, .nav-title, .legend li';
+/** Marks of a chart have a readout with their numbers instead. */
+const MARKS = '.bar-row, .score-row, .box-row, .stack-row, .heat-cell, .column, .spot, .wedge, .wf-item, .skip-link, [data-tour]';
+
+/** Visible parts without an explanation, or with one that only repeats what they say. */
+export const unexplained = (page: Page, root = 'body'): Promise<string[]> => page.evaluate(([parts, marks, from]) => {
+  const out = new Set<string>();
+  for (const x of Array.from(document.querySelectorAll<HTMLElement>(`${from!} :is(${parts!})`))) {
+    if (x.closest(marks!) || x.closest('[data-testid="hint"], [data-testid="tip"]') || !x.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || x.closest('.sr-only')) continue;
+    const own = (x.innerText || x.getAttribute('aria-label') || '').trim(), text = x.closest<HTMLElement>('[data-hint]:not([data-hint=""])')?.dataset.hint ?? '';
+    if (['TD', 'DD'].includes(x.tagName) && own === '') continue;
+    if (text === '' || text.trim() === own || /^(hint|\w+Help|about)\.|undefined|\{\{/.test(text)) out.add(`<${x.tagName.toLowerCase()} class="${x.className}"> ${own.slice(0, 60)}${text ? ` => ${text.slice(0, 40)}` : ''}`);
+  }
+  return [...out];
+}, [PARTS, MARKS, root]);

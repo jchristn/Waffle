@@ -206,3 +206,71 @@ test('a suite with errors lists them once and loads no templates', async ({ page
   await expect(page.locator('#main .notice-danger')).toHaveCount(1);
   expect(asked).toEqual([]);
 });
+
+const RUN = '/runs/run_1008';
+
+test('a case of a run that goes on is not scored yet', async ({ page }) => {
+  await signIn(page);
+  await page.route('**/api/v1/runs/run_1008', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json() as object), state: 'running' } }); });
+  await page.route('**/api/v1/runs/run_1008/cases?*', async (route) => {
+    const r = await route.fetch(), body = await r.json() as { objects: object[] };
+    await route.fulfill({ response: r, json: { ...body, objects: body.objects.map((c) => ({ ...c, status: 'notRun', score: null, passAll: false, passAny: false, durationMs: 0, errorCount: 0 })) } });
+  });
+  await go(page, `${RUN}/cases`);
+  const row = page.locator('tbody tr').first();
+  await expect(row).toContainText('Not scored yet');
+  await expect(row).not.toContainText(/Not run|\bNo\b|0 ms/);
+  await row.locator('button').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('[data-field="status"] dd')).toHaveText('Not scored yet');
+  await expect(dialog.locator('[data-field="passAll"] dd')).toHaveText('Not scored yet');
+});
+
+test('the number of requests says how many are retries', async ({ page }) => {
+  await signIn(page);
+  await page.route('**/api/v1/runs/run_1008', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json() as object), retries: 12 } }); });
+  await go(page, `${RUN}/live`);
+  await expect(page.locator(`a.tile[href="${RUN}/requests"]`)).toContainText('with 12 retries of the cases');
+  await page.unroute('**/api/v1/runs/run_1008');
+  await go(page, `${RUN}/usage`);
+  await expect(page.locator('.tile', { hasText: '21 retries included' })).toHaveCount(1);
+  await expect(page.locator('.tile', { hasText: 'with 21 retries of the cases' })).toHaveCount(1);
+  // Each part of the run explains its own tokens.
+  const helps = await page.locator('.tile', { hasText: 'Input tokens' }).evaluateAll((all) => all.map((x) => x.getAttribute('data-hint')));
+  expect(helps.length).toBeGreaterThan(2);
+  expect(new Set(helps).size).toBe(helps.length);
+});
+
+test('the readout of a comparison has points, like its table', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/compare/@comparison');
+  const mark = page.locator('.score-row').first();
+  await mark.hover();
+  const said = await mark.evaluate((x) => `${x.getAttribute('aria-label') ?? ''} ${x.getAttribute('aria-description') ?? ''}`);
+  expect(said).toMatch(/Difference [+-]?[\d.]+ points/);
+  expect(said).not.toMatch(/Difference [+-]?[\d.]+%/);
+});
+
+test('a link to a group of states shows it in the filter, and a limit of time can be taken away', async ({ page }) => {
+  await signIn(page);
+  const asked: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/api/v1/runs?')) asked.push(new URL(r.url()).search); });
+  await go(page, '/runs?stateGroup=unsuccessful&createdAfterUtc=2020-01-02T10:00:00.000Z');
+  const state = page.locator('.filters').getByRole('combobox', { name: 'State', exact: true });
+  await expect(state).toHaveValue('unsuccessful');
+  await expect(state.locator('option').nth(1)).toHaveText('Not ended');
+  await expect(state.locator('option').nth(2)).toHaveText('Failed or incomplete');
+  await expect.poll(() => asked.some((x) => x.includes('stateGroup=unsuccessful') && x.includes('createdAfterUtc=') && !x.includes('state=unsuccessful'))).toBe(true);
+  const limit = page.getByTestId('time-limits').getByRole('button');
+  await expect(limit).toContainText('Created after: Jan 2, 2020');
+  await limit.click();
+  await expect(page.getByTestId('time-limits')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/createdAfterUtc/);
+  await expect(state).toHaveValue('unsuccessful');
+});
+
+test('the checks of a trial say that those for information only are not counted', async ({ page }) => {
+  await signIn(page);
+  await go(page, `${RUN}/trials/@trial`);
+  await expect(page.locator('.tile', { hasText: 'Checks passed' })).toHaveAttribute('data-hint', /for information only are not counted/);
+});

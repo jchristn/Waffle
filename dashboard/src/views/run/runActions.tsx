@@ -63,7 +63,7 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
   };
   const actions = (run: Run): Action[] => {
     if (!admin) return [];
-    const act = (action: RunAction, icon: 'pause' | 'play' | 'stop'): Action[] => (canDo(run, action) ? [{ label: t(`run.action.${action}`), icon, danger: action === 'cancel', disabled: moving(run) || (action === 'resume' && run.resume?.possible === false), reason: action === 'resume' && run.resume?.possible === false ? resumeText(run) : undefined, onSelect: () => void (async () => {
+    const act = (action: RunAction, icon: 'pause' | 'play' | 'stop'): Action[] => (canDo(run, action) ? [{ label: t(`run.action.${action}`), hint: t(`runActionHelp.${action}`), icon, danger: action === 'cancel', disabled: moving(run) || (action === 'resume' && run.resume?.possible === false), reason: action === 'resume' && run.resume?.possible === false ? resumeText(run) : undefined, onSelect: () => void (async () => {
       if (action === 'resume' && run.resume?.startsOver && !(await confirm({ title: t('run.startOverTitle', { name: run.name }), message: resumeText(run), action: t('run.startOver') }))) return;
       if (action === 'cancel' && !(await confirm({ title: t('run.cancelTitle', { name: run.name }), message: t('run.cancelBody'), action: t('run.action.cancel'), danger: true }))) return;
       await move(run, async () => {
@@ -74,15 +74,15 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
     const finished = !isActive(run);
     return [
       ...act('pause', 'pause'), ...act('resume', 'play'), ...act('cancel', 'stop'),
-      { label: t('run.action.rename'), icon: 'sliders', onSelect: () => setDialog({ kind: 'rename', run }) },
-      { label: t('run.action.clone'), icon: 'copy', disabled: run.source === 'import', onSelect: () => setDialog({ kind: 'clone', run }) },
-      { label: t('run.action.duplicate'), icon: 'plus', disabled: run.source !== 'server', onSelect: () => void navigate(`/runs/new?from=${encodeURIComponent(run.id)}`) },
-      { label: t('run.action.replay'), icon: 'scale', disabled: !finished, reason: finished && run.replayBlockedBy ? label('replayProblem', run.replayBlockedBy) : undefined, onSelect: () => void attempt(async () => setDialog({ kind: 'replay', run, judges: (await api.list('judges', { ...ALL, tenantId: run.tenantId })).objects.filter((j) => j.active) }), () => undefined) },
-      { label: t(run.pinned ? 'run.action.unpin' : 'run.action.pin'), icon: 'pin', onSelect: () => void attempt(() => api.pinRun(run.id, !run.pinned)) },
-      { label: t('run.action.baseline'), icon: 'flag', reason: scoreProblem(run) ?? undefined, onSelect: () => setDialog({ kind: 'baseline', run }) },
-      { label: t('run.action.compare'), icon: 'compare', reason: scoreProblem(run) ?? undefined, onSelect: () => void navigate(`/compare?new=1&candidateRunId=${run.id}`) },
-      { label: t('run.action.export'), icon: 'download', disabled: !finished, reason: finished ? exportProblem([run]) ?? undefined : undefined, onSelect: () => exportRuns([run]) },
-      { label: t('common.delete'), icon: 'close', danger: true, reason: keptReason(run) ?? undefined, onSelect: () => void (async () => {
+      { label: t('run.action.rename'), hint: t('runActionHelp.rename'), icon: 'sliders', onSelect: () => setDialog({ kind: 'rename', run }) },
+      { label: t('run.action.clone'), hint: t('runActionHelp.clone'), icon: 'copy', disabled: run.source !== 'server', onSelect: () => setDialog({ kind: 'clone', run }) },
+      { label: t('run.action.duplicate'), hint: t('runActionHelp.duplicate'), icon: 'plus', disabled: run.source !== 'server', onSelect: () => void navigate(`/runs/new?from=${encodeURIComponent(run.id)}`) },
+      { label: t('run.action.replay'), hint: t('runActionHelp.replay'), icon: 'scale', disabled: !finished, reason: finished && run.replayBlockedBy ? label('replayProblem', run.replayBlockedBy) : undefined, onSelect: () => void attempt(async () => setDialog({ kind: 'replay', run, judges: (await api.list('judges', { ...ALL, tenantId: run.tenantId })).objects.filter((j) => j.active) }), () => undefined) },
+      { label: t(run.pinned ? 'run.action.unpin' : 'run.action.pin'), hint: t(run.pinned ? 'runActionHelp.unpin' : 'runActionHelp.pin'), icon: 'pin', onSelect: () => void attempt(() => api.pinRun(run.id, !run.pinned)) },
+      { label: t('run.action.baseline'), hint: t('runActionHelp.baseline'), icon: 'flag', reason: scoreProblem(run) ?? undefined, onSelect: () => setDialog({ kind: 'baseline', run }) },
+      { label: t('run.action.compare'), hint: t('runActionHelp.compare'), icon: 'compare', reason: scoreProblem(run) ?? undefined, onSelect: () => void navigate(`/compare?new=1&candidateRunId=${run.id}`) },
+      { label: t('run.action.export'), hint: t('runActionHelp.export'), icon: 'download', disabled: !finished, reason: finished ? exportProblem([run]) ?? undefined : undefined, onSelect: () => exportRuns([run]) },
+      { label: t('common.delete'), hint: t('runActionHelp.delete'), icon: 'close', danger: true, reason: keptReason(run) ?? undefined, onSelect: () => void (async () => {
         if (await confirm({ title: t('resource.deleteTitle', { name: run.name }), message: t('run.deleteBody'), action: t('common.delete'), danger: true })) {
           try { await api.remove('runs', run.id); onDeleted(); } catch (e) { notify('error', deleteProblem(e)); }
         }
@@ -91,19 +91,19 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
   };
 
   const close = () => setDialog(null);
-  const name = (required: boolean) => ({ name: 'name', label: label('field', 'name'), type: 'text' as const, required, maxLength: 256 });
+  const name = (required: boolean, about: string) => ({ name: 'name', label: label('field', 'name'), hint: about, type: 'text' as const, required, maxLength: 256 });
   const go = (run: Run) => { close(); void navigate(`/runs/${run.id}/live`); };
   let dialogs: ReactNode = null;
   if (dialog?.kind === 'rename') {
-    dialogs = <ResourceForm title={t('run.action.rename')} source={{ name: dialog.run.name, labels: dialog.run.labels }} onClose={close} specs={[name(true), { name: 'labels', label: label('field', 'labels'), type: 'pairs', maxLength: 8000, help: t('form.pairsHelp') }]} onSave={async (v) => { await api.updateRun(dialog.run.id, v); close(); reload(); }} />;
+    dialogs = <ResourceForm title={t('run.action.rename')} source={{ name: dialog.run.name, labels: dialog.run.labels }} onClose={close} specs={[name(true, t('hint.runName')), { name: 'labels', label: label('field', 'labels'), type: 'pairs', maxLength: 8000, help: t('form.pairsHelp') }]} onSave={async (v) => { await api.updateRun(dialog.run.id, v); close(); reload(); }} />;
   } else if (dialog?.kind === 'clone') {
-    dialogs = <ResourceForm title={t('run.action.clone')} source={{ name: t('resource.copyOf', { name: dialog.run.name }).slice(0, 256) }} action={t('newRun.start')} onClose={close} specs={[name(false)]} onSave={async (v) => go(await api.cloneRun(dialog.run.id, v))}
+    dialogs = <ResourceForm title={t('run.action.clone')} source={{ name: t('resource.copyOf', { name: dialog.run.name }).slice(0, 256) }} action={t('newRun.start')} onClose={close} specs={[name(false, t('hint.runName'))]} onSave={async (v) => go(await api.cloneRun(dialog.run.id, v))}
       // The dialog has only a name, so another subject or judge is chosen on the page for that.
-      remedy={(e) => (e.code === 'validationFailed' && dialog.run.source === 'server' ? <p><Link to={`/runs/new?from=${encodeURIComponent(dialog.run.id)}`}>{t('run.action.duplicate')}</Link></p> : null)} />;
+      remedy={(e) => (e.code === 'validationFailed' && dialog.run.source === 'server' ? <p><Link to={`/runs/new?from=${encodeURIComponent(dialog.run.id)}`} data-hint={t('runActionHelp.duplicate')}>{t('run.action.duplicate')}</Link></p> : null)} />;
   } else if (dialog?.kind === 'baseline') {
-    dialogs = <ResourceForm title={t('run.action.baseline')} source={{ name: dialog.run.name.slice(0, 128) }} onClose={close} specs={[{ ...name(true), maxLength: 128 }]} onSave={async (v) => { await api.create('baselines', { ...v, runId: dialog.run.id }, dialog.run.tenantId); close(); notify('success', t('resource.saved')); }} />;
+    dialogs = <ResourceForm title={t('run.action.baseline')} source={{ name: dialog.run.name.slice(0, 128) }} onClose={close} specs={[{ ...name(true, t('hint.baselineName')), maxLength: 128 }]} onSave={async (v) => { await api.create('baselines', { ...v, runId: dialog.run.id }, dialog.run.tenantId); close(); notify('success', t('resource.saved')); }} />;
   } else if (dialog?.kind === 'replay') {
-    dialogs = <ResourceForm title={t('run.action.replay')} source={null} action={t('newRun.start')} onClose={close} note={<p className="muted">{t('run.replayAbout')}</p>} specs={[{ name: 'judgeId', label: label('field', 'judgeId'), type: 'select', required: true, choices: dialog.judges.map((j) => ({ value: j.id, label: j.name })) }, name(false)]} onSave={async (v) => go(await api.replayRun(dialog.run.id, v))} />;
+    dialogs = <ResourceForm title={t('run.action.replay')} source={null} action={t('newRun.start')} onClose={close} note={<p className="muted">{t('run.replayAbout')}</p>} specs={[{ name: 'judgeId', label: label('field', 'judgeId'), hint: t('hint.replayJudge'), type: 'select', required: true, choices: dialog.judges.map((j) => ({ value: j.id, label: j.name })) }, name(false, t('hint.runName'))]} onSave={async (v) => go(await api.replayRun(dialog.run.id, v))} />;
   }
   return { actions, dialogs: <>{dialogs}{exporting}</>, exportRuns, removeRuns };
 }

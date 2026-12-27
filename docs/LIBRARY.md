@@ -178,6 +178,7 @@ It is what `waffle run --dry-run` prints. `Subject` may be null, in which case e
 | `ApplicableCases`, `Trials` | Counts. |
 | `EstimatedRequests`, `EstimatedInputTokens`, `EstimatedOutputTokens` | Estimates from the reference responses, at four characters per token. |
 | `EstimatedCostUsd` | Set when `Pricing` is set. |
+| `JudgedChecks` | Checks of the selected cases that only a judge can decide, also those of cases left out because no judge is set. |
 | `Warnings` | A line for each dimension or sub-dimension whose templates cannot reach the case target, and for settings that will not do what they say. |
 | `Settings` | Every resolved setting (`ResolvedSettingInfo`) with its origin: `default`, `run`, `step behavior`, `request` or a scope such as `dimension code`. |
 

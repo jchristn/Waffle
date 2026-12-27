@@ -86,6 +86,7 @@ namespace Waffle.Server.Mcp.Tools
                 new List<McpParameter>
                 {
                     McpParameter.Choice("state", "Only runs in this state.", Enum.GetValues<RunStateEnum>().Select(s => ServerJson.EnumText(s)).ToList()),
+                    McpParameter.Choice("stateGroup", "Only runs that have not ended (open), or that failed or are incomplete (unsuccessful).", Enum.GetValues<RunStateGroupEnum>().Select(s => ServerJson.EnumText(s)).ToList()),
                     McpParameter.Choice("source", "Only runs with results from here.", Enum.GetValues<RunSourceEnum>().Select(s => ServerJson.EnumText(s)).ToList()),
                     McpParameter.Id("subjectId", "Only runs of this subject.", false),
                     McpParameter.Id("parentRunId", "Only clones and replays of this run.", false),

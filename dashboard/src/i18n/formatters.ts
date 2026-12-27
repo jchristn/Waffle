@@ -56,6 +56,16 @@ export function formatCompact(value: Maybe<number>, locale?: string): string {
   return number(value, { notation: 'compact', maximumFractionDigits: 1 }, locale);
 }
 
+/** A count with its unit: 273 tokens. The number is always whole and exact. */
+export function formatCount(value: Maybe<number>, unitName: 'tokens' | 'requests' | 'trials' | 'cases' | 'errors' | 'retries', locale?: string): string {
+  return finite(value) ? i18next.t(`settingCount.${unitName}`, { count: value, value: formatNumber(value, 2, locale) }) : NO_VALUE;
+}
+
+/** The same where space is short: 175.9K tokens. Its place shows the exact number in a hint. */
+export function formatCompactCount(value: Maybe<number>, unitName: Parameters<typeof formatCount>[1], locale?: string): string {
+  return finite(value) ? i18next.t(`settingCount.${unitName}`, { count: value, value: formatCompact(value, locale) }) : NO_VALUE;
+}
+
 /** Done of total. Kept together, because a right-to-left page would otherwise show "79 / 81" as "81 / 79". */
 export function formatOf(done: Maybe<number>, total: Maybe<number>, locale?: string): string {
   const text = `${formatNumber(done, undefined, locale)} / ${formatNumber(total, undefined, locale)}`;
@@ -64,7 +74,13 @@ export function formatOf(done: Maybe<number>, total: Maybe<number>, locale?: str
 
 /** A ratio from 0 to 1 as a percentage. */
 export function formatPercent(ratio: Maybe<number>, digits = 1, locale?: string): string {
-  return finite(ratio) ? number(ratio, { style: 'percent', maximumFractionDigits: digits }, locale) : NO_VALUE;
+  if (!finite(ratio)) return NO_VALUE;
+  const text = (n: number) => number(n, { style: 'percent', maximumFractionDigits: digits }, locale);
+  // Nearly all is not all, and hardly any is not none: 99.96% must not read as 100%.
+  const step = 10 ** -(digits + 2);
+  if (ratio < 1 && ratio >= 1 - step / 2 && 1 - ratio > 1e-9) return `>${text(1 - step)}`;
+  if (ratio > 1e-9 && ratio < step / 2) return `<${text(step)}`;
+  return text(ratio);
 }
 
 /** The percent sign of a language, without marks for the writing direction. */
@@ -133,9 +149,10 @@ function unit(value: number, name: string, digits: number, locale?: string): str
 /** A duration in milliseconds, in the largest unit that reads well: 420 ms, 3.2 sec, 4 min, 5 sec. */
 export function formatDuration(ms: Maybe<number>, locale?: string): string {
   if (!finite(ms)) return NO_VALUE;
-  if (Math.abs(ms) < 1000) return unit(ms, 'millisecond', Math.abs(ms) < 10 ? 1 : 0, locale);
+  // Compared as they are shown, so that nothing reads 1,000 ms or 60 sec.
+  if (Math.round(Math.abs(ms)) < 1000) return unit(ms, 'millisecond', Math.abs(ms) < 10 ? 1 : 0, locale);
   const seconds = ms / 1000;
-  if (seconds < 60) return unit(seconds, 'second', seconds < 10 ? 2 : 1, locale);
+  if (Math.round(seconds * 10) < 600) return unit(seconds, 'second', seconds < 10 ? 2 : 1, locale);
   const whole = Math.round(seconds);
   const parts: [number, string][] = [
     [Math.floor(whole / 86400), 'day'], [Math.floor((whole % 86400) / 3600), 'hour'], [Math.floor((whole % 3600) / 60), 'minute'], [whole % 60, 'second'],

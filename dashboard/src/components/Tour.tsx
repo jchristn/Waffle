@@ -14,10 +14,10 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   const go = (to: number) => { setAt(to); void navigate(STOPS[to]![1]); };
   return (
     <Modal
-      title={t('tour.title')} subtitle={t('tour.step', { number: at + 1, total: STOPS.length })} size="small" onClose={onClose}
-      footer={<>{at > 0 && <button type="button" className="btn" onClick={() => go(at - 1)}>{t('wizard.back')}</button>}<button type="button" className="btn btn-primary" onClick={() => (at + 1 < STOPS.length ? go(at + 1) : onClose())}>{at + 1 < STOPS.length ? t('tour.next') : t('wizard.finish')}</button></>}
+      title={t('tour.title')} subtitle={t('tour.step', { number: at + 1, total: STOPS.length })} about={t('hint.tourTitle')} size="small" onClose={onClose}
+      footer={<>{at > 0 && <button type="button" className="btn" data-hint={t('hint.tourBack')} onClick={() => go(at - 1)}>{t('wizard.back')}</button>}<button type="button" className="btn btn-primary" data-hint={t(at + 1 < STOPS.length ? 'hint.tourNext' : 'hint.tourEnd')} onClick={() => (at + 1 < STOPS.length ? go(at + 1) : onClose())}>{at + 1 < STOPS.length ? t('tour.next') : t('wizard.finish')}</button></>}
     >
-      <h3>{t(`nav.${key}`)}</h3>
+      <h3 data-hint={t(`about.${key}`)}>{t(`nav.${key}`)}</h3>
       <p>{t(`tour.${key}`)}</p>
     </Modal>
   );

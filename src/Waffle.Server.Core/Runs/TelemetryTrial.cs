@@ -43,6 +43,11 @@ namespace Waffle.Server.Core.Runs
         internal Dictionary<string, bool?> Streamed { get; } = new Dictionary<string, bool?>();
 
         /// <summary>
+        /// Checks that are for information and do not count for the score, by record id. The value says whether the check passed.
+        /// </summary>
+        internal Dictionary<string, bool> Unscored { get; } = new Dictionary<string, bool>();
+
+        /// <summary>
         /// Kind of the last error of the subject.
         /// </summary>
         internal string? ErrorClass { get; set; } = null;

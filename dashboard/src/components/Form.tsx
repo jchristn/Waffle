@@ -4,10 +4,12 @@ import { Notice } from './States.tsx';
 import type { ApiError } from '../api/errors.ts';
 import { errorText, fieldErrorText } from '../utils/errorText.ts';
 import { fromWire, toWire, validateField, type FieldRules, type FieldValue } from '../utils/validate.ts';
-import { percentLabel } from '../i18n/formatters.ts';
+import { formatNumber, formatPercent, percentLabel } from '../i18n/formatters.ts';
 import { looksPadded } from '../utils/headers.ts';
 import HeaderSecrets from './HeaderSecrets.tsx';
 import UnlistedOption from './UnlistedOption.tsx';
+import { fieldHelp, hint } from '../i18n/hints.ts';
+import i18next from '../i18n/index.ts';
 import { useText } from '../i18n/useText.ts';
 
 export interface Option {
@@ -23,6 +25,10 @@ export interface FieldSpec extends Omit<FieldRules, 'options'> {
   name: string;
   label: string;
   help?: string;
+  /** Explanation on the name and the input. Without it, `help` or the explanation of the field with this name is shown. */
+  hint?: string;
+  /** What the number counts, shown after the name: tokens, requests. */
+  unit?: string;
   placeholder?: string;
   choices?: readonly Option[];
   /** Offered while typing. Other values are still accepted. */
@@ -171,6 +177,14 @@ export function useForm(specs: readonly FieldSpec[], source?: Record<string, unk
   return { places, values, errors, shown, set, touch, submit, serverError, setServerError, reset, dirty };
 }
 
+/** The numbers that a field takes, such as "From 1 to 100." */
+function limitsText(spec: FieldSpec): string {
+  if (spec.type !== 'number' && spec.type !== 'percent') return '';
+  const say = (n: number) => (spec.type === 'percent' ? formatPercent(n) : formatNumber(n));
+  if (spec.min !== undefined && spec.max !== undefined) return i18next.t('hint.fromTo', { min: say(spec.min), max: say(spec.max) });
+  return spec.min !== undefined ? i18next.t('hint.from', { min: say(spec.min) }) : spec.max !== undefined ? i18next.t('hint.upTo', { max: say(spec.max) }) : '';
+}
+
 /** One labelled control with help and its problem below it. */
 export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState; extra?: ReactNode }) {
   const { t } = useText();
@@ -182,7 +196,10 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
   const value = form.values[spec.name] ?? spec.initial ?? '';
   const problem = form.shown[spec.name];
   const describedBy = [spec.help && `${id}-help`, problem && `${id}-error`].filter(Boolean).join(' ') || undefined;
+  const named = spec.type === 'percent' ? percentLabel(spec.label) : spec.unit ? `${spec.label} (${spec.unit})` : spec.label;
+  const about = hint([spec.hint ?? spec.help ?? fieldHelp(spec.name), limitsText(spec)].filter((x) => x).join('\n'), named);
   const common = {
+    ...about,
     id, name: spec.name, 'aria-invalid': problem ? true : undefined, 'aria-describedby': describedBy, 'aria-required': isRequired(spec, form.values) || undefined,
     readOnly: spec.readOnly, placeholder: spec.placeholder, onBlur: () => form.touch(spec.name),
   };
@@ -192,7 +209,7 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
   if (spec.type === 'checkbox') {
     return (
       <div className="field">
-        <label className="check"><input type="checkbox" id={id} name={spec.name} checked={value === true} disabled={spec.readOnly} aria-describedby={describedBy} onChange={(e) => form.set(spec.name, e.target.checked)} /><span>{spec.label}</span></label>
+        <label className="check" {...about}><input type="checkbox" id={id} name={spec.name} checked={value === true} disabled={spec.readOnly} aria-describedby={describedBy} onChange={(e) => form.set(spec.name, e.target.checked)} /><span>{spec.label}</span></label>
         {spec.help && <p id={`${id}-help`} className="field-help">{spec.help}</p>}
         {extra}
       </div>
@@ -208,7 +225,7 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
   let control: ReactNode;
   if (spec.type === 'select') {
     control = (
-      <select id={id} name={spec.name} aria-invalid={common['aria-invalid']} aria-describedby={describedBy} aria-required={required || undefined} value={text} disabled={spec.readOnly} onBlur={common.onBlur} onChange={(e) => form.set(spec.name, e.target.value)}>
+      <select {...about} id={id} name={spec.name} aria-invalid={common['aria-invalid']} aria-describedby={describedBy} aria-required={required || undefined} value={text} disabled={spec.readOnly} onBlur={common.onBlur} onChange={(e) => form.set(spec.name, e.target.value)}>
         {(!required || text === '') && <option value="">{form.values.tenantId === '' && spec.choices?.some((c) => c.tenantId) ? t('form.tenantFirst') : t('form.choose')}</option>}
         <UnlistedOption value={text} listed={choices?.map((o) => o.value) ?? []} text={t(choices?.length ? 'form.notListed' : 'form.choose')} />
         {choices?.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
@@ -220,7 +237,7 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
     control = (
       <div className="with-button">
         <input {...common} type={reveal ? 'text' : 'password'} dir="ltr" autoComplete={spec.autoComplete ?? 'off'} value={text} onPaste={(e) => { if (spec.trimmed && looksPadded(e.clipboardData.getData('text'))) setPadded(true); }} onChange={(e) => { form.set(spec.name, e.target.value); if (e.target.value === '') setPadded(false); }} />
-        <button type="button" className="icon-btn" aria-pressed={reveal} aria-label={reveal ? t('form.hide') : t('form.reveal')} title={reveal ? t('form.hide') : t('form.reveal')} onClick={() => setReveal((v) => !v)}><Icon name="eye" /></button>
+        <button type="button" className="icon-btn" aria-pressed={reveal} aria-label={reveal ? t('form.hide') : t('form.reveal')} data-hint={t('hint.reveal')} onClick={() => setReveal((v) => !v)}><Icon name="eye" /></button>
       </div>
     );
   } else {
@@ -234,7 +251,7 @@ export function Field({ spec, form, extra }: { spec: FieldSpec; form: FormState;
   }
   return (
     <div className="field">
-      <label htmlFor={id}>{spec.type === 'percent' ? percentLabel(spec.label) : spec.label}{required ? <span className="required" title={t('form.required')} aria-hidden="true"> *</span> : null}</label>
+      <label htmlFor={id} {...about}>{named}{required ? <span className="required" data-hint={t('form.required')} aria-hidden="true"> *</span> : null}</label>
       {spec.around ? spec.around(control, id, form) : control}
       {spec.help && <p id={`${id}-help`} className="field-help">{spec.help}</p>}
       {spec.warning && <div role="status">{warning && <Notice tone="warning">{warning}</Notice>}</div>}

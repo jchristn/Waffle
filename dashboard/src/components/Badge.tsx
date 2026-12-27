@@ -1,4 +1,5 @@
 import Icon, { type IconName } from './Icon.tsx';
+import { hint, valueHelp } from '../i18n/hints.ts';
 import { labelFor, useText } from '../i18n/useText.ts';
 
 export type Tone = 'good' | 'bad' | 'warn' | 'info' | 'neutral';
@@ -20,17 +21,17 @@ export function toneOf(status: string | null | undefined): Tone {
 }
 
 /** A status with an icon and a word, so color is never the only sign. */
-export default function Badge({ status, group = 'status', tone, text }: { status?: string | null; group?: string; tone?: Tone; text?: string }) {
+export default function Badge({ status, group = 'status', tone, text, help }: { status?: string | null; group?: string; tone?: Tone; text?: string; /** Explanation, when the one of the status does not fit. */ help?: string }) {
   useText();
   const sure = group === 'confidence' && status ? CONFIDENCE[status.charAt(0).toLowerCase() + status.slice(1)] ?? 'neutral' : null;
   const shade = tone ?? sure ?? toneOf(status);
   // On its own, "High" beside a score of 0% would read as a judgment of the score.
   const shown = text ?? (sure ? labelFor('confidenceBadge', status) : labelFor(group, status));
   if (!shown) return <span className="muted">-</span>;
-  return <span className={`badge badge-${shade}`}><Icon name={sure === 'neutral' ? 'dot' : ICONS[shade]} size={12} />{shown}</span>;
+  return <span className={`badge badge-${shade}`} {...hint(help ?? valueHelp(group, status), shown)}><Icon name={sure === 'neutral' ? 'dot' : ICONS[shade]} size={12} />{shown}</span>;
 }
 
 /** A plain tag for kinds, methods and roles. */
-export function Tag({ children, mono = false }: { children: string; mono?: boolean }) {
-  return <span className={mono ? 'tag mono ltr' : 'tag'}>{children}</span>;
+export function Tag({ children, mono = false, help }: { children: string; mono?: boolean; /** What the tag says about the thing beside it. */ help?: string }) {
+  return <span className={mono ? 'tag mono ltr' : 'tag'} {...hint(help, children)}>{children}</span>;
 }

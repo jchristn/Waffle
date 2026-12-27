@@ -244,8 +244,8 @@ namespace Waffle.Server.Core.Results
             run.CompletedTrials = trials.Count(t => t.Status == TrialStatusEnum.Graded || t.Status == TrialStatusEnum.Error);
             run.ErrorCount = trials.Count(t => t.Status == TrialStatusEnum.Error);
             run.NotApplicableCount = report.Dimensions.Sum(d => d.NotApplicable);
-            run.ChecksTotal = trials.Sum(t => (long)t.Checks.Count);
-            run.ChecksPassed = trials.Sum(t => (long)t.Checks.Count(c => c.Status == CheckStatusEnum.Passed));
+            run.ChecksTotal = trials.Sum(t => (long)t.Checks.Count(c => c.Required));
+            run.ChecksPassed = trials.Sum(t => (long)t.Checks.Count(c => c.Required && c.Status == CheckStatusEnum.Passed));
             run.InputTokens = report.Usage.InputTokens;
             run.OutputTokens = report.Usage.OutputTokens;
             run.Requests = report.Usage.Requests;
@@ -415,8 +415,8 @@ namespace Waffle.Server.Core.Results
                     trial.Retries = t.Retries;
                     trial.Error = t.Error;
                     trial.ErrorClass = t.Status == TrialStatusEnum.Error ? trial.ErrorClass ?? "unknown" : null;
-                    trial.ChecksTotal = t.Checks.Count;
-                    trial.ChecksPassed = t.Checks.Count(k => k.Status == CheckStatusEnum.Passed);
+                    trial.ChecksTotal = t.Checks.Count(k => k.Required);
+                    trial.ChecksPassed = t.Checks.Count(k => k.Required && k.Status == CheckStatusEnum.Passed);
                     TranscriptRecord? transcript = t.TranscriptRef == null ? null : report.Transcripts.GetValueOrDefault(t.TranscriptRef);
                     trial.HasTranscript = transcript != null;
                     trials.Add(trial);

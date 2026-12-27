@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import i18next from 'i18next';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import type { Translate } from '../../src/i18n/useText.ts';
 import type { ModelProfile, ModelProfilePart, ValueSpread } from '../../src/api/types.ts';
 import BoxPlot, { farApart, whiskers } from '../../src/charts/BoxPlot.tsx';
 import { heat } from '../../src/charts/heat.ts';
@@ -8,8 +10,8 @@ import RadarChart, { namePlaces } from '../../src/charts/RadarChart.tsx';
 import { labelPlace, logTicks, timeTicks } from '../../src/charts/scale.ts';
 import ScatterPlot, { frontier, placeNames } from '../../src/charts/ScatterPlot.tsx';
 import StackBars from '../../src/charts/StackBars.tsx';
-import { MEASURES, measure, ofBest, partRows, ranked } from '../../src/views/analytics/measures.ts';
-import { SideBySide, SpeedCharts, UseCharts } from '../../src/views/analytics/ModelCharts.tsx';
+import { exactly, MEASURES, measure, measureHelp, ofBest, partRows, ranked } from '../../src/views/analytics/measures.ts';
+import { BestTiles, HostsNotice, SideBySide, SpeedCharts, UseCharts } from '../../src/views/analytics/ModelCharts.tsx';
 
 const spread = (median: number, extra: Partial<ValueSpread> = {}): ValueSpread => ({ count: 30, mean: median, minimum: median / 4, p05: median / 3, p25: median / 2, median, p75: median * 2, p95: median * 3, maximum: median * 9, ...extra });
 const part = (id: string, score: number | null): ModelProfilePart => ({ id, dimension: id.split('.')[0]!, score, trials: 4, solved: 2, medianAnswerMs: null, meanOutputTokens: null });
@@ -26,6 +28,19 @@ describe('measures', () => {
   it('are computed per solved trial', () => {
     const p = profile('a', { costUsd: 1 });
     expect(['timePerSolved', 'tokensPerSolved', 'costPerSolved', 'solved', 'checks'].map((k) => measure(k).value(p))).toEqual([12000, 200, 0.2, 0.5, 0.75]);
+  });
+  it('need the time of every graded trial for the time per solved one', () => {
+    expect(measure('timePerSolved').value(profile('a', { answerMs: spread(2000, { count: 9 }) }))).toBeNull();
+  });
+  it('say their unit, and the exact value where it is shortened', () => {
+    const m = measure('tokens');
+    expect([m.format(12345), exactly(m, 12345), m.axis!(12345)]).toEqual(['12.3K tokens', '12,345 tokens', '12.3K']);
+    expect(exactly(measure('answer'), 90000)).toContain('90,000');
+  });
+  it('are explained, those of a trial as such', () => {
+    const t: Translate = (key, params) => i18next.t(key, params ?? {});
+    for (const m of MEASURES) expect(measureHelp(m, t), m.key).toMatch(/\.$/);
+    for (const key of ['answer', 'slow', 'first']) expect(measure(key).text(t)).toMatch(/per trial$/);
   });
   it('rank the best first, whichever way is better', () => {
     const list = [profile('slow', { tokensPerSecond: 10, answerMs: spread(9) }), profile('fast', { tokensPerSecond: 90, answerMs: spread(1) }), empty];
@@ -148,6 +163,16 @@ describe('views', () => {
     unmount();
     show(<SpeedCharts profiles={[profile('a'), profile('b')]} />);
     expect(screen.queryByText(/different computers/)).toBeNull();
+  });
+  it('name the computers only where times of several are compared', () => {
+    const { container, rerender } = render(<HostsNotice profiles={[profile('a'), profile('b', { endpointHosts: ['two'] })]} />);
+    expect(container.textContent).toContain('one and two');
+    rerender(<HostsNotice profiles={[profile('a'), { ...empty, endpointHosts: ['two'] }]} />);
+    expect(container.textContent).toBe('');
+  });
+  it('explain the best values with the exact number', () => {
+    show(<BestTiles profiles={[profile('a', { answerMs: spread(90000) }), profile('b', { answerMs: spread(99000) })]} />);
+    expect(screen.getByText('Shortest response time per trial').closest('.tile')!.getAttribute('data-hint')).toContain('90,000');
   });
   it('compare up to four models, and one that stays keeps its color', () => {
     show(<SideBySide entries={[]} profiles={['a', 'b', 'c', 'd', 'e'].map((m) => profile(m))} />);

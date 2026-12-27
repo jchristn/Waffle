@@ -27,7 +27,6 @@ namespace Waffle.Subjects.Api
         public GeminiSubject(ApiSubjectOptions options)
             : base(options, "gemini", new Uri("https://generativelanguage.googleapis.com/v1beta"), AuthModeEnum.Header, "x-goog-api-key")
         {
-            Capabilities.OutputIncludesReasoning = false;
         }
 
         /// <summary>
@@ -165,13 +164,17 @@ namespace Waffle.Subjects.Api
             ret.ServedModel = ApiJson.GetString(root, "modelVersion");
             JsonElement usage = ApiJson.Get(root, "usageMetadata");
             if (usage.ValueKind == JsonValueKind.Object)
+            {
+                long? thoughts = ApiJson.GetLongOrNull(usage, "thoughtsTokenCount");
                 ret.Usage = new TokenUsage
                 {
                     InputTokens = ApiJson.GetLong(usage, "promptTokenCount"),
-                    OutputTokens = ApiJson.GetLong(usage, "candidatesTokenCount"),
+                    // Gemini counts and names thoughts apart, but bills them as output.
+                    OutputTokens = Guard.Add(ApiJson.GetLong(usage, "candidatesTokenCount"), thoughts ?? 0),
                     CachedInputTokens = ApiJson.GetLongOrNull(usage, "cachedContentTokenCount"),
-                    ReasoningTokens = ApiJson.GetLongOrNull(usage, "thoughtsTokenCount")
+                    ReasoningTokens = thoughts
                 };
+            }
             JsonElement candidates = ApiJson.Get(root, "candidates");
             if (candidates.ValueKind != JsonValueKind.Array || candidates.GetArrayLength() < 1)
                 throw new SubjectException("gemini response has no candidates.", null, false);

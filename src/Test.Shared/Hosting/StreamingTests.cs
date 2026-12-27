@@ -168,6 +168,7 @@ namespace Test.Shared.Hosting
                 CoreAssert.True(!r.Exchange!.Streamed && !r.Exchange.StreamRequested && r.Exchange.FirstOutputMs == null, "a complete reply was marked as streamed");
             }
             CoreAssert.True(expected.StartsWith("Héllo 世界 🙂|think|", StringComparison.Ordinal) && expected.Contains("read", StringComparison.Ordinal), "unexpected reply: " + expected);
+            if (provider == "gemini") CoreAssert.True(expected.Contains("|21,12,4,,3|", StringComparison.Ordinal), "3 thoughts belong to the output, which Gemini counts apart: " + expected);
             byte[] all = Encoding.UTF8.GetBytes(String.Join("", Events(provider)));
             // One byte at a time splits every line, escape and multi-byte character.
             foreach (int size in new int[] { 1, 2, 3, 7, 64, all.Length })

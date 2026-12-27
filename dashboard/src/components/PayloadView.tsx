@@ -6,7 +6,8 @@ import { ErrorState, Loading, Notice } from './States.tsx';
 import type { Payload } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
-import { formatBytes, formatDateTime } from '../i18n/formatters.ts';
+import { formatBytes, formatDateTime, formatUnit } from '../i18n/formatters.ts';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 
 const SHOW_LIMIT = 2_000_000;
@@ -45,14 +46,15 @@ export default function PayloadButton({ id, name }: { id: string; name: string }
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="btn btn-small" onClick={() => setOpen(true)}><Icon name="eye" size={13} />{t('payload.open')}</button>
+      <button type="button" className="btn btn-small" {...hint(t('hint.payloadOpen'), name)} onClick={() => setOpen(true)}><Icon name="eye" size={13} />{t('payload.open')}</button>
       {open && <Modal title={name} subtitle={<PayloadFacts id={id} />} size="large" onClose={() => setOpen(false)}><PayloadContent id={id} title={name} maxHeight={600} /></Modal>}
     </>
   );
 }
 
 function PayloadFacts({ id }: { id: string }) {
+  const { t } = useText();
   const { api } = useSession();
   const { data } = useRemote(useCallback((signal: AbortSignal) => api.payload(id, signal), [api, id]));
-  return <span className="ltr">{data ? `${data.contentType}, ${formatBytes(data.sizeBytes)}, ${data.hash.slice(0, 16)}` : id}</span>;
+  return <span className="ltr" data-hint={t('hint.payloadFacts') + (data ? `\n${formatUnit(data.sizeBytes, 'byte')}` : '')}>{data ? `${data.contentType}, ${formatBytes(data.sizeBytes)}, ${data.hash.slice(0, 16)}` : id}</span>;
 }

@@ -103,6 +103,24 @@ namespace Waffle.Server.Core.Database
             }, token);
         }
 
+        public Task<bool> UpdateCountersAsync(Run run, CancellationToken token = default)
+        {
+            Require.NotNull(run, nameof(run));
+            SqlConditions conditions = new SqlConditions();
+            Dictionary<string, object?> counters = new Dictionary<string, object?>
+            {
+                { "completed_trials", run.CompletedTrials }, { "error_count", run.ErrorCount }, { "checks_total", run.ChecksTotal }, { "checks_passed", run.ChecksPassed },
+                { "requests", run.Requests }, { "retries", run.Retries }, { "input_tokens", run.InputTokens }, { "output_tokens", run.OutputTokens }, { "estimated_cost_usd", run.EstimatedCostUsd },
+                { "judge_requests", run.JudgeRequests }, { "judge_input_tokens", run.JudgeInputTokens }, { "judge_output_tokens", run.JudgeOutputTokens }, { "judge_cost_usd", run.JudgeCostUsd },
+                { "pack_requests", run.PackRequests }, { "pack_input_tokens", run.PackInputTokens }, { "pack_output_tokens", run.PackOutputTokens }, { "pack_cost_usd", run.PackCostUsd }
+            };
+            string set = String.Join(", ", counters.Select(c => c.Key + " = " + (c.Value == null ? "NULL" : conditions.Add(c.Value))));
+            conditions.Equal("id", run.Id);
+            conditions.Equal("epoch", run.Epoch);
+            conditions.In("state", RunStates.Active);
+            return Database.WriteAsync(async sql => await sql.ExecuteAsync("UPDATE runs SET " + set + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) > 0, token);
+        }
+
         public async Task<bool> SetPinnedAsync(string id, bool pinned, CancellationToken token = default)
         {
             Require.NotBlank(id, nameof(id));

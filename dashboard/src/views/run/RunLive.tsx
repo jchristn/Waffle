@@ -10,13 +10,16 @@ import { readAll } from '../../api/waffle.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useLive } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
-import { formatCompact, formatDuration, formatList, formatNumber, formatOf, formatPercent, formatTime } from '../../i18n/formatters.ts';
+import { formatCompact, formatDuration, formatList, formatNumber, formatOf, formatPercent, formatRate, formatTime, formatTimestamp } from '../../i18n/formatters.ts';
+import { hint } from '../../i18n/hints.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { runEventText } from '../../utils/messages.ts';
 import { onlyPacks } from '../../utils/runResult.ts';
 import { counted } from './progress.ts';
+import { countHint, durationHint } from './exact.ts';
 import { onlyMeasured, runTotals } from '../../utils/runNumbers.ts';
 import { isActive } from './runActions.tsx';
+import { namedStatus, trialStart } from './timelineStatus.ts';
 import RunResult from './RunResult.tsx';
 
 const EVENT_LIMIT = 500;
@@ -90,31 +93,31 @@ export function Live({ run }: { run: Run }) {
       {active && link !== 'live' && <Notice tone="warning">{t('live.disconnected')}</Notice>}
       {!active && <RunResult run={run} />}
       <section className="panel stack-sm">
-        <div className="row spread"><strong>{phase}</strong>{total > 0 && <span className="num">{formatOf(done, total)} ({formatPercent(share, 0)})</span>}</div>
-        <div className="meter meter-big" role="progressbar" aria-label={t('run.progress')} aria-valuemin={0} aria-valuemax={Math.max(1, total)} aria-valuenow={done}><span style={{ width: `${share * 100}%` }} /></div>
-        {!active && run.notApplicableCount > 0 && <p className="muted small">{t('newRun.notApplicable', { count: run.notApplicableCount })}</p>}
+        <div className="row spread" {...hint(t(`hint.progress.${step}`), t('run.progress'))}><strong>{phase}</strong>{total > 0 && <span className="num">{formatOf(done, total)} ({formatPercent(share, 0)})</span>}</div>
+        <div className="meter meter-big" {...hint(t(`hint.progress.${step}`), t('run.progress'))} role="progressbar" aria-label={t('run.progress')} aria-valuemin={0} aria-valuemax={Math.max(1, total)} aria-valuenow={done}><span style={{ width: `${share * 100}%` }} /></div>
+        {!active && run.notApplicableCount > 0 && <p className="muted small" {...hint(t('hint.notApplicable'))}>{t('newRun.notApplicable', { count: run.notApplicableCount })}</p>}
       </section>
       <div className="tiles">
-        {active && <Tile label={t('live.active')} value={formatNumber(p.activeTrials)} />}
-        {active ? <Tile label={t('live.waiting')} value={formatNumber(waiting)} /> : waiting > 0 && <Tile label={label('status', 'notRun')} value={formatNumber(waiting)} />}
-        <Tile label={label('field', 'errorCount')} value={formatNumber(p.errors)} to={`/runs/${run.id}/cases?t.status=error`} />
-        <Tile label={label('field', 'retries')} value={formatNumber(p.retries)} />
-        <Tile label={label('field', 'requests')} value={sent === 0 && p.outputTokens > 0 ? '-' : formatCompact(sent)} note={sent === 0 && p.outputTokens > 0 ? t('missing.notRecorded') : undefined} to={`/runs/${run.id}/requests`} />
+        {active && <Tile label={t('live.active')} hint={t('hint.activeTrials')} value={formatNumber(p.activeTrials)} />}
+        {active ? <Tile label={t('live.waiting')} hint={t('hint.waitingTrials')} value={formatNumber(waiting)} /> : waiting > 0 && <Tile label={label('status', 'notRun')} hint={t('hint.notRunTrials')} value={formatNumber(waiting)} />}
+        <Tile label={label('field', 'errorCount')} hint={t('hint.errorTrials')} value={formatNumber(p.errors)} to={`/runs/${run.id}/cases?t.status=error`} />
+        <Tile label={label('field', 'retries')} hint={t('hint.runRetries')} value={formatNumber(p.retries)} />
+        <Tile label={label('field', 'requests')} hint={countHint(sent, 'requests', t('hint.runRequests'))} value={sent === 0 && p.outputTokens > 0 ? '-' : formatCompact(sent)} note={sent === 0 && p.outputTokens > 0 ? t('missing.notRecorded') : p.retries > 0 ? t(active ? 'run.retriesIncluded' : 'run.caseRetriesIncluded', { count: p.retries, value: formatNumber(p.retries) }) : undefined} to={`/runs/${run.id}/requests`} />
         <TotalTiles run={now} to={`/runs/${run.id}/usage`} />
-        <Tile label={label('field', 'tokensPerSecond')} value={rate === null ? '-' : formatNumber(rate, 1)} note={rate === null ? undefined : t('run.rateNote')} />
-        <Tile label={t('live.elapsed')} value={formatDuration(p.elapsedMs)} />
+        <Tile label={label('field', 'tokensPerSecond')} hint={t(active ? 'hint.liveRate' : 'hint.runRate')} value={rate === null ? '-' : formatRate(rate)} note={rate === null ? undefined : t('run.rateNote')} />
+        <Tile label={t('live.elapsed')} hint={durationHint(p.elapsedMs, t('hint.elapsed'))} value={formatDuration(p.elapsedMs)} />
       </div>
       <div className="grid-2">
         <section className="panel">
-          <h2>{t('live.phases')}</h2>
+          <h2 {...hint(t('hint.steps'), t('live.phases'))}>{t('live.phases')}</h2>
           {phases.error && !phases.data ? <ErrorState error={phases.error} onRetry={phases.reload} /> : !phases.data ? <Loading /> : steps.length === 0 ? <Empty title={active ? t('live.noPhases') : t('run.noneOfKind', { title: t('live.phases') })} /> : (
-            <ul className="run-list">{steps.map((x) => <li key={x.id}><span><strong>{label('phase', x.name)}</strong> <span className="muted small">{active && x.status === 'running' && x.name === step && total > 0 ? formatOf(done, total) : x.itemCount > 0 && formatOf(x.completedCount, x.itemCount)}{x.limitReached && <>{x.itemCount > 0 && ', '}{t('live.limit', { limit: limitText(x.limitReached) })}</>}</span></span><span className="num small">{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
+            <ul className="run-list">{steps.map((x) => <li key={x.id}><span {...hint(label('phaseHelp', x.name), label('phase', x.name))}><strong>{label('phase', x.name)}</strong> <span className="muted small" {...hint(t('hint.stepDone'), label('phase', x.name))}>{active && x.status === 'running' && x.name === step && total > 0 ? formatOf(done, total) : x.itemCount > 0 && formatOf(x.completedCount, x.itemCount)}{x.limitReached && <>{x.itemCount > 0 && ', '}{t('live.limit', { limit: limitText(x.limitReached) })}</>}</span></span><span className="num small" {...hint(durationHint(x.durationMs, t('hint.stepDuration')), label('field', 'durationMs'))}>{formatDuration(x.durationMs)}</span><Badge status={x.status} /></li>)}</ul>
           )}
         </section>
         <section className="panel">
-          <h2>{t('live.events')}</h2>
+          <h2 {...hint(t('hint.events'), t('live.events'))}>{t('live.events')}</h2>
           {stored.error && events.length === 0 ? <ErrorState error={stored.error} onRetry={stored.reload} /> : events.length === 0 ? <Empty title={t('live.noEvents')} /> : (
-            <ol className="event-list" tabIndex={0} aria-label={t('live.events')}>{events.map((e) => <li key={e.id}><time className="muted small num nowrap" dateTime={e.createdUtc}>{formatTime(e.createdUtc)}</time><Badge status={e.severity} /><span className="wrap-anywhere" dir="auto">{runEventText(e)}</span></li>)}</ol>
+            <ol className="event-list" tabIndex={0} aria-label={t('live.events')}>{events.map((e) => <li key={e.id}><time className="muted small num nowrap" dateTime={e.createdUtc} {...hint(t('hint.eventTime'), formatTimestamp(e.createdUtc))}>{formatTime(e.createdUtc)}</time><Badge status={e.severity} /><span className="wrap-anywhere" dir="auto">{runEventText(e)}</span></li>)}</ol>
           )}
         </section>
       </div>
@@ -139,10 +142,10 @@ export function Timeline({ run }: { run: Run }) {
     ]);
     const bars: (Bar & { trialId?: string | null })[] = [
       ...phases.objects.map((p) => ({ id: p.id, kind: 'phase', name: labelFor('phase', p.name), status: p.status, start: p.startOffsetMs, duration: p.durationMs })),
-      ...trials.objects.map((x) => ({ id: x.id, kind: 'trial', name: `${x.caseKey} #${x.trialNumber}`, status: x.status, start: x.startOffsetMs, duration: x.durationMs, depth: 1, trialId: x.id })),
+      ...trials.objects.map((x) => ({ id: x.id, kind: 'trial', name: `${x.caseKey} #${x.trialNumber}`, status: x.status, start: trialStart(x), duration: x.durationMs, depth: 1, trialId: x.id })),
       ...(requests?.objects.map((x) => ({ id: x.id, kind: 'request', name: x.servedModel ?? x.requestedModel ?? labelFor('purpose', x.purpose), status: x.status, start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),
-      ...(tools?.objects.map((x) => ({ id: x.id, kind: 'toolCall', name: x.name, status: x.isError ? 'failed' : null, start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),
-      ...(commands?.objects.map((x) => ({ id: x.id, kind: 'command', name: x.executable, status: x.exitCode ? 'failed' : null, start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),
+      ...(tools?.objects.map((x) => ({ id: x.id, kind: 'toolCall', ...namedStatus(x.name, x.malformed ? 'malformed' : x.isError ? 'failed' : null), start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),
+      ...(commands?.objects.map((x) => ({ id: x.id, kind: 'command', ...namedStatus(x.executable, x.timedOut ? 'timedOut' : x.exitCode ? 'failed' : null), start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),
     ];
     const total = trials.total + (requests?.total ?? 0) + (tools?.total ?? 0) + (commands?.total ?? 0);
     const shown = bars.length - phases.objects.length;
@@ -154,13 +157,13 @@ export function Timeline({ run }: { run: Run }) {
   const chosen = bars.find((b) => b.id === selected);
   return (
     <>
-      <div className="row" role="group" aria-label={t('timeline.show')}>{['phase', 'trial', 'request', 'toolCall', 'command'].map((k) => <label key={k} className="check"><input type="checkbox" checked={kinds.has(k)} onChange={(e) => setKinds((old) => { const next = new Set(old); if (e.target.checked) next.add(k); else next.delete(k); return next; })} /><span>{label('kind', k)}</span></label>)}</div>
+      <div className="row" role="group" aria-label={t('timeline.show')}>{['phase', 'trial', 'request', 'toolCall', 'command'].map((k) => <label key={k} className="check" {...hint(label('kindHelp', k), label('kind', k))}><input type="checkbox" checked={kinds.has(k)} onChange={(e) => setKinds((old) => { const next = new Set(old); if (e.target.checked) next.add(k); else next.delete(k); return next; })} /><span>{label('kind', k)}</span></label>)}</div>
       {data.hidden > 0 && <Notice tone="warning">{t('common.moreNotShown', { count: data.hidden })}</Notice>}
       <Waterfall title={t('run.tab.timeline')} bars={bars} selected={selected} onSelect={setSelected} maxHeight={560} />
       {chosen && (
         <section className="panel row spread">
-          <span><strong dir="auto">{chosen.name}</strong> <span className="muted">{label('kind', chosen.kind)}, {formatDuration(chosen.duration)}</span></span>
-          {chosen.trialId && <button type="button" className="btn" onClick={() => void navigate(`/runs/${run.id}/trials/${chosen.trialId ?? ''}${chosen.kind === 'trial' ? '' : `?at=${chosen.id}`}`)}>{t('request.openTrial')}</button>}
+          <span {...hint(durationHint(chosen.duration, t('hint.chosenBar')), chosen.name)}><strong dir="auto">{chosen.name}</strong> <span className="muted">{label('kind', chosen.kind)}, {formatDuration(chosen.duration)}</span></span>
+          {chosen.trialId && <button type="button" className="btn" data-hint={t('hint.goTrial')} onClick={() => void navigate(`/runs/${run.id}/trials/${chosen.trialId ?? ''}${chosen.kind === 'trial' ? '' : `?at=${chosen.id}`}`)}>{t('request.openTrial')}</button>}
         </section>
       )}
     </>

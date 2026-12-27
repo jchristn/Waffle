@@ -16,7 +16,8 @@ import type { RequestHistoryEntry } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
-import { formatAxisTime, formatBytes, formatDateTime, formatDuration, formatNumber, formatPercent } from '../i18n/formatters.ts';
+import { formatAxisTime, formatBytes, formatDateTime, formatDuration, formatNumber, formatPercent, formatUnit } from '../i18n/formatters.ts';
+import { fieldHelp, fieldHint, hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -59,27 +60,27 @@ export default function RequestHistory() {
     } catch (e) { notifyError(e); }
   };
   let columns = columnsFor<RequestHistoryEntry>('createdUtc=created', 'method', '!path', 'statusCode', 'durationMs=duration', 'principal', 'sourceIp', '-url', '-requestId', '-traceId', '-requestBodyBytes', '-responseBodyBytes');
-  columns = withCell(columns, 'method', (r) => <Tag mono>{r.method}</Tag>);
-  columns = withCell(columns, 'path', (r) => <button type="button" className="btn btn-link ltr mono" onClick={() => setOpen(r)}>{r.path}</button>);
-  columns = withCell(columns, 'statusCode', (r) => <Badge tone={r.statusCode < 400 ? 'good' : r.statusCode < 500 ? 'warn' : 'bad'} text={String(r.statusCode)} />);
+  columns = withCell(columns, 'method', (r) => <Tag mono help={t('hint.historyMethod')}>{r.method}</Tag>, { help: t('hint.historyMethod') });
+  columns = withCell(columns, 'path', (r) => <button type="button" className="btn btn-link ltr mono" {...hint(t('hint.historyPath'), r.path)} onClick={() => setOpen(r)}>{r.path}</button>);
+  columns = withCell(columns, 'statusCode', (r) => <Badge tone={r.statusCode < 400 ? 'good' : r.statusCode < 500 ? 'warn' : 'bad'} text={String(r.statusCode)} help={t('hint.historyStatus')} />, { help: t('hint.historyStatus') });
   const s = summary.data;
   return (
     <>
       <PageHeader page="requestHistory">
-        <button type="button" className="btn" onClick={refresh}><Icon name="refresh" />{t('common.refresh')}</button>
-        <button type="button" className="btn btn-danger" onClick={() => void remove()}><Icon name="close" />{Object.keys(filter).length > 0 ? t('history.deleteFiltered') : t('history.deleteEvery')}</button>
+        <button type="button" className="btn" {...hint(t('hint.historyRefresh'), t('common.refresh'))} onClick={refresh}><Icon name="refresh" />{t('common.refresh')}</button>
+        <button type="button" className="btn btn-danger" {...hint(t('hint.historyDelete'), Object.keys(filter).length > 0 ? t('history.deleteFiltered') : t('history.deleteEvery'))} onClick={() => void remove()}><Icon name="close" />{Object.keys(filter).length > 0 ? t('history.deleteFiltered') : t('history.deleteEvery')}</button>
       </PageHeader>
-      <div className="segmented" role="group" aria-label={t('analytics.range')}>{(Object.keys(RANGES) as RangeName[]).map((r) => <button key={r} type="button" aria-pressed={r === range} onClick={() => setParams((old) => { const p = new URLSearchParams(old); p.set('range', r); return p; }, { replace: true })}>{t(`history.range.${r}`)}</button>)}</div>
+      <div className="segmented" role="group" aria-label={t('analytics.range')}>{(Object.keys(RANGES) as RangeName[]).map((r) => <button key={r} type="button" {...hint(t(`hint.historyRange.${r}`), t(`history.range.${r}`))} aria-pressed={r === range} onClick={() => setParams((old) => { const p = new URLSearchParams(old); p.set('range', r); return p; }, { replace: true })}>{t(`history.range.${r}`)}</button>)}</div>
       {summary.error && !s ? <ErrorState error={summary.error} onRetry={summary.reload} /> : !s ? <Loading /> : (
         <>
           <div className="tiles">
-            <Tile label={t('history.total')} value={formatNumber(s.totalCount)} />
-            <Tile label={t('history.success')} value={formatNumber(s.totalSuccess)} />
-            <Tile label={t('history.failure')} value={formatNumber(s.totalFailure)} note={s.totalCount > 0 ? formatPercent(s.totalFailure / s.totalCount) : undefined} />
-            <Tile label={t('history.average')} value={formatDuration(s.averageDurationMs)} />
+            <Tile label={t('history.total')} hint={t('hint.history.total')} value={formatNumber(s.totalCount)} />
+            <Tile label={t('history.success')} hint={t('hint.history.success')} value={formatNumber(s.totalSuccess)} />
+            <Tile label={t('history.failure')} hint={t('hint.history.failure')} value={formatNumber(s.totalFailure)} note={s.totalCount > 0 ? formatPercent(s.totalFailure / s.totalCount) : undefined} />
+            <Tile label={t('history.average')} hint={`${formatUnit(s.averageDurationMs, 'millisecond')}\n${t('hint.history.average')}`} value={formatDuration(s.averageDurationMs)} />
           </div>
           <ColumnChart
-            title={t('history.activity')} xName={t('chart.time')} format={(v) => formatNumber(v)}
+            title={t('history.activity')} help={t('hint.history.activity')} xName={t('chart.time')} format={(v) => formatNumber(v)}
             parts={[{ name: t('history.success'), color: 'var(--series-1)' }, { name: t('history.failure'), color: 'var(--status-critical)' }]}
             data={s.buckets.map((b) => ({ key: b.bucketStartUtc, label: `${formatDateTime(b.bucketStartUtc)} - ${formatDateTime(b.bucketEndUtc)}`, axis: formatAxisTime(b.bucketStartUtc, span), values: [b.successCount, b.failureCount], extra: [{ name: t('history.average'), value: formatDuration(b.averageDurationMs) }] }))}
             onPick={(d) => { const b = s.buckets.find((x) => x.bucketStartUtc === d.key); if (b) setParams((old) => { const p = new URLSearchParams(old); p.set('createdAfterUtc', b.bucketStartUtc); p.set('createdBeforeUtc', b.bucketEndUtc); p.delete('page'); return p; }, { replace: true }); }}
@@ -89,7 +90,7 @@ export default function RequestHistory() {
       <DataTable
         id="history" version={version} defaultSort="-createdUtc" load={useCallback((q, sig) => api.list('request-history', q, sig), [api])} rowId={(r) => r.id} rowName={(r) => `${r.method} ${r.path}`} onOpen={setOpen} columns={columns}
         filters={[searchFilter(), { ...choiceFilter('method', 'method', METHODS), choices: METHODS.map((m) => ({ value: m, label: m })) }, numberFilter('statusCode', 100, 599, true), numberFilter('minStatusCode', 100, 599, true), numberFilter('maxStatusCode', 100, 599, true), textFilter('userId'), textFilter('requestId'), textFilter('traceId'), ...timeFilters()]}
-        actions={(r) => [{ label: t('common.view'), icon: 'eye', onSelect: () => setOpen(r) }, { label: t('common.delete'), icon: 'close', danger: true, onSelect: () => void remove(r) }]}
+        actions={(r) => [{ label: t('common.view'), hint: t('hint.historyView'), icon: 'eye', onSelect: () => setOpen(r) }, { label: t('common.delete'), hint: t('hint.historyDeleteOne'), icon: 'close', danger: true, onSelect: () => void remove(r) }]}
         empty={{ title: t('resource.none', { page: t('nav.requestHistory') }), icon: 'history' }}
       />
       {open && <HistoryDetail id={open.id} title={`${open.method} ${open.path}`} onClose={() => setOpen(null)} />}
@@ -105,20 +106,20 @@ function HistoryDetail({ id, title, onClose }: { id: string; title: string; onCl
   const headers = (h: Record<string, string>) => Object.entries(h).map(([k, v]) => `${k}: ${v}`).join('\n');
   const body = (text: string | null, bytes: number, cut: boolean, name: string) => (text ? <CodeViewer title={name} text={text} truncatedFrom={cut ? bytes : null} /> : <p className="muted small">{name}: {t('history.noBody')}</p>);
   return (
-    <Modal title={title} subtitle={<CopyableId value={id} />} size="large" onClose={onClose}>
+    <Modal title={title} about={t('hint.historyDialog')} subtitle={<CopyableId value={id} />} size="large" onClose={onClose}>
       {error ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : (
         <>
           <dl className="facts">
-            <div><dt>{label('field', 'statusCode')}</dt><dd>{data.statusCode}</dd></div><div><dt>{label('field', 'durationMs')}</dt><dd>{formatDuration(data.durationMs)}</dd></div>
-            <div><dt>{label('field', 'principal')}</dt><dd>{data.principal ?? '-'}</dd></div><div><dt>{label('field', 'responseBodyBytes')}</dt><dd>{formatBytes(data.responseBodyBytes)}</dd></div>
-            <div><dt>{label('field', 'traceId')}</dt><dd><CopyableId value={data.traceId} /></dd></div>
+            <div {...hint(t('hint.historyStatus'), label('field', 'statusCode'))}><dt>{label('field', 'statusCode')}</dt><dd>{data.statusCode}</dd></div><div {...hint(`${formatUnit(data.durationMs, 'millisecond')}\n${fieldHelp('durationMs')}`, label('field', 'durationMs'))}><dt>{label('field', 'durationMs')}</dt><dd>{formatDuration(data.durationMs)}</dd></div>
+            <div {...fieldHint('principal')}><dt>{label('field', 'principal')}</dt><dd>{data.principal ?? '-'}</dd></div><div {...hint(`${formatUnit(data.responseBodyBytes, 'byte')}\n${fieldHelp('responseBodyBytes')}`, label('field', 'responseBodyBytes'))}><dt>{label('field', 'responseBodyBytes')}</dt><dd>{formatBytes(data.responseBodyBytes)}</dd></div>
+            <div {...fieldHint('traceId')}><dt>{label('field', 'traceId')}</dt><dd><CopyableId value={data.traceId} /></dd></div>
           </dl>
           <Notice>{t('history.redacted')}</Notice>
           <CodeViewer title={label('field', 'requestHeaders')} text={headers(data.requestHeaders)} pretty={false} maxHeight={200} />
           {body(data.requestBody, data.requestBodyBytes, data.requestBodyTruncated, label('field', 'requestBody'))}
           <CodeViewer title={label('field', 'responseHeaders')} text={headers(data.responseHeaders)} pretty={false} maxHeight={200} />
           {body(data.responseBody, data.responseBodyBytes, data.responseBodyTruncated, label('field', 'responseBody'))}
-          <details><summary>{t('inspector.allFields')}</summary><RecordFields kind="RequestHistoryEntry" record={data} /></details>
+          <details><summary data-hint={t('hint.historyFields')}>{t('inspector.allFields')}</summary><RecordFields kind="RequestHistoryEntry" record={data} /></details>
         </>
       )}
     </Modal>

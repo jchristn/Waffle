@@ -49,12 +49,12 @@ export function useExports(): { dialog: ReactNode; exportRuns: (runs: readonly P
       dismiss(started);
       if (job.state === 'completed') {
         const message = notify('success', t('export.ready', { name: job.fileName ?? '' }), {
-          label: t('common.download'), icon: 'download',
+          label: t('common.download'), hint: t('hint.toastDownload'), icon: 'download',
           onSelect: () => void downloadExport(api, job).then(() => dismiss(message), notifyError),
         });
       } else if (job.state === 'failed') notifyError(new ApiError(0, job.errorCode ?? '', job.errorMessage ?? errorText(new ApiError(0, 'unexpected', ''))));
       else {
-        const message = notify('info', t(job.state === 'cancelled' ? 'export.cancelled' : 'export.slow'), { label: t('nav.jobs'), icon: 'clock', onSelect: () => { dismiss(message); void navigate('/jobs'); } });
+        const message = notify('info', t(job.state === 'cancelled' ? 'export.cancelled' : 'export.slow'), { label: t('nav.jobs'), hint: t('hint.toastJobs'), icon: 'clock', onSelect: () => { dismiss(message); void navigate('/jobs'); } });
       }
     } catch (e) { notifyError(e); }
   };

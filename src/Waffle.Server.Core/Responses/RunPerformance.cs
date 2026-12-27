@@ -196,7 +196,7 @@ namespace Waffle.Server.Core.Responses
         public string? ContextReason { get; set; }
 
         /// <summary>
-        /// Median total time of new prompts, or null when the cache was not measured. Minimum 0.
+        /// Median time to the first output, or in total when the replies were not streamed, of new prompts, or null when the cache was not measured. Minimum 0.
         /// </summary>
         public double? CacheColdMedianMs
         {
@@ -205,7 +205,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Median total time of repeated prompts, or null when the cache was not measured. Minimum 0.
+        /// Median time to the first output, or in total when the replies were not streamed, of repeated prompts, or null when the cache was not measured. Minimum 0.
         /// </summary>
         public double? CacheWarmMedianMs
         {

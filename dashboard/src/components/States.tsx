@@ -34,7 +34,7 @@ export function ErrorState({ error, onRetry }: { error: ApiError; onRetry?: () =
         {error.status > 0 && t('error.status', { status: String(error.status) })}
         {error.requestId && <><span>{t('error.request')}</span> <code className="ltr">{error.requestId}</code><CopyButton value={error.requestId} /></>}
       </span>
-      {onRetry && <button type="button" className="btn" onClick={onRetry}><Icon name="refresh" />{t('common.retry')}</button>}
+      {onRetry && <button type="button" className="btn" data-hint={t('hint.retry')} onClick={onRetry}><Icon name="refresh" />{t('common.retry')}</button>}
     </div>
   );
 }

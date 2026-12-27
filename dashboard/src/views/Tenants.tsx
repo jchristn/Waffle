@@ -11,8 +11,8 @@ export default function Tenants() {
       columns={columnsFor<Tenant>('!name=name', 'active', 'allowViewerContent', 'protected', '-id', '-updatedUtc', 'createdUtc=created')}
       filters={[searchFilter(), yesNoFilter('active')]}
       fields={() => [
-        { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128 },
-        { name: 'active', label: label('field', 'active'), type: 'checkbox', initial: true },
+        { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128, hint: t('hint.tenantName') },
+        { name: 'active', label: label('field', 'active'), type: 'checkbox', initial: true, hint: t('hint.tenantActive') },
         { name: 'allowViewerContent', label: label('field', 'allowViewerContent'), type: 'checkbox', initial: false, help: t('tenant.contentHelp') },
       ]}
       toRequest={(v) => v as TenantRequest}

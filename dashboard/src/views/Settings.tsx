@@ -15,6 +15,7 @@ import { useTheme } from '../context/ThemeContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
 import { useUnsaved } from '../hooks/useUnsaved.ts';
 import { formatNumber, formatUnit, unitName } from '../i18n/formatters.ts';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorText, fieldErrorText } from '../utils/errorText.ts';
 import { unitsFor } from '../utils/quantity.ts';
@@ -34,11 +35,11 @@ function Preferences() {
   const [password, setPassword] = useState(false);
   return (
     <section className="panel stack-sm">
-      <h2>{t('settings.preferences')}</h2>
+      <h2 {...hint(t('hint.settings.preferences'), t('settings.preferences'))}>{t('settings.preferences')}</h2>
       <div className="form-grid">
-        <div className="field"><label htmlFor="settings-language">{t('language.label')}</label><LanguageSelector id="settings-language" /><p className="field-help">{t('settings.languageHelp')}</p></div>
-        <div className="field"><span className="field-title">{t('settings.theme')}</span><div className="segmented" role="group" aria-label={t('settings.theme')}><button type="button" aria-pressed={theme === 'light'} onClick={() => { if (theme !== 'light') toggle(); }}>{t('settings.light')}</button><button type="button" aria-pressed={theme === 'dark'} onClick={() => { if (theme !== 'dark') toggle(); }}>{t('settings.dark')}</button></div></div>
-        <div className="field"><span className="field-title">{t('settings.account')}</span><span className="ltr">{identity?.user.email}</span><span className="muted small">{label('role', identity?.role)}</span>{identity?.sessionId && <button type="button" className="btn btn-small" onClick={() => setPassword(true)}>{t('password.title')}</button>}</div>
+        <div className="field" {...hint(t('hint.language'), t('language.label'))}><label htmlFor="settings-language">{t('language.label')}</label><LanguageSelector id="settings-language" /><p className="field-help">{t('settings.languageHelp')}</p></div>
+        <div className="field"><span className="field-title" data-hint={t('hint.theme')}>{t('settings.theme')}</span><div className="segmented" role="group" aria-label={t('settings.theme')}><button type="button" {...hint(t('hint.lightColors'), t('settings.light'))} aria-pressed={theme === 'light'} onClick={() => { if (theme !== 'light') toggle(); }}>{t('settings.light')}</button><button type="button" {...hint(t('hint.darkColors'), t('settings.dark'))} aria-pressed={theme === 'dark'} onClick={() => { if (theme !== 'dark') toggle(); }}>{t('settings.dark')}</button></div></div>
+        <div className="field" {...hint(t('hint.account'), t('settings.account'))}><span className="field-title">{t('settings.account')}</span><span className="ltr">{identity?.user.email}</span><span className="muted small">{label('role', identity?.role)}</span>{identity?.sessionId && <button type="button" className="btn btn-small" {...hint(t('hint.password'), t('password.title'))} onClick={() => setPassword(true)}>{t('password.title')}</button>}</div>
       </div>
       {password && <PasswordDialog onClose={() => setPassword(false)} />}
     </section>
@@ -79,17 +80,17 @@ function SettingsForm({ start, reload }: { start: SettingsResponse; reload: () =
   };
   return (
     <div className="stack">
-      <div className="row"><input type="search" className="setting-search" aria-label={t('settings.search')} placeholder={t('settings.search')} value={search} maxLength={200} onChange={(e) => setSearch(e.target.value)} /><span role="status" className="muted small">{search.trim() !== '' && (shown.length === 0 ? t('table.noMatches') : t('settings.found', { shown: formatNumber(shown.length), total: formatNumber(start.settings.length) }))}</span></div>
+      <div className="row"><input type="search" className="setting-search" {...hint(t('hint.settings.search'), t('settings.search'))} aria-label={t('settings.search')} placeholder={t('settings.search')} value={search} maxLength={200} onChange={(e) => setSearch(e.target.value)} /><span role="status" className="muted small" data-hint={t('hint.settings.found')}>{search.trim() !== '' && (shown.length === 0 ? t('table.noMatches') : t('settings.found', { shown: formatNumber(shown.length), total: formatNumber(start.settings.length) }))}</span></div>
       <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
         {start.restartRequired && <Notice tone="warning" action={<RestartButton onBack={reload} />}>{t('settings.restartNeeded')}</Notice>}
         {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
         {groups.map((g) => (
           <fieldset key={g} className="panel">
-            <legend>{label('serverGroup', g)}</legend>
+            <legend {...hint(t(`hint.serverGroup.${g}`), label('serverGroup', g))}>{label('serverGroup', g)}</legend>
             <div className="form-grid setting-grid">{shown.filter((s) => s.group === g).map((s) => <ServerSetting key={s.name} info={s} draft={drafts[s.name] ?? draftOf(s)} problem={problems[s.name]} onChange={(v) => setDrafts((old) => ({ ...old, [s.name]: v }))} />)}</div>
           </fieldset>
         ))}
-        <div className="row sticky-actions"><button type="submit" className="btn btn-primary" disabled={busy || changed.length === 0 || blocked}>{t('common.save')}</button><button type="button" className="btn" disabled={changed.length === 0} onClick={() => setDrafts({})}>{t('settings.undo')}</button>{changed.length > 0 && <span className="muted">{t('settings.changed', { count: changed.length })}</span>}<RestartButton onBack={reload} /></div>
+        <div className="row sticky-actions"><button type="submit" className="btn btn-primary" {...hint(t('hint.settings.save'), t('common.save'))} disabled={busy || changed.length === 0 || blocked}>{t('common.save')}</button><button type="button" className="btn" {...hint(t('hint.settings.undo'), t('settings.undo'))} disabled={changed.length === 0} onClick={() => setDrafts({})}>{t('settings.undo')}</button>{changed.length > 0 && <span className="muted" data-hint={t('hint.settings.changedCount')}>{t('settings.changed', { count: changed.length })}</span>}<RestartButton onBack={reload} /></div>
       </form>
     </div>
   );
@@ -105,18 +106,19 @@ function ServerSetting({ info, draft, problem, onChange }: { info: SettingInfo; 
   const help = settingHelp(info);
   const range = settingRange(info);
   const id = `setting-${info.name}`;
-  const common = { id, 'aria-invalid': problem ? true : undefined, 'aria-describedby': `${units.length === 1 ? `${id}-unit ` : ''}${id}-help ${id}-limits${problem ? ` ${id}-problem` : ''}` };
+  const about = hint([help.text.replaceAll('`', ''), range ? t('settings.allowed', range) : ''].filter((x) => x !== '').join('\n'), title.text);
+  const common = { ...about, id, 'aria-invalid': problem ? true : undefined, 'aria-describedby': `${units.length === 1 ? `${id}-unit ` : ''}${id}-help ${id}-limits${problem ? ` ${id}-problem` : ''}` };
   const standard = settingValueText(info, info.defaultValue);
   const set = (amount: string) => onChange({ ...draft, amount });
   return (
     <div className="field">
-      <label htmlFor={id} {...inEnglish(title)}>{title.text}</label>
-      <code className="setting-key ltr">{info.name}</code>
-      <div className="row"><Tag>{label('applies', info.applies)}</Tag>{info.pendingRestart && <Badge status="pending" text={t('settings.waiting')} />}{info.overridden && <Tag>{t('settings.overridden')}</Tag>}{info.secret && <Tag>{t('settings.secret')}</Tag>}</div>
+      <label htmlFor={id} {...inEnglish(title)} {...about}>{title.text}</label>
+      <code className="setting-key ltr" data-hint={t('hint.settings.key')}>{info.name}</code>
+      <div className="row"><Tag help={t(info.applies === 'restart' ? 'hint.applies.restart' : 'hint.applies.live')}>{label('applies', info.applies)}</Tag>{info.pendingRestart && <Badge status="pending" text={t('settings.waiting')} help={t('hint.settings.waiting')} />}{info.overridden && <Tag help={t('hint.settings.overridden')}>{t('settings.overridden')}</Tag>}{info.secret && <Tag help={t('hint.settings.secret')}>{t('settings.secret')}</Tag>}</div>
       <div className="with-unit">
         {rules.type === 'select' ? <select {...common} value={draft.amount} disabled={info.overridden} onChange={(e) => set(e.target.value)}><option value="">{t('settings.default', { value: standard })}</option><UnlistedOption value={draft.amount} listed={rules.options ?? []} />{rules.options?.map((o) => <option key={o} value={o}>{settingValueText(info, o)}</option>)}</select>
           : <input {...common} type={info.secret ? 'password' : 'text'} dir="ltr" autoComplete="off" inputMode={rules.type === 'number' ? 'decimal' : undefined} readOnly={info.overridden} value={draft.amount} placeholder={info.secret ? (info.isSet ? t('settings.secretSet') : t('settings.secretUnset')) : info.defaultValue ? standard : ''} onChange={(e) => set(e.target.value)} />}
-        {units.length > 1 && <select aria-label={t('settings.unitOf', { name: title.text })} value={draft.unit} disabled={info.overridden} onChange={(e) => onChange({ ...draft, unit: e.target.value })}>{units.map((u) => <option key={u.unit} value={u.unit}>{unitName(u.unit)}</option>)}</select>}
+        {units.length > 1 && <select {...hint(t('hint.settings.unit'), t('settings.unitOf', { name: title.text }))} aria-label={t('settings.unitOf', { name: title.text })} value={draft.unit} disabled={info.overridden} onChange={(e) => onChange({ ...draft, unit: e.target.value })}>{units.map((u) => <option key={u.unit} value={u.unit}>{unitName(u.unit)}</option>)}</select>}
         {units.length === 1 && <span id={`${id}-unit`} className="muted small">{unitName(units[0]!.unit)}</span>}
       </div>
       <p id={`${id}-help`} className="field-help"><span {...inEnglish(help)}><InlineCode text={help.text} /></span>{info.type === 'list' && <> {t('settings.list')}</>}{info.overridden && <> {t('settings.overriddenBy')} <code className="ltr">{info.environmentVariable}</code></>}</p>
@@ -153,8 +155,8 @@ export function RestartButton({ onBack }: { onBack: () => void }) {
   };
   return (
     <>
-      <button type="button" className="btn btn-danger" onClick={() => void restart()}><Icon name="refresh" />{t('settings.restart')}</button>
-      {phase !== 'idle' && <Modal title={t('settings.restarting')} size="small" blocking={phase === 'waiting'} onClose={() => setPhase('idle')} footer={phase === 'late' ? <button type="button" className="btn" onClick={() => { setPhase('idle'); onBack(); }}>{t('common.close')}</button> : undefined}>{phase === 'waiting' ? <Loading label={t('settings.waitingServer')} /> : <Notice tone="danger">{t('settings.late')}</Notice>}</Modal>}
+      <button type="button" className="btn btn-danger" {...hint(t('hint.restart'), t('settings.restart'))} onClick={() => void restart()}><Icon name="refresh" />{t('settings.restart')}</button>
+      {phase !== 'idle' && <Modal title={t('settings.restarting')} about={t('settings.restartBody')} size="small" blocking={phase === 'waiting'} onClose={() => setPhase('idle')} footer={phase === 'late' ? <button type="button" className="btn" data-hint={t('hint.close')} onClick={() => { setPhase('idle'); onBack(); }}>{t('common.close')}</button> : undefined}>{phase === 'waiting' ? <Loading label={t('settings.waitingServer')} /> : <Notice tone="danger">{t('settings.late')}</Notice>}</Modal>}
     </>
   );
 }

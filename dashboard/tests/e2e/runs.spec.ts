@@ -93,7 +93,7 @@ test('steps appear while a run goes on, and its progress and end are announced a
   let phases: Record<string, unknown>[] = [];
   await page.route('**/api/v1/runs/run_1011/phases?*', async (r) => { const answer = await r.fetch(); await r.fulfill({ response: answer, json: { ...((await answer.json()) as object), objects: phases } }); });
   await go(page, '/runs/run_1011/live');
-  await expect(page.locator('header .chip[title="Live"]')).toBeVisible();
+  await expect(page.locator('header .chip[data-hint-title="Live"]')).toBeVisible();
   const steps = page.locator('section', { has: page.getByRole('heading', { name: 'Steps' }) });
   await expect(steps).toContainText('No step has started');
   const spoken = page.getByTestId('run-announcer');
@@ -254,7 +254,7 @@ test('after a session ends, the same person signs in over the page and goes on',
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: 'Change' }).click();
   await expect(field(page, 'name')).toHaveValue('Typed before');
-  await expect(page.locator('header .chip[title="Live"]')).toBeVisible();
+  await expect(page.locator('header .chip[data-hint-title="Live"]')).toBeVisible();
 });
 
 test('another person who signs in there sees nothing of the first', async ({ page }) => {

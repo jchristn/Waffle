@@ -8,6 +8,7 @@ import { readAll } from '../../api/waffle.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useRemote } from '../../hooks/useRemote.ts';
 import { formatNumber, formatOf } from '../../i18n/formatters.ts';
+import { fieldHelp, hint } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
 
 const OUTCOMES = ['passed', 'failed', 'couldNotRun', 'notGraded'] as const;
@@ -32,7 +33,7 @@ export function byPack(results: readonly Pick<TaskResult, 'packId' | 'packName' 
 /** How many trials of the packs passed. It leads to the tasks. */
 export function PackTile({ run }: { run: Run }) {
   const { t } = useText();
-  return <Tile label={t('field.passedPackTrials')} value={formatOf(run.passedPackTrials, run.completedPackTrials)} note={run.completedPackTrials < run.packTrials ? t('packs.done', { done: formatNumber(run.completedPackTrials), total: formatNumber(run.packTrials) }) : undefined} to={`/runs/${run.id}/tasks`} />;
+  return <Tile label={t('field.passedPackTrials')} hint={t('hint.packTile')} value={formatOf(run.passedPackTrials, run.completedPackTrials)} note={run.completedPackTrials < run.packTrials ? t('packs.done', { done: formatNumber(run.completedPackTrials), total: formatNumber(run.packTrials) }) : undefined} to={`/runs/${run.id}/tasks`} />;
 }
 
 /** The outcomes of each pack of a run. */
@@ -45,15 +46,15 @@ export default function PackResults({ run }: { run: Run }) {
   const packs = byPack(data.objects);
   return (
     <section className="table-card">
-      <div className="table-title"><h2>{t('packs.results')}</h2><Link className="btn btn-small" to={`/runs/${run.id}/tasks`}>{t('packs.openTasks')}</Link></div>
+      <div className="table-title"><h2 {...hint(t('packs.help'), t('packs.results'))}>{t('packs.results')}</h2><Link className="btn btn-small" to={`/runs/${run.id}/tasks`} data-hint={t('hint.openTasks')}>{t('packs.openTasks')}</Link></div>
       {packs.length === 0 ? <p className="muted table-note">{t('packs.none')}</p> : (
         <LocalTable
           id="packResults" label={t('packs.results')} rows={packs} rowId={(p, i) => `${i} ${p.name}`}
           columns={[
-            { key: 'name', label: label('field', 'packName'), pinned: true, render: (p) => <bdi className="wrap-anywhere">{p.name}</bdi> },
-            { key: 'tasks', label: label('field', 'taskCount'), numeric: true, render: (p) => formatNumber(p.tasks) },
-            { key: 'trials', label: label('field', 'trials'), numeric: true, render: (p) => formatNumber(p.trials) },
-            ...OUTCOMES.map((o) => ({ key: o, label: label('status', o), numeric: true, render: (p: (typeof packs)[number]) => formatNumber(p.outcomes[o]) })),
+            { key: 'name', label: label('field', 'packName'), help: fieldHelp('packName'), pinned: true, render: (p) => <bdi className="wrap-anywhere">{p.name}</bdi> },
+            { key: 'tasks', label: label('field', 'taskCount'), help: t('hint.packTasks'), numeric: true, render: (p) => formatNumber(p.tasks) },
+            { key: 'trials', label: label('field', 'trials'), help: t('hint.packTrials'), numeric: true, render: (p) => formatNumber(p.trials) },
+            ...OUTCOMES.map((o) => ({ key: o, label: label('status', o), help: t(`packOutcomeHelp.${o}`), numeric: true, render: (p: (typeof packs)[number]) => formatNumber(p.outcomes[o]) })),
           ]}
         />
       )}

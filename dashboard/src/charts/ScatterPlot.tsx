@@ -45,7 +45,7 @@ function domain(values: readonly number[], { limit, time = false }: ScatterAxis)
 }
 
 /** Two measurements of each model against each other, with a line through those that no other model beats in both. */
-export default function ScatterPlot({ title, note, points, x, y, nameHead, height = 360, tools, frontierName }: { title: string; note?: string; points: readonly ScatterPoint[]; x: ScatterAxis; y: ScatterAxis; nameHead: string; height?: number; tools?: ReactNode; frontierName: string }) {
+export default function ScatterPlot({ title, note, help, points, x, y, nameHead, height = 360, tools, frontierName }: { title: string; note?: string; help?: string; points: readonly ScatterPoint[]; x: ScatterAxis; y: ScatterAxis; nameHead: string; height?: number; tools?: ReactNode; frontierName: string }) {
   const { t } = useText();
   const [ref, width] = useWidth();
   const [at, setAt] = useState<number | null>(null);
@@ -64,8 +64,8 @@ export default function ScatterPlot({ title, note, points, x, y, nameHead, heigh
   const current = at === null ? undefined : points[at];
   const better = (axis: ScatterAxis, arrow: readonly [string, string]) => `${axis.name} (${t(axis.more ? 'chart.moreBetter' : 'chart.lessBetter')} ${axis.more ? arrow[0] : arrow[1]})`;
   return (
-    <ChartFrame title={title} note={note} legend={points.length > 0 ? [{ name: frontierName, color: 'var(--series-1)' }, { name: t('chart.beaten'), color: 'var(--chart-muted)' }] : []}
-      tools={<>{tools}{canLog && <button type="button" className="btn btn-ghost btn-small" aria-pressed={log} onClick={() => setAsked(!log)}>{t('chart.logScale')}</button>}</>}
+    <ChartFrame title={title} note={note} help={help} legend={points.length > 0 ? [{ name: frontierName, color: 'var(--series-1)' }, { name: t('chart.beaten'), color: 'var(--chart-muted)' }] : []}
+      tools={<>{tools}{canLog && <button type="button" className="btn btn-ghost btn-small" data-hint={t('hint.logScale')} aria-pressed={log} onClick={() => setAsked(!log)}>{t('chart.logScale')}</button>}</>}
       table={{ head: [nameHead, x.name, y.name], rows: points.map((p) => [p.name, x.format(p.x), y.format(p.y)]), values: points.map((p) => [p.name, p.x, p.y]) }}>
       <div className="plot" ref={ref} dir="ltr">
         <svg width={width} height={height} role="group" aria-label={title}>

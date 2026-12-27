@@ -3,6 +3,7 @@ import { RUN_SETTINGS, type RunSettingInfo, type ScopeName, type StepName } from
 import type { ResolvedSetting } from '../api/types.ts';
 import { fromWire, toWire, validateField, type FieldRules } from '../utils/validate.ts';
 import { formatNumber, formatPercent, formatSetting, percentLabel } from '../i18n/formatters.ts';
+import { hint } from '../i18n/hints.ts';
 import i18next from '../i18n/index.ts';
 import { labelFor, useText } from '../i18n/useText.ts';
 import { readPath, writePath } from './Form.tsx';
@@ -81,7 +82,7 @@ export default function SettingsEditor({ settings, values, onChange, onProblem, 
         if (shown.length === 0) return null;
         return (
           <fieldset key={g}>
-            <legend>{label('settingGroup', g)}</legend>
+            <legend data-hint={t(`settingGroupHelp.${g}`)}>{label('settingGroup', g)}</legend>
             <div className="form-grid">
               {shown.map((s) => <SettingInput key={s.name} info={s} value={readPath(values, s.name)} readOnly={readOnly} resolved={resolved?.find((r) => r.name === s.name)} onProblem={onProblem} onChange={(v) => onChange(withSetting(values, s.name, v))} clearText={t('setting.clear', { name: label('settingName', s.name) })} />)}
             </div>
@@ -112,23 +113,25 @@ function SettingInput({ info, value, resolved, readOnly, onChange, onProblem, cl
   const inherited = resolved ? resolved.value : (info.initial ?? null);
   const inheritedText = inherited === null || inherited === '' ? t('setting.unset') : rules.type === 'select' ? choice(inherited) : settingText(info, inherited);
   const range = info.min !== undefined && info.max !== undefined && info.max < 1e12 ? t('setting.range', info.percent ? { min: formatPercent(info.min), max: formatPercent(info.max) } : { min: formatNumber(info.min), max: formatNumber(info.max) }) : '';
+  const name = info.percent ? percentLabel(label('settingName', info.name)) : label('settingName', info.name);
+  const about = hint([label('settingHelp', info.name), range, info.affectsResults ? '' : t('setting.noEffect')].filter((x) => x !== '').join('\n'), name);
   return (
     <div className={stored !== '' ? 'field setting-set' : 'field'}>
-      <label htmlFor={id}>{info.percent ? percentLabel(label('settingName', info.name)) : label('settingName', info.name)}{info.unit && <span className="muted small"> ({label('settingUnit', info.unit)})</span>}</label>
+      <label htmlFor={id} {...about}>{name}{info.unit && <span className="muted small"> ({label('settingUnit', info.unit)})</span>}</label>
       <div className="with-button">
         {rules.type === 'select' ? (
-          <select id={id} name={info.name} value={text} disabled={readOnly} aria-describedby={`${id}-h`} onChange={(e) => edit(e.target.value)}>
+          <select {...about} id={id} name={info.name} value={text} disabled={readOnly} aria-describedby={`${id}-h`} onChange={(e) => edit(e.target.value)}>
             <option value="">{t('setting.inherit', { value: inheritedText })}</option>
             <UnlistedOption value={text} listed={rules.options ?? []} />
             {rules.options?.map((o) => <option key={o} value={o}>{choice(o)}</option>)}
           </select>
         ) : (
-          <input id={id} name={info.name} type="text" dir="ltr" inputMode={rules.type === 'number' || rules.type === 'percent' ? 'decimal' : undefined} readOnly={readOnly} value={text} placeholder={inheritedText} aria-invalid={problem ? true : undefined} aria-describedby={`${id}-h`} onChange={(e) => edit(e.target.value)} onBlur={() => { if (!problem) setDraft(null); }} />
+          <input {...about} id={id} name={info.name} type="text" dir="ltr" inputMode={rules.type === 'number' || rules.type === 'percent' ? 'decimal' : undefined} readOnly={readOnly} value={text} placeholder={inheritedText} aria-invalid={problem ? true : undefined} aria-describedby={`${id}-h`} onChange={(e) => edit(e.target.value)} onBlur={() => { if (!problem) setDraft(null); }} />
         )}
-        {!readOnly && text !== '' && <button type="button" className="icon-btn" aria-label={clearText} title={clearText} onClick={() => { edit(''); setDraft(null); }}><Icon name="close" size={13} /></button>}
+        {!readOnly && text !== '' && <button type="button" className="icon-btn" aria-label={clearText} {...hint(t('hint.settingClear'), clearText)} onClick={() => { edit(''); setDraft(null); }}><Icon name="close" size={13} /></button>}
       </div>
       <p id={`${id}-h`} className="field-help">{label('settingHelp', info.name)} {range}{!info.affectsResults && <> {t('setting.noEffect')}</>}</p>
-      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span dir="auto">{resolved.value === null ? t('setting.unset') : rules.type === 'select' ? choice(resolved.value) : settingText(info, resolved.value, info.unit)}</span> <span className="tag">{originText(resolved)}</span></p>}
+      {resolved && <p className="field-help"><b>{t('setting.effective')}</b> <span dir="auto">{resolved.value === null ? t('setting.unset') : rules.type === 'select' ? choice(resolved.value) : settingText(info, resolved.value, info.unit)}</span> <span className="tag" data-hint={t('hint.settingOrigin')}>{originText(resolved)}</span></p>}
       {problem && <p className="field-error" role="alert"><Icon name="alert" size={12} />{problem}</p>}
     </div>
   );

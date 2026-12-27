@@ -11,7 +11,8 @@ import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
 import { useStored } from '../hooks/useStored.ts';
-import { formatBytes, formatDuration, formatTime } from '../i18n/formatters.ts';
+import { formatBytes, formatDuration, formatTime, formatUnit } from '../i18n/formatters.ts';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 import { errorText } from '../utils/errorText.ts';
 import { buildPath, detailsOf, groupNames, readOperations, snippet, type ApiOperation, type ApiParameter } from '../utils/openapi.ts';
@@ -59,12 +60,12 @@ export default function ApiExplorer() {
   const op = operations.find((o) => o.key === chosen);
   return (
     <>
-      <PageHeader page="apiExplorer"><a className="btn" href="/openapi.json" target="_blank" rel="noreferrer"><Icon name="external" />openapi.json</a></PageHeader>
+      <PageHeader page="apiExplorer"><a className="btn" href="/openapi.json" {...hint(t('hint.openApi'), 'openapi.json')} target="_blank" rel="noreferrer"><Icon name="external" />openapi.json</a></PageHeader>
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : (
         <>
           <section className="panel stack-sm">
             <SearchSelect label={t('explorer.operation')} placeholder={t('explorer.choose')} options={options} value={chosen} onPick={pick} />
-            {history.length > 0 && <div className="row"><button type="button" className="btn btn-small btn-ghost" onClick={() => setHistory([])}>{t('explorer.clearHistory')}</button></div>}
+            {history.length > 0 && <div className="row"><button type="button" className="btn btn-small btn-ghost" {...hint(t('hint.explorerClear'), t('explorer.clearHistory'))} onClick={() => setHistory([])}>{t('explorer.clearHistory')}</button></div>}
           </section>
           {op && <Operation key={`${op.key} ${draft?.n ?? ''}`} op={op} initial={draft?.values ?? {}} onSent={(p) => setHistory([p, ...history].slice(0, HISTORY))} />}
         </>
@@ -115,9 +116,9 @@ function Operation({ op, initial, onSent }: { op: ApiOperation; initial: Record<
   return (
     <>
       <section className="panel stack-sm" aria-labelledby="explorer-request">
-        <h2 id="explorer-request">{t('request.tab.request')}</h2>
+        <h2 id="explorer-request" {...hint(t('hint.explorerRequest'), t('request.tab.request'))}>{t('request.tab.request')}</h2>
         <div className="row"><span className={`method method-${op.method.toLowerCase()}`}>{op.method}</span><code className="ltr wrap-anywhere">{op.path}</code></div>
-        {op.summary && <h3 lang="en" dir="ltr">{op.summary}</h3>}
+        {op.summary && <h3 lang="en" dir="ltr" data-hint={t('hint.explorerOperation')}>{op.summary}</h3>}
         {details && <p lang="en" dir="ltr">{details}</p>}
         <form className="form" noValidate onSubmit={(e) => { e.preventDefault(); void send(); }}>
           {op.parameters.length > 0 && <div className="form-grid">{op.parameters.map((p) => {
@@ -125,7 +126,7 @@ function Operation({ op, initial, onSent }: { op: ApiOperation; initial: Record<
             const rules = parameterRules(p);
             const id = `param-${name}`;
             return (
-              <div key={name} className="field">
+              <div key={name} className="field" {...hint(p.description || t(`hint.explorerParameter.${p.in}`), p.name)}>
                 <label htmlFor={id}><span className="ltr">{p.name}</span> <span className="muted small">{t(`explorer.in.${p.in}`)}</span>{p.required && <span className="required" aria-hidden="true"> *</span>}</label>
                 {rules.type === 'select' ? <select id={id} value={values[name] ?? ''} aria-invalid={show(name) ? true : undefined} onChange={(e) => set(name, e.target.value)}><option value="">{t('form.choose')}</option><UnlistedOption value={values[name] ?? ''} listed={rules.options ?? []} />{rules.options?.map((o) => <option key={o} value={o}>{o}</option>)}</select> : <input id={id} dir="ltr" value={values[name] ?? ''} aria-invalid={show(name) ? true : undefined} onChange={(e) => set(name, e.target.value)} />}
                 {p.description && <p className="field-help" lang="en" dir="ltr">{p.description}</p>}
@@ -133,20 +134,20 @@ function Operation({ op, initial, onSent }: { op: ApiOperation; initial: Record<
               </div>
             );
           })}</div>}
-          {op.bodyType && <div className="field"><label htmlFor="explorer-body">{t('explorer.body')} <span className="muted small ltr">{op.bodyType}</span></label><textarea id="explorer-body" dir="ltr" rows={10} spellCheck={false} value={values.body ?? ''} aria-invalid={show('body') ? true : undefined} onChange={(e) => set('body', e.target.value)} />{show('body') && <p className="field-error" role="alert">{show('body')}</p>}</div>}
-          <details><summary>{t('explorer.headers')}</summary><div className="field"><textarea aria-label={t('explorer.headers')} dir="ltr" rows={3} value={values.headers ?? ''} onChange={(e) => set('headers', e.target.value)} /><p className="field-help">{t('form.pairsHelp')}</p></div></details>
+          {op.bodyType && <div className="field" {...hint(t('hint.explorerBody'), t('explorer.body'))}><label htmlFor="explorer-body">{t('explorer.body')} <span className="muted small ltr">{op.bodyType}</span></label><textarea id="explorer-body" dir="ltr" rows={10} spellCheck={false} value={values.body ?? ''} aria-invalid={show('body') ? true : undefined} onChange={(e) => set('body', e.target.value)} />{show('body') && <p className="field-error" role="alert">{show('body')}</p>}</div>}
+          <details {...hint(t('hint.explorerHeaders'), t('explorer.headers'))}><summary>{t('explorer.headers')}</summary><div className="field"><textarea aria-label={t('explorer.headers')} dir="ltr" rows={3} value={values.headers ?? ''} onChange={(e) => set('headers', e.target.value)} /><p className="field-help">{t('form.pairsHelp')}</p></div></details>
           {show('headers') && <p className="field-error" role="alert">{show('headers')}</p>}
           <div className="row"><code className="ltr wrap-anywhere resolved-url">{call.url}</code><CopyButton value={call.url} name={t('explorer.address')} /></div>
-          <div className="row"><button type="submit" className={op.method === 'DELETE' ? 'btn btn-danger' : 'btn btn-primary'} disabled={busy}><Icon name="play" />{busy ? t('explorer.sending') : t('explorer.send')}</button>{busy && <button type="button" className="btn" onClick={() => control.current?.abort()}>{t('common.cancel')}</button>}<span className="muted small">{t('explorer.realNote')}</span></div>
+          <div className="row"><button type="submit" className={op.method === 'DELETE' ? 'btn btn-danger' : 'btn btn-primary'} {...hint(t('hint.explorerSend'), t('explorer.send'))} disabled={busy}><Icon name="play" />{busy ? t('explorer.sending') : t('explorer.send')}</button>{busy && <button type="button" className="btn" {...hint(t('hint.explorerStop'), t('common.cancel'))} onClick={() => control.current?.abort()}>{t('common.cancel')}</button>}<span className="muted small">{t('explorer.realNote')}</span></div>
         </form>
         <details>
-          <summary>{t('explorer.asCode')}</summary>
+          <summary {...hint(t('hint.explorerAsCode'), t('explorer.asCode'))}>{t('explorer.asCode')}</summary>
           <div className="stack-sm">
-            <div className="segmented" role="group" aria-label={t('explorer.asCode')}>{(Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]).map((x) => <button key={x} type="button" aria-pressed={language === x} onClick={() => setLanguage(x)}>{LANGUAGES[x]}</button>)}</div>
+            <div className="segmented" role="group" aria-label={t('explorer.asCode')}>{(Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]).map((x) => <button key={x} type="button" {...hint(t('hint.explorerLanguage'), LANGUAGES[x])} aria-pressed={language === x} onClick={() => setLanguage(x)}>{LANGUAGES[x]}</button>)}</div>
             <CodeViewer key={language} title={LANGUAGES[language]} text={snippet(language, call)} pretty={false} />
           </div>
         </details>
-        {op.responses.length > 0 && <details><summary>{t('explorer.documented')}</summary><ul className="plain">{op.responses.map((r) => <li key={r.status} className="row"><Tag mono>{r.status}</Tag><span lang="en" dir="ltr">{r.description}</span></li>)}</ul></details>}
+        {op.responses.length > 0 && <details><summary {...hint(t('hint.explorerDocumented'), t('explorer.documented'))}>{t('explorer.documented')}</summary><ul className="plain">{op.responses.map((r) => <li key={r.status} className="row"><Tag mono help={r.description || t('hint.explorerStatus')}>{r.status}</Tag><span lang="en" dir="ltr">{r.description}</span></li>)}</ul></details>}
       </section>
       {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
       <Response answer={answer} />
@@ -159,19 +160,19 @@ function Response({ answer }: { answer: Answer | null }) {
   const { t, label } = useText();
   const headers = answer?.headers.map(([k, v]) => `${k}: ${v}`).join('\n') ?? '';
   const facts = answer ? [
-    { name: label('field', 'status'), value: String(answer.status), show: <Badge tone={answer.status < 400 ? 'good' : 'bad'} text={String(answer.status)} /> },
-    { name: label('field', 'durationMs'), value: formatDuration(answer.durationMs), show: formatDuration(answer.durationMs) },
-    { name: label('field', 'sizeBytes'), value: String(answer.size), show: formatBytes(answer.size) },
+    { name: label('field', 'status'), value: String(answer.status), show: <Badge tone={answer.status < 400 ? 'good' : 'bad'} text={String(answer.status)} help={t('hint.explorerStatus')} />, help: t('hint.explorerStatus') },
+    { name: label('field', 'durationMs'), value: formatDuration(answer.durationMs), show: formatDuration(answer.durationMs), help: `${formatUnit(answer.durationMs, 'millisecond')}\n${t('hint.explorerDuration')}` },
+    { name: label('field', 'sizeBytes'), value: String(answer.size), show: formatBytes(answer.size), help: `${formatUnit(answer.size, 'byte')}\n${t('hint.explorerSize')}` },
   ] : [];
   return (
     <section className="panel stack-sm" aria-labelledby="explorer-response">
-      <div className="row spread"><h2 id="explorer-response">{t('explorer.response')}</h2>{answer && <CopyButton value={`HTTP ${answer.status}\n${headers}\n\n${answer.body}`} text={t('explorer.copyResponse')} />}</div>
-      <div aria-live="polite">{!answer ? <p className="muted">{t('explorer.notSent')}</p> : <div className="row response-facts">{facts.map((f) => <span key={f.name} className="row-tight"><span className="muted small">{f.name}</span>{f.show}<CopyButton value={f.value} name={f.name} /></span>)}</div>}</div>
+      <div className="row spread"><h2 id="explorer-response" {...hint(t('hint.explorerResponse'), t('explorer.response'))}>{t('explorer.response')}</h2>{answer && <CopyButton value={`HTTP ${answer.status}\n${headers}\n\n${answer.body}`} text={t('explorer.copyResponse')} />}</div>
+      <div aria-live="polite">{!answer ? <p className="muted">{t('explorer.notSent')}</p> : <div className="row response-facts">{facts.map((f) => <span key={f.name} className="row-tight" {...hint(f.help, f.name)}><span className="muted small">{f.name}</span>{f.show}<CopyButton value={f.value} name={f.name} /></span>)}</div>}</div>
       {answer && (answer.body === '' ? <p className="muted">{t('history.noBody')}</p> : <CodeViewer title={t('explorer.tab.body')} text={answer.body} truncatedFrom={answer.size > SHOWN ? answer.size : null} maxHeight={640} />)}
       {answer && (
         <section className="copy-list" aria-label={label('field', 'responseHeaders')}>
           <div className="code-head"><span>{label('field', 'responseHeaders')}</span><CopyButton value={headers} name={label('field', 'responseHeaders')} /></div>
-          <dl>{answer.headers.map(([k, v]) => <div key={k}><dt className="ltr">{k}</dt><dd className="ltr wrap-anywhere">{v}</dd><CopyButton value={v} name={k} /></div>)}</dl>
+          <dl>{answer.headers.map(([k, v]) => <div key={k} {...hint(t('hint.explorerHeader'), k)}><dt className="ltr">{k}</dt><dd className="ltr wrap-anywhere">{v}</dd><CopyButton value={v} name={k} /></div>)}</dl>
         </section>
       )}
     </section>

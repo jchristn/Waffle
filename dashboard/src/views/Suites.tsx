@@ -18,6 +18,7 @@ import { useSession } from '../context/SessionContext.tsx';
 import { useLiveReload } from '../hooks/useLive.ts';
 import { useRemote } from '../hooks/useRemote.ts';
 import { useTenantNames } from '../hooks/useTenantField.ts';
+import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 import { Validation } from './ProfileEditor.tsx';
 
@@ -46,12 +47,12 @@ function SuiteList() {
   const open = (s: { id: string }) => void navigate(`/suites/${s.id}`);
   return (
     <>
-      <PageHeader page="suites">{admin && <button type="button" className="btn btn-primary" onClick={() => setUploading(true)}><Icon name="upload" />{t('suite.upload')}</button>}</PageHeader>
+      <PageHeader page="suites">{admin && <button type="button" className="btn btn-primary" {...hint(t('hint.uploadSuite'), t('suite.upload'))} onClick={() => setUploading(true)}><Icon name="upload" />{t('suite.upload')}</button>}</PageHeader>
       <DataTable
-        id="suites" version={version} title={t('suite.stored')} defaultSort="-createdUtc" load={useCallback((q, s) => api.list('suites', q, s), [api])} rowId={(s) => s.id} rowName={(s) => s.name} onOpen={open}
-        columns={withTenant(withCell(columnsFor<Suite>('!name=name', 'description', 'builtIn', 'valid', 'suiteCount', 'templateCount', '-dimensions', '-fileCount', '-sizeBytes', '-hash', 'createdUtc=created'), 'valid', (s) => <Badge status={s.valid ? 'valid' : 'invalid'} />), tenantNames)}
+        id="suites" version={version} title={t('suite.stored')} about={t('hint.storedSuites')} defaultSort="-createdUtc" load={useCallback((q, s) => api.list('suites', q, s), [api])} rowId={(s) => s.id} rowName={(s) => s.name} onOpen={open}
+        columns={withTenant(withCell(columnsFor<Suite>('!name=name', 'description', 'builtIn', 'valid', 'suiteCount', 'templateCount', '-dimensions', '-fileCount', '-sizeBytes', '-hash', 'createdUtc=created'), 'valid', (s) => <Badge status={s.valid ? 'valid' : 'invalid'} help={t('hint.suiteValid')} />), tenantNames)}
         filters={[searchFilter(), yesNoFilter('builtIn'), yesNoFilter('valid')]}
-        actions={(s) => [{ label: t('common.view'), icon: 'eye', onSelect: () => open(s) }, ...(admin && !s.builtIn ? [{ label: t('common.delete'), icon: 'close' as const, danger: true, onSelect: () => void remove(s) }] : [])]}
+        actions={(s) => [{ label: t('common.view'), hint: t('hint.openRecord'), icon: 'eye', onSelect: () => open(s) }, ...(admin && !s.builtIn ? [{ label: t('common.delete'), hint: t('hint.deleteRecord'), icon: 'close' as const, danger: true, onSelect: () => void remove(s) }] : [])]}
         empty={{ title: t('resource.none', { page: t('nav.suites') }), body: t('about.suites'), icon: 'book' }}
       />
       <Templates title={t('suite.templates')} />
@@ -69,10 +70,10 @@ function Templates({ title, suiteId }: { title: string; suiteId?: string }) {
   return (
     <>
       <DataTable
-        id="templates" prefix="t." title={title} load={useCallback((q, s) => api.list('templates', { ...q, suiteId }, s), [api, suiteId])} rowId={(x) => x.id} rowName={(x) => x.id} onOpen={setPreview}
-        columns={withCell(columnsFor<TemplateInfo>('!id', 'dimension', 'subDimension', 'kind', 'suite', '-suiteVersion', '-source', '-graders', '-requires', '-generator', 'description'), 'id', (x) => x.id, { label: t('suite.template') })}
+        id="templates" prefix="t." title={title} about={t('hint.templates')} load={useCallback((q, s) => api.list('templates', { ...q, suiteId }, s), [api, suiteId])} rowId={(x) => x.id} rowName={(x) => x.id} onOpen={setPreview}
+        columns={withCell(columnsFor<TemplateInfo>('!id', 'dimension', 'subDimension', 'kind', 'suite', '-suiteVersion', '-source', '-graders', '-requires', '-generator', 'description'), 'id', (x) => x.id, { label: t('suite.template'), help: t('hint.templateId') })}
         filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), choiceFilter('kind', 'kind', ['trap', 'control', 'standard'])]}
-        actions={(x) => [{ label: t('suite.preview'), icon: 'play', onSelect: () => setPreview(x) }, { label: t('common.view'), icon: 'eye', onSelect: () => setView(x) }]}
+        actions={(x) => [{ label: t('suite.preview'), hint: t('hint.previewTemplate'), icon: 'play', onSelect: () => setPreview(x) }, { label: t('common.view'), hint: t('hint.viewRecord'), icon: 'eye', onSelect: () => setView(x) }]}
         empty={{ title: t('table.none') }}
       />
       {preview && <Preview template={preview} suiteId={suiteId} onClose={() => setPreview(null)} />}
@@ -92,17 +93,17 @@ function Preview({ template, suiteId, onClose }: { template: TemplateInfo; suite
         title={t('suite.previewTitle', { name: template.id })} source={null} action={t('suite.generate')} onClose={onClose}
         specs={[
           { name: 'seed', label: label('field', 'seed'), type: 'number', integer: true, required: true, min: 0, max: 2147483647, initial: '1', help: t('suite.seedHelp') },
-          { name: 'variants', label: label('settingName', 'variants'), type: 'number', integer: true, required: true, min: 1, max: 20, initial: '3' },
+          { name: 'variants', label: label('settingName', 'variants'), type: 'number', integer: true, required: true, min: 1, max: 20, initial: '3', hint: t('hint.previewVariants') },
         ]}
         onSave={async (v) => setResult(await api.previewTemplate(template.id, { ...v, suiteIds: suiteId ? [suiteId] : [] }))}
       />
     );
   }
   return (
-    <Modal title={t('suite.previewTitle', { name: template.id })} size="large" onClose={onClose} footer={<button type="button" className="btn" onClick={() => setResult(null)}>{t('suite.again')}</button>}>
+    <Modal title={t('suite.previewTitle', { name: template.id })} size="large" about={t('hint.previewDialog')} onClose={onClose} footer={<button type="button" className="btn" {...hint(t('hint.previewAgain'), t('suite.again'))} onClick={() => setResult(null)}>{t('suite.again')}</button>}>
       {result.cases.map((c) => (
         <section key={c.caseId} className="stack-sm">
-          <h3 className="ltr">{c.caseId}</h3>
+          <h3 className="ltr" {...hint(t('hint.previewCase'), c.caseId)}>{c.caseId}</h3>
           {c.system && <CodeViewer title={label('messageRole', 'system')} text={c.system} />}
           {c.prompts.map((p, i) => <CodeViewer key={i} title={label('messageRole', 'user')} text={p} />)}
           {c.reference && <CodeViewer title={t('suite.reference')} text={c.reference} />}
@@ -123,12 +124,12 @@ function SuitePage({ id }: { id: string }) {
   return (
     <>
       <PageHeader title={data.name} summary={<p dir="auto">{data.description}</p>} crumbs={[{ label: t('nav.suites'), to: '/suites' }]}>
-        <button type="button" className="btn" onClick={() => void api.validateStored('suites', id).then(setCheck, notifyError)}><Icon name="check" />{t('profile.validate')}</button>
+        <button type="button" className="btn" {...hint(t('hint.validateStored'), t('profile.validate'))} onClick={() => void api.validateStored('suites', id).then(setCheck, notifyError)}><Icon name="check" />{t('profile.validate')}</button>
       </PageHeader>
       {check && <Validation result={check} />}
       {/* The check above repeats these errors. */}
       {!data.valid && !check && <Notice tone="danger">{data.errors.map((e) => <div key={e} dir="auto">{e}</div>)}</Notice>}
-      <details className="panel"><summary>{t('common.details')}</summary><RecordFields kind="Suite" record={data} /></details>
+      <details className="panel"><summary {...hint(t('hint.suiteDetails'), t('common.details'))}>{t('common.details')}</summary><RecordFields kind="Suite" record={data} /></details>
       <FileBrowser kind="suites" id={id} />
       {/* A suite with errors has no templates to load, and its errors stand above. */}
       {data.valid ? <Templates title={t('suite.ownTemplates')} suiteId={data.builtIn ? undefined : id} /> : <p className="muted">{t('suite.noTemplates')}</p>}

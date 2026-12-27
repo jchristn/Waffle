@@ -26,7 +26,7 @@ export default function PasswordDialog({ onClose }: { onClose: () => void }) {
     finally { setBusy(false); }
   };
   return (
-    <Modal title={t('password.title')} subtitle={t('password.about')} size="small" onClose={onClose} footer={<><button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button><button type="submit" form={formId} className="btn btn-primary" disabled={busy}>{t('common.save')}</button></>}>
+    <Modal title={t('password.title')} subtitle={t('password.about')} size="small" onClose={onClose} footer={<><button type="button" className="btn" data-hint={t('hint.cancel')} onClick={onClose}>{t('common.cancel')}</button><button type="submit" form={formId} className="btn btn-primary" data-hint={t('hint.savePassword')} disabled={busy}>{t('common.save')}</button></>}>
       <form id={formId} className="form" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <FormSummary form={form.state} attempted={attempted} />
         <PasswordFields form={form} />

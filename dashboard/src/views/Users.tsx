@@ -17,12 +17,12 @@ export default function Users() {
       columns={columnsFor<User>('!email=name', 'firstName', 'lastName', 'role', 'active', 'lastLoginUtc', '-protected', '-tenantId', '-id', 'createdUtc=created')}
       filters={[searchFilter(), choiceFilter('role', 'role', ROLES), yesNoFilter('active')]}
       fields={(row) => [
-        { name: 'email', label: label('field', 'email'), type: 'text', format: 'email', required: true, maxLength: 256 },
+        { name: 'email', label: label('field', 'email'), type: 'text', format: 'email', required: true, maxLength: 256, hint: t('hint.userEmail') },
         { name: 'password', label: label('field', 'password'), type: 'password', required: row === null, minLength: 8, maxLength: 1024, autoComplete: 'new-password', help: row ? t('user.keepPassword') : t('password.rule') },
         { name: 'firstName', label: label('field', 'firstName'), type: 'text', maxLength: 128 },
         { name: 'lastName', label: label('field', 'lastName'), type: 'text', maxLength: 128 },
-        { name: 'role', label: label('field', 'role'), type: 'select', required: true, choices: roles, initial: 'viewer' },
-        { name: 'active', label: label('field', 'active'), type: 'checkbox', initial: true },
+        { name: 'role', label: label('field', 'role'), type: 'select', required: true, choices: roles, initial: 'viewer', hint: t('hint.userRole') },
+        { name: 'active', label: label('field', 'active'), type: 'checkbox', initial: true, hint: t('hint.userActive') },
       ]}
       toRequest={(v) => v as UserRequest}
     />

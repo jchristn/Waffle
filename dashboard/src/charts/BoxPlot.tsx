@@ -21,7 +21,7 @@ export function farApart(rows: readonly { spread: ValueSpread }[]): boolean {
 }
 
 /** How a measurement is spread, one row per model: the box holds the middle half, the mark in it is the median. */
-export default function BoxPlot({ title, note, rows, format, nameHead, time = false }: { title: string; note?: string; rows: readonly BoxRow[]; format: (v: number) => string; nameHead: string; /** Whether the values are milliseconds. */ time?: boolean }) {
+export default function BoxPlot({ title, note, help, rows, format, nameHead, time = false }: { title: string; note?: string; help?: string; rows: readonly BoxRow[]; format: (v: number) => string; nameHead: string; /** Whether the values are milliseconds. */ time?: boolean }) {
   const { t, label } = useText();
   const { on, tip } = useTip();
   const [ref, width] = useWidth(320);
@@ -38,7 +38,7 @@ export default function BoxPlot({ title, note, rows, format, nameHead, time = fa
   const shown = spacedTicks(ticks, (v) => (place(v) / 100) * width, Math.max(48, ...ticks.map((v) => format(v).length * 6.8 + 8)));
   const grid = shown.map((v) => <i key={v} style={{ left: at(v) }} />);
   return (
-    <ChartFrame title={title} note={note} tools={rows.length > 0 && <button type="button" className="btn btn-ghost btn-small" aria-pressed={log} onClick={() => setAsked(!log)}>{t('chart.logScale')}</button>}
+    <ChartFrame title={title} note={note} help={help} tools={rows.length > 0 && <button type="button" className="btn btn-ghost btn-small" data-hint={t('hint.logScale')} aria-pressed={log} onClick={() => setAsked(!log)}>{t('chart.logScale')}</button>}
       table={{ head: [nameHead, ...PARTS.map((p) => label('spread', p)), label('field', 'count')], rows: rows.map((r) => [r.name, ...PARTS.map((p) => { const v = r.spread[p]; return v === null ? NO_VALUE : format(v); }), String(r.spread.count)]), values: rows.map((r) => [r.name, ...PARTS.map((p) => r.spread[p]), r.spread.count]) }}>
       <div className="scores">
         <div className="score-axis" aria-hidden="true"><span /><span className="score-scale" dir="ltr" ref={ref}>{shown.map((v) => <span key={v} style={{ left: at(v) }}>{format(v)}</span>)}</span><span /></div>

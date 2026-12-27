@@ -6,5 +6,5 @@ import { useText } from '../i18n/useText.ts';
 export default function ForeignTenant({ tenantId }: { tenantId: string }) {
   const { t } = useText();
   const name = useForeignTenant(tenantId);
-  return name === null ? null : <Tag>{t('run.ofTenant', { name: `\u2068${name}\u2069` })}</Tag>;
+  return name === null ? null : <Tag help={t('hint.foreignTenant')}>{t('run.ofTenant', { name: `\u2068${name}\u2069` })}</Tag>;
 }

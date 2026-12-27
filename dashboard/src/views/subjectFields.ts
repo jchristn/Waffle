@@ -52,18 +52,18 @@ export function endpointFields(secrets: readonly Secret[], { brief = false, inCo
   const t = (key: string) => i18next.t(key);
   const connection = t('subject.sectionConnection'), limits = t('subject.sectionLimits'), more = t('subject.sectionMore');
   const all: FieldSpec[] = [
-    { name: 'name', label: field('name'), type: 'text', format: 'name', required: true, maxLength: 128 },
-    { name: 'active', label: field('active'), type: 'checkbox', initial: true },
-    { name: 'access', section: connection, label: field('access'), type: 'select', required: true, choices: options('access', ['api', 'harness', 'command']), initial: 'api', help: t('subject.accessHelp') },
+    { name: 'name', label: field('name'), type: 'text', format: 'name', required: true, maxLength: 128, hint: t('hint.recordName') },
+    { name: 'active', label: field('active'), type: 'checkbox', initial: true, hint: t('hint.subjectActive') },
+    { name: 'access', section: connection, label: field('access'), type: 'select', required: true, choices: options('access', ['api', 'harness', 'command']), initial: 'api', help: t('subject.accessHelp'), hint: t('hint.subjectAccess') },
     { name: 'provider', section: connection, label: field('provider'), type: 'select', required: true, choices: options('provider', PROVIDERS), initial: 'openai', visible: isApi, help: t('subject.providerHelp'), fills: (v): FormValues => (v === 'ollama' ? { endpoint: ollamaAddress(inContainer()) } : {}) },
     { name: 'endpoint', section: connection, label: field('endpoint'), type: 'text', format: 'url', required: true, maxLength: 2048, visible: isApi, placeholder: 'http://127.0.0.1:11434/v1', help: t('subject.endpointHelp') },
-    { name: 'harness', section: connection, label: field('harness'), type: 'text', format: 'name', required: true, maxLength: 64, visible: is('access', 'harness') },
+    { name: 'harness', section: connection, label: field('harness'), type: 'text', format: 'name', required: true, maxLength: 64, visible: is('access', 'harness'), hint: t('hint.subjectHarness') },
     { name: 'command', section: connection, label: field('command'), type: 'text', format: 'name', required: true, maxLength: 128, visible: is('access', 'command'), help: t('subject.commandHelp') },
     { name: 'secretId', section: connection, label: field('secretId'), type: 'select', choices: secretChoices(secrets), visible: isApi, help: t('subject.secretHelp') },
-    { name: 'auth', section: connection, label: field('auth'), type: 'select', required: true, choices: options('auth', ['default', 'bearer', 'header', 'query', 'none']), initial: 'default', visible: isApi },
-    { name: 'authHeader', section: connection, label: field('authHeader'), type: 'text', format: 'id', required: true, maxLength: 128, visible: (v) => isApi(v) && v.auth === 'header' },
+    { name: 'auth', section: connection, label: field('auth'), type: 'select', required: true, choices: options('auth', ['default', 'bearer', 'header', 'query', 'none']), initial: 'default', visible: isApi, hint: t('hint.subjectAuth') },
+    { name: 'authHeader', section: connection, label: field('authHeader'), type: 'text', format: 'id', required: true, maxLength: 128, visible: (v) => isApi(v) && v.auth === 'header', hint: t('hint.subjectAuthHeader') },
     {
-      name: 'model', section: connection, label: field('model'), type: 'text', wide: true, required: true, maxLength: 256, visible: isApi,
+      name: 'model', section: connection, label: field('model'), type: 'text', wide: true, required: true, maxLength: 256, visible: isApi, hint: t('hint.subjectModel'),
       around: (input, inputId, form) => {
         const { request, problem } = modelQuestion(fields, form);
         return createElement(ModelPicker, { inputId, request: { ...request, ...credential }, problem, tenantId: typeof form.values.tenantId === 'string' ? form.values.tenantId : tenantId, value: String(form.values.model ?? ''), inContainer, onPick: (model: string) => { form.set('model', model); if (form.values.name === '') form.set('name', nameFrom(model)); }, children: input });
@@ -72,10 +72,10 @@ export function endpointFields(secrets: readonly Secret[], { brief = false, inCo
     { name: 'runnerOnly', section: connection, label: field('runnerOnly'), type: 'select', required: true, choices: [{ value: 'false', label: t('common.no') }, { value: 'true', label: t('common.yes') }], initial: 'false', visible: isApi, help: t('subject.runnerOnlyHelp') },
     { name: 'keyReference', section: connection, label: field('keyReference'), type: 'text', maxLength: 256, placeholder: 'env:MODEL_API_KEY', visible: is('runnerOnly', 'true'), help: t('subject.keyReferenceHelp') },
     { name: 'enableTools', section: connection, label: field('enableTools'), type: 'checkbox', initial: true, help: t('subject.toolsHelp') },
-    { name: 'inputPricePerMillionTokens', section: limits, label: field('inputPricePerMillionTokens'), type: 'number', min: 0, max: 1000000, help: t('subject.priceHelp') },
-    { name: 'outputPricePerMillionTokens', section: limits, label: field('outputPricePerMillionTokens'), type: 'number', min: 0, max: 1000000 },
+    { name: 'inputPricePerMillionTokens', section: limits, label: field('inputPricePerMillionTokens'), type: 'number', min: 0, max: 1000000, unit: t('settingUnit.USD'), help: t('subject.priceHelp') },
+    { name: 'outputPricePerMillionTokens', section: limits, label: field('outputPricePerMillionTokens'), type: 'number', min: 0, max: 1000000, unit: t('settingUnit.USD'), hint: t('hint.subjectOutputPrice') },
     { name: 'timeoutSeconds', section: limits, label: field('timeoutSeconds'), type: 'number', integer: true, required: true, min: 1, max: 3600, initial: '300', help: t('subject.timeoutHelp') },
-    { name: 'description', section: more, folded: true, label: field('description'), type: 'textarea', maxLength: 1024 },
+    { name: 'description', section: more, folded: true, label: field('description'), type: 'textarea', maxLength: 1024, hint: t('hint.recordDescription') },
     { name: 'headers', section: more, folded: true, label: field('headers'), type: 'pairs', maxLength: 8000, visible: isApi, help: `${t('form.pairsHelp')} ${t('subject.headersHelp')}`, warning: headerWarning },
     { name: 'headerSecrets', section: more, folded: true, label: field('headerSecrets'), type: 'headerSecrets', maxLength: 16000, choices: secretChoices(secrets), visible: isApi, help: t('subject.headerSecretsHelp') },
     { name: 'labels', section: more, folded: true, label: field('labels'), type: 'pairs', maxLength: 8000, help: t('form.pairsHelp') },

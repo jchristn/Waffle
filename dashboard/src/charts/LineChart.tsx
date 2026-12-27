@@ -12,6 +12,8 @@ export interface LineSeries { name: string; points: readonly LinePoint[]; /** Co
 interface Props {
   title: string;
   note?: string;
+  /** What the chart shows, on its title. Without it, `note` stands there. */
+  help?: string;
   series: readonly LineSeries[];
   xName: string;
   formatX: (x: number) => string;
@@ -29,7 +31,7 @@ interface Props {
 const EDGE = { top: 14, right: 18, bottom: 28 };
 
 /** Lines over time or size, with a crosshair that reads every series at once. Arrow keys move it. */
-export default function LineChart({ title, note, series, xName, formatX, formatY, formatFull = formatY, formatXAxis = formatX, range, reference, onPick, height = 240 }: Props) {
+export default function LineChart({ title, note, help, series, xName, formatX, formatY, formatFull = formatY, formatXAxis = formatX, range, reference, onPick, height = 240 }: Props) {
   const { t } = useText();
   const [ref, width] = useWidth();
   const clip = useId();
@@ -80,6 +82,7 @@ export default function LineChart({ title, note, series, xName, formatX, formatY
     <ChartFrame
       title={title}
       note={note}
+      help={help}
       legend={series.map((s, i) => ({ name: s.name, color: color(s, i), shape: 'line' }))}
       table={{ head: [xName, ...series.map((s) => s.name)], rows: (measured ? xs : []).map((v) => [formatX(v), ...lookup.map((m) => { const p = m.get(v)?.y; return typeof p === 'number' ? formatY(p) : NO_VALUE; })]), values: xs.map((v) => [v, ...lookup.map((m) => m.get(v)?.y ?? null)]) }}
     >

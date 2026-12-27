@@ -122,6 +122,15 @@ alpha and may contain breaking changes.
 - Every point, line, bar and shaded cell of the charts shows its details on hover, keyboard focus and touch.
 - "Tokens by day" and "Needs attention" on the home page have the same height. Errors by kind follow below them.
 - The list of runs shows name, state, score, model, duration and start, and fits the window. The other columns are in the "Columns" menu.
+- Everything in the dashboard has an explanation under the pointer and for the keyboard: labels, inputs, choices, buttons, column headings, values and badges. Token counts, requests and trials show their unit, and shortened numbers give the exact value.
+- Runs can be filtered by a group of states (`stateGroup`): those that have not ended, and those that failed or are incomplete. The numbers on the start page open the list they count.
+- A plan says how many checks only a judge can decide (`EvaluationPlan.JudgedChecks`). The server warns about a missing judge only when a check needs one.
+- Counts of checks leave out those that are for information only, in runs, trials and the leaderboard, as the dimensions already did. The server corrects stored counts when it starts.
+- Usage in the analytics includes runs in progress, and their number of active trials and retries is current.
+- Fixed: tokens and cost of Gemini models left out the tokens spent on thinking, outside of performance measurements.
+- Fixed: response times in the analytics counted requests that failed, for example those that ran into a time limit.
+- Fixed: the timeline of a run drew every trial from the moment it was queued.
+- Fixed: a share just below 100% was shown as 100%, and the 95th percentile differed between two pages.
 - The headings of the leaderboard and of the tables behind charts sort their rows.
 - Releases have installers for the tool and for a runner, and a removal script, for macOS, Linux, WSL and Windows. They need no .NET and no clone. The Runners page shows one command that installs, enrolls and starts a runner.
 

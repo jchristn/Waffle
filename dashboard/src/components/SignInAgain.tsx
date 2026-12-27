@@ -16,12 +16,12 @@ export default function SignInAgain() {
     return () => { delete document.documentElement.dataset.locked; };
   }, []);
   return (
-    <Modal title={t('login.againTitle')} size="small" blocking className="backdrop-lock" onClose={() => undefined}>
+    <Modal title={t('login.againTitle')} about={t('login.againAbout')} size="small" blocking className="backdrop-lock" onClose={() => undefined}>
       <SignInForm
         email={identity?.user.email}
         tenantId={identity?.tenant.id}
         note={<p>{t('login.againAbout')}</p>}
-        extra={<><button type="button" className="btn" onClick={() => void signOut()}>{t('login.leave')}</button><p className="field-help">{t('login.leaveHelp')}</p></>}
+        extra={<><button type="button" className="btn" data-hint={t('login.leaveHelp')} onClick={() => void signOut()}>{t('login.leave')}</button><p className="field-help">{t('login.leaveHelp')}</p></>}
       />
     </Modal>
   );

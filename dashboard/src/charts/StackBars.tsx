@@ -7,8 +7,8 @@ export interface StackPart { name: string; color: string }
 export interface StackRow { key: string; name: string; values: readonly number[]; details?: readonly TipRow[]; onPick?: () => void }
 
 /** One horizontal bar per model, split into parts. With `share`, every bar has the full length and shows the split alone. */
-export default function StackBars({ title, note, parts, rows, format, nameHead, share = false, endText }: {
-  title: string; note?: string; parts: readonly StackPart[]; rows: readonly StackRow[]; format: (v: number) => string; nameHead: string; share?: boolean;
+export default function StackBars({ title, note, help, parts, rows, format, nameHead, share = false, endText }: {
+  title: string; note?: string; help?: string; parts: readonly StackPart[]; rows: readonly StackRow[]; format: (v: number) => string; nameHead: string; share?: boolean;
   /** Text at the end of a bar. Without it: the sum. */
   endText?: (row: StackRow) => string;
 }) {
@@ -17,7 +17,7 @@ export default function StackBars({ title, note, parts, rows, format, nameHead, 
   const sum = (r: StackRow) => r.values.reduce((a, b) => a + b, 0);
   const top = Math.max(...rows.map(sum), 0);
   return (
-    <ChartFrame title={title} note={note} legend={parts} table={{ head: [nameHead, ...parts.map((p) => p.name)], rows: rows.map((r) => [r.name, ...r.values.map(format)]), values: rows.map((r) => [r.name, ...r.values]) }}>
+    <ChartFrame title={title} note={note} help={help} legend={parts} table={{ head: [nameHead, ...parts.map((p) => p.name)], rows: rows.map((r) => [r.name, ...r.values.map(format)]), values: rows.map((r) => [r.name, ...r.values]) }}>
       <ul className="bars">
         {rows.map((r) => {
           const all = sum(r), whole = share ? all : top;

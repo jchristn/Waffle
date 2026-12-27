@@ -15,6 +15,7 @@ import { useSession } from '../context/SessionContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { useRemote } from '../hooks/useRemote.ts';
 import { useStored } from '../hooks/useStored.ts';
+import { hint, valueHelp } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
@@ -75,17 +76,17 @@ export default function Layout() {
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>{t('shell.skip')}</a>
       <div className="scrim" onClick={() => setOpen(false)} />
       <aside className="sidebar" id="sidebar">
-        <Link to="/home" className="brand"><img src="/logo.png" alt="" /><span className="brand-text">Waffle</span></Link>
+        <Link to="/home" className="brand" {...hint(t('about.home'), 'Waffle')}><img src="/logo.png" alt="" /><span className="brand-text">Waffle</span></Link>
         <nav aria-label={t('shell.navigation')}>
-          {can(NEW_RUN.role) && <Link to={NEW_RUN.path} className="btn btn-primary nav-new" aria-label={t('nav.newRun')} aria-current={item === NEW_RUN ? 'page' : undefined} title={collapsed ? t('nav.newRun') : undefined}><Icon name="plus" /><span className="nav-text">{t('nav.newRun')}</span></Link>}
+          {can(NEW_RUN.role) && <Link to={NEW_RUN.path} className="btn btn-primary nav-new" aria-label={t('nav.newRun')} aria-current={item === NEW_RUN ? 'page' : undefined} {...hint(t('about.newRun'), t('nav.newRun'))}><Icon name="plus" /><span className="nav-text">{t('nav.newRun')}</span></Link>}
           {NAVIGATION.map((group) => {
             const hubs = group.hubs.flatMap((h) => { const start = h.pages.find((p) => can(p.role)); return start ? [{ ...h, path: start.path }] : []; });
             if (hubs.length === 0) return null;
             return (
               <div key={group.key} className="nav-group" role="group" aria-label={t(`navGroup.${group.key}`)}>
-                <div className="nav-title" aria-hidden="true">{t(`navGroup.${group.key}`)}</div>
+                <div className="nav-title" aria-hidden="true" data-hint={t(`navGroupHelp.${group.key}`)}>{t(`navGroup.${group.key}`)}</div>
                 {hubs.map((h) => (
-                  <Link key={h.key} to={h.path} className="nav-item" aria-current={hub?.key === h.key ? 'page' : undefined} ref={hub?.key === h.key ? showInMenu : undefined} aria-label={t(`navHub.${h.key}`)} title={collapsed ? t(`navHub.${h.key}`) : undefined}>
+                  <Link key={h.key} to={h.path} className="nav-item" aria-current={hub?.key === h.key ? 'page' : undefined} ref={hub?.key === h.key ? showInMenu : undefined} aria-label={t(`navHub.${h.key}`)} {...hint(t(`navHubHelp.${h.key}`), t(`navHub.${h.key}`))}>
                     <Icon name={h.icon} /><span className="nav-text">{t(`navHub.${h.key}`)}</span>
                   </Link>
                 ))}
@@ -94,31 +95,31 @@ export default function Layout() {
           })}
         </nav>
         <div className="sidebar-foot">
-          {canSetUp && <button type="button" className="nav-item" aria-label={t('wizard.title')} onClick={() => { setOpen(false); setWizard(true); }}><Icon name="wand" /><span className="nav-text">{t('wizard.title')}</span></button>}
-          <button type="button" className="nav-item" aria-label={t('tour.title')} onClick={() => { setOpen(false); setTour(true); }}><Icon name="flag" /><span className="nav-text">{t('tour.title')}</span></button>
-          <div className="version muted" style={{ padding: '4px 8px' }}>{info ? t('shell.version', { version: info.version }) : ' '}</div>
+          {canSetUp && <button type="button" className="nav-item" aria-label={t('wizard.title')} {...hint(t('hint.wizard'), t('wizard.title'))} onClick={() => { setOpen(false); setWizard(true); }}><Icon name="wand" /><span className="nav-text">{t('wizard.title')}</span></button>}
+          <button type="button" className="nav-item" aria-label={t('tour.title')} {...hint(t('hint.tour'), t('tour.title'))} onClick={() => { setOpen(false); setTour(true); }}><Icon name="flag" /><span className="nav-text">{t('tour.title')}</span></button>
+          <div className="version muted" data-hint={t('hint.version')} style={{ padding: '4px 8px' }}>{info ? t('shell.version', { version: info.version }) : ' '}</div>
         </div>
       </aside>
       <header className="topbar">
         <div className="topbar-side">
-          <button type="button" className="icon-btn" aria-label={menuName} title={menuName} aria-controls="sidebar" aria-expanded={open || !collapsed} onClick={toggleSidebar}><Icon name="menu" size={18} /></button>
-          <span className="chip" title={linkText} role="status"><span className={`signal ${link === 'live' ? 'signal-good' : link === 'offline' ? 'signal-bad' : ''}`} /><span className="hide-small">{linkText}</span></span>
-          <span className="chip hide-medium ltr" title={t('shell.server')}><span>{window.location.host}</span></span>
+          <button type="button" className="icon-btn" aria-label={menuName} {...hint(t('hint.menu'), menuName)} aria-controls="sidebar" aria-expanded={open || !collapsed} onClick={toggleSidebar}><Icon name="menu" size={18} /></button>
+          <span className="chip" {...hint(t(`shell.linkHelp.${link}`), linkText)} role="status"><span className={`signal ${link === 'live' ? 'signal-good' : link === 'offline' ? 'signal-bad' : ''}`} /><span className="hide-small">{linkText}</span></span>
+          <span className="chip hide-medium ltr" {...hint(t('hint.host'), t('shell.server'))}><span>{window.location.host}</span></span>
           <TenantChooser place="topbar" />
         </div>
         <div className="topbar-tools">
-          <span className="chip hide-medium" title={identity?.user.email}><span className="ltr">{identity?.user.email}</span></span>
-          <span className="chip hide-medium"><span>{label('role', identity?.role)}</span></span>
+          <span className="chip hide-medium" {...hint(t('hint.signedInAs'), identity?.user.email)}><span className="ltr">{identity?.user.email}</span></span>
+          <span className="chip hide-medium" {...hint(valueHelp('role', identity?.role), label('role', identity?.role))}><span>{label('role', identity?.role)}</span></span>
           <LanguageSelector id="topbar-language" />
-          <a className="icon-btn hide-small" href={REPOSITORY} target="_blank" rel="noreferrer" aria-label={t('shell.repository')} title={t('shell.repository')}><Icon name="github" size={18} /></a>
-          <button type="button" className="icon-btn" onClick={toggle} aria-label={theme === 'dark' ? t('shell.light') : t('shell.dark')} title={theme === 'dark' ? t('shell.light') : t('shell.dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} /></button>
-          {identity?.sessionId && <ActionMenu name={identity.user.email} actions={[{ label: t('password.title'), icon: 'key', onSelect: () => setPassword(true) }]} />}
-          <button type="button" className="icon-btn" onClick={() => void signOut()} aria-label={t('shell.signOut')} title={t('shell.signOut')}><Icon name="logout" size={18} /></button>
+          <a className="icon-btn hide-small" href={REPOSITORY} target="_blank" rel="noreferrer" aria-label={t('shell.repository')} {...hint(t('hint.repository'), t('shell.repository'))}><Icon name="github" size={18} /></a>
+          <button type="button" className="icon-btn" onClick={toggle} aria-label={theme === 'dark' ? t('shell.light') : t('shell.dark')} {...hint(t('hint.theme'), theme === 'dark' ? t('shell.light') : t('shell.dark'))}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} /></button>
+          {identity?.sessionId && <ActionMenu name={identity.user.email} actions={[{ label: t('password.title'), hint: t('password.about'), icon: 'key', onSelect: () => setPassword(true) }]} />}
+          <button type="button" className="icon-btn" onClick={() => void signOut()} aria-label={t('shell.signOut')} {...hint(t('hint.signOut'), t('shell.signOut'))}><Icon name="logout" size={18} /></button>
         </div>
       </header>
       <TenantChooser place="strip" />
       {/* Another tenant means other records, so the page starts again. */}
-      <main id="main" ref={main} className="main" tabIndex={-1} key={tenantId}><div className="page">{hub && item && tabs.length > 1 && <div className="hub-tabs"><TabLinks name={t(`navHub.${hub.key}`)} active={item.key} tabs={tabs.map((p) => ({ key: p.key, to: tabAddress(hub, p, search), label: t(`nav.${p.key}`) }))} /></div>}<PageBoundary address={pathname}><Outlet /></PageBoundary></div></main>
+      <main id="main" ref={main} className="main" tabIndex={-1} key={tenantId}><div className="page">{hub && item && tabs.length > 1 && <div className="hub-tabs"><TabLinks name={t(`navHub.${hub.key}`)} active={item.key} tabs={tabs.map((p) => ({ key: p.key, to: tabAddress(hub, p, search), label: t(`nav.${p.key}`), hint: t(`about.${p.key}`) }))} /></div>}<PageBoundary address={pathname}><Outlet /></PageBoundary></div></main>
       {wizard && <SetupWizard onClose={() => setWizard(false)} />}
       {tour && <Tour onClose={() => setTour(false)} />}
       {password && <PasswordDialog onClose={() => setPassword(false)} />}

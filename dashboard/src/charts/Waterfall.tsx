@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import Icon from '../components/Icon.tsx';
 import { formatDuration, formatNumber } from '../i18n/formatters.ts';
+import { hint, valueHelp } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 import { useTip } from './Tip.tsx';
 import { useWidth } from '../hooks/useWidth.ts';
@@ -76,7 +77,7 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
     else if (e.key === 'ArrowRight') { e.preventDefault(); setZoom(panRange(range, whole, 0.25)); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); setZoom(panRange(range, whole, -0.25)); }
   };
-  const tool = (icon: 'plus' | 'minus' | 'prev' | 'next', name: string, next: Range | null) => <button type="button" className="icon-btn icon-btn-sm" aria-label={name} title={name} onClick={() => setZoom(next)}><Icon name={icon} size={14} /></button>;
+  const tool = (icon: 'plus' | 'minus' | 'prev' | 'next', name: string, help: string, next: Range | null) => <button type="button" className="icon-btn icon-btn-sm" aria-label={name} {...hint(help, name)} onClick={() => setZoom(next)}><Icon name={icon} size={14} /></button>;
   // Some work is timed without a place on the clock, such as a check.
   const unplaced = (b: Bar) => (b.duration === null ? t('missing.notRecorded') : formatDuration(b.duration));
   const readout = (b: Bar) => ({
@@ -92,17 +93,17 @@ export default function Waterfall({ title, bars, selected, onSelect, maxHeight =
   return (
     <figure className="chart waterfall">
       <figcaption className="chart-head">
-        <h3>{title}</h3>
+        <h3 data-hint={t('hint.timeline')}>{title}</h3>
         {placed.length > 0 && <div className="row-tight ltr">
-          {tool('prev', t('waterfall.earlier'), panRange(range, whole, -0.5))}
-          {tool('next', t('waterfall.later'), panRange(range, whole, 0.5))}
-          {tool('minus', t('waterfall.zoomOut'), zoomRange(range, whole, 2))}
-          {tool('plus', t('waterfall.zoomIn'), zoomRange(range, whole, 0.5))}
-          {chosen?.start != null && <button type="button" className="btn btn-ghost btn-small" onClick={() => { const pad = Math.max(1, (chosen.duration ?? 0) * 0.1); setZoom({ from: Math.max(whole.from, chosen.start! - pad), to: Math.min(whole.to, chosen.start! + (chosen.duration ?? 0) + pad) }); }}>{t('waterfall.fit')}</button>}
-          <button type="button" className="btn btn-ghost btn-small" disabled={zoom === null} onClick={() => setZoom(null)}>{t('waterfall.all')}</button>
+          {tool('prev', t('waterfall.earlier'), t('hint.timelineEarlier'), panRange(range, whole, -0.5))}
+          {tool('next', t('waterfall.later'), t('hint.timelineLater'), panRange(range, whole, 0.5))}
+          {tool('minus', t('waterfall.zoomOut'), t('hint.timelineOut'), zoomRange(range, whole, 2))}
+          {tool('plus', t('waterfall.zoomIn'), t('hint.timelineIn'), zoomRange(range, whole, 0.5))}
+          {chosen?.start != null && <button type="button" className="btn btn-ghost btn-small" data-hint={t('hint.timelineFit')} onClick={() => { const pad = Math.max(1, (chosen.duration ?? 0) * 0.1); setZoom({ from: Math.max(whole.from, chosen.start! - pad), to: Math.min(whole.to, chosen.start! + (chosen.duration ?? 0) + pad) }); }}>{t('waterfall.fit')}</button>}
+          <button type="button" className="btn btn-ghost btn-small" data-hint={t('hint.timelineAll')} disabled={zoom === null} onClick={() => setZoom(null)}>{t('waterfall.all')}</button>
         </div>}
       </figcaption>
-      <ul className="legend">{kinds.map((k) => <li key={k}><span className="key-box" style={{ background: KIND_COLOR[k] ?? 'var(--series-8)' }} aria-hidden="true" />{label('kind', k)}</li>)}</ul>
+      <ul className="legend">{kinds.map((k) => <li key={k} {...hint(valueHelp('kind', k) || t('hint.legend'), label('kind', k))}><span className="key-box" style={{ background: KIND_COLOR[k] ?? 'var(--series-8)' }} aria-hidden="true" />{label('kind', k)}</li>)}</ul>
       {bars.length === 0 ? <p className="chart-none muted">{t('chart.noData')}</p> : (
         <>
           {placed.length > 0 && <div className="wf-row wf-axis" aria-hidden="true" style={bodyWidth > 0 ? { width: bodyWidth } : undefined}><span /><span ref={axis} className="wf-track" dir="ltr">{ticks.map((v, i) => <span key={v} className="wf-tick" style={{ left: `${(v / span) * 100}%`, transform: i === 0 ? 'none' : undefined }}>{formatDuration(range.from - whole.from + v)}</span>)}</span></div>}

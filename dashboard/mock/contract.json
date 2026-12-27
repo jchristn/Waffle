@@ -33,6 +33,10 @@
    "failed",
    "cancelled"
   ],
+  "RunStateGroup": [
+   "open",
+   "unsuccessful"
+  ],
   "RunSource": [
    "server",
    "import",
@@ -1857,13 +1861,13 @@
      "name": "checksTotal",
      "type": "integer",
      "nullable": false,
-     "text": "Checks."
+     "text": "Checks that count for the score."
     },
     {
      "name": "checksPassed",
      "type": "integer",
      "nullable": false,
-     "text": "Checks passed."
+     "text": "Those that passed."
     },
     {
      "name": "inputTokens",
@@ -1881,7 +1885,7 @@
      "name": "requests",
      "type": "integer",
      "nullable": false,
-     "text": "Requests."
+     "text": "Requests that were sent, each retry included."
     },
     {
      "name": "retries",
@@ -2354,7 +2358,7 @@
      "name": "checksTotal",
      "type": "integer",
      "nullable": false,
-     "text": "Checks of the trials that ended."
+     "text": "Checks of the trials that ended, those that count for the score."
     },
     {
      "name": "checksPassed",
@@ -2817,13 +2821,13 @@
      "name": "checksTotal",
      "type": "integer",
      "nullable": false,
-     "text": "Checks."
+     "text": "Checks that count for the score."
     },
     {
      "name": "checksPassed",
      "type": "integer",
      "nullable": false,
-     "text": "Checks passed."
+     "text": "Those that passed."
     },
     {
      "name": "checksDeterministic",
@@ -3240,13 +3244,13 @@
      "name": "startedUtc",
      "type": "time",
      "nullable": true,
-     "text": "Start."
+     "text": "When it was ready to start. Its work began `queueMs` later."
     },
     {
      "name": "startOffsetMs",
      "type": "number",
      "nullable": true,
-     "text": "Milliseconds from the start of the run."
+     "text": "Milliseconds from the start of the run until it was ready to start. Its work began `queueMs` later."
     },
     {
      "name": "durationMs",
@@ -3366,7 +3370,7 @@
      "name": "requests",
      "type": "integer",
      "nullable": false,
-     "text": "Requests."
+     "text": "Requests that were sent, each retry included."
     },
     {
      "name": "retries",
@@ -3396,13 +3400,13 @@
      "name": "checksTotal",
      "type": "integer",
      "nullable": false,
-     "text": "Checks."
+     "text": "Checks that count for the score."
     },
     {
      "name": "checksPassed",
      "type": "integer",
      "nullable": false,
-     "text": "Checks passed."
+     "text": "Those that passed."
     },
     {
      "name": "hasTranscript",
@@ -4897,7 +4901,7 @@
      "name": "workingDirectory",
      "type": "string",
      "nullable": true,
-     "text": "Relative working directory."
+     "text": "Working directory, on the machine that ran the command."
     },
     {
      "name": "environmentNames",
@@ -5165,7 +5169,7 @@
      "name": "offsetMs",
      "type": "number",
      "nullable": true,
-     "text": "Milliseconds from the start of the trial."
+     "text": "Milliseconds from the start of the agent program."
     },
     {
      "name": "payloadId",
@@ -7402,13 +7406,13 @@
      "name": "cacheColdMedianMs",
      "type": "number",
      "nullable": true,
-     "text": "Median total time of new prompts, or null when the cache was not measured."
+     "text": "Median time to the first output, or in total when the replies were not streamed, of new prompts, or null when the cache was not measured."
     },
     {
      "name": "cacheWarmMedianMs",
      "type": "number",
      "nullable": true,
-     "text": "Median total time of repeated prompts, or null when the cache was not measured."
+     "text": "Median time to the first output, or in total when the replies were not streamed, of repeated prompts, or null when the cache was not measured."
     },
     {
      "name": "sharedRuns",
@@ -8238,7 +8242,7 @@
      "name": "checksTotal",
      "type": "integer",
      "nullable": false,
-     "text": "Checks of the graded trials."
+     "text": "Checks of the graded trials that count for the score."
     },
     {
      "name": "checksPassed",
@@ -8440,7 +8444,7 @@
      "name": "p95",
      "type": "number",
      "nullable": true,
-     "text": "95th percentile, or null below 20 trials."
+     "text": "95th percentile by nearest rank, or null below 20 trials."
     },
     {
      "name": "maximum",
@@ -8558,7 +8562,7 @@
      "name": "source",
      "type": "string",
      "nullable": false,
-     "text": "`attempts`: the time of each request. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out."
+     "text": "`attempts`: the time of each request that was answered, without those that failed. `trials`: the model time of each graded trial, waits inside Waffle left out. `reports`: the duration of trials of which only a report is known, waits included. Replays are left out."
     },
     {
      "name": "count",
@@ -9477,6 +9481,7 @@
   "RunFilter": {
    "filters": [
     "state",
+    "stateGroup",
     "source",
     "step",
     "runnerId",

@@ -16,12 +16,12 @@ export default function Profiles() {
       columns={columnsFor<Profile>('!name=name', 'description', 'builtIn', '-hash', 'updatedUtc', 'createdUtc=created')}
       filters={[searchFilter(), yesNoFilter('builtIn')]}
       fields={() => [
-        { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128 },
-        { name: 'description', label: label('field', 'description'), type: 'textarea', maxLength: 1024 },
-        { name: 'document', label: label('field', 'document'), type: 'json', root: 'object', rows: 8 },
+        { name: 'name', label: label('field', 'name'), type: 'text', format: 'name', required: true, maxLength: 128, hint: t('hint.recordName') },
+        { name: 'description', label: label('field', 'description'), type: 'textarea', maxLength: 1024, hint: t('hint.recordDescription') },
+        { name: 'document', label: label('field', 'document'), type: 'json', root: 'object', rows: 8, hint: t('hint.profileDocument') },
       ]}
       toRequest={(v) => ({ name: v.name, description: v.description, document: v.document ? { ...(v.document as object), name: v.name } : EMPTY_PROFILE(String(v.name)) }) as ProfileRequest}
-      extraActions={(p) => [{ label: t('profile.openEditor'), icon: 'sliders', onSelect: () => open(p) }]}
+      extraActions={(p) => [{ label: t('profile.openEditor'), hint: t('hint.editProfile'), icon: 'sliders', onSelect: () => open(p) }]}
     />
   );
 }

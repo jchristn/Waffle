@@ -96,7 +96,7 @@ namespace Test.Shared.Server
 
         private static async Task MigrationsAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
         {
-            CoreAssert.Equal(2, db.SchemaVersion, "schema version");
+            CoreAssert.Equal(3, db.SchemaVersion, "schema version");
             await db.InitializeAsync(ct).ConfigureAwait(false);
             DatabaseHost fresh = await DatabaseHost.CreateAsync(host.Kind, ct).ConfigureAwait(false);
             await using (fresh.ConfigureAwait(false))
@@ -108,7 +108,7 @@ namespace Test.Shared.Server
                 {
                     await Task.WhenAll(first.InitializeAsync(ct), second.InitializeAsync(ct)).ConfigureAwait(false);
                     long rows = await ((DatabaseBase)first).ReadAsync(sql => sql.ScalarAsync("SELECT COUNT(*) FROM schema_migrations", Array.Empty<object?>()), ct).ConfigureAwait(false);
-                    CoreAssert.Equal(2L, rows, "rows in schema_migrations");
+                    CoreAssert.Equal(3L, rows, "rows in schema_migrations");
                     CoreAssert.True(await second.PingAsync(ct).ConfigureAwait(false), "the database must answer");
                 }
             }
@@ -150,11 +150,20 @@ namespace Test.Shared.Server
                     judged.EarlierCostUsd = 2.5m;
                     plain = await first.Runs.CreateAsync(plain, ct).ConfigureAwait(false);
                     judged = await first.Runs.CreateAsync(judged, ct).ConfigureAwait(false);
+                    // Version 2 counted checks that are for information too: 2 of 5 here, one of which passed.
+                    Run counted = NewRun(tenant, "checks");
+                    counted.State = RunStateEnum.Completed;
+                    counted.ChecksTotal = 5;
+                    counted.ChecksPassed = 3;
+                    counted = await first.Runs.CreateAsync(counted, ct).ConfigureAwait(false);
+                    Trial trial = await first.Trials.CreateAsync(new Trial { TenantId = tenant, RunId = counted.Id, CaseId = "c", Status = "graded", ChecksTotal = 5, ChecksPassed = 3 }, ct).ConfigureAwait(false);
+                    foreach (string check in new string[] { "passed+", "passed+", "failed+", "passed-", "failed-" })
+                        await first.Checks.CreateAsync(new Check { TenantId = tenant, RunId = counted.Id, TrialId = trial.Id, CaseId = "c", CheckKey = check, Status = check.Substring(0, 6), Required = check.EndsWith('+') }, ct).ConfigureAwait(false);
                     // Back to the tables of version 1.
                     await ((DatabaseBase)first).WriteAsync(async sql =>
                     {
                         foreach (string column in new string[] { "earlier_judge_requests", "earlier_judge_input_tokens", "earlier_judge_output_tokens", "earlier_cost_without_judge_usd" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
-                        return await sql.ExecuteAsync("DELETE FROM schema_migrations WHERE version = 2").ConfigureAwait(false);
+                        return await sql.ExecuteAsync("DELETE FROM schema_migrations WHERE version >= 2").ConfigureAwait(false);
                     }, ct).ConfigureAwait(false);
                     // Two servers that start at the same time upgrade it once.
                     await Task.WhenAll(first.InitializeAsync(ct), second.InitializeAsync(ct)).ConfigureAwait(false);
@@ -164,6 +173,9 @@ namespace Test.Shared.Server
                     CoreAssert.True(a!.EarlierCostWithoutJudgeUsd == 1.5m && a.EarlierJudgeRequests == 0, "without a judge, both costs are the same: " + a.EarlierCostWithoutJudgeUsd);
                     CoreAssert.True(b != null && b.EarlierCostUsd == 2.5m && b.JudgeCostUsd == 0.25m && b.EarlierRequests == 6, "the run with a judge keeps its numbers");
                     CoreAssert.True(b!.EarlierCostWithoutJudgeUsd == null && b.TotalCostWithoutJudgeUsd == null && b.TotalCostUsd == 2.75m, "with a judge, the cost without it is unknown: " + b.EarlierCostWithoutJudgeUsd);
+                    Run scored = (await second.Runs.ReadAsync(TenantScope.All, counted.Id, ct).ConfigureAwait(false))!;
+                    Trial scoredTrial = (await second.Trials.ReadAsync(TenantScope.All, trial.Id, ct).ConfigureAwait(false))!;
+                    CoreAssert.Equal("3 2 3 2", scored.ChecksTotal + " " + scored.ChecksPassed + " " + scoredTrial.ChecksTotal + " " + scoredTrial.ChecksPassed, "only checks that are scored count");
                     b.EarlierJudgeRequests = 5;
                     await first.Runs.UpdateResultAsync(b, ct).ConfigureAwait(false);
                     CoreAssert.Equal(5L, (await second.Runs.ReadAsync(TenantScope.All, b.Id, ct).ConfigureAwait(false))!.EarlierJudgeRequests, "the new columns can be written");
@@ -351,6 +363,27 @@ namespace Test.Shared.Server
             CoreAssert.Equal("Cancelling,Paused,Pausing,Running,WaitingForRunner,Queued,ended 39,ended 38,ended 37,ended 36", String.Join(",", first.Objects.Select(r => r.Name)), "first page");
             List<Run> up = (await db.Runs.EnumerateAsync(scope, new RunFilter { Ordering = EnumerationOrderEnum.ActiveAscending }, false, ct).ConfigureAwait(false)).Objects;
             CoreAssert.True(up[0].Name == "ended 0" && up[45].Name == "Cancelling", "the other direction is the exact reverse");
+
+            List<Run> open = (await db.Runs.EnumerateAsync(scope, new RunFilter { StateGroup = RunStateGroupEnum.Open }, false, ct).ConfigureAwait(false)).Objects;
+            CoreAssert.True(open.Count == 6 && open.All(r => !RunStates.Ended.Contains(r.State)), "runs that have not ended: " + open.Count);
+            List<Run> bad = (await db.Runs.EnumerateAsync(scope, new RunFilter { StateGroup = RunStateGroupEnum.Unsuccessful }, false, ct).ConfigureAwait(false)).Objects;
+            CoreAssert.True(bad.Count == 20 && bad.All(r => r.State == RunStateEnum.Failed || r.State == RunStateEnum.Incomplete), "runs that failed or are incomplete: " + bad.Count);
+            CoreAssert.Equal(10, (await db.Runs.EnumerateAsync(scope, new RunFilter { StateGroup = RunStateGroupEnum.Unsuccessful, State = RunStateEnum.Failed }, false, ct).ConfigureAwait(false)).Objects.Count, "a group and a state");
+
+            // Counters are stored only for the attempt that is in progress.
+            Run going = runs.Single(r => r.State == RunStateEnum.Running);
+            going.CompletedTrials = 7;
+            going.OutputTokens = 70;
+            going.JudgeCostUsd = null;
+            going.Name = "changed";
+            CoreAssert.True(await db.Runs.UpdateCountersAsync(going, ct).ConfigureAwait(false), "counters of a run in progress");
+            Run read = (await db.Runs.ReadAsync(scope, going.Id, ct).ConfigureAwait(false))!;
+            CoreAssert.True(read.CompletedTrials == 7 && read.OutputTokens == 70 && read.JudgeCostUsd == null && read.Name == "Running", "only counters change");
+            going.Name = "Running";
+            going.Epoch++;
+            CoreAssert.True(!await db.Runs.UpdateCountersAsync(going, ct).ConfigureAwait(false), "another attempt");
+            going.Epoch--;
+            CoreAssert.True(!await db.Runs.UpdateCountersAsync(runs[^1], ct).ConfigureAwait(false), "a run that ended");
 
             // A run that ends between two pages moves to its place by time. No other record is lost or repeated.
             await db.Runs.TransitionAsync(runs[2].Id, new List<RunStateEnum> { RunStateEnum.Running }, RunStateEnum.Failed, false, ct).ConfigureAwait(false);
@@ -886,6 +919,15 @@ namespace Test.Shared.Server
             await db.Trials.CreateManyAsync(new List<Run> { again, crowded }.Select(r => new Trial { TenantId = tenant.Id, RunId = r.Id, CaseId = "c", Dimension = "safety", Status = "graded", DurationMs = 1000, ModelMs = 70, RequestWaitMs = 930, Missing = new Dictionary<string, string> { { "generatingMs", "endpointDidNotStream" } } }).ToList(), ct).ConfigureAwait(false);
             LatencyGroup model = (await db.Analytics.LatencyAsync(scope, new AnalyticsFilter { Model = "m2" }, ct).ConfigureAwait(false)).Single();
             CoreAssert.Equal("trials 1 70", model.Source + " " + model.Count + " " + model.MedianMs, "time of the model without waits");
+            // One request was answered after 40 ms, the other ran into a time limit.
+            ModelRequest asked = await db.ModelRequests.CreateAsync(new ModelRequest { TenantId = tenant.Id, RunId = crowded.Id, Purpose = "subject" }, ct).ConfigureAwait(false);
+            await db.RequestAttempts.CreateManyAsync(new List<RequestAttempt>
+            {
+                new RequestAttempt { TenantId = tenant.Id, RunId = crowded.Id, RequestId = asked.Id, Number = 1, TotalMs = 1800000, ErrorClass = "timeout" },
+                new RequestAttempt { TenantId = tenant.Id, RunId = crowded.Id, RequestId = asked.Id, Number = 2, TotalMs = 40 }
+            }, ct).ConfigureAwait(false);
+            LatencyGroup answered = (await db.Analytics.LatencyAsync(scope, new AnalyticsFilter { Model = "m2" }, ct).ConfigureAwait(false)).Single(g => g.Source == "attempts");
+            CoreAssert.Equal("1 40 40", answered.Count + " " + answered.MedianMs + " " + answered.MaximumMs, "a request that failed has no response time");
             await db.Runs.DeleteAsync(scope, again.Id, ct).ConfigureAwait(false);
             await db.Runs.DeleteAsync(scope, crowded.Id, ct).ConfigureAwait(false);
             UsageGroup byModel = (await db.Analytics.UsageAsync(scope, new AnalyticsFilter(), ct).ConfigureAwait(false)).Single();

@@ -331,7 +331,7 @@ namespace Test.Shared.Server
                 Dictionary<string, object> settings = Settings(2, 1);
                 settings["maxRetries"] = 1;
                 settings["captureContent"] = content;
-                RunPlanResponse plan = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = _Dimensions, settings }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+                RunPlanResponse plan = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, selection = new string[] { "summarization" }, settings }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
                 CoreAssert.True(plan.Messages.Any(m => m.Code == RunMessageCodes.NoJudge && plan.Warnings.Contains(m.Text)), "plan warnings: " + String.Join("; ", plan.Warnings));
                 Run started = await StartAsync(host, subject, settings, ct).ConfigureAwait(false);
                 CoreAssert.Equal(String.Join(";", started.Warnings), String.Join(";", started.Messages.Select(m => m.Text)), "a new run has a code for each warning");

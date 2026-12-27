@@ -190,6 +190,21 @@ If nothing answers at `127.0.0.1` and the server runs in Docker, the address mea
 
 There is no component library, chart library or state library.
 
+### Explanations and units
+
+Everything a person can see or use has an explanation: labels, inputs, choices, buttons, tabs, menu entries, column headings,
+values and badges. It appears after a short wait under the pointer, at once with the keyboard, and closes with Escape. One component,
+`src/components/Hints.tsx`, shows the `data-hint` of the closest element, and screen readers get it with `aria-describedby`.
+
+Shared components take the text as a required property (`help`, `hint` or `about`), so a column or tile without one does not
+compile. `src/i18n/hints.ts` finds the texts: `fieldHelp.<name>` for a field, `statusHelp.<status>` for a status. Do not use the
+`title` attribute. `tests/e2e/hints.spec.ts` and `hint-dialogs.spec.ts` open every page and dialog, and fail when something visible
+has no explanation.
+
+A number never stands alone. Counts name what they count (`273 tokens`), large ones are shortened with their unit (`175.9K tokens`),
+and the explanation gives the exact value. `src/i18n/formatters.ts` has a function for each kind. A share is never rounded to
+0% or 100% when it is not exactly that: it reads `<0.1%` or `>99.9%`.
+
 ### When the contract changes
 
 ```sh
@@ -198,7 +213,7 @@ npm run contract:check    # fail when they differ from the contract
 npm run check
 ```
 
-A new field needs a name in `src/i18n/locales/en.json` (`field.<name>`). A test fails until it has one. A test also compares
+A new field needs a name in `src/i18n/locales/en.json` (`field.<name>`) and an explanation (`fieldHelp.<name>`). A test fails until it has both. A test also compares
 `src/config/runSettings.ts` with `RunSettingCatalog.cs`, and `mock/telemetry-catalog.json` with the inspectors.
 
 ## The mock API

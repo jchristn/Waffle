@@ -4,6 +4,7 @@ import { directionOf, SortButton, SortSelect } from './Sort.tsx';
 import TableBar from './TableBar.tsx';
 import TableScroll from './TableScroll.tsx';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../api/query.ts';
+import { hint } from '../i18n/hints.ts';
 import { useColumns, type ColumnChoice } from '../hooks/useColumns.ts';
 import { useNarrow } from '../hooks/useNarrow.ts';
 import { useStored } from '../hooks/useStored.ts';
@@ -12,7 +13,9 @@ import { sortRows, type SortValue } from '../utils/sortRows.ts';
 export interface LocalColumn<T> extends ColumnChoice {
   render: (row: T) => ReactNode;
   numeric?: boolean;
-  /** Longer explanation of a cell. */
+  /** What the column holds, shown on its heading and its cells. */
+  help: string;
+  /** Explanation of one cell, in place of `help`. */
   hint?: (row: T) => string;
   style?: (row: T) => CSSProperties | undefined;
   /** What the heading sorts by. Without it the column cannot be sorted. */
@@ -55,11 +58,11 @@ export default function LocalTable<T>({ id, label, columns, rows, rowId, pageSiz
       {rows.length === 0 ? empty && <p className="chart-none muted">{empty}</p> : (
         <TableScroll className={className} label={label}>
           <table className={`data${cards ? ' cards' : ''}${tableClass ? ` ${tableClass}` : ''}`} role={cards ? 'table' : undefined}>
-            <thead><tr>{choices.visible.map((c) => <th key={c.key} scope="col" className={c.numeric ? 'end' : undefined} aria-sort={c.sortBy ? directionOf(sort, c.key) : undefined}>{c.sortBy ? <SortButton column={c} sort={sort} onSort={change} /> : c.label}</th>)}</tr></thead>
+            <thead><tr>{choices.visible.map((c) => <th key={c.key} scope="col" {...hint(c.help, c.label)} className={c.numeric ? 'end' : undefined} aria-sort={c.sortBy ? directionOf(sort, c.key) : undefined}>{c.sortBy ? <SortButton column={c} sort={sort} onSort={change} /> : c.label}</th>)}</tr></thead>
             <tbody role={cards ? 'rowgroup' : undefined}>
               {ordered.slice(from, from + size).map((row, i) => (
                 <tr key={rowId(row, from + i)} role={cards ? 'row' : undefined}>
-                  {choices.visible.map((c) => <td key={c.key} role={cards ? 'cell' : undefined} data-label={cards && !c.pinned ? c.label : undefined} title={c.hint?.(row)} style={c.style?.(row)} className={cards && c.pinned ? 'cell-main' : c.numeric ? 'end num' : undefined}>{c.render(row)}</td>)}
+                  {choices.visible.map((c) => <td key={c.key} role={cards ? 'cell' : undefined} data-label={cards && !c.pinned ? c.label : undefined} {...hint(c.hint?.(row) || c.help, c.label)} style={c.style?.(row)} className={cards && c.pinned ? 'cell-main' : c.numeric ? 'end num' : undefined}>{c.render(row)}</td>)}
                 </tr>
               ))}
             </tbody>

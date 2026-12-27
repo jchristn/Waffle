@@ -14,6 +14,7 @@ import { useNarrow } from '../hooks/useNarrow.ts';
 import { useRemote } from '../hooks/useRemote.ts';
 import { useTableState } from '../hooks/useTableState.ts';
 import { formatNumber } from '../i18n/formatters.ts';
+import { fieldHelp, hint } from '../i18n/hints.ts';
 import i18next from '../i18n/index.ts';
 import { useText } from '../i18n/useText.ts';
 
@@ -27,13 +28,15 @@ export interface Column<T> {
   pinned?: boolean;
   hidden?: boolean;
   numeric?: boolean;
-  /** Longer explanation, shown on the heading. */
-  help?: string;
+  /** What the column holds, shown on its heading and its cells. */
+  help: string;
 }
 
 export interface Filter {
   name: string;
   label: string;
+  /** What the filter keeps. Without it, the explanation of the field with this name is shown. */
+  help?: string;
   type: 'text' | 'select' | 'number' | 'percent' | 'datetime';
   choices?: readonly { value: string; label: string }[];
   min?: number;
@@ -42,12 +45,14 @@ export interface Filter {
 }
 
 /** An action for the chosen rows. `done` clears the choice and loads the table again. `problem` says why it is not possible for these rows. */
-export interface BulkAction<T> { label: string; icon?: IconName; danger?: boolean; min?: number; max?: number; problem?: (rows: T[]) => string | null; onSelect: (rows: T[], done: () => void) => void }
+export interface BulkAction<T> { label: string; /** What the action does. */ hint: string; icon?: IconName; danger?: boolean; min?: number; max?: number; problem?: (rows: T[]) => string | null; onSelect: (rows: T[], done: () => void) => void }
 
 export interface DataTableProps<T> {
   /** Identifies saved columns and page size. */
   id: string;
   title?: string;
+  /** What the table lists, shown on its title. */
+  about?: string;
   columns: readonly Column<T>[];
   filters?: readonly Filter[];
   load: (query: Query, signal: AbortSignal) => Promise<Page<T>>;
@@ -120,7 +125,7 @@ function FilterInput({ filter, value, onChange }: { filter: Filter; value: strin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
   return (
-    <label className="filter">
+    <label className="filter" {...hint(filter.help ?? (fieldHelp(filter.name) || t('hint.filter', { name: filter.label })), filter.label)}>
       <span>{filter.label}</span>
       {filter.type === 'select' ? (
         <select value={value} onChange={(e) => onChange(e.target.value)}>
@@ -151,7 +156,7 @@ function toLocalInput(iso: string): string {
 
 /** Server-driven table: filters, sorting and paging are sent to the server and kept in the address. */
 export default function DataTable<T>(props: DataTableProps<T>) {
-  const { id, title, columns, filters = [], load, rowId, rowName, onOpen, actions, bulk, defaultSort = '', empty, tools, version = 0, refreshMs = 0, prefix = '' } = props;
+  const { id, title, about, columns, filters = [], load, rowId, rowName, onOpen, actions, bulk, defaultSort = '', empty, tools, version = 0, refreshMs = 0, prefix = '' } = props;
   const { t } = useText();
   const state = useTableState(id, filters.map((f) => f.name), defaultSort, prefix);
   const { page, size, sort } = state;
@@ -204,21 +209,21 @@ export default function DataTable<T>(props: DataTableProps<T>) {
 
   return (
     <section className="table-card" aria-label={title}>
-      {(title || tools) && <div className="table-title">{title && <h2>{title}</h2>}<div className="row">{tools}</div></div>}
+      {(title || tools) && <div className="table-title">{title && <h2 {...hint(about ?? t('hint.tableTitle'), title)}>{title}</h2>}<div className="row">{tools}</div></div>}
       <TableBar
         page={page} size={size} total={data ? total : null} onPage={state.setPage} onSize={state.setSize} choices={choices}
-        before={filters.length > 0 && <button type="button" className="btn btn-small filter-toggle" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}><Icon name="search" size={13} />{t('table.filters')}{active > 0 ? ` (${formatNumber(active)})` : ''}</button>}
-        after={<button type="button" className="icon-btn icon-btn-sm" onClick={reload} aria-label={t('common.refresh')} title={t('common.refresh')}><Icon name="refresh" size={14} /></button>}
+        before={filters.length > 0 && <button type="button" className="btn btn-small filter-toggle" data-hint={t('hint.filters')} aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}><Icon name="search" size={13} />{t('table.filters')}{active > 0 ? ` (${formatNumber(active)})` : ''}</button>}
+        after={<button type="button" className="icon-btn icon-btn-sm" onClick={reload} aria-label={t('common.refresh')} data-hint={t('hint.refresh')}><Icon name="refresh" size={14} /></button>}
       />
       {filters.length > 0 && (
         <div className={showFilters ? 'filters filters-open' : 'filters'}>
           {filters.map((f) => <FilterInput key={f.name} filter={f} value={state.filters[f.name] ?? ''} onChange={(v) => state.setFilter(f.name, v)} />)}
-          {active > 0 && <button type="button" className="btn btn-small" onClick={state.clearFilters}><Icon name="close" size={13} />{t('table.clearFilters')}</button>}
+          {active > 0 && <button type="button" className="btn btn-small" data-hint={t('hint.clearFilters')} onClick={state.clearFilters}><Icon name="close" size={13} />{t('table.clearFilters')}</button>}
         </div>
       )}
       {cards && rows.length > 0 && (bulk || sortable.length > 0) && (
         <div className="card-bar">
-          {bulk && <label className="check"><input type="checkbox" checked={allSelected} onChange={() => setSelected(new Set(allSelected ? [] : allIds))} /><span>{t('table.selectAll')}</span></label>}
+          {bulk && <label className="check" data-hint={t('hint.selectAll')}><input type="checkbox" checked={allSelected} onChange={() => setSelected(new Set(allSelected ? [] : allIds))} /><span>{t('table.selectAll')}</span></label>}
           {sortable.length > 0 && (
             <SortSelect columns={sortable} sort={sort} onSort={state.setSort} />
           )}
@@ -230,16 +235,16 @@ export default function DataTable<T>(props: DataTableProps<T>) {
           {bulk.map((b, i) => {
             const refused = refusals[i] ?? null;
             // A button with a reason stays reachable by keyboard, so that the reason is read with it.
-            return <button key={b.label} type="button" className={`btn btn-small ${b.danger ? 'btn-danger' : ''}`} disabled={refused === null && (chosen.length < (b.min ?? 1) || chosen.length > (b.max ?? Infinity))} aria-disabled={refused === null ? undefined : true} aria-describedby={refused === null ? undefined : `${id}-bulk-${i}`} onClick={() => { if (refused === null) b.onSelect(chosen, () => { setSelected(new Set()); reload(); }); }}>{b.icon && <Icon name={b.icon} size={13} />}{b.label}</button>;
+            return <button key={b.label} {...hint(refused ?? b.hint, b.label)} type="button" className={`btn btn-small ${b.danger ? 'btn-danger' : ''}`} disabled={refused === null && (chosen.length < (b.min ?? 1) || chosen.length > (b.max ?? Infinity))} aria-disabled={refused === null ? undefined : true} aria-describedby={refused === null ? undefined : `${id}-bulk-${i}`} onClick={() => { if (refused === null) b.onSelect(chosen, () => { setSelected(new Set()); reload(); }); }}>{b.icon && <Icon name={b.icon} size={13} />}{b.label}</button>;
           })}
-          <button type="button" className="btn btn-small btn-ghost" onClick={() => setSelected(new Set())}>{t('table.clearSelection')}</button>
+          <button type="button" className="btn btn-small btn-ghost" data-hint={t('hint.clearSelection')} onClick={() => setSelected(new Set())}>{t('table.clearSelection')}</button>
           {refusals.map((reason, i) => reason && <span key={bulk[i]!.label} id={`${id}-bulk-${i}`} className="bulk-reason small"><b>{bulk[i]!.label}</b>: {reason}</span>)}
         </div>
       )}
-      {error && data && <Notice tone="danger" action={<button type="button" className="btn btn-small" onClick={reload}>{t('common.retry')}</button>}>{errorText(error)}</Notice>}
+      {error && data && <Notice tone="danger" action={<button type="button" className="btn btn-small" data-hint={t('hint.retry')} onClick={reload}>{t('common.retry')}</button>}>{errorText(error)}</Notice>}
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : rows.length === 0 ? (
         active > 0
-          ? <Empty title={t('table.noMatches')} icon="search" action={<button type="button" className="btn" onClick={state.clearFilters}>{t('table.clearFilters')}</button>}>{t('table.noMatchesHelp')}</Empty>
+          ? <Empty title={t('table.noMatches')} icon="search" action={<button type="button" className="btn" data-hint={t('hint.clearFilters')} onClick={state.clearFilters}>{t('table.clearFilters')}</button>}>{t('table.noMatchesHelp')}</Empty>
           : <Empty title={empty.title} icon={empty.icon} action={empty.action}>{empty.body}</Empty>
       ) : (
         <div ref={scroller} className={windowed ? 'table-scroll table-windowed' : 'table-scroll'} onScroll={onScroll} aria-busy={loading} tabIndex={0} role="region" aria-label={title ?? t('table.rows')}>
@@ -247,16 +252,16 @@ export default function DataTable<T>(props: DataTableProps<T>) {
           <table className={cards ? `data cards${bulk ? ' cards-check' : ''}` : 'data'} role={cards ? 'table' : undefined}>
             <thead>
               <tr>
-                {bulk && <th scope="col" className="cell-check"><input type="checkbox" aria-label={t('table.selectAll')} checked={allSelected} onChange={() => setSelected(new Set(allSelected ? [] : allIds))} /></th>}
+                {bulk && <th scope="col" className="cell-check" data-hint={t('hint.selectAll')}><input type="checkbox" aria-label={t('table.selectAll')} checked={allSelected} onChange={() => setSelected(new Set(allSelected ? [] : allIds))} /></th>}
                 {visible.map((c) => {
                   const dir = directionOf(sort, c.key);
                   return (
-                    <th key={c.key} scope="col" className={c.numeric ? 'end' : undefined} title={c.help} aria-sort={c.sort ? dir : undefined}>
+                    <th key={c.key} scope="col" className={c.numeric ? 'end' : undefined} {...hint(c.help, c.label)} aria-sort={c.sort ? dir : undefined}>
                       {c.sort ? <SortButton column={c} sort={sort} onSort={state.setSort} /> : c.label}
                     </th>
                   );
                 })}
-                {actions && <th scope="col" className="cell-actions"><span className="sr-only">{t('table.actions')}</span></th>}
+                {actions && <th scope="col" className="cell-actions" data-hint={t('hint.rowActions')}><span className="sr-only">{t('table.actions')}</span></th>}
               </tr>
             </thead>
             <tbody role={cards ? 'rowgroup' : undefined}>
@@ -265,8 +270,8 @@ export default function DataTable<T>(props: DataTableProps<T>) {
                 const key = rowId(row);
                 return (
                   <tr key={key} role={cards ? 'row' : undefined} className={onOpen ? 'clickable' : undefined} aria-selected={bulk ? selected.has(key) : undefined} onClick={(e) => open(e, row)}>
-                    {bulk && <td role={cards ? 'cell' : undefined} className="cell-check"><input type="checkbox" aria-label={t('table.select', { name: rowName(row) })} checked={selected.has(key)} onChange={() => toggle(key)} /></td>}
-                    {visible.map((c) => <td key={c.key} role={cards ? 'cell' : undefined} data-label={cards && !c.pinned ? c.label : undefined} className={cards ? (c.pinned ? 'cell-main' : undefined) : c.numeric ? 'end num' : undefined}>{c.pinned && onOpen ? <PrimaryCell onOpen={() => onOpen(row)}>{c.render(row)}</PrimaryCell> : c.render(row)}</td>)}
+                    {bulk && <td role={cards ? 'cell' : undefined} className="cell-check" data-hint={t('hint.selectRow')}><input type="checkbox" aria-label={t('table.select', { name: rowName(row) })} checked={selected.has(key)} onChange={() => toggle(key)} /></td>}
+                    {visible.map((c) => <td key={c.key} {...hint(c.help, c.label)} role={cards ? 'cell' : undefined} data-label={cards && !c.pinned ? c.label : undefined} className={cards ? (c.pinned ? 'cell-main' : undefined) : c.numeric ? 'end num' : undefined}>{c.pinned && onOpen ? <PrimaryCell onOpen={() => onOpen(row)}>{c.render(row)}</PrimaryCell> : c.render(row)}</td>)}
                     {actions && <td role={cards ? 'cell' : undefined} className="cell-actions"><ActionMenu name={rowName(row)} actions={actions(row)} /></td>}
                   </tr>
                 );

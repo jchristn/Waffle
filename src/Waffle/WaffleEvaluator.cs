@@ -347,6 +347,7 @@ namespace Waffle
             JudgeEstimate judged = new JudgeEstimate();
             foreach (PlannedCase planned in plan.Cases.Where(p => p.Applicable)) judged.Add(planned.Case, config.For(planned.Case.TemplateId));
             judged.WriteTo(plan);
+            foreach (PlannedCase planned in plan.Cases.Where(p => p.Applicable || p.Reason == CaseApplicability.NeedsJudge)) plan.JudgedChecks = Guard.Add(plan.JudgedChecks, JudgeEstimate.Checks(planned.Case));
             foreach (ReportMessage unpriced in config.UnpricedJudges(plan.Cases.Where(p => p.Applicable).Select(p => p.Case))) MessageLog.Add(warnings, unpriced);
             foreach (ReportMessage tight in BudgetOutlook.Warnings(config.Caps(), plan)) MessageLog.Add(warnings, tight);
             plan.Warnings.AddRange(warnings);
@@ -1004,12 +1005,14 @@ namespace Waffle
                 }
                 sent = true;
                 state.Started();
+                Report(context.Progress, state.Snapshot(EvaluationPhaseEnum.Running, context.Gateway.Budget, null));
                 Raise(Events.TrialStarted, new TrialEvent { CaseId = testCase.CaseId, Dimension = testCase.Dimension, Trial = trial });
                 outcome.Counters.Retrying = e =>
                 {
                     e.CaseId = testCase.CaseId;
                     e.Dimension = testCase.Dimension;
                     e.Trial = trial;
+                    Report(context.Progress, state.Snapshot(EvaluationPhaseEnum.Running, context.Gateway.Budget, e.Message));
                     Raise(Events.Retry, e);
                 };
                 outcome.Counters.AttemptEnded = a => context.Recorder.AttemptAsync(testCase.CaseId, trial, a);

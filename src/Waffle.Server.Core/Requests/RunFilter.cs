@@ -9,6 +9,7 @@ namespace Waffle.Server.Core.Requests
     public class RunFilter : EnumerationQuery
     {
         private RunStateEnum? _State = null;
+        private RunStateGroupEnum? _StateGroup = null;
         private RunSourceEnum? _Source = null;
         private string? _Step = null;
         private string? _RunnerId = null;
@@ -30,6 +31,15 @@ namespace Waffle.Server.Core.Requests
         {
             get { return _State; }
             set { _State = Require.Defined(value); }
+        }
+
+        /// <summary>
+        /// Only runs in one of the states of this group.
+        /// </summary>
+        public RunStateGroupEnum? StateGroup
+        {
+            get { return _StateGroup; }
+            set { _StateGroup = Require.Defined(value); }
         }
 
         /// <summary>
@@ -164,6 +174,7 @@ namespace Waffle.Server.Core.Requests
         {
             Require.NotNull(conditions, nameof(conditions));
             conditions.Equal("state", State);
+            if (StateGroup != null) conditions.In("state", RunStates.Of(StateGroup.Value));
             conditions.Equal("source", Source);
             conditions.InList("steps", Step);
             conditions.Equal("runner_id", RunnerId);

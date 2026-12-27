@@ -89,7 +89,8 @@ test.describe('cost totals', () => {
       await answer(page, (_, i) => (i === 0 ? { costUsd: 1.5, pricedRuns: 2, unpricedRuns: 1 } : i === 1 ? { costUsd: null, pricedRuns: 0, unpricedRuns: 4 } : { costUsd: 0, pricedRuns: 0, unpricedRuns: 0 }));
       await go(page, route);
       await expect(tile(page).locator('.tile-value')).toHaveText('$1.50');
-      await expect(tile(page).locator('.tile-note')).toHaveText('Covers 2 of 7 runs. The others have no prices.');
+      await expect(tile(page).locator('.tile-note')).toHaveText('2 of 7 runs have prices');
+      await expect(page.locator('#main')).not.toContainText('..');
     });
     test(`${route} shows a complete total without a remark`, async ({ page }) => {
       await signIn(page);

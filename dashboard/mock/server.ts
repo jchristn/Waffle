@@ -100,6 +100,7 @@ function select(rows: Row[], c: Call): Row[] {
     else if (f === 'labelName') result = result.filter((r) => wanted in (r.labels as object));
     else if (f === 'labelValue') result = result.filter((r) => Object.values(r.labels as object).includes(wanted));
     else if (f === 'groupBy') continue;
+    else if (f === 'stateGroup') { if (wanted !== 'open' && wanted !== 'unsuccessful') throw new Failure(400, 'validationFailed', 'No such group.', [f]); result = result.filter((r) => (wanted === 'open' ? OPEN.has(String(r.state)) : r.state === 'failed' || r.state === 'incomplete')); }
     else if (f === 'step') result = result.filter((r) => (r.steps as string[]).includes(wanted));
     else result = result.filter((r) => String(r[f]) === wanted);
   }

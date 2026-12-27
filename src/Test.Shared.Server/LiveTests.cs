@@ -78,10 +78,21 @@ namespace Test.Shared.Server
             Run run = await ExecutorApiTests.StartAsync(host, subject, ExecutorApiTests.Settings(2, 2), ct).ConfigureAwait(false);
             Run live = await UntilAsync(host, run.Id, 2, ct).ConfigureAwait(false);
             CoreAssert.True(live.Requests >= live.CompletedTrials && live.ChecksTotal > 0 && live.ChecksPassed > 0 && live.InputTokens > 0 && live.OutputTokens > 0, "every counter: " + Numbers(live));
-            CoreAssert.Equal(0, (await host.Server.Services.Database.Runs.ReadAsync(TenantScope.All, run.Id, ct).ConfigureAwait(false))!.CompletedTrials, "the database is not written for every trial");
             Follows(live, (await host.Viewer.GetAsync("/api/v1/runs", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().Objects.Single(r => r.Id == run.Id), "in the list");
             RunUsage usage = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/usage", ct).ConfigureAwait(false)).Expect(200).As<RunUsage>();
             CoreAssert.True(usage.Requests >= live.Requests && usage.InputTokens >= live.InputTokens, "usage: " + usage.Requests);
+            // The analytics read the database, which gets the counters now and then.
+            host.Server.Services.Scheduler.CountInterval = TimeSpan.Zero;
+            host.Server.Services.Scheduler.Wake();
+            long counted = 0;
+            for (int i = 0; i < 300 && counted < live.CompletedTrials; i++)
+            {
+                await Task.Delay(10, ct).ConfigureAwait(false);
+                counted = (await host.Server.Services.Database.Runs.ReadAsync(TenantScope.All, run.Id, ct).ConfigureAwait(false))!.CompletedTrials;
+            }
+            CoreAssert.True(counted >= live.CompletedTrials, "stored while it runs: " + counted);
+            List<UsageGroup> days = (await host.Viewer.GetAsync("/api/v1/analytics/usage?groupBy=day", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<UsageGroup>>().Objects;
+            CoreAssert.True(days.Sum(d => d.Trials) >= whole.CompletedTrials + counted && days.Sum(d => d.OutputTokens) >= whole.OutputTokens + live.OutputTokens, "analytics count a run in progress: " + days.Sum(d => d.Trials));
             using (McpTestClient mcp = await McpTestClient.ConnectAsync(host.Viewer, ct).ConfigureAwait(false))
             {
                 McpToolReply reply = await mcp.CallAsync("waffle_get_run", new { runId = run.Id }, ct).ConfigureAwait(false);

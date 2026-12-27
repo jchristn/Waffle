@@ -36,7 +36,7 @@ test('sign-in shows the default account, explains problems and signs in', async 
   await page.locator('button[type=submit].btn-primary').click();
   // The address asked for is kept, and nothing asks for another password.
   await expect(page).toHaveURL(/\/runs\?size=10/);
-  await expect(page.locator('header .chip[title="Live"]')).toBeVisible();
+  await expect(page.locator('header .chip[data-hint-title="Live"]')).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(field(page, 'password')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('waffle.token'))).toBeNull();
@@ -443,7 +443,7 @@ test('a model is chosen from the list of its endpoint, and every failure is expl
   }
   expect(await accessibility(page)).toEqual([]);
   // The server is there, so nothing says that the connection was lost.
-  await expect(page.locator('header .chip[title="Live"]')).toBeVisible();
+  await expect(page.locator('header .chip[data-hint-title="Live"]')).toBeVisible();
   await field(page, 'runnerOnly').selectOption('true');
   await list.click();
   await expect(dialog).toContainText('Only a runner can reach this endpoint');
@@ -639,7 +639,7 @@ test('a server setting is checked, saved and applied by a restart', async ({ pag
   await restart.click();
   await page.getByRole('alertdialog').getByRole('button', { name: /restart/i }).click();
   await expect(page.locator('body')).toContainText('The server is back.', { timeout: 20000 });
-  await expect(page.locator('header .chip[title="Live"]')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('header .chip[data-hint-title="Live"]')).toBeVisible({ timeout: 20000 });
   // Nothing is left that needs a restart.
   await go(page, '/settings');
   await expect(port).toHaveValue('8850');
