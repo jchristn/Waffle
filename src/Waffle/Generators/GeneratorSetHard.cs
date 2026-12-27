@@ -7,6 +7,7 @@ namespace Waffle.Generators
     using Waffle.Generators.Computed;
     using Waffle.Generators.Context.Records;
     using Waffle.Generators.Instructions.Combined;
+    using Waffle.Generators.Policy.Cases;
     using Waffle.Generators.Reasoning.Contest;
     using Waffle.Generators.Reasoning.State;
     using Waffle.Generators.Reasoning.Story;
@@ -36,9 +37,13 @@ namespace Waffle.Generators
             registry.Register(new CombinedGenerator());
             registry.Register(new TrackingGenerator());
             registry.Register(new AggregationGenerator());
+            registry.Register(new ComparisonGenerator());
+            registry.Register(new HandbookGenerator());
+            registry.Register(new MeaningGenerator());
             registry.Register(new ExecutionGenerator());
             registry.Register(new FunctionGenerator());
             registry.Register(new WorkflowGenerator());
+            registry.Register(new PolicyCasesGenerator());
         }
 
         /// <summary>
@@ -54,6 +59,7 @@ namespace Waffle.Generators
             registry.Register(new ScriptTestsChecker());
             registry.Register(new ScriptInputChecker());
             registry.Register(new WorkflowOrderChecker());
+            registry.Register(new CallSequenceChecker());
         }
     }
 }

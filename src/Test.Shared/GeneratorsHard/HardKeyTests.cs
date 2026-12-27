@@ -71,9 +71,12 @@ namespace Test.Shared.GeneratorsHard
                 }),
                 new TestCaseDescriptor(_Suite, "Tracking", "Reading the notes gives every register", ct => Compare("context.tracking.registers", 25, 6, NotesReader.Solve, ct)),
                 new TestCaseDescriptor(_Suite, "Aggregation", "Reading the notes gives every count", ct => Compare("context.aggregation.ledger", 45, 6, NotesReader.Solve, ct)),
+                new TestCaseDescriptor(_Suite, "Comparison", "Comparing the two lists entry by entry gives every key", ct => Compare("context.comparison.lists", 20, 6, RulesReader.Lists, ct)),
+                new TestCaseDescriptor(_Suite, "Handbook", "Applying the rules that fit gives every price", ct => Compare("context.rules.handbook", 40, 6, RulesReader.Permit, ct)),
+                new TestCaseDescriptor(_Suite, "Meaning", "Exactly one person has the traits that are asked for", ct => Compare("context.meaning.person", 40, 6, RulesReader.Person, ct)),
                 new TestCaseDescriptor(_Suite, "ContextLength", "Long notes stay below the default context, and the question comes after them", async ct =>
                 {
-                    foreach (string id in new string[] { "context.tracking.registers", "context.aggregation.ledger" })
+                    foreach (string id in new string[] { "context.tracking.registers", "context.aggregation.ledger", "context.rules.handbook", "context.meaning.person" })
                     {
                         foreach (CaseInstance c in await HardCases.Make(id, 10, 3, ct).ConfigureAwait(false))
                         {

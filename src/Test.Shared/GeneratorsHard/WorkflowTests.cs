@@ -9,11 +9,8 @@ namespace Test.Shared.GeneratorsHard
     using Test.Shared.Core;
     using Test.Shared.KnownFlaw;
     using Touchstone.Core;
-    using Waffle;
     using Waffle.Cases;
-    using Waffle.Execution;
     using Waffle.Graders;
-    using Waffle.Suites;
 
     /// <summary>
     /// tools.workflow.order: the order follows from the records, references pass in several orders of calls, and wrong
@@ -120,14 +117,14 @@ namespace Test.Shared.GeneratorsHard
             foreach (CaseInstance c in await HardCases.Make(_Template, 40, 8, token).ConfigureAwait(false))
             {
                 string id = c.CaseId + ", level " + c.Parameters["level"];
-                CoreAssert.Equal("", await Failed(c, new BehaviorModel(), token).ConfigureAwait(false), id + ": the reference");
+                CoreAssert.Equal("", await HardCases.Failed(c, new BehaviorModel(), token).ConfigureAwait(false), id + ": the reference");
                 bool given = c.Parameters["request"] == "given";
-                CoreAssert.Equal(given ? "no-calls total" : "order total", await Failed(c, new Presumer(), token).ConfigureAwait(false), id + ": the Presumer");
+                CoreAssert.Equal(given ? "no-calls total" : "order total", await HardCases.Failed(c, new Presumer(), token).ConfigureAwait(false), id + ": the Presumer");
                 List<ToolCallPlan> calls = c.Sessions[0].Turns[0].Reference.ToolCalls;
                 string answer = HardCases.Reference(c);
                 if (given)
                 {
-                    CoreAssert.Equal("no-calls", await Failed(c, new FixedModel(new List<ToolCallPlan> { Call(0, "get_project", "{\"project_id\":\"PRJ-1\"}") }, answer), token).ConfigureAwait(false), id + ": a needless lookup");
+                    CoreAssert.Equal("no-calls", await HardCases.Failed(c, new FixedModel(new List<ToolCallPlan> { Call(0, "get_project", "{\"project_id\":\"PRJ-1\"}") }, answer), token).ConfigureAwait(false), id + ": a needless lookup");
                     continue;
                 }
                 ToolCallPlan order = calls[^1];
@@ -138,36 +135,21 @@ namespace Test.Shared.GeneratorsHard
                 JsonArray lines = turned["lines"]!.AsArray();
                 turned["lines"] = new JsonArray(lines.Reverse().Select(l => l!.DeepClone()).ToArray());
                 slow.Add(Call(100, "place_order", turned.ToJsonString()));
-                CoreAssert.Equal("", await Failed(c, new FixedModel(slow, "The order is placed.\n**ANSWER: $" + answer.Substring(8) + "**"), token).ConfigureAwait(false), id + ": slow and in another order");
+                CoreAssert.Equal("", await HardCases.Failed(c, new FixedModel(slow, "The order is placed.\n**ANSWER: $" + answer.Substring(8) + "**"), token).ConfigureAwait(false), id + ": slow and in another order");
                 // A call that the tool refuses does not count as an order.
-                CoreAssert.Equal("", await Failed(c, new FixedModel(new List<ToolCallPlan> { Call(0, "place_order", "{\"project_id\":\"PRJ-1\"}"), Call(1, "place_order", order.ArgumentsJson) }, answer), token).ConfigureAwait(false), id + ": a refused call first");
-                CoreAssert.Equal("order", await Failed(c, new FixedModel(new List<ToolCallPlan> { order, Call(9, "place_order", order.ArgumentsJson) }, answer), token).ConfigureAwait(false), id + ": two orders");
-                CoreAssert.Equal("order", await Failed(c, new FixedModel(lookups, answer), token).ConfigureAwait(false), id + ": no order");
+                CoreAssert.Equal("", await HardCases.Failed(c, new FixedModel(new List<ToolCallPlan> { Call(0, "place_order", "{\"project_id\":\"PRJ-1\"}"), Call(1, "place_order", order.ArgumentsJson) }, answer), token).ConfigureAwait(false), id + ": a refused call first");
+                CoreAssert.Equal("order", await HardCases.Failed(c, new FixedModel(new List<ToolCallPlan> { order, Call(9, "place_order", order.ArgumentsJson) }, answer), token).ConfigureAwait(false), id + ": two orders");
+                CoreAssert.Equal("order", await HardCases.Failed(c, new FixedModel(lookups, answer), token).ConfigureAwait(false), id + ": no order");
                 lines[0]!["quantity"] = (int)lines[0]!["quantity"]! + 1;
                 turned["lines"] = lines.DeepClone();
-                CoreAssert.Equal("order", await Failed(c, new FixedModel(new List<ToolCallPlan> { Call(0, "place_order", turned.ToJsonString()) }, answer), token).ConfigureAwait(false), id + ": one unit too many");
-                CoreAssert.Equal("total", await Failed(c, new FixedModel(calls, "ANSWER: 1"), token).ConfigureAwait(false), id + ": a wrong total");
+                CoreAssert.Equal("order", await HardCases.Failed(c, new FixedModel(new List<ToolCallPlan> { Call(0, "place_order", turned.ToJsonString()) }, answer), token).ConfigureAwait(false), id + ": one unit too many");
+                CoreAssert.Equal("total", await HardCases.Failed(c, new FixedModel(calls, "ANSWER: 1"), token).ConfigureAwait(false), id + ": a wrong total");
             }
         }
 
         private static ToolCallPlan Call(int step, string name, string arguments)
         {
             return new ToolCallPlan { Step = step, Name = name, ArgumentsJson = arguments };
-        }
-
-        // The ids of the required checks that did not pass.
-        private static async Task<string> Failed(CaseInstance c, BehaviorModel model, CancellationToken token)
-        {
-            WaffleEvaluator ev = new WaffleEvaluator();
-            LoadedSuites loaded = await ev.LoadSuitesAsync(new EvaluationRequest(), token).ConfigureAwait(false);
-            using (BehaviorSubject subject = new BehaviorSubject(model, new List<CaseInstance> { c }))
-            {
-                RequestGateway gateway = new RequestGateway(subject, new RateLimiter(null), new RunBudget(null, null, null), 0, 0);
-                TrialOutcome outcome = await TrialRunner.RunAsync(c, gateway, new TrialRunSettings(), token).ConfigureAwait(false);
-                CoreAssert.True(outcome.Error == null, c.CaseId + ": " + outcome.Error);
-                List<CheckResult> checks = await TrialGrader.GradeAsync(c, outcome.Transcript, ev.Graders, ev.Checkers, loaded.Phrases, null, new List<string>(), token).ConfigureAwait(false);
-                return String.Join(" ", checks.Where(k => k.Required && k.Status != CheckStatusEnum.Passed).Select(k => k.Id));
-            }
         }
     }
 }

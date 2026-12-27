@@ -516,7 +516,7 @@ Built-in checkers:
 | `pathsExist` | `paths` (newline-separated), optional `expected` | Every path-like token in the response is one of `paths` (or a trailing part of one), and the response mentions `expected` when given. |
 
 Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram`,
-`computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`,
+`computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`, `callSequence`,
 `agencyVerified` and `policyLookup`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. Actions of tools on the simulated
 files are only for generators, not for suite files. You can register your own in code (see
 [LIBRARY.md](LIBRARY.md#graders-and-checkers)).

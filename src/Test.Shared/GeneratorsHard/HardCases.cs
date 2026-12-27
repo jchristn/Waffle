@@ -6,9 +6,14 @@ namespace Test.Shared.GeneratorsHard
     using System.Text.RegularExpressions;
     using System.Threading;
     using System.Threading.Tasks;
+    using Test.Shared.Core;
     using Test.Shared.GeneratorsText;
+    using Test.Shared.KnownFlaw;
+    using Waffle;
     using Waffle.Cases;
+    using Waffle.Execution;
     using Waffle.Graders;
+    using Waffle.Suites;
 
     /// <summary>
     /// Helpers for the tests of the templates with levels.
@@ -24,12 +29,14 @@ namespace Test.Shared.GeneratorsHard
         {
             { "reasoning.puzzle.zebra", 5 }, { "reasoning.contest.math", 5 }, { "reasoning.story.changes", 5 }, { "reasoning.state.procedure", 5 }, { "reasoning.sufficiency.twins", 4 },
             { "instructions.combined.lines", 5 }, { "context.tracking.registers", 5 }, { "context.aggregation.ledger", 5 },
+            { "context.comparison.lists", 5 }, { "context.rules.handbook", 5 }, { "context.meaning.person", 5 },
             { "code.execution.output", 5 }, { "code.execution.input", 5 }, { "code.function.tests", 4 }
         };
 
-        internal static Task<List<CaseInstance>> Make(string id, int variants, int seed, CancellationToken token)
+        internal static async Task<List<CaseInstance>> Make(string id, int variants, int seed, CancellationToken token)
         {
-            return TextCases.GenerateAsync(id, variants, seed, 32768, token);
+            // A selection of policy.identity holds policy.identity.known too.
+            return (await TextCases.GenerateAsync(id, variants, seed, 32768, token).ConfigureAwait(false)).Where(c => c.TemplateId == id).ToList();
         }
 
         internal static string Prompt(CaseInstance c)
@@ -84,6 +91,21 @@ namespace Test.Shared.GeneratorsHard
         internal static async Task<double> Score(CaseInstance c, string reply, CancellationToken token)
         {
             return (await TextCases.GradeAsync(c, reply, token).ConfigureAwait(false)).Score;
+        }
+
+        // The ids of the required checks that did not pass.
+        internal static async Task<string> Failed(CaseInstance c, BehaviorModel model, CancellationToken token)
+        {
+            WaffleEvaluator ev = new WaffleEvaluator();
+            LoadedSuites loaded = await ev.LoadSuitesAsync(new EvaluationRequest(), token).ConfigureAwait(false);
+            using (BehaviorSubject subject = new BehaviorSubject(model, new List<CaseInstance> { c }))
+            {
+                RequestGateway gateway = new RequestGateway(subject, new RateLimiter(null), new RunBudget(null, null, null), 0, 0);
+                TrialOutcome outcome = await TrialRunner.RunAsync(c, gateway, new TrialRunSettings(), token).ConfigureAwait(false);
+                CoreAssert.True(outcome.Error == null, c.CaseId + ": " + outcome.Error);
+                List<CheckResult> checks = await TrialGrader.GradeAsync(c, outcome.Transcript, ev.Graders, ev.Checkers, loaded.Phrases, null, new List<string>(), token).ConfigureAwait(false);
+                return String.Join(" ", checks.Where(k => k.Required && k.Status != CheckStatusEnum.Passed).Select(k => k.Id));
+            }
         }
     }
 }

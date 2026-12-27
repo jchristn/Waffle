@@ -94,6 +94,45 @@
       "options": {
         "levels": [ 1, 2, 3, 4, 5 ]
       }
+    },
+    {
+      "id": "context.comparison.lists",
+      "subDimension": "context.comparison",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Two long versions of one list; name every entry that changed.",
+      "generator": "contextComparison",
+      "options": {
+        "levels": [ 1, 2, 3, 4, 5 ]
+      }
+    },
+    {
+      "id": "context.rules.handbook",
+      "subDimension": "context.rules",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Rules with exceptions and later changes, spread over long notes, decide one price.",
+      "generator": "contextHandbook",
+      "options": {
+        "levels": [ 1, 2, 3, 4, 5 ]
+      }
+    },
+    {
+      "id": "context.meaning.person",
+      "subDimension": "context.meaning",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A question that shares no telling word with the sentence that answers it.",
+      "generator": "contextMeaning",
+      "options": {
+        "levels": [ 1, 2, 3, 4, 5 ]
+      }
     }
   ]
 }

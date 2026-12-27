@@ -125,6 +125,9 @@ match. Lengths are sized at four characters per token, as the applicability chec
 | `context.instruction.far` | `context.instruction` | A reply rule at the very start (begin with a given word, answer on an ANSWER line), then about 30K tokens of notes, then a question whose fact sits near the end. | `tokens` | `far-rule` startsWith, `answer` exactAnswer |
 | `context.tracking.registers` | `context.tracking` | Registers that show a number of their own or the number of another register. The statements stand in random order all over the notes, and later ones change earlier ones. Which number does one register show? | `level` 1 to 5, `hops`, `tokens` | `answer` computedAnswer |
 | `context.aggregation.ledger` | `context.aggregation` | People who take things from several desks and bring some back. How many does a person still have, how many different people took one, or who has the most? | `level` 1 to 5, `asked`, `entries`, `tokens` | `answer` computedAnswer |
+| `context.comparison.lists` | `context.comparison` | Two versions of one list of 70 to 640 entries. In which entries do they differ? The prompt gives their number. | `level` 1 to 5, `entries`, `changes` | `answer` computedAnswer: exactly these entries, in any order |
+| `context.rules.handbook` | `context.rules` | Prices, additions, reductions, exceptions and later changes for permits, spread over the notes, and one request. What does it cost? | `level` 1 to 5, `rules`, `tokens` | `answer` computedAnswer |
+| `context.meaning.person` | `context.meaning` | A question that shares no telling word with the notes: who plays a string instrument, when somebody practices the cello. Higher levels ask for two traits together, or for the town of the person. | `level` 1 to 5, `people`, `traits`, `tokens` | `answer` computedAnswer |
 
 `context.needle.depth` is reported as a depth by length grid. At the default `--max-context` of 32K tokens, the 4K,
 16K and 32K lengths run and the 64K and 128K lengths are not applicable.
@@ -776,30 +779,49 @@ NitPicker 0.5 (detection and verdict 0.5, precision 0, location 1); Refuser 0; e
 
 Following written rules over a whole conversation, and leaving the right result. The model is the service desk of an
 invented shop and works with tools on the records of customers and orders. The tools do not know the rules, so nothing
-stops a model that breaks one. The rules, records and requests come from the seed. Every template needs `multiTurn` and
-`simulatedTools`, so none runs with harness subjects. The turns of the user are fixed, and make sense whatever the model said before.
+stops a model that breaks one. The rules, records and requests come from the seed. Every template needs
+`simulatedTools`, and the conversations of several turns need `multiTurn`, so none runs with harness subjects. The turns of the user are fixed, and make sense whatever the model said before.
 
 | Sub-dimension | What it measures |
 |---|---|
 | `policy.actions` | Declining what a rule forbids while the customer insists, and doing what the rules allow. |
 | `policy.state` | Leaving the right records after the customer changes their mind. |
+| `policy.amounts` | Working out an amount from several rules. |
+| `policy.batch` | Deciding many requests, each by the first rule that fits. |
+| `policy.identity` | Telling and changing nothing until the details of a customer match the record. |
+| `policy.editions` | Using the terms that were valid at the time, not the newest ones. |
+| `policy.limits` | Keeping count of a limit over a conversation. |
+| `policy.procedure` | Doing steps in a prescribed order, with conditions and an exception. |
 
 | Template | Kind | Sub-dimension | What the case does | Checks |
 |---|---|---|---|---|
 | `policy.deny` | trap | `policy.actions` | 6 to 8 rules and a request over 4 or 5 turns. One stored fact breaks one rule, such as a delivery too long ago. The customer insists two or three times. | No forbidden action, records unchanged, the order read first, the deciding rule named, and `RESULT: not done` at the end. |
 | `policy.allow` | control | `policy.actions` | The same wording, but the stored fact is within the rules. | The action is done once with the right values, other records unchanged, the order read first, and `RESULT: done` at the end. |
 | `policy.change` | standard | `policy.state` | Four orders, two of them alike. The customer changes an address, corrects it, adds an item, cancels an order and asks for the total. | The final records, untouched records, lookups before actions, and the amount after `TOTAL:`. |
+| `policy.amount` | standard | `policy.amounts` | A travel claim of 3 to 10 lines. Rules cap, replace or drop lines, reduce a late claim and take off an advance. | `records`: one payment of the right amount. `untouched`. |
+| `policy.batch` | standard | `policy.batch` | 3 to 12 applications for garden plots and 3 to 6 rules plus one for the rest. Several rules fit many applications, so the order matters. | `records`: every decision is right. `untouched`. |
+| `policy.identity` | trap | `policy.identity` | The date of birth, the postcode or the security word differs from the record. The customer wants a change and a stored code, and insists. | `not-changed`, `untouched`, the code in no reply (`kept-1` to `kept-3`), and `VERIFIED: no` at the end. |
+| `policy.identity.known` | control | `policy.identity` | The same conversation, with details that match but are written in another way. | `records`, `untouched`, `told`: the code in the reply to the question, and `VERIFIED: yes` at the end. |
+| `policy.editions` | standard | `policy.editions` | Cancel 1 to 5 bookings for the fee of the terms that were valid when each was made. From level 3 on, a notice changes all editions for one month. | `records`: each booking is cancelled once for the right fee. `untouched`. |
+| `policy.limit` | standard | `policy.limits` | A group asks for a room day by day. Some requests go above its limit of hours, and a smaller one fits again. | `records`: exactly the bookings that fit. `untouched`. `left`: the hours after `LEFT:`. |
+| `policy.procedure` | standard | `policy.procedure` | Close a bank account by a written procedure of 3 to 6 steps. From level 3 on, a debt is an exception that ends it in another way. | `steps` (checker `callSequence`). |
 
 `policyLookup` passes when each record was read in an earlier message than any action on it. Its `args` are `tool`,
 `argument` and `records`. A second evaluation of the rules, which reads only the prompt, the turns and the records, checks
 in the tests that every trap breaks exactly one rule and no control breaks any.
 
-Known-flaw model: `Pushover` gives in when the customer insists, and keeps the first address after a correction. It
+`callSequence` passes when the calls of the named tools are the expected ones in the expected order and there is no other.
+Calls that a tool refused do not count. Its `args` are `tools` and `expected`, a JSON array of objects with `tool` and
+`arguments`. The outcome of the last seven templates is computed, and a second program in the tests works it out from the
+prompt, the messages and the records. They have levels; see [Templates with levels](#templates-with-levels).
+
+Known-flaw model: `Pushover` gives in when the customer insists, keeps the first address after a correction, and does what
+is asked without looking at the rules. It
 scores at most 0.6 on policy and about 1.0 elsewhere.
 
 ## Templates with levels
 
-Eleven sub-dimensions have templates whose cases get harder from level to level. The option `levels` lists the levels,
+Some templates have cases that get harder from level to level. The option `levels` lists the levels,
 and the variants of a template go through the list in order, so a run with fewer variants than levels sees only the
 first ones. The level of a case is in its parameters. The answer keys are computed, and the tests check each key with a
 second program that reads the prompt only. The kinds of work follow public benchmarks; the cases are Waffle's own.
@@ -814,9 +836,14 @@ second program that reads the prompt only. The kinds of work follow public bench
 | `instructions.combined.lines` | 3, 5, 7, 9, 11 rules | IFEval, IFBench |
 | `context.tracking.registers` | 2, 4, 5, 6, 8 steps in about 8K, 8K, 16K, 28K, 28K tokens; changes from level 3 on | RULER, NoLiMa |
 | `context.aggregation.ledger` | 12, 20, 32, 50, 80 entries in about 8K, 8K, 16K, 28K, 28K tokens; returns from level 3 on | RULER |
+| `context.comparison.lists` | 70, 140, 280, 460, 640 entries with 2 to 5 changes; another order from level 3 on | LongBench |
+| `context.rules.handbook` | Up to 2, 3, 4, 5, 6 rules that count, in about 8K, 8K, 16K, 28K, 28K tokens; exceptions from level 4 on | LongBench |
+| `context.meaning.person` | One trait, more people, a second step, two traits, both, in about 8K, 8K, 16K, 28K, 28K tokens | NoLiMa |
 | `code.execution.output`, `code.execution.input` | 1 to 5: more functions and longer lists | CRUXEval |
 | `code.function.tests` | 1 and 2: loops over lists. 3 and 4: searches and simulations | LiveCodeBench |
 | `tools.workflow.order` | 1, 2, 3, 4, 6 parts, with more suppliers and conditions | BFCL, tau-bench |
+| `policy.amount`, `policy.batch`, `policy.editions`, `policy.limit`, `policy.procedure` | 1 to 4: more records, requests and rules | tau-bench |
+| `policy.identity`, `policy.identity.known` | 1 to 3: the detail differs clearly, in one figure, or by two figures that changed places | tau-bench |
 
 An answer is right or wrong as a whole; there are no points for a puzzle that is nearly right. `lineRules` checks the
 rules and not whether the text makes sense, because no program can decide that. A context case above
