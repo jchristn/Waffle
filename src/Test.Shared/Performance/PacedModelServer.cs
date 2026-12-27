@@ -146,6 +146,8 @@ namespace Test.Shared.Performance
                         client.LingerState = new LingerOption(true, 0);
                         return false;
                     }
+                    // A chunk of length 0 is the end of a reply. The end below would then be read as the start of the next one.
+                    if (chunk.Data.Length == 0) continue;
                     await WriteAsync(stream, chunk.Data.Length.ToString("x", CultureInfo.InvariantCulture) + "\r\n").ConfigureAwait(false);
                     await stream.WriteAsync(chunk.Data.AsMemory(), _Stop.Token).ConfigureAwait(false);
                     await WriteAsync(stream, "\r\n").ConfigureAwait(false);
