@@ -257,6 +257,8 @@ test.describe('the columns of every table', () => {
       await page.setViewportSize({ width, height: 900 });
       await signIn(page, { as });
       await go(page, '/runs');
+      // Fonts differ in width between systems, so there must be room to spare.
+      await page.addStyleTag({ content: '#main table.data { letter-spacing: 0.15px; }' });
       expect(await page.locator('#main .table-scroll').first().evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(1);
       await expect(page.locator('#main table.data thead')).toContainText(/Name.*State.*Score.*Model.*Duration.*Started/);
     });

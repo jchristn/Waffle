@@ -143,7 +143,7 @@ legend { padding: 0 6px; font-weight: 650; font-size: var(--fs-sm); }
 .table-scroll { overflow-x: auto; position: relative; }
 table.data .num { white-space: nowrap; }
 table.data .tag { white-space: nowrap; }
-table.data .btn-link { min-width: 130px; justify-content: flex-start; }
+table.data .btn-link { min-width: 96px; justify-content: flex-start; }
 .table-windowed { max-height: 70vh; overflow-y: auto; }
 .data { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .data th, .data td { padding: 7px 10px; text-align: start; vertical-align: middle; }
