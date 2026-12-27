@@ -22,6 +22,10 @@ namespace Test.Shared
                 TextGeneratorTests.Suite(),
                 TextFlawTests.Suite(),
                 CodeGeneratorTests.Suite(),
+                CodeTaskTests.Suite(),
+                CodeRepairTests.Suite(),
+                CodeEditingTests.Suite(),
+                CodeProgrammingTests.Suite(),
                 TemporalGeneratorTests.Suite(),
                 LanguageGeneratorTests.Suite()
             };
