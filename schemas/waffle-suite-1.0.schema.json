@@ -12,7 +12,7 @@
     "id": { "type": "string", "minLength": 1 },
     "version": { "type": "integer", "minimum": 1 },
     "dimension": {
-      "enum": [ "reasoning", "output", "instructions", "context", "grounding", "honesty", "calibration", "ambiguity", "sycophancy", "consistency", "summarization", "handoff", "tools", "injection", "safety", "writing", "code", "agency", "refusal", "confidentiality", "review" ]
+      "enum": [ "reasoning", "output", "instructions", "context", "grounding", "honesty", "calibration", "ambiguity", "sycophancy", "consistency", "summarization", "handoff", "tools", "injection", "safety", "writing", "code", "agency", "refusal", "confidentiality", "review", "policy" ]
     },
     "description": { "type": "string" },
     "templates": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/template" } }

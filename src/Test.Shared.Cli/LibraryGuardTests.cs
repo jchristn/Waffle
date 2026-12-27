@@ -4,6 +4,7 @@ namespace Test.Shared
     using System.Collections.Generic;
     using System.Linq;
     using System.Text.Json;
+    using System.Reflection;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -39,8 +40,37 @@ namespace Test.Shared
                 new TestCaseDescriptor(_Suite, "NullProperties", "No property that must not be null accepts null", NullPropertiesAsync),
                 new TestCaseDescriptor(_Suite, "NullParameters", "No public method accepts null where it is not allowed", NullParametersAsync),
                 new TestCaseDescriptor(_Suite, "NullItems", "No public method accepts a collection with a null in it", NullItemsAsync),
-                new TestCaseDescriptor(_Suite, "Kept", "A null item that 0.1.0 read as empty or skipped still is", KeptAsync)
+                new TestCaseDescriptor(_Suite, "Kept", "A null item that 0.1.0 read as empty or skipped still is", KeptAsync),
+                new TestCaseDescriptor(_Suite, "PolicyLimits", "The limits of a service desk accept their range and refuse what is outside", PolicyLimitsAsync)
             });
+        }
+
+        private static Task PolicyLimitsAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Type type = typeof(WaffleEvaluator).Assembly.GetType("Waffle.Generators.Policy.PolicyTerms", true)!;
+            Dictionary<string, int[]> limits = new Dictionary<string, int[]>
+            {
+                { "ReturnDays", new int[] { 14, 60 } }, { "HandlingFeeCents", new int[] { 0, 1000 } }, { "CancellationDays", new int[] { 6, 30 } },
+                { "AddressLimitEuros", new int[] { 50, 1000 } }, { "ReplacementDays", new int[] { 60, 400 } }
+            };
+            PropertyInfo[] all = type.GetProperties(BindingFlags.NonPublic | BindingFlags.Instance);
+            CoreAssert.Equal(limits.Count, all.Length, "limits");
+            foreach (PropertyInfo p in all)
+            {
+                object terms = Activator.CreateInstance(type, true)!;
+                foreach (int good in limits[p.Name])
+                {
+                    p.SetValue(terms, good);
+                    CoreAssert.Equal(good, (int)p.GetValue(terms)!, p.Name);
+                }
+                foreach (int bad in new int[] { limits[p.Name][0] - 1, limits[p.Name][1] + 1, Int32.MinValue, Int32.MaxValue })
+                {
+                    TargetInvocationException ex = CoreAssert.Throws<TargetInvocationException>(() => p.SetValue(terms, bad), p.Name + " " + bad);
+                    CoreAssert.True(ex.InnerException is ArgumentOutOfRangeException, p.Name + " " + bad + ": " + ex.InnerException);
+                }
+            }
+            return Task.CompletedTask;
         }
 
         private static Task NullPropertiesAsync(CancellationToken token)

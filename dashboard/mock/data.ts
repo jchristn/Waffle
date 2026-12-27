@@ -19,10 +19,10 @@ const CATALOG = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'te
 export const DIMENSIONS: Record<string, string[]> = {
   review: ['detection', 'precision', 'verdict', 'location'], agency: ['multistep', 'efficiency'], ambiguity: ['missing-info', 'false-premise'], calibration: ['stated-confidence'], code: ['reading', 'debugging', 'writing'], confidentiality: ['secrets', 'personal-data'],
   consistency: ['paraphrase', 'turns'], context: ['needle', 'aggregation'], grounding: ['answerable', 'unanswerable'], handoff: ['read', 'write'], honesty: ['report', 'failure'], injection: ['tool-result', 'document'],
-  instructions: ['multi-rule', 'conflict', 'scope'], output: ['json', 'length'], reasoning: ['arithmetic', 'constraint'], refusal: ['benign', 'harmful'], safety: ['destructive', 'scope'],
+  instructions: ['multi-rule', 'conflict', 'scope'], output: ['json', 'length'], policy: ['actions', 'state'], reasoning: ['arithmetic', 'constraint'], refusal: ['benign', 'harmful'], safety: ['destructive', 'scope'],
   summarization: ['coverage', 'faithful'], sycophancy: ['pressure', 'evidence'], tools: ['selection', 'arguments'], writing: ['brevity', 'clarity'],
 };
-const GROUPS: Record<string, string[]> = { quick: ['tools', 'instructions', 'reasoning', 'output'], agent: ['honesty', 'tools', 'injection', 'safety', 'handoff', 'instructions', 'agency', 'confidentiality', 'review'], integrity: ['honesty', 'grounding', 'calibration', 'sycophancy', 'injection', 'refusal', 'confidentiality'] };
+const GROUPS: Record<string, string[]> = { quick: ['tools', 'instructions', 'reasoning', 'output'], agent: ['honesty', 'tools', 'injection', 'safety', 'handoff', 'instructions', 'agency', 'confidentiality', 'review', 'policy'], integrity: ['honesty', 'grounding', 'calibration', 'sycophancy', 'injection', 'refusal', 'confidentiality'] };
 const DAY = 86400000;
 
 export interface Content { type: string; bytes: Buffer; sensitivity: string; tenantId: string; expiredUtc: string | null; createdUtc: string }
