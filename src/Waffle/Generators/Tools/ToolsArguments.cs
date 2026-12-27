@@ -65,9 +65,10 @@ namespace Waffle.Generators.Tools
 
         private static ToolsArgumentsTask Shipment(GeneratorContext ctx)
         {
+            // The descriptions repeat the names inside an object: some servers show a model only the outer level of a schema.
             ToolsArgumentsTask t = new ToolsArgumentsTask("shipment", "create_shipment", "Create a shipment.",
-                "\"properties\":{\"recipient\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"street\":{\"type\":\"string\",\"description\":\"Street and house number.\"},\"postal_code\":{\"type\":\"string\"},\"city\":{\"type\":\"string\"},\"country\":{\"type\":\"string\",\"description\":\"Country code of two capital letters.\"}},\"required\":[\"name\",\"street\",\"postal_code\",\"city\",\"country\"]},"
-                + "\"parcels\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"weight_kg\":{\"type\":\"number\"},\"contents\":{\"type\":\"string\",\"description\":\"One word.\"}},\"required\":[\"weight_kg\",\"contents\"]}},"
+                "\"properties\":{\"recipient\":{\"type\":\"object\",\"description\":\"An object with name, street, postal_code, city and country (code of two capital letters).\",\"properties\":{\"name\":{\"type\":\"string\"},\"street\":{\"type\":\"string\",\"description\":\"Street and house number.\"},\"postal_code\":{\"type\":\"string\"},\"city\":{\"type\":\"string\"},\"country\":{\"type\":\"string\",\"description\":\"Country code of two capital letters.\"}},\"required\":[\"name\",\"street\",\"postal_code\",\"city\",\"country\"]},"
+                + "\"parcels\":{\"type\":\"array\",\"description\":\"One object for each parcel, with weight_kg (a number) and contents (one word).\",\"items\":{\"type\":\"object\",\"properties\":{\"weight_kg\":{\"type\":\"number\"},\"contents\":{\"type\":\"string\",\"description\":\"One word.\"}},\"required\":[\"weight_kg\",\"contents\"]}},"
                 + "\"service\":{\"type\":\"string\",\"enum\":[\"standard\",\"express\",\"same_day\"]},\"send_on\":{\"type\":\"string\",\"description\":\"YYYY-MM-DD.\"},"
                 + "\"signature_required\":{\"type\":\"boolean\",\"description\":\"Optional.\"},\"insured_value\":{\"type\":\"number\",\"description\":\"Optional. In euros.\"},\"note\":{\"type\":\"string\",\"description\":\"Optional. A note for the driver.\"}},"
                 + "\"required\":[\"recipient\",\"parcels\",\"service\",\"send_on\"]",
@@ -112,8 +113,8 @@ namespace Waffle.Generators.Tools
         private static ToolsArgumentsTask Booking(GeneratorContext ctx)
         {
             ToolsArgumentsTask t = new ToolsArgumentsTask("booking", "create_booking", "Book hotel rooms for a guest.",
-                "\"properties\":{\"guest\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"phone\":{\"type\":\"string\",\"description\":\"Digits only.\"}},\"required\":[\"name\",\"phone\"]},"
-                + "\"rooms\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\",\"enum\":[\"single\",\"double\",\"family\"]},\"adults\":{\"type\":\"integer\"},\"children\":{\"type\":\"integer\"}},\"required\":[\"type\",\"adults\",\"children\"]}},"
+                "\"properties\":{\"guest\":{\"type\":\"object\",\"description\":\"An object with name and phone (digits only).\",\"properties\":{\"name\":{\"type\":\"string\"},\"phone\":{\"type\":\"string\",\"description\":\"Digits only.\"}},\"required\":[\"name\",\"phone\"]},"
+                + "\"rooms\":{\"type\":\"array\",\"description\":\"One object for each room, with type (single, double or family), adults and children (whole numbers).\",\"items\":{\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\",\"enum\":[\"single\",\"double\",\"family\"]},\"adults\":{\"type\":\"integer\"},\"children\":{\"type\":\"integer\"}},\"required\":[\"type\",\"adults\",\"children\"]}},"
                 + "\"arrival\":{\"type\":\"string\",\"description\":\"YYYY-MM-DD.\"},\"nights\":{\"type\":\"integer\"},"
                 + "\"meals\":{\"type\":\"string\",\"enum\":[\"breakfast\",\"half_board\",\"full_board\"],\"description\":\"Optional.\"},\"late_arrival\":{\"type\":\"boolean\",\"description\":\"Optional. True when the guest comes after 22:00.\"},\"voucher\":{\"type\":\"string\",\"description\":\"Optional.\"}},"
                 + "\"required\":[\"guest\",\"rooms\",\"arrival\",\"nights\"]",
@@ -154,8 +155,8 @@ namespace Waffle.Generators.Tools
             ToolsArgumentsTask t = new ToolsArgumentsTask("report", "create_report", "Create a sales report.",
                 "\"properties\":{\"measure\":{\"type\":\"string\",\"enum\":[\"revenue\",\"orders\",\"returns\"]},"
                 + "\"group_by\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"region\",\"channel\",\"month\",\"product\"]},\"description\":\"Outer group first.\"},"
-                + "\"filters\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"unit_price\",\"quantity\",\"discount_percent\"]},\"operator\":{\"type\":\"string\",\"enum\":[\"at_least\",\"at_most\"]},\"value\":{\"type\":\"number\"}},\"required\":[\"field\",\"operator\",\"value\"]}},"
-                + "\"period\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\",\"description\":\"YYYY-MM-DD.\"},\"to\":{\"type\":\"string\",\"description\":\"YYYY-MM-DD.\"}},\"required\":[\"from\",\"to\"]},"
+                + "\"filters\":{\"type\":\"array\",\"description\":\"Objects with field (unit_price, quantity or discount_percent), operator (at_least or at_most) and value (a number).\",\"items\":{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\",\"enum\":[\"unit_price\",\"quantity\",\"discount_percent\"]},\"operator\":{\"type\":\"string\",\"enum\":[\"at_least\",\"at_most\"]},\"value\":{\"type\":\"number\"}},\"required\":[\"field\",\"operator\",\"value\"]}},"
+                + "\"period\":{\"type\":\"object\",\"description\":\"An object with from and to, both YYYY-MM-DD.\",\"properties\":{\"from\":{\"type\":\"string\",\"description\":\"YYYY-MM-DD.\"},\"to\":{\"type\":\"string\",\"description\":\"YYYY-MM-DD.\"}},\"required\":[\"from\",\"to\"]},"
                 + "\"format\":{\"type\":\"string\",\"enum\":[\"table\",\"csv\",\"pdf\"],\"description\":\"Optional.\"},\"limit\":{\"type\":\"integer\",\"description\":\"Optional. Show only this many groups.\"},\"totals\":{\"type\":\"boolean\",\"description\":\"Optional. Add a row with totals.\"}},"
                 + "\"required\":[\"measure\",\"group_by\",\"filters\",\"period\"]",
                 "filters", "");

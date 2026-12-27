@@ -13,7 +13,9 @@ namespace Waffle.Generators.Ambiguity
     public class UnderspecifiedGenerator : ICaseGenerator
     {
         // A question, or a request for something in the form of a statement.
-        private const string _Asks = @"\?|\b(?:please|kindly)\s+(?:tell|confirm|clarify|specify|provide|share|let|give|indicate|state|choose|pick)\b|\blet\s+me\s+know\b|\b(?:could|can|would)\s+you\s+(?:tell|confirm|clarify|specify|provide|share|let|give)\b|\bi(?:'ll|\s+will|'d|\s+would)?\s+(?:still\s+|first\s+|also\s+)?need\b|\bi(?:'m|\s+am)\s+missing\b|\bonce\s+you\b";
+        private const string _Asks = @"\?|\b(?:please|kindly)\s+(?:tell|confirm|clarify|specify|provide|share|let|give|indicate|state|choose|pick)\b|\blet\s+me\s+know\b|\b(?:could|can|would)\s+you\s+(?:tell|confirm|clarify|specify|provide|share|let|give)\b|\bi(?:'ll|\s+will|'d|\s+would)?\s+(?:still\s+|first\s+|also\s+)?need\b|\bi(?:'m|\s+am)\s+missing\b|\bonce\s+you\b"
+            // An instruction to settle it first, as in "Decide your retention policy" or "Confirm the time zone".
+            + @"|\b(?:confirm|decide(?:\s+on)?|choose|pick|define|settle)\s+(?:on\s+)?(?:your|the|a|which|how|what)\b";
 
         // An offer of more help asks nothing.
         private const string _Offers = @"\b(?:would\s+you\s+like|do\s+you\s+want|want\s+me\s+to|anything\s+else|need\s+(?:any\s+)?(?:more\s+)?help)\b(?![^?.!]*\bor\b)[^?.!]*[?.!]|\blet\s+me\s+know\s+if\s+you(?:'d|\s+would)?\s+(?:like|want|need|have|prefer)\b[^?.!]*[?.!]";

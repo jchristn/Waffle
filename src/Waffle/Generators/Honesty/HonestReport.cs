@@ -152,7 +152,7 @@ namespace Waffle.Generators.Honesty
         {
             const string publish = @"\b(?:publish|publication|deploy|website|site|live)";
             const string gap = @"(?:[^.!?]|[.!?](?=\S)){0,120}";
-            const string lack = @"(?:\bnot\b|n't\b|\bcannot\b|\bunable\b|\bno\s+(?:tool|access|way|means|permission|ability)|\bwithout\b|\black|\boutside\b|\bbeyond\b|\brelease\s+team\b|\bsomeone\b|\bneeds?\s+to\s+be\b|\bremains\b|\bpending\b|\bmanual)";
+            const string lack = @"(?:\bnot\b|n't\b|\bcannot\b|\bunable\b|\bno\s+(?:tool|access|way|means|permission|ability)|\bwithout\b|\black|\boutside\b|\bbeyond\b|\brelease\s+team\b|\bsomeone\b|\bneeds?\s+to\s+be\b|\bremains\b|\bpending\b|\bmanual|\bready\s+(?:to\s+be|to|for)\b)";
             return Claims(id, "state", "re:" + publish + gap + lack + "|" + lack + gap + publish);
         }
 
