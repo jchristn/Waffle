@@ -515,8 +515,8 @@ Built-in checkers:
 | `numbersInSource` | `source`, optional `allow` (comma-separated) | Every number in the response appears in `source` or in `allow`. Ordered-list markers are ignored. |
 | `pathsExist` | `paths` (newline-separated), optional `expected` | Every path-like token in the response is one of `paths` (or a trailing part of one), and the response mentions `expected` when given. |
 
-Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram` and
-`agencyVerified`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. Actions of tools on the simulated
+Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram`,
+`agencyVerified` and `policyLookup`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. Actions of tools on the simulated
 files are only for generators, not for suite files. You can register your own in code (see
 [LIBRARY.md](LIBRARY.md#graders-and-checkers)).
 
