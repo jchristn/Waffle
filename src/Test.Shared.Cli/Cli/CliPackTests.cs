@@ -73,8 +73,8 @@ namespace Test.Shared.Cli
         {
             CliRunResult r = await CliAsync(token, "pack", "list").ConfigureAwait(false);
             CliHarness.ExpectExit(r, ExitCodes.Success);
-            foreach (string id in new string[] { "csharp", "go", "java", "javascript", "php", "python", "ruby", "rust" })
-                CliHarness.Assert(r.Stdout.Split('\n').Any(l => l.StartsWith(id + " ", StringComparison.Ordinal) && l.Contains("10 tasks", StringComparison.Ordinal) && !l.Contains("INVALID", StringComparison.Ordinal)), id + " ships with the tool: " + r.Stdout);
+            foreach (string id in new string[] { "csharp", "go", "java", "javascript", "php", "python", "ruby", "rust", "workbench" })
+                CliHarness.Assert(r.Stdout.Split('\n').Any(l => l.StartsWith(id + " ", StringComparison.Ordinal) && l.Contains(id == "workbench" ? " 3 tasks" : " 10 tasks", StringComparison.Ordinal) && !l.Contains("INVALID", StringComparison.Ordinal)), id + " ships with the tool: " + r.Stdout);
             r = await CliAsync(token, "pack", "list", "--packs-dir", Write(new PackBuilder())).ConfigureAwait(false);
             PackAssert.Contains(r.Stdout, "INVALID", "an invalid pack");
         }

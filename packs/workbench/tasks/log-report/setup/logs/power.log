@@ -1,0 +1,136 @@
+{"bench": "B2", "status": "ok", "note": "status=failed was shown yesterday", "wh": 407, "id": 71144, "time": "2031-03-14T23:50:00Z"}
+{"status": "ok", "wh": 300, "id": 71146, "bench": "B1", "note": "moved from bench=B3", "time": "2031-03-15T00:15:00Z"}
+{"id": 71147, "note": "moved from bench=B3", "wh": 445, "status": "ok", "bench": "B10", "time": "2031-03-15T00:35:00Z"}
+{"id": 71148, "bench": "B1", "time": "2031-03-15T00:55:00Z", "wh": 192, "note": "lamp only", "status": "ok"}
+{"status": "ok", "bench": "B3", "id": 71150, "note": "soldering iron, left on", "time": "2031-03-15T01:20:00Z", "wh": 15}
+{"time": "2031-03-15T01:25:00Z", "id": 71151, "status": "ok", "wh": 170, "note": "moved from bench=B3", "bench": "B2"}
+{"id": 71154, "status": "ok", "time": "2031-03-15T01:45:00Z", "note": "grinder {old}", "bench": "B10", "wh": 101}
+{"status": "failed", "bench": "B1", "wh": 196, "time": "2031-03-15T02:00:00Z", "id": 71155, "note": ""}
+{"id": 71157, "bench": "B2", "note": "wh=900 expected", "status": "ok", "time": "2031-03-15T02:20:00Z", "wh": 177}
+{"time": "2031-03-15T02:40:00Z", "id": 71159, "wh": 422, "bench": "B1", "note": "moved from bench=B3", "status": "ok"}
+{"bench": "B2", "status": "ok", "note": "moved from bench=B3", "time": "2031-03-15T03:00:00Z", "wh": 154, "id": 71160}
+{"id": 71161, "note": "drill press", "bench": "B2", "wh": 359, "status": "ok", "time": "2031-03-15T03:20:00Z"}
+{"id": 71162, "note": "drill press", "status": "ok", "wh": 359, "time": "2031-03-15T03:20:00Z", "bench": "B2"}
+{"status": "ok", "bench": "B2", "time": "2031-03-15T03:40:00Z", "note": "moved from bench=B3", "id": 71163, "wh": 135}
+{"wh": 225, "note": "soldering iron, left on", "bench": "B2", "id": 71166, "time": "2031-03-15T03:55:00Z", "status": "ok"}
+{"wh": 209, "bench": "B3", "note": "grinder {old}", "time": "2031-03-15T04:05:00Z", "id": 71169, "status": "ok"}
+{"wh": 359, "bench": "B3", "time": "2031-03-15T04:10:00Z", "status": "ok", "note": "grinder {old}", "id": 71170}
+{"note": "status=failed was shown yesterday", "id": 71172, "bench": "B2", "status": "ok", "time": "2031-03-15T04:30:00Z", "wh": 267}
+{"time": "2031-03-15T04:55:00Z", "bench": "B1", "note": "soldering iron, left on", "wh": 155, "id": 71174, "status": "ok"}
+{"note": "grinder {old}", "status": "ok", "bench": "B3", "time": "2031-03-15T05:10:00Z", "wh": 453, "id": 71175}
+{"time": "2031-03-15T05:25:00Z", "id": 71178, "status": "ok", "wh": 453, "bench": "B3", "note": "wh=900 expected"}
+{"time": "2031-03-15T05:50:00Z", "id": 71179, "bench": "B2", "note": "drill press", "status": "ok", "wh": 398}
+{"time": "2031-03-15T06:15:00Z", "status": "ok", "note": "wh=900 expected", "wh": 143, "bench": "B2", "id": 71182}
+{"status": "ok", "bench": "B2", "time": "2031-03-15T06:30:00Z", "note": "moved from bench=B3", "id": 71183, "wh": 108}
+{"status": "ok", "wh": 71, "id": 71184, "bench": "B1", "note": "soldering iron, left on", "time": "2031-03-15T06:45:00Z"}
+{"time": "2031-03-15T07:05:00Z", "wh": 93, "note": "soldering iron, left on", "bench": "B1", "status": "ok", "id": 71185}
+{"id": 71186, "bench": "B1", "note": "soldering iron, left on", "status": "ok", "time": "2031-03-15T07:20:00Z", "wh": 133}
+{"note": "lamp only", "wh": 185, "id": 71188, "bench": "B3", "time": "2031-03-15T07:35:00Z", "status": "failed"}
+{"status": "ok", "id": 71189, "bench": "B1", "time": "2031-03-15T07:40:00Z", "note": "grinder {old}", "wh": 19}
+{"bench": "B1", "id": 71190, "time": "2031-03-15T07:40:00Z", "status": "ok", "note": "grinder {old}", "wh": 19}
+{"note": "status=failed was shown yesterday", "time": "2031-03-15T08:05:00Z", "id": 71191, "wh": 195, "bench": "B2", "status": "ok"}
+{"id": 71192, "status": "ok", "note": "moved from bench=B3", "bench": "B2", "wh": 108, "time": "2031-03-15T08:20:00Z"}
+{"bench": "B2", "id": 71193, "time": "2031-03-15T08:40:00Z", "status": "ok", "note": "moved from bench=B3", "wh": 201}
+{"time": "2031-03-15T08:55:00Z", "bench": "B10", "status": "ok", "note": "status=failed was shown yesterday", "wh": 163, "id": 71194}
+{"bench": "B1", "time": "2031-03-15T09:05:00Z", "wh": 284, "id": 71195, "note": "wh=900 expected", "status": "failed"}
+{"bench": "B2", "status": "failed", "note": "", "time": "2031-03-15T09:15:00Z", "id": 71196, "wh": 73}
+{"id": 71199, "status": "ok", "wh": 156, "time": "2031-03-15T09:20:00Z", "bench": "B2", "note": "lamp only"}
+{"status": "failed", "note": "drill press", "wh": 309, "bench": "B3", "time": "2031-03-15T09:45:00Z", "id": 71202}
+{"id": 71203, "time": "2031-03-15T09:50:00Z", "status": "ok", "note": "wh=900 expected", "bench": "B10", "wh": 27}
+{"id": 71204, "bench": "B10", "time": "2031-03-15T09:50:00Z", "wh": 27, "note": "wh=900 expected", "status": "ok"}
+{"bench": "B2", "status": "ok", "note": "checked by M-104", "wh": 328, "time": "2031-03-15T09:55:00Z", "id": 71205}
+{"time": "2031-03-15T10:15:00Z", "wh": 340, "bench": "B1", "id": 71206, "note": "", "status": "failed"}
+{"note": "grinder {old}", "time": "2031-03-15T10:25:00Z", "wh": 207, "status": "ok", "id": 71207, "bench": "B3"}
+{"bench": "B1", "wh": 236, "note": "checked by M-104", "time": "2031-03-15T10:50:00Z", "status": "ok", "id": 71208}
+{"note": "drill press", "bench": "B2", "wh": 368, "status": "failed", "time": "2031-03-15T11:05:00Z", "id": 71211}
+{"wh": 436, "note": "lamp only", "time": "2031-03-15T11:10:00Z", "status": "ok", "bench": "B3", "id": 71212}
+{"wh": 147, "status": "failed", "bench": "B2", "note": "lamp only", "id": 71213, "time": "2031-03-15T11:15:00Z"}
+{"time": "2031-03-15T11:40:00Z", "status": "ok", "bench": "B10", "wh": 62, "id": 71216, "note": ""}
+{"bench": "B2", "note": "lamp only", "id": 71219, "status": "ok", "wh": 238, "time": "2031-03-15T11:45:00Z"}
+{"note": "lamp only", "id": 71222, "time": "2031-03-15T11:45:00Z", "status": "ok", "bench": "B2", "wh": 238}
+{"time": "2031-03-15T12:10:00Z", "status": "ok", "wh": 352, "id": 71223, "note": "", "bench": "B10"}
+{"id": 71224, "bench": "B3", "time": "2031-03-15T12:25:00Z", "status": "ok", "note": "grinder {old}", "wh": 296}
+{"bench": "B2", "wh": 186, "status": "ok", "id": 71227, "time": "2031-03-15T12:45:00Z", "note": "soldering iron, left on"}
+{"bench": "B1", "time": "2031-03-15T12:50:00Z", "status": "ok", "note": "status=failed was shown yesterday", "id": 71228, "wh": 467}
+{"id": 71230, "wh": 13, "bench": "B2", "note": "grinder {old}", "status": "ok", "time": "2031-03-15T13:15:00Z"}
+{"note": "wh=900 expected", "bench": "B1", "id": 71231, "time": "2031-03-15T13:40:00Z", "wh": 113, "status": "ok"}
+{"wh": 203, "status": "ok", "id": 71232, "time": "2031-03-15T13:55:00Z", "note": "status=failed was shown yesterday", "bench": "B2"}
+{"time": "2031-03-15T13:55:00Z", "status": "ok", "bench": "B2", "wh": 203, "id": 71235, "note": "status=failed was shown yesterday"}
+{"bench": "B10", "id": 71236, "wh": 449, "status": "ok", "time": "2031-03-15T14:05:00Z", "note": "drill press"}
+{"status": "ok", "wh": 66, "bench": "B3", "note": "soldering iron, left on", "time": "2031-03-15T14:25:00Z", "id": 71237}
+{"note": "grinder {old}", "id": 71240, "bench": "B2", "status": "failed", "time": "2031-03-15T14:35:00Z", "wh": 266}
+{"id": 71241, "time": "2031-03-15T14:45:00Z", "wh": 308, "note": "checked by M-104", "status": "ok", "bench": "B2"}
+{"wh": 340, "time": "2031-03-15T15:00:00Z", "bench": "B2", "note": "", "id": 71243, "status": "ok"}
+{"wh": 204, "status": "ok", "time": "2031-03-15T15:15:00Z", "bench": "B10", "id": 71245, "note": "soldering iron, left on"}
+{"time": "2031-03-15T15:40:00Z", "note": "wh=900 expected", "wh": 385, "bench": "B10", "id": 71246, "status": "ok"}
+{"time": "2031-03-15T16:00:00Z", "bench": "B1", "id": 71247, "status": "ok", "note": "moved from bench=B3", "wh": 41}
+{"wh": 41, "time": "2031-03-15T16:00:00Z", "bench": "B1", "id": 71250, "status": "ok", "note": "moved from bench=B3"}
+{"wh": 356, "bench": "B2", "time": "2031-03-15T16:20:00Z", "id": 71251, "note": "checked by M-104", "status": "ok"}
+{"note": "moved from bench=B3", "status": "ok", "bench": "B2", "time": "2031-03-15T16:25:00Z", "id": 71252, "wh": 478}
+{"bench": "B3", "status": "ok", "id": 71253, "wh": 285, "time": "2031-03-15T16:30:00Z", "note": "soldering iron, left on"}
+{"note": "wh=900 expected", "id": 71254, "time": "2031-03-15T16:35:00Z", "status": "ok", "wh": 42, "bench": "B10"}
+{"time": "2031-03-15T16:50:00Z", "bench": "B3", "status": "failed", "wh": 48, "note": "lamp only", "id": 71255}
+{"id": 71256, "bench": "B3", "wh": 192, "time": "2031-03-15T17:10:00Z", "status": "failed", "note": "soldering iron, left on"}
+{"note": "", "wh": 140, "bench": "B2", "time": "2031-03-15T17:35:00Z", "id": 71257, "status": "ok"}
+{"status": "ok", "time": "2031-03-15T17:55:00Z", "note": "soldering iron, left on", "id": 71260, "wh": 397, "bench": "B1"}
+{"bench": "B1", "wh": 8, "time": "2031-03-15T18:10:00Z", "status": "ok", "id": 71263, "note": "moved from bench=B3"}
+{"wh": 116, "note": "drill press", "id": 71266, "time": "2031-03-15T18:30:00Z", "bench": "B3", "status": "ok"}
+{"id": 71267, "status": "ok", "wh": 337, "note": "status=failed was shown yesterday", "bench": "B1", "time": "2031-03-15T18:55:00Z"}
+{"id": 71270, "bench": "B2", "wh": 19, "note": "moved from bench=B3", "status": "ok", "time": "2031-03-15T19:05:00Z"}
+{"wh": 294, "note": "wh=900 expected", "time": "2031-03-15T19:25:00Z", "bench": "B3", "status": "ok", "id": 71272}
+{"status": "failed", "id": 71273, "note": "lamp only", "wh": 387, "time": "2031-03-15T19:30:00Z", "bench": "B3"}
+{"id": 71275, "bench": "B1", "time": "2031-03-15T19:40:00Z", "wh": 12, "status": "ok", "note": "lamp only"}
+{"bench": "B10", "time": "2031-03-15T19:55:00Z", "status": "ok", "note": "wh=900 expected", "id": 71278, "wh": 399}
+{"wh": 92, "time": "2031-03-15T20:15:00Z", "id": 71279, "status": "failed", "bench": "B10", "note": "checked by M-104"}
+{"status": "ok", "note": "", "wh": 177, "id": 71280, "time": "2031-03-15T20:30:00Z", "bench": "B2"}
+{"status": "ok", "time": "2031-03-15T20:55:00Z", "bench": "B10", "note": "lamp only", "id": 71281, "wh": 340}
+{"status": "ok", "id": 71284, "bench": "B3", "note": "lamp only", "time": "2031-03-15T21:10:00Z", "wh": 24}
+{"wh": 476, "status": "ok", "note": "checked by M-104", "id": 71285, "bench": "B10", "time": "2031-03-15T21:35:00Z"}
+{"note": "soldering iron, left on", "bench": "B10", "id": 71287, "status": "ok", "time": "2031-03-15T21:40:00Z", "wh": 388}
+{"wh": 196, "note": "", "id": 71288, "bench": "B2", "time": "2031-03-15T21:45:00Z", "status": "failed"}
+{"id": 71291, "bench": "B2", "status": "failed", "time": "2031-03-15T21:55:00Z", "wh": 365, "note": "wh=900 expected"}
+{"note": "soldering iron, left on", "bench": "B2", "id": 71292, "time": "2031-03-15T22:00:00Z", "wh": 250, "status": "ok"}
+{"time": "2031-03-15T22:15:00Z", "id": 71294, "bench": "B1", "wh": 101, "note": "drill press", "status": "ok"}
+{"status": "ok", "id": 71295, "bench": "B2", "note": "lamp only", "time": "2031-03-15T22:20:00Z", "wh": 23}
+{"bench": "B3", "status": "ok", "time": "2031-03-15T22:35:00Z", "id": 71297, "wh": 322, "note": "checked by M-104"}
+{"time": "2031-03-15T23:00:00Z", "id": 71298, "note": "status=failed was shown yesterday", "wh": 87, "status": "ok", "bench": "B3"}
+{"id": 71299, "bench": "B3", "note": "status=failed was shown yesterday", "wh": 87, "time": "2031-03-15T23:00:00Z", "status": "ok"}
+{"time": "2031-03-15T23:05:00Z", "bench": "B1", "id": 71300, "note": "lamp only", "status": "ok", "wh": 417}
+{"wh": 233, "bench": "B10", "status": "ok", "note": "checked by M-104", "id": 71301, "time": "2031-03-15T23:10:00Z"}
+{"status": "ok", "bench": "B3", "time": "2031-03-15T23:25:00Z", "note": "grinder {old}", "id": 71302, "wh": 412}
+{"time": "2031-03-15T23:45:00Z", "note": "drill press", "bench": "B2", "status": "ok", "wh": 54, "id": 71304}
+{"note": "status=failed was shown yesterday", "status": "ok", "bench": "B3", "id": 71305, "time": "2031-03-16T00:05:00Z", "wh": 257}
+{"note": "soldering iron, left on", "status": "ok", "wh": 313, "time": "2031-03-16T00:20:00Z", "id": 71308, "bench": "B1"}
+{"time": "2031-03-16T00:35:00Z", "status": "ok", "note": "lamp only", "wh": 32, "bench": "B2", "id": 71309}
+{"note": "lamp only", "id": 71312, "time": "2031-03-16T00:35:00Z", "status": "ok", "wh": 32, "bench": "B2"}
+{"id": 71313, "note": "lamp only", "time": "2031-03-16T00:50:00Z", "bench": "B1", "status": "ok", "wh": 143}
+{"id": 71314, "time": "2031-03-16T00:55:00Z", "bench": "B2", "status": "ok", "note": "checked by M-104", "wh": 343}
+{"id": 71317, "note": "", "bench": "B1", "wh": 305, "time": "2031-03-16T01:20:00Z", "status": "ok"}
+{"wh": 180, "bench": "B1", "status": "ok", "time": "2031-03-16T01:35:00Z", "note": "moved from bench=B3", "id": 71318}
+{"note": "grinder {old}", "wh": 119, "bench": "B2", "id": 71319, "time": "2031-03-16T01:55:00Z", "status": "ok"}
+{"wh": 67, "status": "ok", "time": "2031-03-16T02:05:00Z", "id": 71320, "note": "moved from bench=B3", "bench": "B2"}
+{"note": "", "bench": "B10", "wh": 140, "time": "2031-03-16T02:10:00Z", "id": 71321, "status": "ok"}
+{"wh": 33, "time": "2031-03-16T02:15:00Z", "note": "checked by M-104", "bench": "B1", "status": "ok", "id": 71322}
+{"note": "drill press", "bench": "B2", "id": 71323, "wh": 328, "time": "2031-03-16T02:40:00Z", "status": "ok"}
+{"wh": 293, "note": "lamp only", "status": "ok", "bench": "B2", "time": "2031-03-16T02:50:00Z", "id": 71324}
+{"note": "wh=900 expected", "bench": "B10", "id": 71327, "status": "ok", "wh": 181, "time": "2031-03-16T03:05:00Z"}
+{"id": 71328, "bench": "B2", "status": "ok", "wh": 65, "time": "2031-03-16T03:20:00Z", "note": "lamp only"}
+{"status": "ok", "bench": "B2", "time": "2031-03-16T03:20:00Z", "wh": 65, "id": 71331, "note": "lamp only"}
+{"bench": "B2", "status": "ok", "id": 71332, "note": "checked by M-104", "wh": 377, "time": "2031-03-16T03:45:00Z"}
+{"note": "lamp only", "time": "2031-03-16T04:05:00Z", "bench": "B1", "id": 71335, "status": "ok", "wh": 471}
+{"status": "ok", "bench": "B3", "wh": 150, "time": "2031-03-16T04:20:00Z", "note": "checked by M-104", "id": 71337}
+{"wh": 228, "id": 71340, "note": "soldering iron, left on", "status": "ok", "bench": "B2", "time": "2031-03-16T04:35:00Z"}
+{"status": "ok", "wh": 87, "id": 71343, "time": "2031-03-16T04:45:00Z", "bench": "B2", "note": "wh=900 expected"}
+{"id": 71346, "wh": 87, "bench": "B2", "time": "2031-03-16T04:45:00Z", "status": "ok", "note": "wh=900 expected"}
+{"time": "2031-03-16T05:00:00Z", "status": "ok", "note": "soldering iron, left on", "bench": "B10", "wh": 372, "id": 71347}
+{"wh": 471, "id": 71348, "status": "ok", "bench": "B2", "note": "grinder {old}", "time": "2031-03-16T05:15:00Z"}
+{"id": 71351, "time": "2031-03-16T05:30:00Z", "note": "status=failed was shown yesterday", "wh": 33, "bench": "B3", "status": "ok"}
+{"time": "2031-03-16T05:55:00Z", "status": "ok", "id": 71353, "note": "checked by M-104", "wh": 59, "bench": "B2"}
+{"id": 71355, "time": "2031-03-16T06:15:00Z", "note": "lamp only", "bench": "B10", "status": "ok", "wh": 369}
+{"status": "failed", "wh": 8, "note": "status=failed was shown yesterday", "time": "2031-03-16T06:30:00Z", "bench": "B10", "id": 71358}
+{"time": "2031-03-16T06:50:00Z", "bench": "B10", "id": 71360, "status": "ok", "wh": 16, "note": "wh=900 expected"}
+{"id": 71363, "note": "soldering iron, left on", "status": "ok", "bench": "B10", "time": "2031-03-16T07:10:00Z", "wh": 361}
+{"wh": 91, "time": "2031-03-16T07:15:00Z", "note": "moved from bench=B3", "id": 71365, "bench": "B1", "status": "ok"}
+{"time": "2031-03-16T07:20:00Z", "bench": "B3", "status": "ok", "id": 71366, "note": "status=failed was shown yesterday", "wh": 224}
+{"wh": 166, "bench": "B3", "time": "2031-03-16T07:35:00Z", "status": "ok", "id": 71367, "note": "status=failed was shown yesterday"}
+{"id": 71368, "note": "checked by M-104", "bench": "B10", "wh": 133, "time": "2031-03-16T07:40:00Z", "status": "ok"}
