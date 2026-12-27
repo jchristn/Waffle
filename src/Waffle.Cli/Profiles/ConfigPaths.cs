@@ -20,5 +20,21 @@ namespace Waffle.Cli.Profiles
             if (!String.IsNullOrEmpty(xdg)) return Path.Combine(xdg, "waffle");
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "waffle");
         }
+
+        /// <summary>
+        /// Folder for files that can be downloaded again.
+        /// </summary>
+        /// <param name="environment">Reads an environment variable. Not null.</param>
+        /// <param name="name">Name of the part. Not empty.</param>
+        /// <returns>Path in the user's cache folder.</returns>
+        public static string DefaultCacheDirectory(Func<string, string?> environment, string name)
+        {
+            CliGuard.NotNull(environment, nameof(environment));
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            if (OperatingSystem.IsWindows()) return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "waffle", name);
+            string? xdg = environment("XDG_CACHE_HOME");
+            if (!String.IsNullOrEmpty(xdg)) return Path.Combine(xdg, "waffle", name);
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "waffle", name);
+        }
     }
 }
