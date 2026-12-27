@@ -159,6 +159,9 @@ button.tile:hover:not(:disabled) { border-color: var(--accent); }
 @media (max-width: 1100px) { .trial-split { grid-template-columns: minmax(0, 1fr); } .messages { max-height: 520px; } }
 @media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } .side-list { max-height: 260px; } }
 @media (max-width: 560px) { .record > div { grid-template-columns: minmax(0, 1fr); } .login { padding: 10px; } .login-card { padding: 20px 16px; } .wf-row { grid-template-columns: 38% minmax(0, 1fr); } }
+.runner-manual { margin-top: 16px; }
+.runner-manual summary { cursor: pointer; }
+.runner-manual > div { display: grid; gap: 8px; margin-top: 8px; }
 .setup-steps { display: grid; gap: 16px; padding: 0; list-style: none; counter-reset: step; }
 .setup-steps li { display: grid; gap: 8px; min-width: 0; counter-increment: step; }
 .setup-steps h3::before { content: counter(step) '. '; }

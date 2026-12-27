@@ -12,11 +12,18 @@ decides what the server may ask for. The messages are described in [RUNNER_PROTO
 
 ## Quick start
 
-1. On the server, add a runner on the Runners page. It shows the commands of the next steps, with the one-time token.
-2. On the computer, enroll it:
+1. On the server, add a runner on the Runners page. It shows the command for the next step, with the one-time token.
+2. On the computer, run it. It installs the `waffle` tool for the current user, enrolls the runner, and starts it now and at
+   each login. On macOS, Linux and WSL:
 
    ```sh
-   waffle runner enroll --server https://waffle.example.com --token <one-time token>
+   curl -fsSL https://github.com/jchristn/Waffle/releases/download/v0.2.0/install-runner.sh | sh -s -- --server https://waffle.example.com --token <one-time token>
+   ```
+
+   On Windows, in PowerShell:
+
+   ```powershell
+   & ([scriptblock]::Create((irm https://github.com/jchristn/Waffle/releases/download/v0.2.0/install-runner.ps1))) -Server https://waffle.example.com -Token <one-time token>
    ```
 
 3. Allow what the server may use. API endpoints are allowed from the start, everything else is not:
@@ -25,12 +32,34 @@ decides what the server may ask for. The messages are described in [RUNNER_PROTO
    waffle runner allow harness claude-code
    ```
 
-4. Start it, or install it as a service:
+Where the tool is installed already, use `waffle runner enroll --server <url> --token <token>`, and then `waffle runner run` or
+`waffle runner install-service`.
 
-   ```sh
-   waffle runner run
-   waffle runner install-service
-   ```
+## Installers
+
+Every release has these files. They need no .NET, no clone and no administrator rights, and they check each download against
+`SHA256SUMS`.
+
+| File | What it does |
+|---|---|
+| `install.sh`, `install.ps1` | Installs the tool. |
+| `install-runner.sh`, `install-runner.ps1` | Installs the tool, enrolls a runner and installs its service. |
+| `uninstall.sh`, `uninstall.ps1` | Removes the service, the program and its place in `PATH`. |
+
+| | macOS, Linux and WSL | Windows |
+|---|---|---|
+| Program | `~/.local/share/waffle/app` | `%LOCALAPPDATA%\Programs\Waffle\app` |
+| Command | a link in `~/.local/bin` | the folder of the program is added to `PATH` |
+
+- To update, run the installer of the newer release. An enrolled runner needs no token again. On macOS and Linux the service is
+  restarted; on Windows, remove it first with `waffle runner uninstall-service`, because Windows does not replace a running program.
+- Options for `sh` follow `-s --`, for example `| sh -s -- --no-service`. `--help` or `-Help` lists them.
+- `WAFFLE_RUNNER_TOKEN` can hold the token, which keeps it out of the shell history.
+- The removal keeps the enrollment, unsent results, profiles and journals. `--delete-settings` or `-DeleteSettings` deletes
+  them too.
+- The programs are not signed with a certificate. A program that a browser downloaded can therefore be stopped by macOS or
+  Windows; the installers are not affected on macOS.
+- Linux needs glibc. On Alpine and other systems with musl, install from the source code.
 
 ## Commands
 

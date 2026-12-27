@@ -40,6 +40,12 @@ jobs:
         with:
           name: nuget
           path: out/nuget/*
+      - name: Write the installers
+        run: scripts/make-installers.sh out/installers
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers
+          path: out/installers/*
 
   native:
     name: Native CLI (${{ matrix.rid }})

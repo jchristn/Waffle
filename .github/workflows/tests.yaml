@@ -195,6 +195,19 @@ jobs:
           call scripts\windows\uninstall.bat || exit /b 1
           if exist "%USERPROFILE%\.dotnet\tools\waffle.exe" exit /b 1
           exit /b 0
+      # The installers of a release, with the program that a release would have for this system.
+      - name: Build the native program
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in Windows) rid=win-x64 ;; macOS) rid=osx-arm64 ;; *) rid=linux-x64 ;; esac
+          dotnet publish src/Waffle.Cli/Waffle.Cli.csproj -c Release -f net10.0 -r "$rid" -p:PublishAot=true -o "$RUNNER_TEMP/native"
+          scripts/package-native.sh "$RUNNER_TEMP/native" "$rid" "$RUNNER_TEMP/dist"
+      - name: Install, enroll, update and remove with the installers of a release
+        shell: bash
+        env:
+          # A runner on Linux has no session of systemd for its user.
+          WAFFLE_TEST_SERVICE: ${{ runner.os != 'Linux' && '1' || '0' }}
+        run: scripts/test-installers.sh "$RUNNER_TEMP/dist"
       - name: Refuse wrong arguments in the Docker .bat files
         if: runner.os == 'Windows'
         shell: cmd

@@ -36,10 +36,28 @@ contain.
 
 ## Command line tool
 
-You need the .NET 10 SDK, or .NET 8 with `net8.0` after the script name. The tool is not on NuGet yet, so install it
-from a clone.
+### Install without .NET
+
+These commands install the program of a [release](https://github.com/jchristn/Waffle/releases) for the current user. They
+need no clone, no .NET and no administrator rights, and they check the download against its checksum. On macOS, Linux and
+WSL:
+
+```bash
+curl -fsSL https://github.com/jchristn/Waffle/releases/download/v0.2.0/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/jchristn/Waffle/releases/download/v0.2.0/install.ps1)))
+```
+
+To remove it, use `uninstall.sh` or `uninstall.ps1` in the same way. Your settings stay, unless you add
+`-s -- --delete-settings` after `sh`, or `-DeleteSettings` at the end of the PowerShell command.
 
 ### Install from source with the scripts
+
+You need the .NET 10 SDK, or .NET 8 with `net8.0` after the script name.
 
 ```bash
 git clone https://github.com/jchristn/waffle.git
@@ -161,12 +179,12 @@ The addresses and the sign-in are the same as with Docker.
 ## Runner
 
 The server itself only calls model APIs. To evaluate an agent program, or a model that only another computer can reach,
-install the `waffle` tool there. On the Runners page of the dashboard, create a one-time token, and then:
+use a runner there. On the Runners page of the dashboard, create a one-time token. The page then shows the command that
+installs the tool, enrolls the runner, and starts it now and at each login. For macOS, Linux and WSL it looks like this:
 
 ```bash
-waffle runner enroll --server http://127.0.0.1:8840 --token <one-time token>
+curl -fsSL https://github.com/jchristn/Waffle/releases/download/v0.2.0/install-runner.sh | sh -s -- --server http://127.0.0.1:8840 --token <one-time token>
 waffle runner allow harness claude-code
-waffle runner run
 ```
 
 A runner calls API endpoints at first, and everything else has to be allowed on that computer.

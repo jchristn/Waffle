@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { enrollCommand, isLoopback } from '../../src/components/RunnerSetup.tsx';
+import { enrollCommand, installCommand, isLoopback } from '../../src/components/RunnerSetup.tsx';
 import { choicesOf, type FieldSpec } from '../../src/components/Form.tsx';
 import { withTenant, columnsFor } from '../../src/components/columns.tsx';
 import { connectionBack, connectionLost, onReconnect } from '../../src/api/connection.ts';
@@ -113,6 +113,9 @@ describe('the way back to the server', () => {
     expect(enrollCommand('https://waffle.example', 't')).toBe('waffle runner enroll --server https://waffle.example --token t');
     expect(enrollCommand('http://127.0.0.1:8841', 't')).not.toContain('--allow-insecure');
     expect(enrollCommand('http://10.0.0.5:8841', 't')).toContain(' --token t --allow-insecure');
+    expect(installCommand('macOS, Linux, WSL', '0.2.0', 'https://waffle.example', 't')).toMatch(/^curl -fsSL https:\/\/\S+\/v0\.2\.0\/install-runner\.sh \| sh -s -- --server https:\/\/waffle\.example --token t$/);
+    expect(installCommand('macOS, Linux, WSL', '0.2.0', 'http://10.0.0.5:8841', 't')).toContain(' --token t --allow-insecure');
+    expect(installCommand('Windows', '0.2.0', 'http://10.0.0.5:8841', 't')).toContain(' -Token t -AllowInsecure');
     expect(['localhost', '127.0.0.1', '[::1]', 'waffle.example', '10.0.0.1'].map(isLoopback)).toEqual([true, true, true, false, false]);
   });
 });

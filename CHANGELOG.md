@@ -122,6 +122,7 @@ alpha and may contain breaking changes.
 - "Tokens by day" and "Needs attention" on the home page have the same height. Errors by kind follow below them.
 - The list of runs shows name, state, score, model, duration and start, and fits the window. The other columns are in the "Columns" menu.
 - The headings of the leaderboard and of the tables behind charts sort their rows.
+- Releases have installers for the tool and for a runner, and a removal script, for macOS, Linux, WSL and Windows. They need no .NET and no clone. The Runners page shows one command that installs, enrolls and starts a runner.
 
 ## 0.1.0 (alpha, 2026-12-25)
 
