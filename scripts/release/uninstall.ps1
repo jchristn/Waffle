@@ -13,7 +13,7 @@ function Uninstall-Waffle {
         return
     }
     if ($env:OS -ne 'Windows_NT') { throw 'This script is for Windows. Use uninstall.sh on macOS and Linux.' }
-    if (-not $env:LOCALAPPDATA -or -not $env:APPDATA) { throw 'LOCALAPPDATA and APPDATA are needed.' }
+    if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA is needed.' }
     $root = Join-Path $env:LOCALAPPDATA 'Programs\Waffle'
     $app = Join-Path $root 'app'
     $exe = Join-Path $app 'waffle.exe'
@@ -39,7 +39,7 @@ function Uninstall-Waffle {
         [Environment]::SetEnvironmentVariable('Path', (($path -split ';') | Where-Object { $_ -and $_ -ne $app }) -join ';', 'User')
         'Removed the folder from your PATH.'
     }
-    $config = if ($env:WAFFLE_CONFIG_DIR) { $env:WAFFLE_CONFIG_DIR } else { Join-Path $env:APPDATA 'waffle' }
+    $config = if ($env:WAFFLE_CONFIG_DIR) { $env:WAFFLE_CONFIG_DIR } else { Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'waffle' }
     if ($DeleteSettings) {
         # By name, so that nothing else in the folder is lost.
         foreach ($name in 'runner', 'journals', 'run-profiles', 'profiles.json', 'settings.json') {

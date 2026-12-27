@@ -73,9 +73,8 @@ export WAFFLE_DOWNLOAD_URL="$files"
 unset WAFFLE_CONFIG_DIR XDG_CONFIG_HOME XDG_DATA_HOME ZDOTDIR WAFFLE_SERVER WAFFLE_RUNNER_TOKEN
 if [ "$windows" -eq 1 ]; then
   LOCALAPPDATA="$(cygpath -w "$work/home")"
-  APPDATA="$(cygpath -w "$work/home/config")"
-  mkdir "$work/home/config"
-  export LOCALAPPDATA APPDATA
+  WAFFLE_CONFIG_DIR="$(cygpath -w "$work/home/config/waffle")"
+  export LOCALAPPDATA WAFFLE_CONFIG_DIR
   app="$work/home/Programs/Waffle/app"
   command="$app/waffle.exe"
   settings="$work/home/config/waffle"
