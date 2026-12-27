@@ -108,7 +108,7 @@ run incomplete. All three are counted in the result, and `compare` mentions them
 
 ## When scores agree
 
-The published scores and this rule were committed before the first run: **a published score agrees when it is inside the
+This rule was committed before the first run: **a published score agrees when it is inside the
 measured 95% interval, widened by two points on each side.** Otherwise it deviates, whatever the explanation. `compare` applies
 the rule and lists differences that can matter. An incomplete run, another reasoning effort or a missing metric is not comparable.
 
@@ -118,7 +118,28 @@ Keep in mind:
 - Many reports do not say which IFEval metric they use. `compare` then assumes `promptStrict`, as most do, and says so.
 - Published scores belong to the original weights. Local servers often use 4-bit weights and their own chat template.
 
-RESULTS
+## Results
+
+No run of a known model is complete yet, so Waffle has no measured agreement to show here. The scores that the first runs
+will be compared with are in the table. The code (`PublishedScores`) has more, with the place in each source.
+
+| Benchmark | Model | Published | Metric | Source |
+|---|---|---|---|---|
+| `ifeval` | phi-4 | 63.0% | not stated | [phi-4 report](https://arxiv.org/abs/2412.08905) |
+| `ifeval` | phi-4 | 62.1% | `promptStrict` | [Qwen3 report](https://arxiv.org/abs/2505.09388) |
+| `ifeval` | phi-4, corrected copy | 68.8%, with 4 bits 67.3% | `promptStrict` | [Open LLM Leaderboard](https://huggingface.co/datasets/open-llm-leaderboard/contents) |
+| `ifeval` | Gemma 3 4B | 90.2% | not stated | [Gemma 3 report](https://arxiv.org/abs/2503.19786) |
+| `ifeval` | Gemma 3 4B | 76.9% | `meanOfFour` | [LFM2 report](https://arxiv.org/abs/2511.23404) |
+| `ifeval` | Gemma 3 27B | 90.4% | not stated | [Gemma 3 report](https://arxiv.org/abs/2503.19786) |
+| `ifeval` | Gemma 3 27B | 80.6% | `promptStrict` | [Qwen3 report](https://arxiv.org/abs/2505.09388) |
+| `ifeval` | Llama 3.3 70B | 92.1% | `meanOfFour` | [Meta](https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/MODEL_CARD.md) |
+| `mmlu-pro` | phi-4 | 70.4% | not stated | [phi-4 report](https://arxiv.org/abs/2412.08905) |
+| `mmlu-pro` | Gemma 3 4B | 43.6% | not stated | [Gemma 3 report](https://arxiv.org/abs/2503.19786) |
+| `mmlu-pro` | Gemma 3 27B | 67.5% | not stated | [Gemma 3 report](https://arxiv.org/abs/2503.19786) |
+| `mmlu-pro` | Llama 3.3 70B | 68.9% | `macroAccuracy` | [Meta](https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/MODEL_CARD.md) |
+
+The scores from the Qwen3 and LFM2 reports were added after a fifth of the first run (`ifeval` with Gemma 3 4B), and before
+every other run. All others were committed before any run.
 
 ## Differences from the official code
 

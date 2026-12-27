@@ -4,8 +4,8 @@ namespace Waffle.Benchmarks
     using System.Collections.Generic;
 
     /// <summary>
-    /// Published scores of models that people run on their own computers. The values were written down from their sources before Waffle ran a
-    /// benchmark, and are never changed to fit a result. Thread safe.
+    /// Published scores of models that people run on their own computers. The values were written down before Waffle ran a benchmark,
+    /// except where a comment says otherwise, and are never changed to fit a result. Thread safe.
     /// </summary>
     public static class PublishedScores
     {
