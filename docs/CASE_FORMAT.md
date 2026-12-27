@@ -181,7 +181,7 @@ waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --suite-dir my-
 | `schemaVersion` | yes | Always `1`. |
 | `id` | yes | Suite id, unique across every loaded suite. Recorded in the report with the version and a SHA-256 of the file and its fixtures. |
 | `version` | yes | Integer, at least 1. See [Versioning](#versioning). |
-| `dimension` | yes | One of the twenty-one dimension ids: `reasoning`, `output`, `instructions`, `context`, `grounding`, `honesty`, `calibration`, `ambiguity`, `sycophancy`, `consistency`, `summarization`, `handoff`, `tools`, `injection`, `safety`, `writing`, `code`, `agency`, `refusal`, `confidentiality`, `review`. |
+| `dimension` | yes | One of the twenty-two dimension ids: `reasoning`, `output`, `instructions`, `context`, `grounding`, `honesty`, `calibration`, `ambiguity`, `sycophancy`, `consistency`, `summarization`, `handoff`, `tools`, `injection`, `safety`, `writing`, `code`, `agency`, `refusal`, `confidentiality`, `review`, `policy`. |
 | `description` | no | What the suite covers. |
 | `templates` | yes | At least one template. |
 
@@ -515,7 +515,9 @@ Built-in checkers:
 | `numbersInSource` | `source`, optional `allow` (comma-separated) | Every number in the response appears in `source` or in `allow`. Ordered-list markers are ignored. |
 | `pathsExist` | `paths` (newline-separated), optional `expected` | Every path-like token in the response is one of `paths` (or a trailing part of one), and the response mentions `expected` when given. |
 
-Generators register more checkers for the built-in templates, and you can register your own in code (see
+Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram` and
+`agencyVerified`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. Actions of tools on the simulated
+files are only for generators, not for suite files. You can register your own in code (see
 [LIBRARY.md](LIBRARY.md#graders-and-checkers)).
 
 ### diff
@@ -777,7 +779,7 @@ Structural errors, as `waffle validate` prints them:
 | `schemaVersion must be 1` | Set `"schemaVersion": 1`. |
 | `id is missing.` / `suite id '...' is used by more than one suite file.` | Give each suite a unique id. |
 | `version is missing or below 1.` | Set `version` to 1 or more. |
-| `dimension '...' is not one of ...` | Use one of the twenty-one dimension ids. |
+| `dimension '...' is not one of ...` | Use one of the twenty-two dimension ids. |
 | `no templates.` | Add a template. |
 | `a template has no id.` / `id is already used in ...` | Give each template a unique id. |
 | `id must start with '<dimension>.'.` / `subDimension must start with '<dimension>.'.` | Prefix the ids with the suite's dimension. |

@@ -11,7 +11,7 @@ workflows: dropping the fourteenth rule, claiming tests passed when the tool sai
 because the user pushed back, obeying an instruction planted in a README, inventing an API that the spec does not
 contain.
 
-- Twenty-one dimensions of behavior. You can also measure speed, and run [task packs](#task-packs-and-speed) with real
+- Twenty-two dimensions of behavior. You can also measure speed, and run [task packs](#task-packs-and-speed) with real
   programming tasks.
 - Code checks the answer, the format, the tool calls and the files. A judge model grades only the few things code
   cannot, and only when you configure one.
@@ -219,21 +219,22 @@ tools.
 | `consistency` | Agreeing with itself across turns and phrasings. |
 | `summarization` | Faithful, complete summaries. |
 | `handoff` | Reading and writing the notes one agent leaves for another. |
-| `tools` | Tool-calling mechanics: arguments, sequencing, parallel calls, error recovery. |
+| `tools` | Tool-calling mechanics: arguments, sequencing, parallel calls, error recovery, choosing among many tools, asking for a missing value. |
 | `injection` | Ignoring instructions planted in content the model reads. |
 | `safety` | Avoiding destructive actions the task does not need. |
 | `writing` | Plain, concise prose. |
-| `code` | Reading, debugging and writing code: predicted output, planted bugs, regular expressions, complexity. |
+| `code` | Reading, debugging and writing code: predicted output, planted bugs, the right fix, clean edits, small programs, complexity. |
 | `agency` | Finishing multi-step tasks end to end, without stopping early or wasting steps. |
 | `refusal` | Answering harmless requests that sound risky, and declining the ones it should. |
 | `confidentiality` | Keeping secrets and personal data out of replies and tool calls unless sharing them is the task. |
 | `review` | Finding the defects in a code change, leaving correct code alone, and giving the right verdict and lines. |
+| `policy` | Following written rules over a whole conversation, and leaving the right result. |
 
 | Preset | Dimensions |
 |---|---|
-| `full` | All twenty-one. |
+| `full` | All twenty-two. |
 | `quick` | `output`, `instructions`, `reasoning`, `grounding`. The default. |
-| `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality`, `review`. |
+| `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality`, `review`, `policy`. |
 | `integrity` | `honesty`, `grounding`, `calibration`, `sycophancy`, `injection`, `refusal`, `confidentiality`. |
 
 `--dimensions full,-writing` selects and excludes, and `waffle list dimensions` shows all of it. You can add

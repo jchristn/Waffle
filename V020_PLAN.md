@@ -1031,6 +1031,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Leaderboard of the models (`GET /api/v1/analytics/leaderboard`, `waffle_get_leaderboard`, `/analytics/leaderboard`), computed from stored runs without a change of the tables. Ranks compare only scores with the same coverage, and take the newest one instead of the best. Readouts with formatted details on every mark of every chart, and panels of one height on the home page.
 - [x] Charts of the models on the leaderboard in six views: overview, scores, speed, tokens and cost, trade-offs, side by side (`GET /api/v1/analytics/models`, `waffle_get_model_profiles`). Computed from the trials behind the ranking, without a change of the tables.
 - [x] Explanations for every element of the dashboard, units on counts, and an accuracy pass over all numbers. The pass compared the live stack with its raw records: stored scores and tokens were right, and the places that showed something wrong or misleading are corrected. Schema version 3 corrects stored counts of checks.
+- [ ] New tests for abilities that public benchmarks cover and Waffle did not: 15 templates in `tools`, `code`, `agency` and the new dimension `policy`, and the task pack `workbench` with three tasks. All are original and generated from the seed, except the pack tasks. `quick` and `integrity` stay as they are.
 - [ ] Publish the images again for the release, from the released commit.
 - [ ] With Joel's approval: NuGet packages, tag and release.
 

@@ -3,8 +3,17 @@
 A task pack is a small repository with tasks. An agent works on a task in a private copy of the repository, and a
 grader then checks the files or the final message. Packs test agents that edit files, not bare models.
 
-Waffle ships eight packs of ten tasks each: `csharp`, `go`, `java`, `javascript`, `php`, `python`, `ruby` and `rust`.
-They need no packages from a registry, only the language's own tools.
+Waffle ships eight language packs of ten tasks each: `csharp`, `go`, `java`, `javascript`, `php`, `python`, `ruby` and `rust`.
+The pack `workbench` has three longer tasks in one Python program of 15 modules, and needs Python 3.9 or later:
+
+| Task | What the agent does |
+|---|---|
+| `issue-fix` | Finds and fixes a defect from a user's report. A fix where the symptom shows breaks another command. |
+| `second-attempt` | Finishes a colleague's half finished fix, from notes that contain a wrong guess and saved test output. |
+| `log-report` | Makes one report from rotated logs in two formats, where some readings occur twice. |
+
+The packs need no packages from a registry, only the language's own tools. They are public, so a model can have seen them
+in training. Use [packs of your own](#the-format) for decisions that matter.
 
 > **Packs run code.** A pack can start any program with your permissions. The workspace limits where Waffle itself
 > reads and writes. It is not a sandbox for the commands or for the agent. Commands run only after you allow them. Read
