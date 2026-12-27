@@ -513,6 +513,33 @@ namespace Example
 }
 ```
 
+### Ranking models
+
+`ModelRanker` gives every model of several reports a range of ranks, or the reasons why it has none. `TestQuality` checks the tests by the same runs.
+[Validity](VALIDITY.md) explains both.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Waffle.Ranking;
+using Waffle.Reporting;
+
+public static class RankExample
+{
+    public static async Task RunAsync(IReadOnlyList<string> paths, CancellationToken token)
+    {
+        List<RankingRun> runs = new List<RankingRun>();
+        foreach (string path in paths) runs.Add(RankingRun.From(await JsonReportWriter.ReadFileAsync(path, token)));
+        RankingResult ranking = ModelRanker.Rank(runs, null);
+        foreach (RankedModel model in ranking.Models) Console.WriteLine(RankingWriter.RankText(model) + " " + model.Model);
+        foreach (TestQualityRow test in TestQuality.Compute(runs))
+            if (test.Review) Console.WriteLine("Review " + test.Template + ": " + String.Join(", ", test.Flags));
+    }
+}
+```
+
 ## Built-in subjects
 
 | Class | Options | Notes |

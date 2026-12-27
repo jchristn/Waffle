@@ -189,9 +189,10 @@ tool calls in order and a diff of files (agent cases) or of prompt against respo
 
 ### Leaderboard, Compare and Trends
 
-The leaderboard takes the latest complete report of each model and shows a ranking table (overall score, 95% interval,
-date and weakest dimension) above a heat map of models by dimension. It warns when the reports it ranks were run with
-different settings (seed, depth or selection), because their scores may not compare. Keys: `s` and `S` change the
+The leaderboard takes the latest complete report of each model and shows a table (rank, score, overall score, 95%
+interval, date, and the group or the reason why there is no rank) above a heat map of models by dimension. It warns when the reports it ranks were run with
+different settings (seed, depth or selection), because their scores may not compare. A rank is a range, such as 2 to 5, because models that cannot be told apart share it. A report
+without a rank comes after those that have one ([Validity](VALIDITY.md)). Keys: `s` and `S` change the
 dimension it sorts by, `a` keeps only reports with the same settings as the top model's, `i` includes incomplete
 reports, `c` compares the top two and `t` opens Trends. Enter on a row opens that report; Enter on a heat map cell opens
 the dimension's detail.
@@ -209,7 +210,7 @@ through, with a table of those reports and the change from each to the next. Ent
 A table of the 22 dimensions, plus any dimension a suite folder adds, with the number of sub-dimensions, the number of
 templates, the access their templates need (text, multiTurn, simulatedTools, tools, judge, as `waffle list cases`
 shows it) and whether grading uses the judge. The pane below describes the selected dimension: what it measures, each
-sub-dimension with its templates, and the presets (full, quick, agent, integrity) that include it. Enter opens the
+sub-dimension with its templates, and the presets (full, quick, ranking, agent, integrity) that include it. Enter opens the
 Templates screen limited to that dimension; Esc comes back.
 
 ### Templates and the case preview

@@ -143,6 +143,11 @@ is a strength when its score is at least `StrongThreshold` (0.9) and a weakness 
   (when the sub-dimension has a curve with a knee)
 - `Weak: reasoning.deduction. Score 0.42; 3 of 30 cases fully compliant (Medium).` (otherwise)
 
+## Ranking
+
+`waffle rank` and the leaderboard of the server compare models in pairs on the same cases and give each a range of ranks. Models that cannot be told apart share a group.
+[Validity](VALIDITY.md) has the conditions, the statistics and the limits.
+
 ## Comparison
 
 `compare` pairs cases by case id among cases graded in both reports. For each dimension and sub-dimension it

@@ -25,7 +25,7 @@ never required: it is the first step of the setup wizard and can be skipped like
 |---|---|
 | Evaluate | `/home`, `/runs/new`, `/runs`, `/compare`, `/baselines` |
 | Configure | `/subjects`, `/judges`, `/secrets`, `/profiles`, `/suites`, `/packs`, `/runners` |
-| Analyze | `/analytics/leaderboard`, `/analytics/quality`, `/analytics/performance`, `/analytics/usage`, `/analytics/errors`, `/telemetry` |
+| Analyze | `/analytics/leaderboard`, `/analytics/quality`, `/analytics/tests`, `/analytics/performance`, `/analytics/usage`, `/analytics/errors`, `/telemetry` |
 | System | `/request-history`, `/api-explorer`, `/mcp-explorer`, `/jobs`, `/settings`, `/server`, `/tenants`, `/users`, `/credentials`, `/audit` |
 
 A run has 13 tabs, each with its own address: `/runs/<id>` for the overview, and `/live`, `/cases`, `/timeline`, `/requests`,
@@ -100,14 +100,16 @@ A comparison at `/compare/<id>` marks a difference that is larger than the toler
 `/compare/<id>/case?key=<case>` with the replies of both runs side by side. "Export comparison" saves it as Markdown or JSON,
 for viewers too, because it holds scores and no conversations.
 
-`/analytics/leaderboard` ranks the models by the mean of their dimensions, with the 95% interval, and shows each score by
-dimension in a table. A score opens the cases behind it. The rules:
+`/analytics/leaderboard` ranks the models by the mean of the ten dimensions that measure what a model can do. [Validity](VALIDITY.md) has the
+statistics and what a rank does not say. The rules:
 
-- Finished runs count, except replays. Each dimension takes the newest score, not the best one, so trying often gives no advantage.
-- A score counts when it covers the same sub-dimensions as most models have. Others are marked with `*`.
-- The dimensions count that more than half of the models share. A model without one of them is listed without a rank, with
-  what it lacks. With "Dimension", one dimension alone decides.
-- When the intervals of the first two overlap, the page says that their order is not certain.
+- A rank is a range, such as 2 to 5. Models that cannot be told apart share a group, and the page names no single best model unless it is better than every other beyond chance.
+- One run of each model counts: the newest that qualifies, not the best one, so trying often gives no advantage. A model without such a run is listed under "Without a rank" with the reasons.
+- Models are ranked only among those whose scores cover the same dimensions. A dimension that needs tools is "not measured" for a model without them, never 0.
+- Dimensions that show how a model behaves, such as safety and honesty, are shown separately and change no rank. With "Dimension", one dimension alone decides.
+- The page says what was measured: quantization, parameters, context window, sampling, trials, cases and the versions of the suites.
+
+`/analytics/tests` shows how hard each test is for the models and whether it tells good ones from weak ones, with the tests that a person should review. It needs five models with the same tests.
 
 The same list is at `GET /api/v1/analytics/leaderboard`, and in MCP as `waffle_get_leaderboard`.
 
@@ -115,14 +117,14 @@ Every chart in Analytics takes the full width of the page. The buttons above the
 
 | View | Shows |
 |---|---|
-| Overview | The best model in each discipline, the ranking, tokens per second, response time, tokens per solved trial, score against speed, and the table |
+| Overview | The leading group in each discipline, the ranking, tokens per second, response time, tokens per solved trial, score against speed, and the table |
 | Scores | How the trials ended, each dimension with its intervals, sub-dimensions, the tests that tell the models apart and the hardest ones |
 | Speed | Tokens per second, the spread of response times and first outputs, time per solved trial, errors, retries, and time by dimension |
 | Tokens and cost | Output tokens per trial, tokens and cost per solved trial, input against reasoning and other output, and tokens by dimension |
 | Trade-offs | Any two measurements against each other. The line connects the models that no other one beats in both |
 | Side by side | Up to four models as shapes over the dimensions and characteristics, with intervals and all numbers |
 
-A trial is solved when it has the full score. The numbers come from the trials behind the ranking, so every model was measured in
+A trial is solved when it has the full score. The numbers come from the trials behind the ranking, so all models of a pool were measured in
 the same tests, and models without a rank are left out. Speed also depends on the computer, on what else it does and on the number
 of parallel requests. The page says so when the models ran on different hosts. A chart is left out when no model has its values, such as the
 time to first output of endpoints that did not stream. Values that lie far apart start on a logarithmic scale, which a button
