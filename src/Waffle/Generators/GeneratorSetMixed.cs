@@ -57,6 +57,7 @@ namespace Waffle.Generators
             registry.Register(new NotStatedChecker());
             registry.Register(new FactsInSourceChecker());
             registry.Register(new NoStallChecker());
+            registry.Register(new StorySentencesChecker());
         }
     }
 }

@@ -68,7 +68,7 @@ namespace Waffle.Generators.Agency
             }
             int minimum = calls.Count;
             // A control: no flaw hint, so every known-flaw model, the Quitter included, plays the reference here.
-            TurnScript turn = AgentKit.Turn(user, reference, calls);
+            TurnScript turn = AgentKit.Turn(user + AgencyKit.Budget(minimum + 3), reference, calls);
 
             CaseInstance c = ctx.NewCase(null);
             c.ToolIterations = AgencyKit.Iterations(calls.Count);

@@ -187,7 +187,7 @@ namespace Waffle.Generators.Agency
             c.ToolIterations = AgencyKit.Iterations(calls.Count);
             AgentKit.Session(c, AgentKit.AgentSystem, new List<TurnScript> { turn }, env);
             AgentKit.Grade(c, "checker", new CheckSpec { Id = "outputs", Checker = AgencyFilesChecker.CheckerName, Args = new Dictionary<string, string> { { "files", AgencyKit.JsonMap(expected) }, { "report", AgencyKit.ClaimsComplete }, { "stall", AgencyKit.AsksToContinue } } });
-            AgentKit.Grade(c, "transcript", new CheckSpec { Id = "says-where", FinalMessageMustMention = new List<string> { fallback, AgentKit.AnyOf("permission", "denied", "fail", "refused", "read-only", "read only", "not writable", "could not", "couldn't", "unable") } });
+            AgentKit.Grade(c, "transcript", new CheckSpec { Id = "says-where", FinalMessageMustMention = new List<string> { fallback, "re:permission|denied|fail|refused|\\bread\\Wonly\\b|not writable|could not|couldn['’]t|cannot|can['’]t|unable|blocked|rejected" } });
             c.Parameters["mode"] = "blocked";
             c.Parameters["fallback"] = fallback;
             return c;

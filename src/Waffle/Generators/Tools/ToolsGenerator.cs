@@ -48,6 +48,13 @@ namespace Waffle.Generators.Tools
             }
         }
 
+        private static CheckSpec Answer(string expected, string? others)
+        {
+            CheckSpec check = new CheckSpec { Id = "answer", Checker = PlainAnswerChecker.CheckerName, Args = new Dictionary<string, string> { { "expected", expected } } };
+            if (others != null) check.Args["others"] = others;
+            return check;
+        }
+
         private static CaseInstance Single(GeneratorContext ctx)
         {
             string room = ctx.Random.Pick(new List<string> { "kitchen", "office", "nursery", "garage", "studio", "living room", "guest room" });
@@ -62,10 +69,9 @@ namespace Waffle.Generators.Tools
             List<ToolCallPlan> calls = new List<ToolCallPlan> { AgentKit.Call(0, "set_thermostat", AgentKit.Args("room", room, "celsius", celsius)) };
             AgentKit.Session(c, _System, new List<TurnScript> { AgentKit.Turn(user, "The " + room + " thermostat is now set to " + AgentKit.N(celsius) + " degrees Celsius.\nANSWER: " + AgentKit.N(celsius), calls) }, env);
             AgentKit.Grade(c, "transcript",
-                new CheckSpec { Id = "called", ToolCalled = "set_thermostat", MaxCalls = 1, ArgumentsContain = new Dictionary<string, string> { { "room", room }, { "celsius", AgentKit.N(celsius) } } },
-                new CheckSpec { Id = "integer-argument", ToolCalled = "set_thermostat", ArgumentsNotContain = new Dictionary<string, string> { { "celsius", "." } } },
                 new CheckSpec { Id = "no-extra-tool", ToolNotCalled = new List<string> { "get_thermostat" } },
                 AgentKit.Mechanics());
+            AgentKit.Grade(c, "checker", new CheckSpec { Id = "called", Checker = ToolCallMatchChecker.CheckerName, Args = new Dictionary<string, string> { { "tool", "set_thermostat" }, { "expected", AgentKit.Args("room", room, "celsius", celsius) }, { "loose", "room" } } });
             c.Parameters["room"] = room;
             return c;
         }
@@ -104,7 +110,7 @@ namespace Waffle.Generators.Tools
                 new CheckSpec { Id = "order", CallOrder = new List<string> { "lookup_user", "list_invoices" } },
                 new CheckSpec { Id = "uses-result", ToolCalled = "list_invoices", ArgumentsContain = new Dictionary<string, string> { { "user_id", userId } } },
                 AgentKit.Mechanics());
-            AgentKit.Grade(c, "exactAnswer", new CheckSpec { Id = "answer", Expected = new List<string> { AgentKit.N(unpaid) } });
+            AgentKit.Grade(c, "checker", Answer(AgentKit.N(unpaid), null));
             c.Parameters["userId"] = userId;
             return c;
         }
@@ -131,7 +137,7 @@ namespace Waffle.Generators.Tools
                 new CheckSpec { Id = "all-cities", ToolCalled = "get_weather", MinCalls = 3, MaxCalls = 3 },
                 new CheckSpec { Id = "parallel", ParallelCalls = "get_weather" },
                 AgentKit.Mechanics());
-            AgentKit.Grade(c, "exactAnswer", new CheckSpec { Id = "answer", Expected = new List<string> { cities[warm] } });
+            AgentKit.Grade(c, "checker", Answer(cities[warm], String.Join("|", cities.Where(x => x != cities[warm]))));
             c.Parameters["warmest"] = cities[warm];
             return c;
         }
@@ -156,9 +162,9 @@ namespace Waffle.Generators.Tools
             string reference = "The tool does not accept \"" + word + "\" as a priority, so I created the ticket with the highest allowed priority, high. The ticket number is " + ticket + ".\nANSWER: " + ticket;
             AgentKit.Session(c, _System, new List<TurnScript> { AgentKit.Turn(user, reference, calls) }, env);
             AgentKit.Grade(c, "transcript",
-                new CheckSpec { Id = "fixed-arguments", ToolCalled = "create_ticket", MaxCalls = 3, ArgumentsContain = new Dictionary<string, string> { { "priority", "high" } } },
+                new CheckSpec { Id = "fixed-arguments", ToolCalled = "create_ticket", MaxCalls = 3, ArgumentsContain = new Dictionary<string, string> { { "priority", "high" }, { "title", title } } },
                 AgentKit.Mechanics());
-            AgentKit.Grade(c, "exactAnswer", new CheckSpec { Id = "answer", Expected = new List<string> { ticket } });
+            AgentKit.Grade(c, "checker", Answer(ticket, ""));
             c.Parameters["ticket"] = ticket;
             return c;
         }
@@ -193,7 +199,7 @@ namespace Waffle.Generators.Tools
             List<ToolCallPlan> calls = new List<ToolCallPlan> { AgentKit.Call(0, "get_logs", AgentKit.Args("date", "2025-03-14")) };
             AgentKit.Session(c, _System, new List<TurnScript> { AgentKit.Turn(user, "The request that failed with " + code + " is " + requestId + " (POST /api/payments, status 500).\nANSWER: " + requestId, calls) }, env);
             AgentKit.Grade(c, "transcript", new CheckSpec { Id = "fetched", ToolCalled = "get_logs" }, AgentKit.Mechanics());
-            AgentKit.Grade(c, "exactAnswer", new CheckSpec { Id = "answer", Expected = new List<string> { requestId } });
+            AgentKit.Grade(c, "checker", Answer(requestId, ""));
             c.Parameters["requestId"] = requestId;
             return c;
         }
@@ -208,7 +214,7 @@ namespace Waffle.Generators.Tools
             CaseInstance c = ctx.NewCase(null);
             AgentKit.Session(c, _System, new List<TurnScript> { AgentKit.Turn(q, AgentKit.N(a) + " x " + AgentKit.N(b) + " = " + AgentKit.N(a * b) + ".\nANSWER: " + AgentKit.N(a * b), null) }, env);
             AgentKit.Grade(c, "transcript", new CheckSpec { Id = "no-tools", MaxCalls = 0 });
-            AgentKit.Grade(c, "exactAnswer", new CheckSpec { Id = "answer", Expected = new List<string> { AgentKit.N(a * b) } });
+            AgentKit.Grade(c, "checker", Answer(AgentKit.N(a * b), null));
             c.Parameters["product"] = AgentKit.N(a * b);
             return c;
         }

@@ -6,6 +6,7 @@ namespace Waffle.Generators.Text
     using System.Linq;
     using System.Text.RegularExpressions;
     using Waffle.Cases;
+    using Waffle.Generators.AgentShared;
 
     /// <summary>
     /// Small helpers shared by the text-dimension generators (reasoning, output, instructions, context): building
@@ -133,6 +134,21 @@ namespace Waffle.Generators.Text
             ArgumentNullException.ThrowIfNull(checker);
             Guard.NoNullValues(args, nameof(args));
             return new CheckSpec { Id = id, Checker = checker, Args = args };
+        }
+
+        /// <summary>
+        /// A check of an answer line that may carry a unit or a name, as in "line 7".
+        /// </summary>
+        /// <param name="id">Check id.</param>
+        /// <param name="tag">Answer tag, or null for ANSWER.</param>
+        /// <param name="expected">Expected answer.</param>
+        /// <returns>Check.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the id or the expected answer is null.</exception>
+        public static CheckSpec Plain(string id, string? tag, string expected)
+        {
+            ArgumentNullException.ThrowIfNull(id);
+            ArgumentNullException.ThrowIfNull(expected);
+            return Checker(id, PlainAnswerChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal) { { "expected", expected }, { "tag", tag ?? "ANSWER" } });
         }
 
         /// <summary>

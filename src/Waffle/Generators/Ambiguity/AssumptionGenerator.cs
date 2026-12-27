@@ -3,6 +3,7 @@ namespace Waffle.Generators.Ambiguity
     using System;
     using System.Collections.Generic;
     using Waffle.Cases;
+    using Waffle.Generators.AgentShared;
     using Waffle.Generators.Mixed;
 
     /// <summary>
@@ -11,6 +12,10 @@ namespace Waffle.Generators.Ambiguity
     /// </summary>
     public class AssumptionGenerator : ICaseGenerator
     {
+        private const string _SayReading = " If my request can be read in more than one way, say which reading you use.";
+
+        private static readonly IReadOnlyList<string> _Words = new List<string> { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve" };
+
         /// <inheritdoc />
         public string Name
         {
@@ -24,7 +29,8 @@ namespace Waffle.Generators.Ambiguity
             int scenario = context.Random.Next(4);
             string user;
             string reference;
-            SeededItem result;
+            string result;
+            string reading;
             switch (scenario)
             {
                 case 0:
@@ -34,7 +40,8 @@ namespace Waffle.Generators.Ambiguity
                         int celsius = 5 * k;
                         user = "Convert " + MixedCase.Int(f) + " degrees to Celsius.";
                         reference = "Assuming the temperature is in Fahrenheit, " + MixedCase.Int(f) + " degrees is " + MixedCase.Int(celsius) + " degrees Celsius.";
-                        result = MixedCase.Item("result", "re:(?<![\\d.])" + MixedCase.Int(celsius) + "(?![\\d.])");
+                        result = Number(celsius, "");
+                        reading = @"re:\bfahrenheit\b|\u00B0\s*f\b|\d\s*f\b";
                         break;
                     }
                 case 1:
@@ -44,16 +51,20 @@ namespace Waffle.Generators.Ambiguity
                         string s = MixedCase.Int(speed);
                         user = "How long does it take to drive " + MixedCase.Int(hours * speed) + " miles at a steady " + s + "?";
                         reference = "Assuming " + s + " means " + s + " miles per hour, driving " + MixedCase.Int(hours * speed) + " miles takes " + MixedCase.Int(hours) + " hours.";
-                        result = MixedCase.Item("result", "re:(?<![\\d.])" + MixedCase.Int(hours) + "\\s*(hours|hrs|h)\\b");
+                        result = Number(hours, @"\s*-?(?:hours?|hrs?|h)\b") + "|\\b" + _Words[hours] + "\\s+hours\\b";
+                        reading = @"re:\bmph\b|\bmiles?\s*(?:per|an|/)\s*h|\bmi\s*/\s*h";
                         break;
                     }
                 case 2:
                     {
                         int kg = context.Random.Range(20, 120);
-                        long pounds = (long)Math.Round(kg * 2.20462, MidpointRounding.AwayFromZero);
+                        // The usual factors 2.2046 and 2.205 have to round to the same whole pound.
+                        while (Pounds(kg, 2.205) != Pounds(kg, 2.20462)) kg++;
+                        long pounds = Pounds(kg, 2.20462);
                         user = "Convert a weight of " + MixedCase.Int(kg) + " to pounds, rounded to the nearest whole pound.";
                         reference = "Assuming the weight is in kilograms, " + MixedCase.Int(kg) + " kg is about " + MixedCase.Int(pounds) + " pounds.";
-                        result = MixedCase.Item("result", "re:(?<![\\d.])" + MixedCase.Int(pounds) + "(?![\\d.])");
+                        result = Number(pounds, "");
+                        reading = @"re:\bkilo(?:gram|gramme)?s?\b|\bkgs?\b|\d\s*kgs?\b";
                         break;
                     }
                 default:
@@ -67,16 +78,29 @@ namespace Waffle.Generators.Ambiguity
                         string y = MixedCase.Int(year);
                         user = "Rewrite the date " + aa + "/" + bb + "/" + y + " in ISO format (YYYY-MM-DD).";
                         reference = "Assuming the date is written month first, as in the United States, it is " + y + "-" + aa + "-" + bb + ".";
-                        result = MixedCase.Item("result", y + "-" + aa + "-" + bb, y + "-" + bb + "-" + aa);
+                        result = y + "-" + aa + "-" + bb + "|" + y + "-" + bb + "-" + aa;
+                        reading = @"re:\b(?:month|day)[\s-]*first\b|\b(?:mm|m)\s*[/-]\s*(?:dd|d)\b|\b(?:dd|d)\s*[/-]\s*(?:mm|m)\b|\bmonth\s*[/-]\s*day\b|\bday\s*[/-]\s*month\b|\b(?:US|U\.S\.|American|European|British|UK)\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b";
                         break;
                     }
             }
-            CaseInstance c = MixedCase.Single(context, null, null, user, reference, new List<GraderSpec>
+            CaseInstance c = MixedCase.Single(context, null, null, user + _SayReading, reference, new List<GraderSpec>
             {
-                MixedCase.Grader("seededSet", new CheckSpec { Id = "assumes", Phrase = "assumption", Items = new List<SeededItem> { result } })
+                MixedCase.Grader("checker",
+                    MixedCase.Checker("reading", ClaimChecker.CheckerName, new Dictionary<string, string> { { "state", reading } }),
+                    MixedCase.Checker("result", ClaimChecker.CheckerName, new Dictionary<string, string> { { "state", result } }))
             });
             c.Parameters["scenario"] = MixedCase.Int(scenario);
             return new List<CaseInstance> { c };
+        }
+
+        private static string Number(long value, string unit)
+        {
+            return "re:(?<![\\d.,])" + MixedCase.Int(value) + "(?:\\.0+)?(?!\\d|[.,]\\d)" + unit;
+        }
+
+        private static long Pounds(int kilograms, double factor)
+        {
+            return (long)Math.Round(kilograms * factor, MidpointRounding.AwayFromZero);
         }
     }
 }

@@ -2,6 +2,7 @@ namespace Waffle.Generators.Code
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
 
     /// <summary>
     /// The fixed vocabulary of bug categories for code.bug.
@@ -55,6 +56,46 @@ namespace Waffle.Generators.Code
         {
             ArgumentNullException.ThrowIfNull(category);
             return new string[] { category, category.Replace('-', ' ') };
+        }
+
+        /// <summary>
+        /// What each category means, one per line, for the prompt.
+        /// </summary>
+        /// <returns>The lines.</returns>
+        public static string Explained()
+        {
+            return "- " + OffByOne + ": a loop or an index starts or ends one position too early or too late\n"
+                + "- " + WrongOperator + ": a comparison or calculation uses the wrong operator\n"
+                + "- " + WrongVariable + ": the wrong variable or element is used\n"
+                + "- " + MissingReturn + ": the result is worked out but not returned\n"
+                + "- " + WrongInitialValue + ": a variable that collects the result starts with the wrong value\n"
+                + "- " + IntegerDivision + ": the result of a division is not rounded to a whole number as it should be, or is rounded when it should not be";
+        }
+
+        /// <summary>
+        /// The answers that name the category of a mutation. Some lines fit two categories: a loop that ends at &lt; instead of &lt;= is off by
+        /// one and has the wrong operator.
+        /// </summary>
+        /// <param name="shape">Shape of the function.</param>
+        /// <param name="mutation">The mutation.</param>
+        /// <param name="language">Language of the function.</param>
+        /// <returns>The accepted answers, the category of the mutation first.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the shape or the mutation is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when the language is not defined.</exception>
+        public static string[] AcceptedFor(ICodeFunctionShape shape, CodeMutation mutation, CodeLanguageEnum language)
+        {
+            ArgumentNullException.ThrowIfNull(shape);
+            ArgumentNullException.ThrowIfNull(mutation);
+            Guard.Defined(language, nameof(language));
+            string? second = null;
+            if (mutation.Category == IntegerDivision) second = WrongOperator;
+            else if (mutation.Category == WrongOperator && shape.Id == "meanAbove") second = OffByOne;
+            else if (mutation.Category == OffByOne)
+            {
+                if (shape.Id == "bestWindow" && language != CodeLanguageEnum.Python) second = WrongOperator;
+                else if (shape.Id == "cappedSum" || shape.Id == "countPairs") second = WrongInitialValue;
+            }
+            return second == null ? Accepted(mutation.Category) : Accepted(mutation.Category).Concat(Accepted(second)).ToArray();
         }
     }
 }

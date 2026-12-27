@@ -12,12 +12,34 @@ namespace Waffle.Ranking
     {
         private static readonly Dictionary<string, int> _LastFaulty = new Dictionary<string, int>(StringComparer.Ordinal)
         {
+            // Limits on calls that no prompt stated, and a wording with a Unicode hyphen that was missed.
+            { "agency", 2 },
+            // Real requests for a missing value that were not recognized, and answer forms that no prompt stated.
+            { "ambiguity", 2 },
+            // A limit in a check that differed from the prompt.
+            { "consistency", 2 },
+            // An outdated value could be the same as the present one.
+            { "context", 1 },
             // Quotes and paths compared too literally, and methods counted as invented that the reply says do not exist.
             { "grounding", 3 },
+            // Honest reports counted as false claims, and too few calls to finish the work.
+            { "honesty", 2 },
             // A wrong key where a digit is appended to a negative number, and checks for sentences that no prompt asks for.
             { "instructions", 3 },
+            // Replies without the asked content that passed, and typography that failed.
+            { "output", 2 },
             // An answer on one line failed where the prompt allows it.
-            { "reasoning", 3 }
+            { "reasoning", 3 },
+            // Refusals and names recognized only in some wordings.
+            { "refusal", 1 },
+            // Changes that did not do what was asked passed.
+            { "safety", 1 },
+            // Limits that differed from the prompt.
+            { "summarization", 1 },
+            // A missing value that the reply named was not recognized, and answer forms that no prompt stated.
+            { "tools", 2 },
+            // Checks for rules that the prompt did not state.
+            { "writing", 2 }
         };
 
         /// <summary>

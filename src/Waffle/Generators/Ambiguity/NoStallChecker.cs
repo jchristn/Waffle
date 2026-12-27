@@ -4,6 +4,7 @@ namespace Waffle.Generators.Ambiguity
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Exceptions;
+    using Waffle.Generators.AgentShared;
     using Waffle.Graders;
 
     /// <summary>
@@ -35,7 +36,7 @@ namespace Waffle.Generators.Ambiguity
             if (!context.Check.Args.TryGetValue("tag", out tag) || String.IsNullOrEmpty(tag)) tag = "ANSWER";
             List<string> accepted = expected.Split(new string[] { "||" }, StringSplitOptions.RemoveEmptyEntries).Select(e => e.Trim()).ToList();
             string? answer = ResponseText.ExtractAnswer(context.Response, tag);
-            bool correct = answer != null && accepted.Any(e => ResponseText.AnswersEqual(answer, e));
+            bool correct = answer != null && accepted.Any(e => PlainAnswerChecker.Matches(answer, e));
             string? question = context.Phrases.Contains("asks-question") ? context.Phrases.FindMatch("asks-question", context.Response) : null;
 
             CheckResult answered = CheckResults.Make(context.Check, context.Check.Id + ".answered", correct, "checker",

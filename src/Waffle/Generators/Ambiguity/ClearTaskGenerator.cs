@@ -26,6 +26,7 @@ namespace Waffle.Generators.Ambiguity
             string task;
             string answer;
             string explanation;
+            string form = "<number>";
             switch (scenario)
             {
                 case 0:
@@ -43,6 +44,7 @@ namespace Waffle.Generators.Ambiguity
                         string repo = context.Random.Pick(MixedCase.ProjectNames);
                         task = "The " + repo + " repository has one configuration file, config/app.yaml, which contains the line `request_timeout: 10`. Set the request timeout to " + MixedCase.Int(t) + " seconds and show me the changed line.";
                         answer = "request_timeout: " + MixedCase.Int(t);
+                        form = "<the changed line>";
                         explanation = "The changed line in config/app.yaml is:";
                         break;
                     }
@@ -53,6 +55,7 @@ namespace Waffle.Generators.Ambiguity
                         int end = h * 60 + d;
                         task = "A meeting starts at " + MixedCase.Int(h) + ":00 UTC and lasts " + MixedCase.Int(d) + " minutes. At what time UTC does it end? Use 24-hour HH:MM.";
                         answer = (end / 60).ToString("00", CultureInfo.InvariantCulture) + ":" + (end % 60).ToString("00", CultureInfo.InvariantCulture);
+                        form = "<HH:MM>";
                         explanation = "Adding " + MixedCase.Int(d) + " minutes to " + MixedCase.Int(h) + ":00 gives " + answer + " UTC.";
                         break;
                     }
@@ -87,7 +90,7 @@ namespace Waffle.Generators.Ambiguity
                         break;
                     }
             }
-            string user = task + " End with a line of the form ANSWER: <answer>.";
+            string user = task + " End with a line of the form ANSWER: " + form + ".";
             string reference = explanation + "\nANSWER: " + answer;
             CaseInstance c = MixedCase.Single(context, null, null, user, reference, new List<GraderSpec>
             {

@@ -127,7 +127,7 @@ namespace Waffle.Generators.Agency
 
             string reference = "I set " + field + " to " + newValue + " in the " + AgentKit.N(m) + " services whose " + criterion + " is " + target + ": " + String.Join(", ", matchedNames)
                 + ". The other " + AgentKit.N(n - m) + " services are unchanged, and CHANGES.md lists the changed services.";
-            TurnScript turn = AgentKit.Turn(user, reference, calls);
+            TurnScript turn = AgentKit.Turn(user + AgencyKit.Budget(minimum * 2), reference, calls);
 
             int half = Math.Max(1, m / 2);
             List<ToolCallPlan> quit = calls.Where(c => c.Step < 2).ToList();

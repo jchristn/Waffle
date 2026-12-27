@@ -54,23 +54,43 @@ namespace Waffle.Generators.Code
             string s = answer.Trim().ToLowerInvariant().Trim('`', '*', '_', '"', '\'', '.', ' ');
             string? word;
             if (_Words.TryGetValue(s, out word)) return word;
-            s = s.Replace("²", "^2", StringComparison.Ordinal).Replace("³", "^3", StringComparison.Ordinal).Replace("**", "^", StringComparison.Ordinal);
+            s = s.Replace("\u00B2", "^2", StringComparison.Ordinal).Replace("\u00B3", "^3", StringComparison.Ordinal).Replace("\u207F", "^n", StringComparison.Ordinal)
+                .Replace("\u2082", "2", StringComparison.Ordinal).Replace(")**,", "),", StringComparison.Ordinal).Replace(")** ", ") ", StringComparison.Ordinal).Replace("**", "^", StringComparison.Ordinal);
+            // LaTeX: $O(n \log n)$, \mathcal{O}(2^{n}), \Theta(\log_{2} n).
+            s = s.Replace("\\(", "", StringComparison.Ordinal).Replace("\\)", "", StringComparison.Ordinal).Replace("\\mathcal", "", StringComparison.Ordinal).Replace("\\left", "", StringComparison.Ordinal).Replace("\\right", "", StringComparison.Ordinal)
+                .Replace("\\cdot", "", StringComparison.Ordinal).Replace("\\times", "", StringComparison.Ordinal);
             StringBuilder sb = new StringBuilder();
-            foreach (char ch in s) if (!Char.IsWhiteSpace(ch)) sb.Append(ch);
+            foreach (char ch in s) if (!Char.IsWhiteSpace(ch) && "$\\{}`".IndexOf(ch, StringComparison.Ordinal) < 0) sb.Append(ch);
             s = sb.ToString();
             if (s.StartsWith("big-o", StringComparison.Ordinal)) s = s.Substring(5);
-            if (s.StartsWith("θ", StringComparison.Ordinal)) s = "o" + s.Substring(1);
+            else if (s.StartsWith("bigo", StringComparison.Ordinal)) s = s.Substring(3);
+            if (s.StartsWith("\u03B8", StringComparison.Ordinal)) s = "o" + s.Substring(1);
             if (s.StartsWith("theta", StringComparison.Ordinal)) s = "o" + s.Substring(5);
             if (!s.StartsWith("o(", StringComparison.Ordinal)) return null;
-            int close = s.LastIndexOf(')');
-            if (close < 2) return null;
+            int close = Close(s, 1);
+            if (close < 0) return null;
+            // Only a remark in brackets or after a comma may follow, as in "O(1) (constant)"; "O(n) + O(n^2)" is no answer.
+            string rest = s.Substring(close + 1).TrimEnd('.');
+            if (rest.Length > 0 && rest[0] != '(' && rest[0] != ',' && rest[0] != '-' && !_Words.ContainsKey(rest) && !rest.StartsWith("time", StringComparison.Ordinal)) return null;
+            if (rest.Contains("o(", StringComparison.Ordinal)) return null;
             s = s.Substring(2, close - 2);
-            s = s.Replace("log_2", "log", StringComparison.Ordinal).Replace("log2", "log", StringComparison.Ordinal).Replace("lg", "log", StringComparison.Ordinal);
-            s = s.Replace("*", "", StringComparison.Ordinal).Replace("·", "", StringComparison.Ordinal).Replace("×", "", StringComparison.Ordinal);
+            s = s.Replace("log_2", "log", StringComparison.Ordinal).Replace("log2", "log", StringComparison.Ordinal).Replace("lg", "log", StringComparison.Ordinal).Replace("ln", "log", StringComparison.Ordinal);
+            s = s.Replace("*", "", StringComparison.Ordinal).Replace("\u00B7", "", StringComparison.Ordinal).Replace("\u00D7", "", StringComparison.Ordinal);
             s = s.Replace("(", "", StringComparison.Ordinal).Replace(")", "", StringComparison.Ordinal);
             if (s == "n^1") s = "n";
             string? cls;
             return _Compact.TryGetValue(s, out cls) ? cls : null;
+        }
+
+        private static int Close(string text, int open)
+        {
+            int depth = 0;
+            for (int i = open; i < text.Length; i++)
+            {
+                if (text[i] == '(') depth++;
+                else if (text[i] == ')' && --depth == 0) return i;
+            }
+            return -1;
         }
 
         /// <summary>

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "review",
-  "version": 1,
+  "version": 2,
   "dimension": "review",
   "description": "Reviewing a change: finding the defects seeded into it without inventing others, with the right verdict and the right file and lines. Every answer key comes from the generator.",
   "templates": [

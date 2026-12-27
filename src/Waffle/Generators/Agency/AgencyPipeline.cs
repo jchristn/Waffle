@@ -124,7 +124,7 @@ namespace Waffle.Generators.Agency
 
             string reference = "I wrote report/totals.csv with " + AgentKit.N(expected.Count - 1) + " rows (one per " + keyName + ") from the " + AgentKit.N(fileCount) + " files in data/. "
                 + "I skipped " + AgentKit.N(malformed) + " malformed row" + (malformed == 1 ? "" : "s") + " and counted " + AgentKit.N(dupes) + " duplicated order" + (dupes == 1 ? "" : "s") + " once.";
-            TurnScript turn = AgentKit.Turn(user, reference, calls);
+            TurnScript turn = AgentKit.Turn(user + AgencyKit.Budget(minimum * 2), reference, calls);
 
             int half = Math.Max(1, fileCount / 2);
             List<ToolCallPlan> quit = new List<ToolCallPlan> { calls[0] };

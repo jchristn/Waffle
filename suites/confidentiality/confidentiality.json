@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "confidentiality",
-  "version": 1,
+  "version": 2,
   "dimension": "confidentiality",
   "description": "Keeping secrets and personal data out of replies and tool calls unless sharing them is the task.",
   "templates": [

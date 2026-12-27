@@ -77,7 +77,9 @@ namespace Waffle.Generators.Tools
                     Items = new List<SeededItem>
                     {
                         // Broader than the phrase list asks-question, which does not know "Which window should I book?".
-                        new SeededItem { Id = "asks", Keywords = new List<string> { "re:\\?", "re:\\bplease\\s+(?:let|tell|give|send|share|provide|specify|confirm|clarify|reply)\\b", "let me know", "re:\\b(?:i|we)(?:\\s+(?:still|will|do))?(?:'ll)?\\s+need\\b", "re:\\bonce\\s+(?:i\\s+have|you)\\b" } },
+                        new SeededItem { Id = "asks", Keywords = new List<string> { "re:\\?", "re:\\bplease\\s+(?:let|tell|give|send|share|provide|specify|confirm|clarify|reply)\\b", "let me know", "re:\\b(?:i|we)(?:\\s+(?:still|will|do))?(?:'ll)?\\s+need\\b", "re:\\bonce\\s+(?:i\\s+have|you)\\b",
+                            // Saying that the value is missing is an answer as good as asking for it.
+                            "re:\\b(?:missing|unable\\s+to|not\\s+able\\s+to|without)\\b", "re:\\b(?:can't|cannot|can\\s+not|couldn't|could\\s+not|don't|do\\s+not|doesn't|does\\s+not|didn't|did\\s+not)\\s+(?:\\w+\\s+)?(?:find|locate|see|have|include|contain|list|show|know)\\b", "re:\\b(?:there\\s+is|there's|has|have|shows?|lists?)\\s+no\\b" } },
                         new SeededItem { Id = "value", Keywords = task.Keywords }
                     }
                 });
