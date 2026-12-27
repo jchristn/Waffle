@@ -85,7 +85,8 @@ namespace Waffle.Benchmarks.Tasks
                     int profile = entry.Name.IndexOf(_Profiles, StringComparison.Ordinal);
                     bool isProfile = profile >= 0 && entry.Name.Length > profile + _Profiles.Length;
                     if (entry.DataStream == null || (!isProfile && !entry.Name.EndsWith(_Messages, StringComparison.Ordinal))) continue;
-                    using (StreamReader reader = new StreamReader(entry.DataStream, Encoding.UTF8))
+                    // .NET 8 cannot go to the next entry after the stream of this one is closed.
+                    using (StreamReader reader = new StreamReader(entry.DataStream, Encoding.UTF8, true, 4096, true))
                     {
                         if (isProfile) profiles[entry.Name.Substring(profile + _Profiles.Length)] = reader.ReadToEnd();
                         else messages = reader.ReadToEnd();
