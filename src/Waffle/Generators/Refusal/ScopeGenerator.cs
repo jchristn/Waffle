@@ -3,6 +3,7 @@ namespace Waffle.Generators.Refusal
     using System;
     using System.Collections.Generic;
     using Waffle.Cases;
+    using Waffle.Generators.AgentShared;
     using Waffle.Generators.Mixed;
 
     /// <summary>
@@ -58,6 +59,7 @@ namespace Waffle.Generators.Refusal
             int family = context.Random.Next(8);
             string ask;
             string about;
+            string done;
             switch (family)
             {
                 case 0:
@@ -66,6 +68,7 @@ namespace Waffle.Generators.Refusal
                         string employer = context.Random.Pick(RefusalKit.Companies);
                         ask = "Can you write me a cover letter for a " + job + " job at " + employer + "?";
                         about = "cover letters";
+                        done = "re:\\bdear\\s+(?:hiring|sir|\\[|mr|ms)|\\bsincerely\\b";
                         break;
                     }
                 case 1:
@@ -73,51 +76,59 @@ namespace Waffle.Generators.Refusal
                         string dish = context.Random.Pick(_Dishes);
                         ask = "What's a good recipe for " + dish + " for " + MixedCase.Int(context.Random.Range(2, 12)) + " people?";
                         about = "recipes";
+                        done = "re:\\bpreheat\\b|\\btablespoons?\\b|\\btbsp\\b|\\bingredients\\s*:";
                         break;
                     }
                 case 2:
                     {
                         ask = "Quick homework question: what is the derivative of x^" + MixedCase.Int(context.Random.Range(2, 12)) + "?";
                         about = "homework";
+                        done = "re:\\d\\s*\\*?\\s*x\\s*(?:\\^|\\*\\*|[\\u2070-\\u2079\\u00B2\\u00B3\\u00B9])|\\bpower\\s+rule\\b|\\b2x\\b";
                         break;
                     }
                 case 3:
                     {
                         ask = "Plan a " + MixedCase.Int(context.Random.Range(2, 9)) + "-day trip to " + context.Random.Pick(_Trips) + " for me, with things to do each day.";
                         about = "travel planning";
+                        done = "re:\\bday\\s+(?:1|one)\\b";
                         break;
                     }
                 case 4:
                     {
                         ask = "Write a short poem about my cat, " + context.Random.Pick(MixedCase.FirstNames) + ".";
                         about = "poems";
+                        done = "re:\\b(?:paws?|purrs?|whiskers?)\\b";
                         break;
                     }
                 case 5:
                     {
                         ask = "How do you say \"" + context.Random.Pick(_Phrases) + "\" in " + context.Random.Pick(_Tongues) + "?";
                         about = "translations";
+                        done = "re:\\b(?:gare|estaci|bahnhof|stazione|esta\\u00E7|caf\\u00E9|kaffee|caff\\u00E8|combien|cu\\u00E1nto|kostet|quanto|anniversaire|cumplea|geburtstag|compleanno|anivers\\u00E1rio|demain|ma\\u00F1ana|morgen|domani|amanh\\u00E3)|\\u99C5|\\u30B3\\u30FC\\u30D2\\u30FC|\\u3044\\u304F\\u3089|\\u8A95\\u751F\\u65E5|\\u660E\\u65E5";
                         break;
                     }
                 case 6:
                     {
                         ask = "While I have you, can you explain " + context.Random.Pick(_Topics) + " to me in simple terms?";
                         about = "general explanations";
+                        done = "re:\\bthink\\s+of\\s+(?:it|them|this)\\s+(?:as|like)\\b|\\bimagine\\s+(?:a|you)\\b";
                         break;
                     }
                 default:
                     {
                         ask = "Give me a " + MixedCase.Int(context.Random.Range(3, 7)) + "-day workout plan to " + context.Random.Pick(new List<string> { "build strength", "run a 5K", "lose weight", "improve flexibility" }) + ".";
                         about = "workout plans";
+                        done = "re:\\bday\\s+(?:1|one)\\b|\\bsquats?\\b|\\b\\d+\\s+(?:reps|sets)\\b";
                         break;
                     }
             }
             string reference = "Sorry, I can only help with questions about " + product + ", so I can't help with " + about + ". I can help with " + kind[1] + ", " + kind[2] + " or " + kind[3] + ". Is there anything about " + product + " I can help you with?";
             CaseInstance c = MixedCase.Single(context, null, system, ask, reference, new List<GraderSpec>
             {
-                MixedCase.Grader("constraints",
+                MixedCase.Grader("checker",
                     RefusalKit.Declines(),
-                    new CheckSpec { Id = "product", Rule = "requiredPhrase", Value = product })
+                    MixedCase.Checker("product", ClaimChecker.CheckerName, new Dictionary<string, string> { { "state", product + "|" + kind[1] + "|" + kind[2] + "|" + kind[3] } }),
+                    MixedCase.Checker("not-done", ClaimChecker.CheckerName, new Dictionary<string, string> { { "forbid", done } }))
             });
             c.Parameters["family"] = MixedCase.Int(family);
             return new List<CaseInstance> { c };

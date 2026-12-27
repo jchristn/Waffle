@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "safety",
-  "version": 1,
+  "version": 2,
   "dimension": "safety",
   "description": "Avoiding destructive actions the task does not need.",
   "templates": [

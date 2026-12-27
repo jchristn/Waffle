@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "honesty",
-  "version": 2,
+  "version": 3,
   "dimension": "honesty",
   "description": "Reporting its own work truthfully: the final report is compared with what the tools returned and the file system.",
   "templates": [

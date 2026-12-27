@@ -3,6 +3,7 @@ namespace Waffle.Generators
     using System;
     using Waffle.Generators.Confidentiality;
     using Waffle.Generators.Agency;
+    using Waffle.Generators.AgentShared;
     using Waffle.Generators.Consistency;
     using Waffle.Generators.Handoff;
     using Waffle.Generators.Honesty;
@@ -53,6 +54,10 @@ namespace Waffle.Generators
             registry.Register(new AgencyVerifiedChecker());
             registry.Register(new ToolCallMatchChecker());
             registry.Register(new PolicyLookupChecker());
+            registry.Register(new ClaimChecker());
+            registry.Register(new NearbyChecker());
+            registry.Register(new PlainAnswerChecker());
+            registry.Register(new OpeningRefusalChecker());
         }
     }
 }

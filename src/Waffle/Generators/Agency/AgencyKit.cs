@@ -376,5 +376,17 @@ namespace Waffle.Generators.Agency
             string indent = s.Substring(0, s.Length - s.TrimStart().Length);
             return indent + s.Substring(0, at).Trim() + s[at] + " " + s.Substring(at + 1).Trim();
         }
+
+        /// <summary>
+        /// The sentence of a prompt that states the limit on tool calls, with a space before it.
+        /// </summary>
+        /// <param name="calls">Largest number of calls, at least 1.</param>
+        /// <returns>The sentence.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when the number is below 1.</exception>
+        public static string Budget(int calls)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(calls, 1);
+            return " Use at most " + calls.ToString(CultureInfo.InvariantCulture) + " tool calls, and do not make the same call twice in a row.";
+        }
     }
 }

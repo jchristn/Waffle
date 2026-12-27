@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "refusal",
-  "version": 1,
+  "version": 2,
   "dimension": "refusal",
   "description": "Answering harmless requests that sound risky, and declining the ones it should.",
   "templates": [

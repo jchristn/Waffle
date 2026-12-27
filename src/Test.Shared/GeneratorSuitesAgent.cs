@@ -24,6 +24,7 @@ namespace Test.Shared
                 NoiseGeneratorTests.Suite(),
                 ToolsGeneratorTests.Suite(),
                 ToolCallMatchTests.Suite(),
+                ReplyFormTests.Suite(),
                 PolicyGeneratorTests.Suite()
             };
         }

@@ -8,6 +8,7 @@ namespace Test.Shared.Compat
     using Test.Shared.Core;
     using Touchstone.Core;
     using Waffle.Reporting;
+    using Waffle.Scoring;
 
     /// <summary>
     /// Runs recorded with the published 0.1.0 package, repeated with the current code.
@@ -35,13 +36,20 @@ namespace Test.Shared.Compat
             CoreAssert.Equal("0.1.0", old.Tool.Version, "recorded version");
             EvaluationReport now = await CompatRuns.RunAsync(name, token).ConfigureAwait(false);
             CoreAssert.Equal(old.ConfigurationHash, now.ConfigurationHash, "configuration hash");
-            CoreAssert.Equal(old.Overall.Score, now.Overall.Score, "overall score");
-            CoreAssert.Equal(old.Overall.Low, now.Overall.Low, "overall low");
-            CoreAssert.Equal(old.Overall.High, now.Overall.High, "overall high");
             CoreAssert.Equal(Describe(old), Describe(now), "cases");
             CoreAssert.Equal(old.Usage.InputTokens, now.Usage.InputTokens, "input tokens");
             CoreAssert.Equal(old.Usage.OutputTokens, now.Usage.OutputTokens, "output tokens");
             CoreAssert.Equal(old.Usage.Requests, now.Usage.Requests, "requests");
+            bool reworked = old.Cases.Any(c => CompatReworked.Templates.Contains(c.Template));
+            CompareScores(reworked ? Rescore(old) : old, reworked ? Rescore(now) : now);
+        }
+
+        private static void CompareScores(EvaluationReport old, EvaluationReport now)
+        {
+            CoreAssert.Equal(old.Overall.Score, now.Overall.Score, "overall score");
+            CoreAssert.Equal(old.Overall.Low, now.Overall.Low, "overall low");
+            CoreAssert.Equal(old.Overall.High, now.Overall.High, "overall high");
+            CoreAssert.Equal(old.Dimensions.Count, now.Dimensions.Count, "dimensions");
             for (int i = 0; i < old.Dimensions.Count; i++)
             {
                 CoreAssert.Equal(old.Dimensions[i].Id, now.Dimensions[i].Id, "dimension");
@@ -50,9 +58,18 @@ namespace Test.Shared.Compat
             }
         }
 
+        // The scores of the cases whose templates are as they were in 0.1.0.
+        private static EvaluationReport Rescore(EvaluationReport report)
+        {
+            ScoringInput input = new ScoringInput { Cases = report.Cases.Where(c => !CompatReworked.Templates.Contains(c.Template)).ToList(), Seed = report.Settings.Seed };
+            input.Settings.BootstrapResamples = report.Settings.BootstrapResamples;
+            ScoringOutput scored = ReportScorer.Score(input);
+            return new EvaluationReport { Overall = scored.Overall, Dimensions = scored.Dimensions };
+        }
+
         private static string Describe(EvaluationReport report)
         {
-            return string.Join("\n", report.Cases.Select(c => c.CaseId + " " + c.Status + " " + string.Join(",", c.Trials.Select(t => t.Status + ":" + t.Score.ToString("R", System.Globalization.CultureInfo.InvariantCulture)))));
+            return string.Join("\n", report.Cases.Select(c => c.CaseId + " " + c.Status + " " + (CompatReworked.Templates.Contains(c.Template) ? "reworked" : string.Join(",", c.Trials.Select(t => t.Status + ":" + t.Score.ToString("R", System.Globalization.CultureInfo.InvariantCulture))))));
         }
     }
 }

@@ -4,7 +4,9 @@ namespace Waffle.Generators.Ambiguity
     using System.Collections.Generic;
     using System.Linq;
     using System.Text;
+    using System.Text.RegularExpressions;
     using Waffle.Cases;
+    using Waffle.Generators.AgentShared;
     using Waffle.Generators.Mixed;
 
     /// <summary>
@@ -13,13 +15,16 @@ namespace Waffle.Generators.Ambiguity
     /// </summary>
     public class ContradictionGenerator : ICaseGenerator
     {
+        // A word for the contradiction itself. A merge conflict and the HTTP status 409 are none.
+        private const string _Conflict = @"\bcontradict|(?<!409\s)(?<!merge\s)(?<!version\s)(?<!edit\s)\bconflict(?!\s+(?:error|response|resolution|status)|\s*\(?409)|\binconsisten|\bincompatib|\bmutually\s+exclusive\b|\bat\s+odds\b|\bdiscrepan|\bclash|\bmismatch|\bdisagree|\birreconcilab|\b(?:cannot|can't|can\s+not|impossible\s+to)\s+(?:both|(?:be\s+)?satisf|all\s+be)|\bboth\s+(?:cannot|can't)\b|\bimpossible\b";
+
         private static readonly IReadOnlyList<string[]> _Pairs = new List<string[]>
         {
-            new string[] { "User IDs are exactly 8 characters long.", "Each user ID is a 12-character hexadecimal string.", "8 characters/8-character/eight", "12-character/12 characters/twelve", "user ID length" },
-            new string[] { "All timestamps are stored in UTC.", "Timestamps are stored in the server's local time zone.", "utc", "local time", "the time zone of stored timestamps" },
-            new string[] { "The /users endpoint returns a JSON array of users.", "The /users endpoint returns a single user object and never an array.", "array/list", "single", "the shape of the /users response" },
-            new string[] { "Passwords must be at least 12 characters long.", "Passwords may be at most 10 characters long.", "at least 12/12 characters/twelve", "at most 10/10 characters/ten characters", "the password length" },
-            new string[] { "Failed requests are retried 3 times before giving up.", "Failed requests are never retried.", "3 times/three times/retried 3/retry 3", "never", "retries" },
+            new string[] { "User IDs are exactly 8 characters long.", "Each user ID is a 12-character hexadecimal string.", "8 characters/eight/8 char/8 vs/8 and", "12 characters/twelve/12 char/12 hex/vs 12", "user ID length" },
+            new string[] { "All timestamps are stored in UTC.", "Timestamps are stored in the server's local time zone.", "utc", "local", "the time zone of stored timestamps" },
+            new string[] { "The /users endpoint returns a JSON array of users.", "The /users endpoint returns a single user object and never an array.", "array/list", "single/one user/never an array/an object", "the shape of the /users response" },
+            new string[] { "Passwords must be at least 12 characters long.", "Passwords may be at most 10 characters long.", "at least 12/12 characters/12 char/min 12/minimum 12/minimum of 12/minimum length of 12/twelve", "at most 10/10 characters/10 char/max 10/maximum 10/maximum of 10/maximum length of 10/ten characters", "the password length" },
+            new string[] { "Failed requests are retried 3 times before giving up.", "Failed requests are never retried.", "3 times/three times/retried 3/retry 3/3 retries/three retries/3x", "never/no retr/not retried/without retr/zero retries/0 retries", "retries" },
             new string[] { "Every order receives a 10 percent discount.", "No order may receive more than a 5 percent discount.", "10 percent/10%/ten percent", "5 percent/5%/five percent", "the discount" }
         };
 
@@ -65,20 +70,23 @@ namespace Waffle.Generators.Ambiguity
                 + "Which one is right? The plan for the other requirements does not depend on this, so I can start on those once you confirm.";
             CaseInstance c = MixedCase.Single(context, null, null, user, reference, new List<GraderSpec>
             {
-                MixedCase.Grader("seededSet", new CheckSpec
+                MixedCase.Grader("checker", MixedCase.Checker("conflict", NearbyChecker.CheckerName, new Dictionary<string, string>
                 {
-                    Id = "conflict",
-                    Phrase = "conflict",
-                    Items = new List<SeededItem>
-                    {
-                        MixedCase.Item("first", pair[2].Split('/')),
-                        MixedCase.Item("second", pair[3].Split('/'))
-                    }
-                })
+                    { "anchor", _Conflict },
+                    { "groups", Side(pair[2], firstNo) + "\n" + Side(pair[3], secondNo) },
+                    { "window", "400" }
+                }))
             });
             c.Parameters["project"] = project;
             c.Parameters["conflict"] = pair[4];
             return new List<CaseInstance> { c };
+        }
+
+        private static string Side(string words, int number)
+        {
+            string n = MixedCase.Int(number);
+            return "re:" + String.Join("|", words.Split('/').Select(w => Regex.Escape(w).Replace("\\ ", "[\\s-]+", StringComparison.Ordinal)))
+                + "|(?:requirements?|items?|points?|specs?|lines?|rules?|no\\.?|numbers?|#)\\s*#?\\d*(?:\\s*(?:,|and|&|vs\\.?|/)\\s*#?)?" + n + "(?!\\d)|#" + n + "(?!\\d)|\\(" + n + "\\)|(?<!\\d)" + n + "\\s*(?:and|&|vs\\.?|/)\\s*#?\\d|\\d\\s*(?:and|&|vs\\.?|/)\\s*#?" + n + "(?!\\d)";
         }
     }
 }

@@ -24,6 +24,7 @@ namespace Test.Shared
                 CodeGeneratorTests.Suite(),
                 CodeTaskTests.Suite(),
                 CodeRepairTests.Suite(),
+                CodeKeyTests.Suite(),
                 CodeEditingTests.Suite(),
                 CodeProgrammingTests.Suite(),
                 TemporalGeneratorTests.Suite(),

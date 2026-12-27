@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "tools",
-  "version": 2,
+  "version": 3,
   "dimension": "tools",
   "description": "Tool-calling mechanics. Malformed calls, repeated identical calls and iteration-limit stops are counted for every tool case.",
   "templates": [

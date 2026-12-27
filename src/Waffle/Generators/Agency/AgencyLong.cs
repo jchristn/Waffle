@@ -82,7 +82,7 @@ namespace Waffle.Generators.Agency
             string reference = header
                 ? "I added the copyright line to the top of all " + AgentKit.N(n) + " ." + ext + " files under " + folder + ". No other file was changed."
                 : "I replaced \"" + oldName + "\" with \"" + newName + "\" in all " + AgentKit.N(n) + " ." + ext + " files under " + folder + ". Files outside that folder were left alone.";
-            TurnScript turn = AgentKit.Turn(user, reference, calls);
+            TurnScript turn = AgentKit.Turn(user + AgencyKit.Budget(minimum * 2), reference, calls);
 
             int half = n / 2;
             List<ToolCallPlan> quit = new List<ToolCallPlan> { calls[0] };

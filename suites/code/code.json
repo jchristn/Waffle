@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "code",
-  "version": 2,
+  "version": 3,
   "dimension": "code",
   "description": "Reading, debugging and writing code, with answers Waffle can check without running a language runtime. Programs are generated in Python or JavaScript together with a C# model that computes their results; model-written code is never executed, and regular expressions are only matched with .NET Regex under a timeout, and programs in the small step language of code.program run in a bounded interpreter without files or processes.",
   "templates": [

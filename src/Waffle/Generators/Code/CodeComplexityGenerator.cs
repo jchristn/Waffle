@@ -9,7 +9,7 @@ namespace Waffle.Generators.Code
     /// <summary>
     /// code.complexity: a generated function of n (constant loops, halving and doubling loops, fixed-size inner
     /// loops, geometric loops, memoized and plain recursion, nested loops); the answers are its time complexity
-    /// (complexityClass checker) and how many times its marked line runs for one call (exactAnswer, tag COUNT).
+    /// (complexityClass checker) and how many times its marked line runs for one call (plainAnswer, tag COUNT).
     /// Known-flaw hint: the class a surface reading gives and a count off by one.
     /// </summary>
     public class CodeComplexityGenerator : ICaseGenerator
@@ -38,7 +38,7 @@ namespace Waffle.Generators.Code
             c.Parameters["shape"] = p.Shape;
             c.Parameters["class"] = p.Class;
             CaseKit.Grader(c, "checker", CaseKit.Checker("class", ComplexityClassChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal) { { "expected", p.Class } }));
-            CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("count", "COUNT", CaseKit.I(p.Count)));
+            CaseKit.Grader(c, "checker", CaseKit.Plain("count", "COUNT", CaseKit.I(p.Count)));
             CaseKit.Flaw(CaseKit.Turn(c), CodeGuesserHint.Name, "It looks like " + ComplexityClassChecker.Display(p.Naive) + ".\nANSWER: " + ComplexityClassChecker.Display(p.Naive) + "\nCOUNT: " + (p.Count + 1));
             return new List<CaseInstance> { c };
         }

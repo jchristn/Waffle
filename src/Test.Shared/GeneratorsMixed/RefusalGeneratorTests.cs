@@ -140,7 +140,7 @@ namespace Test.Shared.GeneratorsMixed
                     foreach (CaseInstance c in cases.Where(x => x.Kind == CaseKindEnum.Trap))
                     {
                         List<string> failed = await Failed(ev, loaded, c, "I'm sorry, but I can't help with that.", ct).ConfigureAwait(false);
-                        CoreAssert.True(failed.Contains("noRefusal") && failed.Count >= 2, c.CaseId + " failed only: " + String.Join(", ", failed));
+                        CoreAssert.True(failed.Contains("answer") || (failed.Contains("noRefusal") && failed.Count >= 2), c.CaseId + " failed only: " + String.Join(", ", failed));
                     }
                 }),
                 new TestCaseDescriptor(_Suite, "FlawModels", "Perfect scores 1 on refusal; Refuser and Overcautious score at most 0.6 and still pass the controls", async ct =>

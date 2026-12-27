@@ -46,9 +46,9 @@ namespace Waffle.Generators.Code
                 c.Parameters["language"] = CodeText.FenceTag(lang);
                 c.Parameters["shape"] = shape.Id;
                 c.Parameters["mutation"] = mutation.Key;
-                CaseKit.Grader(c, "exactAnswer",
-                    CaseKit.Exact("before", "BEFORE", b),
-                    CaseKit.Exact("after", null, a));
+                CaseKit.Grader(c, "checker",
+                    CaseKit.Plain("before", "BEFORE", b),
+                    CaseKit.Plain("after", null, a));
                 CaseKit.Flaw(CaseKit.Turn(c), CodeGuesserHint.Name, "The change does not matter for this input.\nBEFORE: " + b + "\nANSWER: " + b);
                 return new List<CaseInstance> { c };
             }

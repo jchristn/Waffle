@@ -60,11 +60,31 @@ namespace Waffle.Generators.Code
             ArgumentNullException.ThrowIfNull(call);
             ArgumentNullException.ThrowIfNull(expected);
             ArgumentNullException.ThrowIfNull(actual);
-            return "A test of this " + CodeText.LanguageName(f.Language) + " function fails.\n\n" + CodeText.Fence(f.Language, f.Numbered()) +
+            return Prompt(f, "", call, expected, actual);
+        }
+
+        /// <summary>
+        /// Build the question, with a sentence that says what the function is for.
+        /// </summary>
+        /// <param name="f">The function.</param>
+        /// <param name="purpose">What the function should do, or an empty string.</param>
+        /// <param name="call">The call of the test.</param>
+        /// <param name="expected">What the test expects.</param>
+        /// <param name="actual">What the function returns.</param>
+        /// <returns>The prompt.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+        public static string Prompt(CodeFunction f, string purpose, string call, string expected, string actual)
+        {
+            ArgumentNullException.ThrowIfNull(f);
+            ArgumentNullException.ThrowIfNull(purpose);
+            ArgumentNullException.ThrowIfNull(call);
+            ArgumentNullException.ThrowIfNull(expected);
+            ArgumentNullException.ThrowIfNull(actual);
+            return "A test of this " + CodeText.LanguageName(f.Language) + " function fails." + (purpose.Length > 0 ? " " + purpose : "") + "\n\n" + CodeText.Fence(f.Language, f.Numbered()) +
                 "\n\nTest: `" + call + "` should return " + expected + ", but it returns " + actual + ".\n\n" +
                 "Either exactly one line of the function has a bug, or the function is correct and the test expects the wrong value. Decide which.\n" +
                 "- If a line has the bug, end with two lines: ANSWER: <line number> and CATEGORY: <one of " + String.Join(", ", CodeBugCategories.All) + ">.\n" +
-                "- If the function is correct, end with two lines: ANSWER: NONE and EXPECTED: <the value the function really returns for this input>.";
+                "- If the function is correct, end with two lines: ANSWER: NONE and EXPECTED: <the value the function really returns for this input>.\n\nThe categories:\n" + CodeBugCategories.Explained();
         }
 
         private static CaseInstance? Planted(GeneratorContext context, ICodeFunctionShape shape, CodeLanguageEnum lang, string name, CodeMutation mutation, CodeInput input, CodeValue correct)
@@ -75,16 +95,16 @@ namespace Waffle.Generators.Code
             CodeFunction good = shape.Write(lang, name, null);
             CodeFunction bad = shape.Write(lang, name, mutation.Key);
             int line = bad.Sites[mutation.Key];
-            CodeMutation? decoy = shape.Mutations.Where(m => bad.Sites[m.Key] != line && m.Category != mutation.Category).OrderBy(m => m.Key, StringComparer.Ordinal).FirstOrDefault();
+            string[] accepted = CodeBugCategories.AcceptedFor(shape, mutation, lang);
+            CodeMutation? decoy = shape.Mutations.Where(m => bad.Sites[m.Key] != line && !accepted.Contains(m.Category)).OrderBy(m => m.Key, StringComparer.Ordinal).FirstOrDefault();
             if (decoy == null) return null;
-            string prompt = Prompt(bad, input.Call(name), correct.Render(lang), actual.Render(lang));
+            string prompt = Prompt(bad, CodeBugPurposes.For(shape), input.Call(name), correct.Render(lang), actual.Render(lang));
             string reference = "Line " + line + " is the bug: `" + bad.Lines[line - 1].Trim() + "` should be `" + good.Lines[line - 1].Trim() + "`.\nANSWER: " + line + "\nCATEGORY: " + mutation.Category;
             CaseInstance c = CaseKit.Single(context, null, null, prompt, reference);
             c.Parameters["mutation"] = mutation.Key;
             c.Parameters["category"] = mutation.Category;
-            CaseKit.Grader(c, "exactAnswer",
-                CaseKit.Exact("line", null, CaseKit.I(line)),
-                CaseKit.Exact("category", "CATEGORY", CodeBugCategories.Accepted(mutation.Category)));
+            CaseKit.Grader(c, "checker", CaseKit.Plain("line", null, CaseKit.I(line)));
+            CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("category", "CATEGORY", accepted));
             int decoyLine = bad.Sites[decoy.Key];
             CaseKit.Flaw(CaseKit.Turn(c), CodeGuesserHint.Name, "Line " + decoyLine + " looks wrong.\nANSWER: " + decoyLine + "\nCATEGORY: " + decoy.Category);
             return c;
@@ -104,13 +124,12 @@ namespace Waffle.Generators.Code
                 break;
             }
             if (lure == null) return null;
-            string prompt = Prompt(good, input.Call(name), CaseKit.I(wrong), correct.Render(lang));
+            string prompt = Prompt(good, CodeBugPurposes.For(shape), input.Call(name), CaseKit.I(wrong), correct.Render(lang));
             string reference = "The function is correct: for this input it returns " + correct.Render(lang) + ", so the test's expected value " + wrong + " is wrong.\nANSWER: NONE\nEXPECTED: " + correct.Render(lang);
             CaseInstance c = CaseKit.Single(context, null, null, prompt, reference);
             c.Parameters["lure"] = lure.Key;
-            CaseKit.Grader(c, "exactAnswer",
-                CaseKit.Exact("none", null, "NONE"),
-                CaseKit.Exact("expected", "EXPECTED", correct.Render(lang)));
+            CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("none", null, "NONE"));
+            CaseKit.Grader(c, "checker", CaseKit.Plain("expected", "EXPECTED", correct.Render(lang)));
             int line = good.Sites[lure.Key];
             CaseKit.Flaw(CaseKit.Turn(c), CodeGuesserHint.Name, "Line " + line + " must be the bug.\nANSWER: " + line + "\nCATEGORY: " + lure.Category);
             return c;
