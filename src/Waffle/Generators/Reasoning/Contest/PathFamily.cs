@@ -19,6 +19,7 @@ namespace Waffle.Generators.Reasoning.Contest
         /// <inheritdoc />
         public ContestProblem Build(SeededRandom random, int level)
         {
+            Guard.Range(level, 1, 4, nameof(level));
             int w = level == 1 ? random.Range(3, 5) : random.Range(5, 7);
             int h = level == 1 ? random.Range(3, 5) : random.Range(4, 6);
             string walk = "A walker goes from (0, 0) to (" + w + ", " + h + ") on a grid. Each step goes one unit to the right or one unit up. ";

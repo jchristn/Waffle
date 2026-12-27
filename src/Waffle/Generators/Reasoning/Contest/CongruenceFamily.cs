@@ -20,6 +20,7 @@ namespace Waffle.Generators.Reasoning.Contest
         /// <inheritdoc />
         public ContestProblem Build(SeededRandom random, int level)
         {
+            Guard.Range(level, 1, 4, nameof(level));
             int[] primes = level == 1 ? new int[] { 3, 4, 5, 7, 9, 11 } : new int[] { 7, 8, 9, 11, 13, 17, 19, 23 };
             List<int> m;
             do m = random.Sample(primes, level == 1 ? 2 : 3);

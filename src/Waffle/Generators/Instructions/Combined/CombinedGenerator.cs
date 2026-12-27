@@ -57,7 +57,7 @@ namespace Waffle.Generators.Instructions.Combined
                 sb.Append("\nA word is whatever stands between two spaces; a word with a hyphen counts as one word. Your reply must consist of these lines only, without a title, line numbers or remarks.");
                 CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), String.Join("\n", lines));
                 c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
-                c.Parameters["rules"] = CaseKit.I(rules.Count);
+                c.Parameters["constraints"] = CaseKit.I(rules.Count);
                 CaseKit.Grader(c, "checker", CaseKit.Checker("rules", LineRulesChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal) { { "rules", String.Join("\n", rules) } }));
                 CaseKit.Flaw(CaseKit.Turn(c), "Forgetter", String.Join("\n", lines.Take(lines.Count - 1)));
                 return new List<CaseInstance> { c };

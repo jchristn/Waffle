@@ -26,7 +26,7 @@ bottom shows the keys that work right now.
 ┌─────── Waffle ───────┐┌──────────── Filter ────────────┐┌──────────────── Case preview ────────────────┐
 │ Dashboard            ││type to filter templates        ││> Seed    1234                                │
 │                      │├────────── Templates ───────────┤│  Variant 0                                   │
-│ EVALUATE             ││▾ All dimensions (135 templates)││  [ Generate ] [ Reset ]                      │
+│ EVALUATE             ││▾ All dimensions (147 templates)││  [ Generate ] [ Reset ]                      │
 │   New evaluation     ││  ▾ reasoning (6)               │├──────────────────────────────────────────────┤
 │   Runs             2 ││      reasoning.arithmetic.mul  ││Reference passes its checks                   │
 │   Models             ││      reasoning.constraints.sc  │├────────────────── Details ───────────────────┤

@@ -20,6 +20,7 @@ namespace Waffle.Generators.Reasoning.Contest
         /// <inheritdoc />
         public ContestProblem Build(SeededRandom random, int level)
         {
+            Guard.Range(level, 1, 4, nameof(level));
             int faces = random.Pick(new int[] { 6, 8 });
             int dice = level == 1 ? 2 : level == 2 ? 3 : 4;
             long all = ContestMath.Power(faces, dice);

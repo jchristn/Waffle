@@ -64,10 +64,11 @@ namespace Test.Shared.GeneratorsText
         {
             LoadedSuites loaded = await new WaffleEvaluator().LoadSuitesAsync(new EvaluationRequest(), token).ConfigureAwait(false);
             LoadedSuite suite = loaded.Suites.Single(s => s.Suite.Id == "code");
-            CoreAssert.Equal(2, suite.Suite.Version, "version of the suite");
+            CoreAssert.Equal(3, suite.Suite.Version, "version of the suite");
             string places = String.Join(" ", suite.Suite.Templates.Select(t => t.Id + ":" + t.SubDimension + ":" + t.Kind));
             CoreAssert.Equal("code.trace:code.reading:standard code.complexity:code.reading:standard code.bug:code.debugging:trap code.bug.none:code.debugging:control code.regex:code.writing:standard code.edit:code.writing:standard "
-                + "code.patch:code.repair:trap code.patch.none:code.repair:control code.locate:code.repair:standard code.blocks:code.editing:standard code.program:code.programming:standard code.algorithm:code.programming:standard", places, "templates");
+                + "code.patch:code.repair:trap code.patch.none:code.repair:control code.locate:code.repair:standard code.blocks:code.editing:standard code.program:code.programming:standard code.algorithm:code.programming:standard "
+                + "code.execution.output:code.execution:standard code.execution.input:code.execution:standard code.function.tests:code.function:standard", places, "templates");
         }
 
         private static async Task ReferencesPassAsync(CancellationToken token)

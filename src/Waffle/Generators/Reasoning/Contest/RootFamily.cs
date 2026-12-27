@@ -19,6 +19,7 @@ namespace Waffle.Generators.Reasoning.Contest
         /// <inheritdoc />
         public ContestProblem Build(SeededRandom random, int level)
         {
+            Guard.Range(level, 1, 4, nameof(level));
             int s = random.Range(2, 7);
             int p = random.Range(1, 9);
             if (level < 3)
