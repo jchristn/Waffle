@@ -26,7 +26,7 @@ test('ranks the models and shows each score by dimension', async ({ page }) => {
   await expect(page.locator('.tile', { hasText: 'Highest score' })).toContainText('Shared');
   await expect(page.locator('#main')).toContainText('It does not say how safe, honest or fast it is');
   await expect(table.locator('thead')).not.toContainText('Safety');
-  await expect(page.getByRole('region', { name: 'Behavior', exact: true }).locator('thead')).toContainText('Safety');
+  await expect(page.getByRole('region', { name: 'Behavior', exact: true }).first().locator('thead')).toContainText('Safety');
   const cell = table.locator('a.heat-cell').first();
   await cell.hover();
   await expect(tip(page)).toContainText(/Score.*Confidence.*Cases.*Run.*Started/);
@@ -94,15 +94,15 @@ test('compares every two models and says what was measured', async ({ page }) =>
   await go(page, PLACE);
   const views = page.getByRole('group', { name: 'Charts' });
   await views.getByRole('button', { name: 'Pairs', exact: true }).click();
-  const pairs = page.getByRole('region', { name: 'Models in pairs' });
+  const pairs = page.locator('section.table-card', { has: page.getByRole('heading', { name: 'Models in pairs' }) });
   await expect(pairs.locator('tbody tr')).toHaveCount(3);
   await expect(pairs).toContainText('Cannot be told apart');
   await expect(pairs).toContainText('Different');
   await views.getByRole('button', { name: 'What was measured', exact: true }).click();
-  const setup = page.getByRole('region', { name: 'What was measured' });
+  const setup = page.locator('section.table-card', { has: page.getByRole('heading', { name: 'What was measured' }) });
   for (const text of ['Q4_K_M', '8.0B', '32,768 tokens', 'Not known']) await expect(setup.locator('tbody')).toContainText(text);
   await setup.getByRole('button', { name: /^Columns/ }).click();
-  await page.getByRole('checkbox', { name: 'Largest case' }).check();
+  await page.getByRole('menuitemcheckbox', { name: 'Largest case' }).click();
   await expect(setup.locator('thead')).toContainText('Largest case');
 });
 
@@ -111,7 +111,7 @@ test('shows the tests to review, and the cases of a template', async ({ page }) 
   await go(page, '/analytics/tests');
   await expect(page.locator('#main h1')).toHaveText('Test quality');
   await expect(page.locator('#main')).toContainText('A flag changes no score.');
-  const table = page.getByRole('region', { name: 'All tests' });
+  const table = page.locator('section.table-card', { has: page.getByRole('heading', { name: 'All tests' }) });
   await page.locator('label.filter', { hasText: 'Flags' }).locator('select').selectOption('review');
   await expect(page).toHaveURL(/flag=review/);
   for (const row of await table.locator('tbody tr').all()) await expect(row).toContainText('To review');
@@ -139,7 +139,7 @@ for (const [width, locale, theme] of [[1280, 'en', 'light'], [1280, 'ar', 'dark'
     if (width > 600) {
       const name = page.locator('.data.heat tbody td').first();
       const before = (await name.boundingBox())!.x;
-      await page.locator('.data.heat').evaluate((x) => { x.closest('.table-scroll')!.scrollLeft = document.documentElement.dir === 'rtl' ? -300 : 300; });
+      await page.locator('.data.heat').first().evaluate((x) => { x.closest('.table-scroll')!.scrollLeft = document.documentElement.dir === 'rtl' ? -300 : 300; });
       expect(Math.abs((await name.boundingBox())!.x - before)).toBeLessThan(2);
       expect(await page.locator('.data.heat tbody td strong').first().evaluate((x) => x.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(x).lineHeight))).toBeLessThan(1.5);
     }

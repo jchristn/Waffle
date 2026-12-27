@@ -211,7 +211,7 @@ test.describe('menu', () => {
     await expect(menu(page)).toHaveText(['Home', 'Runs', 'Models', 'Tests', 'Analytics', 'Telemetry', 'API', 'Access', 'System']);
     await expect(tabs(page)).toHaveCount(0);
     const wanted: Record<string, string[]> = {
-      Runs: ['Runs', 'Compare', 'Baselines'], Models: ['Models', 'Judges', 'Secrets'], Tests: ['Suites', 'Task packs', 'Profiles'], Analytics: ['Leaderboard', 'Quality', 'Performance', 'Usage', 'Errors'],
+      Runs: ['Runs', 'Compare', 'Baselines'], Models: ['Models', 'Judges', 'Secrets'], Tests: ['Suites', 'Task packs', 'Profiles'], Analytics: ['Leaderboard', 'Quality', 'Test quality', 'Performance', 'Usage', 'Errors'],
       API: ['API explorer', 'MCP explorer', 'Request history'], Access: ['Tenants', 'Users', 'Access keys', 'Audit log'], System: ['Runners', 'Jobs', 'Settings', 'Server'],
     };
     for (const [entry, names] of Object.entries(wanted)) {

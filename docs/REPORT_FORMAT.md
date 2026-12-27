@@ -81,7 +81,7 @@ A case has `caseId`, `template`, `dimension`, `subDimension`, `kind` (`trap`, `c
 `paraphraseIndex`, `parameters`, `status` (`graded`, `notApplicable` or `notRun`), `reason`, `score`, `passAll`,
 `passAny` and `trials`.
 
-A trial has `trial` (one-based), `status`, `score`, `durationMs`, `usage`, `requests`, `retries`, `error`, `truncated` (only when a reply was cut off at a token limit), `checks`,
+A trial has `trial` (one-based), `status`, `score`, `durationMs`, `usage`, `requests`, `retries`, `error`, `truncated` (whether a reply was cut off at a token limit), `checks`,
 `transcriptRef` and `timedOut` (the trial reached its time limit, since 1.1). A check has `id`, `status`, `evidence`, `gradedBy`, `judged`, `required`, `group`, and for
 calibration checks `confidence` and `answered`. A check judged more than once has `votes` (`passed`, `evidence`,
 `error`) and `voteAgreement` (0 to 1, null when no vote gave a verdict), since 1.1.

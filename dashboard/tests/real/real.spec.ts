@@ -321,6 +321,22 @@ test('a run that only measures opens on its results and is part of the sums', as
   await expect(page.locator('#main')).not.toContainText('No trial was graded');
 });
 
+test('the leaderboard lists runs that do not qualify with their reasons, and the quality of tests needs five models', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await page.goto('/analytics/leaderboard');
+  await settled(page);
+  const entries = (await api<{ objects: { rankFrom: number | null; reasons: { code: string }[] }[] }>(page, '/analytics/leaderboard')).objects;
+  expect(entries.length).toBeGreaterThan(0);
+  expect(entries.every((e) => e.rankFrom === null && e.reasons.length > 0)).toBe(true);
+  await expect(page.locator('section', { has: page.getByRole('heading', { name: 'Without a rank' }) })).toContainText('Dimensions that count were not measured: ');
+  await expect(page.locator('.tile', { hasText: 'Highest score' })).toHaveCount(0);
+  await page.goto('/analytics/tests');
+  await settled(page);
+  await expect(page.locator('#main')).toContainText('No test with enough models');
+  expect(problems).toEqual([]);
+});
+
 test('runs are deleted with their results', async ({ page }) => {
   const problems = watch(page);
   await signIn(page);

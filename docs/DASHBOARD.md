@@ -110,19 +110,22 @@ statistics and what a rank does not say. The rules:
 - The page says what was measured: quantization, parameters, context window, sampling, trials, cases and the versions of the suites.
 
 `/analytics/tests` shows how hard each test is for the models and whether it tells good ones from weak ones, with the tests that a person should review. It needs five models with the same tests.
+Choose a template to see its cases. The numbers are at `GET /api/v1/analytics/test-quality`, and in MCP as `waffle_get_test_quality`.
 
-The same list is at `GET /api/v1/analytics/leaderboard`, and in MCP as `waffle_get_leaderboard`.
+The ranking is at `GET /api/v1/analytics/leaderboard`, and in MCP as `waffle_get_leaderboard`. When there are several pools, "Pool" switches between them.
 
-Every chart in Analytics takes the full width of the page. The buttons above the charts switch between six views:
+Every chart in Analytics takes the full width of the page. The buttons above the charts switch between eight views:
 
 | View | Shows |
 |---|---|
-| Overview | The leading group in each discipline, the ranking, tokens per second, response time, tokens per solved trial, score against speed, and the table |
+| Overview | The best in each measurement, or that several share the highest score, the ranking, tokens per second, response time, tokens per solved trial, score against speed, and the table |
 | Scores | How the trials ended, each dimension with its intervals, sub-dimensions, the tests that tell the models apart and the hardest ones |
 | Speed | Tokens per second, the spread of response times and first outputs, time per solved trial, errors, retries, and time by dimension |
 | Tokens and cost | Output tokens per trial, tokens and cost per solved trial, input against reasoning and other output, and tokens by dimension |
 | Trade-offs | Any two measurements against each other. The line connects the models that no other one beats in both |
 | Side by side | Up to four models as shapes over the dimensions and characteristics, with intervals and all numbers |
+| Pairs | Every two models of a pool with their difference, its standard error, the corrected p-value and whether they can be told apart |
+| What was measured | Quantization, parameters, context, sampling, trials, cases, seed and suite versions of every model |
 
 A trial is solved when it has the full score. The numbers come from the trials behind the ranking, so all models of a pool were measured in
 the same tests, and models without a rank are left out. Speed also depends on the computer, on what else it does and on the number

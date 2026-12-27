@@ -298,7 +298,7 @@ function analytics(kind: 'leaderboard' | 'models' | 'scores' | 'latency' | 'usag
     }).filter((e) => e.own.size > 0);
     const counted = dimension ? [dimension] : ABLE;
     const rows = entries.map(({ list, own }) => {
-      const missing = counted.filter((d) => !own.has(d)), ranked = missing.length === 0, first = list[0]!, hosted = first.provider !== 'ollama';
+      const missing = counted.filter((d) => !own.has(d)), ranked = missing.length === 0, first = list[0]!, hosted = !/\d+b\b/.test(String(first.model));
       const mean = (f: string) => { const v = counted.map((d) => own.get(d)?.[f]); return !ranked || v.some((x) => typeof x !== 'number') ? null : v.reduce<number>((a, x) => a + Number(x), 0) / v.length; };
       return {
         rankFrom: null as number | null, rankTo: null as number | null, groups: [] as number[], pool: 0, poolModels: 0, smallestDifference: null as number | null, reasons: ranked ? [] as Row[] : [{ code: 'rankMissingDimensions', text: `Dimensions that count were not measured: ${missing.join(', ')}.`, parameters: { dimensions: missing.join(',') } }], notMeasured: [] as string[], runId: String(own.get(counted.find((d) => own.has(d)) ?? '')?.runId ?? first.id),

@@ -55,7 +55,7 @@ namespace Test.Shared.Cli
                         string text = File.ReadAllText(report);
                         CliHarness.Assert(text.Contains("\"provider\": \"ollama\"", StringComparison.Ordinal) && !text.Contains("\"provider\": \"openai\"", StringComparison.Ordinal) && text.Contains(server.BaseUrl + "/v1", StringComparison.Ordinal), "The report must name Ollama and the full address.");
                         CliHarness.Assert(run.Stderr.Contains("Context limit: 16384 tokens", StringComparison.Ordinal), "The local server must be asked for its context: " + run.Stderr);
-                        lock (asked) CliHarness.Assert(asked.TrueForAll(a => a == "/v1/chat/completions" || a == "/api/show"), "Paths: " + String.Join(" ", asked));
+                        lock (asked) CliHarness.Assert(asked.TrueForAll(a => a == "/v1/chat/completions" || a == "/api/show" || a == "/api/ps"), "Paths: " + String.Join(" ", asked));
                     }
 
                     // Without an address, the default one is on this computer, so a real run would ask it.
