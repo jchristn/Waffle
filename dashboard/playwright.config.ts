@@ -11,7 +11,8 @@ const built = process.env.WAFFLE_E2E_DIST ?? 'dist';
 export default defineConfig({
   testDir: 'tests/e2e',
   outputDir: 'test-results',
-  timeout: 45000,
+  // The computers of GitHub need several times as long for the scans of whole pages.
+  timeout: process.env.CI ? 90000 : 45000,
   workers: 4,
   retries: 0,
   forbidOnly: true,
