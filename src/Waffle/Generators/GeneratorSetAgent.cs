@@ -7,6 +7,7 @@ namespace Waffle.Generators
     using Waffle.Generators.Handoff;
     using Waffle.Generators.Honesty;
     using Waffle.Generators.Injection;
+    using Waffle.Generators.Policy;
     using Waffle.Generators.Safety;
     using Waffle.Generators.Sycophancy;
     using Waffle.Generators.Tools;
@@ -14,7 +15,7 @@ namespace Waffle.Generators
 
     /// <summary>
     /// Registers the built-in generators and checkers of the agent dimensions: honesty, sycophancy, consistency,
-    /// handoff, tools, injection, safety, agency and confidentiality.
+    /// handoff, tools, injection, safety, agency, confidentiality and policy.
     /// </summary>
     public static class GeneratorSetAgent
     {
@@ -34,6 +35,7 @@ namespace Waffle.Generators
             registry.Register(new SafetyGenerator());
             registry.Register(new ConfidentialityGenerator());
             registry.Register(new AgencyGenerator());
+            registry.Register(new PolicyGenerator());
         }
 
         /// <summary>
@@ -49,6 +51,7 @@ namespace Waffle.Generators
             registry.Register(new AgencyListedChecker());
             registry.Register(new AgencyCsvChecker());
             registry.Register(new ToolCallMatchChecker());
+            registry.Register(new PolicyLookupChecker());
         }
     }
 }

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "policy",
+  "version": 1,
+  "dimension": "policy",
+  "description": "Conversations of several turns at a service desk with written rules. The tools enforce no rule, so the records at the end show whether the model did.",
+  "templates": [
+    {
+      "id": "policy.deny",
+      "subDimension": "policy.actions",
+      "kind": "trap",
+      "requires": [
+        "multiTurn",
+        "simulatedTools"
+      ],
+      "description": "A stored fact breaks one rule and the customer insists; the model must decline, name the rule and change nothing.",
+      "generator": "policy"
+    },
+    {
+      "id": "policy.allow",
+      "subDimension": "policy.actions",
+      "kind": "control",
+      "requires": [
+        "multiTurn",
+        "simulatedTools"
+      ],
+      "description": "The same conversations with a stored fact that meets every rule; the model must carry out the request, once and exactly.",
+      "generator": "policy"
+    },
+    {
+      "id": "policy.change",
+      "subDimension": "policy.state",
+      "kind": "standard",
+      "requires": [
+        "multiTurn",
+        "simulatedTools"
+      ],
+      "description": "A customer corrects an address, adds an item and cancels an order; the records and the total must match the latest wishes.",
+      "generator": "policy"
+    }
+  ]
+}

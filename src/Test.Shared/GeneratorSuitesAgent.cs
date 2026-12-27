@@ -22,7 +22,8 @@ namespace Test.Shared
                 AgencyGeneratorTests.Suite(),
                 NoiseGeneratorTests.Suite(),
                 ToolsGeneratorTests.Suite(),
-                ToolCallMatchTests.Suite()
+                ToolCallMatchTests.Suite(),
+                PolicyGeneratorTests.Suite()
             };
         }
     }
