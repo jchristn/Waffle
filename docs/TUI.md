@@ -55,7 +55,7 @@ pane with focus has a heavy frame.
 | Results | Leaderboard | `g l` | Models ranked by dimension |
 | Results | Compare | `g c` | Two reports side by side |
 | Results | Trends | `g t` | One model over time |
-| Catalog | Dimensions | `g i` | The 21 behavioral dimensions |
+| Catalog | Dimensions | `g i` | The 22 behavioral dimensions |
 | Catalog | Templates | `g p` | Templates and a preview of the cases they generate |
 | System | Settings | `g s` | Preferences |
 | System | About | | Version, folders and a key summary |

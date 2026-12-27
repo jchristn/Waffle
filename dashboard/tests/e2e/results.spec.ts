@@ -228,13 +228,15 @@ test('a case of a run that goes on is not scored yet', async ({ page }) => {
 
 test('the number of requests says how many are retries', async ({ page }) => {
   await signIn(page);
-  await page.route('**/api/v1/runs/run_1008', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json() as object), retries: 12 } }); });
+  let kept = 0;
+  await page.route('**/api/v1/runs/run_1008', async (route) => { const r = await route.fetch(), run = await r.json() as { retries: number }; kept = run.retries; await route.fulfill({ response: r, json: { ...run, retries: 12 } }); });
   await go(page, `${RUN}/live`);
   await expect(page.locator(`a.tile[href="${RUN}/requests"]`)).toContainText('with 12 retries of the cases');
   await page.unroute('**/api/v1/runs/run_1008');
   await go(page, `${RUN}/usage`);
-  await expect(page.locator('.tile', { hasText: '21 retries included' })).toHaveCount(1);
-  await expect(page.locator('.tile', { hasText: 'with 21 retries of the cases' })).toHaveCount(1);
+  await expect(page.locator('.tile', { hasText: `${kept} retries included` })).toHaveCount(1);
+  await expect(page.locator('.tile', { hasText: `with ${kept} retries of the cases` })).toHaveCount(1);
+  expect(kept).toBeGreaterThan(12);
   // Each part of the run explains its own tokens.
   const helps = await page.locator('.tile', { hasText: 'Input tokens' }).evaluateAll((all) => all.map((x) => x.getAttribute('data-hint')));
   expect(helps.length).toBeGreaterThan(2);
