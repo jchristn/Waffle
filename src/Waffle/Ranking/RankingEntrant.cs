@@ -122,7 +122,7 @@ namespace Waffle.Ranking
             string suites = String.Join(",", _Suites.Where(s => pattern._Suites.TryGetValue(s.Key, out string? other) ? other != s.Value : DimensionCatalog.Get(s.Key) == null).Select(s => s.Key)
                 .Concat(pattern._Suites.Keys.Where(k => !_Suites.ContainsKey(k) && DimensionCatalog.Get(k) == null)));
             if (suites.Length > 0) Add(RankingReasonCodes.SuitesDiffer, "Suites have another version or content than in the other runs: " + suites.Replace(",", ", ", StringComparison.Ordinal) + ".", "suites", suites);
-            if (Run.Seed != pattern.Run.Seed) Add(RankingReasonCodes.SeedDiffers, "The seed is " + Text(Run.Seed) + ", and the other runs have " + Text(pattern.Run.Seed) + ", so the cases have other content.", "seed", Text(Run.Seed), "expected", Text(pattern.Run.Seed));
+            if (Run.Seed != pattern.Run.Seed) Add(RankingReasonCodes.SeedDiffers, "The seed is " + Text(Run.Seed) + ", and the other runs have " + Text(pattern.Run.Seed) + ", so the cases have other content.", "seed", Text(Run.Seed), "needed", Text(pattern.Run.Seed));
             Dictionary<string, string> expected = Settings(pattern.Run);
             string settings = String.Join(",", Settings(Run).Where(s => expected[s.Key] != s.Value).Select(s => s.Key));
             if (settings.Length > 0) Add(RankingReasonCodes.SettingsDiffer, "Settings that change the test differ from those of the other runs: " + settings.Replace(",", ", ", StringComparison.Ordinal) + ".", "settings", settings);

@@ -31,7 +31,7 @@ namespace Waffle.Server.Core.Responses
         private List<LeaderboardScore> _Dimensions = new List<LeaderboardScore>();
 
         /// <summary>
-        /// Best place the results allow: one more than the models that are certainly better. Null without a rank. Below 1 counts as 1. Default null.
+        /// Best place the results allow: one more than the models that are clearly better. Null without a rank. Below 1 counts as 1. Default null.
         /// </summary>
         public int? RankFrom
         {
@@ -40,7 +40,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Worst place the results allow: the models of the pool without those that are certainly worse. Null without a rank. Below 1 counts as 1. Default null.
+        /// Worst place the results allow: the models of the pool without those that are clearly worse. Null without a rank. Below 1 counts as 1. Default null.
         /// </summary>
         public int? RankTo
         {

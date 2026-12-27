@@ -69,6 +69,28 @@ namespace Test.Shared.Server
         }
 
         /// <summary>
+        /// Store a run of each of five models, two of which are equally good. Nobody solves one of the tests.
+        /// </summary>
+        /// <param name="db">Database.</param>
+        /// <param name="tenant">Tenant id.</param>
+        /// <param name="started">Start of the first.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        internal static async Task AddFiveAsync(IDatabase db, string tenant, DateTime started, CancellationToken token)
+        {
+            double[] levels = new double[] { 0.9, 0.9, 0.7, 0.5, 0.25 };
+            for (int i = 0; i < levels.Length; i++)
+                await AddAsync(db, tenant, "example-" + (char)('a' + i), started.AddHours(i), levels[i], r => { r.Quantization = "Q4_K_M"; r.ParameterSize = "30.5B"; r.ContextTokens = 65536; }, token, null, cases =>
+                {
+                    foreach (RunCase c in cases.Where(c => c.Template == "code.t0"))
+                    {
+                        c.Score = 0;
+                        c.PassAll = c.PassAny = false;
+                    }
+                }).ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// Store a score of a dimension that shows how the model behaves.
         /// </summary>
         /// <param name="db">Database.</param>

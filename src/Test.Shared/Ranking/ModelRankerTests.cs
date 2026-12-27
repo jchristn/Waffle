@@ -157,7 +157,7 @@ namespace Test.Shared.Ranking
             RankingRun other = Make("c", 0.5, r => { r.Seed = 9; r.StartedUtc = r.StartedUtc.AddDays(5); });
             RankingResult r = ModelRanker.Rank(new List<RankingRun> { Make("a", 0.5), Make("b", 0.5), other }, Options());
             CoreAssert.Equal("a 1-2 of 2 group 1 | b 1-2 of 2 group 1 | c rankSeedDiffers", Show(r), "the newest run alone does not decide");
-            CoreAssert.Equal("7", r.Models[2].Reasons[0].Parameters["expected"], "expected seed");
+            CoreAssert.Equal("7", r.Models[2].Reasons[0].Parameters["needed"], "needed seed");
         }
 
         private static void WithoutTools()

@@ -100,6 +100,7 @@ namespace Test.Shared.Server
             suite.Add("World", "One of everything can be created", async (host, ct) =>
             {
                 world = await SampleWorld.CreateAsync(host, ct).ConfigureAwait(false);
+                await RankedRuns.AddFiveAsync(host.Server.Services.Database, host.Admin.TenantId, new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), ct).ConfigureAwait(false);
                 world.Ids["worse"] = (await host.Admin.GetAsync("/api/v1/comparisons/" + world.Ids["comparisons"], ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("candidateRunId").GetString()!;
             });
             suite.Add("Matrix", "The authorization matrix, the tool table and the plan name the same tools and roles", (host, ct) => MatrixAsync());

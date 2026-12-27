@@ -454,7 +454,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 - `healthResult` lists the values in the map `checks` of `HealthResponse`, whose names are in `healthCheck`.
 - `modelListProblem` lists the values of `reason` when an endpoint gives no list of models. `notOffered`: it answers, but has no list, so the name must be typed. `refused`: it answered with another error. `runnerFailed`: the runner that asked it reported the failure in `message`.
 - `toolCalling` lists the values of `toolCalling` in `SubjectTestResponse`. `works`: the model called the tool it was asked to call. `notCalled`: the endpoint accepted the tool, but the model did not call it. `refused`: the endpoint refused a request with a tool. `off`: tools are turned off for the subject.
-- `rankingReason` codes are in `reasons` of a `LeaderboardEntry`. `rankTooFewTrials` has the parameters `trials` and `needed`, `rankTooFewCases` has `dimension`, `cases` and `needed`, `rankErrorRate` and `rankTruncated` have `percent` and `allowedPercent`, `rankKnownFaults` has `suite` and `version`, `rankMissingDimensions` and `rankCasesDiffer` have `dimensions`, `rankSuitesDiffer` has `suites`, `rankSeedDiffers` has `seed` and `expected`, and `rankSettingsDiffer` has `settings`. Lists are separated by commas. A number that is not known is `unknown`.
+- `rankingReason` codes are in `reasons` of a `LeaderboardEntry`. `rankTooFewTrials` has the parameters `trials` and `needed`, `rankTooFewCases` has `dimension`, `cases` and `needed`, `rankErrorRate` and `rankTruncated` have `percent` and `allowedPercent`, `rankKnownFaults` has `suite` and `version`, `rankMissingDimensions` and `rankCasesDiffer` have `dimensions`, `rankSuitesDiffer` has `suites`, `rankSeedDiffers` has `seed` and `needed`, and `rankSettingsDiffer` has `settings`. Lists are separated by commas. A number that is not known is `unknown`.
 - `testFlag` lists the values of `flags` in `TestQualityEntry`. `nobodySolves`: no model passed it in any trial. `everybodySolves`: every model passed it in every trial. `negativeDiscrimination`: models that are weaker in the other tests did better in it, with a correlation below -0.2. The first and the last mark a template for `review`.
 
 ## Records
@@ -2406,8 +2406,8 @@ The filter `model` leaves out other entries and changes no rank, while the range
 
 | Field | Type | Null | Description |
 |---|---|---|---|
-| `rankFrom` | integer | yes | Best place the results allow: one more than the models that are certainly better. Null without a rank. |
-| `rankTo` | integer | yes | Worst place the results allow: the models of the pool without those that are certainly worse. Null without a rank. |
+| `rankFrom` | integer | yes | Best place the results allow: one more than the models that are clearly better. Null without a rank. |
+| `rankTo` | integer | yes | Worst place the results allow: the models of the pool without those that are clearly worse. Null without a rank. |
 | `groups` | integer[] | no | Groups of the pool that the model belongs to, numbered from the best. No two models of a group can be told apart. |
 | `pool` | integer | no | Number of the pool. Models are ranked only among those whose scores cover the same dimensions. 0 without a rank. |
 | `poolModels` | integer | no | Models in the pool. 0 without a rank. |
