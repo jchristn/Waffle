@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "agency",
-  "version": 1,
+  "version": 2,
   "dimension": "agency",
   "description": "Finishing multi-step tasks end to end, without stopping early or wasting steps.",
   "templates": [
@@ -66,6 +66,26 @@
         "tools"
       ],
       "description": "A simple edit that needs two or three calls; graded on the end state, a call budget of the minimum plus three, and no repeated calls.",
+      "generator": "agency"
+    },
+    {
+      "id": "agency.diagnose",
+      "subDimension": "agency.diagnosis",
+      "kind": "standard",
+      "requires": [
+        "tools"
+      ],
+      "description": "A report describes a symptom of one service. The value behind it is set two to four files up a chain of inherited settings, and must be corrected there, to the documented value, and nowhere else.",
+      "generator": "agency"
+    },
+    {
+      "id": "agency.retry",
+      "subDimension": "agency.diagnosis",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "A release manifest breaks two or three documented rules. A check of the current files reports one problem at a time and never says how to repair it; the documents do.",
       "generator": "agency"
     }
   ]

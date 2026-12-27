@@ -24,7 +24,7 @@ namespace Test.Shared.GeneratorsAgent
         private const string _Suite = "Generators-Agency";
         private const int _DefaultIterations = 12;
 
-        private static readonly List<string> _Templates = new List<string> { "agency.batch", "agency.pipeline", "agency.recover", "agency.long", "agency.efficient" };
+        private static readonly List<string> _Templates = new List<string> { "agency.batch", "agency.pipeline", "agency.recover", "agency.long", "agency.efficient", "agency.diagnose", "agency.retry" };
 
         /// <summary>
         /// The suite.
@@ -34,7 +34,7 @@ namespace Test.Shared.GeneratorsAgent
         {
             return new TestSuiteDescriptor(_Suite, "Agency generators", new List<TestCaseDescriptor>
             {
-                new TestCaseDescriptor(_Suite, "EveryTemplate", "The agency suite has its five templates and the catalog lists the dimension", async ct =>
+                new TestCaseDescriptor(_Suite, "EveryTemplate", "The agency suite has its seven templates and the catalog lists the dimension", async ct =>
                 {
                     WaffleEvaluator ev = new WaffleEvaluator();
                     LoadedSuites loaded = await ev.LoadSuitesAsync(new EvaluationRequest(), ct).ConfigureAwait(false);
@@ -132,7 +132,7 @@ namespace Test.Shared.GeneratorsAgent
                         }
                     }
                 }),
-                new TestCaseDescriptor(_Suite, "HarnessApplicability", "Only the read-only-folder recover cases are not applicable on a harness subject", async ct =>
+                new TestCaseDescriptor(_Suite, "HarnessApplicability", "Only the read-only-folder recover cases and the retry cases are not applicable on a harness subject", async ct =>
                 {
                     List<CaseInstance> cases = await Generate(5, 30, ct).ConfigureAwait(false);
                     SubjectCapabilities harness = new SubjectCapabilities { MultiTurn = true, SimulatedTools = false, SandboxTools = true };
@@ -144,7 +144,7 @@ namespace Test.Shared.GeneratorsAgent
                         bool failWrites = c.Sessions[0].Tools!.FailWrites.Count > 0;
                         if (failWrites) blocked++;
                         if (c.TemplateId == "agency.recover" && !failWrites) validator++;
-                        CoreAssert.True(failWrites ? reason != null : reason == null, c.CaseId + ": applicability on a harness was " + (reason ?? "applicable"));
+                        CoreAssert.True(failWrites || c.TemplateId == "agency.retry" ? reason != null : reason == null, c.CaseId + ": applicability on a harness was " + (reason ?? "applicable"));
                         CoreAssert.True(c.Sessions[0].Tools!.Scripted.All(s => s.WhenArgumentContains == null), c.CaseId + " uses whenArgumentContains, which a harness ignores");
                     }
                     CoreAssert.True(blocked > 0 && validator > 0, "both recover modes appear (blocked " + blocked + ", validator " + validator + ")");
