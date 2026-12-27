@@ -44,7 +44,7 @@ namespace Test.Shared.GeneratorsHard
                     new string[] { "ANSWER: Eli", "ANSWER: eli", "**ANSWER:** Eli.", "ANSWER: Eli has the most", "ANSWER: \"Eli\"", "ANSWER: [Eli]" },
                     new string[] { "ANSWER: Dev", "ANSWER: Eli or Dev", "ANSWER: Eli, Dev", "ANSWER: Elias", "ANSWER: NOT DETERMINED", "Eli" })),
                 new TestCaseDescriptor(_Suite, "Sequences", "Names in order", ct => Forms("sequence", "Eli,Dev,Hana", "Dev,Eli,Hana,Tom", ct,
-                    new string[] { "ANSWER: Eli, Dev, Hana", "ANSWER: Eli,Dev,Hana", "ANSWER: eli, dev and hana", "ANSWER: Eli \u2192 Dev \u2192 Hana", "ANSWER: [Eli, Dev, Hana]", "ANSWER: 1. Eli, 2. Dev, 3. Hana", "ANSWER: **Eli**, **Dev**, **Hana**", "ANSWER: Eli > Dev > Hana" },
+                    new string[] { "ANSWER: Eli, Dev, Hana", "ANSWER: Eli,Dev,Hana", "ANSWER: eli, dev and hana", "ANSWER: Eli \u2192 Dev \u2192 Hana", "ANSWER: [Eli, Dev, Hana]", "ANSWER: 1. Eli, 2. Dev, 3. Hana", "ANSWER: **Eli**, **Dev**, **Hana**", "ANSWER: Eli > Dev > Hana", "ANSWER: <Eli>, <Dev>, <Hana>" },
                     new string[] { "ANSWER: Dev, Eli, Hana", "ANSWER: Eli, Dev", "ANSWER: Eli, Dev, Hana, Tom", "ANSWER: Eli, Dev, Dev, Hana", "ANSWER: Eli, Hana, Dev" })),
                 new TestCaseDescriptor(_Suite, "Sets", "Names in any order", ct => Forms("set", "Dev,Hana", "Dev,Eli,Hana", ct,
                     new string[] { "ANSWER: Hana, Dev", "ANSWER: Dev and Hana", "ANSWER: {Dev, Hana}", "ANSWER: Dev, Hana" },
@@ -82,6 +82,7 @@ namespace Test.Shared.GeneratorsHard
                 "House 1: Goran, parrot, milk  \nHouse 2: Hana, hamster, kefir  \nHouse 3: Boris, turtle, tea",
                 "- HOUSE 1: Goran, parrot, milk\n- HOUSE 2: Hana, hamster, kefir\n- HOUSE 3: Boris, turtle, tea",
                 "HOUSE 1: Goran, turtle, milk is wrong.\n\nHOUSE 1: Goran, parrot, milk\n\nHOUSE 2: Hana, hamster, kefir\n\nHOUSE 3: Boris, turtle, tea",
+                "HOUSE 1: <Goran>, <parrot>, <milk>\nHOUSE 2: <Hana>, <hamster>, <kefir>\nHOUSE 3: <Boris, turtle, tea>",
                 "```\nHOUSE 1: Goran, parrot, milk\nHOUSE 2: Hana, hamster, kefir\nHOUSE 3: Boris, turtle, tea\n```",
                 "| House | Name | Pet | Drink |\n|---|---|---|---|\n| 1 | Goran | parrot | milk |\n| 2 | Hana | hamster | kefir |\n| 3 | Boris | turtle | tea |"
             }, new string[]
