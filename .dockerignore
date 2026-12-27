@@ -6,6 +6,7 @@
 !schemas
 !README.md
 !LICENSE.md
+!THIRD_PARTY_NOTICES.md
 !assets/logo-nuget.png
 !docker/factory/waffle
 src/Test.*

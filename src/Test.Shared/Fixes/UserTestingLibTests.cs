@@ -192,7 +192,7 @@ namespace Test.Shared.Fixes
                     CoreAssert.True(r.All(x => x.Status == CheckStatusEnum.Passed), String.Join("; ", r.Select(x => x.Id + ": " + x.Evidence)));
                     ctx.Response = "Step 1: 3 + 7 = 11\nStep 2: 102\nStep 3: 106";
                     CheckResult values = checker.Check(ctx).First(x => x.Id == "steps.values");
-                    CoreAssert.True(values.Status == CheckStatusEnum.Failed && (values.Evidence ?? "").Contains("last number", StringComparison.Ordinal), "evidence: " + values.Evidence);
+                    CoreAssert.True(values.Status == CheckStatusEnum.Failed && (values.Evidence ?? "").Contains("reads 11", StringComparison.Ordinal), "evidence: " + values.Evidence);
                     return Task.CompletedTask;
                 }),
                 Case("UT014-EmptyObjectIsNotAReport", "UT-014: '{}' and other non-reports are rejected", ct =>

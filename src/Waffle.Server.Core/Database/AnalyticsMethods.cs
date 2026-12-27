@@ -57,7 +57,7 @@ namespace Waffle.Server.Core.Database
                 Stopwatch watch = Stopwatch.StartNew();
                 long total = await sql.ScalarAsync("SELECT COUNT(*)" + from + where, conditions.Values).ConfigureAwait(false);
                 string text = "SELECT runs.id, runs.name, runs.subject_id, runs.model, s.dimension, s.score, s.low, s.high, s.cases, COALESCE(runs.started_utc, runs.created_utc), runs.selection, runs.judge_model, runs.complete" + from + where
-                    + " ORDER BY COALESCE(runs.started_utc, runs.created_utc) DESC, runs.id DESC, s.position LIMIT " + conditions.Add(filter.MaxResults) + " OFFSET " + conditions.Add(offset);
+                    + " ORDER BY COALESCE(runs.started_utc, runs.created_utc) DESC, runs.id DESC, s.position, s.dimension LIMIT " + conditions.Add(filter.MaxResults) + " OFFSET " + conditions.Add(offset);
                 List<ScorePoint> page = await sql.QueryAsync(text, conditions.Values, r => new ScorePoint
                 {
                     RunId = r.Text(0), RunName = r.Text(1), SubjectId = r.TextOrNull(2), Model = r.TextOrNull(3), Dimension = r.Text(4),
