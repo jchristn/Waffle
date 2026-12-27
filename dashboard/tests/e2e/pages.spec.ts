@@ -185,6 +185,28 @@ test.describe('keyboard and layout', () => {
     await page.locator('#main').getByRole('button', { name: 'Try again' }).click();
     await expect(page.locator('#main h1')).toHaveText('Judges');
   });
+  test('another page size starts at the first page, and every count is right', async ({ page }) => {
+    await signIn(page);
+    await go(page, '/runs/run_1008/cases');
+    const main = page.locator('#main'), count = main.locator('.table-count').first();
+    const total = Number(/of ([\d,]+)/.exec(await count.innerText())![1]!.replace(',', ''));
+    expect(total).toBeGreaterThan(25);
+    const sizes = main.getByLabel('Rows per page').first();
+    await sizes.selectOption('10');
+    await expect(count).toHaveText(`1 to 10 of ${total} records`);
+    // The size is remembered, and an address without one is how a table is usually opened.
+    await go(page, '/runs/run_1008/cases');
+    for (const size of [25, 10]) {
+      await main.getByRole('button', { name: 'Last page' }).first().click();
+      await expect(count).toContainText(`to ${total} of ${total} records`);
+      await sizes.selectOption(String(size));
+      await expect(count).toHaveText(`1 to ${size} of ${total} records`);
+      await expect(page).not.toHaveURL(/page=/);
+    }
+    await sizes.selectOption('1000');
+    await expect(count).toHaveText(`1 to ${total} of ${total} records`);
+  });
+
   test('changing language keeps the page and its state', async ({ page }) => {
     await signIn(page);
     await go(page, '/runs?size=10');

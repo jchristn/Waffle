@@ -168,7 +168,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
     const query: Query = { ...pageQuery(page, size), ...(JSON.parse(filterKey) as Record<string, string>) };
     const column = columns.find((c) => c.key === sort.replace(/^-/, ''));
     if (column?.sort) query.ordering = column.sort + (sort.startsWith('-') ? 'Descending' : 'Ascending');
-    return load(query, signal);
+    return load(query, signal).then((found) => ({ ...found, size }));
     // Columns are rebuilt on every render, and only their sort names matter here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load, page, size, sort, filterKey, version]);
@@ -184,7 +184,8 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   const total = data?.totalRecords ?? 0;
   const pages = Math.max(1, Math.ceil(total / size));
   const active = Object.values(state.filters).filter((v) => v !== '').length;
-  useEffect(() => { if (data && page > pages) state.setPage(pages); }, [data, page, pages, state]);
+  // The size changes a moment before the page in the address, so only records that came with this size say which page is the last.
+  useEffect(() => { if (data && data.size === size && page > pages) state.setPage(pages); }, [data, page, pages, size, state]);
 
   // On a phone each row is a card. Columns side by side would hide numbers behind the edge or the row menu.
   const cards = useNarrow();

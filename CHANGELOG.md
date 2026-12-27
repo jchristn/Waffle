@@ -145,6 +145,7 @@ alpha and may contain breaking changes.
 - The progress of a run is stored and shown: its planned cases, sub-dimensions and dimensions from the start, what runs and the scores so far while it goes on, and the final results at the end. `plannedCases`, `completedCases` and `completedTrials` are new fields, and a case can have the status `running`. Scores so far never count in trends or on the leaderboard. The server upgrades its database to version 4 when it starts.
 - Fixed: a run without a seed could run other cases than its plan listed.
 - Fixed: the summary of the request history failed when its end was in the first second of a time slot that had a request, and pages of scores could repeat a row when scores had the same place.
+- Fixed: choosing more rows per page on a late page of a table opened its last page instead of the first.
 - Releases have installers for the tool and for a runner, and a removal script, for macOS, Linux, WSL and Windows. They need no .NET and no clone. The Runners page shows one command that installs, enrolls and starts a runner.
 
 ## 0.1.0 (alpha, 2026-12-25)
