@@ -178,6 +178,16 @@ namespace Waffle.Generators.Code.Script
         /// <summary>
         /// Removes an item.
         /// </summary>
-        Delete
+        Delete,
+
+        /// <summary>
+        /// The items of the child, in place of one value; as a target, the values that no other name takes.
+        /// </summary>
+        Star,
+
+        /// <summary>
+        /// Stores the second child under the name of the first one and has it as value.
+        /// </summary>
+        Named
     }
 }

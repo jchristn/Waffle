@@ -17,7 +17,15 @@ namespace Waffle.Generators.Instructions.Combined
     public class CombinedGenerator : ICaseGenerator
     {
         private static readonly string[] _Acrostics = new string[] { "STORM", "PLANT", "BREAD", "CLOUD", "TIGER", "MAPLE", "GARDEN", "WINTER", "BRIDGE", "CASTLE", "SILVER", "MARKET" };
-        private static readonly string[] _Topics = new string[] { "a small harbor town", "a night train", "an old library", "a mountain village", "a busy kitchen", "a school garden", "a repair shop", "a ferry crossing", "a weekly market", "a quiet museum" };
+        private static readonly string[] _Topics = new string[]
+        {
+            "a small harbor town", "a night train", "an old library", "a mountain village", "a busy kitchen", "a school garden", "a repair shop",
+            "a ferry crossing", "a weekly market", "a quiet museum", "a lighthouse", "a bus station", "a bakery at dawn", "a chess club",
+            "a rainy campsite", "a village choir", "a toy factory", "a river cruise", "a post office", "a bicycle race", "a flower shop",
+            "a winter storm", "a fishing trip", "a neighborhood party", "a science fair", "a long hike", "an apple orchard", "a radio station",
+            "a moving day", "a swimming pool", "a print shop", "a football match", "a street musician", "an island hotel", "a city park",
+            "a pottery class", "a farm in summer", "a flea market", "a snowed-in cabin", "a railway bridge", "a night at the theater"
+        };
         private static readonly string[] _Counted = new string[] { "river", "light", "paper", "music", "stone", "water", "smoke", "glass" };
         private static readonly string[] _Ends = new string[] { "morning", "home", "road", "again", "friends", "table", "window", "slowly" };
 
@@ -42,7 +50,8 @@ namespace Waffle.Generators.Instructions.Combined
                 List<string> rules = Rules(context.Random, level);
                 List<string>? lines = Proof(context.Random, rules);
                 if (lines == null || rules.Any(r => LineRules.Problem(r, lines) != null)) continue;
-                string topic = context.Random.Pick(_Topics);
+                // The topics go in turn, so that no two cases of a run read the same.
+                string topic = _Topics[(LevelKit.Start(context, _Topics.Length) + context.Variant) % _Topics.Length];
                 StringBuilder sb = new StringBuilder("Write a short text about ").Append(topic).Append(". It must meet all of these rules:\n\n");
                 for (int i = 0; i < rules.Count; i++) sb.Append(i + 1).Append(". ").Append(LineRules.Sentence(rules[i])).Append('\n');
                 sb.Append("\nA word is whatever stands between two spaces; a word with a hyphen counts as one word. Your reply must consist of these lines only, without a title, line numbers or remarks.");

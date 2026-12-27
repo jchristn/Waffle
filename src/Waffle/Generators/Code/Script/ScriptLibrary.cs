@@ -13,7 +13,7 @@ namespace Waffle.Generators.Code.Script
     {
         internal static readonly HashSet<string> Functions = new HashSet<string>(StringComparer.Ordinal)
         {
-            "len", "range", "min", "max", "sum", "sorted", "abs", "int", "float", "str", "repr", "bool", "list", "tuple", "set", "dict", "enumerate", "zip", "reversed", "any", "all", "map", "filter", "ord", "chr", "divmod", "pow", "round", "print", "frozenset"
+            "len", "range", "min", "max", "sum", "sorted", "abs", "int", "float", "str", "repr", "bool", "list", "tuple", "set", "dict", "enumerate", "zip", "reversed", "any", "all", "map", "filter", "ord", "chr", "divmod", "pow", "round", "print", "frozenset", "isinstance", "iter", "next", "bin"
         };
 
         private readonly ScriptInterpreter _Run;
@@ -34,7 +34,11 @@ namespace Waffle.Generators.Code.Script
 
         internal bool Compare(string sign, object? a, object? b)
         {
-            _Run.Work(Math.Min(Size(a), Size(b)));
+            if (!sign.StartsWith("is", StringComparison.Ordinal))
+            {
+                _Run.Weigh(a);
+                _Run.Weigh(b);
+            }
             switch (sign)
             {
                 case "==": return ScriptValues.Same(a, b);
@@ -349,6 +353,7 @@ namespace Waffle.Generators.Code.Script
                 case "str":
                 case "repr":
                     Count(name, a, 0, 1);
+                    _Run.Weigh(a.FirstOrDefault());
                     string text = a.Count < 1 ? "" : Checked(ScriptValues.Text(a[0], name == "repr"));
                     _Run.Work(text.Length);
                     return text;
@@ -372,6 +377,23 @@ namespace Waffle.Generators.Code.Script
                     ScriptDict dict = new ScriptDict(false);
                     if (a.Count > 0) Merge(dict, a[0]);
                     return dict;
+                case "isinstance":
+                    Count(name, a, 2, 2);
+                    string type = ScriptValues.Type(a[0]);
+                    return (a[1] as object?[] ?? new object?[] { a[1] }).Any(t => t is ScriptFunction f2 && f2.Node == null && (f2.Name == type || (f2.Name == "int" && type == "bool")));
+                case "iter":
+                    // Generators are lists here, and next takes the first item off.
+                    Count(name, a, 1, 1);
+                    return _Run.ToList(a[0]);
+                case "next":
+                    Count(name, a, 1, 2);
+                    if (a[0] is not List<object?> rest) throw new ScriptException("next needs an iterator");
+                    if (rest.Count < 1) return a.Count > 1 ? a[1] : throw new ScriptException("next of nothing");
+                    return Method(rest, "pop", new List<object?> { 0L }, null);
+                case "bin":
+                    Count(name, a, 1, 1);
+                    long bits = ScriptValues.Whole(a[0], "the value for bin");
+                    return (bits < 0 ? "-0b" : "0b") + Convert.ToString(Math.Abs(bits), 2);
                 case "zip":
                     List<List<object?>> lists = a.Select(_Run.ToList).ToList();
                     return Enumerable.Range(0, lists.Count < 1 ? 0 : lists.Min(l => l.Count)).Select(i => (object?)lists.Select(l => l[i]).ToArray()).ToList();
@@ -411,7 +433,7 @@ namespace Waffle.Generators.Code.Script
                     double value;
                     if (a.Count == 1 && ScriptValues.Whole(a[0], out long whole)) return whole;
                     if (!ScriptValues.Real(a[0], out value)) throw new ScriptException("round needs a number");
-                    return a.Count == 1 ? Cast(Math.Round(value, MidpointRounding.ToEven)) : Math.Round(value, (int)Math.Clamp(ScriptValues.Whole(a[1], "the digits"), 0, 15), MidpointRounding.ToEven);
+                    return a.Count == 1 ? Cast(Math.Round(value, MidpointRounding.ToEven)) : Rounded(value, (int)Math.Clamp(ScriptValues.Whole(a[1], "the digits"), 0, 15));
                 default: throw new ScriptException("there is no function " + name);
             }
         }
@@ -442,6 +464,14 @@ namespace Waffle.Generators.Code.Script
                 ret = checked(ret * radix + digit);
             }
             return Limited(minus ? -ret : ret);
+        }
+
+        // To the nearest decimal of the exact value, so 2.675 becomes 2.67; a true half goes to the even digit.
+        private static object? Rounded(double value, int digits)
+        {
+            double halves = value * Math.Pow(2, digits + 1);
+            if (Double.IsInfinity(value) || Math.Abs(value) > 1e15 || Math.Floor(halves) == halves) return Math.Round(value, digits, MidpointRounding.ToEven);
+            return Double.Parse(value.ToString("F" + digits, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
         }
 
         private static object? Cast(double d)
@@ -510,6 +540,21 @@ namespace Waffle.Generators.Code.Script
                 return null;
             }
             Named(name, named);
+            if (target is ScriptFunction owner && owner.Node == null && !owner.Method)
+            {
+                // str.lower(x) is x.lower().
+                Count(name, a, 1, 9);
+                if (owner.Name == "dict" && name == "fromkeys")
+                {
+                    ScriptDict keys = new ScriptDict(false);
+                    foreach (object? k in _Run.ToList(a[0])) keys.Set(k, a.Count > 1 ? a[1] : null);
+                    return keys;
+                }
+                if (ScriptValues.Type(a[0]) != owner.Name) throw new ScriptException(owner.Name + "." + name + " does not take a " + ScriptValues.Type(a[0]));
+                return Method(a[0], name, a.Skip(1).ToList(), null);
+            }
+            if (target is long number && name == "bit_length") return number == 0 ? 0L : 64L - System.Numerics.BitOperations.LeadingZeroCount((ulong)Math.Abs(number));
+            if (target is double real && name == "is_integer") return Math.Floor(real) == real;
             object? ret;
             bool known = target is string s ? OfText(s, name, a, out ret) : target is List<object?> || target is object?[] ? OfList(target, name, a, out ret) : target is ScriptDict d ? (d.IsSet ? OfSet(d, name, a, out ret) : OfDict(d, name, a, out ret)) : None(out ret);
             return known ? Limited(ret) : throw new ScriptException("a " + ScriptValues.Type(target) + " has no method " + name + " in this language");
@@ -528,7 +573,8 @@ namespace Waffle.Generators.Code.Script
             if (name == "count" || name == "index")
             {
                 Count(name, a, 1, name == "count" ? 1 : 2);
-                _Run.Work(items.Count);
+                _Run.Weigh(items);
+                _Run.Weigh(a[0]);
                 if (name == "count") ret = (long)items.Count(i => ScriptValues.Same(i, a[0]));
                 else
                 {
@@ -567,7 +613,8 @@ namespace Waffle.Generators.Code.Script
                     return true;
                 case "remove":
                     Count(name, a, 1, 1);
-                    _Run.Work(l.Count);
+                    _Run.Weigh(l);
+                    _Run.Weigh(a[0]);
                     int found = l.FindIndex(i => ScriptValues.Same(i, a[0]));
                     if (found < 0) throw new ScriptException("the value is not in the list");
                     l.RemoveAt(found);
@@ -729,6 +776,20 @@ namespace Waffle.Generators.Code.Script
                     long at = name == "rfind" ? s.LastIndexOf(Word(a[0]), StringComparison.Ordinal) : s.IndexOf(Word(a[0]), from, StringComparison.Ordinal);
                     ret = at < 0 && name == "index" ? throw new ScriptException("the text is not found") : at;
                     return true;
+                case "partition":
+                    Count(name, a, 1, 1);
+                    int cut = s.IndexOf(Word(a[0]), StringComparison.Ordinal);
+                    ret = cut < 0 ? new object?[] { s, "", "" } : new object?[] { s.Substring(0, cut), a[0], s.Substring(cut + Word(a[0]).Length) };
+                    return true;
+                case "zfill":
+                case "ljust":
+                case "rjust":
+                    Count(name, a, 1, name == "zfill" ? 1 : 2);
+                    int width = (int)Math.Clamp(ScriptValues.Whole(a[0], "a width"), 0, ScriptInterpreter.MaxText);
+                    char fill = a.Count > 1 ? (Word(a[1]).Length == 1 ? Word(a[1])[0] : throw new ScriptException("the fill must be one character")) : name == "zfill" ? '0' : ' ';
+                    int sign = name == "zfill" && s.Length > 0 && (s[0] == '-' || s[0] == '+') ? 1 : 0;
+                    ret = name == "ljust" ? s.PadRight(width, fill) : s.Substring(0, sign) + s.Substring(sign).PadLeft(Math.Max(0, width - sign), fill);
+                    return true;
                 case "count":
                     Count(name, a, 1, 1);
                     string part = Word(a[0]);
@@ -743,7 +804,7 @@ namespace Waffle.Generators.Code.Script
                     _Run.Work(((string)ret).Length / 8);
                     return true;
             }
-            Count(name, a, 0, name == "zfill" ? 1 : 0);
+            Count(name, a, 0, 0);
             switch (name)
             {
                 case "lower": ret = s.ToLowerInvariant(); return true;

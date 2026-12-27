@@ -34,7 +34,13 @@ namespace Waffle.Generators.Computed
         {
             ArgumentNullException.ThrowIfNull(context);
             int cycle = Math.Max(1, context.GetIntList("levels", new List<int> { 1 }).Count);
-            return (context.Variant / cycle + context.Variant % cycle + (int)(Hashing.SeededRandom.From(context.Seed, context.Template.Id, "turn").NextUInt64() % (ulong)kinds)) % kinds;
+            return (context.Variant / cycle + context.Variant % cycle + Start(context, kinds)) % kinds;
+        }
+
+        // Where a template starts in a list that its variants go through.
+        internal static int Start(GeneratorContext context, int count)
+        {
+            return (int)(Hashing.SeededRandom.From(context.Seed, context.Template.Id, "turn").NextUInt64() % (ulong)count);
         }
 
         // A case with one answer line that the computedAnswer checker reads.

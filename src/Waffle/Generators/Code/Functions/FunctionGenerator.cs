@@ -81,7 +81,7 @@ namespace Waffle.Generators.Code.Functions
 
             StringBuilder sb = new StringBuilder("Write a Python function ").Append(task.Name).Append('(').Append(task.Parameters).Append(").\n\n").Append(task.Statement).Append("\n\nExamples:\n");
             foreach (KeyValuePair<string, string> t in examples) sb.Append("- ").Append(task.Name).Append('(').Append(t.Key.Substring(1, t.Key.Length - 2)).Append(") returns ").Append(t.Value).Append('\n');
-            sb.Append("\nThe function is tested on other inputs, including very small ones, in a small Python interpreter. It knows functions (also nested and recursive), loops, conditions, comprehensions, lambda, numbers, strings, lists, tuples, dicts, sets and their usual built-in functions and methods. It has no import, class, try, yield, with and no f-strings. End your reply with the complete function in one code block.");
+            sb.Append("\nThe function is tested on other inputs, including very small ones, in a small Python interpreter. It knows functions (also nested and recursive), loops, conditions, comprehensions, lambda, numbers, strings, lists, tuples, dicts, sets and their usual built-in functions and methods. It has no import, class, try, raise, assert, yield and with, no *args parameters, no ** except as a power, and no f-strings or other text formatting. End your reply with the complete function in one code block.");
             CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), "```python\n" + task.Solution + "\n```");
             CaseKit.Grader(c, "checker", CaseKit.Checker("function", ScriptTestsChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal)
             {

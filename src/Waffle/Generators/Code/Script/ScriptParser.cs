@@ -96,6 +96,13 @@ namespace Waffle.Generators.Code.Script
         private void Statement(List<ScriptNode> into)
         {
             if (Next.Kind == ScriptTokenEnum.Indent) throw Error("unexpected indentation");
+            // Names of types say nothing about the run.
+            if (Is("from") && _Tokens[_At + 1].Text == "typing")
+            {
+                while (Next.Kind != ScriptTokenEnum.Line) _At++;
+                _At++;
+                return;
+            }
             if (Next.Kind == ScriptTokenEnum.Word && _Refused.Contains(Next.Text) && (Next.Text != "match" || _Tokens[_At + 1].Kind == ScriptTokenEnum.Word)) throw Error("'" + Next.Text + "' is not part of the language");
             ScriptNode node;
             if (Take("def"))
@@ -168,6 +175,7 @@ namespace Waffle.Generators.Code.Script
             if (Take("del"))
             {
                 ScriptNode deleted = Node(ScriptNodeEnum.Delete, "", Primary());
+                if (deleted.Children[0].Kind == ScriptNodeEnum.Name) return Node(ScriptNodeEnum.Pass, "");
                 return deleted.Children[0].Kind == ScriptNodeEnum.Index ? deleted : throw Error("only items can be deleted");
             }
             ScriptNode first = Tests();
@@ -195,14 +203,17 @@ namespace Waffle.Generators.Code.Script
 
         private void Target(ScriptNode node, bool several)
         {
-            if (node.Kind == ScriptNodeEnum.Name || (node.Kind == ScriptNodeEnum.Index)) return;
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+            if (node.Kind == ScriptNodeEnum.Name || node.Kind == ScriptNodeEnum.Index) return;
             if (!several || (node.Kind != ScriptNodeEnum.Tuple && node.Kind != ScriptNodeEnum.List)) throw Error("cannot assign to this");
-            foreach (ScriptNode child in node.Children) Target(child, true);
+            if (node.Children.Count(c => c.Kind == ScriptNodeEnum.Star) > 1) throw Error("two targets have a star");
+            foreach (ScriptNode child in node.Children) Target(child.Kind == ScriptNodeEnum.Star ? child.Children[0] : child, true);
         }
 
         // The names after "for".
         private ScriptNode Targets()
         {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             List<ScriptNode> names = new List<ScriptNode>();
             bool comma = false;
             do
@@ -213,6 +224,7 @@ namespace Waffle.Generators.Code.Script
                     names.Add(Targets());
                     Need(")");
                 }
+                else if (Take("*")) names.Add(Node(ScriptNodeEnum.Star, "", Node(ScriptNodeEnum.Name, Name())));
                 else names.Add(Node(ScriptNodeEnum.Name, Name()));
                 comma = Is(",") || comma;
             }
@@ -236,15 +248,21 @@ namespace Waffle.Generators.Code.Script
         // One value, or a tuple without parentheses.
         private ScriptNode Tests()
         {
-            ScriptNode first = Test();
-            if (!Is(",")) return first;
+            ScriptNode first = Item();
+            if (!Is(",")) return first.Kind != ScriptNodeEnum.Star ? first : throw Error("a star needs a list or tuple");
             ScriptNode tuple = Node(ScriptNodeEnum.Tuple, "", first);
             while (Take(","))
             {
                 if (Next.Kind == ScriptTokenEnum.Line || Is("=") || Is(")") || Is("]") || Is(":") || Is(";")) break;
-                tuple.Children.Add(Test());
+                tuple.Children.Add(Item());
             }
             return tuple;
+        }
+
+        // A value of a list, tuple, set or call, maybe with a star.
+        private ScriptNode Item()
+        {
+            return Take("*") ? Node(ScriptNodeEnum.Star, "", Or()) : Test();
         }
 
         private ScriptNode Test()
@@ -259,6 +277,7 @@ namespace Waffle.Generators.Code.Script
                 return l;
             }
             ScriptNode value = Or();
+            if (value.Kind == ScriptNodeEnum.Name && Take(":=")) return Node(ScriptNodeEnum.Named, "", value, Test());
             if (!Take("if")) return value;
             ScriptNode condition = Or();
             Need("else");
@@ -336,7 +355,11 @@ namespace Waffle.Generators.Code.Script
             ScriptNode ret = Atom();
             while (true)
             {
-                if (Take(".")) ret = Node(ScriptNodeEnum.Attribute, Name(), ret);
+                if (Take("."))
+                {
+                    if (Next.Text.StartsWith("__", StringComparison.Ordinal)) throw Error("such a name is not part of the language");
+                    ret = Node(ScriptNodeEnum.Attribute, Name(), ret);
+                }
                 else if (Take("["))
                 {
                     ret = Node(ScriptNodeEnum.Index, "", ret, Subscript());
@@ -347,7 +370,7 @@ namespace Waffle.Generators.Code.Script
                     ret = Node(ScriptNodeEnum.Call, "", ret);
                     while (!Is(")"))
                     {
-                        if (Is("*") || Is("**")) throw Error("arguments with a star are not part of the language");
+                        if (Is("**")) throw Error("arguments with two stars are not part of the language");
                         if (Next.Kind == ScriptTokenEnum.Word && _Tokens[_At + 1].Kind == ScriptTokenEnum.Sign && _Tokens[_At + 1].Text == "=")
                         {
                             string name = Name();
@@ -356,7 +379,7 @@ namespace Waffle.Generators.Code.Script
                         }
                         else
                         {
-                            ScriptNode value = Test();
+                            ScriptNode value = Item();
                             ret.Children.Add(Is("for") ? Comprehension("generator", value) : value);
                         }
                         if (!Take(",")) break;
@@ -418,7 +441,7 @@ namespace Waffle.Generators.Code.Script
                 ScriptNode list = Node(ScriptNodeEnum.List, "");
                 while (!Is("]"))
                 {
-                    list.Children.Add(Test());
+                    list.Children.Add(Item());
                     if (list.Children.Count == 1 && Is("for")) list = Comprehension("list", list.Children[0]);
                     if (!Take(",")) break;
                 }
@@ -432,9 +455,9 @@ namespace Waffle.Generators.Code.Script
 
         private ScriptNode Parentheses()
         {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             if (Take(")")) return Node(ScriptNodeEnum.Tuple, "");
             ScriptNode value = Tests();
-            if (Is(":=")) throw Error("':=' is not part of the language");
             if (Is("for")) value = Comprehension("generator", value);
             Need(")");
             return value;
@@ -443,7 +466,7 @@ namespace Waffle.Generators.Code.Script
         private ScriptNode Braces()
         {
             if (Take("}")) return Node(ScriptNodeEnum.Dict, "");
-            ScriptNode first = Test();
+            ScriptNode first = Item();
             ScriptNode ret;
             if (Take(":"))
             {
@@ -464,7 +487,7 @@ namespace Waffle.Generators.Code.Script
             else
             {
                 ret = Node(ScriptNodeEnum.Set, "", first);
-                while (Take(",") && !Is("}")) ret.Children.Add(Test());
+                while (Take(",") && !Is("}")) ret.Children.Add(Item());
             }
             Need("}");
             return ret;

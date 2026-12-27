@@ -138,14 +138,29 @@ namespace Waffle.Generators.Code.Script
         // A text that is equal for equal keys, so that 1, 1.0 and True are one key as in Python.
         internal static string Key(object? v)
         {
+            if (v is string text) return "s" + text;
+            StringBuilder sb = new StringBuilder();
+            Key(sb, v);
+            return sb.ToString();
+        }
+
+        private static void Key(StringBuilder sb, object? v)
+        {
             RuntimeHelpers.EnsureSufficientExecutionStack();
+            if (sb.Length > ScriptInterpreter.MaxText) throw new ScriptException("a key is too long");
             long n;
-            if (v == null) return "-";
-            if (Whole(v, out n)) return "n" + n.ToString(CultureInfo.InvariantCulture);
-            if (v is double d) return Math.Floor(d) == d && Math.Abs(d) < MaxNumber ? "n" + ((long)d).ToString(CultureInfo.InvariantCulture) : "d" + d.ToString("R", CultureInfo.InvariantCulture);
-            if (v is string s) return "s" + s.Length.ToString(CultureInfo.InvariantCulture) + ":" + s;
-            if (v is object?[] t) return "(" + String.Concat(t.Select(Key)) + ")";
-            throw new ScriptException("a " + Type(v) + " cannot be a key or a member of a set");
+            if (v == null) sb.Append('-');
+            else if (Whole(v, out n)) sb.Append('n').Append(n.ToString(CultureInfo.InvariantCulture));
+            else if (v is double d) sb.Append(Math.Floor(d) == d && Math.Abs(d) < MaxNumber ? "n" + ((long)d).ToString(CultureInfo.InvariantCulture) : "d" + d.ToString("R", CultureInfo.InvariantCulture));
+            // The length keeps texts inside a tuple apart.
+            else if (v is string s) sb.Append('t').Append(s.Length).Append(':').Append(s);
+            else if (v is object?[] t)
+            {
+                sb.Append('(');
+                foreach (object? item in t) Key(sb, item);
+                sb.Append(')');
+            }
+            else throw new ScriptException("a " + Type(v) + " cannot be a key or a member of a set");
         }
 
         // The text that str or repr give.
@@ -166,7 +181,7 @@ namespace Waffle.Generators.Code.Script
                 case bool b: sb.Append(b ? "True" : "False"); break;
                 case long n: sb.Append(n.ToString(CultureInfo.InvariantCulture)); break;
                 case double d: sb.Append(Double.IsPositiveInfinity(d) ? "inf" : Double.IsNegativeInfinity(d) ? "-inf" : Math.Floor(d) == d && Math.Abs(d) < 1e16 ? d.ToString("0.0", CultureInfo.InvariantCulture) : d.ToString("R", CultureInfo.InvariantCulture)); break;
-                case string s: if (quoted) sb.Append('\'').Append(s.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal)).Append('\''); else sb.Append(s); break;
+                case string s: sb.Append(quoted ? Quoted(s) : s); break;
                 case List<object?> l: Items(sb, "[", l, "]"); break;
                 case object?[] t: Items(sb, "(", t, t.Length == 1 ? ",)" : ")"); break;
                 case ScriptDict d when d.IsSet:
@@ -187,6 +202,13 @@ namespace Waffle.Generators.Code.Script
                     break;
                 default: sb.Append('<').Append(Type(v)).Append('>'); break;
             }
+        }
+
+        // In single quotes, or in double ones when the text has only single ones inside.
+        private static string Quoted(string s)
+        {
+            string quote = s.Contains('\'') && !s.Contains('"') ? "\"" : "'";
+            return quote + s.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal).Replace("\t", "\\t", StringComparison.Ordinal).Replace(quote == "'" ? "'" : "\0", quote == "'" ? "\\'" : "\0", StringComparison.Ordinal) + quote;
         }
 
         private static void Items(StringBuilder sb, string start, IReadOnlyList<object?> items, string end)

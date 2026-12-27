@@ -16,7 +16,7 @@ namespace Waffle.Generators.Code.Script
     {
         internal const int MaxText = 100000;
         internal const int MaxItems = 200000;
-        internal const int MaxDepth = 400;
+        internal const int MaxDepth = 900;
 
         private readonly ScriptScope _Global = new ScriptScope(null);
         private readonly ScriptLibrary _Library;
@@ -38,10 +38,13 @@ namespace Waffle.Generators.Code.Script
         {
             try
             {
+                _Global.Set("__name__", "script");
                 Block(program, _Global);
                 object? f;
                 if (!_Global.Find(function, out f) || f is not ScriptFunction call || call.Node == null) throw new ScriptException("there is no function " + function);
-                return Invoke(call, arguments, null);
+                object? ret = Invoke(call, arguments, null);
+                Shallow(ret);
+                return ret;
             }
             catch (InsufficientExecutionStackException e)
             {
@@ -50,6 +53,17 @@ namespace Waffle.Generators.Code.Script
             catch (OverflowException e)
             {
                 throw new ScriptException("a number is too large", e);
+            }
+        }
+
+        // A result is read outside of the limits of the run, so it must not be nested without end.
+        private static void Shallow(object? result)
+        {
+            List<object?> level = new List<object?> { result };
+            for (int depth = 0; level.Count > 0; depth++)
+            {
+                if (depth > 100) throw new ScriptException("the result is nested too deeply");
+                level = level.SelectMany(v => v is ScriptDict d ? d.Items().Select(i => i.Value) : ScriptValues.Sequence(v) ?? Array.Empty<object?>()).Where(v => v is ScriptDict || ScriptValues.Sequence(v) != null).Distinct(ReferenceEqualityComparer.Instance).ToList();
             }
         }
 
@@ -67,6 +81,27 @@ namespace Waffle.Generators.Code.Script
         {
             if (items > MaxItems) throw new ScriptException("a list, dict or set is too long");
             Work(items);
+        }
+
+        // Counts everything inside a value, before something goes through all of it. Lists can hold the same list many
+        // times, so a value can be far larger than the memory it takes.
+        internal void Weigh(object? v)
+        {
+            IReadOnlyList<object?>? items = ScriptValues.Sequence(v);
+            if (items == null && v is not ScriptDict) return;
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+            Work(1);
+            if (items != null)
+            {
+                Work(items.Count);
+                foreach (object? item in items) Weigh(item);
+                return;
+            }
+            foreach (KeyValuePair<object?, object?> item in ((ScriptDict)v!).Items())
+            {
+                Work(1);
+                Weigh(item.Value);
+            }
         }
 
         // The items of anything a loop can go through, counted as work.
@@ -168,6 +203,7 @@ namespace Waffle.Generators.Code.Script
 
         private ScriptFlowEnum Statement(ScriptNode node, ScriptScope scope)
         {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             Work(1);
             switch (node.Kind)
             {
@@ -228,6 +264,7 @@ namespace Waffle.Generators.Code.Script
 
         private void Assign(ScriptNode target, object? value, ScriptScope scope)
         {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             if (target.Kind == ScriptNodeEnum.Name)
             {
                 scope.Set(target.Text, value);
@@ -239,8 +276,16 @@ namespace Waffle.Generators.Code.Script
                 return;
             }
             List<object?> parts = ToList(value);
+            int star = target.Children.FindIndex(c => c.Kind == ScriptNodeEnum.Star);
+            if (star >= 0 && parts.Count >= target.Children.Count - 1)
+            {
+                int rest = parts.Count - target.Children.Count + 1;
+                List<object?> held = parts.GetRange(star, rest);
+                parts.RemoveRange(star, rest);
+                parts.Insert(star, held);
+            }
             if (parts.Count != target.Children.Count) throw new ScriptException("line " + target.Line + ": " + parts.Count + " values for " + target.Children.Count + " names");
-            for (int i = 0; i < parts.Count; i++) Assign(target.Children[i], parts[i], scope);
+            for (int i = 0; i < parts.Count; i++) Assign(i == star ? target.Children[i].Children[0] : target.Children[i], parts[i], scope);
         }
 
         private void Change(ScriptNode node, ScriptScope scope)
@@ -266,6 +311,7 @@ namespace Waffle.Generators.Code.Script
 
         private object? Value(ScriptNode node, ScriptScope scope)
         {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             Work(1);
             switch (node.Kind)
             {
@@ -277,16 +323,20 @@ namespace Waffle.Generators.Code.Script
                     if (scope.Find(node.Text, out found)) return found;
                     if (ScriptLibrary.Functions.Contains(node.Text)) return new ScriptFunction(node.Text);
                     throw new ScriptException("line " + node.Line + ": the name " + node.Text + " is not defined");
-                case ScriptNodeEnum.List: return node.Children.Select(c => Value(c, scope)).ToList();
-                case ScriptNodeEnum.Tuple: return node.Children.Select(c => Value(c, scope)).ToArray();
+                case ScriptNodeEnum.List: return Values(node.Children, scope);
+                case ScriptNodeEnum.Tuple: return Values(node.Children, scope).ToArray();
                 case ScriptNodeEnum.Dict:
                     ScriptDict dict = new ScriptDict(false);
                     for (int i = 0; i < node.Children.Count; i += 2) dict.Set(Value(node.Children[i], scope), Value(node.Children[i + 1], scope));
                     return dict;
                 case ScriptNodeEnum.Set:
                     ScriptDict set = new ScriptDict(true);
-                    foreach (ScriptNode c in node.Children) set.Set(Value(c, scope), null);
+                    foreach (object? v in Values(node.Children, scope)) set.Set(v, null);
                     return set;
+                case ScriptNodeEnum.Named:
+                    object? named = Value(node.Children[1], scope);
+                    scope.Set(node.Children[0].Text, named);
+                    return named;
                 case ScriptNodeEnum.Unary: return _Library.Unary(node.Text, Value(node.Children[0], scope));
                 case ScriptNodeEnum.Binary:
                     object? left = Value(node.Children[0], scope);
@@ -313,6 +363,17 @@ namespace Waffle.Generators.Code.Script
             }
         }
 
+        private List<object?> Values(List<ScriptNode> nodes, ScriptScope scope)
+        {
+            List<object?> ret = new List<object?>();
+            foreach (ScriptNode n in nodes)
+            {
+                if (n.Kind == ScriptNodeEnum.Star) ret.AddRange(ToList(Value(n.Children[0], scope)));
+                else ret.Add(Value(n, scope));
+            }
+            return ret;
+        }
+
         private object? Call(ScriptNode node, ScriptScope scope)
         {
             object? callee = Value(node.Children[0], scope);
@@ -325,6 +386,7 @@ namespace Waffle.Generators.Code.Script
                     named ??= new Dictionary<string, object?>(StringComparer.Ordinal);
                     named[a.Text] = Value(a.Children[0], scope);
                 }
+                else if (a.Kind == ScriptNodeEnum.Star) arguments.AddRange(ToList(Value(a.Children[0], scope)));
                 else if (named != null) throw new ScriptException("line " + node.Line + ": an argument without a name follows one with a name");
                 else arguments.Add(Value(a, scope));
             }

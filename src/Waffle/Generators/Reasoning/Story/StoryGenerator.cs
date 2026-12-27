@@ -60,7 +60,8 @@ namespace Waffle.Generators.Reasoning.Story
             List<StoryEvent> told = new List<StoryEvent>(events);
             List<string> corrections = new List<string>();
             int lastPart = events.FindLastIndex(e => e.Kind == StoryEventEnum.Part);
-            foreach (int i in random.Shuffle(Enumerable.Range(0, events.Count).Where(i => i > lastPart && (events[i].Kind == StoryEventEnum.Sale || events[i].Kind == StoryEventEnum.Delivery))).Take(level - 3))
+            // A correction names the day only, so it must be the one sale or delivery of that day.
+            foreach (int i in random.Shuffle(Enumerable.Range(0, events.Count).Where(i => i > lastPart && (events[i].Kind == StoryEventEnum.Sale || events[i].Kind == StoryEventEnum.Delivery) && events.Count(e => e.Day == events[i].Day && e.Kind == events[i].Kind) == 1)).Take(level - 3))
             {
                 StoryEvent e = events[i];
                 int wrong = e.Count + (e.Kind == StoryEventEnum.Sale ? random.Range(2, 6) : 1);
@@ -173,7 +174,7 @@ namespace Waffle.Generators.Reasoning.Story
                 case StoryEventEnum.Sale: return many + " are sold at the normal price.";
                 case StoryEventEnum.Reduced: return many + " with a scratch are sold for $" + e.Money + " less than the normal price each.";
                 case StoryEventEnum.Part: return (e.Size == 2 ? "Half" : e.Size == 3 ? "A third" : "A quarter") + " of the " + item + "s that are on the shelf at this moment are bought by a hotel at the normal price.";
-                case StoryEventEnum.Price: return "From now on the normal price of a " + item + " is $" + e.Money + ".";
+                case StoryEventEnum.Price: return "From now on the normal price of " + (item[0] == 'u' ? "an " : "a ") + item + " is $" + e.Money + ".";
                 case StoryEventEnum.Return: return many + " that were sold at the normal price on " + _Days[e.Size] + " are brought back; " + person + " refunds what was paid for them and puts them back on the shelf.";
                 case StoryEventEnum.Broken: return many + " fall down and are thrown away.";
                 default: return person + " pays a bill of $" + e.Money + " from the till.";

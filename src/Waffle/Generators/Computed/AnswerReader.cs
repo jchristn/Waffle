@@ -75,6 +75,7 @@ namespace Waffle.Generators.Computed
             if (_Number.IsMatch(outside)) s = outside;
             s = s.Split('=', StringSplitOptions.RemoveEmptyEntries).LastOrDefault(p => p.Trim().Length > 0) ?? "";
             s = Regex.Replace(s, @"(?<=\d)[,_](?=\d{3}(?!\d))", "", RegexOptions.CultureInvariant, _Timeout);
+            if (Regex.IsMatch(s, @"^\D*\d{1,3}( \d{3})+\D*$", RegexOptions.CultureInvariant, _Timeout)) s = Regex.Replace(s, @"(?<=\d) (?=\d)", "", RegexOptions.CultureInvariant, _Timeout);
             // The exponent of a unit is not a number of its own.
             s = Regex.Replace(s, @"(?<=\p{L})\s?\^\s?\d", "", RegexOptions.CultureInvariant, _Timeout);
             List<string> numbers = _Number.Matches(s).Select(m => m.Value).ToList();
@@ -112,7 +113,8 @@ namespace Waffle.Generators.Computed
         /// </summary>
         internal static bool Undetermined(string value)
         {
-            return Regex.IsMatch(value, @"\b(not|cannot|can't|can not|un|in)[ -]?(be |uniquely |fully )*(determin(ed|able|ate)|determine|enough|sufficient|known|decidable|decided|unique)|\b(undetermined|indeterminate|unknown|insufficient|ambiguous|unanswerable)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
+            // "7 (not determined by fact 2)" gives a number.
+            return Regex.IsMatch(value, @"^\D*?(\b(not|cannot|can't|can not|un|in)[ -]?(be |uniquely |fully )*(determin(ed|able|ate)|determine|enough|sufficient|known|decidable|decided|unique)|\b(undetermined|indeterminate|unknown|insufficient|ambiguous|unanswerable)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
         }
     }
 }
