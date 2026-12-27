@@ -7,6 +7,8 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The stub model server uses HttpListener, whose finalizer can crash a native program on the Windows thread pool. -->
+    <UseWindowsThreadPool>false</UseWindowsThreadPool>
   </PropertyGroup>
 
   <ItemGroup>
