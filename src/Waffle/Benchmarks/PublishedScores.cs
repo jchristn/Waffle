@@ -15,6 +15,8 @@ namespace Waffle.Benchmarks
         private const string _GptOssCard = "https://arxiv.org/abs/2508.10925";
         private const string _Leaderboard = "https://huggingface.co/datasets/open-llm-leaderboard/contents";
         private const string _LeaderboardPrompt = "zero-shot, chat template, greedy, lm-evaluation-harness (leaderboard_ifeval), at most 1280 output tokens";
+        private const string _Qwen3Report = "https://arxiv.org/abs/2505.09388";
+        private const string _Lfm2Report = "https://arxiv.org/abs/2511.23404";
         private const string _NotStated = "not stated";
 
         /// <summary>
@@ -57,6 +59,13 @@ namespace Waffle.Benchmarks
                 // The rows of microsoft/phi-4 itself say 5.9 and 4.9 percent, a run that failed. These are copies with a corrected tokenizer.
                 Independent("phi4-ifeval-leaderboard", "ifeval", "unsloth/phi-4", phi4, true, 0.6882, _Leaderboard, "column IFEval", _LeaderboardPrompt, "bfloat16"),
                 Independent("phi4-ifeval-leaderboard-4bit", "ifeval", "unsloth/phi-4-bnb-4bit", phi4, true, 0.6730, _Leaderboard, "column IFEval", _LeaderboardPrompt, "4 bits (bitsandbytes)"),
+                // The five scores of the Qwen3 and LFM2 reports were found and added after the first fifth of the first run, IFEval with gemma3:4b, and
+                // before every other run.
+                Independent("phi4-ifeval-qwen", "ifeval", "Phi-4", phi4, true, 0.621, _Qwen3Report, "Table 16 (non-thinking), IFEval strict prompt", "not stated", _NotStated),
+                Independent("gemma3-27b-ifeval-qwen", "ifeval", "Gemma-3-27B-IT", gemma27b, true, 0.806, _Qwen3Report, "Table 16 (non-thinking), IFEval strict prompt", "not stated", _NotStated),
+                MeanOfFour("gemma3-4b-ifeval-liquid", "Gemma-3-4B", gemma4b, 0.7685, _Lfm2Report, "Table 7; settings in appendix C", "zero-shot, greedy, at most 4096 output tokens"),
+                Independent("gemma3-4b-mmlu-pro-liquid", "mmlu-pro", "Gemma-3-4B", gemma4b, true, 0.3476, _Lfm2Report, "Table 7; settings in appendix C", "5-shot chain of thought as a conversation, greedy", _NotStated),
+                Independent("gemma3-4b-gsm8k-liquid", "gsm8k", "Gemma-3-4B", gemma4b, true, 0.8992, _Lfm2Report, "Table 7; settings in appendix C", "5-shot as a conversation, asks for a \\boxed answer", _NotStated),
                 Independent("phi4-gsm8k-redhat", "gsm8k", "microsoft/phi-4", phi4, true, 0.9007, "https://huggingface.co/RedHatAI/phi-4-quantized.w4a16", "Evaluation, GSM-8K, column of the original model", "5-shot, lm-evaluation-harness, strict match", _NotStated),
                 Independent("phi4-gsm8k-redhat-4bit", "gsm8k", "RedHatAI/phi-4-quantized.w4a16", phi4, true, 0.8969, "https://huggingface.co/RedHatAI/phi-4-quantized.w4a16", "Evaluation, GSM-8K", "5-shot, lm-evaluation-harness, strict match", "4 bits (w4a16)"),
                 Independent("gemma3-4b-gsm8k-redhat", "gsm8k", "google/gemma-3-4b-it", gemma4b, true, 0.7612, "https://huggingface.co/RedHatAI/gemma-3-4b-it-quantized.w4a16", "Accuracy, GSM8K, column of the original model", "lm-evaluation-harness, prompt not stated", _NotStated),
@@ -78,6 +87,13 @@ namespace Waffle.Benchmarks
         private static PublishedScore Official(string id, string benchmark, string model, string[] names, string metric, bool stated, double value, string source, string place, string prompt)
         {
             return new PublishedScore { Id = id, Benchmark = benchmark, Model = model, Names = new List<string>(names), Official = true, Metric = metric, MetricStated = stated, Value = value, Source = source, Place = place, Prompt = prompt, Precision = _NotStated };
+        }
+
+        private static PublishedScore MeanOfFour(string id, string model, string[] names, double value, string source, string place, string prompt)
+        {
+            PublishedScore ret = Independent(id, BenchmarkCatalog.IfEval, model, names, true, value, source, place, prompt, _NotStated);
+            ret.Metric = "meanOfFour";
+            return ret;
         }
 
         private static PublishedScore Independent(string id, string benchmark, string model, string[] names, bool stated, double value, string source, string place, string prompt, string precision)
