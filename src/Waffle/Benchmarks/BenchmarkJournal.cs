@@ -31,14 +31,16 @@ namespace Waffle.Benchmarks
         /// <param name="path">File.</param>
         /// <param name="key">What identifies the run: its benchmark, model and settings.</param>
         /// <param name="done">Receives the items that have a reply, by identifier.</param>
+        /// <param name="failed">Receives the identifiers of all items that failed at some time.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Journal.</returns>
         /// <exception cref="WaffleException">The file belongs to another run, or another process uses it.</exception>
-        internal static async Task<BenchmarkJournal> OpenAsync(string path, string key, Dictionary<string, BenchmarkItemResult> done, CancellationToken token)
+        internal static async Task<BenchmarkJournal> OpenAsync(string path, string key, Dictionary<string, BenchmarkItemResult> done, HashSet<string> failed, CancellationToken token)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
             ArgumentNullException.ThrowIfNull(key);
             ArgumentNullException.ThrowIfNull(done);
+            ArgumentNullException.ThrowIfNull(failed);
             string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
             if (!String.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
             FileStream stream;
@@ -60,7 +62,9 @@ namespace Waffle.Benchmarks
                 {
                     // A crash can leave half of the last line. Its item is then asked again.
                     BenchmarkItemResult? item = Item(lines[i]);
-                    if (item != null && item.Error == null) done[item.Id] = item;
+                    if (item == null) continue;
+                    if (item.Error == null) done[item.Id] = item;
+                    else failed.Add(item.Id);
                 }
                 BenchmarkJournal ret = new BenchmarkJournal(stream);
                 if (text.Trim().Length < 1) await ret._Writer.WriteLineAsync(new JsonObject { ["kind"] = _Kind, ["key"] = key }.ToJsonString().AsMemory(), token).ConfigureAwait(false);

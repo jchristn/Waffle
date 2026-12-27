@@ -16,6 +16,7 @@ namespace Waffle.Benchmarks
         private int _Planned = 0;
         private int _Answered = 0;
         private int _Errors = 0;
+        private int _Repeated = 0;
         private int _Truncated = 0;
         private int _Empty = 0;
         private int _NotExtracted = 0;
@@ -127,6 +128,15 @@ namespace Waffle.Benchmarks
         {
             get { return _Errors; }
             set { _Errors = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Items with a reply whose request had failed in an earlier attempt of the same run, and was sent again when the run continued.
+        /// </summary>
+        public int Repeated
+        {
+            get { return _Repeated; }
+            set { _Repeated = Guard.AtLeastZero(value); }
         }
 
         /// <summary>
