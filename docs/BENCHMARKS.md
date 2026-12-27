@@ -104,7 +104,8 @@ the metrics with 95% Wilson intervals, and for each item the reply, what was rea
 | `answerLine` | `gsm8k` | Only answers in the line that the prompt asks for. |
 
 A cut-off reply is scored as it is. A reply in which no answer is found is wrong. A failed request is not scored and makes the
-run incomplete. All three are counted in the result, and `compare` mentions them when they are more than 1%.
+run incomplete, and an incomplete result is never compared with a published score. Run the same command again: it asks only the
+items without a reply, and the result counts those that had failed before in `repeated`. All of these are counted in the result, and `compare` mentions them when they are more than 1%.
 
 ## When scores agree
 
@@ -138,6 +139,10 @@ The deviation from Google's score is not explained. What we know:
 - The failures we read were real ones. Often the model writes an introduction or an offer to continue where the prompt forbids it.
 - Google's score fits only `instructionLoose`, the most lenient of the metrics. The report does not say that it is the one used.
 - Not tested yet: Google's sampling settings, and weights with full precision.
+
+`ifeval` with `phi4:14b` is still running. Its first 8 prompts got no reply: for more than two hours the server answered no request
+within 600 seconds, probably because of other load. They are not counted as wrong. When the run ends, exactly these 8 are asked
+again with the same settings and a longer time limit, and only then is the result compared.
 
 The other models have no result yet. Their runs will be compared with these scores. The code (`PublishedScores`) has more, with
 the place in each source.

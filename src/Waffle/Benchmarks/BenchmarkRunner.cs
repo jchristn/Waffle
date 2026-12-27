@@ -59,7 +59,8 @@ namespace Waffle.Benchmarks
             RunBudget budget = new RunBudget(request.MaxTotalTokens, null, null);
             RequestGateway gateway = new RequestGateway(subject, new RateLimiter(request.RequestsPerMinute), budget, request.MaxRetries, request.RetryBaseDelayMs);
             Dictionary<string, BenchmarkItemResult> kept = new Dictionary<string, BenchmarkItemResult>(StringComparer.Ordinal);
-            BenchmarkJournal? journal = String.IsNullOrWhiteSpace(request.JournalPath) ? null : await BenchmarkJournal.OpenAsync(request.JournalPath, Key(result), kept, token).ConfigureAwait(false);
+            HashSet<string> failed = new HashSet<string>(StringComparer.Ordinal);
+            BenchmarkJournal? journal = String.IsNullOrWhiteSpace(request.JournalPath) ? null : await BenchmarkJournal.OpenAsync(request.JournalPath, Key(result), kept, failed, token).ConfigureAwait(false);
             using (journal)
             using (CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(token))
             {
@@ -109,6 +110,7 @@ namespace Waffle.Benchmarks
                     reason ??= "The run was canceled.";
                 }
                 result.StopReason = reason;
+                result.Repeated = done.Values.Count(d => d.Error == null && failed.Contains(d.Id));
                 result.Items = items.Where(i => done.ContainsKey(i.Id)).Select(i => done[i.Id]).ToList();
             }
             result.ServedModel = gateway.ServedModel ?? subject.Info.ServedModel;

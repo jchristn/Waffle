@@ -35,6 +35,7 @@ namespace Test.Shared.Benchmarks
                 new TestCaseDescriptor(_Suite, "Sample", "An MMLU-Pro run draws its sample and reports both means", t => InFolderAsync(SampleAsync, t)),
                 new TestCaseDescriptor(_Suite, "Resume", "A run continues from its journal, and refuses the journal of another run", t => InFolderAsync(ResumeAsync, t)),
                 new TestCaseDescriptor(_Suite, "Failures", "Failed requests are not scored, make the run incomplete and end it when they go on", t => InFolderAsync(FailuresAsync, t)),
+                new TestCaseDescriptor(_Suite, "Repeat", "Exactly the failed items are asked again, and only then is the result compared", t => InFolderAsync(RepeatAsync, t)),
                 new TestCaseDescriptor(_Suite, "Truncated", "Cut-off and empty replies are scored as they are, and counted", t => InFolderAsync(TruncatedAsync, t)),
                 new TestCaseDescriptor(_Suite, "Limits", "A token limit and a cancel end the run with what it has", t => InFolderAsync(LimitsAsync, t)),
                 new TestCaseDescriptor(_Suite, "Gpqa", "GPQA takes only the file of the user, and keeps no question and no reply", t => InFolderAsync(GpqaAsync, t)),
@@ -197,6 +198,29 @@ namespace Test.Shared.Benchmarks
             request.StopAfterFailures = 5;
             result = await new BenchmarkRunner().RunAsync(request, null, token).ConfigureAwait(false);
             CoreAssert.True(down.Requests >= 5 && down.Requests < 8 && result.StopReason!.Contains("5 items failed in a row", StringComparison.Ordinal), "Ended after " + down.Requests + ": " + result.StopReason);
+        }
+
+        private static async Task RepeatAsync(string folder, CancellationToken token)
+        {
+            bool broken = true;
+            List<int> asked = new List<int>();
+            BenchmarkRequest request = await RequestAsync(BenchmarkCatalog.Gsm8k, folder, r =>
+            {
+                asked.Add(Posts(r));
+                if (broken && Posts(r) % 5 == 0) throw new SubjectException("timed out");
+                return Text("Answer: " + (1000 + Posts(r)));
+            }, token).ConfigureAwait(false);
+            request.JournalPath = Path.Combine(folder, "journal");
+            PublishedScore published = new PublishedScore { Id = "own", Benchmark = BenchmarkCatalog.Gsm8k, Metric = "accuracy", Value = 1 };
+            BenchmarkResult first = await new BenchmarkRunner().RunAsync(request, null, token).ConfigureAwait(false);
+            CoreAssert.Equal("False 8 0 32", first.Complete + " " + first.Errors + " " + first.Repeated + " " + first.Metrics[0].Total, "Eight failed items, which are not scored");
+            CoreAssert.Equal(BenchmarkAgreementEnum.NotComparable, BenchmarkComparer.Compare(first, published).Agreement, "Before the repeat");
+            broken = false;
+            asked.Clear();
+            BenchmarkResult second = await new BenchmarkRunner().RunAsync(request, null, token).ConfigureAwait(false);
+            CoreAssert.Equal("5 10 15 20 25 30 35 40", String.Join(' ', asked.Order()), "Items that are asked again");
+            CoreAssert.Equal("True 0 8 40/40", second.Complete + " " + second.Errors + " " + second.Repeated + " " + second.Metrics[0].Correct + "/" + second.Metrics[0].Total, "After the repeat");
+            CoreAssert.Equal(BenchmarkAgreementEnum.Agrees, BenchmarkComparer.Compare(second, published).Agreement, "After the repeat");
         }
 
         private static async Task TruncatedAsync(string folder, CancellationToken token)
