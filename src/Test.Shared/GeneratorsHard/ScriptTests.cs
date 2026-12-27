@@ -4,6 +4,7 @@ namespace Test.Shared.GeneratorsHard
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Linq;
+    using System.Text.RegularExpressions;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -97,7 +98,8 @@ namespace Test.Shared.GeneratorsHard
                     return Task.CompletedTask;
                 }),
                 new TestCaseDescriptor(_Suite, "FunctionReplies", "Right functions pass in many forms, slips and other functions fail", FunctionRepliesAsync),
-                new TestCaseDescriptor(_Suite, "InputReplies", "Every list that gives the output is right, and only such a list", InputRepliesAsync)
+                new TestCaseDescriptor(_Suite, "InputReplies", "Every list that gives the output is right, and only such a list", InputRepliesAsync),
+                new TestCaseDescriptor(_Suite, "Climb", "The examples of climb show that the list changes, not only the comparison", ClimbAsync)
             });
         }
 
@@ -119,12 +121,31 @@ namespace Test.Shared.GeneratorsHard
             }.Where(r => r.EndsWith("```", StringComparison.Ordinal) || r.StartsWith('['))) CoreAssert.True(!await HardCases.Passes(ScriptTestsChecker.CheckerName, args, reply, token).ConfigureAwait(false), "should fail: " + reply);
         }
 
+        // Two models read "the last kept number" as a value for comparing only, when no example showed that the list changes.
+        private static async Task ClimbAsync(CancellationToken token)
+        {
+            int seen = 0;
+            for (int seed = 1; seed <= 6; seed++)
+            foreach (CaseInstance c in await HardCases.Make("code.function.tests", 96, seed * 13, token).ConfigureAwait(false))
+            {
+                if (c.Parameters["family"] != "climb") continue;
+                seen++;
+                string prompt = HardCases.Prompt(c);
+                string k = HardCases.One(prompt, "multiple of (\\d+)");
+                string add = HardCases.One(prompt, "itself plus (\\d+)");
+                string compared = "def climb(numbers):\n    kept = []\n    last = None\n    for n in numbers:\n        if n % " + k + " == 0:\n            if last is not None: last += " + add + "\n        elif last is None or n > last:\n            kept.append(n)\n            last = n\n    return kept";
+                int differs = Regex.Matches(prompt, "- climb\\((.+)\\) returns (.+)", RegexOptions.CultureInvariant, HardCases.Timeout).Count(m => ScriptHost.Run(compared, "climb", "[" + m.Groups[1].Value + "]") != m.Groups[2].Value.Trim());
+                CoreAssert.True(differs > 0, c.CaseId + ": the examples fit another reading\n" + prompt);
+            }
+            CoreAssert.True(seen >= 40, "climb cases " + seen);
+        }
+
         private static async Task InputRepliesAsync(CancellationToken token)
         {
             Dictionary<string, string> args = new Dictionary<string, string> { { "source", "def main(xs):\n    return [x % 3 for x in xs]" }, { "function", "main" }, { "length", "3" }, { "min", "0" }, { "max", "9" }, { "output", "[1, 2, 0]" } };
-            foreach (string reply in new string[] { "ANSWER: [1, 2, 0]", "ANSWER: [4,5,9]", "**ANSWER: [7, 8, 3]**", "It works.\nAnswer: 1, 2, 3", "ANSWER: `[1, 2, 6]`", "ANSWER: xs = [1, 2, 6]", "ANSWER: [1, 2, 6]." })
+            foreach (string reply in new string[] { "ANSWER: [1, 2, 0]", "ANSWER: [4,5,9]", "**ANSWER: [7, 8, 3]**", "It works.\nAnswer: 1, 2, 3", "ANSWER: `[1, 2, 6]`", "ANSWER: xs = [1, 2, 6]", "ANSWER: [1, 2, 6].", "ANSWER: [<1>, <2>, <6>]", "ANSWER: [<1, 2, 6>]" })
                 CoreAssert.True(await HardCases.Passes(ScriptInputChecker.CheckerName, args, reply, token).ConfigureAwait(false), "should pass: " + reply);
-            foreach (string reply in new string[] { "ANSWER: [1, 2, 1]", "ANSWER: [1, 2]", "ANSWER: [1, 2, 0, 0]", "ANSWER: [10, 2, 0]", "ANSWER: [-2, 2, 0]", "ANSWER: [1.0, 2, 0]", "ANSWER: one, two, zero", "[1, 2, 0]" })
+            foreach (string reply in new string[] { "ANSWER: [1, 2, 1]", "ANSWER: [1, 2]", "ANSWER: [1, 2, 0, 0]", "ANSWER: [10, 2, 0]", "ANSWER: [-2, 2, 0]", "ANSWER: [1.0, 2, 0]", "ANSWER: one, two, zero", "[1, 2, 0]", "ANSWER: [<1>, <2>, <1>]" })
                 CoreAssert.True(!await HardCases.Passes(ScriptInputChecker.CheckerName, args, reply, token).ConfigureAwait(false), "should fail: " + reply);
             // Other inputs than the one of the reference pass when the program gives the same output for them.
             int others = 0;

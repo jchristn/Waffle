@@ -56,7 +56,7 @@ namespace Waffle.Generators.Code.Execution
 
         private static CaseInstance Output(GeneratorContext context, string source, List<int> numbers, string output)
         {
-            string prompt = "Read this Python program:\n\n```python\n" + source + "\n```\n\nWhat does main(" + Json(numbers) + ") return? Work it out without running it, then give the list on a final line in the form ANSWER: [<number>, <number>, ...].";
+            string prompt = "Read this Python program:\n\n```python\n" + source + "\n```\n\nWhat does main(" + Json(numbers) + ") return? Work it out without running it, then give the list on a final line in the form ANSWER: [1, 2, 3], with your numbers.";
             CaseInstance c = CaseKit.Single(context, null, null, prompt, "ANSWER: " + output);
             CaseKit.Grader(c, "checker", CaseKit.Checker("output", ScriptInputChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal) { { "expected", output } }));
             // The last number of the list is off by one.
@@ -68,7 +68,7 @@ namespace Waffle.Generators.Code.Execution
 
         private static CaseInstance Input(GeneratorContext context, string source, List<int> numbers, string output, int length)
         {
-            string prompt = "Read this Python program:\n\n```python\n" + source + "\n```\n\nFind a list xs of exactly " + length + " whole numbers, each from 0 to " + _MaxInput + ", for which main(xs) returns " + output + ". If several lists do, any of them is right. Work it out without running the program, then give the list on a final line in the form ANSWER: [<number>, <number>, ...].";
+            string prompt = "Read this Python program:\n\n```python\n" + source + "\n```\n\nFind a list xs of exactly " + length + " whole numbers, each from 0 to " + _MaxInput + ", for which main(xs) returns " + output + ". If several lists do, any of them is right. Work it out without running the program, then give the list on a final line in the form ANSWER: [1, 2, 3], with your numbers.";
             CaseInstance c = CaseKit.Single(context, null, null, prompt, "ANSWER: " + Json(numbers));
             CaseKit.Grader(c, "checker", CaseKit.Checker("input", ScriptInputChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal)
             {

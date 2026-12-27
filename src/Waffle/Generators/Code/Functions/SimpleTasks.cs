@@ -43,9 +43,9 @@ namespace Waffle.Generators.Code.Functions
         {
             int k = random.Range(3, 5);
             int add = random.Range(2, 6);
-            string statement = Fill("numbers is a list of whole numbers. Go through it from left to right and keep a number when it is larger than the last number that was kept. The first number is always kept. A number that is a multiple of |A| is never kept, not even as the first one; instead, |B| is added to the last kept number, if there is one, and later numbers are compared with this new value. Return the list of kept numbers.", k, add);
+            string statement = Fill("numbers is a list of whole numbers. Go through it from left to right and keep a number when it is larger than the last number that was kept. The first number is always kept. A number that is a multiple of |A| is never kept, not even as the first one; instead, the last kept number, if there is one, is replaced by itself plus |B|. The new value takes its place in the list of kept numbers, and later numbers are compared with it. Return the list of kept numbers.", k, add);
             string solution = Fill("def climb(numbers):\n    kept = []\n    for n in numbers:\n        if n % |A| == 0:\n            if kept:\n                kept[-1] += |B|\n        elif not kept or n > kept[-1]:\n            kept.append(n)\n    return kept", k, add);
-            return new FunctionTask("climb", "numbers", statement, solution, new string[] { "n > kept[-1]", "n >= kept[-1]", "            if kept:\n                kept[-1] += " + add, "            pass" },
+            return new FunctionTask("climb", "numbers", statement, solution, new string[] { "n > kept[-1]", "n >= kept[-1]", "            if kept:\n                kept[-1] += " + add, "            pass", "    return kept", "    return [n for n in kept if n in numbers]" },
                 i => new JsonArray(List(Enumerable.Range(0, i < 3 ? i : 3 + i / 2).Select(x => random.Range(1, 9 + 2 * x)))),
                 a =>
                 {

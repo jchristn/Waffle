@@ -64,18 +64,18 @@ namespace Waffle.Generators.Code.Functions
                 if (known.Add(text)) tests.Add(new KeyValuePair<string, string>(text, Json(task.Expected(input))));
             }
             if (tests.Count < HiddenTests + 2) return null;
-            // Two tests of middle size are the examples of the prompt; the others stay hidden.
-            List<KeyValuePair<string, string>> examples = tests.Skip(4).Where(t => t.Value.Length < 70 && t.Value != "0" && t.Value != "[]" && t.Value != "\"\"" && t.Value != "-1").Take(2).ToList();
+            // The two examples are part of the prompt; the others stay hidden.
+            List<string> slipped = task.Slipped();
+            List<List<ScriptNode>> slips = slipped.Select(ScriptParser.Parse).ToList();
+            List<KeyValuePair<string, string>> examples = Examples(task, tests, slips);
             if (examples.Count < 2 || examples[0].Value == examples[1].Value) return null;
             tests.RemoveAll(examples.Contains);
             if (tests.Select(t => t.Value).Distinct(StringComparer.Ordinal).Count() < 5) return null;
             List<ScriptNode> solution = ScriptParser.Parse(task.Solution);
             if (!tests.Concat(examples).All(t => Right(solution, task.Name, t))) throw new InvalidOperationException("The solution of " + task.Name + " is wrong for its own tests.");
-            List<string> slipped = task.Slipped();
-            foreach (string slip in slipped)
+            foreach (List<ScriptNode> program in slips)
             {
                 // The larger inputs find a slip sooner.
-                List<ScriptNode> program = ScriptParser.Parse(slip);
                 if (tests.AsEnumerable().Reverse().All(t => Right(program, task.Name, t))) return null;
             }
 
@@ -90,6 +90,22 @@ namespace Waffle.Generators.Code.Functions
             }));
             CaseKit.Flaw(CaseKit.Turn(c), CodeGuesserHint.Name, "```python\n" + context.Random.Pick(slipped) + "\n```");
             return c;
+        }
+
+        // Two tests on which most of the slips show, so that the examples settle how the description is meant.
+        private static List<KeyValuePair<string, string>> Examples(FunctionTask task, List<KeyValuePair<string, string>> tests, List<List<ScriptNode>> slips)
+        {
+            List<KeyValuePair<string, string>> open = tests.Skip(4).Where(t => t.Value.Length < 70 && t.Value != "0" && t.Value != "[]" && t.Value != "\"\"" && t.Value != "-1").Take(8).ToList();
+            List<List<ScriptNode>> left = slips.ToList();
+            List<KeyValuePair<string, string>> ret = new List<KeyValuePair<string, string>>();
+            while (ret.Count < 2 && open.Count > 0)
+            {
+                KeyValuePair<string, string> best = open.MaxBy(t => left.Count(s => !Right(s, task.Name, t)));
+                left.RemoveAll(s => !Right(s, task.Name, best));
+                ret.Add(best);
+                open.RemoveAll(t => t.Value == best.Value);
+            }
+            return ret;
         }
 
         private static bool Right(List<ScriptNode> program, string function, KeyValuePair<string, string> test)

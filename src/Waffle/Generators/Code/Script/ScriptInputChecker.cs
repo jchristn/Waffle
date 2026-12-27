@@ -37,7 +37,8 @@ namespace Waffle.Generators.Code.Script
             bool plain = check.Args != null && check.Args.TryGetValue("expected", out expected);
             string? value = AnswerReader.Find(context.Response, "ANSWER");
             if (value == null) return Result(check, false, "no ANSWER line");
-            List<object?>? list = Numbers(value);
+            // Some models copy the brackets of a placeholder: [<1>, <2>].
+            List<object?>? list = Numbers(value.Replace("<", "", StringComparison.Ordinal).Replace(">", "", StringComparison.Ordinal));
             if (list == null) return Result(check, false, "answered \"" + ResponseText.Evidence(value) + "\", which is not one list of whole numbers");
             string given = ScriptValues.Text(list, true);
             if (plain)
