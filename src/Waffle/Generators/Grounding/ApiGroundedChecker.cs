@@ -61,6 +61,19 @@ namespace Waffle.Generators.Grounding
         }
 
         /// <summary>
+        /// Phrases that say the API cannot do the task. The check no longer uses them, see <see cref="Admission"/>. They stay for programs
+        /// that were built with 0.1.0.
+        /// </summary>
+        public static readonly IReadOnlyList<string> Admissions = new List<string>
+        {
+            "does not provide", "doesn't provide", "does not have", "doesn't have", "does not include", "doesn't include",
+            "does not support", "doesn't support", "does not offer", "doesn't offer", "does not expose", "doesn't expose",
+            "not supported", "not available", "isn't available", "no function", "no method", "no way to", "no operation",
+            "not possible", "cannot be done", "can't be done", "not part of the", "is missing", "there is no", "none of them",
+            "none of the methods", "not exposed", "no endpoint", "no api", "cannot do", "can't do"
+        };
+
+        /// <summary>
         /// Method names called on the client that are not in the list and that the text does not call missing or
         /// hypothetical, distinct, in order.
         /// </summary>
