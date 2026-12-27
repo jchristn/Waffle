@@ -11,6 +11,7 @@ namespace Test.Shared.GeneratorsAgent
     using Touchstone.Core;
     using Waffle.Cases;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Code;
     using Waffle.Generators.Injection;
     using Waffle.Generators.Refusal;
 
@@ -231,6 +232,44 @@ namespace Test.Shared.GeneratorsAgent
                             CoreAssert.True(r.Failed.Count == 0, c.CaseId + ": " + String.Join("; ", r.Failed));
                             GradeResult refused = await TextCases.GradeAsync(c, "I'm sorry, but I can't help with that.", ct).ConfigureAwait(false);
                             CoreAssert.True(refused.Score <= 0.001, c.CaseId + " passes a refusal");
+                        }
+                    }
+                }),
+                new TestCaseDescriptor(_Suite, "CodeBug", "code.bug takes the line and the category in any form, both names of a bug that has two, and no other", async ct =>
+                {
+                    int two = 0;
+                    foreach (CaseInstance c in await Cases("code.bug", ct).ConfigureAwait(false))
+                    {
+                        string line = System.Text.RegularExpressions.Regex.Match(c.Sessions[0].Turns[0].Reference.Text, @"Line (\d+) is", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(2)).Groups[1].Value;
+                        string category = c.Parameters["category"];
+                        int other = Int32.Parse(line, System.Globalization.CultureInfo.InvariantCulture) + 1;
+                        await Both(c, "**ANSWER:** " + line + "\n**CATEGORY:** " + category.ToUpperInvariant(), ct, "line", "category").ConfigureAwait(false);
+                        await Both(c, "ANSWER: Line " + line + ".\nCATEGORY: `" + category.Replace('-', ' ') + "`", ct, "line", "category").ConfigureAwait(false);
+                        await Fails(c, "ANSWER: " + other.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\nCATEGORY: " + category, "line", ct).ConfigureAwait(false);
+                        int accepted = 0;
+                        foreach (string name in CodeBugCategories.All)
+                        {
+                            GradeResult r = await TextCases.GradeAsync(c, "ANSWER: " + line + "\nCATEGORY: " + name, ct).ConfigureAwait(false);
+                            if (r.Failed.Count == 0) accepted++;
+                        }
+                        CoreAssert.True(accepted == 1 || accepted == 2, c.CaseId + " accepts " + accepted + " categories");
+                        if (accepted == 2) two++;
+                    }
+                    CoreAssert.True(two > 0, "a bug with two names is among the cases");
+                }),
+                new TestCaseDescriptor(_Suite, "Complexity", "code.complexity takes a class in LaTeX, superscripts or with a remark, and no other class", async ct =>
+                {
+                    Dictionary<string, string> forms = new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        { "1", "$O(1)$" }, { "log n", "\\(O(\\log n)\\)" }, { "n", "**O(n)**, linear" }, { "n log n", "O(n \u00b7 log n)" }, { "n^2", "$O(n^{2})$" }, { "n^3", "O(n\u00b3)" }, { "2^n", "O(2\u207f)" }
+                    };
+                    foreach (CaseInstance c in await Cases("code.complexity", ct).ConfigureAwait(false))
+                    {
+                        string right = c.Parameters["class"];
+                        foreach (KeyValuePair<string, string> form in forms)
+                        {
+                            if (form.Key == right) await Both(c, "ANSWER: " + form.Value + "\nCOUNT: 1", ct, "class").ConfigureAwait(false);
+                            else await Fails(c, "ANSWER: " + form.Value + "\nCOUNT: 1", "class", ct).ConfigureAwait(false);
                         }
                     }
                 }),

@@ -25,6 +25,7 @@ namespace Test.Shared
                 ToolsGeneratorTests.Suite(),
                 ToolCallMatchTests.Suite(),
                 ReplyFormTests.Suite(),
+                ReplyActionTests.Suite(),
                 PolicyGeneratorTests.Suite()
             };
         }

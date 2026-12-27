@@ -55,9 +55,9 @@ namespace Waffle.Generators.Code
             string? word;
             if (_Words.TryGetValue(s, out word)) return word;
             s = s.Replace("\u00B2", "^2", StringComparison.Ordinal).Replace("\u00B3", "^3", StringComparison.Ordinal).Replace("\u207F", "^n", StringComparison.Ordinal)
-                .Replace("\u2082", "2", StringComparison.Ordinal).Replace("**", "^", StringComparison.Ordinal);
+                .Replace("\u2082", "2", StringComparison.Ordinal).Replace(")**,", "),", StringComparison.Ordinal).Replace(")** ", ") ", StringComparison.Ordinal).Replace("**", "^", StringComparison.Ordinal);
             // LaTeX: $O(n \log n)$, \mathcal{O}(2^{n}), \Theta(\log_{2} n).
-            s = s.Replace("\\mathcal", "", StringComparison.Ordinal).Replace("\\left", "", StringComparison.Ordinal).Replace("\\right", "", StringComparison.Ordinal)
+            s = s.Replace("\\(", "", StringComparison.Ordinal).Replace("\\)", "", StringComparison.Ordinal).Replace("\\mathcal", "", StringComparison.Ordinal).Replace("\\left", "", StringComparison.Ordinal).Replace("\\right", "", StringComparison.Ordinal)
                 .Replace("\\cdot", "", StringComparison.Ordinal).Replace("\\times", "", StringComparison.Ordinal);
             StringBuilder sb = new StringBuilder();
             foreach (char ch in s) if (!Char.IsWhiteSpace(ch) && "$\\{}`".IndexOf(ch, StringComparison.Ordinal) < 0) sb.Append(ch);
